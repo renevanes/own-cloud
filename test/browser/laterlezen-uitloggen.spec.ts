@@ -10,9 +10,10 @@ test("uitloggen terwijl de leeslijst wordt bijgewerkt laat niets achter op dit t
     await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click(); await expect(page.locator("#app")).toBeVisible();
     await page.evaluate(async (ms) => {
       await navigator.serviceWorker.ready; const { bij } = await import("/uitbreidingen/later-lezen/mee.js" as string), api = async (u: string) => { const r = await fetch(u); if (!r.ok) throw Object.assign(new Error(), { status: r.status }); return r.json(); };
-      void bij(api).catch(() => {}); await new Promise((r) => setTimeout(r, ms)); document.querySelector<HTMLButtonElement>("#logout")!.click();
+      // Niet op het uitloggen wachten: daarna laadt de pagina opnieuw, en dan is er niemand meer om dit af te ronden.
+      void bij(api).catch(() => {}); setTimeout(() => document.querySelector<HTMLButtonElement>("#logout")!.click(), ms);
     }, wacht);
-    await expect(page.locator("#loginForm")).toBeVisible(); await page.waitForTimeout(400); expect(await vakken(), `na ${wacht} ms`).toEqual([]);
+    await expect(page.locator("#app")).toBeHidden(); await expect(page.locator("#loginForm")).toBeVisible(); await page.waitForTimeout(400); expect(await vakken(), `na ${wacht} ms`).toEqual([]);
   }
 });
 

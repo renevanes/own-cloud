@@ -26,7 +26,8 @@ const { EncryptStream } = await import("../src/cluster/crypto.js");
 const { FsStore } = await import("../src/cluster/stores.js");
 const { storeRawMessage } = await import("../src/mail/store.js");
 const { vergeetLijst } = await import("../src/zekerheid/thuiskopie.js");
-const { besteTelefoon, telefoonKopieCheck, telefoonKopieen, kiesDelen, voorTelefoon, VERS_TELEFOON_MS } = await import("../src/zekerheid/telefoonkopie.js");
+const { telefoonKopieCheck, voorTelefoon } = await import("../src/zekerheid/telefoonkopie.js");
+const { besteTelefoon, telefoonKopieen, kiesDelen, VERS_TELEFOON_MS } = await import("../src/zekerheid/kopiestand.js");
 
 const keys = keysFor({ masterKey: MASTER }), store = new FsStore({ name: "scaleway-nl-ams", type: "fs", purpose: "backup", dir: path.join(tmp, "opslag") } as never);
 let app: Awaited<ReturnType<typeof buildApp>>, token = "", adres = "";

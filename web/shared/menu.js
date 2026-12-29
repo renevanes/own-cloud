@@ -162,7 +162,7 @@ export const MENU = {
     { naar: "nodes", naam: "Servers", sub: "Waar ze staan, erbij zetten en bijwerken", icoon: "server", als: ["cluster"] },
     { sec: "onderdelen", naam: "Alle onderdelen", sub: "Elke server, schijf en IP-adres, met alle gegevens", icoon: "lijst" },
     { sec: "clouds", naam: "Aanbieders", sub: "Welke je gebruikt en hoe je er een instelt", icoon: "wolk" },
-    { sec: "eigenserver", naam: "Eigen servers", sub: "Thuis of op kantoor, en wat je nodig hebt", icoon: "computer" },
+    { sec: "eigenserver", naam: "Eigen servers", sub: "Thuis, op kantoor, of je telefoon", icoon: "computer" },
     { sec: "profiel", naam: "Profiel", sub: "Zuinig, snel of extra veilig", icoon: "weergave" },
     { sec: "meebeslissen", naam: "Meebeslissen", sub: "Je telefoon helpt als een server uitvalt", icoon: "telefoon", als: ["cluster"] },
     { sec: "zekerheid", naam: "Waar alles staat", sub: "Je cloud op een tekening of kaart", icoon: "kaart", ook: true },

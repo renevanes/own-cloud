@@ -19,6 +19,7 @@ import { keuze, klaar, stand, standaard } from "../onderhoud/keuze.js";
 import { onderhoudMet } from "../security/onderhoud.js";
 import { eigenServerRoutes } from "./eigenroutes.js";
 import { telefoonRoutes } from "./telefoon/routes.js";
+import { eigenApparaten } from "../zekerheid/apparaten.js";
 import { naarAppRoutes } from "./naarapp.js";
 import { cloudRoutes } from "./clouds.js";
 import { aanbiederRoutes } from "./aanbiederroutes.js";
@@ -105,6 +106,8 @@ export function clusterRoutes(app: FastifyInstance) {
       sleeping: svc.getSetting("cluster_mode") === "sleeping",
       /** Beslist er nu een telefoon mee? Dan telt die als scheidsrechter. */
       telefoon: !!svc.raft.stemtTelefoon,
+      /** Je telefoon of NAS: geen server, wel iets wat voor je cloud draait. */
+      eigen: eigenApparaten(svc),
       policy: svc.policy(),
       providers: Object.keys(svc.cfg.providers),
       stores: svc.stores.map((s) => ({ name: s.name, purpose: s.purpose, country: s.config.country ?? null, uploadedSeq: svc!.storeProgress.get(s.name) ?? null })),

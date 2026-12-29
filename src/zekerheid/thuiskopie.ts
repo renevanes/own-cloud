@@ -33,14 +33,13 @@ import { strafpunt } from "../security/blokkade.js";
 import { noteer } from "../security/logboek.js";
 import { checkRateLimit } from "../security/rateLimit.js";
 import { getUser, OWNER_ID } from "../users.js";
+import { leesThuis, THUIS_STAND, thuisGeldt, VERS_MS, type ThuisBewaard, type ThuisGeldt } from "./kopiestand.js";
 import { LEESMIJ } from "./leesmij.js";
 import { door } from "../stroom.js";
 
-const ROOT = "/dav/thuis/", STAND = "thuiskopie", DAG = 864e5;
+const ROOT = "/dav/thuis/", STAND = THUIS_STAND, DAG = 864e5;
 /** Zoveel volledige back-ups staan er klaar. De NAS bewaart de oudere zelf, als hij niets weggooit. */
 export const SNAPSHOTS = 7;
-/** Zo oud mag de kopie thuis worden voordat we waarschuwen. */
-export const VERS_MS = 7 * DAG;
 /** Zo lang geldt de lijst met bestanden; een NAS vraagt elke map apart op. */
 const LIJST_MS = 10 * 60_000;
 /** Losse bestanden die onder dezelfde naam steeds vernieuwd worden. */
@@ -48,19 +47,8 @@ const LOS = ["manifest.enc", "kluis.enc"];
 
 // ───────── Stand ─────────
 
-interface Bewaard { sinds?: number; gezien?: number; /** Tijdstip van de nieuwste volledige back-up die helemaal is opgehaald. */ backup?: number; bytes?: number;
-  /** Hoeveel bestanden er zijn opgehaald, en hoeveel er in de back-up staan. */
-  bestanden?: number; totaal?: number;
-  /** De nieuwste back-up waarbij ook (vrijwel) alle bestanden binnen waren: zo oud is de kopie thuis echt. */
-  heel?: number }
-const lees = (): Bewaard => { try { return JSON.parse(getSetting(STAND) || "{}") as Bewaard; } catch { return {}; } };
-const sleutels = () => db.prepare("SELECT id FROM app_credentials WHERE user_id = ? AND generation = ? AND expires > ? AND scopes = ?").pluck().all(OWNER_ID, getUser(OWNER_ID)?.sessionGen ?? -1, Date.now(), JSON.stringify(["thuiskopie"])) as string[];
-
-export interface ThuisStand extends Bewaard { kan: boolean; aan: boolean; /** Het wachtwoord van de NAS geldt niet meer, bijvoorbeeld na een nieuw wachtwoord van jezelf. */ verlopen: boolean }
-export function thuisStand(): ThuisStand {
-  const b = lees(), geldig = sleutels().length > 0;
-  return { ...b, kan: !!clusterService()?.db, aan: !!b.sinds, verlopen: !!b.sinds && !geldig };
-}
+export interface ThuisStand extends ThuisBewaard, ThuisGeldt { kan: boolean }
+export const thuisStand = (): ThuisStand => ({ ...leesThuis(), kan: !!clusterService()?.db, ...thuisGeldt() });
 
 /** Voor Gezondheid: alleen als iemand een kopie thuis heeft ingesteld. */
 export function thuisCheck(now = Date.now()): Check | null {
@@ -83,9 +71,9 @@ export function thuisCheck(now = Date.now()): Check | null {
 const teller = { bytes: 0, bestanden: 0, at: 0 };
 function tel(bytes = 0, o: { bestand?: boolean; backup?: number; totaal?: number; nu?: boolean } = {}) {
   teller.bytes += bytes; if (o.bestand) teller.bestanden++;
-  const nu = Date.now(), b = lees();
+  const nu = Date.now(), b = leesThuis();
   if (!b.sinds || (!o.backup && !o.nu && teller.bestanden < 200 && nu - teller.at < 5 * 60_000)) return;
-  const n: Bewaard = { ...b, gezien: nu, backup: Math.max(b.backup ?? 0, o.backup ?? 0) || undefined, bytes: (b.bytes ?? 0) + teller.bytes, bestanden: (b.bestanden ?? 0) + teller.bestanden, totaal: o.totaal ?? b.totaal };
+  const n: ThuisBewaard = { ...b, gezien: nu, backup: Math.max(b.backup ?? 0, o.backup ?? 0) || undefined, bytes: (b.bytes ?? 0) + teller.bytes, bestanden: (b.bestanden ?? 0) + teller.bestanden, totaal: o.totaal ?? b.totaal };
   if (n.backup && n.totaal !== undefined && n.bestanden! >= n.totaal * 0.99) n.heel = n.backup;
   // Net geen leider meer: dan telt de volgende keer.
   try { setSetting(STAND, JSON.stringify(n)); teller.at = nu; teller.bytes = teller.bestanden = 0; } catch (e) { console.error("kopie thuis:", (e as Error).message); }
@@ -280,7 +268,7 @@ export function thuiskopieRoutes(app: FastifyInstance) {
       weg();
       // Tien jaar: een kopie die na een jaar ongemerkt stopt is geen zekerheid. Je trekt hem in op dit scherm of bij Beveiliging.
       db.prepare("INSERT INTO app_credentials VALUES (?,?,?,?,?,?,?,?)").run(crypto.randomUUID(), OWNER_ID, crypto.createHash("sha256").update(geheim).digest("hex"), "Kopie thuis", JSON.stringify(["thuiskopie"]), Date.now(), Date.now() + 3650 * DAG, ik.sessionGen);
-      setSetting(STAND, JSON.stringify({ ...lees(), sinds: Date.now() }));
+      setSetting(STAND, JSON.stringify({ ...leesThuis(), sinds: Date.now() }));
     })();
     noteer(OWNER_ID, "app-bij", { ip: req.ip, ua: req.headers["user-agent"], detail: "Kopie thuis" });
     return { gebruiker: ik.address, wachtwoord: geheim };

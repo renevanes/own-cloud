@@ -1,0 +1,16 @@
+{
+ "Hij is niet bereikbaar.": "It cannot be reached.",
+ "kan meebeslissen": "can help decide",
+ "Staat klaar om mee te beslissen": "Ready to help decide",
+ "Haalt een kopie van je cloud op": "Fetching a copy of your cloud",
+ "Bewaart een kopie van je cloud": "Keeps a copy of your cloud",
+ "Bijgewerkt op {0}, {1}.": "Updated on {0}, {1}.",
+ "Beslist nu niet mee": "Not helping decide right now",
+ "bewaart een kopie": "keeps a copy",
+ "Hij heeft een nieuw wachtwoord nodig.": "It needs a new password.",
+ "{0}% van de tijd bereikbaar.": "Reachable {0}% of the time.",
+ "De eerste keer is nog niet klaar.": "The first time is not finished yet.",
+ "Er is te weinig ruimte voor.": "There is not enough space for it.",
+ "beslist mee": "helps decide",
+ "Beslist mee als je hoofdserver uitvalt": "Helps decide if your main server fails"
+}

@@ -1,4 +1,6 @@
+import { takenVan } from "/shared/apparaat.js";
 import { icoon } from "/shared/iconen.js";
+import { onderdeelLink } from "/shared/onderdeellink.js";
 import { vlag } from "/shared/soevereiniteit.js";
 import { foldSections } from "./fold.js";
 import { melding } from "./melding.js";
@@ -27,14 +29,18 @@ export function createEigenserver({ api, esc, section, me, houdBij }) {
   const merk = (goed, tekst) => `<span class="sv-merk ${goed ? "goed" : "matig"}">${tekst}</span>`;
   const gb = (n) => (n >= 1e12 ? `${(n / 1e12).toLocaleString("nl-NL", { maximumFractionDigits: 1 })} TB` : `${Math.floor(n / 1e9)} GB`);
 
+  /** Je telefoon of NAS: geen server, wel iets wat voor je cloud draait. */
+  const rijApparaat = (a) => { const l = takenVan(a), mis = l.find((t) => t.let); return `<li data-teken="${a.soort === "nas" ? "huis" : "telefoon"}"><div><span class="sv-naam"><b><a href="${esc(onderdeelLink(a.id))}">${esc(a.naam)}</a></b><small>${esc((mis ? [mis] : l).map((t) => (t === mis ? `${t.wat}. ${t.hoe}` : t.wat)).join(" · "))}</small></span>${merk(!mis, mis ? "Let op" : "Doet mee")}</div></li>`; };
+
   function teken() {
-    const { lopend: l, servers } = nu;
+    const { lopend: l, servers, apparaten = [] } = nu;
     root.innerHTML = `<h2>Eigen servers</h2>
       <p>Je cloud kan op je eigen apparatuur draaien: thuis, op kantoor of op een machine die je zelf huurt. Elke rol kan.</p>
       ${l ? lopend(l, ROL[l.rol], "data-stop") : ""}${nu.opslagLopend ? lopend(nu.opslagLopend, ROL.opslag, "data-stopopslag") : ""}
-      ${servers.length || nu.opslag.length ? `<ul class="sv-lijst" data-nofold>${servers.map((s) => `<li><div><span class="sv-naam"><b>${s.land ? vlag(s.land) : ""} ${esc(s.eigennaam || s.adres || s.id)}</b><small>${ROL[s.rol]}${s.apparaat ? ` · ${esc(s.apparaat)}` : ""}${s.adres ? ` · ${esc(s.adres)}` : ""}</small></span>${merk(s.status === "ready", s.status === "ready" ? "Doet mee" : "Haalt gegevens op")}</div></li>`).join("")}${nu.opslag.map((s) => `<li><button type="button" data-kopieplek="${esc(s.id)}"><span class="sv-naam"><b>${s.land ? vlag(s.land) : ""} ${esc(s.eigennaam)}</b><small>${ROL.opslag}${s.vrij === null ? "" : ` · ${gb(s.vrij)} vrij`}</small></span>${!s.werkt ? merk(false, "Reageert niet") : nu.opslagVult === s.eigennaam ? merk(false, "Wordt gevuld") : merk(true, "Doet mee")}</button></li>`).join("")}</ul>` : ""}
+      ${servers.length || nu.opslag.length || apparaten.length ? `<ul class="sv-lijst" data-nofold>${servers.map((s) => `<li><div><span class="sv-naam"><b>${s.land ? vlag(s.land) : ""} ${esc(s.eigennaam || s.adres || s.id)}</b><small>${ROL[s.rol]}${s.apparaat ? ` · ${esc(s.apparaat)}` : ""}${s.adres ? ` · ${esc(s.adres)}` : ""}</small></span>${merk(s.status === "ready", s.status === "ready" ? "Doet mee" : "Haalt gegevens op")}</div></li>`).join("")}${nu.opslag.map((s) => `<li><button type="button" data-kopieplek="${esc(s.id)}"><span class="sv-naam"><b>${s.land ? vlag(s.land) : ""} ${esc(s.eigennaam)}</b><small>${ROL.opslag}${s.vrij === null ? "" : ` · ${gb(s.vrij)} vrij`}</small></span>${!s.werkt ? merk(false, "Reageert niet") : nu.opslagVult === s.eigennaam ? merk(false, "Wordt gevuld") : merk(true, "Doet mee")}</button></li>`).join("")}${apparaten.map(rijApparaat).join("")}</ul>` : ""}
       <ul class="sv-lijst" data-nofold>${alleEisen().map((e) => `<li><button type="button" data-rol="${e.rol}"><span class="sv-naam"><b>${ROL[e.rol]}</b><small>Minstens ${e.minstens.ram} GB geheugen en ${e.minstens.schijf} GB vrije schijf</small></span>${icoon("plus")}</button></li>`).join("")}
-        <li><button type="button" data-nas><span class="sv-naam"><b>Kopie thuis</b><small>Je NAS haalt hem zelf op, zonder open poort</small></span>${icoon("plus")}</button></li></ul>
+        <li data-teken="telefoon"><button type="button" data-tel><span class="sv-naam"><b>Je telefoon</b><small>Beslist mee als een server uitvalt</small></span>${icoon("plus")}</button></li>
+        <li><button type="button" data-nas><span class="sv-naam"><b>Kopie thuis</b><small>Je NAS of telefoon haalt hem zelf op, zonder open poort</small></span>${icoon("plus")}</button></li></ul>
       <h3>Wat elke machine nodig heeft</h3>
       <ul><li>Een 64-bits processor van Intel, AMD of ARM.</li><li>Ubuntu 22.04 of nieuwer, Debian 12 of nieuwer, of Raspberry Pi OS. Een virtuele machine op je NAS of thuisserver mag ook. Voor een back-up is een NAS of andere Linux-machine met Docker genoeg.</li><li>Dag en nacht aan, met een vaste internetverbinding.</li><li>Een vast IPv4-adres, dat van buiten te bereiken is. Vraag je internetprovider ernaar.</li></ul>
       <h3>Op een Raspberry Pi</h3>
@@ -47,6 +53,7 @@ export function createEigenserver({ api, esc, section, me, houdBij }) {
       <p>Haal de server eerst weg bij <a href="#nodes">Servers</a>. Wis daarna op de machine zelf alles met deze opdracht: <code>sudo /opt/eigen/weg.sh ja</code></p><p>Een back-up haal je weg door er hierboven op te tikken. De bestanden op de machine blijven staan tot je de map zelf weggooit.</p>`;
     foldSections(root, fold);
     root.querySelectorAll("[data-rol]").forEach((b) => { b.onclick = () => open(b.dataset.rol); });
+    root.querySelector("[data-tel]").onclick = () => { location.hash = "instellingen/meebeslissen"; };
     root.querySelector("[data-nas]").onclick = () => { location.hash = "instellingen/thuiskopie"; };
     root.querySelectorAll("[data-kopieplek]").forEach((b) => { b.onclick = () => plek(nu.opslag.find((s) => s.id === b.dataset.kopieplek)); });
     const stopo = root.querySelector("[data-stopopslag]");

@@ -12,7 +12,7 @@
  *
  * Van een sleutel of wachtwoord staat hier nooit de inhoud (schoon.ts).
  */
-export const SOORTEN = ["server", "schijf", "kopie", "adres", "netwerk", "firewall", "opslag", "sleutel", "dns", "certificaat", "overig"] as const;
+export const SOORTEN = ["server", "schijf", "kopie", "adres", "netwerk", "firewall", "opslag", "sleutel", "dns", "certificaat", "overig", "apparaat"] as const;
 export type Soort = (typeof SOORTEN)[number];
 /** aan/uit voor een server; vast/los voor iets wat ergens aan hangt; goed als het er gewoon is. */
 export type Stand = "aan" | "uit" | "vast" | "los" | "goed" | "bezig" | "fout";
@@ -27,6 +27,8 @@ export const FEITEN = [
   "bron", "wis-mee", "vast-adres", "records", "naamservers", "vingerafdruk", "omschrijving", "verkeer-inbegrepen", "stand-daar",
   // Wat je cloud zelf weet.
   "rol", "versie", "status", "mail-open", "fw-stand", "eigen-machine", "cloudadres", "doel", "adres", "map", "bezet", "uitgever", "geldig-van", "geldig-tot", "namen",
+  // Van een eigen apparaat; behalve wat het doet pas opgezocht als je kijkt (routes.ts).
+  "taken", "gezien", "bereikbaar", "kopie-tot",
 ] as const;
 export type Feit = (typeof FEITEN)[number];
 export type Feiten = Partial<Record<Feit, Waarde>>;

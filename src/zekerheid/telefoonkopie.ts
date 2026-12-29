@@ -12,37 +12,20 @@ import type { FastifyInstance } from "fastify";
 import { integer, object, string } from "../apiContract.js";
 import { passwordHashOf, requireOwner, uid, verifyPassword } from "../auth.js";
 import { clusterService } from "../cluster/routes.js";
-import { getSetting, setSetting } from "../db.js";
+import { setSetting } from "../db.js";
 import type { Check } from "../health.js";
 import { secondFactor } from "../security/account.js";
 import { ernaast } from "../leesdraad.js";
 import { noteer } from "../security/logboek.js";
 import { checkRateLimit } from "../security/rateLimit.js";
 import { OWNER_ID } from "../users.js";
+import { toestelVan } from "../toestellen/index.js";
+import { besteTelefoon, deelVan, kiesDelen, TELEFOON_STAND, telefoonKopieen, VERS_TELEFOON_MS, type Deel, type TelefoonKopie } from "./kopiestand.js";
 import { bestandUit, bestandenIn, type Item } from "./thuiskopie.js";
 
-const STAND = "telefoonkopie", DAG = 864e5, ID = /^[0-9a-f]{16,64}$/;
-/** Zo oud mag de kopie op een telefoon worden voordat we waarschuwen: een telefoon ligt ook weleens een week niet aan de lader op wifi. */
-export const VERS_TELEFOON_MS = 14 * DAG;
-
-/** Wat iemand kan kiezen, in de volgorde waarin het voorgaat als niet alles past; bijlagen en bestanden gaan samen. De database zit er altijd bij. */
-export const DELEN = ["bijlagen", "bestanden", "klein", "mail", "fotos"] as const;
-export type Deel = (typeof DELEN)[number];
+const DAG = 864e5, ID = /^[0-9a-f]{16,64}$/;
 const VOOR: Record<Deel, number> = { bijlagen: 0, bestanden: 0, klein: 1, mail: 2, fotos: 3 };
-/** Bij welk deel een bestand hoort. `mail`: de mails zoals ze binnenkwamen; hun tekst staat al in de database. */
-export const deelVan = (sleutel: string): Deel => (sleutel.startsWith("blobs/mail/attachments/") ? "bijlagen" : sleutel.startsWith("blobs/mail/") ? "mail" : sleutel.startsWith("blobs/photos/thumbs/") ? "klein" : sleutel.startsWith("blobs/photos/") ? "fotos" : "bestanden");
-/** Uit "bijlagen,klein"; wat we niet kennen telt niet. Wie de grote foto's wil, krijgt ook de kleine: zonder die is een overzicht niet te laden. */
-export const kiesDelen = (s: string): Deel[] => { const l = new Set(s.split(",")); if (l.has("fotos")) l.add("klein"); return DELEN.filter((d) => l.has(d)); };
-
-export interface TelefoonKopie { id: string; naam: string; sinds: number; /** Wanneer de telefoon voor het laatst iets ophaalde. */ gezien?: number;
-  /** Tijdstip van de nieuwste volledige back-up waarvan alles op de telefoon staat: zo oud is de kopie echt. */ heel?: number;
-  bytes?: number; bestanden?: number; totaal?: number; delen?: Deel[]; /** Hoeveel bytes hij mag nemen; 0 = zoveel als er past. */ max?: number;
-  /** Wat er niet bij paste: aantal bestanden en bytes. */ rest?: number; restBytes?: number; /** Waarom het niet verder gaat, bijvoorbeeld te weinig ruimte. */ reden?: string }
-export function telefoonKopieen(): TelefoonKopie[] { try { return (JSON.parse(getSetting(STAND) || "[]") as TelefoonKopie[]).filter((t) => t && typeof t.id === "string"); } catch { return []; } }
-const bewaar = (l: TelefoonKopie[]) => setSetting(STAND, l.length ? JSON.stringify(l) : "");
-/** De telefoon met de nieuwste kopie waar alles in zit. */
-export const besteTelefoon = (l = telefoonKopieen()) => [...l].sort((a, b) => (b.heel ?? 0) - (a.heel ?? 0))[0];
-export const telefoonKopieVers = (now = Date.now()) => { const t = besteTelefoon(); return !!t?.heel && now - t.heel < VERS_TELEFOON_MS; };
+const bewaar = (l: TelefoonKopie[]) => setSetting(TELEFOON_STAND, l.length ? JSON.stringify(l) : "");
 
 /** Voor Gezondheid: alleen als er een kopie op een telefoon aan staat. */
 export function telefoonKopieCheck(now = Date.now()): Check | null {
@@ -111,7 +94,7 @@ export function telefoonkopieRoutes(app: FastifyInstance) {
     if (!hash || !verifyPassword(req.body.password, hash) || !secondFactor(OWNER_ID, req.body.code ?? "")) return reply.code(400).send({ error: "Controleer je wachtwoord en tweede inlogcode" });
     const oud = telefoonKopieen(), was = oud.find((t) => t.id === id);
     if (!was && oud.length >= 10) return reply.code(400).send({ error: "Er staat al op tien telefoons een kopie. Zet er eerst een uit." });
-    bewaar([...oud.filter((t) => t.id !== id), { ...was, id, naam, delen, max, sinds: was?.sinds ?? Date.now() }]);
+    bewaar([...oud.filter((t) => t.id !== id), { ...was, id, naam, toestel: toestelVan(req) ?? was?.toestel, delen, max, sinds: was?.sinds ?? Date.now() }]);
     noteer(OWNER_ID, "app-bij", { ip: req.ip, ua: req.headers["user-agent"], detail: "Kopie op je telefoon" });
     return reply.header("Cache-Control", "no-store").send({ db: svc.keys.db.toString("hex"), bestanden: svc.keys.blobs.toString("hex") });
   });
@@ -157,7 +140,7 @@ export function telefoonkopieRoutes(app: FastifyInstance) {
     const l = telefoonKopieen(), t = l.find((x) => x.id === req.params.id);
     if (!t) return reply.code(404).send({ error: "Deze telefoon houdt geen kopie bij" });
     const { heel, bytes, bestanden, totaal, max, rest, restBytes, reden } = req.body, nu = Date.now();
-    Object.assign(t, { gezien: nu, bytes, bestanden, totaal, max, rest: rest || undefined, restBytes: restBytes || undefined, delen: kiesDelen(req.body.delen), heel: heel && heel > 0 && heel <= nu + DAG ? heel : t.heel, reden: reden === "vol" ? "vol" : undefined });
+    Object.assign(t, { gezien: nu, toestel: toestelVan(req) ?? t.toestel, bytes, bestanden, totaal, max, rest: rest || undefined, restBytes: restBytes || undefined, delen: kiesDelen(req.body.delen), heel: heel && heel > 0 && heel <= nu + DAG ? heel : t.heel, reden: reden === "vol" ? "vol" : undefined });
     bewaar(l);
     return { ok: true };
   });

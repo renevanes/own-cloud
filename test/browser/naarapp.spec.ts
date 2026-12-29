@@ -25,6 +25,7 @@ const past = async (page: Page, waar: string) => { if (process.env.SCHERM) await
 async function code(page: Page) {
   await page.goto(`${cloud}/#instellingen/naarapp`);
   const wachtwoord = page.locator("form input[name=password]:visible");
+  await expect(page.locator("#loginForm:visible, #app:visible").first()).toBeVisible(); // eerst weten of je al bent ingelogd
   if (await page.locator("#loginForm").isVisible()) { await page.locator("#password").fill(PW); await page.locator("#loginForm button.primary").click(); await expect(page.locator("#loginForm")).toBeHidden(); await page.goto(`${cloud}/#instellingen/naarapp`); }
   await expect(page.getByRole("button", { name: "Maak een code" })).toBeVisible(); await past(page, "cloud");
   await wachtwoord.fill("niet-goed"); await page.getByRole("button", { name: "Maak een code" }).click(); await expect(page.locator(".error:visible")).not.toBeEmpty();

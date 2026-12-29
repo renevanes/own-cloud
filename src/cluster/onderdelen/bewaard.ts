@@ -57,6 +57,7 @@ export function verschil(oud: Rij, nieuw: Rij, naam: (id: string) => string): Wi
 
 /** Waardoor iets veranderde. Weten we het niet zeker, dan zeggen we dat ook: "buiten" is alleen als je cloud zelf niets deed. */
 export function waardoor(w: Wijziging, r: Rij, werk: string[]): string {
+  if (r.soort === "apparaat") return w.wat === "feit:versie" ? "app" : "jij"; // koppelen, weghalen en een naam geven doe je zelf
   if (w.wat === "feit:versie") return "update";
   if (w.wat === "maand") return "prijs";
   if (r.hoort === "account") return "account";

@@ -1,3 +1,4 @@
+import { kortVan } from "/shared/apparaat.js";
 import { blokStand } from "/shared/binnen.js";
 import { icoon } from "/shared/iconen.js";
 import { plat } from "/shared/plat.js";
@@ -26,11 +27,13 @@ function createToestellen({ api, esc, me, section, houdBij }) {
     return dagen <= 0 ? `vandaag om ${tijd(ms)}` : dagen === 1 ? `gisteren om ${tijd(ms)}` : `op ${dag(ms)}`;
   }
   const icoonVan = (t) => icoon(t.wat ? "sleutel" : t.soort === "app" || /iPhone|iPad|Android/.test(t.model) ? "telefoon" : "computer");
+  /** Doet deze telefoon ook iets voor je cloud? */
+  const helpt = (t) => { const a = d?.helpt?.find((x) => x.id === t.id); return a ? kortVan(a) : []; };
   /** Van jezelf met de tijd erbij, van een ander alleen de dag. */
   function stand(t, eigen) {
     if (t.wat) return t.wat.map((w) => WAT[w] ?? w).join(", ");
     if (t.dicht) return `${t.dicht.door ? `Afgesloten door ${t.dicht.door} op ${dag(t.dicht.op)}` : `Afgesloten op ${dag(t.dicht.op)}`} · ${t.dicht.gewist ? "gewist" : "wordt gewist zodra het weer verbinding heeft"}`;
-    return [t.dit && "Dit apparaat", t.soort === "app" && "met de app", !t.ingelogd && "nu niet ingelogd", !t.dit && t.laatst && (eigen ? `laatst gebruikt ${sinds(t.laatst)}` : `laatst gebruikt op ${dag(t.laatst)}`)].filter(Boolean).join(" · ");
+    return [t.dit && "Dit apparaat", t.soort === "app" && "met de app", ...(eigen ? helpt(t) : []), !t.ingelogd && "nu niet ingelogd", !t.dit && t.laatst && (eigen ? `laatst gebruikt ${sinds(t.laatst)}` : `laatst gebruikt op ${dag(t.laatst)}`)].filter(Boolean).join(" · ");
   }
   const rij = (t, eigen) => (t.dicht ? `<li>${icoonVan(t)}<span class="grow">${esc(t.naam)}<small>${esc(stand(t, eigen))}</small></span></li>`
     : `<li><button type="button" class="meer-row" data-toestel="${esc(t.id)}">${icoonVan(t)}<span class="grow">${esc(t.naam)}<small>${esc(stand(t, eigen))}</small></span>${icoon("rechts", "chev")}</button></li>`);
@@ -42,12 +45,13 @@ function createToestellen({ api, esc, me, section, houdBij }) {
 
   /** `van` = de persoon als het van een ander is. */
   function een(t, van) {
-    const ander = !!van, app = t.soort === "app";
+    const ander = !!van, app = t.soort === "app", hulp = ander ? null : d.helpt?.find((x) => x.id === t.id);
     const wist = t.wat ? "Dit programma kan er dan meteen niet meer bij. Wat er al op staat, blijft daar staan."
       : app ? "De app logt uit en wist wat hij van deze cloud bewaarde: mail, bestanden, en de agenda en contacten in de telefoon. Foto's in de galerij blijven staan."
         : "De browser logt uit en wist wat hij van deze cloud bewaarde. Wat al is gedownload, blijft staan.";
     open(dlg, `${kop(t.naam)}<p class="muted">${esc([stand(t, !ander), t.wat ? "app-wachtwoord" : t.naam !== t.model && t.model, `sinds ${dag(t.sinds)}`].filter(Boolean).join(" · "))}</p>
       ${!ander && !t.wat ? `<form class="form" id="toestelNaam"><label>Naam<input name="naam" maxlength="60" value="${esc(t.naam === t.model ? "" : t.naam)}" placeholder="Bijvoorbeeld Laptop thuis" autocomplete="off"></label><div class="row"><span class="grow"></span><button class="ghost">Naam bewaren</button></div></form>` : ""}
+      ${hulp?.beslist ? "<p>Deze telefoon beslist mee als een server uitvalt. Sluit je hem af, dan stopt dat.</p>" : ""}${hulp?.kopie ? "<p>Op deze telefoon staat een kopie van je cloud. Sluit je hem af, dan gaat die eraf.</p>" : ""}
       ${t.dit ? '<p class="muted">Dit is het toestel waar je nu op werkt. Klaar ermee? Kies dan Uitloggen.</p>' : `<p>${wist}</p>
       ${t.wat ? "" : `<label class="check"><input type="checkbox" name="kwijt"> ${ander ? "Het is kwijt of gestolen: haal ook passkeys en app-wachtwoorden van deze persoon weg" : "Het is kwijt of gestolen: haal ook je passkeys en app-wachtwoorden weg"}</label><p class="muted" id="toestelKwijt" hidden>${ander ? "Geef daarna bij Gebruikers een nieuw wachtwoord, als een ander het kan weten." : "Kies daarna een nieuw wachtwoord bij Account, als een ander het kan weten."}</p>`}
       <p class="error" role="alert"></p><div class="row"><span class="grow"></span><button type="button" class="primary danger" data-afsluiten>${t.wat ? "Intrekken" : "Afsluiten"}</button></div>`}`);

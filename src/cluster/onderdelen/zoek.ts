@@ -2,7 +2,7 @@
 import { db, getSetting } from "../../db.js";
 import { zoekbron } from "../../zoeken.js";
 
-const ICOON: Record<string, string> = { server: "server", schijf: "opslag", kopie: "kopieer", netwerk: "stekker", firewall: "beveiligd", opslag: "archief", sleutel: "sleutel", certificaat: "slot", overig: "pakket" };
+const ICOON: Record<string, string> = { server: "server", schijf: "opslag", kopie: "kopieer", netwerk: "stekker", firewall: "beveiligd", opslag: "archief", sleutel: "sleutel", certificaat: "slot", overig: "pakket", apparaat: "telefoon" };
 interface Rij { id: string; soort: string; naam: string; daar: string | null; hier: string | null }
 zoekbron({ soort: "onderdelen", titel: "Servers en onderdelen", icoon: "server", zoek(_me, woorden, aantal, vanaf, k) {
   // Eén los cijfer of een kort woord komt in bijna elk nummer voor.

@@ -62,11 +62,12 @@ export function createBijlagen({ api, esc, melding }, delen) {
   /** Met `kies` tik je bestanden aan; anders kies je een map. `plek` = mapnummer, "gedeeld" of null (bovenaan). */
   async function blader(o, plek = null, spoor = []) {
     const gekozen = (o.gekozen ??= new Map());
-    let r;
+    const eerst = $("[data-klaar]"), was = eerst?.disabled; let r;
+    if (eerst) eerst.disabled = true; // Wie snel tikt, koos anders nog de map waar je net uit ging.
     try {
       r = plek === "gedeeld" ? { items: (await api("/api/bestanden/gedeeld")).items.filter((f) => f.isMap ? o.kies || f.schrijven : o.kies) }
         : await api("/api/bestanden?" + new URLSearchParams({ aantal: 200, sorteer: o.kies ? "nieuw" : "naam", ...(o.kies ? {} : { mappen: 1 }), ...(plek ? { map: plek } : {}) }));
-    } catch (err) { if (!dialog.open) open(`${kop(o.titel)}${fout}`); return mis(err); }
+    } catch (err) { if (eerst) eerst.disabled = was; if (!dialog.open) open(`${kop(o.titel)}${fout}`); return mis(err); }
     const naam = spoor.at(-1)?.naam ?? "Bestanden", mag = plek !== "gedeeld" && r.van?.schrijven !== false;
     const knop = () => (o.kies ? (gekozen.size ? `${gekozen.size} toevoegen` : "Toevoegen") : o.knop);
     open(`${kop(o.titel, !!spoor.length || !!o.terug)}<p class="files-where"><b>${esc(naam)}</b></p><ul class="files-acts kies">${!plek && r.gedeeld ? `<li><button type="button" class="meer-row" data-map="gedeeld" data-naam="Gedeeld met mij">${icoon("personen")}<span class="grow">Gedeeld met mij</span>${icoon("rechts", "chev")}</button></li>` : ""}${r.items.map((f, i) => (f.isMap

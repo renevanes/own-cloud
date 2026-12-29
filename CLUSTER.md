@@ -275,6 +275,16 @@ Zware acties mogen de cloud niet laten omvallen, en valt er toch een server om, 
 Naspelen met echte processen en een echte Caddy: `CADDY=/pad/naar/caddy npx tsx scripts/proef-storing.ts 1000`. Gemeten op 26-12-2026, met een lopende
 import en een hoofdserver die een halve minuut wegblijft en daarna alles terughaalt: aan beide deuren 8 tot 10 seconden geen antwoord (vóór deze aanpak: 36 seconden bij de hoofdserver, zolang hij weg was).
 
+### Je eigen apparaten: in de lijst, maar geen server
+
+Een telefoon die meebeslist of een kopie bewaart, en een NAS met de kopie thuis, staan onder je servers bij "Je eigen apparaten", met wat erop draait. Ze staan ook bij Eigen servers, Alle
+onderdelen, Toestellen en in de tekening van Waar alles staat. Het is overal dezelfde lijst: `eigenApparaten` (`src/zekerheid/apparaten.ts`), met de zinnen in `web/shared/apparaat.js`. Een telefoon
+die allebei doet is één regel, omdat beide het nummer van het toestel kennen.
+
+Ze staan met opzet niet in de tabel `nodes`. Een server met gegevens moet dag en nacht aan staan en van buiten te bereiken zijn, heeft de sleutel van de hele cloud, en telt mee bij uitval, updates
+en vervangen. Een telefoon slaapt, verhuist en raakt kwijt. Daarom krijgt hij alleen wat dat verdraagt: een stem die alleen telt als hij er is, en een kopie die nooit als volledige back-up telt.
+Nieuwe taak voor een eigen apparaat? Zet hem in `Apparaat` en in `takenVan`, dan staat hij overal.
+
 ### Een cloud die terugkomt nadat je ergens anders verderging
 
 Ging je cloud op een andere plek verder, dan kan de oude later toch weer aangaan: een storing die voorbij is, of een server die je vergat. Twee clouds met dezelfde gegevens mogen nooit allebei leiden.

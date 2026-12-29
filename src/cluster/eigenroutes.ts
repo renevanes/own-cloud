@@ -11,6 +11,7 @@ import { checkRateLimit } from "../security/rateLimit.js";
 import { vertaalBericht } from "../taal/berichten.js";
 import { taalVoor } from "../taal/gebruiker.js";
 import { OWNER_ID } from "../users.js";
+import { eigenApparaten } from "../zekerheid/apparaten.js";
 import { ritme } from "./backupdoelen.js";
 import { composeVan, updatePrefix } from "./cloudinit.js";
 import { sealJson } from "./crypto.js";
@@ -42,14 +43,14 @@ export function eigenServerRoutes(app: FastifyInstance, kern: () => ClusterServi
 
   app.get("/api/cluster/eigen", async () => {
     const svc = kern();
-    if (!svc?.db) return { enabled: false, eisen: eisen(0, 7946), opslagEis: opslagEis(0), opslagMap: MAP, servers: [], lopend: null, opslag: [], opslagLopend: null };
+    if (!svc?.db) return { enabled: false, eisen: eisen(0, 7946), opslagEis: opslagEis(0), opslagMap: MAP, servers: [], apparaten: [], lopend: null, opslag: [], opslagLopend: null };
     const l = lees(svc), n = l ? rij(svc, l.nodeId) : undefined, fase = l && faseVan(l, n, Date.now());
     const hoofd = svc.getSetting(HOOFD) ?? svc.raft.status().leaderId, vol = gebruikt(), o = leesOpslag(svc), of = o && opslagFase(o, Date.now());
     const opslag = await Promise.all(eigenOpslag(svc).map(async (c) => ({ c, r: await standVan(svc, c) })));
     return {
       enabled: !!svc.cfg.masterKey, regels: { tekst: uitvalNaam(), backupUren: svc.policy().snapshotEveryHours, proefDagen: ritme(svc, "terug") }, eisen: eisen(vol, svc.cfg.clusterPort), gebruikt: vol, adresVanzelf: svc.cfg.dns.length > 0,
       servers: svc.nodes("status IN ('syncing','ready')").filter((x) => x.provider === "manual").map((x) => ({ id: x.id, eigennaam: x.region ?? "", land: x.country, adres: x.ipv4, rol: x.kind === "witness" ? "getuige" : x.id === hoofd ? "hoofd" : "reserve", status: x.status, apparaat: apparaatVan(svc, x.id) })),
-      opslagEis: opslagEis(inBackup(svc)), opslagMap: MAP,
+      apparaten: eigenApparaten(svc), opslagEis: opslagEis(inBackup(svc)), opslagMap: MAP,
       opslag: opslag.map(({ c, r }) => ({ id: c.name, eigennaam: c.eigen, land: c.country ?? null, werkt: !!r, vrij: r?.vrij ?? null, versie: r?.versie ?? null, dagen: r?.dagen ?? null })),
       opslagLopend: o && of && of !== "vullen" ? { eigennaam: o.naam, verloopt: o.verloopt, fase: of, tekst: OPSLAG_STAND[of](o) } : null, opslagVult: of === "vullen" ? o!.naam : null,
       lopend: l && fase ? { rol: l.rol, eigennaam: l.naam, verloopt: l.verloopt, fase, tekst: STAND[fase](svc.cfg.clusterPort, n?.ipv4 ?? "") } : null,

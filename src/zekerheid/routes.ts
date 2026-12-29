@@ -16,8 +16,8 @@ import { gast } from "../groepen/index.js";
 import { OWNER_ID } from "../users.js";
 import { opslagPlek } from "./opslagplek.js";
 import { blijftWerken, gevolgenVan, nietsKwijt, telefoonPlek, type Plek } from "./plekken.js";
-import { besteTelefoon, telefoonKopieVers } from "./telefoonkopie.js";
-import { thuisStand, VERS_MS } from "./thuiskopie.js";
+import { besteTelefoon, telefoonKopieVers, VERS_MS } from "./kopiestand.js";
+import { thuisStand } from "./thuiskopie.js";
 
 /** Zo lang mag een server stil zijn (bijwerken, herstarten) voordat we zeggen dat hij het niet doet. */
 const STIL_MS = 2 * 60_000;

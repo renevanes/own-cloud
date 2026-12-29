@@ -18,7 +18,7 @@ import { nodeInfos } from "../cluster/updates.js";
 import { gast } from "../groepen/index.js";
 import { linksOn } from "../bestanden/linksaan.js";
 import { plekkenVan } from "./routes.js";
-import { telefoonKopieen } from "./telefoonkopie.js";
+import { telefoonKopieen } from "./kopiestand.js";
 import { thuisStand } from "./thuiskopie.js";
 
 /** "eigen": niet de aanbieder maar onze eigen versleutelde map (schijfslot in cluster/cloudinit.ts). */
