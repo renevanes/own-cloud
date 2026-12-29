@@ -10,7 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 /** Welke vormen de app kan tekenen (web/shared/bouwstenen.js). Een hoger getal = er kwam een bouwsteen bij die een stijl nodig kan hebben. */
-export const BOUWSTENEN = 3;
+export const BOUWSTENEN = 4;
 export const VORMEN = {
   dag: ["rug", "balken", "wijzerplaat", "koers", "halten", "plan", "guilloche", "ramen"],
   cijfers: ["staafjes", "getallen", "klokjes", "lijntjes", "halten", "maten", "rozetten", "ramen"],
@@ -24,38 +24,51 @@ const HOEKEN = ["recht", "gewoon", "rond"];
  * zoals het altijd was. Iemand kan per scherm de opbouw van een andere stijl kiezen (src/indeling.ts). Uitleg: stijlen/LEESMIJ.md, "Opbouw".
  */
 
-/** De naam van een stuk, een paar stukken samen op één vel, of een la die je van onderaf omhoog trekt. */
-export type Plek = string | string[] | { la: string[] };
+/**
+ * Waar iets staat: de naam van een stuk, een paar stukken samen op één vel, of een vak met meer erin: een `la` die je van onderaf omhoog trekt, een `rol` die de
+ * hoogte krijgt die over is en zelf schuift, of `naast`, waarin alles naast elkaar staat. Vakken mogen in elkaar.
+ */
+export type Plek = string | string[] | { la: Plek[] } | { rol: Plek[] } | { naast: Plek[] };
 export interface Opbouw {
-  /** Op de telefoon alles onder elkaar op één scherm; op de computer kolommen, met `breed` hoeveel ruimte elk krijgt. */
-  vandaag?: { telefoon: Plek[]; computer: { breed: number; stukken: Plek[] }[] };
-  /** Naast een geopende mail, als het scherm breed genoeg is. */
-  mail?: { naast: string[] };
+  /** Op de telefoon alles onder elkaar op één scherm; op de computer kolommen, met `breed` hoeveel ruimte elk krijgt. `titel`: op de telefoon staat bovenaan de datum in plaats van "Vandaag", voluit of kort. */
+  vandaag?: { titel?: "datum" | "dag"; telefoon: Plek[]; computer: { breed: number; stukken: Plek[] }[] };
+  /** `naast`: naast een geopende mail, als het scherm breed genoeg is. `boven`: boven de berichten in je inbox. */
+  mail?: { naast?: string[]; boven?: string[] };
   /** Onder een geopende mail; blijft staan terwijl je leest. */
   bericht?: { onder: string[] };
-  /** De balk met knoppen: `plus` zet er een knop Nieuw bij, `breed` zet op de computer de namen naast de iconen. */
-  balk?: { telefoon?: "plus"; computer?: "breed" };
+  /** De balk met knoppen, zie BALK. */
+  balk?: { telefoon?: (typeof BALK.telefoon)[number]; computer?: (typeof BALK.computer)[number] };
+  /** Achter alle schermen het licht van de dag: heel zacht, en het loopt mee met de tijd. Dit hoort bij de stijl zelf en is niet los te kiezen. */
+  achter?: "licht";
 }
+/** Overal komt er een knop Nieuw bij, behalve bij `zoek`: dat is één veld om iets te zoeken of te doen. `zweeft`: los van de rand. `breed`: namen naast de iconen, `boven`: een rij bovenaan. */
+export const BALK = { telefoon: ["plus", "zweeft", "zoek"], computer: ["plus", "breed", "boven", "zoek"] } as const;
 export const SCHERMEN = ["vandaag", "mail", "bericht", "balk"] as const;
-/** De stukken per scherm waar ze op passen; dezelfde als in web/stukken (test/opbouw.test.ts). `rest` is wat iemand zelf op Vandaag zette en nog nergens staat. */
-export const STUKKEN = { vandaag: ["lucht", "week", "tijdlijn", "wacht", "rest"], mail: ["week", "tijdlijn"], bericht: ["antwoord"] } as const;
+/** De stukken per plaats waar ze op passen; dezelfde als in web/stukken (test/opbouw.test.ts). `rest` is wat iemand zelf op Vandaag zette en nog nergens staat. */
+export const STUKKEN = {
+  vandaag: ["daarna", "dagbalk", "groet", "later", "lucht", "postgetal", "postlijst", "programma", "rest", "straks", "takengetal", "tijdlijn", "uren", "vrij", "wacht", "week", "zin"],
+  mail: ["dagbalk", "programma", "tijdlijn", "week"], boven: ["eerst"], bericht: ["acties", "antwoord"],
+} as const;
 
 /** Wat er mis is met een opbouw, of null. */
 export function opbouwFout(o: unknown): string | null {
   const ding = (x: unknown): x is Record<string, unknown> => !!x && typeof x === "object" && !Array.isArray(x), alleen = (x: Record<string, unknown>, ...velden: string[]) => Object.keys(x).every((k) => velden.includes(k));
-  if (!ding(o) || !Object.keys(o).length || !alleen(o, ...SCHERMEN)) return "opbouw noemt een scherm dat niet bestaat";
-  const gezien = new Set<string>();
-  const rij = (soort: keyof typeof STUKKEN, l: unknown): l is string[] => Array.isArray(l) && l.length > 0 && l.length <= 8 && l.every((s) => typeof s === "string" && (STUKKEN[soort] as readonly string[]).includes(s) && !gezien.has(s) && gezien.add(s));
-  const plekken = (l: unknown) => Array.isArray(l) && l.length > 0 && l.length <= 8 && l.every((p) => (typeof p === "string" ? rij("vandaag", [p]) : ding(p) ? alleen(p, "la") && rij("vandaag", p.la) : rij("vandaag", p)));
+  if (!ding(o) || !Object.keys(o).length || !alleen(o, ...SCHERMEN, "achter")) return "opbouw noemt een scherm dat niet bestaat";
+  const gezien = new Set<string>(), lijst = (l: unknown): l is unknown[] => Array.isArray(l) && l.length > 0 && l.length <= 8, eenVan = (x: unknown, namen: readonly string[]) => x === undefined || namen.includes(x as string);
+  const rij = (soort: keyof typeof STUKKEN, l: unknown): boolean => lijst(l) && l.every((s) => typeof s === "string" && (STUKKEN[soort] as readonly string[]).includes(s) && !gezien.has(s) && gezien.add(s));
+  /** Hooguit drie vakken diep; anders is het op geen scherm meer te lezen. */
+  const plekken = (l: unknown, diep = 0): boolean => lijst(l) && diep < 4 && l.every((p) => (typeof p === "string" ? rij("vandaag", [p]) : ding(p) ? Object.keys(p).length === 1 && alleen(p, "la", "rol", "naast") && plekken(Object.values(p)[0], diep + 1) : rij("vandaag", p)));
   if (o.vandaag !== undefined) {
-    if (!ding(o.vandaag) || !alleen(o.vandaag, "telefoon", "computer")) return "opbouw van vandaag klopt niet";
+    if (!ding(o.vandaag) || !alleen(o.vandaag, "titel", "telefoon", "computer") || !eenVan(o.vandaag.titel, ["datum", "dag"])) return "opbouw van vandaag klopt niet";
     gezien.clear(); if (!plekken(o.vandaag.telefoon)) return "opbouw van vandaag op de telefoon klopt niet";
     gezien.clear(); const k = o.vandaag.computer;
     if (!Array.isArray(k) || !k.length || k.length > 4 || !k.every((x) => ding(x) && alleen(x, "breed", "stukken") && typeof x.breed === "number" && x.breed >= 1 && x.breed <= 12 && plekken(x.stukken))) return "opbouw van vandaag op de computer klopt niet";
   }
-  for (const [scherm, veld] of [["mail", "naast"], ["bericht", "onder"]] as const) { gezien.clear(); const x = o[scherm]; if (x !== undefined && !(ding(x) && alleen(x, veld) && rij(scherm, x[veld]))) return `opbouw van ${scherm} klopt niet`; }
-  if (o.balk !== undefined && !(ding(o.balk) && alleen(o.balk, "telefoon", "computer") && [undefined, "plus"].includes(o.balk.telefoon as undefined) && [undefined, "breed"].includes(o.balk.computer as undefined))) return "opbouw van de balk klopt niet";
-  return null;
+  gezien.clear();
+  if (o.mail !== undefined && !(ding(o.mail) && Object.keys(o.mail).length && alleen(o.mail, "naast", "boven") && (o.mail.naast === undefined || rij("mail", o.mail.naast)) && (o.mail.boven === undefined || rij("boven", o.mail.boven)))) return "opbouw van mail klopt niet";
+  if (o.bericht !== undefined && !(ding(o.bericht) && alleen(o.bericht, "onder") && rij("bericht", o.bericht.onder))) return "opbouw van bericht klopt niet";
+  if (o.balk !== undefined && !(ding(o.balk) && alleen(o.balk, "telefoon", "computer") && eenVan(o.balk.telefoon, BALK.telefoon) && eenVan(o.balk.computer, BALK.computer))) return "opbouw van de balk klopt niet";
+  return eenVan(o.achter, ["licht"]) ? null : "achter is licht of niets";
 }
 
 export interface Stijl {
@@ -65,6 +78,7 @@ export interface Stijl {
   kleur: { h: number; c: number; kleur: string; /** Voor wat eruit springt in een tekening. */ tweede?: string };
   /** Het vlak bovenaan een scherm: "kleur" is de volle kleur, getallen zijn een donkere tint ervan (helderheid en sterkte). Zonder is er geen vlak. */
   held?: "kleur" | { l: number; c: number }; /** De bovenbalk op de telefoon heeft de kleur van dat vlak; de statusbalk van je telefoon wordt dan ook zo. */ boven?: boolean;
+  /** Van zichzelf donker, ook overdag. Wie bij Weergave licht of donker koos, houdt dat. */ stand?: "donker";
   hoeken?: string; /** De naam van het lettertype in stijl.css. */ letter?: string;
   vormen: Partial<Record<keyof typeof VORMEN, string>>;
   /** Hoe de schermen zijn opgebouwd, als dat anders is dan gewoon. */ opbouw?: Opbouw;
@@ -88,6 +102,7 @@ export function beschrijvingFout(id: string, s: Stijl): string | null {
   if (!getal(s.kleur?.h, 0, 360) || !getal(s.kleur.c, 0, 3) || !hex(s.kleur.kleur) || (s.kleur.tweede !== undefined && !hex(s.kleur.tweede))) return "kleur klopt niet";
   if (s.held !== undefined && s.held !== "kleur" && !(getal(s.held?.l, 0, 0.5) && getal(s.held.c, 0, 0.3))) return "held klopt niet";
   if (s.boven !== undefined && !(s.boven === true && s.held)) return "boven kan alleen met een held";
+  if (s.stand !== undefined && s.stand !== "donker") return "stand is donker of niets";
   if (s.hoeken !== undefined && !HOEKEN.includes(s.hoeken)) return "hoeken klopt niet";
   if (s.letter !== undefined && !/^[A-Za-z0-9 ]{1,40}$/.test(s.letter)) return "letter klopt niet";
   for (const [soort, vorm] of Object.entries(s.vormen ?? {})) if (!(VORMEN as Record<string, readonly string[]>)[soort]?.includes(vorm)) return `de vorm ${soort}: ${vorm} bestaat niet`;

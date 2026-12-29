@@ -109,7 +109,7 @@ export function createVandaag({ api, esc, taken, agenda, post, metTerugknop, pos
     vakken.get("agenda").hidden = metDag || !erop("agenda");
     if (!bouw) bouwstenen().vandaag({ post: mag("mail") && st.post, taken: mag("taken") && st.taken, week: mag("agenda") && st.week, grens: dagGrens });
     // Bouwt een stijl dit scherm zelf op (opbouw.js), dan tekenen zijn stukken je dag; hieronder alleen nog wat daar niet in zit.
-    if (bouw) opbouw().teken({ week: st.week, taken: st.taken, thuis: st.thuis, fout: st.agenda.fout, kleuren: st.kleur, geladen: st.geladen, grens: dagGrens, mag });
+    if (bouw) opbouw().teken({ week: st.week, post: st.post, taken: st.taken, thuis: st.thuis, fout: st.agenda.fout, kleuren: st.kleur, geladen: st.geladen, grens: dagGrens, mag });
     const { agenda: na, taken: nt, mail: nm, thuis: nh, notities: nn } = verdeel(metDag), morgen = new Date(); morgen.setHours(24, 0, 0, 0);
     const leeg = (d, tekst) => `<li class="dag-leeg">${esc(d.fout ?? tekst)}</li>`;
     const meer = (naam, over) => { const a = $(`[data-meer="${naam}"]`); a.textContent = over > 0 ? `Nog ${over}` : "Alles"; };

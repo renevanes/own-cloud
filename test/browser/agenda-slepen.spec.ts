@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Locator, type Page } from "@playwright/test";
 
 const errors: string[] = [];
 const dag = (n: number, u: number, m = 0) => new Date(2027, 2, 1 + n, u, m).getTime(); // maandag 1 maart 2027
@@ -15,9 +15,11 @@ async function klaar(page: Page, request: any, width: number, afspraken: object[
   if (balk) await expect(page.locator("#healthBanner")).not.toHaveAttribute("hidden");
 }
 const alles = (page: Page) => page.evaluate(async () => (await (await fetch(`/api/events?from=${new Date(2027, 2, 1).getTime()}&to=${new Date(2027, 2, 15).getTime()}`)).json()).map((e: any) => [e.title, e.occurrence_start, e.occurrence_end])) as Promise<[string, number, number][]>;
+/** Na elke wijziging tekent de week zich opnieuw. Een afspraak die net vervangen wordt heeft dan heel even geen plek: meet opnieuw. */
+async function plek(el: Locator) { let b: Awaited<ReturnType<Locator["boundingBox"]>> = null; await expect.poll(async () => (b = await el.boundingBox())).not.toBeNull(); return b! as { x: number; y: number; width: number; height: number }; }
 /** Sleept met de muis `dagen` kolommen en `min` minuten; `onder` pakt de onderrand. */
 async function sleep(page: Page, titel: string, dagen: number, min: number, onder = false) {
-  const el = page.locator(".week-kolom .week-ev", { hasText: titel }).first(), b = (await el.boundingBox())!, k = (await page.locator(".week-kolom").first().boundingBox())!;
+  const el = page.locator(".week-kolom .week-ev", { hasText: titel }).first(), b = await plek(el), k = await plek(page.locator(".week-kolom").first());
   const x = b.x + b.width / 2, y = onder ? b.y + b.height - 3 : b.y + 10;
   await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + 8, y + 2, { steps: 3 }); await page.mouse.move(x + dagen * k.width, y + min / 1440 * k.height, { steps: 6 });
   await expect(page.locator(".week-ev.schim")).toHaveCount(1); await page.mouse.up();
@@ -35,7 +37,7 @@ test("met de muis: verplaatsen, terugzetten, langer maken, een reeks en Escape",
   await sleep(page, "Zwemles", 0, 60); await vraag.getByRole("button", { name: "Alleen deze keer" }).click(); await expect(meld).toContainText("Zwemles staat nu op");
   expect((await alles(page)).filter((e) => e[0] === "Zwemles").map((e) => e[1])).toEqual([dag(0, 14), dag(1, 13), dag(2, 13)]);
   // Escape breekt af, en een gewone klik opent nog steeds de afspraak.
-  const b = (await page.locator(".week-ev", { hasText: "Tandarts" }).boundingBox())!; await page.mouse.move(b.x + 20, b.y + 10); await page.mouse.down(); await page.mouse.move(b.x + 300, b.y + 60, { steps: 4 }); await page.keyboard.press("Escape"); await page.mouse.up();
+  const b = await plek(page.locator(".week-ev", { hasText: "Tandarts" })); await page.mouse.move(b.x + 20, b.y + 10); await page.mouse.down(); await page.mouse.move(b.x + 300, b.y + 60, { steps: 4 }); await page.keyboard.press("Escape"); await page.mouse.up();
   await expect(page.locator(".schim")).toHaveCount(0); expect((await alles(page)).find((e) => e[0] === "Tandarts")![1]).toBe(dag(1, 10));
   await page.clock.runFor(200); await page.locator(".week-ev", { hasText: "Tandarts" }).click(); await expect(page.locator("#eventDlg")).toBeVisible(); expect(errors).toEqual([]);
 });
@@ -45,7 +47,7 @@ test.describe("met je vinger", () => {
   test("even vasthouden en slepen verplaatst; vegen bladert gewoon", async ({ page, request }) => {
     await klaar(page, request, 390, [{ title: "Kapper", start: dag(1, 10), end: dag(1, 11) }]);
     const cdp = await page.context().newCDPSession(page), raak = (type: string, x?: number, y?: number) => cdp.send("Input.dispatchTouchEvent", { type: type as any, touchPoints: x === undefined ? [] : [{ x, y: y! }] });
-    const ev = page.locator(".week-ev", { hasText: "Kapper" }), b = (await ev.boundingBox())!, k = (await page.locator(".week-kolom").first().boundingBox())!, x = b.x + b.width / 2, y = b.y + 12;
+    const ev = page.locator(".week-ev", { hasText: "Kapper" }), b = await plek(ev), k = await plek(page.locator(".week-kolom").first()), x = b.x + b.width / 2, y = b.y + 12;
     await raak("touchStart", x, y); await page.clock.runFor(500); await expect(page.locator(".schim")).toHaveCount(1); const boven = await page.locator(".week-uren").evaluate((el) => el.scrollTop);
     for (let i = 1; i <= 6; i++) await raak("touchMove", x + i * k.width * 3 / 6, y + i * 20 / 6 * 2.2); await raak("touchEnd");
     await expect(page.locator("#melding")).toContainText("Kapper staat nu op vrijdag 5 maart om 11:00"); expect((await alles(page))[0][1]).toBe(dag(4, 11));

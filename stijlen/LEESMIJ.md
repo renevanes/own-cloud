@@ -74,11 +74,25 @@ Standaard verandert een stijl alleen hoe iets eruitziet. Met `opbouw` in `stijl.
 ```
 
 - Een scherm dat je weglaat blijft zoals het altijd was. Zonder `opbouw` verandert er niets.
-- `vandaag.telefoon`: van boven naar beneden, samen precies één scherm hoog. Een naam is een stuk, een rij namen is één vel met die stukken, en `la` is een la die je van onderaf omhoog trekt.
-- `vandaag.computer`: kolommen, met `breed` hoeveel ruimte elk krijgt.
-- `mail.naast`: een kolom naast je mail, vanaf 1560 punten breed. `bericht.onder`: wat onder een geopende mail blijft staan.
-- `balk`: `"plus"` zet een knop Nieuw in de balk (er past dan een app minder in), `"breed"` zet op de computer de namen naast de iconen.
-- `bouwstenen` is dan minstens 3.
+- Een scherm is een rij van stukken, van boven naar beneden. Op elke plek mag staan:
+  - `"zin"`: een stuk;
+  - `["later"]`: één vel met die stukken erop;
+  - `{ "naast": [...] }`: naast elkaar, zoals tegels;
+  - `{ "rol": [...] }`: een deel dat zelf schuift, terwijl de rest blijft staan;
+  - `{ "la": [...] }`: een la die je van onderaf omhoog trekt (alleen op de telefoon).
+  Ze mogen in elkaar, tot drie diep.
+- `vandaag.telefoon` is samen precies één scherm hoog. `vandaag.computer` zijn kolommen, met `breed` hoeveel ruimte elk krijgt. `vandaag.titel` zet op de telefoon de datum bovenaan in plaats van "Vandaag": `"datum"` (dinsdag 29 december) of `"dag"` (di 29 dec).
+- `mail.naast`: een kolom naast je mail, vanaf 1560 punten breed. `mail.boven`: boven je inbox. `bericht.onder`: wat onder een geopende mail blijft staan.
+- `balk`: de vorm van de balk, apart voor telefoon en computer.
+  - `"plus"`: met een knop Nieuw erin (op de telefoon past er dan een app minder in);
+  - `"zweeft"` (telefoon): los van de rand, met Nieuw ernaast;
+  - `"breed"` (computer): de namen naast de iconen;
+  - `"boven"` (computer): een rij bovenaan, met je scherm eronder over de volle breedte;
+  - `"zoek"`: met één veld om te zoeken en te doen (`web/features/doebalk.js`), op de computer ook met Ctrl+K.
+- `achter: "licht"`: het licht van de dag achter alle schermen. De kleuren staan dan op `body` als `--lucht-boven`, `--lucht-midden` en `--lucht-zon`; de stijl maakt er zelf een `--behang` van.
+- `bouwstenen` is dan minstens 3, en 4 voor alles wat Focus, Lucht en Blokken erbij brachten (`naast`, `rol`, `titel`, `boven`, `achter`, `stand`, de andere balken en de stukken met een 4 in de tabel).
+
+Los van de opbouw kan een stijl met `"stand": "donker"` uit zichzelf donker zijn. Kiest iemand zelf licht of donker, dan geldt dat.
 
 | Stuk | Op | |
 | --- | --- | --- |
@@ -88,17 +102,28 @@ Standaard verandert een stijl alleen hoe iets eruitziet. Met `opbouw` in `stijl.
 | `wacht` | vandaag | mail, taken en klusjes die op je wachten, elk met één knop |
 | `rest` | vandaag | de gewone blokken die iemand zelf koos en die nog in geen ander stuk zitten. Laat je hem weg, dan komt hij er vanzelf onderaan bij: niemand raakt iets kwijt |
 | `antwoord` | bericht | snelle antwoorden en een veld om te beantwoorden |
+| `zin` (4) | vandaag | je dag in één zin: wat er nu is of zo komt, en wat daarna. Zet de kleur van die afspraak in `--dag-kleur` |
+| `groet` (4) | vandaag | goedemorgen, goedemiddag of goedenavond |
+| `dagbalk` (4) | vandaag, mail | je dag als één liggende balk |
+| `programma` (4) | vandaag, mail | je afspraken als kaarten onder elkaar, met de vrije tijd ertussen |
+| `straks` (4) | vandaag | één grote kaart voor wat er nu of straks is, met de kaart of het gesprek; hoe dichtbij het is staat in `--deel` |
+| `daarna`, `later` (4) | vandaag | de afspraak erna als tegel; de rest van de dag als lijst |
+| `vrij` (4) | vandaag | je eerste vrije stuk, met een knop om het vast te zetten |
+| `postgetal`, `takengetal`, `uren` (4) | vandaag | tegels met een groot cijfer: nieuwe mail, taken, en hoe vol je week is |
+| `postlijst` (4) | vandaag | je laatste mails |
+| `eerst` (4) | boven je inbox | de eerste mail waar iemand een antwoord op wil, met de vraag groot |
+| `acties` (4) | bericht | klaar, later, inplannen en antwoorden onder je duim |
 
 Een stuk is code: één bestand in `web/stukken/` met `export const stuk = { scherm, dekt, maak }`, dat zichzelf tekent met wat het krijgt (`web/features/opbouw.js`). `dekt` noemt de blokken van Vandaag die erin zitten,
 `vult: true` geeft het de hoogte die over is. Zet de naam ook in `STUKKEN` (`src/stijlen/pakket.ts`; `test/opbouw.test.ts` vergelijkt ze) en verhoog `BOUWSTENEN` als er al een versie uit is zonder dat stuk. De opmaak
-staat in `web/shared/opbouw.css` en gebruikt alleen tokens; een stijl maakt het af. Bij Instellingen, Weergave en indeling, Indeling kan iemand per scherm de opbouw van een andere stijl kiezen.
+staat in `web/shared/opbouw.css`, `stukken.css` en `balken.css` en gebruikt alleen tokens; een stijl maakt het af. Bij Instellingen, Weergave en indeling, Indeling kan iemand per scherm de opbouw van een andere stijl kiezen.
 
 ## Een stijl maken
 
 1. Kopieer een map en pas de naam aan. Draai de app met `npm run dev`: een wijziging zie je na verversen.
 2. Begin met de waarden die `web/shared/skins.css` bovenaan gebruikt (`--behang`, `--kaart`, `--knop-rand`, `--kop-vlak` …). Daarmee klopt elk scherm al. Doe daarna pas het bijzondere.
 3. Kijk op de telefoon en op de computer, in licht, donker en zwart, en met een thema als Hoog contrast.
-4. `npm test -- test/stijlen.test.ts` en `npx playwright test skins` meten of alles leesbaar is en binnen zijn kader past. Een nieuwe map doet vanzelf mee.
+4. `npm test -- test/stijlen.test.ts` en `npx playwright test skins` meten of alles leesbaar is en binnen zijn kader past. Een nieuwe map doet vanzelf mee. Heeft hij een gloed of een doorzichtig vlak onder letters, meet die dan op het beeld zelf (`test/helpers/opdepunten.ts`, voorbeeld `test/browser/stijldag.spec.ts`).
 5. Maak de plaatjes en zet `versie` hoger.
 
 Een nieuwe tekening is wel code: een functie in een bestand naast `web/shared/bouwstenen.js` (hulpjes staan in `tekenen.js`), aangesloten in `DAG`, `CIJFERS` of `POST`, met zijn naam in `VORMEN` (`pakket.ts`).

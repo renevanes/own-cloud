@@ -132,6 +132,11 @@ export function createZoeken({ api, esc, me, openers }, delen) {
     wissel() { st.overal = false; st.blad = 0; if (st.q) zoek(); else teken(""); },
     /** Terug van een resultaat: je zoekwoord staat er nog; de lijst wordt stil ververst. */
     show() { void recent.laad().then(() => { if (!st.q) teken(""); }); if (st.q) return zoek(); teken(""); veld.focus(); },
+    /** Voor de zoek- en doebalk (doebalk.js): het beste van elk onderdeel (schermen en knoppen van de app achteraan), een regel ervan, en die openen. */
+    async paar(q, aantal = 3) { const o = delen.omgevingen.open(); return (await api("/api/zoeken?" + new URLSearchParams({ q, aantal, ...(o ? { omgeving: o.id } : {}) }))).groepen.filter((g) => g.items.length).sort((a, b) => (a.soort === "instellingen") - (b.soort === "instellingen")); },
+    regel, async open(g, r, q) { recent.vraag(q); recent.geopend(g.soort, g.icoon, r, false); await openResultaat(g.soort, r, g.items); },
+    /** Het hele scherm, met deze vraag er al in. */
+    alles(q) { veld.value = q; nieuw(); location.hash = "zoeken"; },
     /** Bij uitloggen: niets blijft op dit apparaat staan. */
     vergeet: recent.vergeet,
   };
