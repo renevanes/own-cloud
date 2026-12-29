@@ -191,7 +191,8 @@ export const wijzers = (k: Kijker) => (alles().lijst.get(k.taal) ?? alles().lijs
 
 // ───────── Zoeken ─────────
 
-const mag = (w: Wijzer, k: Kijker) => !(w.deel && !k.delen?.includes(w.deel)) && !(w.zonder && k.delen?.includes(w.zonder)) && magApp(/^#meer\/([a-z-]+)$/.exec(w.naar)?.[1], k) && !(w.als.includes("eigenaar") && !k.eigenaar) && !(w.als.includes("kosten") && !k.kosten) && !(w.als.includes("logboek") && !k.logboek) && !(w.als.includes("browser") && k.app) && !(w.als.includes("veiligwerken") && !samenAan()) && !staatUit(/^#([a-z-]+)/.exec(w.naar)?.[1] ?? "");
+/** Veilig werken kan de eigenaar vast bekijken voordat het aanstaat; de uitleg voor iedereen hoort er dan nog niet bij. */
+const mag = (w: Wijzer, k: Kijker) => !(w.deel && !k.delen?.includes(w.deel)) && !(w.zonder && k.delen?.includes(w.zonder)) && magApp(/^#meer\/([a-z-]+)$/.exec(w.naar)?.[1], k) && !(w.als.includes("eigenaar") && !k.eigenaar) && !(w.als.includes("kosten") && !k.kosten) && !(w.als.includes("logboek") && !k.logboek) && !(w.als.includes("browser") && k.app) && !(w.als.includes("veiligwerken") && !samenAan() && !(k.eigenaar && w.soort !== "hulp")) && !staatUit(/^#([a-z-]+)/.exec(w.naar)?.[1] ?? "");
 /** Een app die er in deze cloud niet is, of die een ander voor je dichthoudt, komt niet in beeld. */
 function magApp(id: string | undefined, k: Kijker) { return !id || id === "anderen" || !!k.kiesbaar?.includes(id); }
 /** Woorden die in elke vraag kunnen staan en niets zeggen over welke instelling iemand zoekt. */

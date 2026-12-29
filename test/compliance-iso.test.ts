@@ -27,12 +27,15 @@ after(async () => { await app.close(); db.close(); fs.rmSync(tmp, { recursive: t
 
 test("Veilig werken: pas aan nadat de afspraken zijn vastgelegd, en dan voor iedereen", async () => {
   ok(await call("GET", "/api/veiligwerken", undefined, sanne), 404); assert.equal(ok(await call("GET", "/api/me", undefined, sanne)).user.veiligwerken ?? ok(await call("GET", "/api/me", undefined, sanne)).veiligwerken, undefined);
+  // De eigenaar kan het vast bekijken en vindt het dus ook; een ander pas als het aanstaat.
+  const vindt = async (wie?: string) => /veiligwerken/.test(JSON.stringify(ok(await call("GET", "/api/zoeken?q=korte%20lessen&soort=instellingen", undefined, wie)))); assert.deepEqual([await vindt(), await vindt(sanne)], [true, false]);
   ok(await call("PUT", "/api/compliance/samen", { aan: true, lessen: true }), 409);
   const t = await taak("stuk:afspraken"); assert.deepEqual([t.wie, t.doe], ["klaar", { hoe: "stuk", id: "afspraken" }]);
   const s = ok(await call("GET", "/api/compliance/stuk/afspraken")); assert.match(s.voorstel, /meld je dat meteen bij Veilig werken/); assert.doesNotMatch(s.voorstel, /\[/);
   ok(await call("POST", "/api/compliance/stuk/afspraken", { tekst: s.voorstel, maanden: 12 })); assert.equal((await taak("samen")).doe.hoe, "samen");
   ok(await call("PUT", "/api/compliance/samen", { aan: true, lessen: true }, kijker), 403); ok(await call("PUT", "/api/compliance/samen", { aan: true, lessen: true }));
   const v = ok(await call("GET", "/api/veiligwerken", undefined, sanne)); assert.deepEqual([v.aan, v.afspraken.akkoord, v.lessen.length, v.gemeld], [true, null, 6, []]); assert.match(JSON.stringify(ok(await call("GET", "/api/me", undefined, sanne))), /"veiligwerken":true/);
+  assert.equal(await vindt(sanne), true);
   assert.ok(ok(await call("GET", "/api/doen", undefined, sanne)).items.some((d: any) => d.id === "mij:veiligwerken" && d.naar === "veiligwerken"));
 });
 
