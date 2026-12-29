@@ -19,6 +19,8 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const adb = (...a: string[]) => execFileSync("adb", a, { encoding: "utf8", maxBuffer: 64 << 20, timeout: 90_000 });
 const sh = (cmd: string) => adb("shell", cmd).trim();
 const shot = (naam: string) => fs.writeFileSync(path.join(out, `${naam}.png`), execFileSync("adb", ["exec-out", "screencap", "-p"], { maxBuffer: 64 << 20, timeout: 20_000 }));
+import sharp from "sharp"; // TIJDELIJK
+const kijk = async (naam: string) => console.log(`BEELD ${naam} ${(await sharp(path.join(out, `${naam}.png`)).resize(400).webp({ quality: 45 }).toBuffer()).toString("base64")}`); // TIJDELIJK
 const versie = () => Number(/versionCode=(\d+)/.exec(sh(`dumpsys package ${PKG}`))?.[1]);
 const voor = () => /ResumedActivity.*/.exec(sh("dumpsys activity activities"))?.[0] ?? "";
 async function until<T>(wat: string, fn: () => T | Promise<T>, ms = 60_000): Promise<NonNullable<T>> {
@@ -56,12 +58,12 @@ try {
   // Wat je dan ziet, en of de knoppen echt op het goede scherm van de telefoon uitkomen.
   await page.evaluate(() => { location.hash = "#over"; });
   await page.getByRole("button", { name: "Waarom lukt dat niet?" }).click();
-  const venster = page.locator("#weigeringDlg"); await venster.waitFor(); await sleep(700); shot("1-uitleg");
+  const venster = page.locator("#weigeringDlg"); await venster.waitFor(); await sleep(700); shot("1-uitleg"); await kijk("1-uitleg");
   await venster.locator("summary").click(); await venster.locator("[data-scherm=toestel]").click();
-  await until("Over de telefoon", () => /settings/i.test(voor())); await sleep(1500); shot("2-over-de-telefoon"); console.log("  ", voor()); open();
+  await until("Over de telefoon", () => /settings/i.test(voor())); await sleep(1500); shot("2-over-de-telefoon"); await kijk("2-over-de-telefoon"); console.log("  ", voor()); open();
   sh("settings put global development_settings_enabled 1");
   await venster.locator("[data-scherm=ontwikkelaar]").click();
-  await until("Opties voor ontwikkelaars", () => /settings/i.test(voor())); await sleep(1500); shot("3-ontwikkelaar"); console.log("  ", voor()); open();
+  await until("Opties voor ontwikkelaars", () => /settings/i.test(voor())); await sleep(1500); shot("3-ontwikkelaar"); await kijk("3-ontwikkelaar"); console.log("  ", voor()); open();
   klopt(await venster.isVisible(), "terug in de app staat de uitleg er nog");
 
   // De maker is bekend (antwoord 1): dezelfde knop werkt de app nu gewoon bij.
@@ -69,12 +71,12 @@ try {
   await venster.locator("[data-nu]").click();
   await until("de nieuwe versie staat erop", () => versie() > oud, 240_000);
   klopt(versie() > oud, `is de maker bekend, dan gaat bijwerken goed (nu ${versie()})`);
-  open(); await sleep(4000); shot("4-bijgewerkt");
+  open(); await sleep(4000); shot("4-bijgewerkt"); await kijk("4-bijgewerkt");
   klopt(sh(`pidof ${PKG}`), "de nieuwe versie start");
   console.log("PASS weigering"); process.exit(0);
 } catch (e) {
   console.log(`::error::FAIL weigering: ${(e as Error).message.replace(/\n/g, " ").slice(0, 900)}`);
-  try { shot("fout"); console.log(voor()); } catch { /* scherm bezet */ }
+  try { shot("fout"); await kijk("fout"); console.log(voor()); } catch { /* scherm bezet */ }
   try { console.log(adb("logcat", "-d", "-t", "3000").split("\n").filter((l) => /eigencloud|Verif|PackageInstaller|FATAL|AndroidRuntime/i.test(l)).slice(-60).join("\n")); } catch { /* te druk */ }
   process.exit(1);
 }

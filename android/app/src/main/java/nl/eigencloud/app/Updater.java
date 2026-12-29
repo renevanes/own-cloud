@@ -441,11 +441,12 @@ final class Updater {
     }
 
     static Map<String, Object> status(Context c) {
+        String fout = Prefs.str(c, "update.error"); // vóór de weigering: InstallReceiver bewaart hem erna, dus zo horen de twee altijd bij elkaar
         Weigering w = weigering(c);
         return Json.obj("current", BuildConfig.VERSION_NAME, "available", Prefs.str(c, "update.version"),
                 "currentNotes", new java.util.ArrayList<Object>(WhatsNew.changesOf(WhatsNew.log(c), BuildConfig.VERSION_NAME)),
                 "checked", Prefs.num(c, "update.checked"),
-                "auto", Prefs.flag(c, Prefs.AUTO_INSTALL), "mobiel", Prefs.flag(c, Prefs.UPDATE_MOBIEL), "canInstall", canInstall(c), "error", Prefs.str(c, "update.error"),
+                "auto", Prefs.flag(c, Prefs.AUTO_INSTALL), "mobiel", Prefs.flag(c, Prefs.UPDATE_MOBIEL), "canInstall", canInstall(c), "error", fout,
                 "geweigerd", w == null ? null : w.soort,
                 "installing", Prefs.str(c, "update.installing"), "voortgang", voortgang(c));
     }
