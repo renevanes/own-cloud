@@ -153,5 +153,7 @@ test("gezondheid en problemen komen erin; een kenmerk van een andere server is t
   // Ook hoe de back-uptests ervoor staan, en waarom een oefening nog niet begint.
   const tests = { doelen: [{ id: "compleet", stand: "goed", gelukt: NU, volgende: 0, plekken: [{ naam: "Parijs", stand: "goed" }] }], tests: [], ramp: { bezig: null, waarom: "prijs", plek: null, prijs: null, grens: 1 } };
   const t = regelsVanStand(null, null, null, null, null, tests); assert.ok(t.some((r) => /^back-uptest compleet: goed, .*volgende zo meteen \(Parijs goed\)$/.test(r)), t.join("\n")); assert.ok(t.includes("oefening: kan nu niet: prijs, prijs ?, grens 1 euro"));
+  const loopt = (bezig: object) => regelsVanStand(null, null, null, null, null, { ...tests, ramp: { ...tests.ramp, bezig: { begin: NU, tot: NU, plek: "Parijs", stap: "aansluiten", gedaan: 3, van: 9, ...bezig } } }).find((r) => r.startsWith("oefening"));
+  assert.match(loopt({ fase: "bij" })!, /^oefening: bezig met bij aansluiten 3\/9, sinds .*, uiterlijk .* in Parijs/); assert.match(loopt({ fase: "opruimen" })!, /^oefening: bezig met opruimen, sinds /);
   zetLogdoos(null); d.sluit();
 });

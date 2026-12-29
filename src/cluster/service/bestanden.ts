@@ -207,6 +207,9 @@ export function fetchBlob(cluster: ClusterService, rel: string, van?: string, vr
   return p;
 }
 
+/** Pas als dit klaar is, staat het er ook na een stroomstoring nog. */
+async function vastOpSchijf(pad: string) { const f = await fs.promises.open(pad, "r"); try { await f.sync(); } finally { await f.close(); } }
+
 export async function doFetchBlob(cluster: ClusterService, rel: string, van?: string, vraag = true): Promise<boolean> {
   const abs = path.join(cluster.dataDir, rel);
   if (await pakUit(abs)) { cluster.zoektocht.gevonden(rel); return true; }
@@ -243,9 +246,10 @@ export async function doFetchBlob(cluster: ClusterService, rel: string, van?: st
       await pipeline(stream, dec, out);
       const m = SHA_IN_NAME.exec(rel);
       if (m && !rel.includes("/thumbs/") && hash.digest("hex") !== m[1]) throw new Error("hash klopt niet");
-      const fd = fs.openSync(tmp, "r"); try { fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+      // Naast de rest, niet ertussen: een trage schijf doet er tientallen milliseconden over, en die van acht bestanden tegelijk kosten samen weinig meer dan die van één.
+      await vastOpSchijf(tmp);
       fs.renameSync(tmp, abs);
-      const directory = fs.openSync(path.dirname(abs), "r"); try { fs.fsyncSync(directory); } finally { fs.closeSync(directory); }
+      await vastOpSchijf(path.dirname(abs));
       cluster.zoektocht.gevonden(rel); cluster.inArchief.delete(rel);
       if (cluster.raft.isLeader() && cluster.stores.length && (i >= vanaf || i < eerst.length)) naarElkeOpslag(cluster, rel); // kwam van een server, dus misschien staat het in geen enkele opslag
       return true;
