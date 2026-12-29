@@ -3,6 +3,7 @@ import crypto from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { object } from "../../apiContract.js";
 import { persoon, requireAuth, uid } from "../../auth.js";
+import { magMailNaar } from "../../bewaartermijn/vast.js";
 import { cloudGeldt } from "../../beleid/index.js";
 import { runtime } from "../../cluster/runtime.js";
 import { db } from "../../db.js";
@@ -53,6 +54,7 @@ export function spamRoutes(app: FastifyInstance) {
     const me = uid(req), ik = persoon(req), m = db.prepare("SELECT id, folder, from_addr, from_name, subject, body_text, substr(body_html,1,200000) AS body_html FROM messages WHERE id=? AND user_id=?").get(req.params.id, me) as Kern & { from_name: string | null; subject: string | null } | undefined;
     if (!m) return reply.code(404).send({ error: "Bericht niet gevonden" });
     if (["sent", "drafts"].includes(m.folder)) return reply.code(400).send({ error: "Dit bericht is van jezelf" });
+    magMailNaar(me, [m.id], "spam");
     const echt = /"Afzender bevestigd/.test((db.prepare("SELECT details FROM mail_security WHERE message_id=?").pluck().get(m.id) as string | undefined) ?? "");
     const hosts = sporen([...new Set(linksUit({ html: m.body_html ?? "", tekst: m.body_text ?? "" }).map((l) => l.host))], m.from_addr ?? "", echt, modelVan(me).model), id = crypto.randomUUID();
     db.transaction(() => {

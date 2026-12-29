@@ -21,6 +21,7 @@ import { reserveSpace, spoolUpload } from "../work.js";
 import { access, kijktMee, sharedWith } from "./delen.js";
 import { addFile, change, childByName, createFolder, overwrite, pathOf, copyTree, trash, treeIds, treeSize, uploadDir, viewType } from "./store.js";
 import { bestandErbij } from "../delen/erbij.js";
+import { slotOp } from "../bewaartermijn/vast.js";
 import { magDaarheen } from "../kluis/plek.js";
 import { sendContent } from "./stuur.js";
 import { blocked, fail, getFile, rommel, type FileRow } from "./basis.js";
@@ -293,7 +294,7 @@ export async function davRoutes(app: FastifyInstance, urls: string[], wie: (req:
         const names = propNames(await readXml(req));
         // Windows en Mac zetten zo de datum van een gekopieerd bestand; de rest nemen we voor kennisgeving aan.
         const stamp = names.find((n) => n.name === "Win32LastModifiedTime" || n.name === "getlastmodified"), at = stamp ? Date.parse(stamp.value) : NaN;
-        if (at > 0 && at <= Date.now()) db.prepare("UPDATE files SET updated=? WHERE id=?").run(at, p.file!.id);
+        if (at > 0 && at <= Date.now() && (p.file!.updated > Date.now() - 864e5 || !slotOp(p.file!))) db.prepare("UPDATE files SET updated=? WHERE id=?").run(at, p.file!.id);
         return multistatus(reply, `<D:response><D:href>${xml(href(root, segments, !!p.file!.is_folder))}</D:href><D:propstat><D:prop>${names.map(named).join("")}</D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response>`);
       }
       case "PUT": {

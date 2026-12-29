@@ -30,6 +30,7 @@ import { isNamens, leestNamens, noteerLezen } from "../machtigen/post.js";
 import { agendaBij } from "../machtigen/agenda.js";
 import { onderteken } from "../ondertekening/kern.js";
 import { metTeam, teamSql, type Keuze } from "../postvakken/team.js";
+import { magMailNaar } from "../bewaartermijn/vast.js";
 
 const FOLDERS = ["inbox", "sent", "archive", "trash", "spam", "drafts"] as const;
 
@@ -162,6 +163,7 @@ export function mailRoutes(app: FastifyInstance) {
     const { folder, is_read, is_starred } = req.body ?? {};
     if (folder && !FOLDERS.includes(folder as (typeof FOLDERS)[number])) return reply.code(400).send({ error: "Onbekende map" });
     const van = folder && db.prepare("SELECT folder FROM messages WHERE id = ? AND user_id = ?").pluck().get(req.params.id, uid(req)) as string | undefined;
+    if (folder) magMailNaar(uid(req), [Number(req.params.id)], folder);
     const r = db.prepare(`UPDATE messages SET folder = COALESCE(?, folder), is_read = COALESCE(?, is_read), is_starred = COALESCE(?, is_starred) WHERE id = ? AND user_id = ?`)
       .run(folder ?? null, is_read === undefined ? null : Number(is_read), is_starred === undefined ? null : Number(is_starred), req.params.id, uid(req));
     if (!r.changes) return reply.code(404).send({ error: "Niet gevonden" });
@@ -175,6 +177,7 @@ export function mailRoutes(app: FastifyInstance) {
     const msg = db.prepare("SELECT id, folder FROM messages WHERE id = ? AND user_id = ?").get(req.params.id, uid(req)) as { id: number; folder: string } | undefined;
     if (!msg) return reply.code(404).send({ error: "Niet gevonden" });
     if (msg.folder !== "trash") {
+      magMailNaar(uid(req), [msg.id], "trash");
       db.prepare("UPDATE messages SET folder = 'trash' WHERE id = ?").run(msg.id);
       return { ok: true, movedToTrash: true };
     }

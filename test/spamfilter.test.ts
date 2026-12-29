@@ -144,6 +144,11 @@ test("nepmail melden: naar Spam, anderen gewaarschuwd, en terug te draaien", asy
   assert.equal(ok(await call("GET", "/api/mail/nepmail")).lijst.length, 0);
   assert.equal(db.prepare("SELECT COUNT(*) FROM mail_rules WHERE pattern='info@bank.nl'").pluck().get(), 0);
   assert.equal((await call("POST", `/api/mail/nepmail/${r.id}/weg`, {})).statusCode, 404);
+  // Ligt de mail vast door een bewaartermijn, dan blijft hij staan, met de reden erbij.
+  ok(await call("POST", "/api/mail/labels", { name: "Bewijs" })); db.prepare("UPDATE messages SET labels='[\"Bewijs\"]' WHERE id=?").run(id);
+  const t = ok(await call("POST", "/api/bewaartermijnen", { soort: "label", ding: "Bewijs", termijn: "84m", vanaf: "wijziging", vast: 1, daarna: "niets" }));
+  const vast = await call("POST", `/api/mail/messages/${id}/nepmail`); assert.equal(vast.statusCode, 423); assert.match(vast.json().error, /ligt vast/); assert.equal(map(id), "inbox");
+  assert.ok(t.id);
 });
 
 test("signalen: valse namen en vreemde letters, en gewone mail blijft schoon", () => {
