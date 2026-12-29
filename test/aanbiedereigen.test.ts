@@ -4,7 +4,9 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { waitFor } from "./helpers/cluster.js";
 import { fakeS3 } from "./helpers/fake-s3.js";
+import { fakeScaleway, SCW } from "./helpers/fake-scaleway.js";
 import { nepOpenstack } from "./helpers/nep-openstack.js";
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "aanbiedereigen-"));
@@ -21,6 +23,7 @@ const { metEigen, uitDeApp } = await import("../src/cluster/eigenopslag.js");
 const { storeOfferId } = await import("../src/cluster/costs.js");
 const { opslagIds } = await import("../src/cluster/adapters.js");
 const { lokaalVoorTests } = await import("../src/veiligophalen.js");
+const { resetRateLimitsForTests } = await import("../src/security/rateLimit.js");
 
 const nep = nepOpenstack({ regios: ["RegionOne", "RegionTwo"], netten: [{ name: "public", extern: true, gedeeld: true }], rechtstreeks: true,
   vormen: [{ id: "v1", name: "klein", ram: 4096, vcpus: 2, disk: 40 }, { id: "v2", name: "groot", ram: 8192, vcpus: 4, disk: 80 }],
@@ -28,14 +31,14 @@ const nep = nepOpenstack({ regios: ["RegionOne", "RegionTwo"], netten: [{ name: 
 const s3 = fakeS3();
 let wolk: Awaited<ReturnType<typeof nep.alsServer>>, s3Adres = "", app: Awaited<ReturnType<typeof buildApp>>, token = "";
 
-const inst = new Map<string, string>(), losgemaakt: string[] = [];
+const inst = new Map<string, string>(), losgemaakt: string[] = [], gebeurd: string[] = []; let leider = "n-1";
 const nodes: { id: string; kind: string; provider: string; region: string; size?: string; server_id: string; status: string }[] = [{ id: "n-1", kind: "data", provider: "scaleway", region: "nl-ams-1", size: "DEV1-M", server_id: "s-1", status: "ready" }];
 const svc = {
-  db, raft: { isLeader: () => true, status: () => ({ leaderId: "n-1" }) }, nodes: () => nodes, policy: () => ({ placement: [] as { provider: string }[] }), event() {},
+  db, self: { id: "n-1" }, raft: { isLeader: () => true, status: () => ({ leaderId: leider }) }, nodes: () => nodes, policy: () => ({ placement: [] as { provider: string }[] }), event(...a: unknown[]) { gebeurd.push(a.join(" ")); },
   opslagMaten: [{ name: "scaleway-nl-ams", bytes: 12e9 }], recoveryInfo: () => ({ stores: svc.cfg.stores.map((s) => ({ name: s.name, lag: 0 })) }),
   getSetting: (k: string) => inst.get(k) ?? null, setSettingRaw: (k: string, v: string) => void inst.set(k, v),
   async applyAdminConfig() { pasToe(this.getSetting(EIGEN_INST)); },
-  cfg: { cluster: "mijn-cloud", domain: "eigen.test", dns: [], providers: {} as Record<string, Record<string, string>>, stores: [{ name: "scaleway-nl-ams", type: "fs", purpose: "replica" }] as { name: string; type: string; purpose: string; region?: string; endpoint?: string; bucket?: string; uitApp?: boolean }[] },
+  cfg: { cluster: "mijn-cloud", masterKey: "ab".repeat(32), domain: "eigen.test", dns: [], providers: {} as Record<string, Record<string, string>>, stores: [{ name: "scaleway-nl-ams", type: "fs", purpose: "replica" }] as { name: string; type: string; purpose: string; region?: string; endpoint?: string; bucket?: string; uitApp?: boolean }[] },
   async zetBeheer(w: object) { Object.assign(this.cfg, w); },
   async linkBackup(s: never) { this.cfg.stores = [...this.cfg.stores.filter((x) => x.name !== (s as { name: string }).name), s]; return { complete: false }; },
   async unlinkStore(naam: string) { losgemaakt.push(naam); this.cfg.stores = this.cfg.stores.filter((s) => s.name !== naam); return { ok: true }; },
@@ -161,7 +164,7 @@ test("opslag koppelen: alleen als hij werkt, zichtbaar in de app, en een push va
   assert.deepEqual((metEigen(svc.cfg.stores as never, [{ name: "ander" }]) as { name: string }[]).map((x) => x.name), ["ander", naam]);
   assert.deepEqual(Object.keys(uitDeApp(svc.cfg.providers, { hetzner: {} }) as object), [ID, "hetzner"]);
   await mis("DELETE", `${pad}/${ID}/plek?soort=opslag&id=eu-west-1`, undefined, /gebruikt deze locatie/);
-  await mis("DELETE", `/api/security/clouds/scaleway/opslag/scaleway-nl-ams`, undefined, /niet in de app gekoppeld/);
+  await mis("DELETE", `/api/security/clouds/scaleway/opslag/scaleway-pl-waw`, undefined, /is er niet meer/);
   await goed("DELETE", `/api/security/clouds/${ID}/opslag/${naam}`);
   assert.deepEqual(losgemaakt, [naam]); assert.equal(s3.buckets.size, 1, "er wordt niets gewist");
 
@@ -186,6 +189,41 @@ test("maakt de aanbieder zelf sleutels, dan hoef je bij het koppelen niets in te
     assert.doesNotMatch(JSON.stringify(await cloud("infomaniak")), /VANZELF|heel-geheim/);
     await goed("DELETE", `${url}/${naam}`);
   } finally { st.maakSleutel = echt; delete svc.cfg.providers.infomaniak; losgemaakt.length = 0; }
+});
+
+test("je cloud maakt de opslag zelf: de sterke sleutel wordt nergens bewaard, en wat er loopt of misging staat op het scherm", async () => {
+  resetRateLimitsForTests(); const scw = fakeScaleway(); process.env.EIGEN_SCW_API = `http://127.0.0.1:${await scw.listening}`; process.env.CLUSTER_FAST = "1";
+  try {
+    await goed("PUT", `${pad}/scaleway/plek`, { soort: "opslag", id: "fr-par", stad: "Parijs", land: "FR", adres: s3Adres });
+    const url = "/api/security/clouds/scaleway/opslag/maken", b = { plek: "fr-par", doel: "werk", velden: { ...SCW }, password: PW }, maken = async () => (await vraag("GET", pad)).json.maken, klaar = () => waitFor("klaar", async () => { const m = await maken(); return !m || m.fout; }, 20_000, 50);
+    const s = (await cloud("scaleway")).opslagMaken; assert.deepEqual([s.velden.map((v: { key: string }) => v.key), s.zonder, s.plekken.length], [["accessKey", "secretKey"], false, 3]);
+    assert.equal((await cloud("hetzner")).opslagMaken, null); await mis("POST", "/api/security/clouds/hetzner/opslag/maken", { ...b, velden: {} }, /kan je cloud geen opslag maken/);
+    const up = (await cloud("upcloud")).opslagMaken; assert.deepEqual([up.zonder, up.traag, up.plekken.map((p: { naam: string }) => p.naam)], [false, true, ["Frankfurt", "Helsinki", "Stockholm", "Kopenhagen"]]); assert.deepEqual((await cloud("upcloud")).opslagStap, { gb: 250, price: 5 });
+    await mis("POST", url, { ...b, password: "fout wachtwoord" }, /wachtwoord/); await mis("POST", url, { ...b, velden: { accessKey: SCW.accessKey } }, /Vul nog in: Geheime sleutel/); await mis("POST", url, { ...b, plek: "ergens" }, /locatie/);
+    assert.deepEqual([await maken(), scw.st.projecten.length], [null, 0]);
+
+    // Het gaat mis: er staat waarom, zonder de sleutel, en je kunt het verbergen.
+    scw.st.weiger = true; await goed("POST", url, b); await klaar(); let m = await maken(); assert.deepEqual([m.aanbieder, m.plek, m.doel], ["scaleway", "fr-par", "werk"]); assert.match(m.fout, /niet voor een toepassing/); await goed("DELETE", "/api/security/opslag-maken"); assert.equal(await maken(), null); scw.st.weiger = false;
+
+    // Het lukt: gekoppeld met alleen de beperkte sleutel. Zolang het loopt kan er geen tweede bij.
+    let door = () => {}; const wacht = new Promise<void>((r) => { door = r; }); s3.st.traag = () => wacht; await goed("POST", url, b); assert.equal((await maken()).fout, undefined); await mis("POST", url, b, /zet al opslag klaar/);
+    s3.st.traag = () => null; door(); await klaar(); assert.equal(await maken(), null);
+    const w = svc.cfg.stores.find((x) => x.name === "scaleway-fr-par")!; assert.deepEqual([w.purpose, w.uitApp], ["replica", true]); assert.match(w.bucket!, /^eigen-cloud-werk-[0-9a-f]{12}$/);
+    const alles = JSON.stringify([[...inst], svc.cfg, gebeurd, (await vraag("GET", pad)).json]); assert.ok(!alles.includes(SCW.secretKey) && !alles.includes(SCW.accessKey), "de sterke sleutel staat nergens");
+    await mis("POST", url, b, /al zo'n opslag/);
+    // Loskoppelen en later terugkomen: dezelfde bucket, dus wat er nog staat hoeft niet opnieuw.
+    await goed("DELETE", "/api/security/clouds/scaleway/opslag/scaleway-fr-par"); await goed("POST", url, b); await klaar(); assert.equal(svc.cfg.stores.find((x) => x.name === "scaleway-fr-par")!.bucket, w.bucket);
+
+    // Viel de server die het deed weg, dan zegt je cloud dat, in plaats van eeuwig te wachten.
+    inst.set("opslag_maken", JSON.stringify({ aanbieder: "scaleway", plek: "nl-ams", doel: "werk", sinds: 1, node: "n-1" })); assert.match((await maken()).fout, /begon intussen opnieuw/);
+    inst.set("opslag_maken", JSON.stringify({ aanbieder: "scaleway", plek: "nl-ams", doel: "werk", sinds: 1, node: "n-2" })); assert.match((await maken()).fout, /wisselde van server/); leider = "n-2"; assert.equal((await maken()).fout, undefined, "de andere server is bezig"); leider = "n-1"; await goed("DELETE", "/api/security/opslag-maken");
+  } finally { s3.st.traag = () => null; svc.cfg.stores = svc.cfg.stores.filter((x) => !x.uitApp); losgemaakt.length = 0; await goed("POST", `${pad}/scaleway/standaard`); delete process.env.EIGEN_SCW_API; delete process.env.CLUSTER_FAST; await scw.close(); }
+});
+
+test("opslag die buiten de app is gekoppeld kan ook los, met dezelfde grens", async () => {
+  svc.cfg.stores.push({ name: "upcloud-kopie", type: "s3", purpose: "backup" }, { name: "scaleway-fr-par-backup", type: "s3", purpose: "backup" });
+  const echt = svc.unlinkStore; svc.unlinkStore = async () => ({ ok: false }); await mis("DELETE", "/api/security/clouds/upcloud/opslag/upcloud-kopie", undefined, /niet alles staat al in je andere back-ups/); svc.unlinkStore = echt;
+  await goed("DELETE", "/api/security/clouds/upcloud/opslag/upcloud-kopie"); assert.deepEqual(losgemaakt, ["upcloud-kopie"]); svc.cfg.stores.pop(); losgemaakt.length = 0;
 });
 
 test("een eigen aanbieder weghalen neemt sleutel en instellingen mee", async () => {

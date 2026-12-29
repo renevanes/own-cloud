@@ -309,7 +309,7 @@ div.files-empty { display: grid; justify-items: center; gap: 12px; padding: 40px
 [data-uitkomst] summary { min-height: 40px; display: flex; align-items: center; color: var(--accent); cursor: pointer; }
 .clouds-dlg a, [data-sec="clouds"] p a, [data-sec="profiel"] p a { color: var(--accent); }
 .clouds-dlg .sv-lijst .switch { flex: 1; } .clouds-dlg .row.wrap + :is(.fold, div) { margin-top: 10px; }
-.clouds-stappen { margin: 8px 0 14px; padding-left: 22px; }
+.clouds-stappen { margin: 8px 0 14px; padding-left: 22px; } [data-sec="clouds"] > .note[data-nofold] { margin-bottom: 14px; } [data-sec="clouds"] > [data-nofold] .row > button { flex: none; }
 .clouds-stappen li { margin: 8px 0; }
 :is(.files-dlg, .bijlage-dlg, .groep-dlg) .row:has(> h3), #gezinDlg .row:has(> h3) { align-items: center; }
 .files-acts { list-style: none; margin: 8px -8px 0; padding: 0; }

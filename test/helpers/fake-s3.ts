@@ -16,7 +16,7 @@ export function fakeS3() {
   /** `hangt`: geen antwoord geven, zoals bij een storing. `ingetrokken`: toegangssleutels die niet meer werken.
    *  `bestandMs`: zo lang duurt het voordat een bestand (mail, foto) is aangenomen. Wijzigingen in de database gaan gewoon door.
    *  `traag`: waar hij met dit verzoek op wacht. */
-  const st = { hangt: false, /** Buckets die een slot per bestand weigeren, zoals een aanbieder zonder object-lock. */ geenSlot: new Set<string>(), /** Buckets waar de sleutel mag lezen en toevoegen, maar niets wissen. */ nietWissen: new Set<string>(), /** Zoveel oude versies per antwoord op ListObjectVersions. */ versiesPerBlad: 1000, bestandMs: 0, /** Zo lang duurt het voordat iets uit het archief te lezen is. */ terugMs: 0, ingetrokken: new Set<string>(), traag: (_methode: string, _bucket: string, _key: string): Promise<void> | null => null };
+  const st = { /** Wie wat deed: "PUT bucket sleutel". */ wie: new Set<string>(), hangt: false, /** Buckets die een slot per bestand weigeren, zoals een aanbieder zonder object-lock. */ geenSlot: new Set<string>(), /** Buckets waar de sleutel mag lezen en toevoegen, maar niets wissen. */ nietWissen: new Set<string>(), /** Zoveel oude versies per antwoord op ListObjectVersions. */ versiesPerBlad: 1000, bestandMs: 0, /** Zo lang duurt het voordat iets uit het archief te lezen is. */ terugMs: 0, ingetrokken: new Set<string>(), traag: (_methode: string, _bucket: string, _key: string): Promise<void> | null => null };
   const server = http.createServer((req, res) => {
     const chunks: Buffer[] = [];
     req.on("data", (d) => chunks.push(d));
@@ -31,6 +31,7 @@ export function fakeS3() {
       const send = (s: number, xml = "") => { res.writeHead(s, { "content-type": "application/xml" }); res.end(xml); };
       const err = (s: number, code: string) => send(s, `<Error><Code>${code}</Code></Error>`);
       const wie = /Credential=([^/]+)/.exec(`${req.headers.authorization ?? ""} ${u.searchParams.get("X-Amz-Credential") ? `Credential=${u.searchParams.get("X-Amz-Credential")}` : ""}`)?.[1];
+      if (wie) st.wie.add(`${req.method} ${bucketName} ${wie}`);
       if (wie && st.ingetrokken.has(wie)) return err(403, "InvalidAccessKeyId");
       if (!bucketName) return send(200, `<ListAllMyBucketsResult><Buckets>${[...buckets.keys()].map((b) => `<Bucket><Name>${b}</Name></Bucket>`).join("")}</Buckets></ListAllMyBucketsResult>`);
       const b = buckets.get(bucketName);

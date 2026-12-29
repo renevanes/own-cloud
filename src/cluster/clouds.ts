@@ -17,9 +17,12 @@ import { eigenVan, isZelf, zelfLijst } from "./aanbiedereigen.js";
 import { leesKeuzes } from "./aanbiederkeuze.js";
 import { adapters, opslagIds, type KeyCheck, type ProviderAdapter } from "./adapters.js";
 import { checkStorage, genericServersCheck } from "./adapters/check.js";
+import type { Field, StorageRegion } from "./adapters/types.js";
 import { storeOfferId } from "./costs.js";
 import type { ClusterService } from "./service.js";
 import { klasse } from "./lagen.js";
+import { bezigMet } from "./opslagbezig.js";
+import { maakPlekken } from "./opslagmaken.js";
 import type { StoreConfig } from "./stores.js";
 import { MAG_NIET, nieuweSleutel, verbruikCheck } from "./verbruik.js";
 
@@ -95,29 +98,34 @@ export function metWachtwoord(req: FastifyRequest<{ Body: { password: string; co
   return () => { if (!secondFactor(uid(req), req.body.code ?? "")) throw nee(); };
 }
 
+const veldenVoor = (l: Field[]) => l.map((f) => ({ key: f.key, label: f.label, help: f.help, geheim: !!f.secret, optioneel: !!f.optional, voorbeeld: f.placeholder?.replace(/^Bijvoorbeeld /, "") }));
+const plekkenVoor = (a: ProviderAdapter, l: StorageRegion[]) => l.map((r) => ({ id: r.id, naam: r.label, land: r.country, adres: r.endpoint, /** Kan een bestand hier later naar een goedkopere soort? */ zuinig: !!klasse({ name: `${a.id}-${r.id}`, purpose: "replica", region: r.id, endpoint: r.endpoint }, "zuinig") }));
+
 export function cloudRoutes(app: FastifyInstance, kern: () => ClusterService | null) {
   const bewaard = new Map<string, { at: number; controles: Controle[] }>();
 
   app.get("/api/cluster/clouds", async () => {
     const svc = kern(), actief = svc?.db ? svc : null, keuzes = actief ? leesKeuzes(actief) : {}, eigen = actief ? eigenVan(actief) : null;
-    const gekoppeld = (s: StoreConfig, a: ProviderAdapter) => ({ naam: s.name, plek: a.storage!.regions.find((r) => r.id === s.region)?.label ?? "", doel: s.purpose, uitApp: !!s.uitApp, bij: !s.uitApp || !!actief!.recoveryInfo().stores.find((x) => x.name === s.name && x.lag === 0) });
+    const gekoppeld = (s: StoreConfig, a: ProviderAdapter) => ({ naam: s.name, plek: [...a.storage!.regions, ...maakPlekken(a)].filter((r) => r.id === s.region).at(-1)?.label ?? "", doel: s.purpose, uitApp: !!s.uitApp, bij: !s.uitApp || !!actief!.recoveryInfo().stores.find((x) => x.name === s.name && x.lag === 0) });
     return {
-      enabled: !!actief, wijzigen: !!actief && !beheerd(actief), eigen: actief ? zelfLijst(actief) : [],
+      enabled: !!actief, maken: actief ? bezigMet(actief) : null, wijzigen: !!actief && !beheerd(actief), eigen: actief ? zelfLijst(actief) : [],
       /** Hoeveel er in een back-up staat, voor wat een nieuwe opslag ongeveer kost. */
       gb: Math.max(0, ...(actief?.opslagMaten ?? []).map((m) => m.bytes ?? 0)) / 1e9,
       clouds: aanbieders().map((a) => ({
         id: a.id, naam: a.name, url: a.signupUrl,
         servers: a.servers ? [...new Set(a.servers.regions.filter((r) => !r.uit).map((r) => r.city))] : [], kanServers: !!a.servers,
         zelf: eigen?.zelf.find((z) => z.id === a.id) ?? null, aangepast: !!eigen?.aanpassing[a.id] && !isZelf(a.id),
-        opslagPlekken: (a.storage?.regions ?? []).filter((r) => !r.uit).map((r) => ({ id: r.id, naam: r.label, land: r.country, adres: r.endpoint, /** Kan een bestand hier later naar een goedkopere soort? */ zuinig: !!klasse({ name: `${a.id}-${r.id}`, purpose: "replica", region: r.id, endpoint: r.endpoint }, "zuinig") })), opslagHulp: a.storage?.keyHelp ?? "",
+        opslagPlekken: plekkenVoor(a, (a.storage?.regions ?? []).filter((r) => !r.uit)), opslagHulp: a.storage?.keyHelp ?? "",
         /** Maakt je cloud de sleutels voor de opslag zelf, en mag je het adres zelf invullen? */
-        opslagVanzelf: !!a.storage?.maakSleutel && !!actief?.cfg.providers[a.id], opslagAdres: !!a.storage?.customEndpoint, opslagPrijs: a.storage?.pricePerGbMonth ?? null,
+        opslagVanzelf: !!a.storage?.maakSleutel && !!actief?.cfg.providers[a.id], opslagAdres: !!a.storage?.customEndpoint, opslagPrijs: a.storage?.pricePerGbMonth ?? null, opslagStap: a.storage?.priceStep ?? null,
+        /** Kan je cloud de opslag hier helemaal zelf maken, en waarmee? */
+        opslagMaken: a.storage?.maken && actief?.cfg.masterKey ? { velden: veldenVoor(a.storage.maken.velden), zonder: !!a.storage.maken.metServers && !!actief.cfg.providers[a.id], traag: !!a.storage.maken.traag, plekken: plekkenVoor(a, maakPlekken(a)) } : null,
         opslagen: actief ? winkels(actief, a.id).map((s) => gekoppeld(s, a)) : [],
         opslag: !!a.storage, adres: !!a.dns,
         rollen: actief ? rollen(actief, a) : [],
         sleutel: !!actief?.cfg.providers[a.id],
         beheerd: !!actief?.cfg.providers[a.id]?.api, keuze: keuzes[a.id] ?? "alles",
-        velden: a.servers ? a.fields.map((f) => ({ key: f.key, label: f.label, help: f.help, geheim: !!f.secret, optioneel: !!f.optional, voorbeeld: f.placeholder?.replace(/^Bijvoorbeeld /, "") })) : [],
+        velden: a.servers ? veldenVoor(a.fields) : [],
       })),
     };
   });

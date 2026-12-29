@@ -16,12 +16,16 @@ import { getAdapter } from "./adapters.js";
 import { prepareStore } from "./admin.js";
 import { aanbieders, beheerd, fout, LEVEND, metWachtwoord, winkels } from "./clouds.js";
 import { haalWeg } from "./eigenopslag.js";
+import { begin, bezigMet, vergeet } from "./opslagbezig.js";
+import { maakPlekken } from "./opslagmaken.js";
 import { prijzenOpnieuw } from "./prijzen.js";
 import type { ClusterService } from "./service.js";
 import { klasse } from "./lagen.js";
 import type { StoreConfig } from "./stores.js";
 
 const LAND = { type: "string", pattern: "^[A-Z]{2}$" }, SOORT = { type: "string", enum: ["servers", "opslag"] };
+/** Zo lang wachten tussen twee keer kijken of de nieuwe opslag al werkt; tegen een nagebootste aanbieder kort. */
+const WACHT_MS = () => (process.env.CLUSTER_FAST === "1" ? 100 : 5000);
 /** Meer dan genoeg voor een mens, en zo kan de instelling niet volstromen. */
 const MAX = { zelf: 20, plekken: 40, types: 200 };
 
@@ -225,9 +229,36 @@ export function aanbiederRoutes(app: FastifyInstance, kern: () => ClusterService
     noteer(uid(req), "cloud-bij", { ip: req.ip, ua: req.headers["user-agent"], detail: `${a.name}, ${r.label}` });
     return { ok: true, naam, beschermd: stappen.filter((s) => !s.ok).length === 0 };
   });
+  /** Je cloud maakt de opslag zelf, met een sterke sleutel die hij daarna vergeet (opslagbezig.ts). Zonder `velden` met de sleutel voor je servers, waar dat kan. */
+  app.post<{ Params: { id: string }; Body: { plek: string; doel?: "backup" | "werk"; velden?: Record<string, string>; password: string; code?: string } }>("/api/security/clouds/:id/opslag/maken", {
+    preHandler: requireOwner, bodyLimit: 16 * 1024,
+    schema: { body: object({ plek: string(64), doel: { enum: ["backup", "werk"] }, velden: { type: "object", additionalProperties: string(1000), maxProperties: 5 }, password: string(1024), code: string(100) }, ["plek", "password"]) },
+  }, async (req) => {
+    const { svc, a } = kies(req.params.id), b = req.body, maken = a.storage?.maken, r = maakPlekken(a).find((x) => x.id === b.plek), tweede = metWachtwoord(req);
+    if (!maken || !svc.cfg.masterKey) throw fout(400, "Bij deze aanbieder kan je cloud geen opslag maken. Koppel opslag die je daar zelf maakte.");
+    if (!r) throw fout(400, "Kies eerst een locatie.");
+    if (!magOpslag(leesKeuzes(svc), a.id)) throw fout(409, "Je koos bij Profiel om hier geen opslag te gebruiken. Pas dat eerst aan.");
+    const nu = bezigMet(svc);
+    if (nu && !nu.fout) throw fout(409, "Je cloud zet al opslag klaar. Wacht tot dat klaar is.");
+    const werk = b.doel === "werk", naam = `${a.id}-${r.id}${werk ? "" : "-backup"}`, soort = (w: "zuinig" | "archief") => klasse({ name: naam, purpose: "replica", region: r.id, endpoint: r.endpoint }, w)?.naam;
+    if (svc.cfg.stores.some((s) => s.name === naam)) throw fout(409, "Op deze plek heb je al zo'n opslag. Kies een andere locatie.");
+    if (werk && !soort("zuinig")) throw fout(400, "Deze opslag heeft geen goedkopere soort. Kies een andere locatie of een extra back-up.");
+    let velden: Record<string, string> = Object.fromEntries(maken.velden.map((f) => [f.key, String(b.velden?.[f.key] ?? "").trim()]));
+    if (Object.values(velden).every((v) => !v) && maken.metServers && svc.cfg.providers[a.id]) velden = { ...svc.cfg.providers[a.id] };
+    const leeg = maken.velden.find((f) => !f.optional && !velden[f.key] && !(maken.metServers && velden.username));
+    if (leeg) throw fout(400, `Vul nog in: ${leeg.label}`);
+    tweede();
+    // Dezelfde naam als de vorige keer: kom je hier later terug, dan gebruikt je cloud wat er nog staat.
+    const bucket = `eigen-cloud-${werk ? "werk" : "kopie"}-${crypto.createHmac("sha256", svc.cfg.masterKey).update(`opslag:${naam}`).digest("hex").slice(0, 12)}`;
+    const wie = { ip: req.ip, ua: req.headers["user-agent"], detail: `${a.name}, ${r.label}` }, wie2 = uid(req);
+    begin(svc, a, velden, { doel: werk ? "replica" : "backup", plek: r.id, naam, bucket, soorten: werk ? [soort("zuinig")!, ...(soort("archief") ? [soort("archief")!] : [])] : [] }, zegt, () => noteer(wie2, "cloud-bij", wie), WACHT_MS());
+    return { ok: true };
+  });
+  app.delete("/api/security/opslag-maken", { preHandler: requireOwner }, async () => { vergeet(nodig()); return { ok: true }; });
+
   app.delete<{ Params: { id: string; naam: string } }>("/api/security/clouds/:id/opslag/:naam", { preHandler: requireOwner }, async (req) => {
     const { svc, a } = kies(req.params.id), s = winkels(svc, a.id).find((x) => x.name === req.params.naam);
-    if (!s?.uitApp) throw fout(404, "Deze opslag is niet in de app gekoppeld. Haal hem weg bij Beheer.");
+    if (!s) throw fout(404, "Deze opslag is er niet meer.");
     await haalWeg(svc, s.name);
     noteer(uid(req), "cloud-weg", { ip: req.ip, ua: req.headers["user-agent"], detail: `${a.name}, ${s.region}` });
     return { ok: true };

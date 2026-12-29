@@ -208,3 +208,19 @@ export const STAPPEN_ZELF = {
     { tekst: "Zoek het adres om in te loggen op. Het staat in het bestand dat je bij de sleutel kunt ophalen, achter auth_url." },
   ],
 };
+
+/**
+ * De sterke sleutel waarmee je cloud zelf een opslagplaats maakt (`storage.maken` in de adapter). Eén keer nodig, daarna bewaart je cloud alleen een beperkte
+ * sleutel. Nagekeken op 29-12-2026: scaleway.com/en/docs/iam/how-to/create-api-keys en upcloud.com/docs/guides/managing-api-tokens.
+ */
+export const STERKE_SLEUTEL = {
+  scaleway: [
+    { tekst: "Open IAM bij Scaleway, kies API keys en dan Generate API key.", naam: "API-sleutels bij Scaleway", url: "https://console.scaleway.com/iam/api-keys" },
+    { tekst: "Maak de sleutel voor jezelf, niet voor een toepassing. Kies bij Expiration 1 hour: dan stopt hij daarna vanzelf." },
+    { tekst: "Kopieer allebei de sleutels. De geheime zie je maar één keer." },
+  ],
+  upcloud: [
+    { tekst: "Kies Account, API tokens, en dan Add new API token. Kies een korte geldigheid.", naam: "UpCloud Hub", url: "https://hub.upcloud.com" },
+    { tekst: "Laat toegang vanaf alle IP-adressen toe en kopieer het token. Je ziet het maar één keer." },
+  ],
+};
