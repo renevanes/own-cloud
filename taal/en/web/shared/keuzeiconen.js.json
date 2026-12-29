@@ -1,0 +1,19 @@
+{
+ "svg:not(.kk), img, i, .ava, .swatch, .omg-stip, .tegel, .glyph": "svg:not(.kk), img, i, .ava, .swatch, .omg-stip, .tegel, .glyph",
+ "small, .fold-state, .muted, .pill, .sv-merk, svg, button, select, input, textarea, output": "small, .fold-state, .muted, .pill, .sv-merk, svg, button, select, input, textarea, output",
+ "Onderdelen": "Parts",
+ ".pf-gevolg dt, .pf-schuif": ".pf-gevolg dt, .pf-schuif",
+ "label.check, .seg label, label.switch": "label.check, .seg label, label.switch",
+ "Alles": "Everything",
+ "Jouw keuze": "Your choice",
+ "summary, h3, legend": "summary, h3, legend",
+ "label > :is(input:not([type=checkbox], [type=radio], [type=range], [type=time], [type=date], [type=number], [type=color]), textarea)": "label > :is(input:not([type=checkbox], [type=radio], [type=range], [type=time], [type=date], [type=number], [type=color]), textarea)",
+ "Afgesloten": "Removed",
+ "Raak ik niets kwijt?": "Is my data safe from loss?",
+ "label:has(> :is(select, [type=time]))": "label:has(> :is(select, [type=time]))",
+ "Beleid en afspraken": "Policy and agreements",
+ "Regels": "Lines",
+ "Pakketten": "Parcels",
+ "Meekijken": "Looking along",
+ "Plek": "Location"
+}

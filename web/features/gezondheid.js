@@ -84,7 +84,7 @@ export function tekenGezondheid({ checks, summary, checkedAt }, { lijst, kop, es
   const nu = klein && mis.length > TEGELIJK + 1 ? mis.slice(0, TEGELIJK) : mis, rest = mis.slice(nu.length);
   const goed = checks.filter((c) => !mis.includes(c)), groepen = [...new Set(goed.map((c) => c.group))];
   lijst.innerHTML = `${mis.length ? `<ul class="gezond-nu">${nu.map(open).join("")}</ul>` : ""}
-    ${rest.length ? `<details class="fold"><summary>Nog ${aantal(rest.length, "punt", "punten")}</summary><ul class="gezond-nu">${rest.map(open).join("")}</ul></details>` : ""}
+    ${rest.length ? `<details class="fold"><summary data-teken="let-op">Nog ${aantal(rest.length, "punt", "punten")}</summary><ul class="gezond-nu">${rest.map(open).join("")}</ul></details>` : ""}
     ${groepen.map((g) => {
     const items = goed.filter((c) => c.group === g).sort((a, b) => ORDE[a.status] - ORDE[b.status]);
     return `${klein ? `<details class="fold"><summary>${esc(g)} · in orde</summary>` : `<div><h3>${esc(g)}</h3>`}<ul class="checks">${items.map((c) => (klein

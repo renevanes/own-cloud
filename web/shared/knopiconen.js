@@ -225,13 +225,17 @@ function geef(knop) {
 
 const zoek = (el) => { if (el.matches?.(KNOP)) geef(el); el.querySelectorAll?.(KNOP).forEach(geef); };
 
-/** Eén keer per pagina aanroepen: geeft de knoppen die er zijn een icoon en houdt de rest bij, en zet de uitleg bij iconen aan. */
-export function volgKnoppen(root = document.documentElement) {
-  zoek(root); volgTooltips(); noemVensters();
+/**
+ * Eén keer per pagina aanroepen: geeft de knoppen die er zijn een icoon en houdt de rest bij, en zet de uitleg bij iconen aan. `ook` krijgt alles
+ * wat erbij komt, zoals `geefTekens` voor kopjes en keuzes (keuzeiconen.js).
+ */
+export function volgKnoppen(root = document.documentElement, ook = () => {}) {
+  zoek(root); ook(root); volgTooltips(); noemVensters();
   new MutationObserver((lijst) => {
     for (const m of lijst) {
       const knop = m.target.closest?.(KNOP);
       if (knop) geef(knop); else m.addedNodes.forEach(zoek);
+      m.addedNodes.forEach((n) => ook(n));
     }
   }).observe(root, { childList: true, subtree: true });
 }

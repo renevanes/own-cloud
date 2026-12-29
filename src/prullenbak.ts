@@ -7,7 +7,7 @@ import { registreerInstelling } from "./beleid/lijst.js";
 
 export const KORTST = 30;
 const DAG = 864e5;
-registreerInstelling({ id: "prullenbak", naam: "Hoe lang iets in de prullenbak blijft", uitleg: "Bestanden, foto's, taken, notities, je kluis en back-ups van apps. Daarna gaan ze definitief weg. Zolang ze er staan, tellen ze mee voor je ruimte.",
+registreerInstelling({ id: "prullenbak", naam: "Hoe lang iets in de prullenbak blijft", icoon: "prullenbak", uitleg: "Bestanden, foto's, taken, notities, je kluis en back-ups van apps. Daarna gaan ze definitief weg. Zolang ze er staan, tellen ze mee voor je ruimte.",
   soort: "getal", vak: "bewaren", standaard: KORTST, strengst: (a: number, b: number) => Math.max(a, b), keuzes: [[30, "30 dagen"], [60, "60 dagen"], [90, "90 dagen"], [180, "Een half jaar"], [365, "Een jaar"]] });
 
 export const bewaarDagen = (userId: number) => Math.max(KORTST, geldt("prullenbak", userId).waarde as number);

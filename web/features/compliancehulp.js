@@ -1,4 +1,5 @@
 import { icoon } from "/shared/iconen.js";
+import { icoonVan } from "/shared/keuzeiconen.js";
 import { kern } from "/shared/schrijfhulp.js";
 import { dag, nf } from "./backupdoelen.js";
 import { knopRij } from "./compliancelijsten.js";
@@ -7,6 +8,8 @@ import { knopRij } from "./compliancelijsten.js";
  * Wat je cloud bij Compliance uit handen neemt: de taken, in één keer goedkeuren, de stukken, het antwoord aan iemand die naar zijn gegevens vraagt, en de AI
  * die meeschrijft. Je cloud zet alles klaar (src/compliance/helpen.ts); hier kijkt de eigenaar het na en zegt ja.
  */
+/** Het icoon van een taak, naar wat je ervoor doet. */
+const DOET = { rij: "schrijf", lijst: "lijst", akkoord: "vink", bijwerken: "ververs", stuk: "tekst", toestellen: "telefoon", scherm: "instellingen", regel: "beveiligd", onderwerp: "goed", samen: "personen", toegang: "sleutel", lekken: "let-op", signaal: "bel" };
 const WIE = { cloud: "Je cloud", ai: "AI" };
 const vinkRij = (attr, kop, klein) => `<li><label class="check"><input type="checkbox" checked ${attr}><span class="grow"><b>${kop}</b>${klein ? `<small>${klein}</small>` : ""}</span></label></li>`;
 
@@ -18,11 +21,11 @@ export function maakHulp({ api, esc, toon, mis, dialog, knoppen, ververs, lijste
   const kopieer = (b, tekst) => navigator.clipboard?.writeText(tekst).then(() => { b.textContent = "Gekopieerd"; }, () => mis(new Error("Kopiëren lukt hier niet. Selecteer de tekst en kopieer hem zelf.")));
 
   // ───────── Taken ─────────
-  const taakRij = (t) => knopRij(`data-taak="${esc(t.id)}"`, esc(t.titel), esc(t.uitleg), t.rang < 2 ? `<span class="sv-merk slecht">Let op</span>` : t.wie === "klaar" ? `<span class="sv-merk goed">Staat klaar</span>` : "");
+  const taakRij = (t, beeld) => knopRij(`data-taak="${esc(t.id)}"`, esc(t.titel), esc(t.uitleg), t.rang < 2 ? `<span class="sv-merk slecht">Let op</span>` : t.wie === "klaar" ? `<span class="sv-merk goed">Staat klaar</span>` : "", beeld);
   /** De eerste paar op het scherm, de rest in een venster. */
-  const eerste = (max = 3) => { const l = stand().taken; return l.length ? `<ul class="meer-group cp-taken" aria-label="Wat je nu kunt doen">${l.slice(0, max).map(taakRij).join("")}${l.length > max ? knopRij("data-taken", "Alles wat er te doen is", l.length === 1 ? "1 taak" : `${nf(l.length)} taken`) : ""}</ul>` : ""; };
+  const eerste = (max = 3) => { const l = stand().taken; return l.length ? `<ul class="meer-group cp-taken" aria-label="Wat je nu kunt doen">${l.slice(0, max).map((t) => taakRij(t, DOET[t.doe.hoe])).join("")}${l.length > max ? knopRij("data-taken", "Alles wat er te doen is", l.length === 1 ? "1 taak" : `${nf(l.length)} taken`, "", "taken") : ""}</ul>` : ""; };
   function alles() {
-    const l = stand().taken, blok = (kop, uitleg, in_) => (in_.length ? `<h4>${kop}</h4><p class="muted">${uitleg}</p><ul class="meer-group">${in_.map(taakRij).join("")}</ul>` : ""), nu = l.filter((t) => t.rang < 2), rest = l.filter((t) => t.rang >= 2);
+    const l = stand().taken, blok = (kop, uitleg, in_) => (in_.length ? `<h4>${kop}</h4><p class="muted">${uitleg}</p><ul class="meer-group">${in_.map((t) => taakRij(t)).join("")}</ul>` : ""), nu = l.filter((t) => t.rang < 2), rest = l.filter((t) => t.rang >= 2);
     toon(`<h3>Alles wat er te doen is</h3>${l.length ? "" : `<p>Er is nu niets te doen.</p>`}${blok("Kan niet wachten", "Hier loopt een termijn.", nu)}${blok("Staat klaar", "Je cloud deed het voorwerk. Jij kijkt het na en zegt ja.", rest.filter((t) => t.wie === "klaar"))}${blok("Alleen jij kunt dit", "Hier kan je cloud niet bij, of hij weet het niet.", rest.filter((t) => t.wie === "jij"))}${knoppen()}`);
   }
   function doe(id) {
@@ -43,7 +46,7 @@ export function maakHulp({ api, esc, toon, mis, dialog, knoppen, ververs, lijste
     let l; try { l = await api(`/api/compliance/register/${soort}`); } catch (err) { return mis(err); }
     const open = l.rijen.filter((r) => r.open), toonWaarde = (v, w) => (v.soort === "keuze" ? v.keuzes.find(([k]) => k === w)?.[1] : v.soort === "dag" && w ? dag(Date.parse(w)) : w) ?? "";
     toon(`<h3>${esc(l.naam)}</h3><p>Klopt dit met hoe jullie werken? Haal het vinkje weg bij wat niet klopt. Dat pas je daarna aan.</p>
-      <ul class="feature-list cp-vinken">${open.map((r) => `<li><label class="check"><input type="checkbox" checked data-vink="${esc(r.id)}" aria-label="${esc(r.waarden.naam)}"></label><details class="grow"><summary>${esc(r.waarden.naam)}</summary><dl>${l.velden.filter((v) => v.id !== "naam" && r.waarden[v.id]).map((v) => `<dt>${esc(v.naam)}</dt><dd>${esc(toonWaarde(v, r.waarden[v.id]))}</dd>`).join("")}</dl></details></li>`).join("")}</ul>
+      <ul class="feature-list cp-vinken">${open.map((r) => `<li><label class="check"><input type="checkbox" checked data-vink="${esc(r.id)}" aria-label="${esc(r.waarden.naam)}"></label><details class="grow"><summary data-geen-icoon>${esc(r.waarden.naam)}</summary><dl>${l.velden.filter((v) => v.id !== "naam" && r.waarden[v.id]).map((v) => `<dt>${esc(v.naam)}</dt><dd>${esc(toonWaarde(v, r.waarden[v.id]))}</dd>`).join("")}</dl></details></li>`).join("")}</ul>
       <p class="error" role="alert"></p>${knoppen(`<button type="button" class="ghost" data-heel>De hele lijst</button>`)}<div class="row"><span class="grow"></span><button type="button" class="primary" data-akkoord>Dit klopt</button></div>`);
     $("[data-heel]").onclick = () => lijsten.open(soort); $("[data-akkoord]").onclick = na(() => stuur(`/api/compliance/register/${soort}/akkoord`, { ids: aan() }), (r) => (r.aantal === open.length ? alles() : lijsten.open(soort, "Opgeslagen.")));
   }
@@ -61,7 +64,7 @@ export function maakHulp({ api, esc, toon, mis, dialog, knoppen, ververs, lijste
   }
 
   // ───────── Wat je cloud zelf doet ─────────
-  const zelfRijen = () => { const d = stand(); return `${d.zelf.map((z) => knopRij(`data-zelf="${z.id}"`, esc(z.naam), esc(z.keuzes.find((k) => k.id === z.stand).naam))).join("")}${knopRij("data-ai", "Hulp van AI bij het schrijven", d.ai.keuze === "eigen" ? "Je eigen AI" : d.ai.keuze === "uit" ? "Uit" : esc(d.ai.buiten.find((k) => k.id === d.ai.keuze).naam))}${knopRij("data-gedaan", "Wat er gebeurde", "Wat je cloud en de AI deden, en wat jij goedkeurde")}`; };
+  const zelfRijen = () => { const d = stand(); return `${d.zelf.map((z) => knopRij(`data-zelf="${z.id}"`, esc(z.naam), esc(z.keuzes.find((k) => k.id === z.stand).naam), "", icoonVan(z.naam))).join("")}${knopRij("data-ai", "Hulp van AI bij het schrijven", d.ai.keuze === "eigen" ? "Je eigen AI" : d.ai.keuze === "uit" ? "Uit" : esc(d.ai.buiten.find((k) => k.id === d.ai.keuze).naam), "", "assistent")}${knopRij("data-gedaan", "Wat er gebeurde", "Wat je cloud en de AI deden, en wat jij goedkeurde", "", "logboek")}`; };
   const keuzes = (naam, l, nu) => `<div role="radiogroup" aria-label="${esc(naam)}" class="cp-keuzes">${l.map((k) => `<label class="check"><input type="radio" name="keuze" value="${esc(k.id)}" ${k.id === nu ? "checked" : ""} ${stand().beheer && !stand().dicht ? "" : "disabled"}><span class="grow"><b>${esc(k.naam)}</b><small>${esc(k.uitleg)}</small></span></label>`).join("")}</div>`;
   const kies = (opnieuw, bewaar) => { for (const r of dialog.querySelectorAll("[name=keuze]")) r.onchange = na(() => bewaar(r.value), () => opnieuw("Opgeslagen.")); };
   function zelf(id, melding = "") {
