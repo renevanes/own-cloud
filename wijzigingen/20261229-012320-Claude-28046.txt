@@ -1,5 +1,0 @@
-Nieuw scherm Back-ups, bij Mijn cloud, Onderhoud en back-ups: kies zelf hoe lang back-ups blijven. Er zijn zes kant-en-klare profielen, zoals Grootvader, vader, zoon of Een jaar terug, en je kunt zelf samenstellen hoeveel dagen, weken, maanden, kwartalen en jaren je bewaart. Ook per opslagplaats anders
-Je ziet eerst wat er weg zou gaan en wat het kost. Kies je niets, dan blijft alles staan. Na een keuze heb je een dag om je te bedenken
-Losse back-ups: maak of bewaar er een met een reden en een einddatum, bijvoorbeeld voor je administratie. Als je wilt op slot, zodat niemand hem eerder kan weghalen
-Kies per back-up de soort opslag: snel, goedkoop of archief. Een back-up uit het archief haal je met één knop weer terug
-Een bestand bewaren gaat niet meer soms mis als je cloud op datzelfde moment ook een ander bestand wegschrijft
