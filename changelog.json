@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.317",
+    "date": "2026-12-29",
+    "changes": [
+      "Nieuw bij Mijn cloud, Servers en aanbieders: Alle onderdelen. Daar staan al je servers, schijven, IP-adressen, firewalls, opslag en domeinen, ook die niet bij je cloud horen. Tik op een regel en je ziet alle gegevens, waar het aan vastzit en wat er wanneer veranderde.",
+      "Bij Updates, Servers, Waar alles staat, Aanbieders en Prijzen tik je op een server en dan zie je alle gegevens ervan.",
+      "Je ziet het meteen als er bij je aanbieder iets anders staat dan je cloud denkt, en wat er misschien onnodig geld kost.",
+      "Bij Alle onderdelen kun je een server nu ook aanpassen: een andere naam geven, opnieuw starten of groter maken. Je ziet eerst wat er gebeurt en wat het kost.",
+      "Staat er bij je aanbieder nog een oude schijf, kopie of adres die niets gebruikt, dan kun je die daar met je wachtwoord weghalen.",
+      "Bij Kosten telt nu mee wat er van je cloud is achtergebleven bij je aanbieder, zoals een oude schijf. Je kunt van daar meteen door om het te bekijken of weg te halen."
+    ]
+  },
+  {
     "version": "1.316",
     "date": "2026-12-29",
     "changes": [

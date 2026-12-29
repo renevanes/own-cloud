@@ -1,4 +1,0 @@
-Voordat je een mail naar buiten stuurt, kijkt je cloud of er per ongeluk iets gevoeligs in staat: een burgerservicenummer, bankpas, pincode, wachtwoord of paspoortnummer, ook in een bijlage. Je ziet wat er is en kiest zelf of het weg mag
-Je krijgt een vraag bij een tikfout in een adres, bij veel zichtbare adressen en bij verborgen bladen of opmerkingen in een Word- of Excelbestand. Vaak zet je het met één tik goed
-Bij Regels, Datalekken voorkomen, kies je of je cloud hierop let, het eerst vraagt of het bericht tegenhoudt
-Vergeet je een bijlage, dan vraagt Mail dat nu vanzelf. Uitzetten kan bij Hoe Mail werkt
