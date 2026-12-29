@@ -31,17 +31,18 @@ export const stappenSchema = { type: "array", maxItems: MAX_STAPPEN, items: { on
   object({ doe: vast("lees"), wat: doel, naam: { ...string(60), minLength: 1 } }, ["doe", "wat", "naam"]),
 ] } };
 
-/** Een adres dat iemand mag openen. In een test staat de website op .test, zonder slot. */
+/** Een adres dat iemand mag openen. In een test staat de website op .test (of op localhost, voor de proef op een telefoon), zonder slot. */
 export const open = { test: false };
+const proef = (h: string) => open.test && /(\.test|^localhost)$/.test(h);
 export function adres(s: string): string {
   const t = s.trim(); let u: URL; try { u = new URL(/^[a-z]+:\/\//i.test(t) ? t : `https://${t}`); } catch { throw fail(400, "Dit adres klopt niet. Vul het in zoals het in de browser staat."); }
-  if (open.test && u.hostname.endsWith(".test")) { u.protocol = "http:"; return u.href; }
+  if (proef(u.hostname)) { u.protocol = "http:"; return u.href; }
   if (u.protocol === "http:") u.protocol = "https:";
   domeinGoed(u.href); // controleert ook het adres zelf
   if (nooit(u.hostname)) throw fail(400, "Op deze website doet Eigen Cloud nooit iets voor je. Dat geldt voor banken, betalen en DigiD.");
   return u.href;
 }
-export const siteVan = (a: string) => (open.test && new URL(a).hostname.endsWith(".test") ? new URL(a).hostname : domeinGoed(a));
+export const siteVan = (a: string) => (proef(new URL(a).hostname) ? new URL(a).hostname : domeinGoed(a));
 /** Wat er in een adres staat om binnen te komen, hoort niet in een stap. */
 export function zonderSleutel(a: string): string { const u = new URL(a); for (const k of [...u.searchParams.keys()]) if (/code|state|token|session|ticket|nonce|auth|sid$|key|secret|hash/i.test(k)) u.searchParams.delete(k); u.hash = /token|code=/i.test(u.hash) ? "" : u.hash; return u.href.slice(0, 1000); }
 

@@ -1,0 +1,2 @@
+Webtaken kan nu ook op je telefoon: open Webtaken in de app, doe iets één keer voor op de website zelf, zoals een factuur ophalen, en daarna doet je telefoon het zelf op de dag die jij kiest. Je wachtwoord blijft op je telefoon en wordt alleen ingevuld op de website waar je het voordeed.
+Per webtaak kies je of je telefoon of je server hem doet. Wil een website niet met je server werken, dan kan het meestal wel op je telefoon.

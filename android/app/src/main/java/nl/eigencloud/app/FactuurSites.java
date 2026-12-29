@@ -26,10 +26,18 @@ final class FactuurSites {
     /** Elke cloud heeft zijn eigen lijst. */
     private static String naam(Context c) { return "websites" + Clouds.achter(c); }
 
-    /** De taak loopt zolang er bij een van je clouds een website bekend is. */
+    /** Webtaken ({@link WebtaakRun}) staan in dezelfde lijst: TAAK + id zegt waar je bij het voordoen was, INLOG + id hoe de app daar inlogt. */
+    private static final String TAAK = "taak:", INLOG = "inlog:";
+
+    /** De taak op de achtergrond loopt zolang er bij een van je clouds iets te doen kan zijn. */
     static void plan(Context c) {
-        for (int nr : Clouds.alle(c)) if (!bekend(Clouds.in(c, nr)).isEmpty()) { FactuurJob.schedule(c); return; }
-        FactuurJob.cancel(c);
+        boolean facturen = false, taken = false;
+        for (int nr : Clouds.alle(c)) {
+            facturen |= !bekend(Clouds.in(c, nr)).isEmpty();
+            taken |= !taken(Clouds.in(c, nr), false).isEmpty();
+        }
+        if (facturen) FactuurJob.schedule(c); else FactuurJob.cancel(c);
+        if (taken) WebtaakJob.schedule(c); else WebtaakJob.cancel(c);
     }
 
     static final class Gegevens {
@@ -59,7 +67,40 @@ final class FactuurSites {
     }
 
     /** Van welke websites deze telefoon de gegevens heeft. */
-    static synchronized List<Object> bekend(Context c) { return new ArrayList<>(Json.map(alles(c), "sites").keySet()); }
+    static synchronized List<Object> bekend(Context c) {
+        List<Object> uit = new ArrayList<>();
+        for (String id : Json.map(alles(c), "sites").keySet()) if (id.indexOf(':') < 0) uit.add(id);
+        return uit;
+    }
+
+    /** Welke webtaken op deze telefoon zijn voorgedaan, of bij welke de app zelf kan inloggen. */
+    static synchronized List<Object> taken(Context c, boolean inlog) {
+        String soort = inlog ? INLOG : TAAK;
+        List<Object> uit = new ArrayList<>();
+        for (String id : Json.map(alles(c), "sites").keySet()) if (id.startsWith(soort)) uit.add(id.substring(soort.length()));
+        return uit;
+    }
+
+    /** Op welke websites deze webtaak mag komen, of null als hij niet op deze telefoon is voorgedaan. */
+    static List<String> taak(Context c, String id) {
+        Gegevens g = van(c, TAAK + id);
+        return g == null ? null : g.domeinen;
+    }
+
+    static boolean zetTaak(Context c, String id, List<String> domeinen) { return zet(c, TAAK + id, new Gegevens("", "", domeinen)); }
+
+    static Gegevens inlog(Context c, String id) { return van(c, INLOG + id); }
+
+    /** {@code alles}: ook waar je bij het voordoen was. */
+    static void vergeetTaak(Context c, String id, boolean alles) {
+        zet(c, INLOG + id, null);
+        if (alles) zet(c, TAAK + id, null);
+    }
+
+    static void vraagInlog(Activity a, String id, String naam, Runnable daarna) {
+        List<String> d = taak(Clouds.vast(a), id);
+        if (d != null) vraag(a, INLOG + id, naam, d, daarna);
+    }
 
     /** {@code g} null: vergeten. */
     private static synchronized boolean zet(Context c, String id, Gegevens g) {

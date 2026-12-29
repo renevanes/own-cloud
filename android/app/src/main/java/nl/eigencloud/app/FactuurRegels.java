@@ -51,8 +51,9 @@ final class FactuurRegels {
     }
 
     /** Invullen, maar alleen als de pagina in dezelfde stap nog op de website staat die net is nagekeken. */
-    static String vulJs(String soort, String waarde, String cfg, String url) {
-        String h = herkomst(url);
+    static String vulJs(String soort, String waarde, String cfg, String url) { return vulOp(herkomst(url), soort, waarde, cfg); }
+
+    static String vulOp(String h, String soort, String waarde, String cfg) {
         if (h == null) return js(ANDERE);
         return "(location.origin===" + js(h) + "?__fr.vul(" + js(soort) + "," + js(waarde) + "," + cfg + "):" + js(ANDERE) + ")";
     }
@@ -98,16 +99,28 @@ final class FactuurRegels {
 
     /** Haalt een pdf op. Alleen waar als er echt een pdf is aangenomen; een foutpagina of een rondje doorsturen telt niet. */
     static boolean haal(String url, String disposition, String referer, String agent, Bron bron) throws IOException {
+        return vraag(url, referer, agent, "application/pdf,*/*", bron, (h, u) -> {
+            byte[] b;
+            try (InputStream in = h.getInputStream()) { b = lees(in); }
+            return isPdf(b) && bron.neem(b, naamVan(h, disposition, u));
+        });
+    }
+
+    /** Wat er met een goed antwoord gebeurt; {@code url} is het adres na het doorsturen. */
+    interface Antwoord { boolean neem(HttpURLConnection h, String url) throws IOException; }
+
+    /** Een adres opvragen zoals de website dat zelf zou doen, met zijn cookies, ook als hij een paar keer doorstuurt. Alleen met https. */
+    static boolean vraag(String url, String referer, String agent, String soort, Bron bron, Antwoord antwoord) throws IOException {
         String u = url;
         for (int hop = 0; hop < 6; hop++) {
-            if (host(u).isEmpty()) return false;
+            if (WebtaakRegels.host(u).isEmpty()) return false;
             HttpURLConnection h = bron.open(u);
             try {
                 h.setInstanceFollowRedirects(false);
                 h.setConnectTimeout(20_000);
                 h.setReadTimeout(60_000);
                 h.setRequestProperty("User-Agent", agent);
-                h.setRequestProperty("Accept", "application/pdf,*/*");
+                h.setRequestProperty("Accept", soort);
                 String ck = bron.cookie(u);
                 if (ck != null) h.setRequestProperty("Cookie", ck);
                 if (referer != null && host(referer).equals(host(u))) h.setRequestProperty("Referer", referer);
@@ -118,18 +131,19 @@ final class FactuurRegels {
                     u = new URL(new URL(u), h.getHeaderField("Location")).toString();
                     continue;
                 }
-                if (code < 200 || code >= 300) return false;
-                byte[] b;
-                try (InputStream in = h.getInputStream()) { b = lees(in); }
-                if (!isPdf(b)) return false;
-                String naam = naamUit(h.getHeaderField("Content-Disposition"));
-                if (naam.isEmpty()) naam = naamUit(disposition);
-                return bron.neem(b, naam.isEmpty() ? naamUitAdres(u) : naam);
+                return code >= 200 && code < 300 && antwoord.neem(h, u);
             } finally {
                 h.disconnect();
             }
         }
         return false;
+    }
+
+    /** De naam die de website het bestand geeft, of "". */
+    static String naamVan(HttpURLConnection h, String disposition, String url) {
+        String naam = naamUit(h.getHeaderField("Content-Disposition"));
+        if (naam.isEmpty()) naam = naamUit(disposition);
+        return naam.isEmpty() ? naamUitAdres(url) : naam;
     }
 
     private static byte[] lees(InputStream in) throws IOException {
