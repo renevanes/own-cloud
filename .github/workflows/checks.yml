@@ -60,6 +60,8 @@ jobs:
       - run: node scripts/face-models.mjs
       - run: npm run typecheck && npm run build
         if: matrix.groep == 'kort'
+      - run: npx playwright install --only-shell chromium   # voor de proeven met webtaken: een echte browser in het hok
+        if: matrix.groep == 'lang'
       - run: npm test -- ${{ matrix.groep }}
       - name: Onthouden dat deze code de proef doorstond (scripts/getest.sh)
         if: github.event.pull_request.head.repo.full_name == github.repository

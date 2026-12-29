@@ -3,7 +3,7 @@
 name: Server-image
 on:
   pull_request:
-    paths: [Dockerfile, .dockerignore, package.json, package-lock.json, scripts/serverbeeld.mjs, .github/workflows/serverbeeld.yml]
+    paths: [Dockerfile, .dockerignore, package.json, package-lock.json, scripts/serverbeeld.mjs, 'hulp/**', 'src/webtaken/browser.ts', .github/workflows/serverbeeld.yml]
   workflow_dispatch:
 permissions:
   contents: read

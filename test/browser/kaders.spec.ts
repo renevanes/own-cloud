@@ -33,6 +33,7 @@ const VENSTERS: Record<string, string[]> = {
   "deel/tekenen": ["[data-doe=nieuw]", "[data-doe=waard]", "#appMenuKnop >> #appInstellen"],
   "deel/onkosten": [".ok-erbij", "#appMenuKnop >> #appInstellen", "#appMenuKnop >> #appInstellen >> #onkostenDlg [data-hoe]"],
   "deel/rooster": ["#appMenuKnop >> #appInstellen", "#appMenuKnop >> #appInstellen >> #roosterDlg [data-hoe]", "[data-doe=niet]", "[data-mijn]"],
+  "deel/webtaken": ["[data-doe=hoe]"],
   "deel/papieren": ["[data-doe=erbij]", "[data-doe=hoe]", "#appMenuKnop >> #appInstellen"],
   "instellingen/verbonden": ["[data-link]", "[data-heb]", "[data-nextcloud]"],
   "deel/vragenlijsten": ["[data-nieuw]", "[data-nieuw] >> #vragenVenster [data-begin=mening]"], "deel/later-lezen": ["#appMenuKnop >> #appInstellen"], "deel/muziek": ["[data-doe=sleutel]"], "deel/pakketten": ["[data-doe=instellen]", "[data-doe=nieuw]"], "deel/signalen": ["[data-doe=nieuw]"], "deel/uitschrijven": ["[data-doe=instellen]"], "deel/pdf": ["[data-doe=plak]"],

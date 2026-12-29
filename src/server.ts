@@ -149,6 +149,7 @@ import { gezienRoutes } from "./bestanden/gezien.js";
 import { ontvangPaginas, ontvangRoutes } from "./bestanden/ontvangen.js";
 import { scanRoutes } from "./bestanden/scannen.js";
 import { persoonlijkRondes, persoonlijkRoutes } from "./persoonlijk/index.js";
+import { webtaakRondes, webtaakRoutes } from "./webtaken/index.js";
 import { geheimlinkRoutes } from "./geheimlink/index.js";
 import { kluisRoutes } from "./kluis/routes.js";
 import { appbackupRoutes } from "./appbackups/routes.js";
@@ -389,7 +390,7 @@ export async function buildApp() {
   await app.register(gezinRoutes);
   await app.register(async (s) => kluisRoutes(s)); await app.register(geheimlinkRoutes); await app.register(async (s) => appbackupRoutes(s));
   await luisteren(app);
-  await app.register(persoonlijkRoutes); persoonlijkRondes(app);
+  await app.register(persoonlijkRoutes); persoonlijkRondes(app); await app.register(webtaakRoutes); webtaakRondes(app);
   await app.register(bestandenDavRoutes); await app.register(computerDavRoutes); await app.register(async (s) => computerRoutes(s)); await app.register(thuisDavRoutes);
   vasteRondes(app);
   app.get("/healthz", async () => ({ ok: true, ...(runtime.opgevolgd() ? { opgevolgd: true } : {}) }));

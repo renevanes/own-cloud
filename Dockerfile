@@ -17,10 +17,14 @@ RUN ORT=node_modules/onnxruntime-node/bin/napi-v6 && ARCH=$(node -p process.arch
   && node scripts/face-models.mjs models
 
 # Freshclam (de lijst met virussen) stopt als het zijn groepen niet mag wisselen, en in de afgesloten container van een server mag niemand dat (src/virus/clamav.ts).
-RUN mkdir hulp && echo 'int initgroups(const char *naam, unsigned groep) { (void)naam; (void)groep; return 0; }' | gcc -shared -fPIC -O2 -x c - -o hulp/groepen.so
+# Het hok voor de browser van webtaken (hulp/hok.c).
+COPY hulp ./hulp
+RUN gcc -O2 -Wall -Wextra -Werror -o hulp/hok hulp/hok.c && echo 'int initgroups(const char *naam, unsigned groep) { (void)naam; (void)groep; return 0; }' | gcc -shared -fPIC -O2 -x c - -o hulp/groepen.so
 
 FROM node:26-trixie-slim
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ffmpeg libheif-examples libheif-plugin-libde265 poppler-utils tesseract-ocr tesseract-ocr-eng tesseract-ocr-nld clamav-daemon clamav-freshclam ca-certificates && rm -rf /var/lib/apt/lists/*
+# De browser zonder scherm voor webtaken (src/webtaken). Draait alleen tijdens een taak.
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends chromium-headless-shell fonts-liberation && rm -rf /var/lib/apt/lists/* && test -x /usr/bin/chromium-headless-shell
 WORKDIR /app
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
