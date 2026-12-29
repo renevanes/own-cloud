@@ -58,7 +58,7 @@ final class WebtaakRun implements WebtaakSpel.Pagina, WebtaakSpel.Omgang, Webtaa
     private final FactuurSites.Gegevens geheim;
     private final Kijker kijker;
     private final Klaar klaar;
-    private final boolean zichtbaar;
+    private final boolean zichtbaar, herstel;
     private final WebtaakBlad blad;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService net = Executors.newSingleThreadExecutor();
@@ -93,6 +93,7 @@ final class WebtaakRun implements WebtaakSpel.Pagina, WebtaakSpel.Omgang, Webtaa
         this.kijker = kijker;
         this.klaar = klaar;
         this.zichtbaar = zicht != null;
+        this.herstel = Json.truthy(taak.get("herstel")); // een oudere cloud kent dit nog niet
         this.eind = begin + (zichtbaar ? 15 : 9) * 60_000L; // Android geeft een achtergrondtaak ongeveer tien minuten
         this.blad = new WebtaakBlad(c, zicht, Json.truthy(taak.get("breed")), this);
     }
@@ -107,6 +108,7 @@ final class WebtaakRun implements WebtaakSpel.Pagina, WebtaakSpel.Omgang, Webtaa
 
     private void loop() {
         String reden = "";
+        List<Object> lijst = List.of();
         WebtaakSpel spel = null;
         try {
             for (int keer = 0; ; keer++) {
@@ -123,15 +125,16 @@ final class WebtaakRun implements WebtaakSpel.Pagina, WebtaakSpel.Omgang, Webtaa
             }
         } catch (WebtaakSpel.Mis e) {
             reden = e.reden;
+            try { if (herstel && mis.isEmpty()) lijst = spel.kandidaten(stappen, reden); } catch (InterruptedException x) { reden = "gestopt"; }
         } catch (InterruptedException e) {
             reden = "gestopt";
         } catch (RuntimeException e) {
             reden = "website";
         }
-        einde(mis.isEmpty() || reden.isEmpty() ? reden : mis, spel == null ? 0 : spel.stap);
+        einde(mis.isEmpty() || reden.isEmpty() ? reden : mis, spel == null ? 0 : spel.stap, lijst);
     }
 
-    private void einde(String reden, int stap) {
+    private void einde(String reden, int stap, List<Object> lijst) {
         main.post(() -> blad.sluit(!zichtbaar));
         net.shutdown();
         try { if (!net.awaitTermination(20, TimeUnit.SECONDS)) net.shutdownNow(); } catch (InterruptedException e) { net.shutdownNow(); }
@@ -139,8 +142,10 @@ final class WebtaakRun implements WebtaakSpel.Pagina, WebtaakSpel.Omgang, Webtaa
         int bij = reden.isEmpty() ? 0 : stap;
         Map<String, Object> wat;
         synchronized (gelezen) { wat = Json.copy(gelezen); }
+        Map<String, Object> uit = Json.obj("reden", reden, "stap", bij, "nieuw", nieuw.get(), "begon", begin, "duur", Math.max(0, nu - begin), "door", zichtbaar ? "zelf" : "vanzelf", "gelezen", wat);
+        if (!lijst.isEmpty()) uit.put("lijst", lijst);
         try {
-            api.sendJson("POST", "/api/webtaken/" + id + "/klaar", Json.obj("reden", reden, "stap", bij, "nieuw", nieuw.get(), "begon", begin, "duur", Math.max(0, nu - begin), "door", zichtbaar ? "zelf" : "vanzelf", "gelezen", wat));
+            api.sendJson("POST", "/api/webtaken/" + id + "/klaar", uit);
         } catch (IOException e) {
             // De bestanden staan er al; alleen het bericht hoe het ging komt nu niet aan.
         }
@@ -252,7 +257,7 @@ final class WebtaakRun implements WebtaakSpel.Pagina, WebtaakSpel.Omgang, Webtaa
 
     @Override public Map<String, Object> robot(String wat) throws WebtaakSpel.Mis, InterruptedException {
         // Kijken mag nog een keer als de pagina net wisselt; iets doen niet.
-        boolean kijkt = wat.matches("(?s)(zoek|stand|staatEr|enterVraagt|lees|cookies)\\(.*");
+        boolean kijkt = wat.matches("(?s)(zoek|stand|staatEr|enterVraagt|lees|cookies|kandidaten)\\(.*");
         for (int keer = 0; ; keer++) {
             kan();
             Map<String, Object> m = WebtaakRegels.kaart(js("__wt." + wat, false));

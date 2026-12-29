@@ -307,8 +307,12 @@ export function createAssistent({ api, esc, section, vandaag, openers, gedrag })
     /** Met één tik een mail, notitie of gesprek laten samenvatten (samenvatten.js). */
     samenvat(over, tekst) { if (!plek()) return; if (st.bezig) stop(); const b = { vraag: tekst, over }; st.beurten.push(b); beantwoord(b); },
     schrijf,
+    /** Is hij al met iets bezig? Wat niet dringend is, onderbreekt dat niet. */
+    druk: () => !!st.bezig || !!schrijft,
     /** Is er een model dat nu kan schrijven? */
     async kan() { if (!st.cloud) await laad(); return !!plek(); },
+    /** Welk model antwoordt er nu (motor/modellen.json)? Leeg als er geen is. */
+    async model() { if (!st.cloud) await laad(); const c = st.cloud?.cloud; return plek() === "telefoon" ? telModel().id : plek() ? (c.gebruikt ?? c.model)?.id ?? "" : ""; },
     async settings(name) { if (name !== "assistent") return; await laad(); tekenInstellingen(); volg(); },
   };
 }

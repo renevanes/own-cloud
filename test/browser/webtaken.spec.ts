@@ -35,7 +35,7 @@ test("een factuur ophalen: inloggen, één keer voordoen, plannen en nog eens la
   await doe("stappen").click(); await expect(dlg.locator("li")).toHaveCount(3); await kiek(page, "stappen"); await dlg.locator("[data-stap]").click(); await dlg.locator("[name=welke]").selectOption("alle"); await dlg.locator("button.primary").click(); await expect(dlg.locator("li").last()).toContainText("alles uit de lijst"); await dlg.locator("[data-close]").click();
   await doe("nu").click(); await expect(venster.locator(".wt-onder")).toContainText("Klaar, met 2 nieuwe bestanden", { timeout: 30_000 }); await v("sluit").last().click();
   // Past er iets niet meer, dan zegt hij bij welke stap.
-  await zend("post", "/__test/webtaken", { ander: true }); await doe("nu").click(); await expect(venster.locator(".wt-onder")).toContainText("Hij stopte bij stap 3", { timeout: 40_000 }); await kiek(page, "gestopt"); await v("sluit").last().click(); await expect(deel.locator(".wt-let")).toContainText("Doe de taak opnieuw voor"); await kiek(page, "taak-gestopt");
+  await zend("post", "/__test/webtaken", { ander: true }); await doe("nu").click(); await expect(venster.locator(".wt-onder")).toContainText("Hij stopte bij stap 3", { timeout: 40_000 }); await kiek(page, "gestopt"); await v("sluit").last().click(); await expect(deel.locator(".wt-let")).toContainText("Hij stopte bij stap 3"); await expect(deel.locator(".wt-nu .file-row").first()).toBeVisible(); await expect(doe("voordoen")).toBeVisible(); await kiek(page, "taak-gestopt");
   await naar(page, "deel/webtaken"); await expect(deel.locator(".file-row")).toContainText("Heeft je even nodig"); await kiek(page, "lijst"); expect(fouten).toEqual([]);
 });
 
@@ -85,4 +85,25 @@ test("in de app doet je telefoon het: daar voordoen, daarna plannen, en zelf lat
 test("zonder de app zegt een taak van je telefoon waar je hem voordoet", async ({ page }) => {
   const { deel, doe, zend } = await begin(page, false), { id } = await zend("post", "/api/webtaken", { naam: "Energie", adres: "mijn.energie.nl", waar: "telefoon" });
   await openOp(page, "deel/webtaken"); await expect(deel.locator(".wt-let")).toContainText("Je telefoon kan het wel"); await naar(page, `deel/webtaken/${id}`); await expect(deel.locator(".wt-let")).toContainText("Open Webtaken in de app"); await expect(doe("voordoen")).toHaveCount(0); await kiek(page, "zonder-app");
+});
+
+test("de website is veranderd: je eigen AI wijst aan wat het nu is, en jij zegt ja of draait het terug", async ({ page }) => {
+  test.setTimeout(90_000); const { fouten, deel, dlg, doe, zend } = await begin(page, false, 320);
+  // Een telefoon met een eigen model, dat altijd "Financieel" kiest. Taken doet deze telefoon niet, dus er gaat niets lopen.
+  await page.addInitScript(() => {
+    const w = window as unknown as { vragen: string[]; EigenPhone: object }, zeg = (detail: object) => setTimeout(() => dispatchEvent(new CustomEvent("eigenphone", { detail })), 30); w.vragen = [];
+    const model = { id: "midden", naam: "Gewoon", versie: "Proef 2B", uitleg: "", grootte: 14e8, past: true, stand: "klaar", deel: 1 };
+    w.EigenPhone = { info: () => "null", set() {}, remindersChanged() {}, aiInfo: () => JSON.stringify({ kan: true, gekozen: "midden", aanrader: "midden", wifi: true, modellen: [model] }), aiOphalen() {}, aiWeg() {}, aiWifi() {}, aiStop() {},
+      aiVraag: (nr: number, json: string) => { const t = JSON.parse(json).messages.at(-1).content as string; w.vragen.push(t); zeg({ type: "ai", nr, t: t.includes("- Financieel") ? "Financieel" : "geen" }); zeg({ type: "ai", nr, klaar: true }); } };
+  });
+  const wat = (tekst: string, nr = 0) => ({ rol: "link", plek: "a<nav", nr, tekst }), lijst = ["Home", "Rekeningen", "Klantenservice", "Financieel", LANG, "Abonnement stoppen"].map((tekst, nr) => ({ wat: wat(tekst, nr), tekst, ...(nr === 5 ? { vraag: true } : nr === 4 ? { bij: LANG, n: 12 } : {}) }));
+  const { id } = await zend("post", "/api/webtaken", { naam: LANG, adres: "https://mijn.energieleverancier-bovenkarspel.nl/facturen", waar: "telefoon" }), klaar = (o: object) => zend("post", `/api/webtaken/${id}/klaar`, { reden: "knop", stap: 2, nieuw: 0, begon: 1, duur: 9, door: "zelf", gelezen: {}, lijst, ...o });
+  await zend("patch", `/api/webtaken/${id}`, { schema: { elke: "week", dag: 4, om: "07:30" }, stappen: [{ doe: "open", adres: "https://mijn.energieleverancier-bovenkarspel.nl/" }, { doe: "klik", wat: wat("Mijn facturen", 9) }, { doe: "download", wat: wat("Factuur"), welke: "eerste" }] }); await klaar({});
+  await openOp(page, `deel/webtaken/${id}`); const nu = deel.locator(".wt-nu"), rij = nu.locator("[data-doe=kies]"); await expect(nu.locator("h3")).toContainText("Wat is “Mijn facturen” nu?"); await expect(rij.first()).toContainText("Lijkt er volgens je AI het meest op"); await expect(rij.first()).toContainText("Financieel"); await expect(rij.nth(1)).toContainText("Rekeningen");
+  await expect(rij).toHaveCount(3); await kiek(page, "nu"); expect(await schermen(page)).toBeLessThanOrEqual(1.3); expect(await page.evaluate(() => (window as unknown as { vragen: string[] }).vragen.length)).toBe(1);
+  // Alles wat er staat, en iets wat verstuurt of wijzigt zegt dat erbij.
+  await doe("kiezen").click(); await expect(dlg.locator("[data-nr]")).toHaveCount(6); await kiek(page, "nu-alles"); await dlg.locator("[data-nr='2']").click().catch(() => {}); await expect(dlg.locator("h3")).toHaveText("Is dit het?"); await kiek(page, "nu-ja"); await dlg.locator("[data-close]").click();
+  await rij.first().click(); await expect(dlg).toContainText("Nu: “Financieel”"); await dlg.locator("button.primary").click(); await expect(nu).toHaveCount(0); await doe("stappen").click(); await expect(dlg.locator("li").nth(1)).toContainText("Tikt op “Financieel”"); await dlg.locator("[data-close]").click();
+  // Toch niet de goede.
+  await doe("terug").click(); await expect(rij.first()).toBeVisible(); await doe("stappen").click(); await expect(dlg.locator("li").nth(1)).toContainText("Mijn facturen"); await dlg.locator("[data-close]").click(); await expect(doe("terug")).toHaveCount(0); expect(fouten).toEqual([]);
 });

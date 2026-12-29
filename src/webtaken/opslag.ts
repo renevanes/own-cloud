@@ -32,7 +32,7 @@ registreerOnderdeel({ id: DEEL, naam: "Webtaken", uitleg: "Doe iets één keer v
   kan: ["Facturen en andere bestanden ophalen waar je moet inloggen", "Een stand of bedrag opzoeken en bijhouden", "Op vaste momenten, op je telefoon of je eigen server"],
   gegevens: "Je wachtwoord komt nooit in je cloud. Bij banken, betalen en DigiD doet hij niets.",
 });
-registreerVertrek({ id: DEEL, naam: "Webtaken", eigen: true, tabellen: ["webtaken", "webtaak_keren", "webtaak_bestanden", "webtaak_sessies"] });
+registreerVertrek({ id: DEEL, naam: "Webtaken", eigen: true, tabellen: ["webtaken", "webtaak_keren", "webtaak_bestanden", "webtaak_sessies", "webtaak_herstel"] });
 registreerSoort({ id: "webtaken.hulp", onderdeel: "automatisch", deel: DEEL, naam: "Een webtaak heeft je nodig", uitleg: "Als je opnieuw moet inloggen bij een website, of als daar iets veranderd is.", standaard: { telefoon: false, belang: "stil" },
   doen: ["Open de taak en lees waarom hij stopte.", "Log opnieuw in, of doe de stappen nog een keer voor."], knop: "Naar de taak",
   nu: ({ sleutel }) => { const r = db.prepare("SELECT reden FROM webtaken WHERE id = ?").get(sleutel?.split(":")[1] ?? "") as { reden: string } | undefined; return r?.reden ? { klaar: false, tekst: "De taak staat nog stil." } : { klaar: true, tekst: "De taak werkt weer, of je haalde hem weg." }; } });

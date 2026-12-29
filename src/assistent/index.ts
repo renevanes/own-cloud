@@ -27,6 +27,7 @@ import { openOmgeving } from "../omgevingen/index.js";
 import { klaarBody, klaarRoutes } from "./klaarzet.js";
 import { MAX_DELEN, samenvatting, STUKKEN, type Over } from "./samenvatten.js";
 import { voorstel, type Wens } from "./voorstel.js";
+import { vraagAi } from "../webtaken/herstel.js";
 import { zegIn } from "./zin.js";
 import { spraakRonde, spraakRoutes, spraakStand, stopSpraak } from "./spraak.js";
 
@@ -56,9 +57,9 @@ function onthouden(l: string[]): string {
   return uit.join("\n");
 }
 
-type Vraag = { vraag: string; gesprek?: { rol: "ik" | "assistent"; tekst: string }[]; tz?: string; over?: Over; klaar?: Wens; compliance?: Schrijfhulp };
+type Vraag = { vraag: string; gesprek?: { rol: "ik" | "assistent"; tekst: string }[]; tz?: string; over?: Over; klaar?: Wens; compliance?: Schrijfhulp; webtaak?: { id: string; op: number } };
 const vraagBody = object({ vraag: { ...string(4000), minLength: 1 }, tz: string(100), gesprek: list(object({ rol: { enum: ["ik", "assistent"] }, tekst: string(8000) }, ["rol", "tekst"]), 40),
-  over: object({ soort: { enum: STUKKEN }, id: string(60), deel: integer(0, MAX_DELEN), punten: list(string(2000), MAX_DELEN) }, ["soort", "id"]), klaar: klaarBody, compliance: schrijfhulpBody }, ["vraag"]);
+  over: object({ soort: { enum: STUKKEN }, id: string(60), deel: integer(0, MAX_DELEN), punten: list(string(2000), MAX_DELEN) }, ["soort", "id"]), klaar: klaarBody, compliance: schrijfhulpBody, webtaak: object({ id: string(40), op: integer(0) }, ["id", "op"]) }, ["vraag"]);
 
 /** Alles wat het model te lezen krijgt. Hoe minder, hoe sneller: een kleine server leest maar een paar woorden per seconde. */
 export async function opstellen(me: number, b: Vraag, ruimte: number, nu?: number, taal = "nl", app = false, over: number[] = [], omgeving?: number) {
@@ -86,6 +87,7 @@ async function klaarzetten(req: FastifyRequest, b: Vraag, snel: boolean) {
     if (!getUser(uid(req))?.owner) throw fail(403, "Alleen de eigenaar van de cloud kan dit");
     return { berichten: schrijfhulp(zegIn(taalVan(req)), b.compliance), bronnen: [], max: HOE_LANG[b.compliance.wat], temp: 0.2, bron: "", voor: "", na: "" };
   }
+  if (b.webtaak) return vraagAi(uid(req), b.webtaak, taalVan(req));
   if (b.klaar) return voorstel(uid(req), b.klaar, { taal: taalVan(req), ruimte: snel ? 5000 : 2500, stijl: mijn(uid(req)).stijl });
   if (b.over) return samenvatting(uid(req), b.over, { tz: checkZone(b.tz || "Europe/Amsterdam"), ruimte: snel ? 6000 : 3000, taal: taalVan(req) });
   const over = await notitiesOverBinnen(uid(req), b.vraag, 4000);

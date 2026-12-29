@@ -31,7 +31,7 @@ before(async () => {
   await doe("PUT", "/api/uitbreidingen/webtaken", { aan: true, anderen: true }); lidId = (await doe("POST", "/api/users", { name: "Lid", localpart: "lid", password: "lid-wachtwoord-1", invite: false })).user.id;
   lid = (await doe("POST", "/api/login", { user: "lid", password: "lid-wachtwoord-1" })).token; await doe("PUT", "/api/uitbreidingen/webtaken", { aan: true }, lid);
 });
-beforeEach(() => { for (const t of ["webtaken", "webtaak_keren", "webtaak_bestanden", "webtaak_sessies", "meldingen"]) db.prepare(`DELETE FROM ${t}`).run(); });
+beforeEach(() => { for (const t of ["webtaken", "webtaak_keren", "webtaak_bestanden", "webtaak_sessies", "webtaak_herstel", "meldingen"]) db.prepare(`DELETE FROM ${t}`).run(); });
 after(async () => { await app.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
 
 test("een taak maken, wijzigen en weghalen; een ander ziet hem niet", async () => {
@@ -98,4 +98,34 @@ test("een server die de browser niet veilig kan draaien, zegt dat en begint er n
 test("in het logboek staat wie een taak maakte en dat hij liep, zonder wat erin staat", async () => {
   db.prepare("DELETE FROM cloud_log").run(); const t = await maak({ waar: "telefoon", stappen: STAPPEN }); await doe("POST", `${B}/${t.id}/klaar`, UIT); await doe("DELETE", `${B}/${t.id}`);
   assert.deepEqual(db.prepare("SELECT soort, detail FROM cloud_log ORDER BY rowid").all(), [{ soort: "webtaak-bij", detail: "mijn.voorbeeld.nl" }, { soort: "webtaak-liep", detail: "voorbeeld.nl" }, { soort: "webtaak-weg", detail: "mijn.voorbeeld.nl" }]);
+});
+
+test("de website is veranderd: je telefoon vertelt wat er nu staat, je eigen AI leest alleen namen, en jij kiest", async () => {
+  const wat = (tekst: string, nr: number, o = {}) => ({ wat: { rol: "link", plek: "a<li<ul", nr, tekst }, tekst, ...o }), t = await maak({ waar: "telefoon", stappen: [STAPPEN[0], { doe: "klik", wat: { rol: "link", plek: "a<nav", nr: 0, tekst: "Mijn facturen" } }, STAPPEN[1]] }), U = `${B}/${t.id}`, haal = () => doe("GET", U);
+  assert.equal((await doe("GET", `${U}/werk`)).herstel, true); assert.equal((await haal()).herstel, null);
+  // Iets wat niet klopt valt weg; de uitslag van de taak zelf komt altijd binnen.
+  const lijst = [wat("Home", 0), wat("Abonnement stoppen", 1, { vraag: true }), wat("Nota's", 2), { wat: { rol: "vreemd", plek: "x", nr: 0 }, tekst: "x" }, null, "x", wat("y".repeat(500), 3)];
+  await doe("POST", `${U}/klaar`, { ...UIT, reden: "knop", stap: 2, lijst }); let h = (await haal()).herstel; assert.deepEqual(h.lijst, [{ tekst: "Nota's", bij: "", n: 1, vraag: false }, { tekst: "Home", bij: "", n: 1, vraag: false }, { tekst: "Abonnement stoppen", bij: "", n: 1, vraag: true }]);
+  // De AI krijgt de oude naam en de lijst, en niets van jou.
+  const v = await doe("POST", "/api/assistent/vraag", { vraag: "antwoord", webtaak: { id: t.id, op: h.op } }), tekst = JSON.stringify(v.berichten); for (const n of ["Mijn facturen", "Nota's", "Home"]) assert.ok(tekst.includes(n), n); for (const n of ["Facturen van Voorbeeld", "voorbeeld.nl", "huis.test"]) assert.ok(!tekst.includes(n), n);
+  await mis(404, "POST", "/api/assistent/vraag", { vraag: "antwoord", webtaak: { id: t.id, op: h.op } }, lid); await mis(404, "POST", `${U}/herstel`, { op: h.op, kies: 0 }, lid); await mis(404, "DELETE", `${U}/herstel`, undefined, lid);
+  // Een lijst van daarvoor telt niet meer.
+  await mis(409, "POST", `${U}/herstel`, { op: h.op - 1, kies: 0 }); await mis(400, "POST", `${U}/herstel`, { op: h.op, kies: 9 }); await mis(409, "DELETE", `${U}/herstel`);
+  await doe("POST", `${U}/herstel`, { op: h.op, kies: 0 }); let n = await haal(); assert.equal(n.reden, ""); assert.equal(n.stappen[1].wat.tekst, "Nota's"); assert.deepEqual(n.herstel, { op: h.op, lijst: [], terug: true }); await mis(409, "POST", `${U}/herstel`, { op: h.op, kies: 0 });
+  await doe("DELETE", `${U}/herstel`); n = await haal(); assert.equal(n.reden, "knop"); assert.equal(n.stappen[1].wat.tekst, "Mijn facturen"); assert.equal(n.herstel.lijst.length, 3); assert.equal(n.herstel.terug, false);
+  // Opnieuw voorgedaan of gelukt: dan weet je cloud niets meer van wat er stond. Moet je eerst inloggen, dan valt er niets te kiezen.
+  await doe("POST", `${U}/klaar`, { ...UIT, reden: "inloggen", stap: 1 }); assert.equal((await haal()).herstel, null); await doe("POST", `${U}/klaar`, { ...UIT, reden: "knop", stap: 2, lijst }); h = (await haal()).herstel; assert.equal(h.lijst.length, 3); await doe("PATCH", U, { stappen: STAPPEN }); assert.equal(db.prepare("SELECT COUNT(*) FROM webtaak_herstel").pluck().get(), 0);
+  await doe("POST", `${U}/klaar`, { ...UIT, reden: "knop", stap: 2, lijst }); assert.equal((await haal()).herstel.lijst.length, 3); await doe("POST", `${U}/klaar`, UIT); assert.equal(db.prepare("SELECT COUNT(*) FROM webtaak_herstel").pluck().get(), 0);
+});
+
+test("wat er het meest op lijkt staat bovenaan", async () => {
+  const { sorteer } = await import("../src/webtaken/lijkt.js"), { lijkt } = await import("../src/webtaken/woorden.js"), wat = (tekst: string, nr = 0) => ({ wat: { rol: "link" as const, plek: "a<li", nr, tekst }, tekst }), eerste = (oud: string, namen: string[], doe: "klik" | "download" = "klik") => sorteer({ doe, taak: "", wat: wat(oud, 9).wat }, namen.map(wat))[0].tekst;
+  assert.equal(lijkt("Facturen", "Mijn facturen"), 1); assert.equal(lijkt("Factuur december 2026", "Factuur januari 2027"), 1); assert.ok(lijkt("Facturen", "Nota's") > 0.5); assert.equal(lijkt("Facturen", "Klantenservice"), 0); assert.equal(lijkt("", "Home"), 0);
+  assert.equal(eerste("Mijn facturen", ["Home", "Betaal nu", "Rekeningen", "Uitloggen"]), "Rekeningen"); assert.equal(eerste("Download pdf", ["Terug", "Betaal nu", "Factuur opslaan"], "download"), "Factuur opslaan"); assert.equal(eerste("Loonstroken", ["Verlof", "Salarisspecificaties", "Nieuws"]), "Salarisspecificaties");
+});
+
+test("wat je eigen AI antwoordt telt alleen als het in de lijst staat", async () => {
+  const { aiKeuze } = await import("../web/uitbreidingen/webtaken/zinnen.js"), l = [{ tekst: "Home", bij: "" }, { tekst: "Bekijk", bij: "Contract" }, { tekst: "Bekijk", bij: "Nota's" }, { tekst: "Nota's en betalingen", bij: "" }], k = (s: string) => aiKeuze(s, l);
+  assert.equal(k("Nota's en betalingen"), 3); assert.equal(k("- \"nota's en betalingen\".\nWant dat lijkt erop"), 3); assert.equal(k("Bekijk (Nota's)"), 2); assert.equal(k("Bekijk"), 1); assert.equal(k("Nota's en"), 3);
+  for (const s of ["", "2", "geen", "Mijn facturen", "Ik denk Home"]) assert.equal(k(s), -1, s); assert.equal(aiKeuze("Laatste", [...Array(12).fill({ tekst: "x" }), { tekst: "Laatste" }]), -1);
 });

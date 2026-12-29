@@ -2,7 +2,7 @@
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 
-export interface NepWebsite { poort: number; log: string[]; besteld: number; stand: { maand: number; mens: boolean; ander: boolean; uit?: boolean }; sluit: () => Promise<void> }
+export interface NepWebsite { poort: number; log: string[]; besteld: number; stand: { maand: number; mens: boolean; ander: boolean; uit?: boolean; /** De website kreeg een nieuw menu: zo heet de link naar de facturen nu. */ menu?: string }; sluit: () => Promise<void> }
 export const pdf = (n: string) => Buffer.from(`%PDF-1.4\n% factuur ${n}\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n`);
 const MAANDEN = ["januari", "februari", "maart", "april", "mei", "juni", "juli", "augustus", "september", "oktober", "november", "december"];
 
@@ -25,7 +25,8 @@ export async function nepWebsite(): Promise<NepWebsite> {
     }
     if (u.pathname === "/venster") return html("Venster", "<h1>Klein venster</h1><button onclick=\"window.close()\">Sluiten</button>");
     return html("Overzicht", `<h1>Welkom</h1><table><tr><th>Verbruik</th><td>${100 + w.stand.maand} kWh</td></tr><tr><th>Tegoed</th><td>€ 12,50</td></tr></table>
-      <nav><a href="/facturen">Mijn facturen</a> <button onclick="window.open('/venster','_blank','width=300,height=300')">Klein venster</button></nav>
+      ${w.stand.menu ? `<ul><li><a href="/venster">Verbruik</a></li><li><a href="/facturen">${w.stand.menu}</a></li><li><a href="/venster">Klantenservice</a></li><li><a href="/venster">Mijn gegevens</a></li></ul>` : ""}
+      <nav>${w.stand.menu ? "" : `<a href="/facturen">Mijn facturen</a>`} <button onclick="window.open('/venster','_blank','width=300,height=300')">Klein venster</button></nav>
       <form action="/zoek"><label>Zoekwoord <input name="q"></label><br><label>Vanaf <input name="van"></label><br><label>Soort <select name="soort"><option value="alles">Alles</option><option value="g">Gas</option><option value="s">Stroom</option></select></label><br><button>Zoeken</button></form>
       <form method="post" action="/bestel" onsubmit="return confirm('Weet je het zeker?')"><button>Bestelling plaatsen</button></form><script>localStorage.setItem('gezien','ja')</script>`);
   });

@@ -7,12 +7,24 @@ const zoek = (lijst, w) => lijst.find(([k]) => k === String(w ?? ""))?.[1] ?? ""
 
 const WAAROM = {
   inloggen: "De website vraagt je om opnieuw in te loggen.", mens: "De website wil weten of je een mens bent. Log zelf even in, dan kan hij verder.",
-  knop: "De knop of link staat er niet meer. Doe de taak opnieuw voor.", veld: "Het veld om in te vullen staat er niet meer. Doe de taak opnieuw voor.", tekst: "De tekst staat er niet meer. Doe de taak opnieuw voor.",
-  twijfel: "Er staan meer knoppen die erop lijken. Hij gokt niet. Doe de taak opnieuw voor.", domein: "De website ging naar een adres waar je bij het voordoen niet was.", verboden: "Dit is een bank, een betaalpagina of DigiD. Daar doet hij niets.",
+  knop: "De knop of link staat er niet meer.", veld: "Het veld om in te vullen staat er niet meer.", tekst: "De tekst staat er niet meer.",
+  twijfel: "Er staan meer knoppen die erop lijken. Hij gokt niet.", domein: "De website ging naar een adres waar je bij het voordoen niet was.", verboden: "Dit is een bank, een betaalpagina of DigiD. Daar doet hij niets.",
   akkoord: "Deze stap verstuurt of wijzigt iets. Dat doet hij alleen als jij erbij bent.", nee: "Je zei nee, dus hij deed het niet.", bestand: "Er kwam geen bestand. Kijk mee om te zien wat er gebeurt.", deels: "Niet alles kwam binnen. Hij probeert de rest later nog eens.",
   groot: "Een bestand is te groot. Hij haalt op tot 50 MB.", tijd: "Het duurde te lang.", website: "De website reageerde niet.", geheugen: "Je server had te weinig geheugen vrij.", server: "Je server kan de browser niet draaien.", ruimte: "Je opslag is vol.", gestopt: "De taak is gestopt.",
 };
 export const waarom = (reden) => WAAROM[reden] ?? "";
+/** Bij deze redenen staat er iets anders dan bij het voordoen: dan wijs je aan wat het nu is, of doe je de taak opnieuw voor. */
+export const ANDERS = ["knop", "veld", "tekst", "twijfel"];
+/** Hoe heet het waar deze stap over gaat? */
+export const naamVan = (s) => { const w = s?.wat ?? {}; return w.label || w.tekst || w.naam || ""; };
+/** Wat je eigen AI koos (src/webtaken/lijkt.ts): de plek in de lijst, of -1 als hij iets noemde wat er niet staat. Hij kreeg alleen de eerste twaalf te lezen. */
+export function aiKeuze(antwoord, lijst) {
+  const kaal = (s) => String(s ?? "").toLowerCase().replace(/^[\s"'“”\-–•]+|[\s"'“”.]+$/g, ""), a = kaal(String(antwoord).split("\n")[0]), l = lijst.slice(0, 12).map((k) => ({ naam: kaal(k.tekst), heel: kaal(k.bij ? `${k.tekst} (${k.bij})` : k.tekst) }));
+  if (a.length < 2) return -1; for (const past of [(k) => k.heel === a, (k) => k.naam === a, (k) => k.naam.length > 2 && a.startsWith(k.naam), (k) => a.length > 2 && k.heel.startsWith(a)]) { const i = l.findIndex(past); if (i >= 0) return i; }
+  return -1;
+}
+/** Het kleinste model doet dit slechter dan vaste regels (motor/proef-webtaken.mjs: 14 van de 37 goed, de regels 18). Dan vragen we het hem niet. */
+export const TE_KLEIN = "mini";
 /** Waarom deze server het niet kan. */
 export const NEE = {
   ontbreekt: "Je server heeft de browser voor webtaken nog niet. Die komt mee met de volgende versie.", slot: "Je server kan de browser niet veilig afschermen. Daarom doet hij het niet.", geheugen: "Je server is te klein voor webtaken. Hij heeft minstens 2 GB geheugen nodig.",
@@ -23,7 +35,7 @@ export const TIP = {
 
 /** Een stap als zin. `esc` maakt tekst van de website onschadelijk. */
 export function zin(s, esc) {
-  const w = s.wat ?? {}, naam = esc(w.label || w.tekst || w.naam || "");
+  const naam = esc(naamVan(s));
   if (s.doe === "open") { let host = s.adres; try { const u = new URL(s.adres); host = u.hostname + (u.pathname === "/" ? "" : u.pathname); } catch { /* dan het hele adres */ } return `Opent ${esc(host)}`; }
   if (s.doe === "klik") return naam ? `Tikt op “${naam}”` : "Tikt op een knop zonder naam";
   if (s.doe === "vul") { const wat = s.dag ? zoek(DATUMS, s.dag).toLowerCase() : `“${esc(s.tekst ?? "")}”`; return naam ? `Vult in bij “${naam}”: ${wat}` : `Vult in: ${wat}`; }

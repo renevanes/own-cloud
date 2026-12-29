@@ -4,6 +4,7 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import readline from "node:readline";
 import { gevallen } from "./proef-klaarzet.mjs";
+import { meet } from "./proef-webtaken.mjs";
 const [motor, model, kernen = "1", ...extra] = process.argv.slice(2);
 const systeem = `Je bent de assistent van Eigen Cloud, de privécloud van de gebruiker. Antwoord in het Nederlands, kort en duidelijk.
 Gebruik voor vragen over de gebruiker alleen de gegevens die bij de vraag staan. Staat het antwoord er niet in, zeg dan dat je het niet kunt vinden. Verzin niets.`;
@@ -42,5 +43,8 @@ const vraag = async (messages, max = 300) => {
 for (const v of vragen) await vraag([{ role: "system", content: systeem }, { role: "user", content: `${gegevens}\n\nVraag: ${v}` }]);
 await vraag([{ role: "system", content: systeem }, { role: "user", content: "Schrijf een korte, vriendelijke mail aan de buren dat we zaterdag een feestje geven." }]);
 for (const g of gevallen) { console.log(`\n== ${g.naam}`); await vraag(g.messages, g.max); console.log(g.keur(tekst)); }
+// Een website is veranderd: herkent hij de knop onder een andere naam? Zonder toeval, zodat elke keer hetzelfde telt.
+console.log("\n== webtaken");
+await meet(async (messages, max) => { tekst = ""; p.stdin.write(JSON.stringify({ op: "chat", messages, max, temp: 0 }) + "\n"); const d = await wacht(); if (d.error) throw new Error(d.error); return tekst.trim(); });
 console.log(`\ngeheugen: hoogste ${geheugen("VmHWM").toFixed(0)} MB, waarvan eigen geheugen nu ${geheugen("RssAnon").toFixed(0)} MB en modelbestand ${geheugen("RssFile").toFixed(0)} MB`);
 p.stdin.end();
