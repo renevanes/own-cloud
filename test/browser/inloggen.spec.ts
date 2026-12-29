@@ -46,3 +46,14 @@ test("een ander programma vraagt wie je bent: eerst inloggen, dan één keer akk
   await page.goto(vraag); await expect(page).toHaveURL(/wiki\.test\/terug\?code=/); // al akkoord: meteen door
   await page.goto(vraag.replace("wiki.test", "kwaad.test")); await expect(page.locator("body")).toContainText("het adres klopt niet"); expect(errors).toEqual([]);
 });
+
+test("ga je vlak na het inloggen meteen ergens heen, dan opent dat scherm één keer en blijft staan wat je typt", async ({ page, request }) => {
+  await request.post("/__test/reset"); let keren = 0, los = () => {}; const wacht = new Promise<void>((r) => { los = r; });
+  page.on("request", (r) => { if (new URL(r.url()).pathname === "/api/mail-kopie") keren++; });
+  await page.goto("/"); await page.locator("#password").fill("browser-test-password");
+  await page.context().route("**/api/omgevingen", async (r) => { await wacht; await r.continue(); }); // de app is al te zien, maar nog niet klaar met openen
+  await page.locator("#loginForm button.primary").click(); await expect(page.locator("#app")).toBeVisible();
+  await page.goto("/#instellingen/mailkopie"); await page.waitForTimeout(500); los();
+  const adres = page.locator("#kopieAdd [name=address]"); await adres.fill("rene@outlook.com"); await adres.blur(); await page.waitForTimeout(500);
+  await expect(adres).toHaveValue("rene@outlook.com"); await expect(page.locator("#kopieAdd [name=appId]")).toBeVisible(); expect(keren).toBe(1);
+});

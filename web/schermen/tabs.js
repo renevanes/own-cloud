@@ -5,7 +5,7 @@ import { initAgenda, loadCalendar } from "./agenda.js";
 import { $, $$ } from "./basis.js";
 import { albumNr } from "../features/cloudalbums.js";
 import { initPhotos, ph, showAlbum } from "./fotos.js";
-import { me } from "./inloggen.js";
+import { me, opentZo } from "./inloggen.js";
 import { initSettings, showSettings } from "./instellingen.js";
 import { initMail, mail } from "./mail.js";
 import { features } from "./onderdelen.js";
@@ -60,7 +60,7 @@ export function switchTab(target) {
 /** De knoppen op dit scherm; app.js roept dit één keer aan. */
 export function startTabs() {
   // Weten we nog niet wie je bent, dan opent boot() straks waar je heen wilt: anders tekent dat scherm zich zonder je eigen keuzes.
-  window.addEventListener("hashchange", () => { const h = location.hash.slice(1); if (me && TABS.includes(h.split("/")[0])) switchTab(h); });
+  window.addEventListener("hashchange", () => { const h = location.hash.slice(1); if (me && !opentZo && TABS.includes(h.split("/")[0])) switchTab(h); });
   // Andere klok of eerste weekdag gekozen: de agenda meteen opnieuw tekenen (als hij al geladen is).
   window.addEventListener("weergave", () => { if (loaded.agenda) loadCalendar().catch(() => {}); });
   $$(".tabs button").forEach((b) => (b.onclick = () => switchTab(b.dataset.tab)));
