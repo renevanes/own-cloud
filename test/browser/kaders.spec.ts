@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { lijst as onderdelen, onderdeel } from "./onderdelenstand.js";
+import { lijst as onderdelen, maten, onderdeel } from "./onderdelenstand.js";
 import { formaten, prijzenStand } from "./prijzenstand.js";
 import { meet, meetVenster, volgLaden } from "../helpers/kaders.js";
 // Niets valt buiten zijn kader: elk scherm op een smalle telefoon, met elk uitklapblok open, in beide talen en met langere teksten.
@@ -23,6 +23,7 @@ const VENSTERS: Record<string, string[]> = {
   "instellingen/achtergrond": ["[data-alles=stil]"], "instellingen/postvakken": ["[data-nieuw]", "[data-omgeving]"], "instellingen/clouds": ["[data-cloud=scaleway]"], "instellingen/prijzen": ["[data-aanbieder=scaleway]"], "instellingen/eigenserver": ["[data-rol=reserve]", "[data-rol=getuige]", "[data-rol=opslag]"], "instellingen/gasten": ["#gastNieuw"], "instellingen/googledrive": ["[data-blok=googledrive] [data-koppel]", "[data-blok=googledrive] [data-koppel] >> dialog:modal [data-app]"], "instellingen/onedrive": ["[data-blok=onedrive] [data-koppel]"], "instellingen/opslagdienst": ["[data-blok=opslagdienst] [data-koppel]"], "instellingen/groepen": ["[data-nieuw]", "[data-open]", ...["wijzig", "post", "regels", "weg"].map((a) => `[data-open] >> dialog:modal [data-act=${a}]`)],
   "instellingen/inloggen": ["[data-nieuw=aanbieder]", "[data-nieuw=programma]"], "instellingen/inrichten": ["[data-kies]"], "instellingen/koppelingen": ["[data-nieuw]", "[data-nieuw] >> #koppelDlg [data-dienst=moneybird]"], "instellingen/mailstart": ["nieuw", "naast", "over", "eenkeer", "bestand", "samen", "meer"].map((d) => `[data-doel=${d}]`),
   "instellingen/mailprogramma": ["[data-programma=outlook]", "[data-programma=mac]"], "instellingen/meldingen": ["[data-soort]"], "instellingen/nabestaanden": ["[data-nieuw]"], "instellingen/namens": ["[data-nieuw]", "[data-wie]"], "instellingen/noodhulp": ["[data-kies]"], "instellingen/omgevingen": ["[data-nieuw]", "[data-verplaats]", "[data-verplaats] >> #verplaatsDlg [data-ding] >> #verplaatsDlg form .primary", "[data-verplaats] >> #verplaatsDlg [data-los='1'] >> #verplaatsDlg [data-bekijk]", "[data-verplaats] >> #verplaatsDlg [data-heel]", "[data-open]", ...["inhoud", "uren", "wijzig", "weg"].map((a) => `[data-open] >> dialog:modal [data-act=${a}]`)],
+  "instellingen/onderdelen/aaaaaaaaaaa1": ["[data-doe=naam]", "[data-doe=herstart]", "[data-doe=groter]"], "instellingen/onderdelen/bbbbbbbbbbb1": ["[data-doe=weg]"],
   "instellingen/samenplannen": ["[data-nieuw]"], "instellingen/seintjes": ["[data-nieuw]"], "instellingen/sleutels": ["[data-nieuw]"], "instellingen/beoordeling": ["[data-bekijk]"], "instellingen/versleuteling": ["[data-over=kluis]", "[data-over=mail]"],
   "deel/chat": ["[data-nieuw]", "[data-nieuw] >> #chatDlg [data-samen]", ".chat-rij >> .chat-kop .icoonknop[data-menu]", "[data-bericht]", "[data-erbij]"],
   "deel/tekenen": ["[data-doe=nieuw]", "[data-doe=waard]", ".ds-tandwiel"],
@@ -64,7 +65,7 @@ for (const taal of ["nl", "en"]) test(`niets valt buiten zijn kader op een small
   await request.post("/__test/reset"); await request.post("/__test/mail", { data: { subject: `${LANG}: uitnodiging voor de algemene ledenvergadering`, tekst: "Kun je laten weten of je komt?" } });
   await page.route("**/api/cluster/status", (r) => r.fulfill({ json: CLUSTER }));
   await context.route(/\/api\/cluster\/prijzen(\/.*)?$/, (r) => r.fulfill({ json: /prijzen$/.test(r.request().url()) ? prijzenStand() : { nagekeken: Date.now(), formaten } }));
-  await context.route(/\/api\/cluster\/onderdelen(\/.*)?$/, (r) => { const wat = decodeURIComponent(r.request().url().split("/onderdelen/")[1] ?? ""); return r.fulfill({ json: wat ? onderdeel(wat) ?? {} : onderdelen() }); });
+  await context.route(/\/api\/cluster\/onderdelen(\/.*)?$/, (r) => { const wat = decodeURIComponent(r.request().url().split("/onderdelen/")[1] ?? ""); return r.fulfill({ json: wat.endsWith("/groter") ? maten({ hand: true }) : wat ? onderdeel(wat) ?? {} : onderdelen() }); });
   await page.goto("/"); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click(); await expect(page.locator("#app")).toBeVisible();
   await vul(page);
   if (taal !== "nl") { await page.goto("/#instellingen/weergave"); await page.locator("select[name=taal]").selectOption(taal); await expect(page.locator("html")).toHaveAttribute("lang", taal); }

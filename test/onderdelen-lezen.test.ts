@@ -55,6 +55,9 @@ test("UpCloud: de schijf en het adres staan alleen bij de server", async () => {
   bevat(een(g, "schijf", "s1"), { stand: "vast", aan: [{ soort: "server", nummer: "u1" }], feiten: { start: true } });
   assert.equal(een(g, "schijf", "s2").stand, "los");
   bevat(een(g, "adres"), { nummer: "5.6.7.8", feiten: { omgekeerd: ["a.b"] } });
+  // Zijn de servers niet te lezen, dan weten we van een schijf niet of iets hem gebruikt. Dus niet "los": die kun je weghalen.
+  const half = await verzamel((lees) => leesUpcloud(nep({ "/storage/private": { storages: { storage: [{ uuid: "s1", title: "schijf", type: "normal", size: 80, tier: "maxiops", zone: "nl-ams1", state: "online" }] } }, "/server": new LeesFout("nee", 403) }), lees));
+  assert.notEqual(een(half, "schijf").stand, "los");
 });
 
 test("Scaleway: per zone, met de server die bewaard is na een wissel", async () => {

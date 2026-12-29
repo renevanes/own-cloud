@@ -18,7 +18,7 @@ export function maakAanpassen({ api, esc, klaar }) {
 
   function venster(html, doe) {
     document.querySelector("#onderdeelDlg")?.remove();
-    const d = document.createElement("dialog"); d.id = "onderdeelDlg"; d.innerHTML = html; document.body.append(d);
+    const d = document.createElement("dialog"); d.id = "onderdeelDlg"; d.className = "dlg files-dlg clouds-dlg"; d.innerHTML = html; document.body.append(d);
     d.addEventListener("close", () => d.remove());
     d.querySelectorAll("[data-dicht]").forEach((b) => { b.onclick = () => d.close(); });
     const form = d.querySelector("form");
@@ -29,7 +29,7 @@ export function maakAanpassen({ api, esc, klaar }) {
     };
     d.showModal(); return d;
   }
-  const onder = (tekst, soort = "primary") => `<p class="error" role="alert"></p><div class="row"><span class="grow"></span><button type="button" class="ghost" data-dicht>Annuleren</button><button type="submit" class="${soort}">${tekst}</button></div>`;
+  const onder = (tekst, gevaar = false) => `<p class="error" role="alert"></p><div class="row"><span class="grow"></span><button type="button" class="ghost" data-dicht>Annuleren</button><button type="submit" class="primary${gevaar ? " danger" : ""}">${tekst}</button></div>`;
   /** Kan het nu niet, dan zegt het venster waarom. */
   const nuNiet = (kop, waarom) => venster(`<h3>${kop}</h3><p>${esc(waarom)}</p><div class="row"><span class="grow"></span><button type="button" class="ghost" data-dicht>Sluiten</button></div>`);
 
@@ -52,9 +52,9 @@ export function maakAanpassen({ api, esc, klaar }) {
       if (g.hand && !g.domein) return nuNiet("Groter maken", "Je cloud heeft nog geen eigen domein. Gaat deze server weg, dan is je cloud niet te vinden. Stel eerst een domein in.");
       const maat = (k) => [`${nf(k.cpus)} vCPU`, `${nf(k.ram)} GB geheugen`, k.schijf ? `${nf(Math.round(k.schijf))} GB schijf` : ""].filter(Boolean).join(", ");
       const verschil = (k) => (g.nu.bedrag === null ? "" : k.bedrag >= g.nu.bedrag ? `, ${eur(k.bedrag - g.nu.bedrag)} meer dan nu` : `, ${eur(g.nu.bedrag - k.bedrag)} minder dan nu`);
-      venster(`<form class="form"><h3>Groter maken</h3><p>Nu: ${esc(maat(g.nu))}${g.nu.bedrag === null ? "" : `, ${eur(g.nu.bedrag)} per maand`}</p>
-        <fieldset class="ond-maten"><legend>Wat wil je hebben?</legend>${g.keuzes.map((k, i) => `<label class="check"><input type="radio" name="maat" value="${i}" required ${i ? "" : "checked"}><span><b>${esc(maat(k))}</b><small>${eur(k.bedrag)} per maand${verschil(k)}</small></span></label>`).join("")}</fieldset>
-        <details><summary>Zo gaat het</summary><p>Je cloud maakt een grotere server op dezelfde plek en zet daar alles op. Pas als dat klopt en je back-up getest is, gaat de oude weg. Je cloud blijft werken. Zolang het duurt, betaal je voor allebei. Het IP-adres verandert.</p>
+      venster(`<form class="form"><h3>Groter maken</h3><p class="ond-maat">Nu: ${esc(maat(g.nu))}${g.nu.bedrag === null ? "" : `<small>${eur(g.nu.bedrag)} per maand</small>`}</p>
+        <fieldset class="ond-maten"><legend>Wat wil je hebben?</legend>${g.keuzes.map((k, i) => `<label class="check"><input type="radio" name="maat" value="${i}" required ${i ? "" : "checked"}><span>${esc(maat(k))}<small>${eur(k.bedrag)} per maand${verschil(k)}</small></span></label>`).join("")}</fieldset>
+        <details class="fold"><summary>Zo gaat het</summary><p>Je cloud maakt een grotere server op dezelfde plek en zet daar alles op. Pas als dat klopt en je back-up getest is, gaat de oude weg. Je cloud blijft werken. Zolang het duurt, betaal je voor allebei. Het IP-adres verandert.</p>
         <p>Dertig dagen lang kun je het terugdraaien bij Profiel. Past je cloud zich vanzelf aan je profiel aan, dan gaat dat uit.</p></details>
         ${g.hand ? `<p class="note">Je houdt je DNS zelf bij. Je cloud zegt straks bij Profiel welk adres je moet aanpassen.</p>` : ""}${onder("Groter maken")}</form>`,
       async (f) => { const k = g.keuzes[Number(f.maat.value)]; await api(`${pad(o)}/groter`, { method: "POST", body: { size: k.size, schijf: k.schijf, bedrag: k.bedrag } }); return "Je cloud maakt de grotere server. Bij Profiel zie je hoe ver het is."; });
@@ -65,7 +65,7 @@ export function maakAanpassen({ api, esc, klaar }) {
       const wat = { schijf: "Alles wat op deze schijf staat is dan voorgoed weg.", kopie: "Deze kopie is dan voorgoed weg.", adres: "Je raakt dit adres kwijt en krijgt het niet meer terug." }[o.soort];
       venster(`<form class="form"><h3>${esc(o.naam)} weghalen?</h3><p><b>${wat}</b> ${o.hoort === "account" ? "Het hoort niet bij je cloud. Haal het alleen weg als je zeker weet dat je het nergens meer voor gebruikt." : "Je cloud gebruikt het niet meer."}</p>
         <p>${o.kosten.maand === null ? `Wat het kost, vertelt ${esc(o.van)} niet.` : `Dit scheelt ongeveer ${eur(o.kosten.maand)} per maand.`} Vlak voor het weghalen kijkt je cloud nog eens na of niets het gebruikt.</p>
-        <label>Je wachtwoord van deze cloud<input name="wachtwoord" type="password" required maxlength="1024" autocomplete="current-password"></label><label>Tweede inlogcode, als je die gebruikt<input name="code" inputmode="numeric" maxlength="100" autocomplete="one-time-code"></label>${onder("Voorgoed weghalen", "primary danger")}</form>`,
+        <label>Je wachtwoord van deze cloud<input name="wachtwoord" type="password" required maxlength="1024" autocomplete="current-password"></label><label>Tweede inlogcode, als je die gebruikt<input name="code" inputmode="numeric" maxlength="100" autocomplete="one-time-code"></label>${onder("Voorgoed weghalen", true)}</form>`,
       async (f) => { const r = await api(`/api/security/onderdelen/${encodeURIComponent(o.id)}/weg`, { method: "POST", body: { password: f.wachtwoord.value, code: f.code.value } }); return `${r.naam} is weggehaald.`; });
     },
   };

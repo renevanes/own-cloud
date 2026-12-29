@@ -100,7 +100,7 @@ function maak({ api, esc, section, me, houdBij }) {
       return mag.length ? `Je sleutel mag dit niet zien: ${mag.join(", ")}.` : b.gemist.length ? "Een deel gaf geen antwoord. Je cloud probeert het vanzelf opnieuw." : "Alles gelezen.";
     };
     return `${d.bij.length ? `<ul class="feature-list">${d.bij.map((b) => `<li><span class="grow">${esc(b.naam)}<small>${esc(per(b))}</small></span><small>${esc(moment(b.at))}</small></li>`).join("")}</ul>` : ""}
-      <p class="muted">Je cloud vraagt elk uur aan je aanbieders wat er staat, en ook als hij zelf iets veranderde. Hij kijkt alleen en verandert niets. Van sleutels en wachtwoorden zie je alleen dat ze er zijn.</p>`;
+      <p class="muted">Je cloud vraagt elk uur aan je aanbieders wat er staat, en ook als hij zelf iets veranderde. Hij verandert daar alleen iets als jij erom vraagt. Van sleutels en wachtwoorden zie je alleen dat ze er zijn.</p>`;
   }
   function tekenLijst() {
     // Zoekveld en keuzes blijven staan terwijl de lijst ververst; daarom tekenen we dat één keer.

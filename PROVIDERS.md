@@ -220,7 +220,21 @@ kopieën, adressen, netwerken, firewalls, opslag, SSH-sleutels, domeinen en cert
   wijziging gaat naar de tabellen. Hoe lang de wijzigingen blijven staat bij Regels.
 - **Prijzen** staan er alleen als de aanbieder ze bij het onderdeel zelf geeft of als je cloud de prijs van een server al wist. Al het andere staat bij *Kosten*.
 
-Alles is getest tegen nagebootste antwoorden volgens de documentatie van de aanbieders (`test/onderdelen-lezen.test.ts`), niet tegen echte accounts.
+**Aanpassen** (`onderdelen/aanpassen.ts`, `web/features/onderdeelaanpassen.js`): wat er mag beslist `kan`, per onderdeel, met de reden als het nu niet kan.
+
+- **Andere naam** (`namen.ts`): staat alleen in je cloud, met het nummer van de server als sleutel. `place(n)` geeft hem overal. Komt er een andere server voor in de
+  plaats, dan gaat de naam mee (`neemNaamMee`).
+- **Opnieuw starten** (`src/cluster/herstart.ts`, taak `herstart`): eerst neemt een reserve de leiding over. Dat het gevraagd is wordt bewaard vóór het verzoek,
+  want de server die het vraagt kan zelf uitgaan; zo gebeurt het nooit twee keer. Klaar is het pas als de machine echt later is gestart.
+- **Groter maken** (`src/cluster/vergroten.ts`): een plan van *Profiel* met één server, dus met dezelfde controles en dertig dagen terug te draaien. De prijs op
+  het scherm gaat mee; is die intussen anders, dan gebeurt er niets.
+- **Weghalen** (`opruimen.ts`): alleen een schijf, kopie of adres die niets gebruikt, met wachtwoord. Je cloud leest de aanbieder vlak ervoor opnieuw. Kon hij de
+  servers daar niet lezen, dan haalt hij niets weg. Per aanbieder zegt `servers.opruimen` waar het staat (`plek`, uit `bij/weg.ts`) en hoe het weggaat
+  (`weg`). Zonder dat verwijst het venster naar het account. Een server haal je hier nooit weg: dat gaat bij *Servers*.
+
+Een firewall, netwerk of DNS pas je hier niet aan; dat doet je cloud zelf.
+
+Alles is getest tegen nagebootste antwoorden volgens de documentatie van de aanbieders (`test/onderdelen-lezen.test.ts`, `test/onderdelen-aanpassen.test.ts`), niet tegen echte accounts.
 
 ## Aanpassen en zelf toevoegen
 
@@ -266,7 +280,8 @@ dan is het één blok in `opslagaanbieders.ts`.
    verwachte lijstjes in `test/fixtures/key-checks.json` (voor `test/key-check.test.ts`).
    Probeer het daarna met een echt account (zie "Testen met een echt account").
    Kan je API ook schijven, adressen en firewalls opsommen, geef dan `servers.onderdelen` (zie *Alle onderdelen*). Zonder dat zie je van je servers
-   alleen wat de cloud zelf weet.
+   alleen wat de cloud zelf weet. Kan je API een losse schijf, kopie of los adres verwijderen, zet het pad dan in `WEG` (`onderdelen/bij/weg.ts`) en geef
+   `servers.opruimen`.
 6. **Soevereiniteit.** Zet je aanbieder in `web/shared/soevereiniteit.js`: eigenaar, recht, datacenters en keurmerken, elk met
    datum en bron. Een test faalt zolang dat ontbreekt. Zie SOEVEREINITEIT.md. Zet er ook bij wat hij belooft, hoe het met privacy en vertrek
    zit, en of er lekken of storingen waren (`src/cluster/toets`, zie AANBIEDERS-TOETSEN.md).

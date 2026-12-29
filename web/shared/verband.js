@@ -26,6 +26,7 @@ export const BEPAALT = [
   ["beoordeling", "profiel", "Wat jij van aanbieders eist, bepaalt wie er in het advies van je profiel mag staan."],
   ["clouds", "profiel", "Het advies van je profiel kiest alleen uit aanbieders waarvan je cloud een sleutel heeft."],
   ["prijzen", "profiel", "Het advies van je profiel rekent met de prijzen van je aanbieders."],
+  ["onderdelen", "profiel", "Maak je een server groter, dan zie je bij Profiel hoe ver het is en kun je het terugdraaien."],
   ["nodes", "zekerheid", "Een server erbij of eraf verandert wat er gebeurt als er iets uitvalt."],
   ["thuiskopie", "zekerheid", "Een kopie thuis telt mee als eigen plek, los van elke cloud."],
   ["eigenserver", "zekerheid", "Een eigen server telt mee als plek waar je cloud draait."],

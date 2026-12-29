@@ -12,6 +12,7 @@
  "kan de enige data-node niet verwijderen": "cannot delete the only data node",
  "Leiderschap naar {0} (voor verwijderen van {1})": "Leadership to {0} (before removing {1})",
  "Server {0} is opgeheven": "Server {0} has been removed",
+ "Een server opnieuw starten": "Restarting a server",
  "{0}: begint nu, na {1} minuten wachten": "{0}: starting now, after waiting {1} minutes",
  "onbekende node": "unknown node",
  "geen plaatsingsopties in het beleid": "no placement options in the policy",
