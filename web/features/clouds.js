@@ -5,6 +5,7 @@ import { STAPPEN, STAPPEN_ZELF } from "/shared/cloudstappen.js";
 import { createAanpassen } from "./aanbiederaanpassen.js";
 import { foldSections } from "./fold.js";
 import { melding } from "./melding.js";
+import { allesBij } from "/shared/onderdeellink.js";
 
 const ROL = { hoofd: ["Hoofdcloud", "Hoofdcloud in {0}"], reserve: ["Reserve", "Reserve in {0}"], getuige: ["Scheidsrechter", "Scheidsrechter in {0}"], opslag: ["Opslag", "Opslag in {0}"], "back-up": ["Back-up", "Back-up in {0}"], adres: ["Adres (DNS)", "Adres (DNS)"] };
 const STAND = { gebruikt: ["In gebruik", "goed"], klaar: ["Klaar", "goed"], kapot: ["Sleutel werkt niet", "slecht"], niet: ["Niet ingesteld", "onbekend"] };
@@ -65,7 +66,7 @@ export function createClouds({ api, esc, section, me }) {
     const verbruik = (controles[c.id]?.controles ?? []).find((x) => x.id === "verbruik-mag-niet");
     const hier = wijzigen ? c.opslagen.filter((s) => s.uitApp) : [];
     d.innerHTML = `<h3>${esc(c.naam)}</h3><p>${merk(c)} ${merkKnop(c.id)}</p>
-      ${c.rollen.length ? `<p><b>Je gebruikt dit voor</b><br>${esc(c.rollen.map(rol).join(", "))}</p>` : ""}
+      ${c.rollen.length ? `<p><b>Je gebruikt dit voor</b><br>${esc(c.rollen.map(rol).join(", "))}</p>` : ""}${c.rollen.length || c.sleutel ? `<p><a href="${esc(allesBij(c.id))}">Alles wat hier staat</a></p>` : ""}
       <p><b>Wat kan hier</b><br>${esc(kan(c).join(", "))}${c.servers.length ? `<br><small>${esc(c.servers.join(", "))}</small>` : ""}</p>
       ${uitleg ? `<p class="muted">${uitleg}</p>` : ""}
       ${verbruik ? `<p class="note">${esc(verbruik.detail)} Tot dan rekent je cloud het zelf uit.</p>` : ""}

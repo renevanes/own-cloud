@@ -13,6 +13,7 @@ import { keuzes } from "./cluster/backupkeuzes.js";
 import { voorkeur } from "./cluster/profiel.js";
 import { runtime } from "./cluster/runtime.js";
 import { clusterService } from "./cluster/routes.js";
+import { losse } from "./cluster/onderdelen/bewaard.js";
 import { laatstGelukt } from "./cluster/testuitslag.js";
 import { db } from "./db.js";
 import { nogTeDoen } from "./doen.js";
@@ -59,6 +60,7 @@ export function nuVan(me: number): Record<string, string> {
   uit.profiel = Object.values(svc.cfg.providers).some((x) => x.api) ? "Via je aanbieder" : PROFIELEN.find((x) => x.id === v?.profiel)?.naam ?? "Nog niet gekozen";
   const p = plekken(svc), thuis = thuisStand();
   uit.zekerheid = p.alles; uit.nodes = p.servers; uit.thuiskopie = thuis.aan && !thuis.verlopen ? "Staat aan" : "Staat uit"; uit.backuptests = getest(laatstGelukt(svc.db)); uit.backups = blijft(keuzes(svc).standaard.alles);
+  const los = losse(svc); if (los !== null) uit.onderdelen = los === 0 ? "Alles in gebruik" : los === 1 ? "1 ding misschien onnodig" : `${los} dingen misschien onnodig`;
   if (p.clouds) uit.clouds = p.clouds === 1 ? "1 in gebruik" : `${p.clouds} in gebruik`;
   return uit;
 }

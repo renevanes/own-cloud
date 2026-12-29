@@ -6,6 +6,7 @@ import { isNotLeader } from "../fence.js";
 import { aanbieder, laagVan, telOp } from "../lagen.js";
 import { TOON, lijst, ophaalPrijs, prijsBij, serverPrijs } from "../prijzen.js";
 import { tijdelijkeKosten } from "../tijdelijk.js";
+import { achtergebleven } from "../onderdelen/prijs.js";
 import { verkeerErbij, verkeerNu } from "../verkeerstand.js";
 import { ditVerbruik, maandTotaal, schat } from "../verbruik.js";
 import { type Stand } from "../../kosten.js";
@@ -57,6 +58,8 @@ export async function refreshCosts(cluster: ClusterService, vers = false) {
   const naam = (id: string) => getAdapter(id)?.name ?? id, kaal = estimate(servers, stores, naam), now = Date.now();
   const verkeer = verkeerNu(cluster, now), tijdelijk = tijdelijkeKosten(cluster, now), erbij: Erbij = verkeerErbij(verkeer);
   for (const t of tijdelijk) { const x = erbij.get(t.aanbieder) ?? {}; erbij.set(t.aanbieder, { ...x, tijdelijk: (x.tijdelijk ?? 0) + t.bedrag }); }
+  const los = achtergebleven(cluster);
+  for (const [id, bedrag] of los?.per ?? []) erbij.set(id, { ...erbij.get(id), los: bedrag });
   const e = metErbij(kaal, erbij, naam);
   // Wat de oude versies kosten: het verschil met een schatting zonder.
   const zonder = estimate(servers, stores.map((s) => ({ ...s, oud: null })), naam), som = (x: typeof e) => x.providers.reduce((a, p) => a + (p.storage ?? 0), 0);
@@ -64,7 +67,7 @@ export async function refreshCosts(cluster: ClusterService, vers = false) {
   const delen = {
     servers: servers.length, opslagen: stores.filter((s) => !cluster.cfg.stores.find((c) => c.name === s.name)?.eigen).length, verkeer, tijdelijk,
     oud: { bytes: stores.reduce((a, s) => a + (s.oud?.bytes ?? 0), 0), bedrag: som(kaal) - som(zonder), onbekend: cluster.stores.some((s) => cluster.storeBytes.get(s.name)?.oud?.bytes === null) },
-    ophalen: archief.length ? Math.max(...archief) : null,
+    ophalen: archief.length ? Math.max(...archief) : null, los: los && { aantal: los.aantal, onbekend: los.onbekend },
   };
   const providers = await Promise.all(e.providers.map(async (p) => {
     const { spent, balance, uitleg } = await ditVerbruik(cluster, p.id, vers ? 60e3 : 3600e3, now);

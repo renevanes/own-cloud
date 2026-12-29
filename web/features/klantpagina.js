@@ -20,7 +20,7 @@ export function createKlantpagina({ api, esc, me, st, zeg, leeg, rij, venster, d
   const kaal = ({ soort, id }) => ({ soort, id });
 
   const naamVan = (d) => (d.soort === "offerte" ? `Offerte ${esc(d.naam)}` : d.soort === "factuur" ? `Factuur ${esc(d.naam)}` : d.soort === "uren" ? `Uren van ${dagTekst(d.dag)} tot en met ${dagTekst(d.tot)}` : esc(d.naam));
-  const onder = (d) => (d.soort === "afspraak" ? [`${dag(d.begin)}${d.heleDag ? "" : ` ${tijd(d.begin)}`}`, esc(d.plek)].filter(Boolean).join(" · ") : d.soort === "bestand" ? (d.map ? "Map, met alles wat erin zit" : bytes(d.grootte)) : STAND[d.soort][d.status]);
+  const onder = (d) => (d.soort === "afspraak" ? [`${dag(d.begin)}${d.heleDag ? "" : ` ${tijd(d.begin)}`}`, esc(d.plek)].filter(Boolean).join(" · ") : d.dicht ? "Vertrouwelijk, dus je klant ziet dit nu niet" : d.soort === "bestand" ? (d.map ? "Map, met alles wat erin zit" : bytes(d.grootte)) : STAND[d.soort][d.status]);
   const getal = (d) => (d.minuten ? uurTekst(d.minuten) : d.bedrag === undefined ? "" : euro(d.bedrag));
 
   // ───────── In het dossier ─────────

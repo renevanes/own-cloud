@@ -1,6 +1,5 @@
 /* Back-ups (web/features/backups.js) en de vensters die erbij horen. */
 [data-sec="backups"] > .meer-status, .bs-knoppen { margin-top: 12px; }
-[data-sec="backups"] div.meer-row { cursor: default; } [data-sec="backups"] div.meer-row:hover { background: none; }
 #backupSchemaDlg .os-wijze { margin: 0; padding: 6px 0; }
 .bs-zelf { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 0 12px; margin-top: 6px; }
 .bs-zelf[hidden] { display: none; }
@@ -11,3 +10,4 @@
 #backupLosDlg .check input { flex: none; width: auto; }
 #backupLosDlg .check small { display: block; color: var(--muted); }
 .bs-filter { margin-bottom: 8px; }
+.bs-alles { margin: 0 0 6px; } .bs-alles a { color: var(--accent); }

@@ -13,6 +13,7 @@ const { setPassword, createToken } = await import("../src/auth.js");
 const { db, setSetting } = await import("../src/db.js");
 const { mijnDeellinks } = await import("../src/deellinks.js");
 const { overzicht } = await import("../src/rollen/toegang.js");
+const { zetBeleid } = await import("../src/beleid/index.js");
 const { geheimRonde, haal, MAX_GEHEIMEN } = await import("../src/geheimlink/opslag.js");
 const { resetRateLimitsForTests } = await import("../src/security/rateLimit.js");
 const { FEATURES } = await import("../src/cluster/updates.js");
@@ -131,4 +132,10 @@ test("je eigen standaardkeuzes, de export, en alles weg met het account", async 
   const k = { uren: 24, keer: 3, verberg: true, toon: false }; assert.deepEqual((await doe("GET", PAD, undefined, lid)).keuzes, { uren: null, keer: 1, verberg: false, toon: true }); await doe("PUT", `${PAD}/keuzes`, k, lid); assert.deepEqual((await doe("GET", PAD, undefined, lid)).keuzes, k); await fout(400, "PUT", `${PAD}/keuzes`, { ...k, uren: 0 }, lid);
   const g = await maak({ token: lid, bestand: vanBestand(new Blob(["hallo"]), "a.txt") }); await lees(g.link); await doe("DELETE", `/api/users/${lidId}`, { confirm: "lid" }); for (const t of ["geheimlinks", "geheimlink_keren", "kluis_delen"]) assert.equal(db.prepare(`SELECT COUNT(*) FROM ${t} WHERE user_id = ?`).pluck().get(lidId), 0, t);
   assert.equal(db.prepare("SELECT COUNT(*) FROM settings WHERE key = ?").pluck().get(`geheimlink:${lidId}`), 0); assert.equal((await pagina(g.link)).statusCode, 404);
+});
+
+test("het scherm hoort wat er mag met een vertrouwelijk bestand", async () => {
+  const regel = async () => (await doe("GET", PAD)).vertrouwelijk, zet = (id: string, waarde: string | number | null) => zetBeleid("cloud", { [id]: waarde === null ? null : { stand: "verplicht", waarde } });
+  assert.deepEqual(await regel(), { mag: true, dagen: 7 }); zet("label-dagen", 3); zet("label-link", "niet"); assert.deepEqual(await regel(), { mag: false, dagen: 3 });
+  zet("label-dagen", null); zet("label-link", null); assert.deepEqual(await regel(), { mag: true, dagen: 7 });
 });

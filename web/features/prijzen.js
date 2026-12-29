@@ -2,6 +2,7 @@ import { icoon } from "/shared/iconen.js";
 import { foldSections } from "./fold.js";
 import { melding } from "./melding.js";
 import { eur as bedrag } from "./profielschuiven.js";
+import { allesBij } from "/shared/onderdeellink.js";
 
 /**
  * Prijzen: de eigen prijslijst van je cloud. Wat je nu gebruikt en wat dat kost, alle formaten per plek, wat er veranderde en hoe vaak je
@@ -26,7 +27,7 @@ function maak({ api, esc, section, me, houdBij }) {
 
   /** Wat je nu gebruikt: je servers of je opslag, met wat dat per maand kost. */
   const gebruikt = (rijen, uitleg) => (rijen.length ? `<ul class="feature-list">${rijen.join("")}</ul>${uitleg}` : `<p class="muted">Je cloud gebruikt nog niets bij een aanbieder die we kennen.</p>`);
-  const servers = () => d.aanbieders.flatMap((a) => a.servers.map((s) => regel(esc(`${a.naam}, ${s.plek}`), `Server ${esc(s.size)}, per maand`, onbekend(s.bedrag))));
+  const servers = () => d.aanbieders.flatMap((a) => a.servers.map((s) => regel(`<a href="${esc(allesBij(a.id))}">${esc(`${a.naam}, ${s.plek}`)}</a>`, `Server ${esc(s.size)}, per maand`, onbekend(s.bedrag))));
   const opslag = () => d.aanbieders.flatMap((a) => a.opslag.map((o) => regel(esc(o.plek ? `${a.naam}, ${o.plek}` : a.naam), opslagTekst(o), o.stap ? eur(o.stap.price) : onbekend(o.gewoon))));
   const perAanbieder = () => {
     const l = d.aanbieders.filter((a) => a.plekken.length);

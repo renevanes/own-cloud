@@ -1,6 +1,8 @@
 import type { DnsProvider, DnsRecordType, DnsRegel, ProviderAdapter } from "./types.js";
 import { L, RIGHTS_HIDDEN, failText, good, look, loginFailed, row, type KeyCheck } from "./check.js";
 import { grens } from "../../grens.js";
+import { leesDesecDns } from "../onderdelen/bij/dns.js";
+import { LeesFout } from "../onderdelen/soorten.js";
 
 /** Basisadres van deSEC (in tests een nepserver via EIGEN_DESEC_URL). */
 export const desecApi = () => (process.env.EIGEN_DESEC_URL ?? "https://desec.io/api/v1").replace(/\/$/, "");
@@ -75,6 +77,11 @@ export const desec: ProviderAdapter = {
       return { nameservers: ["ns1.desec.io", "ns2.desec.org"] };
     },
     create: (name, f, zone) => new DesecDns(name, { token: f.token, zone, api: f.api }),
+    onderdelen: (f, lees, zone) => leesDesecDns(async (pad) => {
+      const l = await look(`${(f.api || desecApi()).replace(/\/+$/, "")}${pad}`, { authorization: `Token ${f.token}` });
+      if (!good(l.status)) throw new LeesFout(`deSEC: ${l.status}`, l.status);
+      return l.json;
+    }, lees, zone),
     check: desecCheck,
     caddy: (f) => `dns desec {\n\t\t\ttoken ${f.token}\n\t\t}`,
   },

@@ -41,6 +41,7 @@ import { gevolgen, inHetKort, type Regels } from "./gevolgen.js";
 import { estimate, euro, storeOfferId } from "./costs.js";
 import { eigenPlek } from "./eigeneisen.js";
 import { createJob } from "./jobs.js";
+import { neemNaamMee } from "./onderdelen/namen.js";
 import { aanbieder } from "./lagen.js";
 import { TOON, lijst, prijsBij, prijsStand, serverPrijs } from "./prijzen.js";
 import type { ClusterService } from "./service.js";
@@ -86,13 +87,17 @@ interface Werk {
   /** Het beleid en de voorkeur van ervoor, om terug te kunnen. */
   beleid: string | null; voorkeur: Voorkeur | null;
   bedrag: number; fout?: string;
+  /** Eén server komt in de plaats van deze ene: dan krijgt hij ook zijn eigen naam. */
+  naam?: string;
+  /** Niet voor het profiel: de eigenaar maakte één server groter (vergroten.ts). */
+  groter?: boolean;
 }
 const BEZIG: Fase[] = ["bij", "kijk", "weg", "los"];
 
 function lees<T>(svc: ClusterService, key: string): T | null {
   try { return JSON.parse(svc.getSetting(key) || "null") as T | null; } catch { return null; }
 }
-const zet = (svc: ClusterService, key: string, v: unknown) => svc.setSettingRaw(key, v === null ? "" : JSON.stringify(v));
+export const zet = (svc: ClusterService, key: string, v: unknown) => svc.setSettingRaw(key, v === null ? "" : JSON.stringify(v));
 const fout = (statusCode: number, tekst: string) => Object.assign(new Error(tekst), { statusCode });
 
 /**
@@ -164,7 +169,7 @@ async function kandidaten(svc: ClusterService, maxOud: number, mag: Keuzes) {
   return { lijst: uit.sort((a, b) => a.bedrag - b.bedrag || `${a.provider}/${a.region}`.localeCompare(`${b.provider}/${b.region}`)), stil };
 }
 
-function staat(svc: ClusterService, mag: Keuzes): Staat[] {
+export function staat(svc: ClusterService, mag: Keuzes): Staat[] {
   const infos = nodeInfos(svc);
   const klasse = klasseVoor(svc);
   const alle = svc.nodes(LEVEND);
@@ -179,12 +184,18 @@ function staat(svc: ClusterService, mag: Keuzes): Staat[] {
   });
 }
 
+/** Wat je opslag per maand kost, en of dat van elke aanbieder bekend is. */
+export async function opslagKosten(svc: ClusterService) {
+  const k = await svc.kostenStand(false).catch(() => null);
+  return { opslag: (k?.providers ?? []).reduce((a, p) => a + (p.storage ?? 0), 0), opslagBekend: !!k && k.providers.every((p) => p.storage !== null) };
+}
+
 interface Beeld { lijst: Kandidaat[]; stil: string[]; staat: Staat[]; opslag: number; opslagBekend: boolean; opslagen: Opslagplek[]; /** Eerder losgekoppeld; kan weer mee. */ losse: (Opslagplek & { kost: number })[] }
 /** `mag`: welke aanbieders de eigenaar wil; bij een voorbeeld een keuze die nog niet bewaard is. */
 async function beeld(svc: ClusterService, maxOud: number, mag = leesKeuzes(svc)): Promise<Beeld> {
   const { lijst, stil } = await kandidaten(svc, maxOud, mag);
-  const kosten = await svc.kostenStand(false).catch(() => null), losse = losNu(svc).filter((x) => Date.now() - (x.mis ?? 0) > DAG);
-  return { lijst, stil, staat: staat(svc, mag), opslag: (kosten?.providers ?? []).reduce((a, p) => a + (p.storage ?? 0), 0), opslagBekend: !!kosten && kosten.providers.every((p) => p.storage !== null), opslagen: opslagen(svc, mag, svc.cfg.stores),
+  const kosten = await opslagKosten(svc), losse = losNu(svc).filter((x) => Date.now() - (x.mis ?? 0) > DAG);
+  return { lijst, stil, staat: staat(svc, mag), ...kosten, opslagen: opslagen(svc, mag, svc.cfg.stores),
     losse: opslagen(svc, mag, losse.map((x) => x.store)).map((s, i) => ({ ...s, kost: losse[i].kost ?? 0 })) };
 }
 
@@ -320,7 +331,7 @@ async function koppelWeer(svc: ClusterService, namen: string[], alles: boolean) 
 
 // ───────── Uitvoeren ─────────
 
-function magBeginnen(svc: ClusterService) {
+export function magBeginnen(svc: ClusterService) {
   if (!svc.raft.isLeader() || !svc.db) throw fout(409, "Even geduld: het cluster wisselt van leider");
   if (svc.getSetting("cluster_mode") === "sleeping") throw fout(409, "Je cloud slaapt. Maak hem eerst wakker.");
   if (bezig(svc)) throw fout(409, "Je cloud is al aan het verhuizen.");
@@ -338,17 +349,18 @@ function zetBeleid(svc: ClusterService, servers: PlanServer[]) {
   zet(svc, "cluster_policy", { ...nu, minDataNodes: tel("data"), witnesses: tel("witness"), autoHeal: true, ...(placement.length ? { placement } : {}) });
 }
 
-function begin(svc: ClusterService, plan: Pick<Plan, "servers" | "erbij" | "weg" | "bedrag"> & Partial<Pick<Plan, "los">>, nu: Staat[], vanzelf: boolean, vorigeKeuze: Voorkeur | null) {
+export function begin(svc: ClusterService, plan: Pick<Plan, "servers" | "erbij" | "weg" | "bedrag"> & Partial<Pick<Plan, "los">>, nu: Staat[], vanzelf: boolean, vorigeKeuze: Voorkeur | null, groter = false) {
   magBeginnen(svc);
+  const naam = plan.erbij.length === 1 && plan.weg.length === 1 && plan.erbij[0].kind === plan.weg[0].kind ? plan.weg[0].nodeId : null;
   if (raaktAdres(plan) && !adresVanzelf(svc) && !adresDomein(svc)) throw fout(409, GEEN_DOMEIN);
   for (const s of plan.erbij) if (!svc.cfg.providers[s.provider]) throw fout(409, `Je cloud heeft geen sleutel van ${s.naam} meer. Vul hem in bij Aanbieders.`);
   svc.db!.transaction(() => {
     const spawn = plan.erbij.map((s) => createJob(svc, "spawn", { kind: s.kind, provider: s.provider, region: s.region, size: s.size, country: s.country, ...schijfKeuze(s) }));
-    const w: Werk = { fase: "bij", begonnen: Date.now(), sinds: Date.now(), vanzelf, servers: plan.servers, vorige: nu.map(({ vast: _v, oordeel: _o, ...s }) => s), weg: plan.weg.map((s) => s.nodeId!), los: (plan.los ?? []).map((s) => s.naam), spawn, beleid: svc.getSetting("cluster_policy") ?? null, voorkeur: vorigeKeuze, bedrag: plan.bedrag };
+    const w: Werk = { fase: "bij", begonnen: Date.now(), sinds: Date.now(), vanzelf, servers: plan.servers, vorige: nu.map(({ vast: _v, oordeel: _o, ...s }) => s), weg: plan.weg.map((s) => s.nodeId!), los: (plan.los ?? []).map((s) => s.naam), spawn, beleid: svc.getSetting("cluster_policy") ?? null, voorkeur: vorigeKeuze, bedrag: plan.bedrag, ...(naam ? { naam } : {}), ...(groter ? { groter } : {}) };
     zet(svc, "plaats_werk", w);
     zet(svc, "plaats_vooraf", null);
   })();
-  svc.event("plaats", vanzelf ? "Je cloud past zich vanzelf aan je profiel aan" : "Je cloud wordt aangepast aan je profiel");
+  svc.event("plaats", groter ? "Je cloud maakt een server groter" : vanzelf ? "Je cloud past zich vanzelf aan je profiel aan" : "Je cloud wordt aangepast aan je profiel");
 }
 
 const taak = (svc: ClusterService, id: string) => svc.db!.prepare("SELECT status, state, error FROM cluster_jobs WHERE id = ?").get(id) as { status: string; state: string; error: string | null } | undefined;
@@ -360,6 +372,7 @@ const bericht = (titel: string, tekst: string, sleutel: string) => { meld(OWNER_
 function terugdraaien(svc: ClusterService, w: Werk, fase: "mislukt" | "gestopt", reden: string) {
   svc.db!.transaction(() => {
     svc.setSettingRaw("cluster_policy", w.beleid ?? "{}");
+    if (w.naam) neemNaamMee(svc, nodeVan(svc, w.spawn[0]) ?? "", w.naam);
     for (const id of w.spawn) {
       const j = taak(svc, id), n = nodeVan(svc, id);
       if (j && ["pending", "running"].includes(j.status)) svc.db!.prepare("UPDATE cluster_jobs SET status = 'failed', error = 'gestopt', updated = ? WHERE id = ?").run(Date.now(), id);
@@ -451,7 +464,7 @@ async function stap(svc: ClusterService, w: Werk) {
       return bericht("Je cloud aanpassen lukte niet", "Een nieuwe server maken lukte niet. Alles is gebleven zoals het was.", `mis:${w.begonnen}`);
     }
     if (jobs.some((j) => j!.status !== "done")) return;
-    svc.db!.transaction(() => { zetBeleid(svc, w.servers); naar("kijk"); })();
+    svc.db!.transaction(() => { zetBeleid(svc, w.servers); if (w.naam) neemNaamMee(svc, w.naam, nodeVan(svc, w.spawn[0])); naar("kijk"); })();
     return;
   }
   if (w.fase === "kijk") {
@@ -505,6 +518,10 @@ async function stap(svc: ClusterService, w: Werk) {
 }
 function klaar(svc: ClusterService, w: Werk, naar: (fase: Fase) => void) {
   naar("klaar");
+  if (w.groter) {
+    svc.event("plaats", "De server is groter");
+    return bericht("Je server is groter", `Alles draait nu op de grotere server, voor ongeveer ${euro(w.bedrag)} per maand. Terugdraaien kan nog ${TERUG_DAGEN} dagen bij Profiel.`, `klaar:${w.begonnen}`);
+  }
   svc.event("plaats", "Je cloud past weer bij je profiel");
   bericht("Je cloud is aangepast", `Alles draait nu op de plek die bij je profiel past, voor ongeveer ${euro(w.bedrag)} per maand.${w.los?.length ? " De losgekoppelde back-ups kosten nog geld tot je ze bij de aanbieder weggooit." : ""}${!adresVanzelf(svc) && !w.adres && nieuwe(svc, w).length ? " Zet het adres van je nieuwe server nog in je DNS. Bij Profiel staat welk." : ""}`, `klaar:${w.begonnen}`);
 }

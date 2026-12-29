@@ -1,4 +1,5 @@
 import { icoon } from "/shared/iconen.js";
+import { onderdeelLink } from "/shared/onderdeellink.js";
 import { vlag } from "/shared/soevereiniteit.js";
 import { zetMoment } from "/shared/tijdmoment.js";
 import { bytes } from "/shared/weergave.js";
@@ -39,7 +40,7 @@ function maak({ api, esc, section, me, houdBij }) {
     const weg = p.weg.aantal || p.weg.wijzigingen ? ` Er mag ${bytes(p.weg.bytes)} weg${p.dicht ? ", maar hier mag je cloud dat niet zelf" : ""}.` : "";
     return `${wat}.${p.anders ? ` Eigen keuze: ${PROFIEL[p.profiel][0]}.` : ""}${weg}`;
   }
-  const plekken = () => `<ul class="meer-group">${d.plekken.map((p) => { const binnen = `<span class="grow">${vlag(p.land)} ${esc(p.naam)}<small>${plekSub(p)}</small></span>`; return `<li>${p.doel === "backup" ? `<button type="button" class="meer-row" data-plek="${p.id}">${binnen}${icoon("rechts", "chev")}</button>` : `<div class="meer-row">${binnen}</div>`}</li>`; }).join("")}</ul>
+  const plekken = () => `<ul class="meer-group">${d.plekken.map((p) => { const binnen = `<span class="grow">${vlag(p.land)} ${esc(p.naam)}<small>${plekSub(p)}</small></span>`; return `<li>${p.doel === "backup" ? `<button type="button" class="meer-row" data-plek="${p.id}">${binnen}${icoon("rechts", "chev")}</button>` : `<a class="meer-row" href="${esc(onderdeelLink(p.opslag))}">${binnen}${icoon("rechts", "chev")}</a>`}</li>`; }).join("")}</ul>
     ${d.plekken.some((p) => p.dicht && p.weg?.bytes) ? `<p class="muted">Waar je cloud niets mag weghalen, doe jij dat: op GitHub bij Mijn cloud, met de keuze back-ups-uitdunnen. Dat is expres. Zo kan ook iemand die in je cloud inbreekt je back-ups niet wissen.</p>` : ""}`;
   const los = () => (d.los.length ? `<ul class="meer-group">${d.los.map((r) => `<li><button type="button" class="meer-row" data-r="${r.id}">${icoon(r.slot ? "beveiligd" : "archief")}<span class="grow">${esc(r.naam)}<small>${losStand(r)}${r.reden ? `. ${esc(r.reden)}` : ""}</small></span>${icoon("rechts", "chev")}</button></li>`).join("")}</ul>`
     : `<p class="muted">Een losse back-up blijft zolang jij wilt, met een reden erbij. Handig voor je administratie, of voordat je iets groots verandert.</p>`);

@@ -28,8 +28,8 @@ import { addFile, cleanName, liveFolder, uploadDir } from "./store.js";
 import { bestandErbij } from "../delen/erbij.js";
 import { plaatsNieuw } from "../omgevingen/index.js";
 import { blocked, fail, getFile } from "./basis.js";
+import { SCAN_FEATURE } from "./scanfunctie.js";
 
-export const SCAN_FEATURE = "scannen-v1";
 export const MAX_BLADEN = 40;
 const MAX_PIXELS = 50_000_000, LANGE_KANT = 3508, MAX_POGINGEN = 3;
 const A4 = { kort: 595.28, lang: 841.89 };

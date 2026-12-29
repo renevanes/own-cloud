@@ -1,5 +1,45 @@
 [
   {
+    "version": "1.317",
+    "date": "2026-12-29",
+    "changes": [
+      "Nieuw bij Mijn cloud, Servers en aanbieders: Alle onderdelen. Daar staan al je servers, schijven, IP-adressen, firewalls, opslag en domeinen, ook die niet bij je cloud horen. Tik op een regel en je ziet alle gegevens, waar het aan vastzit en wat er wanneer veranderde.",
+      "Bij Updates, Servers, Waar alles staat, Aanbieders en Prijzen tik je op een server en dan zie je alle gegevens ervan.",
+      "Je ziet het meteen als er bij je aanbieder iets anders staat dan je cloud denkt, en wat er misschien onnodig geld kost.",
+      "Bij Alle onderdelen kun je een server nu ook aanpassen: een andere naam geven, opnieuw starten of groter maken. Je ziet eerst wat er gebeurt en wat het kost.",
+      "Staat er bij je aanbieder nog een oude schijf, kopie of adres die niets gebruikt, dan kun je die daar met je wachtwoord weghalen.",
+      "Bij Kosten telt nu mee wat er van je cloud is achtergebleven bij je aanbieder, zoals een oude schijf. Je kunt van daar meteen door om het te bekijken of weg te halen."
+    ]
+  },
+  {
+    "version": "1.316",
+    "date": "2026-12-29",
+    "changes": [
+      "Voordat je een mail naar buiten stuurt, kijkt je cloud of er per ongeluk iets gevoeligs in staat: een burgerservicenummer, bankpas, pincode, wachtwoord of paspoortnummer, ook in een bijlage. Je ziet wat er is en kiest zelf of het weg mag",
+      "Je krijgt een vraag bij een tikfout in een adres, bij veel zichtbare adressen en bij verborgen bladen of opmerkingen in een Word- of Excelbestand. Vaak zet je het met één tik goed",
+      "Bij Regels, Datalekken voorkomen, kies je of je cloud hierop let, het eerst vraagt of het bericht tegenhoudt",
+      "Vergeet je een bijlage, dan vraagt Mail dat nu vanzelf. Uitzetten kan bij Hoe Mail werkt",
+      "In Bestanden maak je een bestand of map vertrouwelijk. Een link werkt dan alleen met een wachtwoord en niet te lang, en mail je het naar buiten, dan vraagt je cloud eerst of dat klopt",
+      "Verstuur je een vertrouwelijk bestand met Geheim versturen, dan hoort er ook een wachtwoord bij en werkt de link hooguit een week",
+      "Maak je een link zonder wachtwoord naar een bestand met bijvoorbeeld een burgerservicenummer of een kopie van een paspoort, dan vraagt je cloud eerst of dat de bedoeling is",
+      "Zoek in Bestanden op vertrouwelijk en je ziet alles waar dat label op zit",
+      "Huisstijl: een logo dat je kiest vlak na het typen van een naam, komt nu altijd aan"
+    ]
+  },
+  {
+    "version": "1.315",
+    "date": "2026-12-29",
+    "changes": [
+      "Bestanden archiveren: tik bij een bestand of map op de drie puntjes en kies Archiveren. Je ziet eerst hoeveel ruimte en geld het scheelt. Er blijven altijd minstens twee kopieën, en de naam en het voorbeeld zie je gewoon.",
+      "Kies zelf tussen het archief, dat meteen opent, en het diepe archief. Dat is het goedkoopst, maar terughalen kan een dag duren. Je ziet vooraf wat dat kost en daarna hoe ver het is.",
+      "In Bestanden zie je aan een icoontje wat in het archief staat. Bij Waar het bewaard wordt staat nu ook wat het per maand kost en hoe snel het opent.",
+      "Kies in Bestanden meer tegelijk: houd er één ingedrukt, of klik met Ctrl of Shift. Zo archiveer, verplaats of verwijder je ze in één keer.",
+      "De app stelt nu zelf voor wat naar het archief kan: bestanden en mappen die je een jaar niet opende. Je ziet wat het oplevert en keurt het in één keer goed. Zonder jouw ja gebeurt er niets.",
+      "Maak in Archief je eigen regels, voor een map of een soort zoals filmpjes: na een maand, een jaar of vijf jaar, eerst voorstellen, vanzelf of nooit. Je ziet erbij wat wij kozen en wat jij kiest.",
+      "Koppel in Mijn cloud, bij een aanbieder, een werkopslag voor je archief. Daar worden ook bestanden die er al staan goedkoper zodra je ze archiveert. Je ziet vooraf wat het per maand kost, en je back-ups blijven ernaast staan."
+    ]
+  },
+  {
     "version": "1.314",
     "date": "2026-12-29",
     "changes": [

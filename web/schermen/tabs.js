@@ -36,7 +36,9 @@ export function switchTab(target) {
   const stuk = `${tab}-${String(sub ?? "").split("/")[0]}`, eigen = tab === "deel" || $$(".tabs button:not(.uit-balk)").some((b) => b.dataset.tab === stuk);
   $$(".tabs button").forEach((b) => wijs(b, b.dataset.tab === (eigen ? stuk : tab)));
   $$(".tab").forEach((t) => (t.hidden = t.id !== "tab-" + tab));
-  const adres = "#" + tab + (sub ? "/" + sub : ""); if (location.hash !== adres || history.state) history.replaceState(null, "", adres);
+  // Bij Instellingen kan er één ding open staan, zoals een server: #instellingen/onderdelen/<kenmerk>. Het scherm leest dat zelf uit het adres.
+  const ding = tab === "instellingen" && String(target).startsWith(`${tab}/${sub}/`) ? String(target).slice(tab.length + 1 + sub.length) : "";
+  const adres = "#" + tab + (sub ? "/" + sub + ding : ""); if (location.hash !== adres || history.state) history.replaceState(null, "", adres);
   features.terug.open(location.hash);
   if (!loaded[tab]) {
     loaded[tab] = true;

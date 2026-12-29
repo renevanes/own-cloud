@@ -9,6 +9,8 @@
  * Zie PROVIDERS.md voor het stappenplan om een aanbieder toe te voegen.
  */
 import type { KeyCheck } from "./check.js";
+import type { Stuk } from "../onderdelen/bij/weg.js";
+import type { Lees } from "../onderdelen/soorten.js";
 export type { KeyCheck } from "./check.js";
 
 // ───────── Servers ─────────
@@ -163,6 +165,13 @@ export interface ServersCapability {
   accountUitleg?: string;
   /** Wat een server hier kost bovenop de prijs van het formaat (een vast adres), in euro per maand. null = weet hij niet. */
   fetchBij?(fields: Record<string, string>, region: string): Promise<number | null>;
+  /** Alles wat er in dit account staat (servers, schijven, adressen …), voor "Alle onderdelen". ALLEEN lezende verzoeken; de lezers staan in onderdelen/bij. */
+  onderdelen?(fields: Record<string, string>, lees: Lees): Promise<void> | void;
+  /**
+   * Een losse schijf, een kopie of een los adres weghalen. `plek` geeft waar het staat (onderdelen/bij/weg.ts), of null als dat hier niet kan.
+   * Wordt alleen gebruikt als de eigenaar het met zijn wachtwoord vraagt en het vlak ervoor nog eens is nagekeken (onderdelen/opruimen.ts).
+   */
+  opruimen?: { plek(x: Stuk): string | null; weg(fields: Record<string, string>, plek: string): Promise<unknown> };
   /** Wat verkeer naar buiten hier kost: euro per GB, en per formaat hoeveel GB per maand gratis is. Zonder dit geldt tarieven.ts. */
   fetchVerkeer?(fields: Record<string, string>, region: string): Promise<{ gb: number; vrij: Record<string, number> } | null>;
 }
@@ -225,6 +234,8 @@ export interface DnsCapability {
   connect(fields: Record<string, string>, zone: string): Promise<{ nameservers: string[] }>;
   /** De DnsProvider waarmee het cluster records bijwerkt. */
   create(name: string, fields: Record<string, string>, zone: string): DnsProvider;
+  /** De zones die deze sleutel mag zien, voor "Alle onderdelen". ALLEEN lezende verzoeken. */
+  onderdelen?(fields: Record<string, string>, lees: Lees, zone: string): Promise<void> | void;
   /**
    * "Sleutels controleren" voor DNS: ALLEEN lezen (anders dan connect maakt dit nooit een zone aan). `zone` kan
    * leeg zijn; controleer dan alleen het inloggen en het bekijken van zones.

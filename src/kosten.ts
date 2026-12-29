@@ -32,7 +32,7 @@ export type Aanbieder = ProviderCost & { spent: number | null; balance: number |
 export interface Maandverbruik { maand: string; naam: string; bedrag: number; geschat: boolean }
 export interface AanbiederRekening { naam: string; tegoed: number | null; gelezen: number | null; uitleg: string | null; url: string | null; maanden: { maand: string; bedrag: number; geschat: boolean; posten: { naam: string; bedrag: number }[] }[] }
 /** Waar het totaal uit bestaat, voor de lijst "Wat er meetelt". Bedragen zonder btw. */
-export interface Delen { servers: number; opslagen: number; verkeer: Verkeersregel[]; tijdelijk: Tijdelijk[]; oud: { bytes: number; bedrag: number; /** Ergens mag de sleutel het niet zien. */ onbekend: boolean }; /** Een GB uit het archief halen, als daar iets staat. */ ophalen: number | null }
+export interface Delen { servers: number; opslagen: number; verkeer: Verkeersregel[]; tijdelijk: Tijdelijk[]; oud: { bytes: number; bedrag: number; /** Ergens mag de sleutel het niet zien. */ onbekend: boolean }; /** Een GB uit het archief halen, als daar iets staat. */ ophalen: number | null; /** Van je cloud geweest en niet meer gebruikt. null = nog nooit gekeken. */ los?: { aantal: number; onbekend: number } | null }
 export interface Stand { delen?: Delen; providers: Aanbieder[]; total: number; complete: boolean; sleeping: boolean; at: number }
 
 /** Koppeling naar het cluster (alleen gezet in clustermodus). */
@@ -92,7 +92,7 @@ export function dagenTegoed(p: { balance: number | null; total: number }): numbe
 export function overzicht(stand: Stand | null, btw = btwProcent()) {
   const items = posten(), vast = r2(items.reduce((a, p) => a + perMaand(p), 0));
   const keer = 1 + (btw ?? 0) / 100, met = <T extends number | null | undefined>(n: T) => (typeof n === "number" ? r2(n * keer) : n) as T;
-  const providers = (stand?.providers ?? []).map((p) => ({ ...p, servers: met(p.servers), storage: met(p.storage), verkeer: met(p.verkeer), tijdelijk: met(p.tijdelijk), total: met(p.total), spent: met(p.spent), totNu: met(p.totNu), dagen: dagenTegoed(p) }));
+  const providers = (stand?.providers ?? []).map((p) => ({ ...p, servers: met(p.servers), storage: met(p.storage), verkeer: met(p.verkeer), tijdelijk: met(p.tijdelijk), los: met(p.los), total: met(p.total), spent: met(p.spent), totNu: met(p.totNu), dagen: dagenTegoed(p) }));
   const geschat = r2(met(stand?.total ?? 0) + vast);
   const bekend = providers.filter((p) => p.spent !== null);
   const verbruikt = bekend.length ? r2(bekend.reduce((a, p) => a + p.spent!, 0)) : null;
@@ -107,7 +107,7 @@ export function overzicht(stand: Stand | null, btw = btwProcent()) {
   return {
     maand: maandVan(Date.now()), bedrag, geschat, verbruikt, totNu, totNuGeschat: totNu !== null && providers.some((p) => p.spent === null && !!p.totNu), vast, compleet: stand?.complete ?? true, slaapt: stand?.sleeping ?? false, gemeten: stand?.at ?? null,
     budget, niveau: niveau(bedrag, budget), btw, delen: stand?.delen ?? null,
-    aanbieders: providers.map((p) => ({ id: p.id, naam: p.name, servers: p.servers, opslag: p.storage, verkeer: p.verkeer, tijdelijk: p.tijdelijk ?? 0, bytes: p.bytes, bedrag: p.total, verbruikt: p.spent, totNu: p.totNu ?? p.spent, tegoed: p.balance, dagen: p.dagen, uitleg: p.uitleg ?? null })),
+    aanbieders: providers.map((p) => ({ id: p.id, naam: p.name, servers: p.servers, opslag: p.storage, verkeer: p.verkeer, tijdelijk: p.tijdelijk ?? 0, los: p.los ?? 0, bytes: p.bytes, bedrag: p.total, verbruikt: p.spent, totNu: p.totNu ?? p.spent, tegoed: p.balance, dagen: p.dagen, uitleg: p.uitleg ?? null })),
     posten: items,
     gebruikers: users.map((u) => { const d = deel.get(u.id)!, b = eigenBudget(u.id); return { ...u, ...d, budget: b, niveau: niveau(d.totaal, b) }; }),
   };

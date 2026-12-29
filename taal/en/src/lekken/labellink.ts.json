@@ -1,0 +1,6 @@
+{
+ "Een link naar iets vertrouwelijks mag hier hooguit {0} dagen werken": "A link to something confidential may work for at most {0} days here",
+ "Dit is vertrouwelijk. Kies een wachtwoord voor de link.": "This is confidential. Choose a password for the link.",
+ "Een link naar iets vertrouwelijks mag hier hooguit 1 dag werken": "A link to something confidential may work for at most 1 day here",
+ "Dit is vertrouwelijk. Volgens de regels van je cloud mag dat niet met een link naar buiten.": "This is confidential. The rules of your cloud don't allow sharing it outside with a link."
+}

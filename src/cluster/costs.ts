@@ -66,6 +66,8 @@ export interface ProviderCost {
   servers: number | null;
   /** Opslag per maand (0 zonder opslag), of null als de prijs of het gebruik onbekend is. */
   storage: number | null;
+  /** Wat er is achtergebleven en niets meer gebruikt. */
+  los?: number;
   /** Bytes in de opslag van deze aanbieder (null: niet te meten). */
   bytes: number | null;
   /** Verkeer naar buiten per maand, of null als de prijs onbekend is. Ontbreekt het, dan is het niet gemeten. */
@@ -122,7 +124,7 @@ export function estimate(
 }
 
 /** Wat er per aanbieder nog bij komt. `verkeer`: null = de prijs is onbekend. */
-export type Erbij = Map<string, { verkeer?: number | null; tijdelijk?: number }>;
+export type Erbij = Map<string, { verkeer?: number | null; tijdelijk?: number; /** Achtergebleven schijven, kopieën en adressen (onderdelen/prijs.ts). */ los?: number }>;
 export function metErbij(e: Estimate, erbij: Erbij, nameOf: (id: string) => string): Estimate {
   const rest = new Map(erbij), providers = e.providers.map((p) => ({ ...p }));
   for (const [id] of rest) if (!providers.some((p) => p.id === id)) providers.push({ id, name: nameOf(id), servers: 0, storage: 0, bytes: 0, total: 0, source: "geschat" });
@@ -133,7 +135,8 @@ export function metErbij(e: Estimate, erbij: Erbij, nameOf: (id: string) => stri
     if (x.verkeer !== undefined) p.verkeer = x.verkeer === null ? null : r2(x.verkeer);
     if (x.verkeer === null) complete = false;
     if (x.tijdelijk) p.tijdelijk = r2(x.tijdelijk);
-    p.total = r2(p.total + (p.verkeer ?? 0) + (p.tijdelijk ?? 0));
+    if (x.los) p.los = r2(x.los);
+    p.total = r2(p.total + (p.verkeer ?? 0) + (p.tijdelijk ?? 0) + (p.los ?? 0));
   }
   return { providers, total: r2(providers.reduce((a, p) => a + p.total, 0)), complete };
 }

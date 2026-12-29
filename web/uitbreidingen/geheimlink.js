@@ -13,7 +13,7 @@ const maat = (n) => (n < 1e6 ? `${Math.max(1, Math.round(n / 1e3))} kB` : `${(n 
 /** Geheim versturen (src/geheimlink): een tekst of bestand op dit toestel op slot doen, en de link doorgeven. */
 export function createGeheimlink(kit) {
   const { root, api, esc, melding, delen, me } = kit, ds = deelScherm(kit, { id: "geheimlink", titel: "Geheim versturen", delen: [], tandwiel: () => probeer(instellen) }), { $, vak } = ds;
-  const st = { soort: "tekst", tekst: "", bestand: null, keuze: null, r: null, bezig: null }; let beurt = 0;
+  const st = { soort: "tekst", tekst: "", bestand: null, label: false, keuze: null, r: null, bezig: null }; let beurt = 0;
   const probeer = async (f) => { try { return await f(); } catch (e) { melding(e.message); } };
   const zet = (url, method, body) => api(`/api/kluis/geheimlinks${url}`, { method, body });
   vak.innerHTML = `<form class="gl-nieuw"></form><div class="gl-lijst"></div>`; const form = $(".gl-nieuw"), lijst = $(".gl-lijst");
@@ -22,20 +22,25 @@ export function createGeheimlink(kit) {
   // ───────── Iets nieuws ─────────
   /** Zonder link kan er niets verstuurd worden: zeg wat er moet gebeuren in plaats van een formulier dat niet werkt. */
   const uit = () => `<p class="gl-let">${icoon("let-op")}<span>${st.r.linksRegel ? "Een regel van je cloud of je groep staat links naar buiten niet toe." : me().owner ? "Links naar buiten staan in je cloud nog uit. Zonder link kan een ander niets openen." : "Links naar buiten staan in deze cloud uit. De eigenaar van de cloud kan het aanzetten."}</span></p>${!st.r.linksRegel && me().owner ? knop("aanzetten", "link", "Links aanzetten", "primary") : ""}`;
+  /** Heeft het gekozen bestand het label Vertrouwelijk? Dan geldt wat de eigenaar daarover koos bij Regels, net als bij een gewone link. */
+  const regels = () => { const v = st.soort === "bestand" && st.label ? st.r.vertrouwelijk ?? { mag: true, dagen: 7 } : null; return v && { ...v, hooguit: Math.min(st.r.hooguit, v.dagen) }; };
+  const NIET = "Dit is vertrouwelijk. Volgens de regels van je cloud mag dat niet met een link naar buiten.";
   function tekenNieuw() {
     if (!st.r.linksAan) { form.innerHTML = uit(); return; }
-    st.keuze ??= begin(st.r); const f = st.bestand;
+    st.keuze ??= begin(st.r); const f = st.bestand, v = regels(); if (v) st.keuze.uren = Math.min(st.keuze.uren, v.hooguit * 24);
     form.innerHTML = `${chips("soort", [["tekst", "Tekst"], ["bestand", "Bestand"]], st.soort)}
       ${st.soort === "tekst" ? `<textarea name="tekst" rows="3" maxlength="100000" aria-label="Wat wil je versturen?" placeholder="Bijvoorbeeld een wachtwoord of een code" autocomplete="off" spellcheck="false">${esc(st.tekst)}</textarea>`
         : f ? `<p class="gl-bestand">${icoon("bestand")}<span class="grow"><b>${esc(f.naam)}</b><small>${maat(f.grootte)}</small></span><button type="button" class="ghost icoonknop" data-doe="anders" aria-label="Ander bestand kiezen">${icoon("sluit")}</button></p>`
         : `<div class="gl-knoppen">${knop("toestel", "upload", "Van dit apparaat")}${knop("cloud", "map", "Uit Bestanden")}</div>`}
-      <button type="button" class="ghost gl-opties" data-doe="opties">${icoon("instellingen")}<span class="grow">${kort(st.keuze)}</span></button>
+      ${v ? `<p class="gl-let">${icoon("beveiligd")}<span>${!v.mag ? NIET : v.hooguit === 1 ? "Dit bestand is vertrouwelijk. De link krijgt daarom een wachtwoord en werkt hooguit 1 dag." : `Dit bestand is vertrouwelijk. De link krijgt daarom een wachtwoord en werkt hooguit ${v.hooguit} dagen.`}</span></p>` : ""}
+      <button type="button" class="ghost gl-opties" data-doe="opties">${icoon("instellingen")}<span class="grow">${kort(st.keuze, !!v)}</span></button>
       <p class="error" role="alert"></p><div class="gl-knoppen"><button class="primary">${icoon("link")}Maak de link</button></div>`;
   }
-  const kies = (bestand) => { st.bestand = bestand; tekenNieuw(); };
+  const kies = (bestand, label = false) => { Object.assign(st, { bestand, label }); tekenNieuw(); };
   async function maak() {
     const fout = $(".error", form), k = st.keuze; fout.textContent = "";
     if (st.soort === "tekst" ? !st.tekst.trim() : !st.bestand) { fout.textContent = st.soort === "tekst" ? "Vul eerst in wat je wilt versturen." : "Kies eerst een bestand."; return; }
+    const v = regels(); if (v && !v.mag) { fout.textContent = NIET; return; } if (v && !k.wachtwoord) { opties().elements.wachtwoord.focus(); return; }
     const bezig = (st.bezig = { stop: false }), bestand = st.soort === "bestand" ? st.bestand : null;
     ds.venster(`<h3>Op slot doen</h3><p class="gl-stand" role="status">Even geduld…</p>${bestand ? '<progress max="100" value="0" aria-label="Versturen"></progress>' : ""}`); const stop = () => { bezig.stop = true; }; ds.dlg.addEventListener("close", stop, { once: true });
     try {
@@ -43,7 +48,7 @@ export function createGeheimlink(kit) {
         { stuur: naarCloud, gestopt: () => bezig.stop, voortgang: (d) => { const p = Math.round(d * 100), s = $(".gl-stand", ds.dlg); if (s && ds.dlg.open) { s.textContent = `Versturen, ${p}%. Houd dit open.`; $("progress", ds.dlg).value = p; } } });
       ds.dlg.removeEventListener("close", stop); const mijn = { ...(await lade.haal(LADE, {})) }, naam = k.naam || (bestand ? bestand.naam : "");
       mijn[r.id] = { link: r.link, naam, slot: !!k.wachtwoord }; lade.zet(LADE, mijn);
-      Object.assign(st, { tekst: "", bestand: null, keuze: null }); await teken(); tekenNieuw(); doorgeven({ id: r.id, vers: true });
+      Object.assign(st, { tekst: "", bestand: null, label: false, keuze: null }); await teken(); tekenNieuw(); doorgeven({ id: r.id, vers: true });
     } catch (e) { ds.dlg.removeEventListener("close", stop); if (ds.dlg.open) ds.dlg.close(); fout.textContent = e.message; } finally { st.bezig = null; }
   }
   form.addEventListener("submit", (e) => { e.preventDefault(); if (!st.bezig) void maak(); });
@@ -74,7 +79,7 @@ export function createGeheimlink(kit) {
     f.onclick = (e) => { const b = e.target.closest("[data-d]"); if (b) doe[b.dataset.d]().catch((err) => { $(".error", f).textContent = err.message; }); };
   }
 
-  const opties = () => ds.venster(`<h3>Hoe werkt de link?</h3>${velden(st.r, st.keuze, { tekst: st.soort === "tekst", esc })}`, (f) => { st.keuze = uitVelden(f, st.keuze); tekenNieuw(); }, { knop: "Klaar" });
+  const opties = () => ds.venster(`<h3>Hoe werkt de link?</h3>${velden({ ...st.r, ...regels() }, st.keuze, { tekst: st.soort === "tekst", moetSlot: !!regels(), esc })}`, (f) => { st.keuze = uitVelden(f, st.keuze); tekenNieuw(); }, { knop: "Klaar" });
   async function instellen() {
     if (!st.r) return; ds.venster(`<h3>Zo begint een nieuwe link</h3><p class="muted">Per keer kun je het nog anders kiezen.</p>${velden(st.r, begin(st.r), { eigen: true, esc })}`, async (f) => {
       const { uren, keer, verberg, toon } = uitVelden(f, {}); await zet("/keuzes", "PUT", { uren: uren === st.r.dagen * 24 ? null : uren, keer, verberg, toon }); st.keuze = null; await teken(); tekenNieuw(); melding("Bewaard.");
@@ -83,8 +88,9 @@ export function createGeheimlink(kit) {
   const doe = {
     opties, anders: () => kies(null), toestel: async () => { const f = await ds.kiesBestand(""); if (f) kies(vanBestand(f)); },
     cloud: () => delen.bijlagen.uitBestanden("Wat wil je versturen?", async (l) => {
-      if (l.length !== 1) throw new Error("Kies één bestand. Meer bestanden? Zet ze dan eerst in een zip."); const [f] = l, r = await fetch(f.adres ?? `/api/bestanden/${f.id}/inhoud/${encodeURIComponent(f.naam)}`); if (!r.ok) throw new Error("Dit bestand is nu niet te openen. Probeer het zo opnieuw.");
-      kies(vanBestand(await r.blob(), f.naam));
+      if (l.length !== 1) throw new Error("Kies één bestand. Meer bestanden? Zet ze dan eerst in een zip."); if (l[0].vertrouwelijk && st.r.vertrouwelijk?.mag === false) throw new Error(NIET);
+      const [f] = l, r = await fetch(f.adres ?? `/api/bestanden/${f.id}/inhoud/${encodeURIComponent(f.naam)}`); if (!r.ok) throw new Error("Dit bestand is nu niet te openen. Probeer het zo opnieuw.");
+      kies(vanBestand(await r.blob(), f.naam), !!f.vertrouwelijk);
     }),
     aanzetten: () => ds.venster(`<h3>Links aanzetten</h3><p>Dit staat nog uit, zodat er nooit per ongeluk iets openbaar wordt. Zet het één keer aan met je wachtwoord.</p><label>Je wachtwoord<input name="password" type="password" required maxlength="1024" autocomplete="current-password"></label><label>Tweede inlogcode (als je die gebruikt)<input name="code" maxlength="100" autocomplete="one-time-code"></label>`, async (f) => {
       await api("/api/security/file-links", { method: "POST", body: { open: true, password: f.password.value, code: f.code.value } }); await teken(); tekenNieuw();

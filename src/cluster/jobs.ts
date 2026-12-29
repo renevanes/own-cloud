@@ -10,6 +10,8 @@ import { imageUrls, userData } from "./cloudinit.js";
 import { isNotLeader } from "./fence.js";
 import type { Placement } from "./config.js";
 import { opvolger } from "./opvolger.js";
+import { herstartStap } from "./herstart.js";
+import { neemNaamMee } from "./onderdelen/namen.js";
 import { place, role } from "./places.js";
 import { maakServer } from "./voorraad.js";
 import { magVervangen } from "../onderhoud/ingreep.js";
@@ -26,14 +28,14 @@ import { vasteImages } from "./uitgave.js";
 import { magNieuw } from "./toets/eisen.js";
 
 /** Zoals de eigenaar het leest als een opdracht lang duurt. */
-const TITEL: Record<JobType, string> = { spawn: "Een nieuwe server maken", remove: "Een server weghalen", move: "Een server vervangen", sleep: "Gaan slapen", drill: "De back-uptest", snapshot: "Een volledige back-up maken", update: "Je servers bijwerken" };
+const TITEL: Record<JobType, string> = { spawn: "Een nieuwe server maken", remove: "Een server weghalen", move: "Een server vervangen", sleep: "Gaan slapen", drill: "De back-uptest", snapshot: "Een volledige back-up maken", update: "Je servers bijwerken", herstart: "Een server opnieuw starten" };
 
 /**
  * Duurzame jobs: staan in de (gerepliceerde) database, dus als de leider wegvalt of verhuist,
  * pakt de volgende leider ze op. Elke stap is idempotent en slaat zijn voortgang op vóór de volgende stap.
  */
 
-export type JobType = "spawn" | "remove" | "move" | "sleep" | "drill" | "snapshot" | "update";
+export type JobType = "spawn" | "remove" | "move" | "sleep" | "drill" | "snapshot" | "update" | "herstart";
 
 interface Job {
   id: string; type: JobType; params: string; state: string; status: string; after: string | null;
@@ -266,6 +268,9 @@ const STEPS: Record<JobType, Step> = {
     }
   },
 
+  /** Dezelfde server uit en weer aan, op verzoek van de eigenaar (herstart.ts). */
+  herstart: (svc, p, s, job) => herstartStap(svc, p, s, job.id),
+
   /** Verhuizen = nieuwe node erbij, bijwerken, dan de oude weg (eventueel na leiderschapsoverdracht). */
   async move(svc, p, s, job) {
     if (p.zelfde) return zelfdeServer(svc, p, s, job.id, (store) => imageSource(svc, store));
@@ -278,10 +283,11 @@ const STEPS: Record<JobType, Step> = {
       const child = createJob(svc, "spawn", { kind: n.kind, provider: to.provider, region: to.region, size: to.size, country: to.country, disk: to.disk });
       return { state: { step: "spawning", child } };
     }
-    const child = db.prepare("SELECT status FROM cluster_jobs WHERE id = ?").get(s.step === "spawning" ? s.child : s.removeJob) as { status: string } | undefined;
+    const child = db.prepare("SELECT status, state FROM cluster_jobs WHERE id = ?").get(s.step === "spawning" ? s.child : s.removeJob) as { status: string; state: string } | undefined;
     if (s.step === "spawning") {
       if (child?.status === "failed") return { fail: "nieuwe node kon niet gestart worden" };
       if (child?.status !== "done") return;
+      neemNaamMee(svc, p.nodeId, JSON.parse(child.state).nodeId);
       const removeJob = createJob(svc, "remove", { nodeId: p.nodeId, ...(p.bewaar ? { bewaar: true } : {}) });
       return { state: { ...s, step: "removing", removeJob } };
     }

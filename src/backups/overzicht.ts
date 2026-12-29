@@ -42,7 +42,7 @@ function straks(svc: ClusterService, s: ObjectStore, x: Schema, uren: number, m:
 async function plek(svc: ClusterService, s: ObjectStore, k: Keuzes, anders?: Schema) {
   const id = kenmerk(s.config), mee = doetMee(s), gekozen = anders ?? schemaVoor(k, s.config), uren = svc.policy().snapshotEveryHours, { naam, land } = plekNaam(svc)(s.name);
   const basis = {
-    id, naam, land, doel: mee ? "backup" as const : s.config.eigen ? "eigen" as const : "werk" as const, dicht: dichtePlekken(svc).includes(id), anders: !!k.eigen[id],
+    id, naam, land, opslag: s.name, doel: mee ? "backup" as const : s.config.eigen ? "eigen" as const : "werk" as const, dicht: dichtePlekken(svc).includes(id), anders: !!k.eigen[id],
     soorten: Object.fromEntries(LAGEN.map((l) => [l, l === "gewoon" || klasse(s.config, l) ? { prijs: prijs(svc, s, l) } : null])) as Record<Laag, { prijs: number | null } | null>,
   };
   let i: Awaited<ReturnType<typeof inhoud>>, x: Schema;

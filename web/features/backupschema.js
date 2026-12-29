@@ -1,3 +1,4 @@
+import { onderdeelLink } from "/shared/onderdeellink.js";
 import { bytes } from "/shared/weergave.js";
 import { geld, nf } from "./backupdoelen.js";
 import { melding } from "./melding.js";
@@ -41,7 +42,7 @@ export function kiesSchema({ api, esc, d, plek, klaar }) {
   const mee = !!plek && !plek.anders, begin = plek?.schema ?? d.schema, dlg = document.createElement("dialog"); dlg.className = "dlg files-dlg clouds-dlg"; dlg.id = "backupSchemaDlg"; document.body.append(dlg); dlg.onclose = () => dlg.remove();
   const heeft = (laag) => (plek ? [plek] : d.plekken.filter((p) => p.schema && !p.anders)).some((p) => p.soorten[laag]), soort = (l) => `${LAAG[l]}${l === "gewoon" || heeft(l) ? "" : " (heeft jouw opslag niet)"}`;
   const optie = (id, [naam, uitleg], aan) => `<label class="check os-wijze" data-teken="${TEKEN[id]}"><input type="radio" name="profiel" value="${id}" ${aan ? "checked" : ""}><span>${naam}<small>${uitleg}</small></span></label>`;
-  dlg.innerHTML = `<form><h3>${plek ? esc(plek.naam) : "Hoe lang back-ups blijven"}</h3>
+  dlg.innerHTML = `<form><h3>${plek ? esc(plek.naam) : "Hoe lang back-ups blijven"}</h3>${plek ? `<p class="bs-alles"><a href="${esc(onderdeelLink(plek.opslag))}">Alle gegevens hiervan</a></p>` : ""}
     ${plek ? optie("mee", ["Zoals de andere opslagplaatsen", esc(PROFIEL[d.profiel][0])], mee) : ""}
     ${Object.keys(PROFIEL).map((id) => optie(id, PROFIEL[id], !mee && id === (plek?.profiel ?? d.profiel))).join("")}
     <div class="bs-zelf" data-zelf><label>Alles van de laatste${kies("alles", d.keuzes.alles.map((n) => [n, duur(n)]), begin.alles)}</label>

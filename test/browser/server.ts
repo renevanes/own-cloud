@@ -246,12 +246,12 @@ app.post("/__test/kosten", async () => {
   kostenBron.maanden = () => [{ maand: maand(1), naam: "UpCloud", bedrag: 17.25, geschat: false }];
   kostenBron.rekening = (id) => (id === "upcloud" ? { naam: "UpCloud", url: "https://hub.upcloud.com", uitleg: null, tegoed: 6, gelezen: Date.now(), maanden: [{ maand: maand(0), bedrag: 4.5, geschat: false, posten: [{ naam: "Servers", bedrag: 3.5 }, { naam: "Opslag", bedrag: 1 }] }, { maand: maand(1), bedrag: 17.25, geschat: false, posten: [{ naam: "Servers", bedrag: 17.25 }] }] } : null);
   const { vastVerkeer } = await import("../../src/cluster/tarieven.js"), sinds = Date.now() - 12 * 864e5, leeg = { uit: 0, binnen: 0, gratis: 0, naar_opslag: 0, naar_servers: 0, kort: false, sinds };
-  const delen = { servers: 2, opslagen: 2, tijdelijk: [], oud: { bytes: 4e8, bedrag: 0.5, onbekend: false }, ophalen: 0.009, verkeer: [
+  const delen = { servers: 2, opslagen: 2, tijdelijk: [], oud: { bytes: 4e8, bedrag: 0.5, onbekend: false }, ophalen: 0.009, los: { aantal: 3, onbekend: 1 }, verkeer: [
     { ...leeg, soort: "server" as const, id: "a", naam: "UpCloud Frankfurt", aanbieder: "upcloud", uit: 42e9, binnen: 18e9, naar_opslag: 12e9, naar_servers: 21e9, hele: 108e9, prijs: vastVerkeer("servers", "upcloud") },
     { ...leeg, soort: "server" as const, id: "b", naam: "Hetzner Helsinki", aanbieder: "hetzner", uit: 1e9, binnen: 2e9, hele: 3e9, prijs: vastVerkeer("servers", "hetzner") },
     { ...leeg, soort: "opslag" as const, id: "c", naam: "Scaleway, Parijs", aanbieder: "scaleway", uit: 96e9, binnen: 14e9, gratis: 3e9, hele: 248e9, prijs: vastVerkeer("opslag", "scaleway") },
     { ...leeg, soort: "opslag" as const, id: "d", naam: "Andere opslag", aanbieder: "x", uit: 1e6, hele: 2e6 }] };
-  kostenBron.stand = async () => ({ delen, total: 18, complete: true, sleeping: false, at: Date.now(), providers: [{ id: "upcloud", name: "UpCloud", servers: 11.2, storage: 5, verkeer: 1.7, tijdelijk: 0.1, bytes: 3e9, total: 18, source: "geschat", spent: 4.5, balance: 6 }] });
+  kostenBron.stand = async () => ({ delen, total: 18, complete: true, sleeping: false, at: Date.now(), providers: [{ id: "upcloud", name: "UpCloud", servers: 11.2, storage: 5, verkeer: 1.7, tijdelijk: 0.1, los: 0.88, bytes: 3e9, total: 18, source: "geschat", spent: 4.5, balance: 6 }] });
   return { ok: true };
 });
 // Bewaking: een dag en een maand aan metingen, met onderbrekingen, en een herstart die alleen telt.

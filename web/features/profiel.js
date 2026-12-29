@@ -47,7 +47,7 @@ export function createProfiel({ api, esc, section, me, houdBij }) {
       return `<p><b>${FASE[w.fase]}</b></p>${w.wacht ? `<p class="muted">${esc(w.wacht)}</p>` : ""}${adresHtml(p.adres, { esc, moment })}<p class="muted">Je cloud blijft gewoon werken. Je krijgt een melding als het klaar is.</p>${stop}`;
     }
     const iets = ietsTeDoen(p.plan);
-    return `${w?.fase === "mislukt" ? `<p class="note">${esc(w.fout)}</p>` : ""}${adresHtml(p.adres, { esc, moment })}${planHtml(p.plan)}${iets ? straks(p.straks) : ""}
+    return `${w?.fase === "mislukt" ? `<p class="note">${esc(w.fout)}</p>` : ""}${adresHtml(p.adres, { esc, moment })}${p.voorkeur ? planHtml(p.plan) : ""}${iets ? straks(p.straks) : ""}
       ${p.losgekoppeld.map((x) => `<p class="note">De back-up ${esc(x.naam)} bij ${esc(x.bedrijf)} wordt niet meer gebruikt, maar kost nog geld. Gooi hem daar weg als je zeker weet dat je hem niet meer nodig hebt. Is hij beveiligd tegen wissen, dan kan dat pas na 30 dagen.${x.url ? ` <a href="${esc(x.url)}" target="_blank" rel="noopener">Naar ${esc(x.bedrijf)}</a>` : ""}</p>`).join("")}
       ${p.vooraf ? `<p class="note">Je cloud doet dit vanzelf na ${esc(moment(p.vooraf))}.</p>` : ""}
       <div class="row wrap">${iets ? `<button type="button" class="primary" data-doen>Nu doorvoeren</button>` : ""}${p.vooraf ? `<button type="button" class="ghost" data-tegen>Tegenhouden</button>` : ""}${p.terug ? `<button type="button" class="ghost" data-terug>${icoon("terugdraai")}Laatste aanpassing terugdraaien</button>` : ""}</div>`;
@@ -80,9 +80,11 @@ export function createProfiel({ api, esc, section, me, houdBij }) {
 
   function teken() {
     const v = p.voorkeur, g = v && gekozen(), bezig = !!FASE[p.werk?.fase];
+    if (!v && fold.open === "Advies") fold.open = "Laatste aanpassing";
     root.innerHTML = `<h2>Profiel</h2>
       ${v ? `<p class="pf-nu" data-nofold>${tegel(icoonVan(g.naam) ?? "recht")}<span><b>${esc(g.naam)}</b>${aangepast() ? ", door jou bijgesteld" : ""}${p.plan ? ` · nu ${eur(p.plan.nu)} per maand` : ""}</span></p>` : `<p class="muted">Kies wat je belangrijk vindt. Je cloud kijkt dan steeds opnieuw welke plek daar het beste bij past.</p>`}
       <button type="button" class="ghost pf-knop" data-bijstellen data-nofold ${bezig ? "disabled" : ""}>Zelf bijstellen met schuiven</button>
+      ${!v && (bezig || p.terug || p.werk?.fase === "mislukt") ? `<h3 data-state="${bezig ? "Bezig" : ""}">Laatste aanpassing</h3>${advies()}` : ""}
       ${v ? `<h3 data-state="${bezig ? "Bezig" : ietsTeDoen(p.plan) ? "Er is iets te doen" : p.plan ? "Alles goed" : "Lukt niet"}">Advies</h3>${advies()}` : ""}
       ${p.gevolgen ? `<h3>Wat dit betekent</h3>${gevolgen(p.gevolgen)}` : ""}
       <h3 data-state="${v ? esc(g.naam) : ""}">Kies een profiel</h3>

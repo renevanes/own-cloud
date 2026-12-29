@@ -31,7 +31,7 @@ export function klantpaginaRoutes(app: FastifyInstance) {
   const van = (req: FastifyRequest) => klantVan(uid(req), (req.params as { id: string }).id);
   const vraagUit = (v: Vraag) => ({ id: v.id, naam: v.naam, tekst: v.tekst, gemaakt: v.gemaakt, antwoord: v.antwoord, beantwoord: v.beantwoord });
   function toon(req: FastifyRequest, k: KlantRij) {
-    const me = uid(req), p = paginaVan(me, k.id), op = p && opPagina(p, k), token = p && tokenVan(p), nu = Date.now();
+    const me = uid(req), p = paginaVan(me, k.id), op = p && opPagina(p, k, undefined, { alles: true }), token = p && tokenVan(p), nu = Date.now();
     return {
       ...linkStand(me), klant: k.naam,
       pagina: p ? { werkt: actief(p, nu), tot: p.token_hash ? p.expires : null, link: token ? `${publicBase(req)}/d/klant/${token}` : null, wachtwoord: !!p.password_hash, geopend: p.opened, laatst: p.last_opened, tekst: p.tekst, vragen: !!p.vragen, boeken: p.boeken, vanzelf: vanzelfVan(p) } : null,

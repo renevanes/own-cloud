@@ -75,7 +75,7 @@ const DOE: Record<string, (van: number, naar: number, naam: string) => void> = {
     if (!db.prepare(`${levend} LIMIT 1`).get(van)) return;
     const map = createFolder(naar, null, freeName(naar, null, `Van ${naam.replace(/[/\\]/g, "-")}`, true));
     deelVerder("file", van, naar);
-    for (const t of ["file_versions", "file_text", "opslag_vast", "opslag_archief", "archief_nee"]) db.prepare(`UPDATE ${t} SET user_id=? WHERE file_id IN (${levend})`).run(naar, van);
+    for (const t of ["file_versions", "file_text", "opslag_vast", "file_labels", "opslag_archief", "archief_nee"]) db.prepare(`UPDATE ${t} SET user_id=? WHERE file_id IN (${levend})`).run(naar, van);
     db.prepare("UPDATE files SET parent_id=CASE WHEN parent_id IS NULL THEN ? ELSE parent_id END, user_id=? WHERE user_id=? AND deleted_at IS NULL").run(map.id, naar, van); termijnenMee("bestanden", van, naar);
   },
   fotos(van, naar, naam) {

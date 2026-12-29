@@ -8,6 +8,8 @@ import type { CreateSpec, Provider, ProviderAdapter, RegionInfo, ServerInfo, Siz
 import { send, sleep } from "./http.js";
 import { L, RIGHTS_HIDDEN, loginFailed, row, type KeyCheck } from "./check.js";
 import { naamVan } from "./rest.js";
+import { WEG } from "../onderdelen/bij/weg.js";
+import { leesIonos } from "../onderdelen/bij/rest.js";
 
 export const ionosTiming = { pollMs: 5000, polls: 120 };
 const BASIS = "https://api.ionos.com/cloudapi/v6";
@@ -106,6 +108,10 @@ export class IonosProvider implements Provider {
   async restart(dc: string) {
     for (const s of (await this.vraag("GET", `/datacenters/${encodeURIComponent(dc)}/servers`)).json.items ?? []) await this.vraag("POST", `/datacenters/${encodeURIComponent(dc)}/servers/${s.id}/reboot`);
   }
+  /** Alleen lezen, voor "Alle onderdelen". */
+  async lees(pad: string) { return (await this.vraag("GET", pad)).json; }
+  /** Eén los ding weg, op verzoek van de eigenaar. */
+  haalWeg(pad: string) { return this.vraag("DELETE", pad); }
   async list(cluster: string) {
     const uit: { serverId: string; nodeId: string }[] = [];
     for (let vanaf = 0; ; vanaf += 200) {
@@ -128,6 +134,8 @@ export const ionos: ProviderAdapter = {
   servers: {
     regions: PLEKKEN,
     create: (f) => new IonosProvider(f),
+    opruimen: { plek: WEG.ionos, weg: (f, plek) => new IonosProvider(f).haalWeg(plek) },
+    onderdelen: (f, lees) => { const p = new IonosProvider(f); leesIonos((pad) => p.lees(pad), lees); },
     fetchSizes: async () => ionosMaten(),
     schijf: { kies: true, prijsGb: PRIJS.schijf * DERTIG },
     fetchBij: async () => Math.round((PRIJS.adres + 25 * PRIJS.schijf) * DERTIG * 100) / 100,

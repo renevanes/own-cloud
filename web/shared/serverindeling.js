@@ -21,3 +21,9 @@ export function alsWeg(soort, data, beslist) {
   if (data + beslist - 2 > (data + beslist) / 2 && (soort === "getuige" || data > 2)) return "Je cloud werkt gewoon door. Ook daarna kan een andere server het nog overnemen.";
   return soort === "getuige" ? "Je cloud werkt gewoon door. Tot hij terug is, neemt de reserve het niet vanzelf over." : "Je cloud werkt gewoon door. Tot hij terug is, kan niemand het van de hoofdserver overnemen.";
 }
+
+/** Wat er gebeurt als je deze server zelf opnieuw start. Is het de hoofdserver, dan neemt een reserve het eerst over; daar is geen scheidsrechter voor nodig. */
+export function bijHerstart(soort, data, beslist) {
+  if (soort !== "hoofd") return alsWeg(soort, data, beslist);
+  return data > 1 ? "Eerst neemt je reserve het over. Je cloud is dan een paar tellen niet te gebruiken." : "Je cloud is een paar minuten niet te gebruiken, tot de server weer aan staat. Mail die dan binnenkomt, komt daarna alsnog.";
+}

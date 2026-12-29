@@ -170,6 +170,8 @@ Zware acties mogen de cloud niet laten omvallen, en valt er toch een server om, 
 - **Tijdens het terughalen** antwoordt een server met `src/cluster/opstart.ts` dat hij bezig is, zodat niemand hem voor stil aanziet.
 - **Stille server** (`src/cluster/stil.ts`): na 5 minuten een melding, na 10 minuten een herstart bij de aanbieder. Hooguit eens per half uur en
   drie keer per dag, en er wordt niets gewist. Dit kan bij Hetzner, Scaleway en UpCloud, ook via de Dienst; bij andere aanbieders blijft het bij de melding.
+- **Zelf opnieuw starten** (`src/cluster/herstart.ts`): vraagt de eigenaar het bij *Alle onderdelen*, dan geeft de hoofdserver eerst de leiding aan een
+  reserve die bij is. Is er een andere server stil, dan begint het niet. Zolang het loopt slaat de bewaking die server over.
 - **Vastzitten** (`src/cluster/doorloop.ts`, `vastwacht.ts`): een lange stap houdt de rest niet op. Loopt een stap veel langer dan hij ooit nodig heeft
   (een uur, een volledige back-up vier uur), of staat de hoofdlus zelf een half uur stil, dan geeft de leider de leiding aan een reserve die bij is en start
   hij opnieuw; jobs gaan verder waar ze waren. Verandert er aan een job zes uur niets, dan stopt die en mag een nieuwe beginnen. Met minstens twee uur

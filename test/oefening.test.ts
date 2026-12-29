@@ -33,6 +33,8 @@ test("je cloud komt terug op lege servers, en de reserve neemt het over", { skip
   assert.equal((await ga("/api/backuptests/ramp/nu", { method: "POST" })).status, 409);
   await waitFor("alles staat in de opslag", async () => { const d = (await ga("/api/backuptests")).json.doelen; return d.find((x: any) => x.id === "compleet").stand === "goed" || ((await ga("/api/backuptests/compleet/nu", { method: "POST" })) && false); }, 60_000, 1500);
   await waitFor("volledige proef", async () => { const d = (await ga("/api/backuptests")).json.doelen; return d.find((x: any) => x.id === "terug").gelukt || ((await ga("/api/backuptests/terug/nu", { method: "POST" })) && false); }, 60_000, 1500);
+  // De vraag hierboven kan net na het eind van de proef nog een tweede hebben gestart. Die zou het stukke bestand zelf al herstellen, vóór de oefening ernaar kijkt.
+  await waitFor("geen proef meer bezig", async () => !(await ga("/api/backuptests")).json.bezig, 60_000, 500);
   const [stuk, versies] = [...emmer.objects].find(([k]) => k.startsWith("blobs/")) as [string, { body: Buffer }[]], heel = versies.at(-1)!.body; versies.at(-1)!.body = Buffer.from("rommel");
   const voor = (await ga("/api/backuptests/oefening")).json;
   assert.equal(voor.waarom === null || voor.waarom === "bezig", true, JSON.stringify(voor));
