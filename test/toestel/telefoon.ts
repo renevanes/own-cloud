@@ -922,7 +922,7 @@ await step("Webtaken: iets voordoen op een website, en daarna doet de telefoon h
     await dlg.locator("[name=elke]").waitFor({ timeout: 30_000 }); await dlg.locator("button.primary").click(); let t = await taak();
     need(t.waar === "telefoon" && t.stappen.map((s: any) => s.doe + (s.welke ?? "")).join() === "open,klik,downloadeerste" && t.schema?.elke === "maand", `de stappen: ${JSON.stringify(t.stappen)}`);
     // Een maand later, terwijl je meekijkt.
-    site.stand.maand = 12; await page.locator("[data-doe=nu]").click(); t = await keer(1, "de factuur van een maand later"); need(t.keren[0].nieuw === 1 && site.log.some((l) => l.includes("/2026-1.pdf")), "er kwam geen nieuwe factuur"); await tap(/^Sluiten$/i);
+    site.stand.maand = 12; await page.locator("[data-doe=nu]").click(); t = await keer(1, "de factuur van een maand later"); need(t.keren[0].nieuw === 1 && site.log.some((l) => l.includes("/2026-1.pdf")), `er kwam geen nieuwe factuur: ${JSON.stringify(t.keren[0])}, website: ${site.log.slice(-6).join(" / ")}`); await tap(/^Sluiten$/i);
     // Uitgelogd: de telefoon logt zelf in, zonder dat er iemand kijkt. Het wachtwoord staat nergens leesbaar.
     await page.evaluate((id) => (window as any).EigenPhone.webtaakInlog(id, "Energie"), t.id); await tap(/^Gebruikersnaam of mailadres$/); sh("input text jan@huis.test"); await tap(/^Wachtwoord$/); sh("input text geheim-123"); await tap(/^Bewaren$/i);
     await until("de telefoon kan zelf inloggen", () => page.evaluate((id) => JSON.parse((window as any).EigenPhone.webtaken()).inlog.includes(id), t.id)); need(!leesbaarIn("geheim-123"), `het wachtwoord is leesbaar in ${leesbaarIn("geheim-123")}`);

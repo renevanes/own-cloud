@@ -264,7 +264,9 @@ final class CloudApi {
             if (status >= 300) throw new Refused(status, status == 507 ? "Je cloud heeft geen ruimte meer" : "Uploaden mislukt (" + status + ")");
             Object res = Json.parse(text);
             java.util.List<Object> l = Json.asList(res);
-            return l != null && !l.isEmpty() ? Json.asMap(l.get(0)) : Json.obj();
+            if (l != null) return l.isEmpty() ? Json.obj() : Json.asMap(l.get(0));
+            Map<String, Object> een = Json.asMap(res); // bij een webtaak: geen lijst, wel of het nieuw was
+            return een == null ? Json.obj() : een;
         } finally {
             c.disconnect();
         }
