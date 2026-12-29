@@ -29,11 +29,11 @@ test("profiel op de telefoon: kiezen na een voorbeeld, bijstellen en doorvoeren"
   });
   await page.setViewportSize({ width: 390, height: 780 });
   await page.goto("/"); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click(); await expect(page.locator("#app")).toBeVisible();
-  await page.goto("/#instellingen/profiel");
+  await expect(page.locator("#tab-vandaag")).toBeVisible(); await page.goto("/#instellingen/profiel");
   const root = page.locator('.settings-sec[data-sec="profiel"]'), dlg = page.locator("dialog[open]");
   const shot = async (naam: string) => { if (process.env.SCHERM) await page.waitForTimeout(500), await page.screenshot({ path: `${process.env.SCHERM}/${naam}.png` }); };
   const hoog = () => page.evaluate(() => document.querySelector("#tab-instellingen")!.scrollHeight / innerHeight);
-  await expect(root.locator("[data-profiel]")).toHaveCount(8); await expect(root).toContainText("Aanrader");
+  await expect(root.locator("[data-profiel]")).toHaveCount(8); await expect(root).toContainText("Aanrader"); await expect(page.getByRole("navigation", { name: "Plek in het menu" })).toBeVisible(); // de regel met waar je bent hoort bij de hoogte
   expect(await hoog()).toBeLessThan(1.3); await shot("kiezen");
 
   // Het goedkoopste: van alles één, met het risico er open bij. Bekijken verandert niets.

@@ -1,4 +1,5 @@
 import { icoon } from "/shared/iconen.js";
+import { icoonVan } from "/shared/keuzeiconen.js";
 import { kopVan } from "/shared/dagkop.js";
 import { tijd, weekStart } from "/shared/weergave.js";
 import { foldSections, oneOpen, phoneScreen } from "./fold.js";
@@ -116,12 +117,12 @@ export function createMeldingen({ api, esc, section, openers, message }) {
     const delen = Object.entries(inst.onderdelen).filter(([id]) => soortenVan(id).length), rest = phoneScreen() ? delen.filter(([id]) => !VAAK.includes(id)) : [];
     const deel = ([id, naam]) => {
       const van = soortenVan(id), binnen = rest.some(([r]) => r === id);
-      return `${binnen ? `<details class="fold fold-onder" data-fold="${esc(naam)}"><summary>${esc(naam)}<span class="fold-state">${hoeveel(van)}</span></summary>` : `<h3 data-state="${hoeveel(van)}">${esc(naam)}</h3>`}<ul class="file-list soorten">${van.map((x) => `<li><button type="button" class="file-row" data-soort="${x.id}"><span class="grow"><b>${esc(x.naam)}</b><small>${waar(x.keuze)}</small></span>${icoon("rechts", "chev")}</button></li>`).join("")}</ul>${binnen ? "</details>" : ""}`;
+      return `${binnen ? `<details class="fold fold-onder" data-fold="${esc(naam)}"><summary>${esc(naam)}<span class="fold-state">${hoeveel(van)}</span></summary>` : `<h3 data-state="${hoeveel(van)}">${esc(naam)}</h3>`}<ul class="file-list soorten">${van.map((x) => `<li><button type="button" class="file-row" data-soort="${x.id}">${icoon(icoonVan(x.naam) ?? icoonVan(naam) ?? "bel", "kk")}<span class="grow"><b>${esc(x.naam)}</b><small>${waar(x.keuze)}</small></span>${icoon("rechts", "chev")}</button></li>`).join("")}</ul>${binnen ? "</details>" : ""}`;
     };
     root.innerHTML = `<h2>Meldingen</h2>${inst.blocked ? `<p class="note">${esc(inst.blocked)}</p>` : ""}
       ${schakel("aan", inst.aan, "Meldingen ontvangen", "Uit betekent: niets op je telefoons en computers. Achter de bel zie je alles nog wel.")}
       ${!inst.aan ? "" : pauze ? `<div class="melding-pauze"><span class="grow">Stil tot ${wanneer(inst.pauze)}</span><button type="button" class="ghost" data-pauze="0">Weer aan</button></div>`
-      : `<div class="melding-pauze"><span class="grow">Even stil</span><button type="button" class="ghost" data-pauze="uur">1 uur</button><button type="button" class="ghost" data-pauze="morgen">Tot morgen</button></div>`}
+      : `<div class="melding-pauze">${icoon("maan", "kk")}<span class="grow">Even stil</span><button type="button" class="ghost" data-pauze="uur">1 uur</button><button type="button" class="ghost" data-pauze="morgen">Tot morgen</button></div>`}
       ${delen.filter((d) => !rest.includes(d)).map(deel).join("")}
       ${rest.length ? `<h3 data-state="${hoeveel(rest.flatMap(([id]) => soortenVan(id)))}">Andere onderdelen</h3>${rest.map(deel).join("")}` : ""}
       <h3 data-state="${s.aan ? `${s.van} tot ${s.tot}` : "Uit"}">Stille uren</h3>

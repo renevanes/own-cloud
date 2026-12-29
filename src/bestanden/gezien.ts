@@ -23,9 +23,9 @@ import { pathOf } from "./store.js";
 
 export const GEZIEN_FEATURE = "bestand-gezien-v1";
 FEATURES.push(GEZIEN_FEATURE);
-registreerInstelling({ id: "gezien-bijhouden", naam: "Zien wie iets opent wat je deelt", uitleg: "Bij Delen zie je wie een bestand opende of downloadde, en wanneer. Wie het opent, ziet dat erbij staan. Bij een link zie je alleen welke link het was.",
+registreerInstelling({ id: "gezien-bijhouden", naam: "Zien wie iets opent wat je deelt", icoon: "oog", uitleg: "Bij Delen zie je wie een bestand opende of downloadde, en wanneer. Wie het opent, ziet dat erbij staan. Bij een link zie je alleen welke link het was.",
   soort: "aan", vak: "delen", standaard: true, strengst: (a: boolean, b: boolean) => a && b });
-registreerInstelling({ id: "gezien-bewaren", naam: "Hoe lang je ziet wie iets opende", uitleg: "Daarna verdwijnt het vanzelf.",
+registreerInstelling({ id: "gezien-bewaren", naam: "Hoe lang je ziet wie iets opende", icoon: "klok", uitleg: "Daarna verdwijnt het vanzelf.",
   soort: "getal", vak: "bewaren", standaard: 90, strengst: (a: number, b: number) => Math.min(a, b), keuzes: [[30, "30 dagen"], [90, "90 dagen"], [180, "Een half jaar"], [365, "Een jaar"]] });
 registreerVertrek({ id: "gezien", naam: "Wie iets opende wat je deelt", eigen: true, tabellen: ["bestand_gezien", "link_voor"], wissen: (u) => { db.prepare("DELETE FROM bestand_gezien WHERE hoe='mens' AND wie=?").run(String(u)); } });
 

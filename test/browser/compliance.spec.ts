@@ -20,13 +20,13 @@ test("een onderwerp vastleggen met het voorstel dat klaarstaat", async ({ page }
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
   const { root, dlg, blok, groep, dicht } = await open(page);
   expect(await schermen(page)).toBeLessThanOrEqual(1.3); await shot(page, "begin");
-  await groep("Afspraken"); await shot(page, "afspraken"); expect(await past(page, '.settings-sec[data-sec="compliance"]')).toEqual([]);
-  await expect(blok("Afspraken").last()).toContainText("0 van 5");
+  await groep("Beleid en afspraken"); await shot(page, "afspraken"); expect(await past(page, '.settings-sec[data-sec="compliance"]')).toEqual([]);
+  await expect(blok("Beleid en afspraken").last()).toContainText("0 van 5");
   await root.locator('[data-onderwerp="wetten"]').click(); await expect(dlg.locator("textarea")).toHaveValue(/Wij houden ons aan de AVG/); await shot(page, "onderwerp"); expect(await past(page, "#complianceDlg")).toEqual([]);
   await dlg.locator("textarea").fill("Rene beslist, en legt het elk jaar opnieuw vast."); await dlg.getByRole("button", { name: "Vastleggen" }).click();
   await expect(dlg.locator(".form-msg")).toHaveText("Opgeslagen."); await expect(dlg.locator(".sv-merk").first()).toHaveText("Geregeld");
   await dlg.getByText("Waar dit bij hoort").click(); await expect(dlg).toContainText("ISO 27001: Hoofdstuk 4"); await dlg.getByRole("button", { name: "Geschiedenis" }).click(); await expect(dlg.locator("[data-geschiedenis]")).toContainText("Rene beslist"); await shot(page, "vastgelegd");
-  await dicht(); await expect(blok("Afspraken").last()).toContainText("1 van 5");
+  await dicht(); await expect(blok("Beleid en afspraken").last()).toContainText("1 van 5");
   // Een onderwerp dat je cloud zelf meet: daar valt alleen bewust van af te wijken.
   await groep("Wie erbij kan"); await root.locator('[data-onderwerp="inloggen"]').click(); await expect(dlg).toContainText("Je hebt nog geen tweede inlogstap."); await expect(dlg.locator("textarea")).toBeHidden(); await shot(page, "inloggen");
   await dlg.getByText("Dit bewust zo laten").click(); await dlg.locator("textarea").fill("Alleen thuis in gebruik."); await dlg.getByRole("button", { name: "Vastleggen" }).click(); await expect(dlg.locator(".sv-merk").first()).toHaveText("Aanvaard"); await dicht();

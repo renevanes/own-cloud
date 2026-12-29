@@ -22,7 +22,7 @@ import { alsHtml, alsTekst, metBlok, type Bedrijfsblok, type Beeld, type Eigen }
 
 export const ONDERTEKENING_FEATURE = "ondertekening-v1", REGEL = "ondertekening";
 FEATURES.push(ONDERTEKENING_FEATURE);
-registreerInstelling({ id: REGEL, naam: "Ondertekening van het bedrijf", uitleg: "Onder nieuwe mail komt de ondertekening die je bij Inrichten, Ondertekening maakte.", soort: "aan", standaard: false, strengst: (a, b) => a || b, vak: "mail" });
+registreerInstelling({ id: REGEL, naam: "Ondertekening van het bedrijf", icoon: "handtekening", uitleg: "Onder nieuwe mail komt de ondertekening die je bij Inrichten, Ondertekening maakte.", soort: "aan", standaard: false, strengst: (a, b) => a || b, vak: "mail" });
 
 const SLEUTEL = "ondertekening", eigenSleutel = (vak: number) => `${SLEUTEL}:${vak}`;
 registreerVertrek({ id: "ondertekening", naam: "Ondertekening", eigen: true, wissen: (wie) => { db.prepare("DELETE FROM settings WHERE key = ?").run(eigenSleutel(wie)); } });
