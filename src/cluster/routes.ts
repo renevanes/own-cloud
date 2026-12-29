@@ -19,6 +19,7 @@ import { keuze, klaar, stand, standaard } from "../onderhoud/keuze.js";
 import { onderhoudMet } from "../security/onderhoud.js";
 import { eigenServerRoutes } from "./eigenroutes.js";
 import { telefoonRoutes } from "./telefoon/routes.js";
+import { opslagstemRoutes } from "./opslagstem/routes.js";
 import { eigenApparaten } from "../zekerheid/apparaten.js";
 import { naarAppRoutes } from "./naarapp.js";
 import { cloudRoutes } from "./clouds.js";
@@ -76,7 +77,7 @@ export function clusterRoutes(app: FastifyInstance) {
   onderdelenRoutes(app, () => svc);
   prijzenRoutes(app, () => svc);
   toetsRoutes(app, () => svc);
-  eigenServerRoutes(app, () => svc); telefoonRoutes(app, () => svc);
+  eigenServerRoutes(app, () => svc); telefoonRoutes(app, () => svc); opslagstemRoutes(app, () => svc);
   naarAppRoutes(app, () => svc);
 
   /** Status van déze node (wordt niet doorgestuurd naar de leider). */
@@ -106,6 +107,8 @@ export function clusterRoutes(app: FastifyInstance) {
       sleeping: svc.getSetting("cluster_mode") === "sleeping",
       /** Beslist er nu een telefoon mee? Dan telt die als scheidsrechter. */
       telefoon: !!svc.raft.stemtTelefoon,
+      /** Of je eigen opslag? Dan de naam daarvan. */
+      opslagstem: svc.raft.stemtOpslag,
       /** Je telefoon of NAS: geen server, wel iets wat voor je cloud draait. */
       eigen: eigenApparaten(svc),
       policy: svc.policy(),

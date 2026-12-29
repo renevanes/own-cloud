@@ -4,8 +4,9 @@
  *
  * Een profiel is niets anders dan een ingevulde set voorkeuren. Elke voorkeur heeft een paar treden:
  *   uitval     hard: zoveel servers, op zoveel verschillende plekken. Lukt dat niet, dan de hoogste trede die wel lukt.
- *   beslist    hard: wie er meebeslist als een van twee servers uitvalt: een kleine derde server, of de telefoon van de eigenaar (telefoon/). Een
- *              scheidsrechter die er al staat gaat pas weg als de telefoon bewezen bereikbaar is.
+ *   beslist    hard: wie er meebeslist als een van twee servers uitvalt: een kleine derde server, de telefoon van de eigenaar (telefoon/) of zijn
+ *              eigen opslag (opslagstem/). Een scheidsrechter die er al staat gaat pas weg als de ander bewezen heeft dat hij het kan. Staat geen
+ *              opslag ver genoeg van de servers voor wat de eigenaar bij uitval wil, dan blijft het een derde server.
  *   eigendom   hard: van welke aanbieders het mag zijn (het oordeel uit web/shared/soevereiniteit.js).
  *              Een aanbieder die de eigenaar uitsloot heeft het oordeel UITGESLOTEN; dat mag bij geen enkele trede (aanbiederkeuze.ts).
  *   max        hard: hooguit zoveel euro per maand voor servers en opslag samen.
@@ -24,6 +25,7 @@
  */
 import { UITGESLOTEN } from "./aanbiederkeuze.js";
 import { euro, r2 } from "./costs.js";
+import { opslagTrede, staatBij, type Stemplek } from "./opslagstem/plaats.js";
 
 export interface Voorkeur { profiel: string; uitval: number; beslist: number; kopie: number; eigendom: number; prijs: number; rust: number; backup: number; opslag: number; kracht: number; ruimte: number; kleiner: number; max: number | null; zelf: boolean; /** Alleen wat anders is dan het profiel. */ eisen?: Record<string, number> }
 export type Trede = "uitval" | "beslist" | "kopie" | "eigendom" | "prijs" | "rust" | "backup" | "opslag" | "kracht" | "ruimte" | "kleiner";
@@ -31,7 +33,7 @@ export type Trede = "uitval" | "beslist" | "kopie" | "eigendom" | "prijs" | "rus
 export const TREDEN: { id: Trede; naam: string; opties: string[] }[] = [
   { id: "uitval", naam: "Als er iets uitvalt", opties: [
     "Eén server, terug uit de back-up", "Een reserve die het overneemt", "Een reserve in een andere stad", "Een reserve in een andere cloud", "Drie clouds in drie steden"] },
-  { id: "beslist", naam: "Wie beslist mee bij een storing", opties: ["Een kleine derde server", "Je telefoon, zonder derde server"] },
+  { id: "beslist", naam: "Wie beslist mee bij een storing", opties: ["Een kleine derde server", "Je telefoon, zonder derde server", "Je eigen opslag, zonder derde server"] },
   { id: "kopie", naam: "Aantal back-ups", opties: ["Eén back-up", "Twee back-ups", "Alle back-ups die je hebt gekoppeld"] },
   { id: "eigendom", naam: "Wie de baas is over je servers", opties: ["Elke aanbieder mag", "Geen eigenaar uit de VS of China", "Alleen helemaal Europees"] },
   { id: "prijs", naam: "Kosten", opties: ["Zo goedkoop mogelijk", "Een betere plek mag iets kosten", "De beste plek gaat voor"] },
@@ -47,6 +49,7 @@ export const PROFIELEN: { id: string; naam: string; uitleg: string; aanrader?: b
   { id: "goedkoopst", naam: "Allergoedkoopst", uitleg: "Van alles één: één server en één back-up. Dit is het goedkoopst, maar je loopt het meeste risico. Gaan die twee tegelijk stuk, dan ben je alles kwijt.", v: { uitval: 0, beslist: 0, kopie: 0, eigendom: 0, prijs: 0, rust: 0, backup: 0, opslag: 0, kracht: 0, ruimte: 0, kleiner: 1 } },
   { id: "zuinig", naam: "Zuinig", uitleg: "Eén server op de goedkoopste plek, en twee back-ups. Valt je server uit, dan ben je even offline en komt alles terug uit je back-up.", v: { uitval: 0, beslist: 0, kopie: 1, eigendom: 0, prijs: 0, rust: 0, backup: 0, opslag: 3, kracht: 0, ruimte: 0, kleiner: 1 } },
   { id: "telefoon", naam: "Reserve met je telefoon", uitleg: "Twee servers, en je telefoon beslist mee in plaats van een derde server. Dat is de goedkoopste reserve. Valt je hoofdserver uit terwijl je telefoon uit staat, dan ligt je cloud stil tot een van de twee terug is.", v: { uitval: 1, beslist: 1, kopie: 1, eigendom: 1, prijs: 0, rust: 1, backup: 1, opslag: 3, kracht: 0, ruimte: 0, kleiner: 1 } },
+  { id: "opslag", naam: "Reserve met je opslag", uitleg: "Twee servers, en je eigen opslag beslist mee in plaats van een derde server. Daar hoeft geen telefoon voor aan te staan. Je cloud test eerst of je opslag dit goed kan.", v: { uitval: 1, beslist: 2, kopie: 1, eigendom: 1, prijs: 0, rust: 1, backup: 1, opslag: 3, kracht: 0, ruimte: 0, kleiner: 1 } },
   { id: "voordelig", naam: "Voordelig met reserve", uitleg: "Een reserve die het overneemt, voor de laagste prijs.", v: { uitval: 1, beslist: 0, kopie: 1, eigendom: 1, prijs: 0, rust: 1, backup: 1, opslag: 3, kracht: 0, ruimte: 0, kleiner: 1 } },
   { id: "gewoon", naam: "Goede balans", uitleg: "Een reserve in een andere stad, en geen eigenaar uit de VS of China. Een betere plek mag iets kosten.", aanrader: true, v: { uitval: 2, beslist: 0, kopie: 2, eigendom: 1, prijs: 1, rust: 1, backup: 1, opslag: 2, kracht: 0, ruimte: 0, kleiner: 0 } },
   { id: "veilig", naam: "Extra veilig", uitleg: "Alleen aanbieders die helemaal Europees zijn. Je back-up wordt vaker gemaakt en getest.", v: { uitval: 2, beslist: 0, kopie: 2, eigendom: 2, prijs: 2, rust: 1, backup: 2, opslag: 1, kracht: 0, ruimte: 0, kleiner: 0 } },
@@ -99,6 +102,8 @@ export interface Plan {
 
 /** Is er een telefoon gekoppeld die mee kan beslissen, en was die lang genoeg bijna altijd bereikbaar om een server te vervangen? */
 export interface Telefoonstand { gekoppeld: boolean; klaar: boolean }
+/** Mag je eigen opslag meebeslissen, is er nu een die dat kan, en waar staat alles wat ervoor in aanmerking komt? */
+export interface Opslagstand { aan: boolean; klaar: boolean; plekken: Stemplek[] }
 
 type Plek = PlanServer & { oordeel: string; vast: boolean; achter?: number };
 const plekken = (s: Plek[]) => new Set(s.map((x) => x.stad || x.nodeId || x.region)).size;
@@ -135,9 +140,13 @@ export function kiesWeer(v: Pick<Voorkeur, "kopie" | "eigendom">, alle: Opslagpl
   return losse.filter((x) => MAG[v.eigendom].includes(x.oordeel)).sort((a, b) => a.kost - b.kost).slice(0, tekort);
 }
 
-/** Hoogste trede van `uitval` die deze servers halen. `telefoon`: zonder scheidsrechter beslist een telefoon mee; die staat altijd ergens anders. */
-export function trede(s: Plek[], telefoon = false): number {
+/**
+ * Hoogste trede van `uitval` die deze servers halen. `telefoon`: zonder scheidsrechter beslist een telefoon mee; die staat altijd ergens anders.
+ * `opslag`: zonder scheidsrechter beslist opslag op een van deze plekken mee.
+ */
+export function trede(s: Plek[], telefoon = false, opslag?: Stemplek[]): number {
   const data = s.filter((x) => x.kind === "data");
+  if (opslag && data.length === 2 && s.length === 2) return opslagTrede(data, opslag);
   if (telefoon && data.length === 2 && s.length === 2) return bedrijven(data) > 1 ? 3 : plekken(data) > 1 ? 2 : 1;
   if (data.length < 2 || s.length === data.length) return 0;
   if (plekken(s) < 3) return 1;
@@ -161,10 +170,12 @@ function krimpt(erbij: Plek[], weg: { kind: Soort; ram?: number }[]) {
   return ram(erbij).length > 0 && ram(weg).length > 0 && Math.min(...ram(erbij)) < Math.min(...ram(weg)) * 0.88;
 }
 
-export function weeg(v: Voorkeur, kandidaten: Kandidaat[], staat: Staat[], opslag: number, back: { los: Opslagplek[]; weer?: Opslagplek[]; opslagNu: number } = { los: [], opslagNu: opslag }, telefoon: Telefoonstand = { gekoppeld: false, klaar: false }): Plan | null {
+export function weeg(v: Voorkeur, kandidaten: Kandidaat[], staat: Staat[], opslag: number, back: { los: Opslagplek[]; weer?: Opslagplek[]; opslagNu: number } = { los: [], opslagNu: opslag }, telefoon: Telefoonstand = { gekoppeld: false, klaar: false }, opslagstem: Opslagstand = { aan: false, klaar: false, plekken: [] }): Plan | null {
   const { los, weer = [] } = back, heeftGetuige = staat.some((s) => s.kind === "witness");
-  // De telefoon komt in de plaats van een derde server. Staat die er al, dan blijft hij tot de telefoon bewezen heeft dat hij er is.
-  const alleenTel = v.beslist === 1 && v.uitval < 4 && (telefoon.klaar || !heeftGetuige), wachtOpTel = v.beslist === 1 && v.uitval < 4 && !alleenTel, haalt = (s: Plek[]) => trede(s, alleenTel);
+  // De telefoon of de opslag komt in de plaats van een derde server. Staat die er al, dan blijft hij tot de ander bewezen heeft dat hij het kan.
+  const metOpslag = v.beslist === 2, klaar = metOpslag ? opslagstem.klaar : telefoon.klaar;
+  let zonder = v.beslist > 0 && v.uitval < 4 && (klaar || !heeftGetuige), wacht = v.beslist > 0 && v.uitval < 4 && !zonder;
+  const haalt = (s: Plek[]) => trede(s, zonder && !metOpslag, zonder && metOpslag ? opslagstem.plekken : undefined);
   const mag = (x: { oordeel: string; mist?: boolean }) => !x.mist && MAG[v.eigendom].includes(x.oordeel), w = WAARDE[v.prijs];
   // Per bedrijf en stad is de goedkoopste genoeg: de rest kan nooit winnen, en zo blijft het rekenen kort.
   const beste = new Map<string, Kandidaat>();
@@ -176,7 +187,7 @@ export function weeg(v: Voorkeur, kandidaten: Kandidaat[], staat: Staat[], opsla
     ...staat.filter((s) => s.kind === kind && (s.vast || (mag(s) && groot(v, s, true)))),
     ...[...beste.values()].filter((k) => k.kind === kind).map((k) => ({ ...k, nodeId: null, vast: false })),
   ];
-  const data = lijst("data"), getuigen: Plek[] = wachtOpTel ? staat.filter((s) => s.kind === "witness") : lijst("witness");
+  const data = lijst("data");
   const vast = staat.filter((s) => s.vast);
 
   /** Lager is beter: euro's per maand, min wat de plek waard is, plus de drempel voor elke nieuwe server. */
@@ -188,6 +199,7 @@ export function weeg(v: Voorkeur, kandidaten: Kandidaat[], staat: Staat[], opsla
       + w.oordeel * s.reduce((a, x) => a + TRAP[x.oordeel] + (x.achter ?? 0), 0) + (d.some((x) => x.country === "NL") ? 0 : w.dichtbij);
   };
   function zoek(niveau: number, max: number | null): Plek[] | null {
+    const getuigen: Plek[] = wacht ? staat.filter((s) => s.kind === "witness") : lijst("witness");
     let best: Plek[] | null = null, laagst = Infinity;
     const kijk = (s: Plek[]) => {
       if (haalt(s) < niveau) return;
@@ -199,12 +211,19 @@ export function weeg(v: Voorkeur, kandidaten: Kandidaat[], staat: Staat[], opsla
     if (niveau === 0) data.forEach((a) => kijk([a]));
     else for (let i = 0; i < data.length; i++) for (let j = i; j < data.length; j++) {
       if (i === j && data[i].nodeId) continue; // een nieuwe plek kan twee keer, een bestaande server niet
-      if (alleenTel) kijk([data[i], data[j]]);
+      if (zonder) kijk([data[i], data[j]]);
       else for (const g of getuigen) kijk([data[i], data[j], g]);
     }
     return best;
   }
 
+  // Bij opslag gaat voor wat de eigenaar bij uitval wil: kan dat niet met de opslag die er is, dan met een derde server.
+  let teDichtbij = false;
+  if (metOpslag && (zonder || wacht) && v.uitval > 0) {
+    const was = { zonder, wacht };
+    zonder = true; wacht = false; teDichtbij = !zoek(v.uitval, null);
+    if (teDichtbij) zonder = false; else ({ zonder, wacht } = was);
+  }
   let niveau = v.uitval, gevonden: Plek[] | null = null;
   for (; niveau >= 0; niveau--) if ((gevonden = zoek(niveau, v.max))) break;
   if (!gevonden) return null;
@@ -217,16 +236,22 @@ export function weeg(v: Voorkeur, kandidaten: Kandidaat[], staat: Staat[], opsla
   const verkeerd = staat.filter((s) => !mag(s)), klein = staat.filter((s) => !groot(v, s, true));
 
   const waarom: string[] = [], letOp: string[] = [];
-  const nivNu = trede(staat, telefoon.klaar), nivStraks = haalt(straks);
-  if (alleenTel && nivStraks && !straks.some((s) => s.kind === "witness") && (!telefoon.gekoppeld || erbij.length || weg.length)) letOp.push(telefoon.gekoppeld ? "Valt je hoofdserver uit terwijl je telefoon uit staat, dan ligt je cloud stil tot een van de twee terug is." : "Koppel daarna je telefoon bij Meebeslissen. Zonder telefoon neemt je reserve het niet vanzelf over.");
-  if (wachtOpTel) letOp.push(telefoon.gekoppeld ? "Je scheidsrechter blijft staan tot je telefoon een dag lang bijna altijd bereikbaar was." : "Koppel je telefoon bij Meebeslissen. Tot die een dag lang bijna altijd bereikbaar was, blijft je scheidsrechter staan.");
-  if (v.beslist === 1 && v.uitval >= 4) letOp.push("Met drie clouds beslist altijd een server mee. Daar is je telefoon niet voor nodig.");
+  const nivNu = Math.max(trede(staat, telefoon.klaar), opslagstem.klaar ? trede(staat, false, opslagstem.plekken) : 0), nivStraks = haalt(straks);
+  const vervangt = zonder && nivStraks > 0 && !straks.some((s) => s.kind === "witness");
+  if (vervangt && metOpslag) {
+    if (!opslagstem.aan) letOp.push("Zet daarna je opslag aan bij Meebeslissen. Tot die tijd neemt je reserve het niet vanzelf over.");
+    if (opslagTrede(straks, opslagstem.plekken.filter((p) => !straks.some((s) => staatBij(p, s)))) === 0) letOp.push("Je opslag staat bij dezelfde aanbieder als een van je servers. Valt die aanbieder helemaal uit, dan kan je cloud stil komen te liggen. Je raakt niets kwijt.");
+  } else if (vervangt && (!telefoon.gekoppeld || erbij.length || weg.length)) letOp.push(telefoon.gekoppeld ? "Valt je hoofdserver uit terwijl je telefoon uit staat, dan ligt je cloud stil tot een van de twee terug is." : "Koppel daarna je telefoon bij Meebeslissen. Zonder telefoon neemt je reserve het niet vanzelf over.");
+  if (wacht && metOpslag) letOp.push(opslagstem.aan ? "Je scheidsrechter blijft staan tot je opslag klaarstaat om mee te beslissen." : "Zet je opslag aan bij Meebeslissen. Tot die klaarstaat, blijft je scheidsrechter staan.");
+  else if (wacht) letOp.push(telefoon.gekoppeld ? "Je scheidsrechter blijft staan tot je telefoon een dag lang bijna altijd bereikbaar was." : "Koppel je telefoon bij Meebeslissen. Tot die een dag lang bijna altijd bereikbaar was, blijft je scheidsrechter staan.");
+  if (teDichtbij) letOp.push(opslagstem.plekken.length ? "Je opslag staat te dicht bij je servers om mee te beslissen zoals je het bij uitval wilt. Daarom rekent je cloud met een kleine derde server." : "Geen van je opslagplaatsen kan meebeslissen. Daarom rekent je cloud met een kleine derde server.");
+  if (v.beslist && v.uitval >= 4) letOp.push(metOpslag ? "Met drie clouds beslist altijd een server mee. Daar is je opslag niet voor nodig." : "Met drie clouds beslist altijd een server mee. Daar is je telefoon niet voor nodig.");
   if (!erbij.length && !weg.length && !los.length && !weer.length) waarom.push("Alles staat al op de beste plek voor jouw keuzes.");
   else {
     if (nivStraks > nivNu) waarom.push(["", "Valt je hoofdcloud uit, dan neemt de reserve het over.", "Valt een hele stad uit, dan draait je cloud door.", "Valt het bedrijf van je hoofdcloud uit, dan staat je reserve bij een ander.", "Valt een heel bedrijf uit, dan draait je cloud door."][nivStraks]);
     if (nivStraks < nivNu && straks.length >= staat.length) waarom.push("Je servers staan daarna minder verspreid. Valt een heel bedrijf of een hele stad uit, dan merk je dat eerder.");
     else if (nivStraks < nivNu) waarom.push("Je krijgt minder servers. Dat is goedkoper, maar een storing merk je eerder.");
-    if (alleenTel && heeftGetuige && !straks.some((s) => s.kind === "witness")) waarom.push("Je telefoon neemt het over van je scheidsrechter.");
+    if (vervangt && heeftGetuige) waarom.push(metOpslag ? "Je opslag neemt het over van je scheidsrechter." : "Je telefoon neemt het over van je scheidsrechter.");
     if (los.length) waarom.push(v.kopie >= 2 ? `Je gebruikt geen back-up meer bij ${[...new Set(los.map((s) => s.bedrijf))].join(" en ")}.` : v.kopie ? "Je houdt twee back-ups." : "Je houdt één back-up. Dat is goedkoper, maar raakt die kwijt, dan staat alles alleen nog op je server.");
     if (weer.length) waarom.push(`Je back-up bij ${[...new Set(weer.map((s) => s.bedrijf))].join(" en ")} doet weer mee.`);
     if (verkeerd.some((s) => !blijft.has(s.nodeId))) waarom.push("Er gaat een server weg bij een bedrijf dat niet bij je keuze past.");
@@ -248,7 +273,7 @@ export function weeg(v: Voorkeur, kandidaten: Kandidaat[], staat: Staat[], opsla
   const gekozenWeg = verkeerd.some((s) => s.oordeel === UITGESLOTEN && !blijft.has(s.nodeId));
   // Zelf doen mag niet als het minder wordt dan er staat zonder dat je daarom vroeg, of als niet zeker is wat het kost.
   const vanzelf = nivStraks < nivNu && nivStraks < v.uitval ? "Hiermee krijg je minder zekerheid dan nu. Dat doet je cloud niet zonder dat jij het zegt."
-    : alleenTel && weg.some((s) => s.kind === "witness") ? "Je telefoon komt in de plaats van een server. Dat doet je cloud niet zonder dat jij het zegt."
+    : zonder && weg.some((s) => s.kind === "witness") ? (metOpslag ? "Je opslag komt in de plaats van een server. Dat doet je cloud niet zonder dat jij het zegt." : "Je telefoon komt in de plaats van een server. Dat doet je cloud niet zonder dat jij het zegt.")
     : los.length ? "Je krijgt minder back-ups. Dat doet je cloud niet zonder dat jij het zegt."
     : weer.length ? "Er doet weer een back-up mee die je eerder loskoppelde. Dat doet je cloud niet zonder dat jij het zegt."
     : gekozenWeg ? "Er gaat een server weg bij een aanbieder die jij uitsloot. Dat doet je cloud niet zonder dat jij het zegt."

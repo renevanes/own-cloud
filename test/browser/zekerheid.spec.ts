@@ -160,3 +160,13 @@ test("beslist je telefoon mee, dan staat hij in de tekening, ook als hij even we
   werkt = false; await page.goto("/#instellingen/zekerheid"); await expect(root.locator(".zk-stand")).toContainText("Je telefoon is niet bereikbaar", { timeout: 40_000 }); await expect(root.locator("#zk-tekening")).toContainText("Niet bereikbaar"); await shot(page, "zekerheid-telefoon-weg");
   expect(errors).toEqual([]);
 });
+
+test("beslist je opslag mee, dan staat die in de tekening op zijn plek, ook als hij even niet te bereiken is", async ({ page, request }) => {
+  const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
+  await request.post("/__test/reset"); let werkt = true; const stem = () => ({ soort: "getuige", opslag: true, stad: "Gravelines", land: "FR", cloud: "ovh", naam: "OVHcloud", werkt });
+  await page.route("**/api/zekerheid", (r) => r.fulfill({ json: met(AMS, FRA, stem(), ...KOPIE) }));
+  const root = await open(page, "zekerheid"), ding = root.locator('#zk-tekening .ct-ding[data-plek="2"]'); await expect(ding).toContainText("Je opslag"); await expect(ding).toContainText("Gravelines"); await expect(root.locator(".zk-stand")).toContainText("Alles werkt"); await shot(page, "zekerheid-opslag");
+  await ding.click(); await expect(page.locator("dialog[open]")).toContainText("een klein bestand in met wie de leiding heeft"); await page.locator("dialog[open]").getByRole("link", { name: "Hoe het ermee gaat" }).click(); await expect(page).toHaveURL(/#instellingen\/meebeslissen$/);
+  werkt = false; await page.goto("/#instellingen/zekerheid"); await expect(root.locator(".zk-stand")).toContainText("De opslag die meebeslist is niet bereikbaar", { timeout: 40_000 }); await expect(root.locator("#zk-tekening")).toContainText("Niet bereikbaar"); await shot(page, "zekerheid-opslag-weg");
+  expect(errors).toEqual([]);
+});

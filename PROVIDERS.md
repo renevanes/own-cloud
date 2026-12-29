@@ -319,6 +319,8 @@ dan is het één blok in `opslagaanbieders.ts`.
    Kan je API ook schijven, adressen en firewalls opsommen, geef dan `servers.onderdelen` (zie *Alle onderdelen*). Zonder dat zie je van je servers
    alleen wat de cloud zelf weet. Kan je API een losse schijf, kopie of los adres verwijderen, zet het pad dan in `WEG` (`onderdelen/bij/weg.ts`) en geef
    `servers.opruimen`.
+   Heeft hij S3-opslag, kijk dan of zijn uitleg `If-Match` en `If-None-Match` bij PutObject belooft, ook met versiebeheer of een slot. Zo ja, zet
+   hem met bron en datum in `src/cluster/opslagstem/beloofd.ts`: dan kan die opslag meebeslissen (CLUSTER.md, "Je eigen opslag beslist mee").
 6. **Soevereiniteit.** Zet je aanbieder in `web/shared/soevereiniteit.js`: eigenaar, recht, datacenters en keurmerken, elk met
    datum en bron. Een test faalt zolang dat ontbreekt. Zie SOEVEREINITEIT.md. Zet er ook bij wat hij belooft, hoe het met privacy en vertrek
    zit, en of er lekken of storingen waren (`src/cluster/toets`, zie AANBIEDERS-TOETSEN.md).

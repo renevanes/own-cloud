@@ -15,6 +15,8 @@
  "{0} processors en {1} GB geheugen": "{0} processors and {1} GB of memory",
  "Schijf per server": "Disk per server",
  "Back-ups": "Backups",
+ "{0}, en je opslag beslist mee": "{0}, and your storage helps decide",
+ "je opslag beslist mee": "your storage helps decide",
  "Nog geen": "No",
  "Elke dag een deel, en elke maand helemaal": "A part every day, and everything every month",
  "Geen": "None",

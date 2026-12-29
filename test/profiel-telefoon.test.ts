@@ -31,7 +31,7 @@ test("er staat al een scheidsrechter: die blijft tot de telefoon bewezen heeft d
 
 test("koos je de telefoon niet, dan verandert er niets, ook niet als hij gekoppeld is", () => {
   for (const id of PROFIELEN.map((p) => p.id).filter((x) => x !== "telefoon")) {
-    const v = keuze({ profiel: id, ...PROFIELEN.find((p) => p.id === id)!.v }); assert.equal(v.beslist, 0, id);
+    const v = keuze({ profiel: id, ...PROFIELEN.find((p) => p.id === id)!.v }); assert.equal(v.beslist, id === "opslag" ? 2 : 0, id);
     const { nodig: _a, waarom: _b, ...zonder } = doe(v, DRIE), { nodig: _c, waarom: _d, ...met } = doe(v, DRIE, KLAAR); assert.deepEqual(met, zonder, id);
   }
 });

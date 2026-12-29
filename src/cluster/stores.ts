@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
+import { grens } from "../grens.js";
 import { metBron } from "../stroom.js";
 import { request } from "../verkeer.js";
 
@@ -63,6 +64,14 @@ export interface ObjectStore {
   wisVersies?(prefix: string, alleen?: Set<string>): Promise<boolean>;
   /** Een object uit het archief laten halen; het is na een paar uur weer te lezen. */
   uitArchief?(key: string, dagen: number): Promise<void>;
+  /** De inhoud met het merk van deze versie (`etag`, zonder aanhalingstekens), of null als het object er niet is. */
+  leesMet?(key: string, maxMs: number): Promise<{ inhoud: Buffer; etag: string } | null>;
+  /**
+   * Alleen schrijven als er nog precies die versie staat, of met `als: null` alleen als er nog niets staat. Geeft het nieuwe merk, of null als er
+   * intussen iets anders staat. Een fout zegt niets: dan kan het wel of niet geschreven zijn. `kaal`: het merk zonder aanhalingstekens meesturen.
+   * Of een aanbieder dit echt doet moet eerst blijken (opslagstem/proef.ts); wie de vraag niet kent, schrijft gewoon altijd.
+   */
+  zetAls?(key: string, inhoud: Buffer, als: { etag: string; kaal?: boolean } | null, maxMs: number): Promise<string | null>;
   /** Tijdelijke download-URL zonder inloggegevens (voor het opstarten van nieuwe nodes). */
   presignGet(key: string, seconds: number): string;
   /** Tijdelijke upload-URL (PUT), of null als deze opslag dat niet kan. */
@@ -161,6 +170,9 @@ const hmac = (k: Buffer | string, d: string) => crypto.createHmac("sha256", k).u
 /** Op slot tot die dag. GOVERNANCE: alleen de eigenaar kan het bij de aanbieder zelf nog openbreken. */
 const opSlot = (tot?: number): Record<string, string> => (tot ? { "x-amz-object-lock-mode": "GOVERNANCE", "x-amz-object-lock-retain-until-date": new Date(tot).toISOString() } : {});
 interface Versie { key: string; id: string; /** Een merkteken dat het bestand gewist is, zonder inhoud. */ weg: boolean; /** De versie die nu geldt. */ nu: boolean; size: number; klasse?: string }
+const tijd = (ms: number) => grens(Math.max(1, Math.round(ms)));
+/** Het merk van een versie zonder aanhalingstekens: bij lezen en schrijven zet niet elke aanbieder ze er op dezelfde manier omheen. */
+const kaalMerk = (h: string | string[] | undefined) => String(h ?? "").replace(/^W\//, "").replace(/^"|"$/g, "");
 const ontsnap = (s: string) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&");
 /** Het antwoord op ListObjectVersions, met de volledige sleutels. */
 const versiesIn = (xml: string): Versie[] => [...xml.matchAll(/<(Version|DeleteMarker)>([\s\S]*?)<\/\1>/g)].map((m) => ({ key: ontsnap(/<Key>([\s\S]*?)<\/Key>/.exec(m[2])?.[1] ?? ""), id: /<VersionId>([\s\S]*?)<\/VersionId>/.exec(m[2])?.[1] ?? "", weg: m[1] === "DeleteMarker", nu: /<IsLatest>true</.test(m[2]), size: Number(/<Size>(\d+)<\/Size>/.exec(m[2])?.[1] ?? 0), klasse: /<StorageClass>([^<]+)</.exec(m[2])?.[1] }));
@@ -208,11 +220,11 @@ export class S3Store implements ObjectStore {
     return { url: u.href, headers };
   }
 
-  private async req(method: "GET" | "PUT" | "HEAD" | "DELETE" | "POST", key: string, query: Record<string, string> = {}, body?: Buffer | Readable, size?: number, extraHeaders: Record<string, string> = {}) {
+  private async req(method: "GET" | "PUT" | "HEAD" | "DELETE" | "POST", key: string, query: Record<string, string> = {}, body?: Buffer | Readable, size?: number, extraHeaders: Record<string, string> = {}, signal?: AbortSignal) {
     const extra: Record<string, string> = { ...extraHeaders };
     if (method === "PUT" || method === "POST") extra["content-length"] = String(Buffer.isBuffer(body) ? body.length : size ?? 0);
     const { url, headers } = this.sign(method, key, query, extra);
-    return request(url, { method, headers, body, headersTimeout: 60_000, bodyTimeout: 300_000 });
+    return request(url, { method, headers, body, headersTimeout: 60_000, bodyTimeout: 300_000, signal });
   }
 
   put(key: string, body: Buffer | Readable, size?: number, klasse?: string, slotTot?: number) { return metBron(body, () => this.breng(key, body, size, klasse, slotTot)); }
@@ -251,6 +263,24 @@ export class S3Store implements ObjectStore {
   async getBuffer(key: string) {
     const s = await this.get(key);
     return s ? toBuffer(s) : null;
+  }
+  async leesMet(key: string, maxMs: number) {
+    const r = await this.req("GET", key, {}, undefined, undefined, {}, tijd(maxMs));
+    if (r.statusCode === 404) { await r.body.dump(); return null; }
+    const inhoud = Buffer.from(await r.body.arrayBuffer()), etag = kaalMerk(r.headers.etag);
+    if (r.statusCode >= 300) throw new Error(`${this.name}: GET ${key} → ${r.statusCode} ${inhoud.toString("utf8", 0, 200)}`);
+    if (!etag) throw new Error(`${this.name}: ${key} heeft geen merk`);
+    return { inhoud, etag };
+  }
+  async zetAls(key: string, inhoud: Buffer, als: { etag: string; kaal?: boolean } | null, maxMs: number) {
+    const voorwaarde: Record<string, string> = als ? { "if-match": als.kaal ? als.etag : `"${als.etag}"` } : { "if-none-match": "*" };
+    const r = await this.req("PUT", key, {}, inhoud, undefined, { "content-md5": crypto.createHash("md5").update(inhoud).digest("base64"), ...voorwaarde }, tijd(maxMs)), text = await r.body.text();
+    // 412: er staat iets anders. 409: een ander was tegelijk bezig. 404: er staat niets meer. Bij alle drie is er niets geschreven.
+    if (r.statusCode === 412 || r.statusCode === 409 || (als && r.statusCode === 404)) return null;
+    if (r.statusCode >= 300) throw new Error(`${this.name}: PUT ${key} → ${r.statusCode} ${text.slice(0, 200)}`);
+    const etag = kaalMerk(r.headers.etag);
+    if (!etag) throw new Error(`${this.name}: ${key} kreeg geen merk`);
+    return etag;
   }
   async head(key: string) {
     const r = await this.req("HEAD", key);

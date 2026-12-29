@@ -78,6 +78,8 @@ export interface ClusterInfo {
   snapshotEveryH: number;
   /** Een telefoon die mee kan beslissen: doet hij dat nu, en hoelang is hij al stil? Null: geen gekoppeld, of niet nodig. */
   telefoon?: { stemt: boolean; stilH: number } | null;
+  /** Hetzelfde voor je eigen opslag die meebeslist. */
+  opslagstem?: { stemt: boolean; stilH: number } | null;
   stores: { name: string; country?: string | null; purpose: string; lag: number | null; /** Waarom hij nu niets aanneemt. */ fout?: OpslagFout | null; /** Hij doet er lang over. */ traag?: boolean }[];
   /** Taken die al langer dan een half uur lopen (cluster/doorloop.ts). */
   lang?: { titel: string; sinds: number }[];
@@ -359,7 +361,7 @@ export async function runChecks(cluster: ClusterInfo | null): Promise<Check[]> {
 
   // Servers
   const nodesOk = cluster.dataReady >= cluster.wantData && cluster.witnessReady >= cluster.wantWitness && !cluster.unreachable.length;
-  checks.push({ id: "cluster.nodes", group: "Servers", title: "Genoeg servers actief", status: nodesOk ? (cluster.telefoon && !cluster.telefoon.stemt && cluster.telefoon.stilH >= 24 ? "warn" : "ok") : cluster.dataReady >= 1 ? "warn" : "fail",
+  checks.push({ id: "cluster.nodes", group: "Servers", title: "Genoeg servers actief", status: nodesOk ? ((cluster.telefoon && !cluster.telefoon.stemt && cluster.telefoon.stilH >= 24) || (cluster.opslagstem && !cluster.opslagstem.stemt && cluster.opslagstem.stilH >= 1) ? "warn" : "ok") : cluster.dataReady >= 1 ? "warn" : "fail",
     detail: serversZin(cluster, nodesOk) });
   if (cluster.oude?.length) checks.push({ id: "cluster.oude", group: "Servers", title: "Oude servers van voor de storing", status: "warn",
     detail: `Bij ${cluster.oude.join(" en ")} staat nog een server van voor de storing. Hij doet niets meer, maar kan nog geld kosten. Mis je niets, haal hem dan weg bij Mijn cloud, Servers en aanbieders, Alle onderdelen.` });
@@ -468,9 +470,11 @@ function serversZin(c: ClusterInfo, ok: boolean): string {
   const zin = [c.dataReady < c.wantData ? `${c.dataReady} van de ${c.wantData} servers met je gegevens` : c.dataReady === 1 ? "1 server met je gegevens" : `${c.dataReady} servers met je gegevens`];
   if (c.witnessReady < c.wantWitness) zin.push(c.witnessReady ? `${c.witnessReady} van de ${c.wantWitness} scheidsrechters` : "nog geen scheidsrechter");
   else if (c.witnessReady) zin.push(c.witnessReady === 1 ? "1 scheidsrechter erbij" : `${c.witnessReady} scheidsrechters erbij`);
+  else if (c.opslagstem?.stemt) zin.push("je opslag beslist mee");
   else if (c.telefoon?.stemt) zin.push("je telefoon beslist mee");
   if (c.unreachable.length) zin.push(`${c.unreachable.join(", ")} antwoordt nu niet`);
   if (!ok) { if (c.autoHeal) zin.push("Je cloud herstelt dit zelf"); }
+  else if (c.opslagstem) { if (!c.opslagstem.stemt) zin.push("Je opslag kan nu niet meebeslissen. Zolang neemt je reserve het niet vanzelf over"); }
   else if (c.telefoon) { if (!c.telefoon.stemt) zin.push("Je telefoon is nu niet bereikbaar. Zolang neemt je reserve het niet vanzelf over"); }
   else if (c.dataReady > 1 && !neemtOver([...Array(c.dataReady).fill({ kind: "data" }), ...Array(c.witnessReady).fill({ kind: "witness" })])) zin.push("Zonder scheidsrechter neemt je reserve het niet vanzelf over");
   return zin.join(" · ");

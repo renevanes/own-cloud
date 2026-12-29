@@ -20,9 +20,9 @@ export const BEPAALT = [
   // Waar je cloud draait, en wat dat kost
   ["profiel", "zekerheid", "Je profiel bepaalt hoeveel servers en back-ups je hebt, en in welke steden.", "zekerheid"],
   ["profiel", "nodes", "Je profiel geeft advies over welke servers erbij komen of weg kunnen."],
-  ["profiel", "meebeslissen", "Je profiel bepaalt of een derde server meebeslist bij een storing, of je telefoon."],
-  ["meebeslissen", "nodes", "Beslist je telefoon mee, dan kan je reserve het overnemen zonder derde server."],
-  ["meebeslissen", "zekerheid", "Beslist je telefoon mee, dan blijft je cloud werken als je hoofdserver uitvalt."],
+  ["profiel", "meebeslissen", "Je profiel bepaalt wie er meebeslist bij een storing: een derde server, je opslag of je telefoon."],
+  ["meebeslissen", "nodes", "Beslist je opslag of je telefoon mee, dan kan je reserve het overnemen zonder derde server."],
+  ["meebeslissen", "zekerheid", "Beslist je opslag of je telefoon mee, dan blijft je cloud werken als je hoofdserver uitvalt."],
   ["toestellen", "meebeslissen", "Sluit je een telefoon af, dan beslist die ook niet meer mee."],
   ["profiel", "kosten", "Een zuiniger of ruimer profiel verandert wat je per maand betaalt."],
   ["profiel", "opslagsoorten", "Je profiel bepaalt wanneer oude bestanden goedkoper bewaard worden, tot je dat per soort zelf kiest."],

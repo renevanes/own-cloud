@@ -17,6 +17,7 @@ import { request } from "../../verkeer.js";
 import { VERSION } from "../../version.js";
 import { ips } from "./dns.js";
 import { telefoonGezond } from "../telefoon/leden.js";
+import { opslagGezond } from "../../zekerheid/meebeslist.js";
 import type { ClusterService } from "../service.js";
 
 export function healthInfo(cluster: ClusterService): health.ClusterInfo {
@@ -43,7 +44,7 @@ export function healthInfo(cluster: ClusterService): health.ClusterInfo {
     oude: oudeStaanBij(cluster),
     dataReady: ready.filter((n) => n.kind === "data").length,
     witnessReady: ready.filter((n) => n.kind === "witness").length,
-    telefoon: telefoonGezond(cluster),
+    ...(() => { const opslagstem = opslagGezond(cluster); return { opslagstem, telefoon: opslagstem ? null : telefoonGezond(cluster) }; })(),
     wantData: pol.minDataNodes,
     wantWitness: pol.witnesses,
     autoHeal: pol.autoHeal,

@@ -37,6 +37,7 @@ import { Doorloop } from "./doorloop.js";
 import { antwoord as logboekVoor, startDelen } from "../centraallog/delen.js"; import { TAAKSOORTEN } from "../centraallog/soorten.js"; import { alleenHier, noteer } from "../centraallog/vang.js";
 import { telBereik, telefoonLeden, TELT_MS } from "./telefoon/leden.js";
 import { Lijnen } from "./telefoon/lijn.js";
+import { plekNaam } from "../zekerheid/opslagplek.js"; import { opslagLeden, stembronnen } from "./opslagstem/leden.js"; import { Opslagstemmen, samen } from "./opslagstem/stemmen.js";
 import { vastRonde } from "./vastwacht.js";
 import { testHier } from "./backuptestreserve.js";
 import { runJobs, autoHeal, createJob, choosePlacement, type JobType } from "./jobs.js";
@@ -126,6 +127,8 @@ export class ClusterService {
   });
   /** De lijnen met telefoons die mee kunnen stemmen (telefoon/lijn.ts). */
   readonly lijnen = new Lijnen(timings);
+  /** Je eigen opslag die mee kan stemmen (opslagstem/). */
+  readonly opslagstemmen: Opslagstemmen;
   fetchQueue = new Set<string>();
   zoektocht = new Zoektocht();
   /** Bestanden die expres niet op deze server staan (verdelen.ts), en hoe alles nu verdeeld is. */
@@ -157,6 +160,11 @@ export class ClusterService {
       losgelaten: () => { if (this.due("losgelaten", 10 * 60_000)) this.event("store", "Een bestand staat na een minuut nog op één server. De rest van je cloud gaat vast door, het bestand volgt.", "warn"); },
     });
     this.stores = cfg.kind === "data" ? cfg.stores.map(makeStore) : [];
+    this.opslagstemmen = new Opslagstemmen({
+      zelf: cfg.nodeId, sleutel: this.keys.manifest ?? this.keys.cluster, begin: () => this.cfg.opvolging ?? 0, tijden: timings, bronnen: () => stembronnen(this),
+      leider: () => (this.raft.isLeader() && this.leaderInit ? { term: this.raft.term, id: this.self.id } : null), telt: (id) => this.raft.telt(id),
+      afgekeurd: (_id, naam) => this.event("node", `${plekNaam(this)(naam).naam} doet niet meer wat nodig is om mee te beslissen, en telt daarom niet meer mee`, "warn"),
+    });
     this.self = { id: cfg.nodeId, kind: cfg.kind, clusterUrl: cfg.advertise.clusterUrl, apiUrl: cfg.advertise.apiUrl, voter: true };
   }
 
@@ -191,12 +199,13 @@ export class ClusterService {
       onMessage: (m) => this.onMessage(m),
       leaderExtras: () => ({ uploadedSeq: this.uploadedSeq, opvolging: this.cfg.opvolging }),
       voorOverdracht: async () => { await this.kopie.alles(20_000); },
-      ...(this.db ? { telefoons: this.lijnen } : {}),
+      ...(this.db ? { telefoons: samen(this.lijnen, this.opslagstemmen) } : {}),
     });
 
     await this.startRpcServer();
     this.raft.start({ seeds: this.cfg.seeds, bootstrapLeader: this.cfg.bootstrapLeader, bootstrapTerm: this.cfg.bootstrapTerm });
     this.wireRuntime();
+    if (this.db) this.opslagstemmen.start();
     setInterval(() => void this.loop(), 1000);
     volgAlles(this);
     setInterval(() => volgAlles(this), 60_000);
@@ -351,13 +360,15 @@ export class ClusterService {
 
   private registryMembers(): Member[] {
     // Tot de leider zijn register heeft bijgewerkt (bijv. na wekken staan oude nodes er nog in) blijft het lidmaatschap ongewijzigd.
-    if (!this.db || !this.leaderInit) return this.db ? [...this.raft.servers, ...telefoonLeden(this)] : this.raft.members;
+    if (!this.db || !this.leaderInit) return this.db ? [...this.raft.servers, ...this.buitenleden()] : this.raft.members;
     const rows = this.nodes("status IN ('syncing', 'ready')");
     const members: Member[] = rows
       .filter((r) => r.cluster_url)
       .map((r) => ({ id: r.id, kind: r.kind, clusterUrl: r.cluster_url!, apiUrl: r.api_url ?? undefined, voter: r.status === "ready" }));
-    return [...members.sort((a, b) => a.id.localeCompare(b.id)), ...telefoonLeden(this)];
+    return [...members.sort((a, b) => a.id.localeCompare(b.id)), ...this.buitenleden()];
   }
+  /** Wie mee kan stemmen zonder server te zijn: telefoons en je eigen opslag. */
+  private buitenleden(): Member[] { return [...telefoonLeden(this), ...opslagLeden(this)]; }
 
   event(kind: string, message: string, level: "info" | "warn" | "error" = "info", data?: unknown) {
     alleenHier(() => console.log(`[${level}] ${kind}: ${message}`));
