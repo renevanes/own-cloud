@@ -4,6 +4,7 @@ import { L, RIGHTS_HIDDEN, failText, good, look, loginFailed, row, type KeyCheck
 import { grens } from "../../grens.js";
 import { telPosten } from "./rekening.js";
 import { slotSleutel } from "./slot.js";
+import { WEG } from "../onderdelen/bij/weg.js";
 import { leesScaleway, leesScalewayDns } from "../onderdelen/bij/scaleway.js";
 
 /** Basisadres van de Scaleway-API (in tests een nepserver via EIGEN_SCW_API). */
@@ -427,6 +428,7 @@ export const scaleway: ProviderAdapter = {
       { id: "pl-waw-1", label: "Warschau 1", country: "PL", city: "Warschau" },
     ],
     create: (f) => new ScalewayProvider(f as never),
+    opruimen: { plek: WEG.scaleway, weg: (f, plek) => api(`${scwApi()}${plek}`, { method: "DELETE", headers: { "x-auth-token": f.secretKey } }) },
     onderdelen: (f, lees) => leesScaleway((pad) => getJson(`${scwApi()}${pad}`, { "x-auth-token": f.secretKey }), lees, ZONES),
     async fetchSizes(cfg, region) {
       // `api`: een ander basisadres (de Eigen Cloud Dienst gebruikt zijn eigen SCW_API_URL).

@@ -3,6 +3,7 @@ import type { AccountCosts, CreateSpec, Provider, ProviderAdapter, RegionInfo, S
 import { OPEN_PORTS, getJson, send, sleep } from "./http.js";
 import { eindeMaand, telPosten } from "./rekening.js";
 import { L, RIGHTS_HIDDEN, good, look, loginFailed, row, type KeyCheck } from "./check.js";
+import { WEG } from "../onderdelen/bij/weg.js";
 import { leesAzure } from "../onderdelen/bij/groot.js";
 
 /**
@@ -293,6 +294,7 @@ export const azure: ProviderAdapter = {
   servers: {
     regions: AZURE_REGIONS,
     create: (f) => new AzureProvider(f as never),
+    opruimen: { plek: WEG.azure, weg: (f, plek) => arm(f as never, "DELETE", plek) },
     onderdelen: (f, lees) => leesAzure((pad) => alles(f as never, pad), lees),
     fetchSizes: (f, region) => azureSizes(f as never, region),
     check: azureCheck,

@@ -9,7 +9,7 @@ import { getAdapter } from "../adapters.js";
 import { FEATURES } from "../updates.js";
 import type { ClusterService } from "../service.js";
 import { S3Store } from "../stores.js";
-import { alles, bewaar } from "./bewaard.js";
+import { alles, bewaar, weggehaaldDoorJou } from "./bewaard.js";
 import { eigenOnderdelen, winkelVan, type Certificaat } from "./eigen.js";
 import { kenmerk, leg, type Daar } from "./samen.js";
 import { geheimenIn, schoon } from "./schoon.js";
@@ -86,7 +86,7 @@ export function onderdelenRonde(svc: ClusterService, nu = Date.now()): Promise<v
   if (w.bezig) return w.bezig;
   if (!svc.db || !svc.raft.isLeader() || svc.cfg.oefening) return Promise.resolve();
   const s = stand(svc), ids = new Set(bronnen(svc).map((b) => b.aanbieder)), oudst = Math.min(...[...ids].map((id) => s.bij[id]?.at ?? 0));
-  const klaar = svc.db.prepare("SELECT MAX(updated) FROM cluster_jobs WHERE status IN ('done','failed') AND type IN ('spawn','move','remove','sleep','drill')").pluck().get() as number | null;
+  const klaar = svc.db.prepare("SELECT MAX(updated) FROM cluster_jobs WHERE status IN ('done','failed') AND type IN ('spawn','move','remove','sleep','drill','herstart')").pluck().get() as number | null;
   const ophalen = w.vraag || (ids.size > 0 && (nu - oudst >= UUR || (klaar !== null && klaar > oudst && nu - klaar >= MIN)) && nu - w.probeer >= VAAK);
   if (!ophalen && nu - w.eigen < VAAK) return Promise.resolve();
   if (ophalen) w.probeer = nu;
@@ -94,9 +94,16 @@ export function onderdelenRonde(svc: ClusterService, nu = Date.now()): Promise<v
   return w.bezig = (ophalen ? lezen(svc, nu) : Promise.resolve().then(() => werkBij(svc, nu))).finally(() => { w.bezig = null; w.vraag = false; });
 }
 
-async function lezen(svc: ClusterService, nu: number) {
+/** Nu meteen één aanbieder lezen en wachten tot het er staat: vlak voor je cloud daar iets weghaalt. */
+export async function leesNu(svc: ClusterService, aanbieder: string, nu = Date.now()) {
+  const w = van(svc);
+  while (w.bezig) await w.bezig.catch(() => {});
+  await (w.bezig = lezen(svc, nu, aanbieder).finally(() => { w.bezig = null; }));
+}
+
+async function lezen(svc: ClusterService, nu: number, alleen?: string) {
   const per = new Map<string, Bron[]>();
-  for (const b of bronnen(svc)) per.set(b.aanbieder, [...(per.get(b.aanbieder) ?? []), b]);
+  for (const b of bronnen(svc)) if (!alleen || b.aanbieder === alleen) per.set(b.aanbieder, [...(per.get(b.aanbieder) ?? []), b]);
   const uit = new Map<string, Gelezen>(), dicht = new Map<string, "mag-niet" | "lukte-niet">(), rij = [...per];
   // Drie accounts tegelijk is genoeg: per account lopen er al een paar verzoeken naast elkaar.
   await Promise.all(Array.from({ length: 3 }, async () => {
@@ -124,10 +131,11 @@ export function werkBij(svc: ClusterService, nu: number, vers = new Map<string, 
   if (cert !== undefined && (cert || !svc.cfg.domain)) s.cert = cert;
 
   const heel = (aanbieder: string, soort: Soort) => { const b = s.bij[aanbieder]; return !!b && !b.dicht && b.gevraagd.includes(soort) && !b.gemist.some((m) => m.soort === soort); };
-  const rauw = new Map<string, string>(), daar: { aanbieder: string; item: Daar }[] = [], gehad = new Set<string>();
+  const rauw = new Map<string, string>(), weggehaald = weggehaaldDoorJou(svc), daar: { aanbieder: string; item: Daar }[] = [], gehad = new Set<string>();
   for (const [aanbieder, g] of vers) for (const o of g.onderdelen) {
     const { ruw, ...item } = schoon(o, geheim) as RuwOnderdeel, id = kenmerk(aanbieder, item.soort, item.nummer);
-    if (gehad.has(id)) continue;
+    // Net zelf weggehaald: een aanbieder noemt het soms nog even.
+    if (gehad.has(id) || nu - (weggehaald[id] ?? 0) < UUR) continue;
     gehad.add(id); daar.push({ aanbieder, item }); if (ruw) rauw.set(id, JSON.stringify(ruw));
   }
   // Wat deze keer niet is gelezen, of waar de sleutel nu even niet bij kon, blijft zoals het was. Is de sleutel weggehaald, dan vervalt het.

@@ -12,6 +12,7 @@ import type { CreateSpec, Provider, RegionInfo, ServerInfo, ServersCapability, S
 import { OPEN_PORTS, sleep } from "./http.js";
 import { L, RIGHTS_HIDDEN, loginFailed, row, type KeyCheck } from "./check.js";
 import { metSleutel } from "./slot.js";
+import { WEG } from "../onderdelen/bij/weg.js";
 import { leesOpenstack } from "../onderdelen/bij/openstack.js";
 
 /** Wachten tot een nieuwe server draait (tests zetten pollMs op 0). */
@@ -365,6 +366,7 @@ export function openstackServers(w: Wolk, schijf?: ServersCapability["schijf"]):
   return {
     regions: w.plekken,
     create: (f) => new OpenStackProvider(w, f),
+    opruimen: { plek: WEG.openstack, weg: (f, plek) => { const [dienst, regio, pad] = plek.split("|"); return new Verbinding(w, f).vraag(dienst as "volume", regio, "DELETE", pad); } },
     onderdelen: async (f, lees) => { const v = new Verbinding(w, f); leesOpenstack(async (dienst, regio, pad) => (await v.vraag(dienst, regio, "GET", pad)).json, lees, await v.regios()); },
     fetchSizes: (f, region) => formaten(w, f, region),
     vindPlekken: (f) => new OpenStackProvider(w, f).plekken(),

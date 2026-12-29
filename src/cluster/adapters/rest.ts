@@ -7,6 +7,7 @@
 import type { CreateSpec, Provider, RegionInfo, ServerInfo, ServersCapability, SizeOption } from "./types.js";
 import { send, sleep } from "./http.js";
 import { L, RIGHTS_HIDDEN, loginFailed, row, type KeyCheck } from "./check.js";
+import { WEG } from "../onderdelen/bij/weg.js";
 import { REST } from "../onderdelen/bij/rest.js";
 import type { Lees } from "../onderdelen/soorten.js";
 
@@ -115,6 +116,7 @@ export function restServers(w: RestWolk, schijf?: ServersCapability["schijf"]): 
     regions: w.plekken,
     create: (f) => new RestProvider(w, f),
     ...(REST[w.id] ? { onderdelen: (f: Record<string, string>, lees: Lees) => { const vraag = vrager(w, f); REST[w.id](async (pad) => (await vraag("GET", pad)).json, lees); } } : {}),
+    ...(w.id in WEG ? { opruimen: { plek: WEG[w.id as "vultr"], weg: (f: Record<string, string>, plek: string) => vrager(w, f)("DELETE", plek) } } : {}),
     async fetchSizes(f, region) {
       const l = await new RestProvider(w, f).formaten(region);
       if (!l.length) throw new Error(`${w.naam} geeft hier geen formaten`);

@@ -9,6 +9,7 @@
  * Zie PROVIDERS.md voor het stappenplan om een aanbieder toe te voegen.
  */
 import type { KeyCheck } from "./check.js";
+import type { Stuk } from "../onderdelen/bij/weg.js";
 import type { Lees } from "../onderdelen/soorten.js";
 export type { KeyCheck } from "./check.js";
 
@@ -166,6 +167,11 @@ export interface ServersCapability {
   fetchBij?(fields: Record<string, string>, region: string): Promise<number | null>;
   /** Alles wat er in dit account staat (servers, schijven, adressen …), voor "Alle onderdelen". ALLEEN lezende verzoeken; de lezers staan in onderdelen/bij. */
   onderdelen?(fields: Record<string, string>, lees: Lees): Promise<void> | void;
+  /**
+   * Een losse schijf, een kopie of een los adres weghalen. `plek` geeft waar het staat (onderdelen/bij/weg.ts), of null als dat hier niet kan.
+   * Wordt alleen gebruikt als de eigenaar het met zijn wachtwoord vraagt en het vlak ervoor nog eens is nagekeken (onderdelen/opruimen.ts).
+   */
+  opruimen?: { plek(x: Stuk): string | null; weg(fields: Record<string, string>, plek: string): Promise<unknown> };
 }
 
 export interface Kostenpost { naam: string; bedrag: number }

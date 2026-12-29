@@ -5,6 +5,7 @@ import { kopieer } from "/shared/probleem.js";
 import { tijd } from "/shared/weergave.js";
 import { foldSections, phoneScreen } from "./fold.js";
 import { melding } from "./melding.js";
+import { maakAanpassen } from "./onderdeelaanpassen.js";
 import { eur } from "./profielschuiven.js";
 
 /**
@@ -37,9 +38,9 @@ const WAT = { naam: "Naam", stand: "Status", formaat: "Formaat", regio: "Plek", 
 /** Waardoor iets veranderde. */
 const DOOR = {
   update: "Door een update van je cloud", prijs: "De aanbieder rekent een andere prijs", wissel: "Een andere server nam de leiding", cloud: "Door je cloud zelf", misschien: "Door je cloud, of met de hand bij de aanbieder", buiten: "Niet door je cloud gedaan", account: "Hoort niet bij je cloud",
-  "taak:spawn": "Je cloud zette er een server bij", "taak:move": "Je cloud verhuisde een server", "taak:remove": "Je cloud haalde een server weg", "taak:sleep": "Je cloud ging slapen", "taak:drill": "Je cloud testte een back-up",
+  "taak:spawn": "Je cloud zette er een server bij", "taak:move": "Je cloud verhuisde een server", "taak:remove": "Je cloud haalde een server weg", "taak:sleep": "Je cloud ging slapen", "taak:drill": "Je cloud testte een back-up", "taak:herstart": "De server startte opnieuw", jij: "Door jou",
 };
-const TAAK = { spawn: "Server gemaakt", move: "Server verhuisd", remove: "Server weggehaald", sleep: "Gaan slapen" };
+const TAAK = { spawn: "Server gemaakt", move: "Server verhuisd", remove: "Server weggehaald", sleep: "Gaan slapen", herstart: "Opnieuw gestart" };
 const HOORT = { cloud: "Van je cloud", kwijt: "Kost misschien onnodig geld", account: "Hoort niet bij je cloud", alles: "Alles" };
 const dag = (ms) => new Date(ms).toLocaleDateString("nl-NL", { day: "numeric", month: "long", ...(new Date(ms).getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }) });
 const moment = (ms) => (new Date(ms).toDateString() === new Date().toDateString() ? `vandaag om ${tijd(ms)}` : `${dag(ms)} om ${tijd(ms)}`);
@@ -63,6 +64,7 @@ function waarde(feit, v) {
 }
 
 function maak({ api, esc, section, me, houdBij }) {
+  const aanpassen = maakAanpassen({ api, esc, klaar: async () => { if (await laad()) teken(); } });
   const root = section("onderdelen", "Alle onderdelen"), pad = "/api/cluster/onderdelen", keuze = { hoort: "cloud", soort: "", van: "", zoek: "" };
   /** d = de lijst, o = het onderdeel dat open staat, open = waar het adres naar wijst. */
   let d = null, o = null, open = "", toon = PER_PAGINA(), beurt = 0, straks = 0;
@@ -139,9 +141,11 @@ function maak({ api, esc, section, me, houdBij }) {
     const zin = o.weg ? `Dit is er niet meer sinds ${moment(o.weg)}.` : o.hoort === "rest" ? "Dit is van je cloud geweest, maar niets gebruikt het meer. Het kan geld kosten." : o.hoort === "account" ? (o.los ? "Dit hoort niet bij je cloud en hangt nergens aan. Het kan geld kosten." : "Dit staat in je account, maar je cloud gebruikt het niet.") : "";
     const gelezen = o.gelezen?.dicht || o.gelezen?.mis ? "Je cloud kon dit de laatste keer niet nakijken. Je ziet wat er eerder bekend was." : o.gelezen && o.daar ? `Nagekeken bij ${van}, ${moment(o.gelezen.at)}.` : o.gelezen || o.aanbieder === "cloud" ? "" : "Dit weet je cloud zelf. De aanbieder vertelt er niets over.";
     const log = [...o.log.map((w) => ({ at: w.at, tekst: watTekst(w), door: DOOR[w.door] ?? "" })), ...(o.meer ? [] : o.taken.map((t) => ({ at: t.tot, tekst: TAAK[t.type], door: t.status === "failed" ? "Dit lukte niet" : t.status === "done" ? "" : "Loopt nog" })))].sort((a, b) => b.at - a.at);
+    const bezig = o.taken.find((t) => ["pending", "running"].includes(t.status)), loopt = { herstart: "Deze server start opnieuw. Dat duurt een paar minuten.", spawn: "Deze server wordt gemaakt.", remove: "Deze server wordt weggehaald.", move: "Deze server wordt vervangen." }[bezig?.type] ?? "", knoppen = aanpassen.knoppen(o);
     root.innerHTML = `<h2>${esc(o.naam)}</h2><p class="muted" data-nofold>${esc(`${SOORT[o.soort][0]} · ${plek(o)}`)}</p>
-      ${o.verschil.map((v) => `<p class="note" data-nofold>${esc(VERSCHIL[v.wat](v))}</p>`).join("")}${zin ? `<p class="note" data-nofold>${esc(zin)}</p>` : ""}
+      ${o.verschil.map((v) => `<p class="note" data-nofold>${esc(VERSCHIL[v.wat](v))}</p>`).join("")}${zin ? `<p class="note" data-nofold>${esc(zin)}</p>` : ""}${loopt ? `<p class="note" data-nofold>${loopt}</p>` : ""}${aanpassen.wegknop(o) ? `<div class="row-actions" data-nofold>${aanpassen.wegknop(o)}</div>` : ""}
       <div data-nofold>${lijst(boven)}</div>
+      ${knoppen ? `<h3>Onderdeel aanpassen</h3><div class="row-actions">${knoppen}</div>` : ""}
       <h3 data-state="${o.aan.length || ""}">Zit vast aan</h3>${o.aan.length ? `<ul class="meer-group">${o.aan.sort(volgorde).map(rij).join("")}</ul>` : `<p class="muted">Dit zit nergens aan vast.</p>`}
       ${lang.map((k) => `<h3 data-state="${[alle[k]].flat().length}">${FEIT[k]}</h3><ul class="ond-lang">${[alle[k]].flat().map((r) => `<li>${esc(k === "regels" ? regelZin(r) : r)}</li>`).join("")}</ul>`).join("")}
       <h3>Meer gegevens</h3><div>${lijst(meer)}</div>
@@ -181,6 +185,7 @@ function maak({ api, esc, section, me, houdBij }) {
     const b = e.target.closest("button"); if (!b) return;
     if ("kwijt" in b.dataset) { Object.assign(keuze, { hoort: "kwijt", soort: "", van: "", zoek: "" }); root.querySelector('[data-ond="zoek"]').value = ""; toon = PER_PAGINA(); return vakken(); }
     if ("meer" in b.dataset) { toon += PER_PAGINA() * 2; return vakken(); }
+    if ("doe" in b.dataset) return aanpassen.doe(b.dataset.doe, o);
     if ("ruw" in b.dataset) { ruwTot = Infinity; return teken(); }
     if ("tekst" in b.dataset || "kopie" in b.dataset) return melding(await kopieer("kopie" in b.dataset ? alsTekst() : b.dataset.tekst, window.EigenPhone) ? "Gekopieerd. Je kunt het nu ergens plakken." : "Kopiëren lukte niet.");
     if ("ouder" in b.dataset) { b.disabled = true; try { const n = await api(`${pad}/${encodeURIComponent(open)}?voor=${o.log.at(-1).id}`); o.log.push(...n.log); o.meer = n.meer; teken(); } catch (err) { melding(err.message); b.disabled = false; } }
@@ -195,7 +200,7 @@ function maak({ api, esc, section, me, houdBij }) {
     if (knop && open) await new Promise((r) => setTimeout(r, 1500));
     const was = JSON.stringify(open ? o : d), ouder = open && o?.log.length > 12;
     if (!ouder && await laad() && JSON.stringify(open ? o : d) !== was) teken();
-    return !open && !!d?.bezig;
+    return open ? !!o?.taken.some((t) => ["pending", "running"].includes(t.status)) : !!d?.bezig;
   });
   return { show };
 }

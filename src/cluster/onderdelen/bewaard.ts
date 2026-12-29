@@ -5,6 +5,7 @@
 import { onderdelenDagen } from "../../bewaren.js";
 import type { ClusterService } from "../service.js";
 import type { Eigen } from "./eigen.js";
+import { naamVan } from "./namen.js";
 import type { Anders, Daar, Hoort, Rij } from "./samen.js";
 import type { Soort, Stand, Waarde } from "./soorten.js";
 
@@ -21,7 +22,7 @@ export const ruw = (svc: ClusterService, id: string) => JSON.parse((svc.db!.prep
  * Voor andere delen van je cloud, zoals Kosten: de lijst uit de tabel, zonder iets aan een aanbieder te vragen. `maand` alleen als de
  * aanbieder bij dit onderdeel zelf een prijs zegt. `los`: het hangt nergens aan en kost misschien onnodig geld.
  */
-export const onderdelen = (svc: ClusterService) => alles(svc).map(({ id, soort, aanbieder, regio, naam, type, gb, los, hoort, maand }) => ({ id, soort, aanbieder, regio, naam, type, gb, los, hoort, maand }));
+export const onderdelen = (svc: ClusterService) => alles(svc).map((r) => ({ id: r.id, soort: r.soort, aanbieder: r.aanbieder, regio: r.regio, naam: naamVan(svc, r), type: r.type, gb: r.gb, los: r.los, hoort: r.hoort, maand: r.maand }));
 /** Hoeveel er misschien onnodig geld kost. null = nog nooit gekeken. */
 export function losse(svc: ClusterService): number | null {
   const [n, los] = svc.db!.prepare("SELECT COUNT(*), COALESCE(SUM(los), 0) FROM onderdelen WHERE weg IS NULL").raw().get() as [number, number];
@@ -66,7 +67,8 @@ export function waardoor(w: Wijziging, r: Rij, werk: string[]): string {
   if (r.hoort === "account") return "account";
   if (w.wat === "feit:rol") return "wissel";
   if (/^feit:(status|mail-open|fw-stand|cloudadres|doel|map|geldig-van|geldig-tot|uitgever|vingerafdruk|namen)$/.test(w.wat) && r.hier) return "cloud";
-  if (["spawn", "move", "remove", "sleep", "drill"].find((t) => werk.includes(t))) return `taak:${["move", "spawn", "remove", "sleep", "drill"].find((t) => werk.includes(t))}`;
+  const taak = ["move", "spawn", "remove", "sleep", "drill", "herstart"].find((t) => werk.includes(t));
+  if (taak && (taak !== "herstart" || w.wat === "stand")) return `taak:${taak}`;
   // Je cloud zet zelf ook DNS-regels, poorten en labels goed, bijvoorbeeld als een andere server de leiding neemt. Dan zeggen we niet dat iemand anders het deed.
   return r.soort !== "dns" && r.soort !== "firewall" && /^(naam|type|gb|cpus|ram|stand|regio|nieuw|weg|terug|aan|feit:ipv4)$/.test(w.wat) ? "buiten" : "misschien";
 }
@@ -107,6 +109,21 @@ export function bewaar(svc: ClusterService, nieuw: Rij[], o: { rauw?: Map<string
     const grens = o.nu - onderdelenDagen() * 864e5;
     db.prepare("DELETE FROM onderdeel_log WHERE at < ?").run(grens);
     db.prepare("DELETE FROM onderdelen WHERE weg IS NOT NULL AND weg < ?").run(grens);
+  })();
+}
+
+// ───────── Wat jij zelf deed ─────────
+
+const WEG = "onderdelen_weggehaald";
+/** Wat je de laatste tijd zelf weghaalde: id en wanneer. */
+export function weggehaaldDoorJou(svc: ClusterService): Record<string, number> { try { return JSON.parse(svc.getSetting(WEG) || "{}") as Record<string, number>; } catch { return {}; } }
+export const logJij = (svc: ClusterService, id: string, wat: string, oud: string | null, nieuw: string | null, nu = Date.now()) => svc.db!.prepare("INSERT INTO onderdeel_log (onderdeel, at, wat, oud, nieuw, door) VALUES (?, ?, ?, ?, ?, 'jij')").run(id, nu, wat, oud, nieuw);
+/** Dit haalde de eigenaar net weg bij de aanbieder. */
+export function merkWeg(svc: ClusterService, id: string, nu = Date.now()) {
+  svc.db!.transaction(() => {
+    svc.db!.prepare("UPDATE onderdelen SET weg = ?, gewijzigd = ?, los = 0 WHERE id = ?").run(nu, nu, id);
+    logJij(svc, id, "weg", null, null, nu);
+    svc.setSettingRaw(WEG, JSON.stringify({ ...Object.fromEntries(Object.entries(weggehaaldDoorJou(svc)).filter(([, t]) => nu - t < 864e5)), [id]: nu }));
   })();
 }
 

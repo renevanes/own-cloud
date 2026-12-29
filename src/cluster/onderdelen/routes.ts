@@ -10,13 +10,15 @@ import { r2 } from "../costs.js";
 import { prijsBij, serverPrijs } from "../prijzen.js";
 import type { ClusterService } from "../service.js";
 import { alles, logVan, ruw, type Bewaard } from "./bewaard.js";
+import { aanpasRoutes, kan } from "./aanpassen.js";
 import { LEVEND } from "./eigen.js";
+import { naamVan } from "./namen.js";
 import { bezig, stand, vraagOpnieuw, werkBij } from "./ronde.js";
 import { plat } from "./schoon.js";
 import { teksten } from "./soorten.js";
 
 const LOG = 12;
-const naamVan = (id: string) => getAdapter(id)?.name ?? id;
+const bedrijf = (id: string) => getAdapter(id)?.name ?? id;
 const plekVan = (r: Bewaard) => {
   const a = getAdapter(r.aanbieder), id = r.regio ?? ""; if (!id) return "";
   const l = [...(a?.servers?.regions ?? []), ...(a?.storage?.regions ?? [])], x = l.find((p) => p.id === id) ?? l.find((p) => p.id.split("@")[0] === id.split("@")[0]);
@@ -29,19 +31,20 @@ function kosten(svc: ClusterService, r: Bewaard) {
   return { maand: maand ?? r.maand, bij: n && n.provider !== "manual" ? r2(prijsBij(svc, n.provider, n.region)) : 0 };
 }
 const kort = (svc: ClusterService, r: Bewaard) => ({
-  id: r.id, soort: r.soort, naam: r.naam, aanbieder: r.aanbieder, van: naamVan(r.aanbieder), plek: plekVan(r), stand: r.stand, type: r.type, gb: r.gb, maand: kosten(svc, r).maand, hoort: r.hoort, los: r.los, anders: r.anders.length,
+  id: r.id, soort: r.soort, naam: naamVan(svc, r), aanbieder: r.aanbieder, van: bedrijf(r.aanbieder), plek: plekVan(r), stand: r.stand, type: r.type, gb: r.gb, maand: kosten(svc, r).maand, hoort: r.hoort, los: r.los, anders: r.anders.length,
   ip: teksten(r.daar?.feiten?.ipv4, r.hier?.feiten.ipv4)[0] ?? null, rol: r.hier?.feiten.rol ?? null, wie: r.hier?.wie ?? null, weg: r.weg,
 });
 
 /** Taken die over deze server gingen, ook van voor dit scherm er was. */
 function taken(svc: ClusterService, node: string) {
   const zoek = `%"${node}"%`;
-  return (svc.db!.prepare("SELECT id, type, status, created, updated FROM cluster_jobs WHERE type IN ('spawn','move','remove','sleep') AND (params LIKE ? OR state LIKE ?) ORDER BY created DESC LIMIT 20").all(zoek, zoek) as { id: string; type: string; status: string; created: number; updated: number }[])
+  return (svc.db!.prepare("SELECT id, type, status, created, updated FROM cluster_jobs WHERE type IN ('spawn','move','remove','sleep','herstart') AND (params LIKE ? OR state LIKE ?) ORDER BY created DESC LIMIT 20").all(zoek, zoek) as { id: string; type: string; status: string; created: number; updated: number }[])
     .map((t) => ({ type: t.type, status: t.status, van: t.created, tot: t.updated }));
 }
 
 export function onderdelenRoutes(app: FastifyInstance, kern: () => ClusterService | null) {
   const pad = "/api/cluster/onderdelen";
+  aanpasRoutes(app, kern);
   const nodig = () => { const svc = kern(); if (!svc?.db) throw fout(400, "Deze cloud draait op één eigen server. Er is niets bij een aanbieder om te laten zien."); return svc; };
 
   app.get(pad, async () => {
@@ -52,9 +55,9 @@ export function onderdelenRoutes(app: FastifyInstance, kern: () => ClusterServic
     const laatst = svc.db.prepare("SELECT id, onderdeel, at, wat, oud, nieuw, door FROM onderdeel_log ORDER BY id DESC LIMIT 8").all() as { onderdeel: string }[];
     return {
       enabled: true, beheerd: beheerd(svc), bezig: bezig(svc),
-      bij: Object.entries(s.bij).map(([id, b]) => ({ id, naam: naamVan(id), at: b.at, dicht: b.dicht ?? null, gemist: [...new Map(b.gemist.map((m) => [m.soort, { soort: m.soort, waarom: m.waarom }])).values()] })),
+      bij: Object.entries(s.bij).map(([id, b]) => ({ id, naam: bedrijf(id), at: b.at, dicht: b.dicht ?? null, gemist: [...new Map(b.gemist.map((m) => [m.soort, { soort: m.soort, waarom: m.waarom }])).values()] })),
       lijst: ooit.filter((r) => !r.weg).map((r) => kort(svc, r)),
-      laatst: laatst.map((w) => ({ ...w, soort: namen.get(w.onderdeel)?.soort ?? null, naam: namen.get(w.onderdeel)?.naam ?? "" })),
+      laatst: laatst.map((w) => ({ ...w, soort: namen.get(w.onderdeel)?.soort ?? null, naam: namen.has(w.onderdeel) ? naamVan(svc, namen.get(w.onderdeel)!) : "" })),
     };
   });
 
@@ -81,7 +84,7 @@ export function onderdelenRoutes(app: FastifyInstance, kern: () => ClusterServic
       gelezen: bron && { at: bron.at, dicht: bron.dicht ?? null, mis: bron.gemist.find((m) => m.soort === r!.soort)?.waarom ?? null },
       aan: r.aan.map((id) => per.get(id)).filter((x): x is Bewaard => !!x && !x.weg).map((x) => kort(svc, x)),
       log: log.slice(0, LOG), meer: log.length > LOG, taken: r.hier && r.soort === "server" ? taken(svc, r.hier.wie) : [],
-      ruw: plat(ruw(svc, r.id)),
+      ruw: plat(ruw(svc, r.id)), kan: kan(svc, r),
     };
   });
 }

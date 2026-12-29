@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import type { CreateSpec, Provider, ProviderAdapter, RegionInfo, ServerInfo, SizeOption } from "./types.js";
 import { OPEN_PORTS, send, sleep } from "./http.js";
 import { L, RIGHTS_HIDDEN, good, look, loginFailed, row, failText, type KeyCheck } from "./check.js";
+import { WEG } from "../onderdelen/bij/weg.js";
 import { leesGoogle } from "../onderdelen/bij/groot.js";
 
 /**
@@ -207,6 +208,7 @@ export const google: ProviderAdapter = {
   servers: {
     regions: GOOGLE_ZONES,
     create: (f) => new GoogleProvider(f),
+    opruimen: { plek: WEG.google, weg: (f, plek) => gce(googleAccount(f), "DELETE", plek) },
     onderdelen: (f, lees) => {
       const a = googleAccount(f), per = (x: any) => Object.values(x ?? {}) as any[];
       const blader = async (pad: string, rijen: (j: any) => any[]) => {

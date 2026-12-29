@@ -4,6 +4,7 @@ import { api, sleep } from "./http.js";
 import { L, failText, good, look, loginFailed, row, ruleCovers, type KeyCheck } from "./check.js";
 import { eindeMaand, telPosten } from "./rekening.js";
 import { metSleutel } from "./slot.js";
+import { WEG } from "../onderdelen/bij/weg.js";
 import { leesOvh, leesOvhDns } from "../onderdelen/bij/ovh.js";
 
 /**
@@ -318,6 +319,7 @@ export const ovh: ProviderAdapter = {
       { id: "UK1", label: "Londen", country: "GB", city: "Londen" },
     ],
     create: (f) => new OvhProvider(f as never),
+    opruimen: { plek: WEG.ovh, weg: (f, plek) => new OvhClient(f as never).call("DELETE", `/cloud/project/${encodeURIComponent(f.projectId ?? "")}${plek}`) },
     onderdelen: (f, lees) => { const c = new OvhClient(f as never); return leesOvh(async (pad) => (await c.call("GET", pad)).json, lees, f.projectId ?? ""); },
     fetchSizes: (f, region) => ovhSizes(f as never, region),
     schijf: { inbegrepen: async (f, region) => Object.fromEntries(((await new OvhClient(f as never).call("GET", `/cloud/project/${encodeURIComponent(f.projectId ?? "")}/flavor?region=${encodeURIComponent(region)}`)).json as { name: string; disk: number }[]).map((x) => [x.name, x.disk])) },

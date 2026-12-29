@@ -6,7 +6,9 @@ const ja = (x: unknown) => (x === "yes" || x === "on" || x === true ? true : x =
 
 export async function leesUpcloud(haal: Haal, lees: Lees) {
   const servers: any[] = [];
-  await lees("server", async () => Promise.all(lijst((await haal("/server")).servers?.server).map(async (kort): Promise<RuwOnderdeel> => {
+  /** Zonder de servers weten we niet of een schijf ergens aan hangt. */
+  let gelezen = false;
+  await lees("server", async () => { const l = await Promise.all(lijst((await haal("/server")).servers?.server).map(async (kort): Promise<RuwOnderdeel> => {
     const s = (await haal(`/server/${kort.uuid}`)).server ?? kort, adressen = lijst(s.ip_addresses?.ip_address), schijven = lijst(s.storage_devices?.storage_device), hoofd = schijven.find((d) => d.boot_disk === "1") ?? schijven[0];
     const regels = await haal(`/server/${kort.uuid}/firewall_rule`).then((j) => lijst(j.firewall_rules?.firewall_rule), () => []);
     servers.push(s);
@@ -20,11 +22,11 @@ export async function leesUpcloud(haal: Haal, lees: Lees) {
         prive: adressen.filter((a) => a.access !== "public").map((a) => a.address), firewall: ja(s.firewall), "back-ups": s.simple_backup ? s.simple_backup !== "no" : undefined, "stand-daar": s.state,
         regels: regels.map((r) => regel(r.direction === "in" ? "in" : "uit", r.action === "accept", teksten(r.family, r.protocol).join(" "), poorten(r.destination_port_start, r.destination_port_end))) }),
     };
-  })));
+  })); gelezen = true; return l; });
   const vanSchijf = (id: string) => servers.find((s) => lijst(s.storage_devices?.storage_device).some((d) => d.storage === id));
   void lees("schijf", async () => lijst((await haal("/storage/private")).storages?.storage).filter((d) => d.type === "normal").map((d): RuwOnderdeel => {
     const s = vanSchijf(d.uuid), plek = lijst(s?.storage_devices?.storage_device).find((x) => x.storage === d.uuid);
-    return { soort: "schijf", nummer: d.uuid, naam: d.title, regio: d.zone, stand: s ? "vast" : d.state === "online" ? "los" : "bezig", type: d.tier, gb: d.size, gemaakt: tijdstip(d.created), labels: labelsVan(d.labels), ruw: d,
+    return { soort: "schijf", nummer: d.uuid, naam: d.title, regio: d.zone, stand: s ? "vast" : d.state !== "online" ? "bezig" : gelezen ? "los" : undefined, type: d.tier, gb: d.size, gemaakt: tijdstip(d.created), labels: labelsVan(d.labels), ruw: d,
       aan: s ? [{ soort: "server", nummer: s.uuid }] : [], feiten: bekend({ versleuteld: ja(d.encrypted), start: plek ? plek.boot_disk === "1" : undefined, "stand-daar": d.state }) };
   }));
   void lees("kopie", async () => lijst((await haal("/storage/backup")).storages?.storage).map((d): RuwOnderdeel => ({ soort: "kopie", nummer: d.uuid, naam: d.title, regio: d.zone, stand: d.state === "online" ? "goed" : "bezig", gb: d.size,

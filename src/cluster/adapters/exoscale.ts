@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import type { CreateSpec, DnsProvider, Provider, ProviderAdapter, ServerInfo, SizeOption } from "./types.js";
 import { api, parseMx, sleep, unquoteTxt } from "./http.js";
 import { L, NOT_CHECKED, RIGHTS_HIDDEN, failText, good, look, row, type KeyCheck } from "./check.js";
+import { WEG } from "../onderdelen/bij/weg.js";
 import { leesExoscale, leesExoscaleDns } from "../onderdelen/bij/exoscale.js";
 
 /**
@@ -276,6 +277,7 @@ export const exoscale: ProviderAdapter = {
   servers: {
     regions: EXO_ZONES.map((z) => ({ id: z, label: city[z][0], country: city[z][1], city: city[z][0].replace(/ \d$/, "") })),
     create: (f) => new ExoscaleProvider(f as never),
+    opruimen: { plek: WEG.exoscale, weg: (f, plek) => { const [zone, pad] = plek.split("|"); return exo(f as never, zone, "DELETE", pad); } },
     onderdelen: (f, lees) => leesExoscale(async (zone, pad) => (await exo(f as never, zone, "GET", pad)).json, lees, EXO_ZONES),
     fetchSizes: (f, zone) => exoSizes(f as never, zone),
     check: exoscaleCheck,

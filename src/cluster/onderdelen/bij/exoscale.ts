@@ -19,7 +19,7 @@ export function leesExoscale(haal: (zone: string, pad: string) => Promise<any>, 
     }, zone);
     void lees("schijf", async () => lijst((await haal(zone, "/block-storage"))["block-storage-volumes"]).map((v): RuwOnderdeel => ({ ...basis(v), soort: "schijf", stand: VRIJ[v.state] ?? "bezig", type: "Block Storage", gb: v.size, aan: v.instance ? aan("server", [v.instance]) : [], feiten: bekend({ "stand-daar": v.state }) })), zone);
     for (const [pad, naam, bron] of [["/snapshot", "snapshots", "instance"], ["/block-storage-snapshot", "block-storage-snapshots", "block-storage-volume"]] as const)
-      void lees("kopie", async () => lijst((await haal(zone, pad))[naam]).map((k): RuwOnderdeel => ({ ...basis(k), soort: "kopie", stand: k.state === "error" ? "fout" : "goed", gb: k.size, aan: k[bron] ? aan(bron === "instance" ? "server" : "schijf", [k[bron]]) : [], feiten: bekend({ "stand-daar": k.state }) })), zone);
+      void lees("kopie", async () => lijst((await haal(zone, pad))[naam]).map((k): RuwOnderdeel => ({ ...basis(k), soort: "kopie", stand: k.state === "error" ? "fout" : "goed", type: bron === "instance" ? "Instance" : "Block Storage", gb: k.size, aan: k[bron] ? aan(bron === "instance" ? "server" : "schijf", [k[bron]]) : [], feiten: bekend({ "stand-daar": k.state }) })), zone);
     void lees("adres", async () => {
       const servers = lijst((await haal(zone, "/instance")).instances);
       return lijst((await haal(zone, "/elastic-ip"))["elastic-ips"]).map((a): RuwOnderdeel => {
