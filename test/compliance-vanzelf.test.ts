@@ -36,7 +36,7 @@ before(async () => {
 after(async () => { nep.close(); await app.close(); db.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
 
 test("de takenlijst: eerst wat niet kan wachten, met wat je cloud al klaarzette", async () => {
-  const d = await stand(); assert.ok(d.taken.length > 5); assert.deepEqual(d.zelf.map((z: any) => [z.id, z.stand]), [["bewijs", "zelf"], ["lijsten", "klaar"], ["instellingen", "klaar"], ["toegang", "klaar"], ["teksten", "klaar"]]);
+  const d = await stand(); assert.ok(d.taken.length > 5); assert.deepEqual(d.zelf.map((z: any) => [z.id, z.stand]), [["bewijs", "zelf"], ["lijsten", "klaar"], ["instellingen", "klaar"], ["toegang", "klaar"], ["herinneren", "klaar"], ["teksten", "klaar"]]);
   const l = d.taken.find((t: any) => t.id === "lijst:verwerkingen"); assert.deepEqual([l.wie, l.doe], ["klaar", { hoe: "akkoord", lijst: "verwerkingen" }]);
   assert.ok(!d.taken.some((t: any) => t.id === "stuk:privacyverklaring"), "eerst de lijst, dan pas de verklaring"); assert.ok(!d.taken.some((t: any) => t.id === "onderwerp:nakijken"));
   assert.deepEqual(d.taken.map((t: any) => t.rang), d.taken.map((t: any) => t.rang).sort()); assert.match(d.onderwerpen.find((o: any) => o.id === "bewaren").voorstel, /blijft nog \d+ dagen in de prullenbak/);

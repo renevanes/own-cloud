@@ -54,7 +54,7 @@ function maak({ api, esc, section }) {
   function melden() {
     toon(`<h3>Iets melden</h3><p>Meld alles wat je niet vertrouwt, ook als je twijfelt. Je krijgt er geen verwijt over. Verwijder niets, dan blijft te zien wat er gebeurde.</p>
       <form class="form"><label>Waar gaat het om?<select name="soort">${d.soorten.map((s) => `<option value="${s.id}">${esc(s.naam)}</option>`).join("")}</select></label>
-      <label>Wat is er gebeurd? *<input name="naam" required minlength="3" maxlength="200" placeholder="Bijvoorbeeld lijst naar verkeerde klant"></label>
+      <label>Wat is er gebeurd? *<input name="naam" required minlength="3" maxlength="200" placeholder="Bijvoorbeeld een kwijte telefoon"></label>
       <label>Vertel er iets meer over<textarea name="wat" rows="4" maxlength="4000"></textarea><small class="muted">Wanneer was het, om wie gaat het, en wat deed je zelf al?</small></label>
       <p class="error" role="alert"></p>${knoppen(`<button class="primary" ${d.dicht ? "disabled" : ""}>Melden</button>`)}</form>`);
     const form = dialog.querySelector("form");
