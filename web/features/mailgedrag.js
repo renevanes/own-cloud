@@ -9,7 +9,7 @@ import { kopjes, WEERGAVEN } from "./mailkopjes.js";
 import { melding } from "./melding.js";
 
 /** Hoe het werkt zolang je niets kiest; hetzelfde als in src/mail/gedrag.ts. */
-const STANDAARD = { gelezen: "meteen", afbeeldingen: "vragen", weergave: "opmaak", daarna: "lijst", rechts: "archive", links: "trash", voorbeeld: "ja", regels: "laatst", kopjes: "dag", rondje: "ja", leesvenster: "rechts", aantal: "50", ongedaan: "10", antwoord: "afzender", citaat: "ja", handtekening: "altijd", beantwoord: "laten", bijlage: "nee", bevestig: "nee", ochtend: "08:00", avond: "18:00" };
+const STANDAARD = { gelezen: "meteen", afbeeldingen: "vragen", weergave: "opmaak", daarna: "lijst", rechts: "archive", links: "trash", voorbeeld: "ja", regels: "laatst", kopjes: "dag", rondje: "ja", leesvenster: "rechts", aantal: "50", ongedaan: "10", antwoord: "afzender", citaat: "ja", handtekening: "altijd", beantwoord: "laten", bijlage: "ja", bevestig: "nee", ochtend: "08:00", avond: "18:00" };
 const VEGEN = [["archive", "Archiveren"], ["trash", "Verwijderen"], ["gelezen", "Gelezen of ongelezen"], ["ster", "Ster geven of weghalen"], ["later", "Later terugzien"], ["niets", "Niets doen"]];
 
 /**

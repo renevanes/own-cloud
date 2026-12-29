@@ -72,7 +72,7 @@ export function createClouds({ api, esc, section, me }) {
       ${verbruik ? `<p class="note">${esc(verbruik.detail)} Tot dan rekent je cloud het zelf uit.</p>` : ""}
       ${GRENS[c.keuze] ? `<p class="note">${GRENS[c.keuze]} <a href="#instellingen/profiel">Aanpassen</a></p>` : ""}
       ${wijzigen ? `<div class="row wrap"><button type="button" class="ghost" data-aanpassen>${icoon("instellingen")}Aanpassen</button>${koppelen ? `<button type="button" class="ghost" data-opslag>${icoon("opslag")}Opslag koppelen</button>` : ""}</div>` : ""}
-      ${hier.length ? `<ul class="sv-lijst">${hier.map((s) => `<li><div><span class="sv-naam"><b>Back-up ${esc(s.plek ? `in ${s.plek}` : s.naam)}</b><small>${s.bij ? "Gekoppeld in de app" : "Wordt nog gevuld"}</small></span><button type="button" class="ghost" data-los="${esc(s.naam)}">Loskoppelen</button></div></li>`).join("")}</ul>` : ""}
+      ${hier.length ? `<ul class="sv-lijst">${hier.map((s) => `<li><div><span class="sv-naam"><b>${s.doel === "replica" ? "Werkopslag" : "Back-up"} ${esc(s.plek ? `in ${s.plek}` : s.naam)}</b><small>${s.bij ? "Gekoppeld in de app" : "Wordt nog gevuld"}</small></span><button type="button" class="ghost" data-los="${esc(s.naam)}">Loskoppelen</button></div></li>`).join("")}</ul>` : ""}
       <div data-controle></div>
       ${!instellen ? "" : `<details class="fold" ${c.sleutel || c.rollen.length ? "" : "open"}><summary>${c.sleutel ? "Nieuwe sleutel invullen" : "Zo stel je dit in"}</summary>
         <ol class="clouds-stappen">${stappen.map((s) => `<li>${esc(s.tekst)}${s.url ? `<br><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.naam)}</a>` : ""}</li>`).join("")}<li>${invullen ? "Vul hieronder de sleutel in. Je cloud bewaart hem en laat hem nooit meer zien." : c.velden.length ? "Vul de sleutel in bij Beheer, als je daar een cloud maakt." : c.opslag && !c.adres ? (koppelen ? "Tik hierboven op Opslag koppelen en vul de sleutels in." : "Koppel de opslag bij Beheer.") : "Koppel je adres bij Beheer."}</li></ol>
@@ -86,7 +86,7 @@ export function createClouds({ api, esc, section, me }) {
     d.querySelectorAll("[data-los]").forEach((b) => { b.onclick = async () => {
       if (!confirm("Deze back-up niet meer gebruiken? Wat er staat blijft bij de aanbieder staan tot je het daar zelf weghaalt.")) return;
       b.disabled = true;
-      try { await api(`/api/security/clouds/${c.id}/opslag/${encodeURIComponent(b.dataset.los)}`, { method: "DELETE" }); d.close(); melding("De back-up is losgekoppeld."); await laad(); } catch (x) { melding(x.message); b.disabled = false; }
+      try { await api(`/api/security/clouds/${c.id}/opslag/${encodeURIComponent(b.dataset.los)}`, { method: "DELETE" }); d.close(); melding("De opslag is losgekoppeld."); await laad(); } catch (x) { melding(x.message); b.disabled = false; }
     }; });
 
     const doos = d.querySelector("[data-controle]");

@@ -18,17 +18,17 @@ import { plekVan, zetPlek } from "../omgevingen/index.js";
 import { access } from "./delen.js";
 import { addFile, uploadDir } from "./store.js";
 import { blocked, fail, type FileRow } from "./basis.js";
+import { nietHier } from "../opslag/archief/merk.js";
+import { MINI_MAX, PLAATJE as KAN, vastBeeld } from "../opslag/archief/beeld.js";
 import { gezien } from "./gezien.js";
 
-const KAN = /\.(jpe?g|png|webp|avif|bmp|gif|tiff?|heic|heif)$/i;
 const vorm = (naam: string) => (/\.png$/i.test(naam) ? "png" : /\.webp$/i.test(naam) ? "webp" : "jpg") as "png" | "webp" | "jpg";
 /** Deze soorten kunnen we in hetzelfde formaat terugschrijven; de rest wordt een nieuw bestand. */
 const ZELFDE = /\.(jpe?g|png|webp)$/i;
-const MINI_MAX = 25e6;
 
 export const isPlaatje = (f: { name: string }) => KAN.test(f.name);
 /** Klein, voor in een lijst; null als dat niet kan. Een heel groot plaatje slaan we over: dat zou voor een klein voorbeeld van ver opgehaald moeten worden. */
-export const miniVan = async (f: FileRow): Promise<string | null> => ((f.size ?? 0) > MINI_MAX ? null : bewaard(`${f.sha256}-bestand-mini.webp`, async (doel) => {
+export const miniVan = async (f: FileRow): Promise<string | null> => ((f.size ?? 0) > MINI_MAX ? null : await vastBeeld(f.sha256) ?? bewaard(`${f.sha256}-bestand-mini.webp`, async (doel) => {
   const bron = f.path ? await ensureLocal(f.path, { stil: true }) : null; if (!bron) throw new Error("geen inhoud");
   await maakBeeld(bron, null, "mini", doel, f.name);
 }).catch(() => null));
@@ -44,7 +44,7 @@ export function plaatjesRoutes(app: FastifyInstance) {
     if (!KAN.test(a.file.name)) throw fail(400, "Dit is geen foto of plaatje");
     return a;
   };
-  const lokaal = async (f: FileRow) => (f.path ? await ensureLocal(f.path) : null) ?? (() => { throw fail(404, "De inhoud van dit bestand is nu niet beschikbaar"); })();
+  const lokaal = async (f: FileRow) => (f.path ? await ensureLocal(f.path) : null) ?? (() => { const mis = nietHier(f); throw fail(mis.code, mis.tekst); })();
   const mis = () => fail(415, "Dit plaatje kan je cloud niet lezen. Downloaden kan wel.");
 
   /** In de kop staat welke inhoud dit is. */

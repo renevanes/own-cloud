@@ -15,12 +15,14 @@ const event = { title: string(1000), description: nullableText, location: nullab
 export const mailInput = object({ to: { anyOf: [string(4000), list(string(320), 100)] }, cc: list(string(320), 100), bcc: list(string(320), 100),
   subject: string(10000), text: string(2_000_000), html: string(2_000_000), replyToId: integer(1), postvak: integer(1), van: string(320), ondertekening: { type: "boolean" },
   attachments: list(object({ filename: string(255), base64: string(70_000_000), contentType: string(255) }, ["filename", "base64"]), 50) });
+/** `nagekeken`: wat de app al liet zien en iemand toch wil versturen (src/lekken/mail.ts). Zonder dit veld vraagt de cloud niets. */
+const teVersturen = { ...mailInput, properties: { ...mailInput.properties, nagekeken: list(string(64), 200) } };
 const mailScope = object({ days: integer(0, 36_500), label: string(1000) }, ["days", "label"]);
 export const API_SCHEMAS: Record<string, Record<string, unknown>> = {
   "POST /api/login": { body: object({ password: string(1024), user: string(320), email: string(320), code: string(100) }, ["password"]) },
-  "POST /api/mail/send": { body: mailInput },
+  "POST /api/mail/send": { body: teVersturen },
   // Een eigen adres: een server van vóór deze versie zou een onbekend tijdstip negeren en meteen versturen.
-  "POST /api/mail/later": { body: { ...mailInput, properties: { ...mailInput.properties, sendAt: date }, required: ["sendAt"] } },
+  "POST /api/mail/later": { body: { ...teVersturen, properties: { ...teVersturen.properties, sendAt: date }, required: ["sendAt"] } },
   "PATCH /api/mail/messages/:id": { body: object({ folder: { enum: ["inbox", "sent", "archive", "trash", "spam", "drafts"] }, is_read: boolean, is_starred: boolean }) },
   "POST /api/events": { body: object(event, ["title", "start", "end"]) },
   "GET /api/events": { querystring: object({ from: date, to: date, q: string(1000), toestel: { type: "string", pattern: "^[0-9a-f]{16}$" } }, ["from", "to"]) },

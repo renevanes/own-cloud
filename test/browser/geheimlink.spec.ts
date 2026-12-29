@@ -54,6 +54,22 @@ test("een bestand versturen, de link later nog eens kopiëren en stoppen", async
   await p2.locator("[data-deel=geheimlink] [data-doe=opties]").click(); await kiek(p2, "opties-en"); await jan.goto(relatief(tweede)); await expect(jan.locator("h1")).toHaveText("Not available"); expect(fouten).toEqual([]);
 });
 
+test("een vertrouwelijk bestand: alleen met een wachtwoord en niet te lang, of helemaal niet", async ({ page }) => {
+  test.setTimeout(120_000); const { fouten, deel, dlg, doe, headers, zend } = await begin(page), zet = async (naam: string, vertrouwelijk: boolean) => {
+    const f = await (await page.request.post("/api/bestanden/upload", { headers, multipart: { file: { name: naam, mimeType: "text/plain", buffer: Buffer.from(naam) } } })).json(); if (vertrouwelijk) await zend("put", `/api/bestanden/${f.id ?? f.items?.[0]?.id ?? f[0]?.id}/label`, { vertrouwelijk });
+  }, kies = async (naam: string) => { await doe("cloud").click(); await page.locator("#bijlageDlg").getByText(naam).click(); await page.locator("#bijlageDlg [data-klaar]").click(); };
+  await zet("Jaarcijfers.txt", true); await zet("Recept.txt", false); await zend("put", "/api/kluis/geheimlinks/keuzes", { uren: 720, keer: 1, verberg: true, toon: true });
+  await openOp(page, "deel/geheimlink"); await deel.locator("[data-soort=bestand]").click(); await kies("Recept"); await expect(deel.locator(".gl-bestand")).toContainText("Recept"); await expect(deel.locator(".gl-let")).toHaveCount(0); await expect(doe("opties")).toContainText("Werkt 30 dagen");
+  await doe("anders").click(); await kies("Jaarcijfers"); await expect(deel.locator(".gl-let")).toContainText("hooguit 7 dagen"); await expect(doe("opties")).toContainText("Werkt 7 dagen, 1 keer te openen, kies nog een wachtwoord"); await kiek(page, "vertrouwelijk");
+  // Zonder wachtwoord komt er geen link: het venster vraagt erom.
+  await deel.locator("button.primary").click(); const slot = dlg.locator("[name=wachtwoord]"); await expect(slot).toBeFocused(); await expect(dlg.locator("[name=uren] option")).toHaveText(["1 uur", "1 dag", "3 dagen", "7 dagen"]); await kiek(page, "vertrouwelijk-slot");
+  await dlg.locator("button.primary").click(); await expect(dlg).toBeVisible(); await slot.fill("vlinder tas"); await dlg.locator("button.primary").click(); await deel.locator("button.primary").click(); await expect(dlg.locator("h3")).toHaveText("Je link is klaar");
+  const [g] = (await (await page.request.get("/api/kluis/geheimlinks", { headers })).json()).items; expect(g.slot).toBe(true); expect(g.tot - g.gemaakt).toBe(7 * 864e5); await dlg.locator("[data-close]").click();
+  // Kiest de eigenaar "Niet met een link", dan gaat het hier ook niet.
+  await zend("put", "/api/beleid", { id: "label-link", stand: "verplicht", waarde: "niet" }); await page.reload(); await deel.locator("[data-soort=bestand]").click(); await kies("Jaarcijfers");
+  await expect(page.getByText("mag dat niet met een link naar buiten")).toBeVisible(); await expect(deel.locator(".gl-bestand")).toHaveCount(0); expect(fouten).toEqual([]);
+});
+
 test("een login uit de Kluis versturen, zonder de inlogcode", async ({ page, context, browser }) => {
   test.setTimeout(150_000); const { fouten, headers, zend } = await begin(page); await zend("put", "/api/uitbreidingen/wachtwoorden", { aan: true }); await nepApp(context, headers); await kluisMaken(page, headers, "#wachtwoorden"); const venster = page.locator("dialog:modal"), knop = (n: string) => page.getByRole("button", { name: n, exact: true });
   await knop("Zelf toevoegen").click(); await page.locator("[name=naam]").fill("Bibliotheek"); await page.locator("[name=gebruiker]").fill("sanne"); await page.locator("[name=wachtwoord]").fill("boekenwurm-19"); await page.locator("[name=sites]").fill("bibliotheek.test"); await page.getByRole("tab", { name: "Codes" }).click(); await page.locator("[name=totp]").fill("JBSW Y3DP EHPK 3PXP"); await knop("Opslaan").click();

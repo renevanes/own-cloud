@@ -10,6 +10,7 @@ import type { FastifyInstance } from "fastify";
 import { db } from "./db.js";
 import { requireAuth, uid } from "./auth.js";
 import { blobSlot, ensureLocal } from "./blobs.js";
+import { eersteDiep, zipMist } from "./opslag/archief/merk.js";
 import { exportIcs } from "./calendar/ics.js";
 import type { EventRow } from "./calendar/recurrence.js";
 import { getUser } from "./users.js";
@@ -32,6 +33,7 @@ const selections = {
   albums: "SELECT * FROM albums WHERE user_id=?",
   albumPhotos: "SELECT ap.* FROM album_photos ap JOIN albums a ON a.id=ap.album_id WHERE a.user_id=?",
   files: "SELECT id,parent_id,is_folder,name,size,sha256,created,updated,deleted_at FROM files WHERE user_id=? ORDER BY id",
+  fileLabels: "SELECT file_id,label,created FROM file_labels WHERE user_id=?",
   scannedText: "SELECT t.file_id,t.text FROM file_text t WHERE t.user_id=? AND t.status='done'",
   attachmentText: "SELECT t.id AS attachment_id,t.text FROM bijlage_tekst t WHERE t.user_id=? AND t.text <> ''",
   contacts: "SELECT * FROM contacts WHERE user_id=? ORDER BY name",
@@ -161,6 +163,9 @@ export function exportRoutes(app: FastifyInstance) {
     const userId = uid(req), user = getUser(userId)!, wachtwoord = req.query.bon ? geldig(req.query.bon, userId) : null;
     // Nooit stilletjes zonder slot als er een gevraagd was.
     if (req.query.bon && !wachtwoord) return reply.code(410).type("text/plain; charset=utf-8").send("Deze download is verlopen. Begin opnieuw bij Je gegevens meenemen.");
+    // Staat er iets alleen in het diepe archief, dan zeggen we dat liever nu dan halverwege.
+    const diep = db.prepare("SELECT 1 FROM opslag_vast WHERE user_id=? AND wijze='diep' LIMIT 1").get(userId) ? eersteDiep(db.prepare("SELECT id, path FROM files WHERE user_id=? AND is_folder=0").all(userId) as { id: number; path: string | null }[]) : null;
+    if (diep && !(await ensureLocal(diep, { stil: true }))) { const waarom = zipMist(diep); if (waarom) return reply.code(409).type("text/plain; charset=utf-8").send(waarom); }
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "eigen-export-"));
     const archive = new ZipArchive({ zlib: { level: 3 } });
     let copy: Database.Database | undefined;
@@ -196,7 +201,7 @@ export function exportRoutes(app: FastifyInstance) {
       if (copy.prepare("SELECT 1 FROM spotify_lijsten WHERE user_id=?").get(userId)) addText(spotifyBestand(userId, copy), "spotify-backup.json");
       const appendFile = async (rel: string, name: string) => {
         if (archive.destroyed) throw new Error("Export afgebroken");
-        const local = await ensureLocal(rel, { stil: true }); if (!local) throw new Error("Een bestand ontbreekt; controleer eerst je back-up");
+        const local = await ensureLocal(rel, { stil: true }); if (!local) throw new Error(zipMist(rel) ?? "Een bestand ontbreekt; controleer eerst je back-up");
         // Alles hoort erin, maar een besmet bestand mag thuis niet met één tik openen.
         if (blobSlot.waarom?.(rel)) name += ".op-slot";
         const h = crypto.createHash("sha256"); for await (const b of fs.createReadStream(local)) h.update(b);

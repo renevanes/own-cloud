@@ -1,4 +1,5 @@
 {
+ "Dit bestand is vertrouwelijk. De link krijgt daarom een wachtwoord en werkt hooguit {0} dagen.": "This file is confidential. The link therefore gets a password and works for {0} days at most.",
  "Je hebt nog niets verstuurd.": "You haven't sent anything yet.",
  "Maak de link": "Create the link",
  "Dit bestand is nu niet te openen. Probeer het zo opnieuw.": "This file can't be opened right now. Try again in a moment.",
@@ -21,6 +22,7 @@
  "Links naar buiten staan in je cloud nog uit. Zonder link kan een ander niets openen.": "Links to outside are still off in your cloud. Without a link nobody else can open anything.",
  "De link staat alleen op dit apparaat.": "The link is only on this device.",
  "De link werkt dan meteen niet meer en de inhoud is weg. Doorgaan?": "The link will stop working right away and the content is gone. Continue?",
+ "Dit bestand is vertrouwelijk. De link krijgt daarom een wachtwoord en werkt hooguit 1 dag.": "This file is confidential. The link therefore gets a password and works for 1 day at most.",
  "Geopend op {0}, werkt niet meer": "Opened on {0}, no longer works",
  "Ander bestand kiezen": "Choose another file",
  "Vul eerst in wat je wilt versturen.": "First enter what you want to send.",

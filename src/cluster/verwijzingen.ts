@@ -16,13 +16,15 @@ const PLEKKEN: Plek[] = [
   { tabel: "mail_outbox", kolom: "raw_path" }, { tabel: "mail_wacht", kolom: "raw_path", maat: true },
   { tabel: "import_chunks", kolom: "path", maat: true, hash: true }, { tabel: "kluis_delen", kolom: "path", maat: true, hash: true },
   { tabel: "appbackup_delen", kolom: "path", maat: true, hash: true }, { tabel: "file_versions", kolom: "path", maat: true, hash: true },
-  { tabel: "files", kolom: "path", maat: true, hash: true },
+  { tabel: "files", kolom: "path", maat: true, hash: true }, { tabel: "archief_beeld", kolom: "path", klein: true },
 ];
+/** Tabellen die er later bij kwamen: een oudere leider of back-up kent ze nog niet. */
+const LATER = ["mail_wacht", "archief_beeld"];
 
 export interface Verwijzing { p: string; size: number | null; hash: string | null; thumbnail: number }
 
-/** De lijst voor deze database: een oudere leider of back-up kent `mail_wacht` nog niet. */
-export const plekkenIn = (db: Database.Database) => PLEKKEN.filter((p) => p.tabel !== "mail_wacht" || db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='mail_wacht'").get());
+/** De lijst voor deze database. */
+export const plekkenIn = (db: Database.Database) => PLEKKEN.filter((p) => !LATER.includes(p.tabel) || db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(p.tabel));
 const kolommen = ({ kolom, maat, hash, klein }: Plek, snel = false) => `${kolom} AS p, ${maat && !snel ? "size" : "NULL"} AS size, ${hash ? "sha256" : "NULL"} AS hash, ${klein ? 1 : 0} AS thumbnail`;
 
 const alles = (db: Database.Database) => `SELECT ${plekkenIn(db).map((p) => `${kolommen(p)} FROM ${p.tabel} WHERE ${p.kolom} IS NOT NULL`).join(" UNION ALL SELECT ")}`;

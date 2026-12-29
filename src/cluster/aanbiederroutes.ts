@@ -18,6 +18,7 @@ import { aanbieders, beheerd, fout, LEVEND, metWachtwoord, winkels } from "./clo
 import { haalWeg } from "./eigenopslag.js";
 import { prijzenOpnieuw } from "./prijzen.js";
 import type { ClusterService } from "./service.js";
+import { klasse } from "./lagen.js";
 import type { StoreConfig } from "./stores.js";
 
 const LAND = { type: "string", pattern: "^[A-Z]{2}$" }, SOORT = { type: "string", enum: ["servers", "opslag"] };
@@ -194,21 +195,22 @@ export function aanbiederRoutes(app: FastifyInstance, kern: () => ClusterService
     return { ok: true };
   });
 
-  // ───────── Opslag koppelen als extra back-up ─────────
+  // ───────── Opslag koppelen als extra back-up, of als werkopslag waar oude bestanden goedkoper worden ─────────
 
   // Onder /api/security: verzoeken daar komen niet in het verzoekenlogboek (operations.ts), ook niet als hash.
-  app.put<{ Params: { id: string }; Body: { plek: string; adres?: string; toegang?: string; geheim?: string; bucket?: string; password: string; code?: string } }>("/api/security/clouds/:id/opslag", {
+  app.put<{ Params: { id: string }; Body: { plek: string; doel?: "backup" | "werk"; adres?: string; toegang?: string; geheim?: string; bucket?: string; password: string; code?: string } }>("/api/security/clouds/:id/opslag", {
     preHandler: requireOwner, bodyLimit: 16 * 1024,
-    schema: { body: object({ plek: string(64), adres: string(300), toegang: string(300), geheim: string(1000), bucket: string(63), password: string(1024), code: string(100) }, ["plek", "password"]) },
+    schema: { body: object({ plek: string(64), doel: { enum: ["backup", "werk"] }, adres: string(300), toegang: string(300), geheim: string(1000), bucket: string(63), password: string(1024), code: string(100) }, ["plek", "password"]) },
   }, async (req) => {
     const { svc, a } = kies(req.params.id), b = req.body, r = a.storage?.regions.find((x) => x.id === b.plek);
     const tweede = metWachtwoord(req);
     if (!r) throw fout(400, "Kies eerst een locatie.");
     if (!magOpslag(leesKeuzes(svc), a.id)) throw fout(409, "Je koos bij Profiel om hier geen opslag te gebruiken. Pas dat eerst aan.");
-    const naam = `${a.id}-${r.id}-backup`, oud = svc.cfg.stores.find((s) => s.name === naam);
+    const werk = b.doel === "werk", naam = `${a.id}-${r.id}${werk ? "" : "-backup"}`, oud = svc.cfg.stores.find((s) => s.name === naam);
     if (oud && !oud.uitApp) throw fout(409, "Deze opslag is al gekoppeld bij Beheer. Wijzig hem daar.");
-    const endpoint = b.adres?.trim() ? opslagAdres(b.adres) : oud?.endpoint ?? r.endpoint, bucket = b.bucket?.trim() || oud?.bucket || `${svc.cfg.cluster}-backup-${crypto.randomBytes(3).toString("hex")}`;
+    const endpoint = b.adres?.trim() ? opslagAdres(b.adres) : oud?.endpoint ?? r.endpoint, bucket = b.bucket?.trim() || oud?.bucket || `${svc.cfg.cluster}-${werk ? "werk" : "backup"}-${crypto.randomBytes(3).toString("hex")}`;
     if (!endpoint) throw fout(400, "Vul het adres van de opslag in.");
+    if (werk && !klasse({ name: naam, purpose: "replica", region: r.id, endpoint }, "zuinig")) throw fout(400, "Deze opslag heeft geen goedkopere soort. Kies een andere locatie of een extra back-up.");
     const inlog = svc.cfg.providers[a.id], vanzelf = !b.toegang?.trim() && !b.geheim?.trim() && !!inlog && !!a.storage!.maakSleutel;
     if (!vanzelf && (!b.toegang?.trim() || !b.geheim?.trim())) throw fout(400, "Vul de toegangssleutel en de geheime sleutel in.");
     if (!/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/.test(bucket)) throw fout(400, "De naam van de bucket kan niet. Gebruik kleine letters, cijfers en streepjes.");
@@ -216,7 +218,7 @@ export function aanbiederRoutes(app: FastifyInstance, kern: () => ClusterService
     tweede();
     let sleutel = { toegang: b.toegang?.trim() ?? "", geheim: b.geheim?.trim() ?? "" };
     if (vanzelf) try { sleutel = await a.storage!.maakSleutel!(inlog); } catch (e) { throw fout(400, `Je cloud kan de sleutels niet zelf maken. ${zegt(e)}`); }
-    const store: StoreConfig = { name: naam, type: "s3", purpose: "backup", country: r.country, endpoint, region: r.id, bucket, accessKey: sleutel.toegang, secretKey: sleutel.geheim, uitApp: true };
+    const store: StoreConfig = { name: naam, type: "s3", purpose: werk ? "replica" : "backup", country: r.country, endpoint, region: r.id, bucket, accessKey: sleutel.toegang, secretKey: sleutel.geheim, uitApp: true };
     const stappen = await prepareStore(store), mis = stappen.find((s) => !s.ok && !/Versiebeheer|Onveranderbaar/.test(s.label));
     if (mis) throw fout(400, `Dit lukt nog niet: ${mis.label}${mis.detail ? ` (${zegt(mis.detail)})` : ""}. Er is niets gekoppeld.`);
     await svc.linkBackup(store);
@@ -225,7 +227,7 @@ export function aanbiederRoutes(app: FastifyInstance, kern: () => ClusterService
   });
   app.delete<{ Params: { id: string; naam: string } }>("/api/security/clouds/:id/opslag/:naam", { preHandler: requireOwner }, async (req) => {
     const { svc, a } = kies(req.params.id), s = winkels(svc, a.id).find((x) => x.name === req.params.naam);
-    if (!s?.uitApp) throw fout(404, "Deze back-up is niet in de app gekoppeld. Haal hem weg bij Beheer.");
+    if (!s?.uitApp) throw fout(404, "Deze opslag is niet in de app gekoppeld. Haal hem weg bij Beheer.");
     await haalWeg(svc, s.name);
     noteer(uid(req), "cloud-weg", { ip: req.ip, ua: req.headers["user-agent"], detail: `${a.name}, ${s.region}` });
     return { ok: true };

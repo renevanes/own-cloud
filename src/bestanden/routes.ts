@@ -7,6 +7,8 @@ import { requireAuth, uid } from "../auth.js";
 import { integer, object, string } from "../apiContract.js";
 import { getUser } from "../users.js";
 import { plekRoutes } from "../opslag/plek.js";
+import { maakMerk } from "../opslag/archief/merk.js";
+import { archiefRoutes } from "../opslag/archief/routes.js";
 import { spoolUpload } from "../work.js";
 import { clouds } from "../verbonden/haak.js";
 import { access, isShared, kijktMee, sharedWith } from "./delen.js";
@@ -24,11 +26,13 @@ import { blocked, fail, getFile, type FileRow } from "./basis.js";
 import { plat } from "../plat.js";
 import { heeftKluis, isKluismap, kluismapVan, magDaarheen, wachtend } from "../kluis/plek.js";
 import { kluisgedrag } from "../kluis/gedrag.js";
+import { labelRoutes, labelVeld } from "../lekken/labelroutes.js";
 
 /** `soort` kijkt naar wat na de laatste punt in de naam staat; rtrim haalt alles weg tot daar. */
 const NAAM = "name COLLATE NOCASE, id";
 const SORT = { naam: NAAM, "naam-af": "name COLLATE NOCASE DESC, id DESC", nieuw: "updated DESC, id DESC", oud: `updated, ${NAAM}`, groot: "size DESC, id", klein: `size, ${NAAM}`, soort: `CASE WHEN instr(name, '.') THEN lower(replace(name, rtrim(name, replace(name, '.', '')), '')) ELSE '' END, ${NAAM}` };
 type Sort = keyof typeof SORT;
+const LABELWOORD = /^(vertrouwelijke?|confidential)$/;
 
 /** Het nummer van de bovenste map waar een rij van `files` in zit, of van de rij zelf. */
 const BOVENSTE = "(WITH RECURSIVE op(id, ouder) AS (SELECT files.id, files.parent_id UNION ALL SELECT f.id, f.parent_id FROM files f JOIN op ON f.id = op.ouder) SELECT id FROM op WHERE ouder IS NULL)";
@@ -57,7 +61,7 @@ export function bestandenRoutes(app: FastifyInstance) {
   /** In welke map komt iets, en van wie is het daarna? null = je eigen bovenste niveau. */
   const target = (req: FastifyRequest, map: number | null) => (map === null ? uid(req) : allowed(req, map, "write").file.user_id);
   /** Een ander ziet niet in welke map van de eigenaar iets staat. */
-  const show = (req: FastifyRequest, f: FileRow, root: number | null = null) => (f.user_id === uid(req) ? { ...view(f), gedeeld: isShared(f.id), ...(f.is_folder && isKluismap(f.user_id, f.id) ? { kluis: true } : {}) } : { ...view(f), map: f.id === root ? null : f.parent_id });
+  const show = (req: FastifyRequest, f: FileRow, root: number | null = null, merk = maakMerk(uid(req))) => (f.user_id === uid(req) ? { ...view(f), opslag: merk(f), gedeeld: isShared(f.id), ...(f.is_folder && isKluismap(f.user_id, f.id) ? { kluis: true } : {}), ...labelVeld(f, f.user_id) } : { ...view(f), opslag: merk(f), map: f.id === root ? null : f.parent_id, ...labelVeld(f, uid(req)) });
 
   /** Wat anderen met je delen, en de uitnodigingen die nog openstaan (aannemen gaat via /api/sharing/:id/respond). */
   app.get<{ Querystring: { omgeving?: number } }>("/api/bestanden/gedeeld", { schema: { querystring: object({ omgeving: integer(0) }) } }, async (req) => ({
@@ -76,7 +80,8 @@ export function bestandenRoutes(app: FastifyInstance) {
     if (q.prullenbak) where.push("trash_root = id");
     else {
       where.push("deleted_at IS NULL");
-      if (term) { where.push("(instr(plat(name), ?) OR id IN (SELECT file_id FROM file_text t WHERE t.user_id = files.user_id AND t.sha256 = files.sha256 AND instr(plat(t.text), ?)))"); params.push(term, term); }
+      // Wie op "vertrouwelijk" zoekt, vindt ook alles waar dat label op zit.
+      if (term) { where.push(`(instr(plat(name), ?) OR id IN (SELECT file_id FROM file_text t WHERE t.user_id = files.user_id AND t.sha256 = files.sha256 AND instr(plat(t.text), ?))${LABELWOORD.test(term) ? " OR id IN (SELECT file_id FROM file_labels WHERE user_id = files.user_id)" : ""})`); params.push(term, term); }
       else { liveFolder(me, parent); where.push("COALESCE(parent_id, 0) = ?"); params.push(parent ?? 0); }
     }
     if (q.mappen) where.push("is_folder = 1");
@@ -85,19 +90,20 @@ export function bestandenRoutes(app: FastifyInstance) {
     const sql = `FROM files WHERE ${where.join(" AND ")}`, lees = (s: string) => (term ? ernaast(s) : db.prepare(s)); // zoeken leest ook de tekst van scans: naast de cloud
     const rows = await lees(`SELECT *${parent === null && !term ? metOmgeving(uid(req), "bestand", "files.id", "files.user_id") : ""} ${sql} ORDER BY ${q.prullenbak ? "deleted_at DESC, id DESC" : `${q.tussen ? "" : "is_folder DESC, "}${SORT[q.sorteer ?? "naam"]}`} LIMIT ? OFFSET ?`).all(...params, q.aantal ?? 100, q.vanaf ?? 0) as (FileRow & { omgeving?: number })[];
     const paden = new Map<number | null, string>(), pad = (id: number | null) => { let p = paden.get(id); if (p === undefined) paden.set(id, (p = pathOf(db, id).map((x) => x.name).join(" / "))); return p; };
-    const trail = term || q.prullenbak ? [] : pathOf(db, parent);
+    const trail = term || q.prullenbak ? [] : pathOf(db, parent), merk = maakMerk(uid(req));
     return {
       pad: there?.root ? trail.slice(trail.findIndex((p) => p.id === there.root)) : trail,
       ...(there && !there.owner ? { van: { naam: getUser(me)!.name, schrijven: there.write, beheer: deeltNamens(me, uid(req)), ziet: houdtBij(me) } } : {}),
+      ...(there ? labelVeld(there.file, uid(req)) : {}),
       ...(there?.owner && kluismapVan(me, parent) ? { kluismap: kluismapVan(me, parent) } : {}),
       ...(parent === null && !q.prullenbak && !q.mappen && kluisgedrag.van(me).erbij === "ja" && heeftKluis(me) ? { kluis: { wacht: term ? 0 : wachtend(me, kijktMee) } } : {}),
       gedeeld: sharedWith(uid(req), "accepted").length + sharedWith(uid(req), "invited").length + clouds.mappen(uid(req)),
       totaal: await lees(`SELECT COUNT(*) ${sql}`).pluck().get(...params) as number, bewaarDagen: bewaarDagen(me),
-      items: inEenKeer(() => rows.map((f) => ({ ...show(req, f), ...(f.omgeving ? { omgeving: f.omgeving } : {}), ...(term ? { in: pad(f.parent_id) } : {}) }))),
+      items: inEenKeer(() => rows.map((f) => ({ ...show(req, f, null, merk), ...(f.omgeving ? { omgeving: f.omgeving } : {}), ...(term ? { in: pad(f.parent_id) } : {}) }))),
     };
   });
 
-  plekRoutes(app);
+  plekRoutes(app); archiefRoutes(app); labelRoutes(app);
   app.get<{ Params: { id: string } }>("/api/bestanden/:id", async (req) => { const a = allowed(req, req.params.id); return show(req, a.file, a.root); });
 
   /** De naam achteraan is alleen voor de browser en de telefoon: daaraan geven die een download zijn naam. */

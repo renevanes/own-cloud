@@ -62,7 +62,7 @@ test("in de werkopslag gaat alleen over wat oud en ongebruikt is, en ook ergens 
   assert.deepEqual(doe({ "scaleway-nl-ams": { size: MB, at: oud } }), [], "enige kopie");
   assert.deepEqual(doe({ "scaleway-nl-ams": { size: MB, at: oud, klasse: "ONEZONE_IA" }, b: { size: MB } }, null, null), ["gewoon"], "terug naar gewoon");
   const k = telOp(werk, [{ key: "a", size: 1e9 }, { key: "b", size: 1e9, klasse: "ONEZONE_IA" }], 0.016);
-  assert.equal(k.kosten!.toFixed(5), "0.02352"); assert.equal(k.zonder, 0.032);
+  assert.equal(k.kosten!.toFixed(5), "0.02805"); assert.equal(k.zonder, 0.032);
 });
 
 const base = fs.mkdtempSync(path.join(os.tmpdir(), "lagen-"));

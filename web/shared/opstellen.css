@@ -42,3 +42,10 @@
 .onderteken-rij button { flex: none; }
 .onderteken-beeld { display: block; width: 100%; height: 150px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
 @media (max-width: 900px) { #composeForm > .onderteken-rij { padding: 4px 8px 8px 16px; border-top: 1px solid var(--line); font-size: 14px; } }
+/* Het venster dat iets vraagt vlak voor een bericht naar buiten gaat (features/nakijken.js) */
+.nakijk { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin: 4px 0 12px; padding: 0; max-height: 50vh; overflow-y: auto; list-style: none; }
+.nakijk li { display: flex; gap: 10px; align-items: flex-start; }
+.nakijk .ic { flex: none; width: 20px; height: 20px; margin-top: 1px; color: var(--accent); }
+.nakijk div { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 2px; min-width: 0; }
+.nakijk b, .nakijk span, .nakijk button { max-width: 100%; overflow-wrap: anywhere; text-align: start; white-space: normal; }
+.nakijk b { font-weight: 600; }

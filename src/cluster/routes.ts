@@ -51,7 +51,7 @@ export function clusterRoutes(app: FastifyInstance) {
     if (reserve) return stelReserveIn(svc, reserve);
     if (dns) return zetDns(svc, dns);
     if (hoofd) return hoofdStand(svc, typeof hoofd.id === "string" ? hoofd.id : undefined);
-    if (!store || store.purpose !== "backup" || store.type !== "s3" || !store.name || !store.endpoint || !store.bucket || !store.accessKey || !store.secretKey) return reply.code(400).send({ error: "Ongeldige opslag" });
+    if (!store || !["backup", "replica"].includes(store.purpose) || store.type !== "s3" || !store.name || !store.endpoint || !store.bucket || !store.accessKey || !store.secretKey) return reply.code(400).send({ error: "Ongeldige opslag" });
     return svc.linkBackup(store);
   });
 

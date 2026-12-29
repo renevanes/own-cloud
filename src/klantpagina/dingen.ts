@@ -4,6 +4,8 @@
  */
 import { getFile, type FileRow } from "../bestanden/basis.js";
 import { linksVan } from "../bestanden/linkslot.js";
+import { isVertrouwelijk } from "../lekken/label.js";
+import { dichtVoor } from "../lekken/labellink.js";
 import { expand, type EventRow } from "../calendar/recurrence.js";
 import { dagHier } from "../dag.js";
 import { db } from "../db.js";
@@ -23,7 +25,7 @@ export interface Ding {
   soort: Soort; id: string; naam: string; status?: Status; dag?: string; tot?: string | null; bedrag?: number; open?: number; minuten?: number;
   begin?: number; heleDag?: boolean; tz?: string; plek?: string; map?: boolean; grootte?: number;
   /** Alleen voor de pagina zelf. */
-  adres?: string; pdf?: boolean; bestand?: FileRow; keer?: EventRow;
+  adres?: string; pdf?: boolean; bestand?: FileRow; dicht?: boolean; keer?: EventRow;
 }
 /** Zonder wat alleen de pagina nodig heeft. */
 export const kort = ({ adres: _a, pdf: _p, bestand: _b, keer: _k, ...d }: Ding) => d;
@@ -53,14 +55,16 @@ function afspraken(me: number, uids: Set<string>, nu: number): Ding[] {
   const q = db.prepare(`SELECT e.* FROM events e WHERE e.uid = ? AND ${calendarAccessSql("e")}`);
   return [...uids].flatMap((u) => { const e = q.get(u, me, me) as EventRow | undefined; return e ? eerste(e, nu) : []; }).sort((a, b) => a.begin! - b.begin!);
 }
-function bestanden(me: number, ids: Set<string>): Ding[] {
-  return [...ids].flatMap((id): Ding[] => { const f = getFile(Number(id)); return f && !f.deleted_at && f.user_id === me ? [{ soort: "bestand", id, naam: f.name, map: !!f.is_folder, grootte: f.size, bestand: f }] : []; })
+/** `dicht`: vertrouwelijk, en de pagina heeft geen wachtwoord. Dan ziet alleen jij nog dat het erop staat. */
+function bestanden(me: number, ids: Set<string>, slot: string | null = null): Ding[] {
+  const label = dichtVoor({ user_id: me, password_hash: slot }).size > 0;
+  return [...ids].flatMap((id): Ding[] => { const f = getFile(Number(id)); return f && !f.deleted_at && f.user_id === me ? [{ soort: "bestand", id, naam: f.name, map: !!f.is_folder, grootte: f.size, bestand: f, ...(label && isVertrouwelijk(f.id) ? { dicht: true } : {}) }] : []; })
     .sort((a, b) => Number(b.map) - Number(a.map) || a.naam.localeCompare(b.naam, "nl", { numeric: true }));
 }
-/** Wat nu echt op de pagina staat, per soort. */
-export function opPagina(p: Pagina, k: KlantRij, alleen: readonly Soort[] = SOORTEN, nu = Date.now()): Record<Soort, Ding[]> {
+/** Wat nu echt op de pagina staat, per soort. `alles`: voor jezelf, ook wat je klant niet ziet omdat het vertrouwelijk is. */
+export function opPagina(p: Pagina, k: KlantRij, alleen: readonly Soort[] = SOORTEN, { nu = Date.now(), alles = false } = {}): Record<Soort, Ding[]> {
   const g = gekozen(p), me = p.user_id, uit = Object.fromEntries(SOORTEN.map((s) => [s, []])) as unknown as Record<Soort, Ding[]>;
-  for (const s of alleen) if (g[s].size) uit[s] = s === "bestand" ? bestanden(me, g[s]) : s === "afspraak" ? afspraken(me, g[s], nu) : KAN[s](me, k).filter((d) => g[s].has(d.id));
+  for (const s of alleen) if (g[s].size) uit[s] = s === "bestand" ? bestanden(me, g[s], p.password_hash).filter((d) => alles || !d.dicht) : s === "afspraak" ? afspraken(me, g[s], nu) : KAN[s](me, k).filter((d) => g[s].has(d.id));
   return uit;
 }
 /** Alles van deze klant wat op de pagina kan, met erbij of het er al op staat. */

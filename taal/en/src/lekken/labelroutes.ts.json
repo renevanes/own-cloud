@@ -1,0 +1,6 @@
+{
+ "Label Vertrouwelijk weggehaald": "Confidential label removed",
+ "Dit is vertrouwelijk door de map {0}. Haal het label daar weg, of verplaats het eerst.": "This is confidential because of the folder {0}. Remove the label there, or move this first.",
+ "Je servers worden nog bijgewerkt. Een label kan zodra alle dataservers de nieuwste versie draaien.": "Your servers are still being updated. You can add a label once all data servers run the latest version.",
+ "Label Vertrouwelijk erop gezet": "Confidential label added"
+}

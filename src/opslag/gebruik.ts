@@ -29,6 +29,12 @@ export function bewaarGebruik() {
     db.transaction(() => { for (const [rel, at] of lijst) zet.run(rel, at); })();
   } catch (e) { console.error("gebruik:", (e as Error).message); }
 }
+/** Iemand archiveert iets: wat hij hierna weer opent moet meteen tellen, ook als het vandaag al open was. */
+export function telOpnieuw() { bewaarGebruik(); net.clear(); }
+/** Net op verzoek teruggehaald: telt als geopend. */
+export function nuGebruikt(rel: string, nu = Date.now()) {
+  db.prepare("INSERT INTO bestand_gebruik (rel, laatst, dagen) VALUES (?, ?, 1) ON CONFLICT(rel) DO UPDATE SET laatst = MAX(laatst, excluded.laatst)").run(rel, nu);
+}
 /** Net binnengehaald van elders, maar al lang niet meer gebruikt: dan hoeft het hier niet eerst maanden snel te staan. */
 export function alOud(rel: string | null | undefined, sinds: number | undefined, nu = Date.now()) {
   if (!rel || !sinds || sinds <= 0 || sinds > nu - DAG || !doetMee(rel) || !kan() || !opties(getSetting).oud) return;

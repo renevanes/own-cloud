@@ -4,6 +4,7 @@
  */
 import fs from "node:fs";
 import yauzl from "yauzl";
+import { KIJKT_IN, telVerborgen } from "./lekken/verborgen.js";
 
 const GEWOON = ["txt", "md", "csv", "tsv", "log", "json", "xml", "yml", "yaml", "ini", "srt"], WEB = ["html", "htm"];
 const INGEPAKT: Record<string, RegExp> = {
@@ -55,8 +56,10 @@ function uitZip(file: string, welke: RegExp): Promise<[string, string][]> {
   }));
 }
 
-export interface Vraag { file: string; naam: string; soort: string; max: number }
-export async function leesDocumentTekst({ file, naam, soort, max }: Vraag): Promise<string> {
+/** `verborgen`: niet de tekst, maar wat een lezer niet meteen ziet (src/lekken/verborgen.ts), als JSON. */
+export interface Vraag { file: string; naam: string; soort: string; max: number; verborgen?: boolean }
+export async function leesDocumentTekst({ file, naam, soort, max, verborgen }: Vraag): Promise<string> {
+  if (verborgen) return JSON.stringify(KIJKT_IN[soort] ? telVerborgen(soort, await uitZip(file, KIJKT_IN[soort])) : []);
   if (INGEPAKT[soort]) return netjes((await uitZip(file, INGEPAKT[soort])).map(([, s]) => zonderXml(s)).join("\n"), max);
   if (OUD.includes(soort)) {
     if (fs.statSync(file).size > MAX_OUD) return "";

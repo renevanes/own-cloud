@@ -54,21 +54,23 @@ function maak({ api, esc, section }, delen) {
       ${d.aangepast ? '<p class="muted"><small>Je kleur is voor tekst en knoppen iets donkerder gemaakt, zodat alles goed leesbaar blijft.</small></p>' : ""}
       <label class="check"><input type="checkbox" name="buiten" ${d.buiten ? "checked" : ""}> Ook op het inlogscherm en bij gedeelde links</label></form>
       <p role="status" class="muted">${esc(tekst)}</p>${eigen ? '<button type="button" class="ghost" data-terugzetten>Terug naar Eigen Cloud</button>' : ""}`;
+    // Op het veld zelf: terwijl je een logo uitzoekt kan het scherm opnieuw getekend zijn (de naam werd net bewaard), en dan hoort root het niet meer.
+    $("[name=logo]", root).onchange = (e) => { if (e.target.files[0]) bewaarLogo(e.target.files[0]); };
   }
   async function doe(werk, tekst) {
     try { d = await werk(); await ververs(); teken(tekst); } catch (err) { const s = $("[role=status]", root); s.className = "error"; s.textContent = err.message; }
   }
+  const bewaarLogo = (bestand) => doe(async () => {
+    const r = await fetch("/api/huisstijl/logo", { method: "PUT", headers: { "Content-Type": "application/octet-stream" }, body: bestand }), uit = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(uit.error ?? "Het logo kon niet worden bewaard."); return uit;
+  }, "Bewaard.");
   const bewaar = (body) => doe(() => api("/api/huisstijl", { method: "PUT", body }), "Bewaard.");
   root.addEventListener("submit", (e) => { e.preventDefault(); document.activeElement?.blur(); });
   root.addEventListener("change", (e) => {
-    const { name, value, checked, files } = e.target;
+    const { name, value, checked } = e.target;
     if (name === "naam") bewaar({ naam: value });
     if (name === "kleur") bewaar({ kleur: value });
     if (name === "buiten") bewaar({ buiten: checked });
-    if (name === "logo" && files[0]) doe(async () => {
-      const r = await fetch("/api/huisstijl/logo", { method: "PUT", headers: { "Content-Type": "application/octet-stream" }, body: files[0] }), uit = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(uit.error ?? "Het logo kon niet worden bewaard."); return uit;
-    }, "Bewaard.");
   });
   root.addEventListener("click", (e) => {
     const b = e.target.closest("button"); if (!b) return;
