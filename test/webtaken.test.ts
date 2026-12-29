@@ -90,7 +90,7 @@ test("heeft een taak je nodig, dan komt daar één keer bericht van, zonder tele
 test("een server die de browser niet veilig kan draaien, zegt dat en begint er niet aan", async () => {
   const t = await maak({ stappen: STAPPEN, schema: { elke: "dag", om: "00:00" } }), was = { ...bron }; db.prepare("UPDATE webtaken SET gewijzigd = 1").run();
   try {
-    bron.hok = "/bestaat/niet"; assert.deepEqual((await doe("GET", B)).server, { kan: false, waarom: "ontbreekt", druk: false }); assert.match(await mis(409, "POST", `${B}/${t.id}/start`), /telefoon/);
+    bron.hok = "/bestaat/niet"; assert.deepEqual((await doe("GET", B)).server, { kan: false, waarom: "ontbreekt", druk: false }); assert.match(await mis(409, "POST", `${B}/${t.id}/start`), /nog niet/);
     await webtaakRonde(); assert.equal(rij(t.id)!.reden, "server");
   } finally { Object.assign(bron, was); }
 });

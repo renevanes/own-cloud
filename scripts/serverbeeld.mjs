@@ -33,6 +33,7 @@ await proef("video", async () => {
 await proef("tekst in een foto", () => moet(/[a-z]{4}/i.test(draai("tesseract", "/proef/ocr.png", "stdout", "-l", "eng+nld")), "gelezen in Nederlands en Engels"));
 await proef("tekst in een pdf", () => { const v = spawnVersie("pdftotext", "-v"); return moet(/poppler|version/i.test(v), v.split("\n")[0]); });
 await proef("virusscanner", () => virusscanner(false));
+await proef("browser voor webtaken", browser);
 const MOTOR = { x64: "motor/linux-x64/llm", arm64: "motor/jni/arm64-v8a/libllm.so" }[process.arch];
 await proef("taalmodel", () => moet(fs.existsSync(MOTOR) && !/not found|cannot open/i.test(spawnVersie(MOTOR, "--help")), "programma start"));
 await proef("spraak naar tekst", () => moet(/usage/i.test(spawnVersie(`spraak/whisper-${process.arch}`, "--help")), "programma start"));
@@ -63,6 +64,20 @@ async function virusscanner(echt) {
     const virus = await kijk(echt ? ["X5O!P%@AP[4\\PZX54(P^)7CC)7}$", "EICAR-STANDARD-", "ANTIVIRUS-TEST-FILE!$H+H*"].join("") : "hier zit het nepvirus van deze proef in");
     return moet(virus && await kijk("gewone tekst") === null, `vindt ${virus}${echt ? `, lijst van ${fs.readdirSync(path.join(bron.map(), "lijst")).join(", ")}` : ""}`);
   } finally { console.warn = warn; await stop(); }
+}
+
+/** De browser zoals een webtaak hem gebruikt, in het hok: een pagina openen, op een knop tikken, en de tekst in het beeld teruglezen (zonder letters in het image zie je niets). */
+async function browser() {
+  Object.assign(process.env, INSTELLING, { DATA_DIR: path.join(tmp, "webtaken") }); const mis = [], warn = console.warn; console.warn = (...a) => mis.push(a.join(" "));
+  const { Browser, bron, kanNiet } = await import("/app/dist/webtaken/browser.js"), { nagebootst } = await import("/app/dist/webtaken/poortwachter.js"), http = await import("node:http"), beeld = path.join(tmp, "scherm.jpg");
+  bron.geheugen = () => ({ vrij: 3000, totaal: 3900 }); const nee = kanNiet(); if (nee) throw new Error(`${nee} ${mis.join(" ")}`);
+  const site = http.createServer((_, r) => r.writeHead(200, { "content-type": "text/html" }).end("<title>Proef</title><h1>Mijn facturen</h1><button onclick=\"document.title='Getikt'\">Volgende</button>"));
+  await new Promise((k) => site.listen(0, "127.0.0.1", k)); nagebootst.poort = site.address().port; let b;
+  try {
+    const begon = Date.now(); b = await Browser.start({ breed: true }); const na = Date.now() - begon; await b.toon((jpeg) => fs.writeFileSync(beeld, Buffer.from(jpeg, "base64")));
+    await b.ga("http://winkel.test/"); await b.rust(); moet((await b.robot("klik", { rol: "knop", plek: "", nr: -1, tekst: "Volgende" })).ok !== false && (await b.rust()).titel === "Getikt", "op een knop tikken"); await new Promise((k) => setTimeout(k, 500));
+    return moet(/facturen/i.test(draai("tesseract", beeld, "stdout", "-l", "nld")), `start in ${na} ms, tikt, en laat zien wat er staat`);
+  } catch (e) { throw new Error(`${e.reden ?? ""} ${e.message} ${mis.join(" ")}`); } finally { console.warn = warn; await b?.stop(); site.close(); }
 }
 
 /** Alle ARM-programma's in deze mappen, en welke daarvan op blokken van 4 kB rekenen (de uitlijning van hun stukken in de ELF-kop). */

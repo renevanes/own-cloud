@@ -1,0 +1,13 @@
+{
+ "Je server heeft het nu te druk voor een browser. Probeer het over een paar minuten nog eens.": "Your server is too busy for a browser right now. Try again in a few minutes.",
+ "Je server heeft de browser voor webtaken nog niet. Die komt mee met de volgende versie.": "Your server does not have the browser for web tasks yet. It comes with the next version.",
+ "Dit venster is gesloten.": "This window is closed.",
+ "Waarde": "Value",
+ "Je server kan de browser niet veilig afschermen. Daarom doet hij het niet.": "Your server cannot shield the browser safely. That is why it does not do this.",
+ "Doe eerst iets voor, zoals tikken op een knop of een bestand ophalen.": "Show something first, such as tapping a button or downloading a file.",
+ "Je server is bezig met een taak van iemand anders. Probeer het over een paar minuten nog eens.": "Your server is busy with someone else's task. Try again in a few minutes.",
+ "Enter": "Enter",
+ "Dit venster is al gesloten.": "This window is already closed.",
+ "Je server is te klein voor webtaken. Hij heeft minstens 2 GB geheugen nodig.": "Your server is too small for web tasks. It needs at least 2 GB of memory.",
+ "Er loopt al een taak. Wacht tot die klaar is, of sluit hem eerst.": "A task is already running. Wait until it is done, or close it first."
+}

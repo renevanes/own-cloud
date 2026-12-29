@@ -10,7 +10,7 @@ import type { FastifyInstance } from "fastify";
 import { integer, object, string } from "../apiContract.js";
 import { requireAuth, uid } from "../auth.js";
 import { stukken } from "../automatisch/regels.js";
-import { cleanName, uploadDir } from "../bestanden/store.js";
+import { cleanName, liveFolder, pathOf, uploadDir } from "../bestanden/store.js";
 import { db } from "../db.js";
 import { elke, MIN } from "../elke.js";
 import { onderdeelAan, requireOnderdeel } from "../gebruik/index.js";
@@ -24,8 +24,8 @@ import { adres, siteVan, stappenGoed, stappenSchema, type Stap } from "./stappen
 import { bezigMet, doe, kijk, openVenster, opruimen, rondAf, sluit, start, webtaakRonde, zitting, type Actie } from "./zitting.js";
 
 const tijd = object({ elke: { enum: ["dag", "werkdag", "week", "maand"] }, dag: integer(0, 31), om: { type: "string", pattern: "^([01]\\d|2[0-3]):[0-5]\\d$" } }, ["elke", "om"]);
-const velden = { naam: { ...string(80), minLength: 1 }, adres: { ...string(1000), minLength: 1 }, waar: { enum: ["server", "telefoon"] }, breed: { type: "boolean" }, schema: { ...tijd, type: ["object", "null"] }, map: string(500), stappen: stappenSchema };
-interface Velden { naam?: string; adres?: string; waar?: Rij["waar"]; breed?: boolean; schema?: Schema | null; map?: string; stappen?: Stap[] }
+const velden = { naam: { ...string(80), minLength: 1 }, adres: { ...string(1000), minLength: 1 }, waar: { enum: ["server", "telefoon"] }, breed: { type: "boolean" }, schema: { ...tijd, type: ["object", "null"] }, map: { oneOf: [string(500), integer(1)] }, stappen: stappenSchema };
+interface Velden { naam?: string; adres?: string; waar?: Rij["waar"]; breed?: boolean; schema?: Schema | null; map?: string | number; stappen?: Stap[] }
 const actie = { oneOf: [
   object({ doe: { const: "tik" }, x: { type: "number", minimum: 0, maximum: 2000 }, y: { type: "number", minimum: 0, maximum: 2000 } }, ["doe", "x", "y"]), object({ doe: { const: "rol" }, dy: { type: "number", minimum: -5000, maximum: 5000 } }, ["doe", "dy"]),
   object({ doe: { const: "typ" }, tekst: string(1000), enter: { type: "boolean" } }, ["doe", "tekst"]), object({ doe: { const: "kies" }, tekst: string(200) }, ["doe", "tekst"]), object({ doe: { const: "lezen" }, aan: { type: "boolean" } }, ["doe", "aan"]),
@@ -43,7 +43,10 @@ function routes(app: FastifyInstance) {
   const uit = (r: Rij) => ({ ...kort(r), bezig: bezigMet(r.id) });
 
   app.get("/api/webtaken", async (req) => ({ server: server(), inkoop: onderdeelAan("werk", uid(req)), items: (db.prepare("SELECT * FROM webtaken WHERE user_id = ? ORDER BY naam COLLATE NOCASE, id").all(uid(req)) as Rij[]).map(uit) }));
-  const zet = (r: Rij, b: Velden): Rij => {
+  /** Een map die iemand aanwees, als pad: zo blijft het kloppen als iemand hem weghaalt en later opnieuw maakt. */
+  const pad = (me: number, m: string | number) => (typeof m === "string" ? m : pathOf(db, liveFolder(me, m)!.id).map((x) => x.name).join("/"));
+  const zet = (r: Rij, v: Velden): Rij => {
+    const b = { ...v, map: v.map === undefined ? undefined : pad(r.user_id, v.map) };
     if (b.map && b.map !== "@inkoop") stukken(b.map).forEach(cleanName);
     if (b.schema && b.schema.elke === "week" && (b.schema.dag ?? 1) > 6) throw fail(400, "Kies een dag van de week.");
     const stappen = b.stappen ? stappenGoed(b.stappen) : null, nieuwAdres = b.adres ? adres(b.adres) : r.adres;

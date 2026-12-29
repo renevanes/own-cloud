@@ -26,6 +26,7 @@ const { postvakOpAdres } = await import("../../src/postvakken/toegang.js");
 const { vraag } = await import("../../src/gezin/kinderen.js");
 const { bron: stijlbron } = await import("../../src/stijlen/winkel.js"), { stijlwinkel } = await import("../helpers/stijlwinkel.js");
 const app = await buildApp();
+await (await import("../helpers/webtaakproef.js")).webtaakProef(app);
 /** De winkel met stijlen is dicht, behalve in de proef die er een opent; `null` sluit hem weer. */
 stijlbron.adres = "uit"; let stijlen: Awaited<ReturnType<typeof stijlwinkel>> | null = null;
 app.post<{ Body: { versie: number | null; nieuw?: string; stuk?: boolean } }>("/__test/stijlwinkel", async (req) => {

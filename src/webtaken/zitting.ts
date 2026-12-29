@@ -71,7 +71,7 @@ function vraagAan(z: Zitting, tekst: string, onthoud = false): Promise<Antwoord>
 
 // ───────── Zelf in het venster ─────────
 
-const REDEN_NEE = { ontbreekt: "Deze server heeft de browser voor webtaken niet. Laat je telefoon de taak doen.", slot: "Deze server kan de browser niet veilig afschermen. Laat je telefoon de taak doen.", geheugen: "Deze server is te klein voor webtaken. Laat je telefoon de taak doen." };
+const REDEN_NEE = { ontbreekt: "Je server heeft de browser voor webtaken nog niet. Die komt mee met de volgende versie.", slot: "Je server kan de browser niet veilig afschermen. Daarom doet hij het niet.", geheugen: "Je server is te klein voor webtaken. Hij heeft minstens 2 GB geheugen nodig." };
 export function eisServer() {
   const nee = kanNiet(); if (nee) throw fail(409, REDEN_NEE[nee]);
   if (krap()) throw fail(503, "Je server heeft het nu te druk voor een browser. Probeer het over een paar minuten nog eens.");
@@ -153,7 +153,7 @@ async function loop(z: Zitting, r: Rij, door: Uitkomst["door"]): Promise<Uitkoms
   z.klok = setInterval(() => { if (Date.now() - z.begon > tijden.taak && z.b) { z.b.reden ||= "tijd"; void z.b.stop(); } }, SEC); z.klok.unref();
   const kijktMee = () => Date.now() - z.gezien < 20 * SEC;
   try {
-    const b = await opstarten(z, r); b.naar = (h) => (domeinen.includes(hoofddomein(h)) ? null : "domein");
+    const b = await opstarten(z, r); b.naar = (h) => { z.url = `https://${h}/`; return domeinen.includes(hoofddomein(h)) ? null : "domein"; };
     await speel(b, stappenVan(r), {
       dag: vandaag(r.user_id), bij: (n) => { z.stap = n; anders(z); }, gelezen: (n, w) => { gelezen[n] = w; },
       akkoord: async (t) => (door === "vanzelf" && !kijktMee() ? null : (await vraagAan(z, t)) === "ja"),
