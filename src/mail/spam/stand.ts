@@ -6,6 +6,7 @@ import { registreerVertrek } from "../../vertrek/index.js";
 import { domeinVan, hoofddomein } from "./kenmerken.js";
 import { Model } from "./model.js";
 import type { Streng } from "./oordeel.js";
+import { alsBytes } from "../../bytes.js";
 
 const FEATURE = "spamfilter-v1";
 FEATURES.push(FEATURE);
@@ -33,7 +34,7 @@ const LEEG = new Model(), kast = new Map<number, { at: number; model: Model }>()
 export function modelVan(postvak: number): { at: number; model: Model } {
   const at = db.prepare("SELECT at FROM spam_model WHERE user_id=?").pluck().get(postvak) as number | undefined; if (at === undefined) return { at: 0, model: LEEG };
   let m = kast.get(postvak); kast.delete(postvak);
-  if (m?.at !== at) try { m = { at, model: Model.lees(db.prepare("SELECT inhoud FROM spam_model WHERE user_id=?").pluck().get(postvak) as Buffer) }; } catch { return { at, model: LEEG }; } // van een nieuwere versie: dan zonder
+  if (m?.at !== at) try { m = { at, model: Model.lees(alsBytes(db.prepare("SELECT inhoud FROM spam_model WHERE user_id=?").pluck().get(postvak) as string | Buffer)) }; } catch { return { at, model: LEEG }; } // van een nieuwere versie: dan zonder
   kast.set(postvak, m!); if (kast.size > KAST) kast.delete(kast.keys().next().value!);
   return m!;
 }

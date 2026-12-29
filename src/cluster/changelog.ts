@@ -1,4 +1,5 @@
 import type Database from "better-sqlite3";
+import { alsTekst } from "../bytes.js";
 
 type DB = Database.Database;
 
@@ -72,8 +73,9 @@ export function installReplication(db: DB) {
     CREATE TABLE IF NOT EXISTS blob_queue (rel TEXT PRIMARY KEY, added INTEGER NOT NULL);
   `);
 
-  const existing = (db.prepare("SELECT name FROM sqlite_master WHERE type = 'trigger' AND name LIKE '\\_r%' ESCAPE '\\'").all() as { name: string }[]).map((r) => r.name);
-  const sql: string[] = existing.map((n) => `DROP TRIGGER IF EXISTS "${n}";`);
+  removeReplicationTriggers(db);
+  bytesNaarTekst(db);
+  const sql: string[] = [];
   const notApplying = "(SELECT applying FROM _repl_meta WHERE id = 1) = 0";
   for (const t of replicatedTables(db)) {
     const obj = (alias: string, cols: string[]) => `json_object(${cols.map((c) => `'${c}', ${alias}."${c}"`).join(", ")})`;
@@ -92,6 +94,29 @@ export function installReplication(db: DB) {
   }
   db.exec(sql.join("\n"));
   infoCache.delete(db);
+}
+
+/**
+ * Een server die eerst alleen draaide kan nog kale bytes in een gedeelde tabel hebben (src/bytes.ts). Die worden hier tekst, op elke server op
+ * dezelfde manier, want anders mislukt later elke wijziging aan zo'n rij. Alleen in de kolommen die daarvoor gemaakt zijn, dus dit is zo gebeurd.
+ */
+function bytesNaarTekst(db: DB) {
+  for (const t of replicatedTables(db)) for (const c of db.prepare(`PRAGMA table_info("${t.name}")`).all() as { name: string; type: string }[]) {
+    if (c.type.toUpperCase() !== "BLOB") continue;
+    const waar = t.pk.map((k) => `"${k}" = ?`).join(" AND "), zet = db.prepare(`UPDATE "${t.name}" SET "${c.name}" = ? WHERE ${waar}`);
+    for (const r of db.prepare(`SELECT ${t.pk.map((k) => `"${k}"`).join(", ")} FROM "${t.name}" WHERE typeof("${c.name}") = 'blob'`).raw().all() as unknown[][])
+      zet.run(alsTekst(db.prepare(`SELECT "${c.name}" FROM "${t.name}" WHERE ${waar}`).pluck().get(...(r as never[])) as Buffer), ...(r as never[]));
+  }
+}
+
+/**
+ * Voor de tests (scripts/testen.mjs): weigert kale bytes in elke gedeelde tabel, ook op één losse server. Zonder dit gaat het pas mis op een cloud
+ * met een reserve, want een wijziging reist als JSON en daar passen geen bytes in. Zo zat het van 25 tot 29 december 2026 in zes onderdelen.
+ */
+export function weigerBytes(db: DB) {
+  for (const t of replicatedTables(db)) for (const ev of ["INSERT", "UPDATE"])
+    db.exec(`CREATE TEMP TRIGGER IF NOT EXISTS "_bytes_${t.name}_${ev[0]}" BEFORE ${ev} ON main."${t.name}" WHEN ${t.cols.map((c) => `typeof(NEW."${c}") = 'blob'`).join(" OR ")}
+      BEGIN SELECT RAISE(ABORT, 'Kale bytes in de gedeelde tabel ${t.name}: gebruik alsTekst uit src/bytes.ts'); END;`);
 }
 
 export function removeReplicationTriggers(db: DB) {

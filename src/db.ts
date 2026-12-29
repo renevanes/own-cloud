@@ -7,6 +7,7 @@ import { eenmaal, vergeet } from "./momentopname.js";
 import { opSlot, sluitAlles, vanSlot } from "./sloten.js";
 import { meetVragen } from "./tragevragen.js";
 import { plat } from "./plat.js";
+import { weigerBytes } from "./cluster/changelog.js";
 
 export const db = new Database(paths.db);
 meetVragen(db);
@@ -204,3 +205,5 @@ export function setSetting(key: string, value: string) {
 }
 /** Een losse server, zonder andere servers om op te wachten. In een cluster doet de leider dit (cluster/updates.ts). */
 export const sluitInstellingen = () => sluitAlles(db);
+
+if (process.env.EIGEN_BYTES === "weiger") weigerBytes(db); // alleen in de tests
