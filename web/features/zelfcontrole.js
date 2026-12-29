@@ -172,7 +172,10 @@ function createZelfcontrole({ api, esc, section, me, houdBij, metTerugknop }, de
   const venster = (html) => { dlg.innerHTML = `<div class="row"><h2 class="grow">Zonder internet</h2><button type="button" class="ghost icoonknop" data-dicht aria-label="Sluiten">${icoon("sluit")}</button></div>${html}`; };
   /** Komt dit van je telefoon, en is het te lezen? De service worker zegt erbij of het van hier is. */
   async function vanHier(pad, api = true) { try { const r = await fetch(pad, { credentials: "same-origin" }); return r.ok && (!api || r.headers.get("X-Eigen-Bewaard") === "1") ? r : null; } catch { return null; } }
-  const uitDeCloud = async () => { try { const r = await fetch("/api/me", { credentials: "same-origin" }); return r.ok && !r.headers.get("X-Eigen-Bewaard"); } catch { return false; } };
+  /** Antwoordt je cloud zelf? Dit adres wordt nooit op je telefoon bewaard. */
+  const uitDeCloud = async () => { try { return (await fetch("/api/stand", { credentials: "same-origin" })).ok; } catch { return false; } };
+  /** Niet elke telefoon vertelt de pagina meteen dat de verbinding weg is: antwoordt je cloud twee keer niet, dan is hij ook weg. */
+  const isWeg = async () => { if (!navigator.onLine) return true; if (await uitDeCloud()) return false; await wacht(500); return !await uitDeCloud(); };
   /** Alles openen zoals de app dat doet. Geeft de namen terug van wat er niet is. */
   async function proefZonder(config) {
     const nu = new Date(), dag = new Date(nu.getFullYear(), nu.getMonth(), nu.getDate()).getTime(), lijst = `/api/mail/messages?folder=inbox&limit=200${delen.postvakken.meer() ? "&postvak=alle" : ""}`;
@@ -193,13 +196,13 @@ function createZelfcontrole({ api, esc, section, me, houdBij, metTerugknop }, de
     if (!open()) return;
     if (!s?.voorraad?.klaar) return venster(`<p class="error" role="alert">Je telefoon is nog bezig met klaarzetten. Laat de app even open, en probeer het straks nog eens.</p>`);
     venster(`<p><b>Zet nu de vliegtuigstand aan.</b> Veeg daarvoor van boven naar beneden, en tik op het vliegtuigje.</p><p>Blijft wifi aan, zet die dan ook uit. Deze app gaat vanzelf verder.</p><p class="muted" role="status">Wachten tot de verbinding weg is…</p>`);
-    while (open() && navigator.onLine) await wacht(300);
+    while (open() && !await isWeg()) await wacht(700);
     if (!open()) return;
     venster(`<p role="status">De verbinding is weg. Je telefoon opent nu alles…</p>`);
     const { mist, n } = await proefZonder(s.config), goed = !mist.length;
     let d = goed ? uitkomst("offline", "goed", "ok", { n: { n } }) : uitkomst("offline", "mis", "ontbreekt", { n: { n }, wat: mist }); neem(d);
     venster(`<p><b>${goed ? "Alles ging open." : "Niet alles ging open."}</b> ${goed ? "" : esc(zin(d))}</p><p><b>Zet de vliegtuigstand weer uit.</b> Dan kijkt je telefoon of je cloud vanzelf terugkomt.</p><p class="muted" role="status">Wachten op verbinding…</p>`);
-    while (open() && !navigator.onLine) await wacht(300);
+    while (open() && !navigator.onLine && !await uitDeCloud()) await wacht(700);
     if (open()) {
       const begin = Date.now(); let terug = false; while (open() && !(terug = await uitDeCloud()) && Date.now() - begin < 60_000) await wacht(500);
       if (terug && goed) d = uitkomst("offline", "goed", "ok", { n: { n, seconden: Math.max(1, Math.round((Date.now() - begin) / 1000)) } }); else if (goed && open()) d = uitkomst("offline", "mis", "terug");
