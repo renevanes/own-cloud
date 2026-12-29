@@ -24,7 +24,7 @@ const NL: [string, string][] = [
   ["prullenbak", "bestanden|fotos|mail|tijdmachine"], ["updates", "voortgang|nodes|onderhoud|telefoon"], ["versie", "telefoon|nodes"],
   ["hoeveel ruimte heb ik nog", "opslaggebruik"], ["opslag vol", "opslaggebruik"], ["wat kost mijn cloud", "kosten"],
   ["server toevoegen", "plekken|nodes|clouds"], ["domein koppelen", "adressen|mail"], ["nieuw mailadres", "adressen|postvakken|mailstart"],
-  ["alias", "adressen|mail|wegwerp"], ["spam", "mail|opslag"], ["afzender blokkeren", "mail"], ["meldingen uit", "meldingen"],
+  ["alias", "adressen|mail|wegwerp"], ["spam", "mail|opslag|spam"], ["afzender blokkeren", "mail"], ["meldingen uit", "meldingen"],
   ["niet storen", "meldingen"], ["stille uren", "meldingen"], ["vingerafdruk", "telefoon|beveiliging"], ["app vergrendelen", "telefoon"],
   ["passkey", "beveiliging"], ["tweestapsverificatie", "beveiliging"], ["2fa", "beveiliging"], ["uitloggen op alle apparaten", "toestellen"],
   ["apparaat kwijt", "toestellen"], ["gmail importeren", "gmail|importeren|mailstart"], ["outlook mail", "mailprogramma|mailkopie|mailstart"],

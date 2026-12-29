@@ -19,8 +19,15 @@ async function naarTekst(html: string): Promise<string> {
 /** Zit een bericht zo raar in elkaar dat het nooit te lezen is, ook later niet? Dan krijgt de afzender het terug. */
 export const onleesbaar = (e: unknown) => (e as { code?: string } | null)?.code === "EMAXLEN";
 
+/** Een bericht dat eerst langs het spamfilter gaat en daarna bewaard wordt, lezen we één keer. Het verdwijnt samen met het ruwe bericht. */
+const gelezen = new WeakMap<Buffer, Promise<ParsedMail>>();
 /** Het hele bericht, met de tekst uit de opmaak als er geen gewone tekst bij zit. */
-export async function leesBericht(raw: Buffer): Promise<ParsedMail> {
+export function leesBericht(raw: Buffer, onthoud = false): Promise<ParsedMail> {
+  const al = gelezen.get(raw); if (al) return al;
+  const m = ontleed(raw); if (onthoud) gelezen.set(raw, m);
+  return m;
+}
+async function ontleed(raw: Buffer): Promise<ParsedMail> {
   // Lengte 0: de lezer meldt dan alleen dat er tekst uit de opmaak nodig is, en dat doen we zelf.
   const m = await simpleParser(raw, { skipImageLinks: true, skipTextToHtml: true, maxHtmlLengthToParse: 0 }) as ParsedMail & { textConversionError?: Error };
   if (m.textConversionError && typeof m.html === "string") m.text = await naarTekst(m.html);
