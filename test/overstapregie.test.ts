@@ -151,6 +151,9 @@ test("vanzelf: staat de oefening zonder je servers binnen een dag gepland, dan w
   // Gisteren mislukt, dus vandaag probeert je cloud hem opnieuw.
   svc.event("drill-buiten", "mislukt", "error", [{ store: "parijs", stand: "mis", oefening: { id: "x" }, kosten: 0.04 }]); later(2 * UUR);
   await oefenBeurt(svc, Date.now()); assert.equal(nu(), null, "hij wacht"); assert.equal(getSetting("oefening") || null, null);
-  later(23 * UUR); await oefenBeurt(svc, Date.now()); assert.equal(getSetting("oefening") || null, null, "er is nog geen geslaagde volledige test"); assert.equal(nu()?.vanzelf, true);
+  // Net begonnen, of net op een andere plek verder: eerst een volledige test van de back-up hier.
+  later(23 * UUR); await oefenBeurt(svc, Date.now()); assert.equal(nu(), null, "er is hier nog geen geslaagde volledige test");
+  svc.event("drill", "gelukt", "info", { files: 3 }); svc.cfg.opvolging = Date.now() + 1; await oefenBeurt(svc, Date.now()); assert.equal(nu(), null, "die test was nog van de vorige plek");
+  svc.cfg.opvolging = undefined; await oefenBeurt(svc, Date.now()); assert.equal(getSetting("oefening") || null, null, "die kan hier niet beginnen"); assert.equal(nu()?.vanzelf, true);
   stopOverstap(svc); await opgeruimd();
 });

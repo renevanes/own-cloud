@@ -15,6 +15,7 @@ import { createJob } from "./jobs.js";
 import { beginOverstap, volgendeOverstap } from "./oefening/overstap.js";
 import { beginOefening, volgendeKeer } from "./oefening/regie.js";
 import type { ClusterService } from "./service.js";
+import { laatstGelukt } from "./testuitslag.js";
 import { dunRonde } from "./uitdunronde.js";
 import { wisRonde } from "./weggegooidronde.js";
 
@@ -44,10 +45,11 @@ export function backupRonde(svc: ClusterService, nu = Date.now()) {
 }
 /**
  * De twee oefeningen op tijdelijke servers, nooit tegelijk. Die zonder je servers gaat voor: staat hij binnen een dag gepland, dan wacht de andere daarop.
- * Kan hij nu niet beginnen, dan houdt dat de andere niet op.
+ * Kan hij nu niet beginnen, dan houdt dat de andere niet op. Een nieuwe cloud, of een die net ergens anders verderging, gaat niet meteen oefenen: eerst
+ * moet een volledige test van de back-up hier geslaagd zijn.
  */
 export async function oefenBeurt(svc: ClusterService, nu: number) {
-  const ramp = volgendeKeer(svc), overstap = volgendeOverstap(svc);
+  const ramp = volgendeKeer(svc), overstap = (laatstGelukt(svc.db!) ?? 0) > (svc.cfg.opvolging ?? 0) ? volgendeOverstap(svc) : null;
   if (ramp !== null && ramp <= nu && !(await beginOefening(svc, true))) return;
   if (overstap !== null && overstap <= nu && !(ramp !== null && ramp > nu && ramp - nu < 864e5)) await beginOverstap(svc, true);
 }
