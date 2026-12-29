@@ -52,15 +52,17 @@ final class Rand implements Application.ActivityLifecycleCallbacks {
         Integer eigen = ThemaRegel.achtergrond(thema, nacht);
         int kleur = eigen == null ? a.getColor(R.color.bg) : eigen;
         // Je stijl geldt in de webapp helemaal, ook de kleur van de bovenbalk. De andere schermen zitten in de app zelf en hebben daar de achtergrond.
-        Integer boven = a instanceof MainActivity ? ThemaRegel.boven(thema, nacht) : null;
+        // En staat er een lucht boven aan je dag (web/stukken/lucht.js), dan loopt die door achter de statusbalk.
+        Integer lucht = a instanceof MainActivity ? ((MainActivity) a).lucht : null, boven = lucht != null ? lucht : a instanceof MainActivity ? ThemaRegel.boven(thema, nacht) : null;
         a.getWindow().setBackgroundDrawable(boven == null ? new ColorDrawable(kleur) : new Tweekleurig(kleur, boven, a.getWindow().getDecorView()));
         if (Build.VERSION.SDK_INT < 35) {
             a.getWindow().setStatusBarColor(boven == null ? kleur : boven);
             a.getWindow().setNavigationBarColor(kleur);
         }
         WindowInsetsController w = a.getWindow().getInsetsController();
-        int onder = WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS, alle = onder | WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS;
-        if (w != null) w.setSystemBarsAppearance(ThemaRegel.donker(thema, nacht) ? 0 : boven == null ? alle : onder, alle);
+        int onder = WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS, top = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS;
+        boolean donker = ThemaRegel.donker(thema, nacht), topLicht = lucht != null ? ThemaRegel.licht(lucht) : boven == null && !donker;
+        if (w != null) w.setSystemBarsAppearance((donker ? 0 : onder) | (topLicht ? top : 0), onder | top);
     }
 
     /** De achtergrond van het venster met achter de statusbalk een andere kleur. */

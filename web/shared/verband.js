@@ -225,6 +225,7 @@ export const ERBIJ = [
   ["mailprogramma", "postvakken", "Ook een extra postvak open je in Outlook of Thunderbird."],
   ["adressen", "postvakken", "Mail naar een extra adres komt in je gewone postvak. Wil je het apart, dan maak je een postvak."],
   ["thema", "weergave", "Kleuren kies je bij Thema en stijl, licht of donker bij Weergave en regio."],
+  ["thema", "indeling", "Een stijl kan een scherm ook anders opbouwen. Bij Indeling kies je dat per scherm."],
   ["indeling", "meer", "Welke apps je hebt kies je bij Meer, waar ze staan bij Indeling."],
   ["inrichten", "thema", "Je thema kies je ook bij Werkomgeving, naast je andere belangrijke keuzes.", "inrichten"],
   ["inrichten", "indeling", "Waarmee de app opent, kies je ook bij Werkomgeving.", "inrichten"],

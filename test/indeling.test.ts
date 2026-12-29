@@ -44,6 +44,14 @@ test("indeling: niets anders dan namen, en alleen met een login", async () => {
   assert.equal((await zet({ start: "mail" }, "")).statusCode, 401);
 });
 
+test("indeling: de opbouw per scherm van een andere stijl; hoe die het doet komt mee, een onbekende stijl telt niet", async () => {
+  assert.equal((await zet({ opbouw: { vandaag: "helder", balk: "gewoon" } })).statusCode, 200); const i = await mijn();
+  assert.deepEqual(i.opbouw, { vandaag: "helder", balk: "gewoon" }); assert.deepEqual(Object.keys(i.opbouwen), ["helder"]); assert.ok(i.opbouwen.helder.vandaag.telefoon.includes("lucht"));
+  await zet({ opbouw: { mail: "bestaatniet" } }); assert.deepEqual((await mijn()).opbouwen, {});
+  for (const fout of [{ opbouw: { zolder: "helder" } }, { opbouw: { vandaag: "<b>" } }, { opbouw: "helder" }, { opbouwen: {} }]) assert.equal((await zet(fout)).statusCode, 400, JSON.stringify(fout));
+  await zet({ opbouw: null }); const weg = await mijn(); assert.equal(weg.opbouw, undefined); assert.equal(weg.opbouwen, undefined);
+});
+
 test("indeling: ook een app van een ander kan in de balk, en /api/me zegt welke je hebt", async () => {
   const wie = async (token = owner) => (await call("GET", "/api/me", undefined, token)).json().user.apps;
   assert.deepEqual(await wie(), []);

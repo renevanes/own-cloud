@@ -1,0 +1,38 @@
+/* Helder: wit papier, zwarte knoppen en dunne lijnen. Kleur is er alleen waar hij iets zegt: in je afspraken, bij wie je schrijft en op de lijn van nu. */
+@font-face { font-family: "Inter"; font-weight: 100 900; font-display: swap; src: url("letter.woff2") format("woff2"); }
+:root[data-skin=helder] {
+  --wit: light-dark(var(--vol-panel), var(--vol-panel)); --haar: 1px solid var(--vol-line);
+  & body {
+    letter-spacing: -.006em; --behang: var(--wit); --blad: var(--wit); --vel: var(--wit); --kaart: var(--wit); --kaart-rand: var(--haar); --kaart-schaduw: none; --veld: var(--vol-bg); --veld-rand: 1px solid transparent;
+    --kop-vlak: var(--wit); --kop-rand: 0; --balk-vlak: var(--wit); --balk-rand: var(--haar);
+  }
+  & :is(h1, h2) { font-weight: 670; letter-spacing: -.032em; } & h3 { font-weight: 640; letter-spacing: -.012em; }
+  & :is(.ava, .tegel) { border-radius: 12px; }
+  & .ava { background: light-dark(oklch(.945 .04 var(--tint)), oklch(.34 .06 var(--tint))); color: light-dark(oklch(.4 .11 var(--tint)), oklch(.9 .06 var(--tint))); font-weight: 680; } & .messages li.gekozen .ava.ava { background: var(--accent); color: var(--accent-ink); }
+  & .tegel { background: var(--vol-sunk); color: var(--text); }
+
+  /* Een rustige lijst: een haarlijn tussen de berichten, een rode stip bij wat nieuw is. */
+  & .messages { padding: 0; } & .messages li[data-id] { padding-block: 12px; grid-template-columns: 42px minmax(0, 1fr) auto; column-gap: 13px; border-radius: 0; } & .messages li[data-id] + li[data-id]:not([data-kop])::after { content: ""; position: absolute; top: 0; left: 72px; right: 14px; border-top: var(--haar); }
+  & .messages .ava { width: 42px; height: 42px; font-size: 17px; } & .messages li.unread::before { left: 4px; width: 7px; height: 7px; background: var(--tweede); } & .messages li.unread .date { color: var(--text); } & .messages .from { font-size: 15px; } & .messages li.unread :is(.from, .subj) { font-weight: 660; } & .messages .subj { font-size: 14.5px; } & .messages .snip { font-size: 13.5px; }
+  & .seg label:has(input:checked) { color: var(--text); }
+  & .reader h2 { font-weight: 680; letter-spacing: -.032em; text-wrap: balance; } & .reader pre { font-size: 15.5px; } & .reader .actions { border-bottom: 0; }
+  & .bijlage { border: var(--haar); border-radius: 14px; background: var(--wit); }
+
+  /* De agenda: zachte vlakken met een streep in de kleur van de agenda, en vandaag in het zwart. */
+  & .week { border: 0; } & .week-kolom .week-ev, & .week-dag .week-ev { background: color-mix(in srgb, var(--k) 14%, var(--wit)) !important; color: var(--text); } & .week-kolom .week-ev { padding-left: 10px; border-radius: 8px; border-color: var(--wit); box-shadow: inset 5px 0 0 -2px var(--k); } & .week-ev b { font-weight: 620; }
+  & .day-list .item[style] { position: relative; padding: 10px 14px 10px 22px; border: 0; background: color-mix(in srgb, var(--k) 12%, var(--wit)); } & .day-list .item[style]::before { content: ""; position: absolute; left: 9px; top: 10px; bottom: 10px; width: 4px; border-radius: 4px; background: var(--k); } & .day-list .item[style] .when { color: inherit; opacity: .86; }
+  & .week-dag .week-ev { padding-inline: 8px; border-radius: 7px; font-weight: 550; } & .week-nu { border-color: var(--tweede); } & .week-nu::before { content: ""; position: absolute; left: -5px; top: -6px; width: 10px; height: 10px; border-radius: 50%; background: var(--tweede); }
+  & .week-kop > button { border-radius: 14px; margin: 4px 2px; } & .week-kop > .today { background: var(--text); } & .week-kop > .today :is(small, .num) { color: var(--wit); background: none; } & .week-kop .num { height: 22px; font-size: 16px; font-weight: 640; }
+
+  @media (max-width: 900px) {
+    & #schermTitel:not(.lang) { font-size: 28px; font-weight: 690; letter-spacing: -.038em; } & .bovenbalk { padding-top: calc(4px + env(safe-area-inset-top)); }
+    & .tabs button.active .ic { background: none; } & .tabs button.active { color: var(--text); font-weight: 650; } & .tabs .active .v { fill: currentColor; fill-opacity: .9; }
+    & main.tab:not([hidden]) { animation: helder-op .26s cubic-bezier(.2, .8, .2, 1); }
+  }
+  @media (min-width: 901px) {
+    --zij: light-dark(color-mix(in srgb, var(--vol-bg), #000 1.5%), var(--vol-bg));
+    & #app { background: var(--zij); --balk-grond: var(--zij); } & #aiZweef { border: var(--haar); box-shadow: 0 8px 24px -12px rgb(0 0 0 / .4); } & body { --vel-schaduw: 0 1px 2px rgb(0 0 0 / .04), 0 10px 30px -18px rgb(0 0 0 / .3); } & .tabs button { font-weight: 480; } & .tabs button.active { background: var(--wit); color: var(--text); font-weight: 620; box-shadow: 0 1px 2px rgb(0 0 0 / .08); } & .tabs button:hover:not(.active) { background: color-mix(in srgb, var(--text) 5%, transparent); }
+    & .messages { padding: 0 8px 8px; } & .messages li[data-id] { border-radius: 12px; padding-block: 11px; } & .messages li.active { background: var(--vol-sunk); }
+  }
+}
+@keyframes helder-op { from { opacity: .3; transform: translateY(6px); } }
