@@ -73,6 +73,8 @@ export function zoekbron(bron: Zoekbron) {
   if (at >= 0) bronnen[at] = bron; else bronnen.push(bron);
 }
 
+/** Wat er te doorzoeken valt, zonder de schermen van de app zelf. */
+export const zoeksoorten = () => bronnen.filter((b) => b.soort !== "instellingen").map(({ soort, titel }) => ({ soort, titel }));
 /** Eén onderdeel doorzoeken (voor de assistent). Een onderdeel dat hapert geeft niets terug. */
 export async function zoekIn(soort: string, me: number, woorden: string[], aantal: number, omgeving?: number): Promise<Gevonden> {
   try { return await inZaak(me, omgeving, () => bronnen.find((b) => b.soort === soort)?.zoek(me, woorden, aantal, 0, kijker(me, { omgeving }))) ?? { totaal: 0, items: [] }; }

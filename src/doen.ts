@@ -38,6 +38,7 @@ function alles(userId: number): Ding[] {
   if (stappen) uit.push({ id: "cloud:bedrijf", soort: "cloud", titel: "Je bedrijf inrichten", uitleg: stappen === 1 ? "Nog één stap, zoals mensen toevoegen of teams maken." : `Nog ${stappen} stappen, zoals mensen toevoegen en teams maken.`, naar: "bedrijfinrichten", weg: true });
   const naloop = userId === OWNER_ID ? teDoen() : null;
   if (naloop?.lek) uit.unshift({ id: "cloud:datalek", soort: "cloud", titel: "Er staat een datalek open", uitleg: "Meld het binnen 72 uur, of leg uit waarom dat niet hoeft.", naar: "compliance", weg: false });
+  if (naloop?.vraag) uit.push({ id: "cloud:gegevensvraag", soort: "cloud", titel: "Iemand wacht op antwoord over eigen gegevens", uitleg: "Je antwoordt binnen een maand. Je cloud zoekt op wat je hebt en zet een antwoord klaar.", naar: "compliance", weg: false });
   if (naloop?.opnieuw) uit.push({ id: "cloud:compliance", soort: "cloud", titel: "Tijd om je afspraken na te lopen", uitleg: naloop.opnieuw === 1 ? "Eén afspraak bij Compliance is langer geleden nagekeken dan je wilde." : `${naloop.opnieuw} afspraken bij Compliance zijn langer geleden nagekeken dan je wilde.`, naar: "compliance", weg: true });
   const helper = userId === OWNER_ID && noodhulpVraagt();
   if (helper) uit.unshift({ id: "veilig:noodhulp", soort: "veilig", titel: `${helper} wil je helpen met het beheer`, uitleg: "Zeg ja of nee. Reageer je niet, dan gaat het beheer na 7 dagen vanzelf open.", naar: "noodhulp", weg: false });
