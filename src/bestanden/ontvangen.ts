@@ -139,7 +139,7 @@ export async function ontvangPaginas(app: FastifyInstance) {
           const erbij = db.prepare("UPDATE ontvang_links SET bytes=bytes+?, aantal=aantal+1, laatst=? WHERE id=? AND bytes+?<=max_bytes AND aantal<?").run(bytes, Date.now(), link.id, bytes, MAX_AANTAL);
           if (!erbij.changes) throw fail(413, VOL);
           const map = mapVan(root, van);
-          try { addFile(tmp, { owner: link.user_id, parent: map.id, name: naam, size: bytes, sha256 }); }
+          try { addFile(tmp, { owner: link.user_id, parent: map.id, name: naam, size: bytes, sha256, buiten: true }); }
           catch (e) { db.prepare("UPDATE ontvang_links SET bytes=bytes-?, aantal=aantal-1 WHERE id=?").run(bytes, link.id); throw e; }
           aantal++;
           meld(link.user_id, "delen.ontvangen", { vertaald: true, titel: vertaalBericht(taalVoor(link.user_id), "Er zijn bestanden voor je binnengekomen"), tekst: van ? `${root.name} · ${van}` : root.name, link: `bestanden/${map.id}`, sleutel: `ontvang:${link.id}:${van}:${new Date().toISOString().slice(0, 13)}` });

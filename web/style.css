@@ -139,6 +139,8 @@ input[type=search]:focus { background-color: var(--panel); }
 .bijlage { display: inline-flex; align-items: center; max-width: 100%; border: 1px solid var(--line); border-radius: var(--hoek-knop, 10px); }
 .atts .bijlage a { min-width: 0; padding-right: 4px; border: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bijlage button { flex: none; }
+.bijlage.dicht { gap: 6px; padding: 7px 12px; font-size: 13px; color: var(--muted); }
+.viruszin { margin: 6px 0 10px; overflow-wrap: anywhere; }
 .atts a:hover { background: var(--sunk); }
 /* Uitnodiging in een mail, later terugzien en de regel dat je afwezig bent */
 .uitnodiging { display: flex; gap: 12px; border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; margin: 12px 0; overflow-wrap: anywhere; }

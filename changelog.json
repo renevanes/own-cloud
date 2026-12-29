@@ -1,5 +1,42 @@
 [
   {
+    "version": "1.312",
+    "date": "2026-12-29",
+    "changes": [
+      "Mail heeft een eigen spamfilter dat van jou leert. Tik bij spam op Spam en bij een goede mail op Geen spam; dat gebeurt in je eigen cloud. Bij een mail in Spam staat waarom hij daar staat, en hoe streng het filter is kies je bij Instellingen van Mail, Spam en nepmail.",
+      "Een link die ergens anders heen gaat dan er staat, gaat in je mail uit, met een waarschuwing erboven. Je zet hem zelf weer aan als je hem vertrouwt.",
+      "Nieuwe knop Nepmail melden bij een mail. De mail gaat naar Spam, en wie in je cloud een mail met dezelfde link krijgt wordt gewaarschuwd.",
+      "Bij Compliance vraag je iedereen om de afspraken over veilig werken te lezen en ja te zeggen, met zes korte lessen van een minuut. Je ziet wie klaar is, en herinnert de rest met één knop. Het staat uit tot jij het aanzet",
+      "Iedereen kan bij Veilig werken met één knop iets verdachts melden. Je ziet het meteen op Vandaag, met hoeveel uur je nog hebt als het een datalek is",
+      "Bij Compliance loop je in één keer na wie er nog bij je cloud kan: mensen, gasten, links en koppelingen. Je cloud bewaart wat je besloot, en onthoudt wat je nog moet intrekken",
+      "Bij Compliance staan nu ook lijsten met apparaten, doelen en verbeterpunten. Je servers en toestellen staan er al in, en bij zes doelen meet je cloud zelf hoe het gaat",
+      "Pdf bewerken kan nu zelf zoeken wat zwart moet: burgerservicenummers, rekeningnummers, adressen, telefoonnummers, mailadressen, geboortedatums en namen, plus de woorden die je zelf invult. Je ziet eerst wat er gevonden is.",
+      "Maak je iets zwart in een pdf, dan staat het in het nieuwe bestand ook niet meer in de titel, een invulveld of de naam van het bestand.",
+      "Drie nieuwe stijlen, elk met een eigen indeling. Focus is donker en vertelt je dag in één zin. Lucht heeft één grote kaart voor wat er straks komt, op zacht daglicht dat meeloopt met de tijd. Blokken laat je dag zien in vlakken met grote cijfers. Je vindt ze bij Meer, Stijlen.",
+      "In Focus staat één veld waarmee je zoekt en dingen toevoegt. Typ bijvoorbeeld morgen 15 uur kapper en het staat in je agenda; op de computer open je het met Ctrl+K.",
+      "In Blokken zie je hoe vol je week is, zet je een vrij uur met één tik vast en staat de eerste vraag die op antwoord wacht groot boven je mail.",
+      "Bij Instellingen, Weergave en indeling, Indeling kun je de opbouw van al deze stijlen per scherm mengen.",
+      "Op een telefoon die je op zijn kant houdt schuift Vandaag nu als één geheel.",
+      "Bij Delen zie je nu wie een bestand of map opende of downloadde, en wanneer: iemand in je cloud, iemand met een link, of een klant op zijn klantpagina.",
+      "Bij een link vul je in voor wie hij is. Dat zie je alleen zelf.",
+      "Wie iets opent wat jij deelt, ziet erbij staan dat jij dat ziet. Bij Regels zet je het uit, of kies je hoe lang het blijft. Standaard is dat 90 dagen.",
+      "Je cloud leest elke dag het nieuws over lekken van het Nationaal Cyber Security Centrum. Gaat er een over iets wat jullie gebruiken, dan staat het bij Compliance bij je taken",
+      "Schrijft iemand een voorval op, dan bewaart je cloud meteen wat er rond die tijd in de logboeken stond. Zo kun je later laten zien wat er gebeurde",
+      "Probeert iemand opvallend vaak in te loggen, dan legt je cloud dat bij Compliance aan je voor. Jij zegt dat het klopt, of schrijft het op als voorval",
+      "Voor een klant van wie je gegevens bewaart, staat er een verwerkersovereenkomst klaar. Je cloud vult in hoe je beveiligt en welke bedrijven je helpen, en je klant ondertekent met een link",
+      "Kies bij Regels hoe lang blijft wat anderen bij je invullen: antwoorden op vragenlijsten, afspraken die iemand zelf maakte, aanvragen en vragen van klanten. Zolang je niets kiest, blijft alles.",
+      "Bij een vragenlijst zie je wanneer de antwoorden weggaan, en wie iets invult leest hoe lang het blijft.",
+      "Kosten laat nu alles zien waar je bij een aanbieder voor betaalt, onder Wat er meetelt. Je cloud meet voortaan ook het netwerkverkeer, per server en per opslag, ook tussen je clouds",
+      "Oude versies in je back-ups en tijdelijke servers tellen nu mee in je kosten, en je kunt kiezen of er btw bij komt",
+      "Prijzen van Hetzner staan nu zonder btw, net als die van de andere aanbieders",
+      "Verwijder je iemand uit je cloud, een groep of een postvak terwijl daar nog iets vastligt tot een datum, dan zegt je cloud dat eerst.",
+      "Bij de Eigen Cloud Dienst kun je klanten een jaar laten vastleggen voor een lagere prijs. Ze betalen het jaar in één keer en kunnen niet tussentijds stoppen. De korting is nooit meer dan wat je zelf bespaart met inkopen. Het staat uit tot jij het aanzet.",
+      "Koop je goedkoper in, dan zegt het beheer van de Dienst welke lagere prijs daarbij hoort terwijl je zelf evenveel overhoudt. Met één tik neem je hem over voor nieuwe klanten.",
+      "Het adres van je cloud komt niet meer dubbel in de DNS bij OVHcloud als twee dingen er tegelijk mee bezig zijn",
+      "Een stijl op de plank Stijlen verdwijnt niet meer even onder je vinger als de lijst opnieuw binnenkomt"
+    ]
+  },
+  {
     "version": "1.311",
     "date": "2026-12-29",
     "changes": [

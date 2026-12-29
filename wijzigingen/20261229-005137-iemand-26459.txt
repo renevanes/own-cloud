@@ -1,2 +1,0 @@
-Pdf bewerken kan nu zelf zoeken wat zwart moet: burgerservicenummers, rekeningnummers, adressen, telefoonnummers, mailadressen, geboortedatums en namen, plus de woorden die je zelf invult. Je ziet eerst wat er gevonden is.
-Maak je iets zwart in een pdf, dan staat het in het nieuwe bestand ook niet meer in de titel, een invulveld of de naam van het bestand.
