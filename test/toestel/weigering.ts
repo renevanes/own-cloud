@@ -32,6 +32,12 @@ async function until<T>(wat: string, fn: () => T | Promise<T>, ms = 60_000): Pro
   }
 }
 const klopt = (ok: unknown, wat: string) => { if (!ok) throw new Error(wat); console.log(`✓ ${wat}`); };
+/** Vraagt Android toch eerst om een tik, dan geven we die. Meestal gaat het stil: een app mag zichzelf bijwerken. */
+function tikBevestiging() {
+  if (!/packageinstaller/i.test(voor())) return;
+  const n = /<node [^>]*text="(?:Update|Bijwerken|Install)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/i.exec(sh("uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; cat /sdcard/ui.xml"));
+  if (n) { console.log("  Android vroeg om een tik"); sh(`input tap ${(+n[1] + +n[3]) / 2} ${(+n[2] + +n[4]) / 2}`); }
+}
 const open = () => sh(`am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n ${PKG}/.MainActivity`);
 let page: Page;
 const stand = () => page.evaluate(() => JSON.parse((window as any).EigenPhone.info()).updates.status);
@@ -50,13 +56,13 @@ try {
   await until("de app begint aan de nieuwe versie", async () => { const s = await stand(); return s.voortgang || s.installing || s.geweigerd; }, 45_000)
     .catch(() => { console.log("  niet vanzelf begonnen; met de knop"); return page.evaluate(() => (window as any).EigenPhone.installUpdate()); });
   const s = await until("de app merkt dat het toestel weigert", async () => { const nu = await stand(); return (nu.geweigerd || nu.error) && nu; }, 240_000);
-  console.log("  stand:", JSON.stringify(s));
+  console.log("  stand:", JSON.stringify({ ...s, currentNotes: undefined }));
   klopt(s.geweigerd === "maker", "de app weet dat Google de maker niet kent");
   klopt(/^Google houdt de nieuwe versie tegen/.test(s.error), "en zegt dat in gewone taal");
   klopt(versie() === oud && sh(`pidof ${PKG}`), "de oude versie staat er nog en werkt");
 
   // Wat je dan ziet, en of de knoppen echt op het goede scherm van de telefoon uitkomen.
-  await page.evaluate(() => { location.hash = "#over"; });
+  await page.locator("#aboutLink").click();
   await page.getByRole("button", { name: "Waarom lukt dat niet?" }).click();
   const venster = page.locator("#weigeringDlg"); await venster.waitFor(); await sleep(700); shot("1-uitleg"); await kijk("1-uitleg");
   await venster.locator("summary").click(); await venster.locator("[data-scherm=toestel]").click();
@@ -69,14 +75,14 @@ try {
   // De maker is bekend (antwoord 1): dezelfde knop werkt de app nu gewoon bij.
   console.log(sh(`pm set-developer-verification-result ${PKG} 3 1`));
   await venster.locator("[data-nu]").click();
-  await until("de nieuwe versie staat erop", () => versie() > oud, 240_000);
+  await until("de nieuwe versie staat erop", () => versie() > oud || (tikBevestiging(), false), 240_000);
   klopt(versie() > oud, `is de maker bekend, dan gaat bijwerken goed (nu ${versie()})`);
   open(); await sleep(4000); shot("4-bijgewerkt"); await kijk("4-bijgewerkt");
-  klopt(sh(`pidof ${PKG}`), "de nieuwe versie start");
+  klopt(sh(`pidof ${PKG}`) && voor().includes(PKG), "de nieuwe versie start");
   console.log("PASS weigering"); process.exit(0);
 } catch (e) {
   console.log(`::error::FAIL weigering: ${(e as Error).message.replace(/\n/g, " ").slice(0, 900)}`);
   try { shot("fout"); await kijk("fout"); console.log(voor()); } catch { /* scherm bezet */ }
-  try { console.log(adb("logcat", "-d", "-t", "3000").split("\n").filter((l) => /eigencloud|Verif|PackageInstaller|FATAL|AndroidRuntime/i.test(l)).slice(-60).join("\n")); } catch { /* te druk */ }
+  try { console.log(adb("logcat", "-d", "-t", "3000").split("\n").filter((l) => /VerificationCheck|PackageInstallerSession|FATAL|AndroidRuntime/.test(l)).slice(-30).join("\n")); } catch { /* te druk */ }
   process.exit(1);
 }
