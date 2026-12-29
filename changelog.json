@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.314",
+    "date": "2026-12-29",
+    "changes": [
+      "Nieuw scherm Rechten (Mijn cloud, Veiligheid en toegang): bepaal per persoon, per groep of voor iedereen welke apps iemand heeft en wat die mag, zoals delen met een link, mailen met mensen buiten je cloud of gasten uitnodigen.",
+      "Kies een kant-en-klare rol, zoals Alleen mail en agenda, Werkvloer of Tijdelijke kracht, of maak zelf een rol en zet per app en per recht aan of uit wat mag.",
+      "Staat een app voor iemand uit, dan is hij overal weg: in het menu, bij zoeken, in meldingen en in andere programma's. Er wordt niets gewist, mail komt gewoon binnen, en alles is terug zodra je de app weer aanzet.",
+      "Ieder ziet bij Jouw account, Wat jij mag, welke apps en rechten er zijn en waardoor iets uit staat."
+    ]
+  },
+  {
     "version": "1.313",
     "date": "2026-12-29",
     "changes": [
