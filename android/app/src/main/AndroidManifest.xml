@@ -25,6 +25,9 @@
     <!-- Verder voorlezen met het scherm uit -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <!-- Meebeslissen als je hoofdserver uitvalt (ScheidsDienst): blijft bereikbaar terwijl de telefoon slaapt. Alleen als je dat aanzet. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Nodig voor het basisframework (kern/): doorwerken op de achtergrond en kort trillen. Geen vraag aan de gebruiker. -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
@@ -297,6 +300,19 @@
             android:name=".Speler"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
+
+        <!-- Je telefoon beslist mee als de hoofdserver van je cloud uitvalt -->
+        <service
+            android:name=".ScheidsDienst"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keeps an idle connection to the user's own servers, so the phone can act as the tie-breaking voter when the main server fails" />
+        </service>
+        <receiver
+            android:name=".ScheidsDienst$Wekker"
+            android:exported="false" />
 
         <receiver
             android:name=".InstallReceiver"

@@ -40,6 +40,7 @@ public final class ScheidsTest {
             vol[0] = true;
             Map<String, Object> b = Json.parseObject("{\"type\":\"vote\",\"term\":2,\"candidateId\":\"b\",\"lastSeq\":1}");
             T.throwsWith("schijf vol", () -> s.antwoord(b), "geen stem die niet bewaard is");
+            T.throwsWith("schijf vol", () -> s.antwoord(b), "ook niet als dezelfde vraag nog eens komt");
             vol[0] = false;
             klok[0] = 120_000;
             T.eq(false, s.antwoord(Json.parseObject("{\"type\":\"vote\",\"term\":2,\"candidateId\":\"a\",\"lastSeq\":1}")).get("granted"), "in dezelfde ronde geen ander");

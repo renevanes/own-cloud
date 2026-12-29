@@ -1,5 +1,5 @@
 /**
- * Een nagebootste telefoon die meestemt: dezelfde regels als `Scheidsrechter.java` (android/core). `test/telefoon-java.test.ts` legt beide naast elkaar.
+ * Een nagebootste telefoon die meestemt: dezelfde regels als `Scheidsrechter.java` (android/core). `ScheidsTest` (android/core) legt beide naast elkaar.
  * De klok komt van buiten, want op een echte telefoon moet die ook doorlopen als hij slaapt.
  */
 export interface Bewaard { term: number; votedFor: string | null; members: { id: string; voter: boolean }[]; knownDurable: number }

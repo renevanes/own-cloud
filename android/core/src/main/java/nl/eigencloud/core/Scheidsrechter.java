@@ -30,6 +30,8 @@ public final class Scheidsrechter {
     private long knownDurable;
     /** Wanneer hij het laatst een leider hoorde of zijn stem gaf. Bij het starten weet hij dat niet meer, en telt het begin. */
     private long gehoord;
+    /** Wat er zeker bewaard is. Lukte bewaren niet, dan verschilt dit van {@link #stand} en gaat er ook de volgende keer geen antwoord uit voordat het lukt. */
+    private String veilig;
 
     public Scheidsrechter(String id, Klok klok, Bewaren bewaren, String bewaard) { this(id, klok, bewaren, bewaard, GEDULD_MS); }
 
@@ -39,12 +41,14 @@ public final class Scheidsrechter {
         this.bewaren = bewaren;
         this.geduld = geduld;
         gehoord = klok.nu();
-        if (bewaard == null || bewaard.isEmpty()) return;
-        Map<String, Object> b = Json.parseObject(bewaard);
-        term = Json.num(b, "term").longValue();
-        votedFor = Json.str(b, "votedFor");
-        members = Json.listAt(b, "members");
-        knownDurable = Json.num(b, "knownDurable").longValue();
+        if (bewaard != null && !bewaard.isEmpty()) {
+            Map<String, Object> b = Json.parseObject(bewaard);
+            term = Json.num(b, "term").longValue();
+            votedFor = Json.str(b, "votedFor");
+            members = Json.listAt(b, "members");
+            knownDurable = Json.num(b, "knownDurable").longValue();
+        }
+        veilig = stand();
     }
 
     /** De stand zoals hij bewaard wordt. */
@@ -52,10 +56,10 @@ public final class Scheidsrechter {
 
     /** Lukt het bewaren niet, dan komt er een fout en gaat er dus geen antwoord weg. De stand in het geheugen is dan nooit soepeler dan de bewaarde. */
     public synchronized Map<String, Object> antwoord(Map<String, Object> m) throws Exception {
-        String oud = stand(), soort = Json.str(m, "type");
+        String soort = Json.str(m, "type");
         Map<String, Object> uit = "append".equals(soort) ? hoor(m) : "vote".equals(soort) ? stem(m) : Json.obj("term", term);
         String nieuw = stand();
-        if (!nieuw.equals(oud)) bewaren.bewaar(nieuw);
+        if (!nieuw.equals(veilig)) { bewaren.bewaar(nieuw); veilig = nieuw; }
         return uit;
     }
 
