@@ -4,6 +4,7 @@ import { omgevingen } from "../omgevingen/index.js";
 import { db } from "../db.js";
 import { requireAuth, requireOwner, uid } from "../auth.js";
 import { integer, list, object, string } from "../apiContract.js";
+import { accountVast } from "../bewaartermijn/vast.js";
 import { runtime } from "../cluster/runtime.js";
 import { bronnen } from "../mail/kopie.js";
 import { gmailConfig } from "../gmail/sync.js";
@@ -123,6 +124,7 @@ export function postvakRoutes(app: FastifyInstance) {
     if (req.body.confirm.trim().toLowerCase() !== address) throw fail(`Typ ter bevestiging het adres ${address}`);
     const source = bronVan(p.id);
     if (source) throw fail(`Er wordt nog mail uit ${source} naar dit postvak gekopieerd. Haal dat eerst weg bij Andere mail kopiëren of Gmail.`, 409);
+    if (accountVast(p.id)) throw fail("In dit postvak ligt nog mail vast door een bewaartermijn. Haal die eerst weg bij Bewaartermijnen; dat kan wie in het postvak mag.", 409);
     deleteUserData(p.id);
     db.prepare("UPDATE users SET status = 'removed', localpart = NULL, name = '', session_gen = session_gen + 1, updated = ? WHERE id = ?").run(Date.now(), p.id);
     return overview(uid(req));

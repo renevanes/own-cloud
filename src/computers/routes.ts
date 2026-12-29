@@ -14,6 +14,7 @@ import { integer, list, object, string } from "../apiContract.js";
 import { blocked, fail, getFile, type FileRow } from "../bestanden/basis.js";
 import { access, kijktMee, sharedWith } from "../bestanden/delen.js";
 import { addFile, change, childByName, cleanName, createFolder, trash, uploadDir } from "../bestanden/store.js";
+import { gezien } from "../bestanden/gezien.js";
 import { sendContent } from "../bestanden/stuur.js";
 import { db } from "../db.js";
 import { bestandErbij } from "../delen/erbij.js";
@@ -92,7 +93,7 @@ export async function computerDavRoutes(app: FastifyInstance) {
     s.get<{ Params: { id: number }; Querystring: { sha: string } }>("/dav/computer/inhoud/:id", { schema: { params: object({ id: nummer }), querystring: object({ sha: { type: "string", pattern: SHA } }, ["sha"]) } }, async (req, reply) => {
       const f = mag(req, req.params.id, "lezen");
       if (f.is_folder || f.sha256 !== req.query.sha) throw anders(f);
-      return sendContent(req, reply, f, true);
+      gezien(f, { mens: ik(req) }, true); return sendContent(req, reply, f, true);
     });
 
     // ───────── Van de computer naar de cloud ─────────

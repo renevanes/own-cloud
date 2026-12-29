@@ -14,6 +14,7 @@ import { UserError } from "../fout.js";
 import { fromCents, toCents, vatSplit } from "../bedrag.js";
 import { getStaff, type StaffRow } from "../verslag.js";
 import { metRuimte } from "../ruimte/stand.js";
+import { maandbedrag } from "../prijs/jaarstand.js";
 import { isBeheerd } from "../beheerd/kern.js";
 import { DAG, dagVan } from "./dagen.js";
 
@@ -163,8 +164,8 @@ export function cloudsView(ctx: Ctx, prijs: ((o: OrderRow) => { price: { excl: s
 
 /** Hoe het bedrijf ervoor staat: vaste omzet per maand, nieuw en vertrokken per maand. Alleen voor wie geld mag zien. */
 export function groei(ctx: Ctx, maanden = 12, now = Date.now()) {
-  const lopend = ctx.db.prepare("SELECT amount FROM orders WHERE status IN ('ready','payment_problem','provisioning','paid')").all() as { amount: string }[];
-  const incl = lopend.reduce((n, o) => n + toCents(o.amount), 0);
+  const lopend = ctx.db.prepare("SELECT * FROM orders WHERE status IN ('ready','payment_problem','provisioning','paid')").all() as OrderRow[];
+  const incl = lopend.reduce((n, o) => n + toCents(maandbedrag(ctx, o)), 0);
   const m = (ms: number) => dagVan(ms).slice(0, 7);
   const lijst: { maand: string; nieuw: number; weg: number }[] = [];
   const [j, mm] = m(now).split("-").map(Number);

@@ -4,13 +4,16 @@
  * dan krijgt die de klasse `dubbel` en is hij op de telefoon niet te zien (shared/bovenbalk.css). Op de computer zie je deze kop niet, maar een
  * schermlezer vindt hem wel als het scherm zelf geen kopje met die naam heeft. De titel van het tabblad loopt mee.
  */
-function maak() {
+function maak(_, delen) {
   const $ = (s) => document.querySelector(s), titel = $("#schermTitel"), terug = $("#kopTerug"), instellingen = $("#tab-instellingen");
   const tekst = (el) => el?.textContent.replace(/\s+/g, " ").trim() ?? "";
-  const balk = titel.closest(".bovenbalk"); let tab = null, cloud = document.title;
+  const balk = titel.closest(".bovenbalk"); let tab = null, cloud = document.title, heet = "", vol = titel.textContent;
 
-  /** Een lange titel wordt kleiner en mag over twee regels, in plaats van dat het eind wegvalt. */
-  function past() { titel.classList.remove("lang"); titel.classList.toggle("lang", titel.scrollWidth > titel.clientWidth); }
+  /** Een lange titel wordt kleiner en mag over twee regels, in plaats van dat het eind wegvalt. De datum boven Vandaag wordt dan eerst korter. */
+  function past() {
+    const zet = (t) => { if (titel.textContent !== t) titel.textContent = t; return titel.scrollWidth > titel.clientWidth; }; titel.classList.remove("lang");
+    if (zet(vol)) { const kort = delen.opbouw?.titel(tab, true); if (!kort || zet(kort)) titel.classList.add("lang"); }
+  }
   // Ook als er een knop naast komt, of het lettertype pas later binnen is.
   new ResizeObserver(past).observe(titel); document.fonts?.ready.then(past);
 
@@ -19,18 +22,18 @@ function maak() {
     const sec = tab === "instellingen" ? instellingen.querySelector(".settings-sec:not([hidden])") : null, diep = sec ? sec.dataset.sec !== "begin" : tab === "meer" && $("#meerThuis").hidden;
     const kop = sec ? sec.querySelector(":scope > h2, :scope > .sec-head h2") : [...$(`#tab-${tab}`).querySelectorAll(":scope > h2, .files-head h2, .deel h2, .deel-bericht h2, .meer-deel > h2")].find((h) => !h.closest("[hidden]"));
     const naam = sec && diep ? tekst(kop) || tekst($(`#settingsNav a[data-sec="${sec.dataset.sec}"]`)) : tab === "deel" || diep && kop ? tekst(kop) : tekst($(`.tabs [data-tab="${tab}"] span`));
-    if (titel.textContent !== naam) { titel.textContent = naam; past(); }
+    const toon = delen.opbouw?.titel(tab) ?? naam; heet = naam; if (vol !== toon) { vol = toon; past(); } // een stijl kan boven Vandaag een groet of de datum zetten
     const dubbel = !!kop && !!naam && tekst(kop) === naam;
     if (kop) { kop.classList.toggle("dubbel", dubbel); if (dubbel) kop.setAttribute("aria-level", "1"); else kop.removeAttribute("aria-level"); }
     balk.classList.toggle("alleen", !!naam && !dubbel); tabblad();
     terug.hidden = !diep;
   }
-  function tabblad() { const t = [tab ? titel.textContent : "", cloud].filter(Boolean).join(" · "); if (document.title !== t) document.title = t; }
+  function tabblad() { const t = [tab ? heet : "", cloud].filter(Boolean).join(" · "); if (document.title !== t) document.title = t; }
   // Een onderdeel tekent zijn kopje soms pas later, en in een map of de prullenbak verandert het.
   const kijker = new MutationObserver(bij);
   for (const el of [instellingen, $("#tab-deel"), $("#tab-meer"), $("#filesTitle"), $("#notesTitle"), $("#thuisTitel"), $("#werkTitel")]) kijker.observe(el, { childList: true, subtree: true, characterData: true });
 
-  return { open(naam) { tab = naam; bij(); }, /** Hoe deze cloud heet, met een eigen huisstijl. */ cloud(naam) { cloud = naam; tabblad(); } };
+  return { bij, open(naam) { tab = naam; bij(); }, /** Hoe deze cloud heet, met een eigen huisstijl. */ cloud(naam) { cloud = naam; tabblad(); } };
 }
 
 export const onderdeel = { maak };

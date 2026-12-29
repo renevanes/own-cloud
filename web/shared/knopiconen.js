@@ -88,6 +88,7 @@ const REGELS = [
   ["archief", /archiv/],
   ["inbox", /naar (de )?inbox|geen spam/],
   ["spam", /^spam$/],
+  ["goed", /gelezen en akkoord|^zo klopt het$/], ["lijst", /^de afspraken lezen$/],
   ["ongelezen", /gelezen/],
   ["ster", /\bster\b/],
   ["label", /\b(labels?|tags)\b/],

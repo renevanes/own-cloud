@@ -12,7 +12,7 @@ import { STEMPEL, type Veld } from "./pdfdraad.js";
 
 export const WOORDEN = ["mijn naam", "mijn adres", "mijn kvk", "klant", "klant adres", "klant kvk", "opdracht", "bedrag", "begin", "eind", "opzegtermijn", "betalen", "vandaag"] as const;
 export type Woord = (typeof WOORDEN)[number];
-export const SOORTEN = ["opdracht", "onderhoud", "geheim"] as const;
+export const SOORTEN = ["opdracht", "onderhoud", "geheim", "verwerker"] as const;
 export type Soort = (typeof SOORTEN)[number];
 export const TALEN = ["nl", "en"] as const;
 
@@ -84,6 +84,40 @@ Vraagt een van beide erom, dan geeft de ander de informatie terug of verwijdert 
 
 ## 6. Tot slot
 Op deze afspraak is Nederlands recht van toepassing.`,
+  verwerker: `# Verwerkersovereenkomst
+{mijn naam}[, {mijn adres}][, KVK-nummer {mijn kvk}], hierna de verwerker, en {klant}[, {klant adres}][, KVK-nummer {klant kvk}], hierna de klant, spreken het volgende af.
+
+## 1. Waar het over gaat
+De verwerker krijgt voor dit werk gegevens van mensen van de klant: {opdracht}
+De klant bepaalt waarvoor die gegevens gebruikt worden. De verwerker doet er alleen iets mee als dat voor dit werk nodig is, of als de klant daar schriftelijk om vraagt. Is de verwerker het door een wet verplicht, dan zegt de verwerker dat vooraf, als dat mag.
+Vindt de verwerker dat een opdracht tegen de privacywet ingaat, dan zegt de verwerker dat meteen.
+
+## 2. Geheimhouding
+Alleen mensen die de gegevens voor dit werk nodig hebben, kunnen erbij. Zij moeten ze geheimhouden, ook als het werk is afgelopen.
+
+## 3. Beveiliging
+De verwerker beveiligt de gegevens zoals dat past bij hoe gevoelig ze zijn. Op dit moment betekent dat:
+%MAATREGELEN%
+
+## 4. Bedrijven die helpen
+%BEDRIJVEN%
+De verwerker mag een ander bedrijf inschakelen, en meldt dat minstens 30 dagen van tevoren. De klant kan daar bezwaar tegen maken. Met elk bedrijf spreekt de verwerker dezelfde bescherming af, en de verwerker blijft er zelf verantwoordelijk voor.
+Gegevens gaan alleen naar een land buiten de Europese Economische Ruimte als de klant dat vooraf goed vindt en de wet het toestaat.
+
+## 5. Als er iets misgaat
+Ontdekt de verwerker een datalek, dan hoort de klant dat zo snel mogelijk en uiterlijk binnen 24 uur. De verwerker vertelt wat er gebeurde, om welke gegevens en hoeveel mensen het gaat, en wat eraan gedaan wordt. De klant beslist of het gemeld wordt bij de Autoriteit Persoonsgegevens en aan de mensen zelf.
+
+## 6. Hulp aan de klant
+Vraagt iemand naar eigen gegevens, dan stuurt de verwerker die vraag door en helpt de klant met het antwoord. De verwerker helpt ook als de klant de risico's voor mensen moet onderzoeken of met de toezichthouder moet overleggen.
+
+## 7. Nakijken
+De verwerker laat zien dat deze afspraken worden nagekomen, en geeft de klant de informatie die daarvoor nodig is. De klant mag dat één keer per jaar nakijken of laten nakijken, en vaker als daar een goede reden voor is.
+
+## 8. Begin en einde
+Deze overeenkomst begint op {begin} en geldt zolang de verwerker gegevens van de klant heeft. Daarna geeft de verwerker de gegevens terug of verwijdert ze, wat de klant kiest. Dat gebeurt binnen 30 dagen, behalve voor gegevens die de verwerker van de wet langer moet bewaren. In back-ups kunnen ze langer blijven staan, tot die verlopen. De verwerker gebruikt ze daar niet meer.
+
+## 9. Tot slot
+Gaat iets in een andere afspraak tussen hen tegen deze overeenkomst in, dan geldt voor persoonsgegevens wat hier staat. Op deze overeenkomst is Nederlands recht van toepassing.`,
 };
 const EN: Record<Soort, string> = {
   opdracht: `# Agreement for services
@@ -153,8 +187,55 @@ If one of them asks, the other returns the information or deletes it.
 
 ## 6. Finally
 Dutch law applies to this agreement.`,
+  verwerker: `# Data processing agreement
+{mijn naam}[, {mijn adres}][, Chamber of Commerce number {mijn kvk}], the processor, and {klant}[, {klant adres}][, Chamber of Commerce number {klant kvk}], the client, agree as follows.
+
+## 1. What it is about
+For this work the processor receives data about people from the client: {opdracht}
+The client decides what the data is used for. The processor only does something with it if this work requires it, or if the client asks for it in writing. If a law requires the processor to do so, the processor says so first, if that is allowed.
+If the processor thinks an instruction goes against privacy law, the processor says so right away.
+
+## 2. Confidentiality
+Only people who need the data for this work have access to it. They must keep it secret, also after the work has ended.
+
+## 3. Security
+The processor protects the data in a way that fits how sensitive it is. At this moment that means:
+%MAATREGELEN%
+
+## 4. Companies that help
+%BEDRIJVEN%
+The processor may bring in another company, and says so at least 30 days in advance. The client can object to that. The processor agrees the same protection with each company, and stays responsible for it.
+Data only goes to a country outside the European Economic Area if the client agrees to it beforehand and the law allows it.
+
+## 5. If something goes wrong
+If the processor discovers a data breach, the client hears about it as soon as possible and within 24 hours at the latest. The processor tells what happened, which data and how many people it concerns, and what is being done about it. The client decides whether it is reported to the supervisory authority and to the people themselves.
+
+## 6. Help for the client
+If someone asks about their own data, the processor passes the request on and helps the client with the answer. The processor also helps if the client has to assess the risks for people or consult the supervisory authority.
+
+## 7. Checking
+The processor shows that these agreements are kept, and gives the client the information needed for that. The client may check this or have it checked once a year, and more often if there is a good reason.
+
+## 8. Start and end
+This agreement starts on {begin} and applies as long as the processor holds data from the client. After that the processor returns the data or deletes it, whichever the client chooses. This happens within 30 days, except for data the processor must keep longer by law. In backups the data may remain longer, until those expire. The processor no longer uses it there.
+
+## 9. Finally
+If another agreement between them conflicts with this one, what is written here applies to personal data. Dutch law applies to this agreement.`,
 };
-export const voorbeeld = (soort: Soort, taal: string) => (taal === "en" ? EN : NL)[soort];
+/** Wat er in een verwerkersovereenkomst staat over jouw kant: hoe het beveiligd is en welke bedrijven helpen (src/compliance/verwerker.ts). Weten we dat niet, dan staat er een zin die ook klopt. */
+const ZO = {
+  account: ["Iedereen logt in met een eigen account.", "Everyone logs in with their own account."], stap: ["Iedereen logt in met een eigen account en een tweede inlogstap.", "Everyone logs in with their own account and a second login step."],
+  verkeer: ["Verbindingen en back-ups zijn versleuteld.", "Connections and backups are encrypted."], schijf: ["De schijven van de servers zijn versleuteld.", "The disks of the servers are encrypted."],
+  backup: ["Er zijn back-ups, en er wordt regelmatig getest of alles terug te halen is.", "There are backups, and it is regularly tested whether everything can be restored."], uitval: ["Valt een server uit, dan neemt een andere het over.", "If a server fails, another one takes over."],
+  logboek: ["In een logboek is terug te zien wie wat wijzigde.", "A log shows who changed what."], updates: ["Beveiligingsupdates komen er vanzelf op.", "Security updates are installed by themselves."], europa: ["De gegevens staan in Europa.", "The data is stored in Europe."],
+} satisfies Record<string, [string, string]>;
+export type Maatregel = keyof typeof ZO;
+export interface Bijlage { maatregelen: Maatregel[]; bedrijven: string[] }
+export function voorbeeld(soort: Soort, taal: string, b: Bijlage = { maatregelen: ["account", "logboek"], bedrijven: [] }): string {
+  const en = taal === "en", lijst = (l: string[]) => l.map((x) => `- ${x.replace(/[{}[\]]/g, "")}`).join("\n");
+  return (en ? EN : NL)[soort].replace("%MAATREGELEN%", () => lijst(b.maatregelen.map((m) => ZO[m][en ? 1 : 0])))
+    .replace("%BEDRIJVEN%", () => (b.bedrijven.length ? `${en ? "These companies help the processor, and the client agrees to that:" : "Deze bedrijven helpen de verwerker, en de klant vindt dat goed:"}\n${lijst(b.bedrijven)}` : en ? "If other companies help the processor, the client gets a list of them before the work starts." : "Helpen andere bedrijven de verwerker, dan krijgt de klant daar een lijst van voordat het werk begint."));
+}
 
 export interface Velden { opdracht: string; bedrag: string; begin: string | null; eind: string | null; /** zoals in Papieren: "30d" of "1m" */ opzeg: string; betalen: number }
 export interface Partij { naam: string; adres: string; kvk: string }

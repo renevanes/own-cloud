@@ -146,7 +146,7 @@ const maak = (soort, k) => kleurenBij(soort, k, kleuren(soort, { ...vlakVan(k), 
 export function maakStijl(keuze, huis) {
   const k = ingevuld(keuze, huis), samen = vorm(k), metKleur = !!k.pakket || k.thema !== "standaard" || k.eigenKleur || !!k.tint;
   if (!metKleur && !Object.keys(samen).length && k.skin === "strak") return null;
-  return { ...(k.skin === "strak" ? {} : { skin: k.skin }), ...(k.pakket ? { blad: `${k.pakket.pad}/stijl.css` } : {}), ...Object.fromEntries(["licht", "donker", "zwart"].map((soort) => [soort, { ...(metKleur ? maak(soort, k) : {}), ...samen }])) };
+  return { ...(k.skin === "strak" ? {} : { skin: k.skin }), ...(k.pakket ? { blad: `${k.pakket.pad}/stijl.css` } : {}), ...(k.pakket?.stand ? { stand: k.pakket.stand } : {}), ...Object.fromEntries(["licht", "donker", "zwart"].map((soort) => [soort, { ...(metKleur ? maak(soort, k) : {}), ...samen }])) };
 }
 /** Een thema in het klein, los van wat er nu geldt: dus ook Standaard met alle kleuren, letters en hoeken erbij. */
 export const voorbeeld = (keuze, soort, huis) => { const k = ingevuld(keuze, huis); return { ...maak(soort, k), "--font": '"Geist", system-ui, sans-serif', "--radius-s": "8px", "--radius": "12px", "--hoek-knop": "10px", ...vorm(k) }; };

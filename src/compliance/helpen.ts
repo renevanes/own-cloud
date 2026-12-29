@@ -14,13 +14,13 @@ import { sluitVergeten, vergeten, vergetenSinds } from "../toestellen/vergeten.j
 import { OWNER_ID } from "../users.js";
 import { buiten, stuur, vooraf, type Vraag, vraagBody } from "./ai.js";
 import { eis, fout, type T } from "./basis.js";
-import { antwoord, bericht, dpia, kenmerk, melding, type Met, privacyverklaring, uitstel } from "./documenten.js";
+import { afspraken, antwoord, bericht, dpia, kenmerk, melding, type Met, privacyverklaring, uitstel } from "./documenten.js";
 import { gedaan, schrijfOp } from "./gedaan.js";
 import type { Lijst } from "./onderwerpen.js";
 import { openbaar, PRIVACY_PAD, zetOpenbaar } from "./privacystand.js";
 import { bewaar, isLijst, REGISTERS, type Rij, werkBij } from "./registers.js";
 import { vanzelf } from "./ronde.js";
-import { type Alles, alles, eerder, MAANDEN, normen, STUK, verklaar, verklaringen } from "./stand.js";
+import { type Alles, alles, eerder, MAANDEN, metIso, normen, STUK, verklaar, verklaringen } from "./stand.js";
 import { onthoudStuk, stukVan, type Taak, taken } from "./takenlijst.js";
 import { zoekPersoon } from "./verzoek.js";
 import { voorstelVoor } from "./voorstellen.js";
@@ -39,7 +39,7 @@ export async function inTaal(t: T, taal: string, nu = Date.now()): Promise<Alles
 const met = (t: T, taal: string): Met => ({ t, taal, nu: Date.now(), bedrijf: bedrijfVan(OWNER_ID) });
 export const bekend = async (soort: Lijst, id: string): Promise<Rij | undefined> => (await alles()).lijsten[soort].find((r) => r.id === id);
 
-export const takenVoor = (a: Alles, t: T, taal: string): Taak[] => taken(a, verklaringen(Date.now()), { ...met(t, taal), avg: normen().includes("avg") });
+export const takenVoor = (a: Alles, t: T, taal: string): Taak[] => taken(a, verklaringen(Date.now()), { ...met(t, taal), avg: normen().includes("avg"), iso: metIso() });
 /** Wanneer de privacyverklaring is vastgelegd, en of er daarna iets veranderde. */
 export const privacyStand = (a: Alles) => { const v = verklaringen(Date.now()).get("doc:privacyverklaring"); return { at: v?.at ?? null, anders: !!v && stukVan("privacyverklaring") !== kenmerk(a, bedrijfVan(OWNER_ID)) }; };
 export const werkStand = (t: T) => WERK.map((w) => ({ id: w.id, naam: t(w.naam), stand: niveau(w.id), keuzes: (Object.keys(NIVEAUS) as Niveau[]).filter((n) => w.zo[n]).map((n) => ({ id: n, naam: t(NIVEAUS[n]), uitleg: t(w.zo[n]!) })) }));
@@ -93,6 +93,7 @@ export function hulpRoutes(app: FastifyInstance) {
     const { id } = req.params; if (!STUK.test(`doc:${id}`)) throw fout(404, "Dit stuk bestaat niet");
     const t = vertaler(req), taal = taalVan(req), a = await inTaal(t, taal), m = met(t, taal), vast = verklaringen(Date.now()).get(`doc:${id}`) ?? null;
     if (id === "privacyverklaring") { const som = kenmerk(await alles(), m.bedrijf); return { titel: t("Privacyverklaring"), som, vast, anders: !!vast && stukVan(id) !== som, voorstel: privacyverklaring(a, m), mist: [!m.bedrijf.naam && t("de naam van je bedrijf"), !m.bedrijf.mail && t("een mailadres voor vragen")].filter(Boolean) as string[] }; }
+    if (id === "afspraken") return { titel: t("Afspraken voor iedereen"), som: "", vast, anders: false, voorstel: afspraken(a, m), mist: [] as string[] };
     const r = a.lijsten.verwerkingen.find((x) => `dpia:${x.id}` === id); if (!r) throw fout(404, "Deze regel bestaat niet meer");
     return { titel: t(`Onderzoek naar de risico's: ${String(r.waarden.naam)}`), som: "", vast, anders: false, voorstel: dpia(r, a, m), mist: [] as string[] };
   };

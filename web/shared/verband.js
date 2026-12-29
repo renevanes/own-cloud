@@ -59,7 +59,7 @@ export const BEPAALT = [
   ["afspraken", "centraallog", "Een regel bepaalt hoe lang het centrale logboek blijft."],
   ["afspraken", "backuptests", "Een regel bepaalt hoe lang elke back-up blijft."],
   ["afspraken", "opslaggebruik", "Regels bepalen hoe lang de prullenbak en oude versies ruimte blijven gebruiken."],
-  ["afspraken", "bewaartermijnen", "Regels bepalen hoe lang iets na zijn bewaartermijn nog in de prullenbak ligt."],
+  ["afspraken", "bewaartermijnen", "Regels bepalen hoe lang iets in de prullenbak ligt, en hoe lang blijft wat anderen bij je invullen."],
   ["bewaartermijnen", "opslaggebruik", "Wat over zijn bewaartermijn heen is en weg mag, maakt ruimte vrij."],
   ["afspraken", "meldingen", "Een regel kan stille uren voor iedereen vooraf invullen of vastzetten."],
   ["afspraken", "thema", "Een regel kan een thema voor iedereen vooraf invullen of vastzetten."],
@@ -109,6 +109,9 @@ export const BEPAALT = [
   ["noodhulp", "compliance", "Of iemand het beheer kan overnemen, telt mee bij Compliance."],
   ["versleuteling", "compliance", "Of de schijven van je servers versleuteld zijn, telt mee bij Compliance."],
   ["zekerheid", "compliance", "Op hoeveel plekken je gegevens staan, telt mee bij Compliance."],
+
+  ["veiligwerken", "compliance", "Wat iemand bij Veilig werken meldt, staat bij Compliance in de lijst Voorvallen."],
+  ["toegang", "compliance", "Eens per half jaar loop je bij Compliance na wie erbij kan."],
 
   // Hoe het eruitziet en wat je hoort
   ["huisstijl", "ondertekening", "De ondertekening gebruikt het logo en de kleur van je huisstijl."],

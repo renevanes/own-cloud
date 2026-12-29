@@ -1,0 +1,9 @@
+{
+ "Bij dit voorval is al {0} keer bewijs vastgezet": "Evidence has already been kept {0} times for this incident",
+ "Logboeken rond een voorval": "Logs around an incident",
+ "Dit is niet gewijzigd sinds het werd vastgezet.": "This has not been changed since it was kept.",
+ "Let op: dit is gewijzigd nadat het werd vastgezet.": "Note: this was changed after it was kept.",
+ "Bewijs vastgezet bij een voorval": "Kept evidence for an incident",
+ "Dit bewijs is er niet meer": "This evidence no longer exists",
+ "{0} keer": "{0} times"
+}

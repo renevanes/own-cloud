@@ -683,7 +683,8 @@ Nieuw per bundel: `includes.users` (aantal gebruikers in de cloud, standaard 1) 
 In plaats van een lijst mag het bestand ook een object zijn: `{ "bundles": [ … ], "costs": { "servers": { "DEV1-M": "16.44" }, "storageGbMonthly": "0.0168", "scalewayServerMonthly": "5.74", "customerMonthly": "1.35" } }`.
 `costs` zijn je geschatte kosten (excl. btw, per maand) per serverformaat, per GB opslag per kopie, per server bij Scaleway
 (IP-adres en schijf) en per klant (Mollie en domeinnaam); het beheer
-zet die naast de prijs van de klant (marge). Niet opgegeven formaten krijgen de plaatshouders uit `DEFAULT_COSTS` in
+zet die naast de prijs van de klant (marge). Hoeft niet: `serversJaar` (per formaat de prijs per maand als je een jaar vooruit betaalt) en `perBetaling`
+(wat één betaling bij Mollie kost, een deel van `customerMonthly`); die tellen mee bij een jaar vast. Niet opgegeven formaten krijgen de plaatshouders uit `DEFAULT_COSTS` in
 `src/broker/config.ts`. **Controleer ze met je eigen facturen.**
 
 **Aanbod en kosten in het beheer.** Bundels die je in het beheer (Aanbod) wijzigt of toevoegt, en de geschatte kosten
@@ -745,6 +746,27 @@ In het beheer onder **Prijs en herziening** (`src/broker/prijs`, `web-dienst/pri
   ingangsdatum valt. Wisselt een klant voor die tijd zelf van bundel of gebruikers, dan vervalt de wijziging voor hem.
 - De voorbeeldvoorwaarden (paragraaf 3) beschrijven dit. Zonder die afspraak in de gepubliceerde tekst kan een herziening niet. Laat
   een jurist de tekst nakijken; zolang mail dicht is, is een bericht in de app misschien niet genoeg.
+
+- **Prijs bij gelijke vergoeding** (`prijs/vast.ts`). Per pakket onthoudt de Dienst wat hij overhoudt. Koopt hij goedkoper in en past hij de kosten aan, dan
+  zegt het scherm welke prijs daarbij hoort. De eigenaar neemt hem over voor nieuwe klanten; wie al klant is gaat mee met de herziening. Kiest hij zelf een
+  prijs bij Aanbod, dan is de vergoeding die daarbij hoort de nieuwe vaste.
+
+### Een jaar vast
+
+Staat uit tot een eigenaar het aanzet (`prijs/jaar.ts`, `prijs/jaarstand.ts`). Keuzes van Rene, 29-12-2026: een korting mag niet ten koste gaan van de
+vergoeding, en wie een jaar vastlegt kan niet tussentijds stoppen en krijgt geen geld terug.
+
+- **De prijs.** De korting is hooguit wat wij besparen: servers met een prijs in `serversJaar`, en elf betalingen minder. Over twaalf maanden blijft er
+  minstens evenveel over als bij losse maanden. De eigenaar mag een hogere prijs kiezen, geen lagere; stijgen de kosten, dan stijgt de laagste prijs mee.
+- **Bestellen** met `termijn: "jaar"` (`POST /v1/orders`). De eerste betaling is het hele jaar; het abonnement bij Mollie begint een jaar later met het gewone
+  maandbedrag (`orders.amount`). Daardoor kloppen opzeggen (tot het einde van het jaar), de herziening (pas daarna) en de factuur (twaalf maanden) vanzelf.
+- **Dat jaar** liggen pakket, gebruikers en extra opslag vast. Meer nodig? Dan vraagt de klant dat, en kan de aanbieder ruimte zonder kosten geven.
+- **Wat wel terugkomt.** Binnen 14 dagen ontbinden geeft het hele bedrag terug. Stopt de aanbieder of levert hij niet, dan ook; dat doet hij met de hand
+  bij Terugbetalen. Zo staat het in de voorbeeldvoorwaarden. Laat een jurist die nakijken, zeker voor consumenten.
+- **Het einde.** 45 dagen vooraf krijgt de klant één keer bericht, in de app en per mail. Daarna loopt het per maand door en is het elke maand opzegbaar.
+  Opnieuw een jaar kiezen, of tijdens het abonnement overstappen naar een jaar, kan nog niet.
+- Klanten zien de keuze pas als de gepubliceerde voorwaarden hem noemen (of als de aanbieder een eigen pagina met voorwaarden heeft).
+- **Inkopen op jaarcontract doe je pas na de bedenktijd**: zegt een klant binnen 14 dagen af, dan zit je anders zelf aan het jaar vast.
 
 ## De weg van een klant in de app
 

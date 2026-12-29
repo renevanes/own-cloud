@@ -29,3 +29,10 @@
 #complianceDlg .cp-vinken dt { color: var(--muted); }
 #complianceDlg .cp-vinken dd { margin: 0 0 6px; }
 #complianceDlg .cp-vinken ul { margin: 0; padding-left: 18px; font-size: var(--fs-small); overflow-wrap: anywhere; }
+#complianceDlg .cp-toegang li { flex-wrap: wrap; gap: 6px; } #complianceDlg .cp-toegang .sv-merk { margin-left: 30px; }
+/* Veilig werken (web/features/veiligwerken.js) */
+#veiligDlg .cp-lees h4 { margin: 14px 0 4px; } #veiligDlg .cp-lees p { margin: 0 0 8px; overflow-wrap: anywhere; }
+#veiligDlg .cp-vraag { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; margin: 0; padding: 0; border: 0; background: none; } #veiligDlg .cp-vraag legend { padding: 0; margin-bottom: 6px; font-weight: 600; overflow-wrap: anywhere; }
+#veiligDlg [data-uitslag] { margin: 4px 0 8px; } #veiligDlg [data-uitslag]:empty { display: none; }
+#veiligDlg .cp-lees { margin-top: 8px; }
+[data-sec="veiligwerken"] .meer-group { max-width: 900px; } [data-sec="veiligwerken"] .form-msg { margin: 0 0 12px; } [data-sec="veiligwerken"] .form-msg:empty { display: none; }

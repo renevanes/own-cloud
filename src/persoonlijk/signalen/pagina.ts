@@ -3,7 +3,7 @@ import { XMLParser } from "fast-xml-parser";
 import { Parser } from "htmlparser2";
 import { veiligAdres } from "../../veiligophalen.js";
 
-export interface Link { adres: string; titel: string }
+export interface Link { adres: string; titel: string; /** Alleen uit een feed: waar het over gaat, zonder opmaak, en wanneer het verscheen. */ tekst?: string; op?: number }
 const MAX_LINKS = 800;
 /** Kleine letters zonder accenten, om te vergelijken. */
 export const vouw = (s: string) => s.normalize("NFD").replace(/\p{Mn}/gu, "").toLowerCase();
@@ -44,7 +44,8 @@ export function leesFeed(tekst: string): { titel: string; links: Link[] } | null
   const rss = d.rss?.channel ?? d["rdf:RDF"]?.channel, items = [...lijst(rss?.item), ...lijst(d["rdf:RDF"]?.item), ...lijst(d.feed?.entry)];
   const links = items.slice(0, MAX_LINKS).flatMap((i) => {
     const los = lijst(i.link), adres = typeof los[0] === "string" ? los[0] : (los.find((l) => !l["@rel"] || l["@rel"] === "alternate") ?? los[0])?.["@href"];
-    try { return [{ adres: veiligAdres(String(adres)).href, titel: woord(i.title).slice(0, 300) }]; } catch { return []; }
+    const op = Date.parse(woord(i.pubDate ?? i.published ?? i.updated ?? i["dc:date"])), over = woord(i.description ?? i.summary).replace(/<[^>]*>/g, " ");
+    try { return [{ adres: veiligAdres(String(adres)).href, titel: woord(i.title).slice(0, 300), ...(over.trim() ? { tekst: netjes(over).slice(0, 4000) } : {}), ...(op ? { op } : {}) }]; } catch { return []; }
   });
   return { titel: woord(rss?.title ?? d.feed?.title), links };
 }
