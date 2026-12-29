@@ -57,6 +57,9 @@ export interface ConsoleState {
   bladElders?: boolean;
   /** Sleutels waarmee Beheer bij een aanbieder iets kan maken (sterk.ts). Alleen hier; je cloud krijgt ze nooit. */
   sterk?: Record<string, import("./sterk.js").Sterk>;
+  /** Na een inbraak met alles nieuw verder (nieuwesleutels.ts): wat er klaarstaat, en waar je cloud eerder zijn opslag had. Je servers krijgen dit niet. */
+  nieuweStart?: import("./nieuwesleutels.js").NieuweStart;
+  vorige?: import("./nieuwesleutels.js").Vorige[];
   /** Een nieuw herstelblad dat al gemaakt is, maar nog niet bevestigd. */
   herstelNieuw?: import("./herstelsleutel.js").Klaargezet;
   /** Wachtwoorden die de console maakte en bewaart (zie wachtwoorden.ts), later op te vragen. */

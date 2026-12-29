@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import { deriveKey, parseKey } from "./crypto.js";
 import type { Oefening } from "./oefening/soort.js";
+import type { Herkomst } from "./herkomst.js";
 import type { StoreConfig } from "./stores.js";
 
 export interface Member {
@@ -106,16 +107,21 @@ export interface ClusterConfig {
   adminOverride?: { settings: Record<string, string>; /** De eigenaar koos zelf deze plek: niet vanzelf terug naar het profiel. */ nietVanzelf?: boolean };
   /** Alleen op een tijdelijke server: dit is niet je cloud maar een oefening (oefening/soort.ts). */
   oefening?: Oefening;
+  /** Je cloud begon opnieuw met nieuwe sleutels: hier staat nog wat niet in de nieuwe opslag is (herkomst.ts). Weg zodra alles over is. */
+  herkomst?: Herkomst[];
+  /** De geheimen van voor de nieuwe sleutels (hex), om open te maken wat er toen in de database op slot ging (slotsleutel.ts). */
+  vorigeGeheimen?: string[];
   /** Extra omgevingsvariabelen voor de app (MAIL_DOMAINS, MAIL_FROM, SMTP_RELAY, …). */
   appEnv: Record<string, string>;
   policy: Policy;
 }
 
 /**
- * Waarmee de startgegevens van een nieuwe server op slot gaan. Ging je cloud terug naar een eerder moment (gat.ts), dan is dat iets anders: een server met een
- * versie die dat nog niet kent zou zonder iets te zeggen de laatste back-up terugzetten. Nu kan hij de startgegevens niet openen en begint hij niet.
+ * Waarmee de startgegevens van een nieuwe server op slot gaan. Ging je cloud terug naar een eerder moment (gat.ts) of kreeg hij nieuwe sleutels (herkomst.ts),
+ * dan is dat iets anders: een server met een versie die dat nog niet kent zou zonder iets te zeggen de laatste back-up terugzetten, of leeg beginnen. Nu kan
+ * hij de startgegevens niet openen en begint hij niet.
  */
-export const startvak = (c: Partial<Pick<ClusterConfig, "stores">>) => (c.stores?.some((s) => s.over?.length) ? "bootstrap-gat" : "bootstrap");
+export const startvak = (c: Partial<Pick<ClusterConfig, "stores" | "herkomst">>) => (c.herkomst?.length || c.stores?.some((s) => s.over?.length) ? "bootstrap-gat" : "bootstrap");
 /** Een nieuwe server weet van tevoren niet welke van de twee het is. */
 export const STARTVAKKEN = ["bootstrap", "bootstrap-gat"];
 

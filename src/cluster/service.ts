@@ -16,6 +16,7 @@ import { keuzes, schemaVoor } from "./backupkeuzes.js";
 import { losRonde, teWissen, weggooikeuze } from "./lossebackups.js";
 import { snapshotNodig, listSnapshots, prune, storedUpTo } from "./backup.js";
 import { hoeVer } from "./hoever.js";
+import { bronnen, herkomstRonde, nogOver } from "./herkomst.js";
 import { makeStore, type ObjectStore, type StoreConfig } from "./stores.js";
 import { RaftNode, type DataLog } from "./raft.js";
 import { openMsg, rpc, sealMsg, verifyGet } from "./transport.js";
@@ -104,6 +105,8 @@ export class ClusterService {
   raft!: RaftNode;
   keys: Keys;
   stores: ObjectStore[];
+  /** De opslag van voor je nieuwe sleutels, alleen om te lezen (herkomst.ts). Leeg zodra alles over is. */
+  bronnen: ObjectStore[];
   db?: Database.Database;
   rpcServer?: FastifyInstance;
   self: Member;
@@ -161,6 +164,7 @@ export class ClusterService {
       losgelaten: () => { if (this.due("losgelaten", 10 * 60_000)) this.event("store", "Een bestand staat na een minuut nog op één server. De rest van je cloud gaat vast door, het bestand volgt.", "warn"); },
     });
     this.stores = cfg.kind === "data" ? cfg.stores.map(makeStore) : [];
+    this.bronnen = cfg.kind === "data" ? bronnen(cfg) : [];
     this.opslagstemmen = new Opslagstemmen({
       zelf: cfg.nodeId, sleutel: this.keys.manifest ?? this.keys.cluster, begin: () => this.cfg.opvolging ?? 0, tijden: timings, bronnen: () => stembronnen(this),
       leider: () => (this.raft.isLeader() && this.leaderInit ? { term: this.raft.term, id: this.self.id } : null), telt: (id) => this.raft.telt(id),
@@ -407,6 +411,7 @@ export class ClusterService {
       if (this.db) {
         if (this.due("adminCfg", 5000)) await this.doorloop.stap("config", "Instellingen overnemen", () => this.applyAdminConfig()).catch((e) => console.error("config:", e.message));
         if (this.due("caddy", 10_000)) this.schrijfCaddy();
+        if (this.due("herkomst", process.env.CLUSTER_FAST === "1" ? 1000 : 60_000)) herkomstRonde(this, this.cfgFile);
         if (!this.cfg.oefening) bestanden.verdeel(this);
         if (this.due("schijf", process.env.CLUSTER_FAST === "1" ? 3000 : 5 * 60_000)) void schijfRonde(this).catch((e) => console.error("schijf:", (e as Error).message));
         await this.doorloop.stap("spool", "Binnengekomen mail doorgeven", () => spool.flushSpool(this)).catch((e) => console.error("spool:", e.message));
@@ -807,7 +812,7 @@ export class ClusterService {
           lastSnapshotAt: this.lastSnapshotAt || null,
           lastDrill: laatsteTestKort(this.db),
           jobs: this.db.prepare("SELECT id, type, status, error, created FROM cluster_jobs ORDER BY created DESC LIMIT 10").all(),
-          update: updates.updateSummary(this),
+          update: updates.updateSummary(this), vorige: nogOver(this),
           events: this.db.prepare("SELECT ts, level, kind, message FROM cluster_events WHERE kind != 'job' ORDER BY id DESC LIMIT 30").all(),
         };
       }
@@ -1018,7 +1023,7 @@ export class ClusterService {
     };
     delete base.bootstrapTerm;
     if (node.kind === "witness") {
-      return { ...base, masterKey: undefined, clusterKey: this.keys.cluster.toString("hex"), stores: [], providers: {}, dns: [], appEnv: {} };
+      return { ...base, masterKey: undefined, herkomst: undefined, vorigeGeheimen: undefined, clusterKey: this.keys.cluster.toString("hex"), stores: [], providers: {}, dns: [], appEnv: {} };
     }
     return base;
   }

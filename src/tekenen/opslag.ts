@@ -12,7 +12,7 @@ import { linkHooguit, nieuweLink } from "../bestanden/linkslot.js";
 import { openJson, sealJson } from "../cluster/crypto.js";
 import { runtime } from "../cluster/runtime.js";
 import { FEATURES } from "../cluster/updates.js";
-import { config } from "../config.js";
+import { slotsleutel } from "../slotsleutel.js";
 import { db, getSetting, setSetting } from "../db.js";
 import { registreerVertrek } from "../vertrek/index.js";
 import type { Veld } from "./pdfdraad.js";
@@ -71,7 +71,7 @@ export function wis(s: Pick<Stuk, "id">) { maakLos(s); for (const t of ["teken_m
 
 // ───────── De links ─────────
 
-const sleutel = () => crypto.createHash("sha256").update(`tekenen:${config.sessionSecret}`).digest();
+const sleutel = () => slotsleutel("tekenen");
 export interface Geheim { token: string; code: string }
 /** De link en de code, zodat je ze nog eens kunt doorgeven. null: er is er geen, of hij is niet meer te lezen (dan kan een nieuwe). */
 export function geheimVan(m: Pick<Mens, "id" | "link" | "token_hash">): Geheim | null {

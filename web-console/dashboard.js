@@ -3,6 +3,7 @@ import { europeMap } from "/shared/europe.js";
 import { icoon } from "/shared/iconen.js";
 import { inGebruik, nuHtml } from "/shared/soevereiniteit.js";
 import { adresNoot, koppelAdres } from "./adreswijzer.js";
+import { nieuwNoot } from "./nieuwesleutels.js";
 import { bedenktijdRegel, renderAbo } from "./abonnement.js";
 import { $, api, busy, checkButton, esc, eur, eurStr, FLAGS, mbStr, NATIVE, openCheckout, placeName, root, time } from "./basis.js";
 import { renderAanbiederTeaser } from "./hub-regels.js";
@@ -203,7 +204,7 @@ export async function renderDash() {
     openAlsKlaar(s);
     // Op de telefoon staan onderhoud en versies in een uitklapblok, zodat het overzicht op één scherm past.
     side.innerHTML = `
-      <h1>${TITEL[s.state]}</h1>${s.live?.update?.current ? `<p class="cloudversie">Cloudversie <b>${esc(s.live.update.current)}</b></p>` : ""}<p class="state">${zin(s, nodes)}</p>${adresNoot(s.adres)}
+      <h1>${TITEL[s.state]}</h1>${s.live?.update?.current ? `<p class="cloudversie">Cloudversie <b>${esc(s.live.update.current)}</b></p>` : ""}<p class="state">${zin(s, nodes)}</p>${adresNoot(s.adres)}${nieuwNoot(s)}
       <div class="actions">
         ${openKnop(s)}${wekKnop(s)}${["asleep", "unreachable"].includes(s.state) ? `<a class="btn" href="#verder">Ergens anders verder</a>` : ""}
         ${s.state === "awake" && s.live?.update?.available && !s.live.update.running ? `<button class="btn" id="upd">Bijwerken naar ${esc(s.live.update.available)}</button>` : ""}

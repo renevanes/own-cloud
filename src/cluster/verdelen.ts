@@ -236,7 +236,7 @@ function ruimKennis(svc: ClusterService, weet: ReturnType<typeof kennis>, refs: 
 
 /** Staat dit bestand nergens meer waar het meteen te lezen is? Dan laten we het uit het archief halen; dat duurt een paar uur. */
 export async function vraagUitArchief(svc: ClusterService, rel: string) {
-  for (const s of svc.stores) {
+  for (const s of [...svc.stores, ...svc.bronnen]) {
     if (!s.uitArchief) continue;
     try { await s.uitArchief(`blobs/${rel}`, NOG_EVEN); return true; } catch { /* staat daar niet, of kan niet */ }
   }

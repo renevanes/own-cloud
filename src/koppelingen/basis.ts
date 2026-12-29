@@ -1,6 +1,5 @@
 /** Wat elke koppeling gemeen heeft: de soorten diensten, de gegevens en hoe die op slot gaan. */
-import crypto from "node:crypto";
-import { config } from "../config.js";
+import { slotsleutel } from "../slotsleutel.js";
 import { sealJson, openJson } from "../cluster/crypto.js";
 import type { Reactie } from "../veiligophalen.js";
 import type { Readable } from "node:stream";
@@ -85,7 +84,7 @@ export const alleDiensten = () => [...diensten.values()];
 export const dienst = (id: string) => diensten.get(id);
 export const fout = (tekst: string, statusCode = 400) => Object.assign(new Error(tekst), { statusCode });
 export interface Rij { id: string; user_id: number; dienst: string; naam: string; velden: string; gedeeld: number; gemaakt: number; gelukt: number | null; fout: string | null }
-export const sleutel = () => crypto.createHash("sha256").update(`koppelingen:${config.sessionSecret}`).digest();
+export const sleutel = () => slotsleutel("koppelingen");
 export const dicht = (id: string, v: Velden) => sealJson(sleutel(), v, `koppeling:${id}`).toString("base64");
 export const veldenVan = (r: Pick<Rij, "id" | "velden">): Velden => openJson<Velden>(sleutel(), Buffer.from(r.velden, "base64"), `koppeling:${r.id}`);
 export interface Opties { methode?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "PROPFIND" | "REPORT" | "MKCOL" | "MOVE"; json?: unknown; formulier?: Record<string, string>; inhoud?: string | Uint8Array; kop?: Record<string, string>; max?: number; tijd?: number }

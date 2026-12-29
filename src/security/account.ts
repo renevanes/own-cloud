@@ -3,6 +3,7 @@ import crypto from "node:crypto";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { db, setSetting } from "../db.js";
 import { config } from "../config.js";
+import { slotsleutel } from "../slotsleutel.js";
 import { createToken, passwordHashOf, requireAuth, setSessionCookie, uid, verifyPassword } from "../auth.js";
 import { getUser, OWNER_ID } from "../users.js";
 import { seal, open } from "../cluster/crypto.js";
@@ -18,7 +19,7 @@ import { linksOn, setLinks } from "../bestanden/linksaan.js";
 import { dicht, sluit } from "../toestellen/index.js";
 
 type Mfa = { user_id: number; secret: string | null; pending: string | null; last_step: number; recovery: string; updated: number };
-const key = () => crypto.createHash("sha256").update(`mfa:${config.sessionSecret}`).digest();
+const key = () => slotsleutel("mfa");
 const encrypt = (s: Buffer, userId: number) => seal(key(), s, `mfa:${userId}`).toString("base64");
 const decrypt = (s: string, userId: number) => open(key(), Buffer.from(s, "base64"), `mfa:${userId}`);
 const hash = (s: string) => crypto.createHash("sha256").update(s).digest("hex");

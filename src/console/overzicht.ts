@@ -26,7 +26,7 @@ export async function status<L extends { done: boolean }>(c: AdminConfig, launch
   const stil = !(launch && !launch.done) && !st.live?.leader && st.manifest && st.manifest.state !== "asleep" ? await waarom(c, st.manifest, appUrl) : null;
   const state = launch && !launch.done ? "starting"
     : st.live?.leader ? (st.live.sleeping ? "falling-asleep" : "awake")
-    : st.manifest?.state === "asleep" ? "asleep" : stil === "draait" || stil === "dicht" ? "blocked" : st.manifest ? "unreachable" : "new";
+    : st.manifest?.state === "asleep" ? "asleep" : stil === "draait" || stil === "dicht" ? "blocked" : st.manifest || c.herkomst ? "unreachable" : "new";
   return { state, ...(stil === "half" ? { half: true } : {}), domain: c.domain, appUrl, manifest: st.manifest, live: st.live, launch, adres: st.live?.leader && !st.live.sleeping ? await adreswijzer(c, st.live.nodes) : null };
 }
 

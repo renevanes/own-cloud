@@ -5,15 +5,14 @@
  * Een oudere versie kan een slot (en een zwaarder bewaard inlogwachtwoord, auth.ts) niet lezen. Daarom schrijven we de nieuwe vorm pas als alle
  * servers hem kennen én elke versie waar deze cloud nog naar terug kan ook (runtime.nieuwSlot, cluster/updates.ts). Lezen kan altijd allebei.
  */
-import crypto from "node:crypto";
 import type { Database } from "better-sqlite3";
 import { open, seal } from "./cluster/crypto.js";
 import { runtime } from "./cluster/runtime.js";
-import { config } from "./config.js";
+import { slotsleutel } from "./slotsleutel.js";
 
 export const SLOTEN_FEATURE = "sloten-v1";
 const BEGIN = "slot1:";
-const sleutel = () => crypto.createHash("sha256").update(`instellingen:${config.sessionSecret}`).digest();
+const sleutel = () => slotsleutel("instellingen");
 const geheim = (key: string) => ["gmail_password", "gmail_prev_send", "mail_relay", "mailkopie_bronnen"].includes(key) || key.startsWith("mailkopie_token_");
 
 /** De waarde zoals hij in de database hoort te staan. */

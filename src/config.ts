@@ -38,6 +38,8 @@ export const config = {
   dkimKeyFile: process.env.DKIM_KEY_FILE || "",
   /** Geheim voor sessiecookies. */
   sessionSecret: sessionSecret(),
+  /** Het geheim van voordat je cloud nieuwe sleutels kreeg: alleen om nog open te maken wat er toen op slot ging (slotsleutel.ts). */
+  vorigeGeheimen: (process.env.SESSION_SECRET_VORIGE ?? "").split(",").filter(Boolean),
   /** Token voor de privé iCal-feed (abonneren vanaf telefoon). */
   icalToken: process.env.ICAL_TOKEN || "",
   maxMessageBytes: 50 * 1024 * 1024,

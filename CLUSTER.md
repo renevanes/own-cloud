@@ -153,8 +153,21 @@ Na de start blijft de console nuttig:
 - **Terug naar een eerder moment** (`src/cluster/gat.ts`, `src/cluster/terugkijken.ts`): bij *Ergens anders verder* kun je in plaats van de laatste back-up een moment kiezen. Elke opslagplaats krijgt dan een gat: wat er
   tussen dat moment en de nieuwe start in kwam telt niet mee, en van een bestand dat daarna is overschreven of gewist geldt de versie van ervoor. Dat gaat op de tijd die de opslag er zelf bij zette, nooit op een tijd
   uit een naam of uit de inhoud. Het gat hoort bij de instellingen van de opslag (`over`), dus elke server en Beheer kijken er hetzelfde naar, en er wordt niets gewist. Bewaart een opslag geen oude versies, dan is wat
-  overschreven werd daar niet meer terug te halen, en komt het uit een andere. Is er ingebroken (*Er is ingebroken* in Beheer), dan kan het ook terwijl de oude cloud nog antwoordt; die gaat daarna op slot. Wat dit niet
-  doet: je sleutels vervangen. Doe dat zelf bij je aanbieders en je opslag. Tests: `test/terugkijken.test.ts`, `test/verdertoen.test.ts`.
+  overschreven werd daar niet meer terug te halen, en komt het uit een andere. Is er ingebroken (*Er is ingebroken* in Beheer), dan kan het ook terwijl de oude cloud nog antwoordt; die gaat daarna op slot. Tests: `test/terugkijken.test.ts`,
+  `test/verdertoen.test.ts`.
+- **Verder met nieuwe sleutels** (`src/console/nieuwesleutels.ts`, `src/cluster/herkomst.ts`). Bij een inbraak staat *Alles nieuw* voorgekozen: een nieuwe hoofdsleutel, een nieuwe opslag, een nieuwe sleutel van je
+  aanbieder en een nieuw wachtwoord.
+  - Tot de start staat dat apart in de kluis (`console.nieuweStart`). De oude cloud krijgt er niets van te zien, ook niet via de kopie van je instellingen in de oude opslag. Wat je bij dezelfde aanbieder als nieuwe sleutel
+    invult mag niet de oude zijn. Waar je DNS geregeld wordt komt uit de instellingen van het gekozen moment.
+  - De oude opslag is daarna alleen nog om te lezen (`herkomst` in `cluster.json`, met het gat erin, dat nu nooit meer eindigt). Wat eruit komt gaat onderweg van de oude naar de nieuwe sleutel, dus de rest van de cloud
+    merkt er niets van. Alles wat ontbreekt haalt de server daar zelf op en zet hij in de nieuwe opslag.
+  - Staan alle bestanden en een volledige back-up in elke nieuwe opslag, dan vergeet elke server de oude opslag en zijn sleutel (`herkomst_af`), en doen de kopie van je instellingen en Beheer dat ook. Tot die tijd zegt
+    het overzicht hoeveel bestanden er nog komen, en wachten de back-uptests. De scheidsrechter krijgt niets van de oude sleutels.
+  - Wat in de database zelf op slot zit (codes voor inloggen in twee stappen, toegang tot andere diensten) gaat open met het geheim van vroeger (`vorigeGeheimen`, `src/slotsleutel.ts`) en bij de volgende wijziging op slot
+    met het nieuwe. Iedereen logt opnieuw in.
+  - Je herstelblad houdt zijn sleutel, want die kennen je servers niet. De opslag die erop staat is wel anders, dus Beheer vraagt om een nieuw blad. De oude hoofdsleutel blijft in je kluis (`console.vorige`), voor als je
+    later nog iets in de oude opslag zoekt. Een kluis zonder eigen herstelsleutel krijgt eerst een nieuw blad.
+  - Wat dit niet doet: de oude sleutels bij je aanbieders intrekken en wachtwoorden van andere diensten vervangen. Test: `test/nieuwesleutels.test.ts`.
 - **Het adres bij een verhuizing** (`src/console/adreswijzer.ts`). Houdt je cloud de DNS bij, dan verhuist het adres vanzelf mee. Regel je de DNS zelf, dan zegt het overzicht welk adres er bij `cloud.` en `mail.` moet
   staan en welk oud adres weg moet, tot het klopt. Bij *Domein koppelen* kan je cloud het overnemen met *Alleen het adres bijhouden* (`alleenAdressen`): hij blijft dan van de regels voor mail af, en bij deSEC krijgt hij
   een eigen sleutel die alleen die vier regels kan wijzigen. Mag jouw token geen sleutels maken, dan gebruikt hij dat token zelf.

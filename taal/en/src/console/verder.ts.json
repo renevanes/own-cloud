@@ -4,6 +4,7 @@
  "Kies een moment van voor de inbraak.": "Choose a moment from before the break-in.",
  "In je opslag staat geen back-up, of geen enkele opslag antwoordt. Zonder back-up kan je cloud niet verder.": "There is no backup in your storage, or none of your storage answers. Your cloud can't continue without a backup.",
  "Je cloud antwoordt op zijn eigen adres, maar Beheer komt er via dit netwerk niet bij. Probeer een ander netwerk, bijvoorbeeld de mobiele verbinding van je telefoon.": "Your cloud answers at its own address, but Management can't reach it over this network. Try another network, for example your phone's mobile connection.",
+ "Nieuwe sleutels zijn er alleen na een inbraak.": "New keys are only for after a break-in.",
  "Je cloud draait gewoon. Verhuizen doe je in je cloud, bij Profiel.": "Your cloud is running normally. You move it in your cloud, under Profile.",
  "Van voor dat moment staat er geen volledige back-up in je opslag. Kies een later moment.": "There is no full backup from before that moment in your storage. Choose a later moment.",
  "{0} heeft nu geen server met {1} GB schijf, en dat heeft je cloud nodig. Kies een andere aanbieder.": "{0} has no server with a {1} GB disk right now, and your cloud needs that. Choose another provider.",
@@ -11,5 +12,7 @@
  "Kies een moment dat al geweest is.": "Choose a moment in the past.",
  "Kies eerst een plek.": "Choose a place first.",
  "Vul nog in: {0}.": "Still to fill in: {0}.",
+ "Maak eerst een nieuwe opslag.": "Make new storage first.",
+ "Deze sleutel had je cloud al, dus de inbreker kent hem ook. Maak bij {0} een nieuwe.": "Your cloud already had this key, so the intruder knows it too. Make a new one at {0}.",
  "Je aanbieder regelt waar je cloud draait. Vraag het daar, of stap over.": "Your provider decides where your cloud runs. Ask them, or switch."
 }
