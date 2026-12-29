@@ -26,6 +26,7 @@ import { config } from "./config.js";
 import { VERSION } from "./version.js";
 import { indelingNu } from "./indeling.js";
 import { heeftRecht } from "./rollen/index.js";
+import { magNiet } from "./rechten/index.js";
 import { getSetting } from "./db.js";
 import { inEenKeer } from "./momentopname.js";
 
@@ -45,6 +46,7 @@ export const overMij = (id: number, persoon: number) => ({
   ...(eigenaarGevraagd(id) ? { eigenaarGevraagd: true } : {}),
   ...(heeftRegels(id) ? { regels: true } : {}),
   ...(overgezet(persoon) ? { overgezet: true } : {}),
+  ...((niet) => (niet.length ? { magNiet: niet } : {}))(magNiet(persoon)),
 });
 
 export function mijRoutes(app: FastifyInstance) {

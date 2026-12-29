@@ -14,6 +14,7 @@ import { db } from "../db.js";
 import { delingVan } from "../groepen/delen.js";
 import { postVan } from "../groepen/post.js";
 import { findLogin, getUser } from "../users.js";
+import { logRol } from "../rechten/stand.js";
 import { rollenDicht } from "./index.js";
 
 /** Hoe lang het blijft kiest de eigenaar (src/bewaren.ts); per jaar hooguit zoveel regels. */
@@ -40,7 +41,7 @@ const HANDELINGEN: Record<string, Regel> = {
   "PUT /api/beleid": { doe: (req) => ({ soort: "regel", detail: String(body(req).id) }) }, "PUT /api/groepen/:id/beleid": { doe: (req) => ({ soort: "regel", over: id(req), detail: String(body(req).id) }) },
   "POST /api/users/:id/vertrek": over("overdracht-vraag"),
   "POST /api/toestellen/dicht": { doe: (req) => (body(req).persoon && body(req).persoon !== persoon(req) ? { soort: "toestel-dicht", over: body(req).persoon } : null) },
-  "PUT /api/users/:id/rol": { doe: (req) => ({ soort: "rol", over: id(req), detail: body(req).rol }) },
+  "PUT /api/users/:id/rol": { doe: (req) => ({ soort: "rol", over: id(req), detail: logRol(body(req).rol) }) },
   "POST /api/postvakken": { doe: (_r, a) => ({ soort: "postvak-bij", over: a().id }) },
   "PATCH /api/postvakken/:id": { doe: (req) => (body(req).members ? { soort: "postvak-leden", over: id(req) } : null) },
   "DELETE /api/postvakken/:id": weg("postvak-weg"),

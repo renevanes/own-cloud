@@ -18,6 +18,7 @@ import { gezien } from "../bestanden/gezien.js";
 import { sendContent } from "../bestanden/stuur.js";
 import { db } from "../db.js";
 import { bestandErbij } from "../delen/erbij.js";
+import { regels } from "../inlogregels.js";
 import { magDaarheen } from "../kluis/plek.js";
 import { visitorKey } from "../net.js";
 import { checkRateLimit } from "../security/rateLimit.js";
@@ -52,7 +53,8 @@ export async function computerDavRoutes(app: FastifyInstance) {
   });
 
   await app.register(async (s) => {
-    s.addHook("onRequest", async (req) => { const c = wieVraagt(req); if (!c) throw fail(401, "Deze computer is niet meer gekoppeld. Koppel hem opnieuw."); req.computer = c; });
+    s.addHook("onRequest", async (req) => { const c = wieVraagt(req); if (!c) throw fail(401, "Deze computer is niet meer gekoppeld. Koppel hem opnieuw."); req.computer = c;
+      if (!regels.rechten.programma(c.user_id, ["bestanden"]).length) throw fail(403, "Bestanden op je computer bijhouden staat voor jou uit. De eigenaar van de cloud kan dat veranderen."); });
     s.addHook("preHandler", async (req, reply) => { const why = ["GET", "HEAD"].includes(req.method) || /\/(?:stand|boom)$/.test(req.routeOptions.url ?? "") ? null : blocked(); if (why) return reply.code(503).header("Retry-After", "30").send({ error: why }); });
     const ik = (req: FastifyRequest) => req.computer!.user_id;
     const mag = (req: FastifyRequest, id: number, wat: "lezen" | "write" | "beheer") => {

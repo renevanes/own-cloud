@@ -18,6 +18,10 @@ test("zoeken let nergens op accenten: notities, contacten, klanten, recepten, be
   };
   await zoek("notities", "#noteSearch", "#noteList [data-id]");
   await zoek("contacten", ".contact-bar input", "#contactList [data-edit]");
+  // Bij Rechten staat het zoekveld er vanaf negen mensen.
+  await post("/api/users/veel", { mensen: ["Cadeau-ideeën", "Iets anders", ..."123456".split("").map((n) => `Iemand ${n}`)].map((name, i) => ({ name, localpart: `accent${i}` })) });
+  await page.evaluate(() => { location.hash = "instellingen/rechten"; }); await expect(page.locator("[data-zoek]")).toBeVisible();
+  for (const q of ["IDEEEN", "ideeën"]) { await page.locator("[data-zoek]").fill(q); await expect(page.locator("[data-mensen] [data-wie]"), q).toHaveCount(1); await expect(page.locator("[data-mensen] [data-wie]")).toContainText("Cadeau-ideeën"); }
   await zoek("werk/klanten", "#werkZoek", "#klantLijst [data-klant]");
   await zoek("thuis/recepten", "#receptZoek", '[data-ga^="recepten/"]');
   await zoek("bestanden", "#filesSearch", "#fileList .file-row");
