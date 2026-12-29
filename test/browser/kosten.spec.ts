@@ -18,6 +18,17 @@ test("kosten op de telefoon: kort scherm, budget, vaste kosten en budget per per
   await expect(root.locator('[role="meter"]')).toHaveAttribute("aria-valuenow", "90"); await expect(root.locator(".kosten-kop")).toContainText("2,00 over van je budget");
   await root.locator("summary", { hasText: "Vaste kosten" }).click(); await root.locator("#postForm input[name=naam]").fill("Domein <i>"); await root.locator("#postForm input[name=bedrag]").fill("36"); await root.locator("#postForm button").click();
   await expect(root.locator(".kosten-kop")).toContainText("1,00 boven je budget"); await expect(root).toContainText("Domein <i>");
+  // Alles waar je voor betaalt op een rij, met het verkeer per server en opslag, en de btw.
+  await root.locator("summary", { hasText: "Wat er meetelt" }).click(); const rij = (naam: string) => root.locator("details[open] li", { hasText: naam });
+  await expect(rij("Verkeer naar buiten")).toContainText("1,70"); await expect(rij("Verkeer naar buiten")).toContainText("ook tussen je clouds"); await expect(rij("Verkeer naar binnen")).toContainText("Gratis"); await expect(rij("Oude versies")).toContainText("0,50"); await expect(rij("Domeinnaam")).toContainText("3,00");
+  if (process.env.SCHERM) await page.screenshot({ path: `${process.env.SCHERM}/meetelt.png`, fullPage: true });
+  await root.locator("[data-delen=verkeer]").click(); const venster = page.locator("dialog[open]");
+  await expect(venster).toContainText("Naar je andere servers 21"); await expect(venster).toContainText("De eerste 75 GB per maand is gratis voor al je opslag daar samen, daarna € 1,00 per 100 GB"); await expect(venster).toContainText("De eerste 20.000 GB per maand is gratis, daarna € 0,10 per 100 GB"); await expect(venster).toContainText("We weten niet wat deze aanbieder hiervoor rekent");
+  if (process.env.SCHERM) await page.screenshot({ path: `${process.env.SCHERM}/verkeer.png` });
+  await venster.getByRole("button", { name: "Sluiten" }).click(); await expect(page.locator("dialog[open]")).toHaveCount(0);
+  const btw = async (n: string) => { await root.locator("[data-delen=btw]").click(); await venster.locator("input").fill(n); await venster.locator("button.primary").click(); };
+  await btw("99"); await expect(venster.locator(".error")).toContainText("tussen 0 en 30"); await venster.locator("input").fill("21"); await venster.locator("button.primary").click(); await expect(page.locator("dialog[open]")).toHaveCount(0);
+  await expect(root.locator(".kosten-kop")).toContainText("24,78 per maand, met btw"); await expect(rij("Btw")).toContainText("21% zit bij de bedragen"); await btw(""); await expect(root.locator(".kosten-kop")).toContainText("21,00 per maand, zonder btw");
   // Het verbruik bij één aanbieder, per maand en per soort.
   await root.locator("summary", { hasText: "Per aanbieder" }).click(); await root.locator('[data-aanbieder="upcloud"]').click();
   await expect(page.locator("dialog[open] [data-maand]")).toContainText("Opslag"); await expect(page.locator("dialog[open] [data-maand]")).toContainText("4,50"); await expect(page.locator("dialog[open]")).toContainText("Je tegoed is € 6,00");
