@@ -122,9 +122,9 @@ test("opslag: de prijs van nu uit de openbare lijst, per soort, en alleen als hi
   assert.match(berichten()[0].tekst, /^100 GB gewone opslag in Amsterdam kost nu € 3,50 per maand\. Dat was € 1,75\.$/);
 });
 
-test("Hetzner: het vaste adres komt uit de prijslijst", async (t) => {
+test("Hetzner: het vaste adres komt uit de prijslijst, zonder btw", async (t) => {
   process.env.EIGEN_HETZNER_API = await nep(t, (u) => (u.pathname === "/pricing" ? { pricing: { primary_ips: [{ type: "ipv6", prices: [] }, { type: "ipv4", prices: [{ location: "hel1", price_monthly: { net: "0.5000", gross: "0.6050" } }] }] } } : undefined));
   t.after(() => { delete process.env.EIGEN_HETZNER_API; });
   const s = getAdapter("hetzner")!.servers!;
-  assert.deepEqual([await s.fetchBij!({ token: "t" }, "hel1"), await s.fetchBij!({ token: "t" }, "fsn1")], [0.605, null]);
+  assert.deepEqual([await s.fetchBij!({ token: "t" }, "hel1"), await s.fetchBij!({ token: "t" }, "fsn1")], [0.5, null]);
 });
