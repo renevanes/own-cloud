@@ -86,8 +86,10 @@ interface Werk {
   /** Het beleid en de voorkeur van ervoor, om terug te kunnen. */
   beleid: string | null; voorkeur: Voorkeur | null;
   bedrag: number; fout?: string;
-  /** Niet voor het profiel: de eigenaar maakte deze ene server groter (vergroten.ts). */
-  groter?: { van: string };
+  /** Eén server komt in de plaats van deze ene: dan krijgt hij ook zijn eigen naam. */
+  naam?: string;
+  /** Niet voor het profiel: de eigenaar maakte één server groter (vergroten.ts). */
+  groter?: boolean;
 }
 const BEZIG: Fase[] = ["bij", "kijk", "weg", "los"];
 
@@ -346,13 +348,14 @@ function zetBeleid(svc: ClusterService, servers: PlanServer[]) {
   zet(svc, "cluster_policy", { ...nu, minDataNodes: tel("data"), witnesses: tel("witness"), autoHeal: true, ...(placement.length ? { placement } : {}) });
 }
 
-export function begin(svc: ClusterService, plan: Pick<Plan, "servers" | "erbij" | "weg" | "bedrag"> & Partial<Pick<Plan, "los">>, nu: Staat[], vanzelf: boolean, vorigeKeuze: Voorkeur | null, groter?: Werk["groter"]) {
+export function begin(svc: ClusterService, plan: Pick<Plan, "servers" | "erbij" | "weg" | "bedrag"> & Partial<Pick<Plan, "los">>, nu: Staat[], vanzelf: boolean, vorigeKeuze: Voorkeur | null, groter = false) {
   magBeginnen(svc);
+  const naam = plan.erbij.length === 1 && plan.weg.length === 1 && plan.erbij[0].kind === plan.weg[0].kind ? plan.weg[0].nodeId : null;
   if (raaktAdres(plan) && !adresVanzelf(svc) && !adresDomein(svc)) throw fout(409, GEEN_DOMEIN);
   for (const s of plan.erbij) if (!svc.cfg.providers[s.provider]) throw fout(409, `Je cloud heeft geen sleutel van ${s.naam} meer. Vul hem in bij Aanbieders.`);
   svc.db!.transaction(() => {
     const spawn = plan.erbij.map((s) => createJob(svc, "spawn", { kind: s.kind, provider: s.provider, region: s.region, size: s.size, country: s.country, ...schijfKeuze(s) }));
-    const w: Werk = { fase: "bij", begonnen: Date.now(), sinds: Date.now(), vanzelf, servers: plan.servers, vorige: nu.map(({ vast: _v, oordeel: _o, ...s }) => s), weg: plan.weg.map((s) => s.nodeId!), los: (plan.los ?? []).map((s) => s.naam), spawn, beleid: svc.getSetting("cluster_policy") ?? null, voorkeur: vorigeKeuze, bedrag: plan.bedrag, ...(groter ? { groter } : {}) };
+    const w: Werk = { fase: "bij", begonnen: Date.now(), sinds: Date.now(), vanzelf, servers: plan.servers, vorige: nu.map(({ vast: _v, oordeel: _o, ...s }) => s), weg: plan.weg.map((s) => s.nodeId!), los: (plan.los ?? []).map((s) => s.naam), spawn, beleid: svc.getSetting("cluster_policy") ?? null, voorkeur: vorigeKeuze, bedrag: plan.bedrag, ...(naam ? { naam } : {}), ...(groter ? { groter } : {}) };
     zet(svc, "plaats_werk", w);
     zet(svc, "plaats_vooraf", null);
   })();
@@ -368,6 +371,7 @@ const bericht = (titel: string, tekst: string, sleutel: string) => { meld(OWNER_
 function terugdraaien(svc: ClusterService, w: Werk, fase: "mislukt" | "gestopt", reden: string) {
   svc.db!.transaction(() => {
     svc.setSettingRaw("cluster_policy", w.beleid ?? "{}");
+    if (w.naam) neemNaamMee(svc, nodeVan(svc, w.spawn[0]) ?? "", w.naam);
     for (const id of w.spawn) {
       const j = taak(svc, id), n = nodeVan(svc, id);
       if (j && ["pending", "running"].includes(j.status)) svc.db!.prepare("UPDATE cluster_jobs SET status = 'failed', error = 'gestopt', updated = ? WHERE id = ?").run(Date.now(), id);
@@ -459,7 +463,7 @@ async function stap(svc: ClusterService, w: Werk) {
       return bericht("Je cloud aanpassen lukte niet", "Een nieuwe server maken lukte niet. Alles is gebleven zoals het was.", `mis:${w.begonnen}`);
     }
     if (jobs.some((j) => j!.status !== "done")) return;
-    svc.db!.transaction(() => { zetBeleid(svc, w.servers); if (w.groter) neemNaamMee(svc, w.groter.van, nodeVan(svc, w.spawn[0])); naar("kijk"); })();
+    svc.db!.transaction(() => { zetBeleid(svc, w.servers); if (w.naam) neemNaamMee(svc, w.naam, nodeVan(svc, w.spawn[0])); naar("kijk"); })();
     return;
   }
   if (w.fase === "kijk") {

@@ -20,6 +20,7 @@ const { neemNaamMee } = await import("../src/cluster/onderdelen/namen.js");
 const { WEG } = await import("../src/cluster/onderdelen/bij/weg.js");
 const { herstartStap, HERSTART_MAX, machine, waaromNiet } = await import("../src/cluster/herstart.js");
 const { place } = await import("../src/cluster/places.js");
+const { profielRonde } = await import("../src/cluster/profiel.js");
 
 const PW = "een-goed-wachtwoord-123", MIN = 60_000, UUR = 60 * MIN;
 net.certificaat = async () => null;
@@ -157,10 +158,14 @@ test("groter maken: de keuzes met prijs, en het plan dat daarna loopt", async ()
   setSetting("plaats_basis", "2"); setSetting("plaats_voorkeur", JSON.stringify({ profiel: "balans", zelf: true })); await vraag("PUT", `/api/cluster/onderdelen/${id("s1")}/naam`, { naam: "Hoofd" });
   assert.equal((await doe({})).code, 200);
   const w = JSON.parse(getSetting("plaats_werk")!), j = db.prepare("SELECT type, params FROM cluster_jobs").all() as { type: string; params: string }[];
-  assert.partialDeepStrictEqual(w, { fase: "bij", weg: ["n1"], bedrag: 15, groter: { van: "n1" }, servers: [{ size: "groot", nodeId: null }], vorige: [{ size: "klein", nodeId: "n1" }] });
+  assert.partialDeepStrictEqual(w, { fase: "bij", weg: ["n1"], bedrag: 15, groter: true, naam: "n1", servers: [{ size: "groot", nodeId: null }], vorige: [{ size: "klein", nodeId: "n1" }] });
   assert.deepEqual(j.map((x) => x.type), ["spawn"]); assert.partialDeepStrictEqual(JSON.parse(j[0].params), { kind: "data", provider: "proef", region: "a", size: "groot" });
   assert.equal(JSON.parse(getSetting("plaats_voorkeur")!).zelf, false, "anders maakt je cloud hem vanzelf weer kleiner"); assert.equal(getSetting("plaats_basis"), "");
   assert.equal((await doe({})).code, 409, "er loopt er al een");
+  // De nieuwe staat er: die krijgt de naam. Stop je alsnog, dan houdt de oude hem.
+  nodes.push(rij("n5", "s5", { size: "groot" })); db.prepare("UPDATE cluster_jobs SET status = 'done', state = ?").run(JSON.stringify({ nodeId: "n5" })); await profielRonde(svc);
+  assert.deepEqual([place(nodes[0]), place(nodes[1])], ["Proef Aa", "Hoofd"]); assert.equal(JSON.parse(getSetting("plaats_werk")!).fase, "kijk");
+  assert.equal((await vraag("POST", "/api/cluster/profiel/stop", {})).code, 200); assert.deepEqual([place(nodes[0]), place(nodes[1])], ["Hoofd", "Proef Aa"]);
 });
 
 test("bij elke aanbieder staat het op de goede plek, en alleen schijf, kopie en adres", () => {

@@ -47,7 +47,7 @@ export async function maakGroter(svc: ClusterService, n: NodeRow, keus: { size: 
   const nu = staat(svc, leesKeuzes(svc)), v = voorkeur(svc), { opslag } = await opslagKosten(svc);
   const nieuw: PlanServer = { kind: "data", provider: n.provider, naam: g.oud.naam, region: n.region!, stad: g.oud.stad, country: g.oud.country, size: k.size, bedrag: k.bedrag, nodeId: null, cpus: k.cpus, ram: k.ram, ...(k.schijf ? { schijf: k.schijf } : {}) };
   const servers = nu.map((s): PlanServer => (s.nodeId === n.id ? nieuw : s));
-  begin(svc, { servers, erbij: [nieuw], weg: nu.filter((s) => s.nodeId === n.id), bedrag: servers.reduce((a, s) => a + (s.bedrag ?? 0), opslag) }, nu, false, v, { van: n.id });
+  begin(svc, { servers, erbij: [nieuw], weg: nu.filter((s) => s.nodeId === n.id), bedrag: servers.reduce((a, s) => a + (s.bedrag ?? 0), opslag) }, nu, false, v, true);
   // Anders zou je cloud hem uit zichzelf weer kleiner maken.
   if (v?.zelf) zet(svc, "plaats_voorkeur", { ...v, zelf: false });
   if (svc.getSetting("plaats_basis")) svc.setSettingRaw("plaats_basis", "");
