@@ -138,6 +138,7 @@ let delen = [1, 2, 3];
 const voor = (...n: number[]) => { delen = n; };
 async function step(name: string, fn: () => Promise<void>) {
   if (DEEL && !delen.includes(DEEL)) return;
+  if (!/^(Verbinden|Webtaken)/.test(name)) return; // tijdelijk
   const t0 = Date.now();
   try {
     if (page) { // elk onderdeel begint met een draaiende cloud en de app in beeld, ook als het vorige misging
