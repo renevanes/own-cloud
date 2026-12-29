@@ -1107,7 +1107,8 @@ await step("Beheer: het overzicht met de code van de computer, ook als de cloud 
     await doe("/api/setup/create", { domain: "nieuw.test", mailbox: "ik", appPassword: "mijn-cloud-wachtwoord", alertEmail: "ik@elders.test", passphrase: zin });
     const { verifyPassword } = await import("../../src/auth.js"), nieuw = inKluis();
     need(nieuw.domain === "nieuw.test" && verifyPassword("mijn-cloud-wachtwoord", nieuw.console.appPasswordHash!), "het inlogwachtwoord van een nieuwe cloud klopt niet");
-    need((await vraag("/api/herstelblad")).html.includes(nieuw.masterKey!.slice(0, 8)), "het herstelblad mist de sleutel");
+    const { bladCode } = await import("../../src/console/herstelsleutel.js"), opBlad = (await vraag("/api/herstelblad")).html as string;
+    need(opBlad.includes(nieuw.console.herstel!.sleutel.slice(0, 8)) && !opBlad.includes(nieuw.masterKey!.slice(0, 8)), "op het herstelblad hoort de eigen sleutel, niet die van de servers");
     await doe("/api/vault/forget", { confirm: true });
     const { keysFor } = await import("../../src/cluster/config.js"), { sealJson } = await import("../../src/cluster/crypto.js"), oud = decor.config, plek = oud.stores[0];
     decor.s3.buckets.get(plek.bucket!)!.objects.set("admin-config.enc", [{ id: "null", body: sealJson(keysFor(oud).manifest!, oud, "admin-config"), lockedUntil: 0 }]);
@@ -1116,6 +1117,12 @@ await step("Beheer: het overzicht met de code van de computer, ook als de cloud 
     await doe("/api/setup/recover", { ...terug, masterKey: blad });
     need((await vraag("/api/state")).domain === "proef.test" && inKluis().masterKey === oud.masterKey, "de oude cloud komt niet terug");
     need((await vraag("/api/status")).manifest.lastSeq === 42, "na het terughalen ontbreken de gegevens uit de opslag");
+    // Een nieuw blad maken, en daarna met alleen de code van dat blad alles terug: de opslag en zijn sleutel staan erop.
+    const n = await doe("/api/blad/nieuw", {}); await doe("/api/blad/klaar", { value: n.groups[n.ask - 1] });
+    const met = inKluis(), code = bladCode(met);
+    await until("de kluis in de opslag", () => decor.s3.buckets.get(plek.bucket!)!.objects.has("kluis.enc") || null);
+    await doe("/api/vault/forget", { confirm: true }); await doe("/api/setup/recover", { blad: code, passphrase: zin });
+    need((await vraag("/api/state")).domain === "proef.test" && inKluis().console.herstel?.sleutel === met.console.herstel!.sleutel, "met alleen het blad komt niet alles terug");
   } finally { sh(`am force-stop ${PKG}; rm -rf ${path.posix.dirname(kluis)}`); await decor.close(); }
 });
 
