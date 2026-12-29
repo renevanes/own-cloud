@@ -28,7 +28,7 @@ FEATURES.push(FEATURE);
 export const dicht = () => runtime.featuresBlocked() ?? (runtime.featureMissing(FEATURE) ? "Je servers worden nog bijgewerkt. Toestellen beheren kan zodra ze allemaal de nieuwste versie draaien." : null);
 const magSchrijven = () => runtime.isLeader() && !dicht();
 
-registreerInstelling({ id: "toestellen-beheer", naam: "Eigenaar ziet en sluit je toestellen", soort: "aan", vak: "toegang", strengst: (a, b) => a || b,
+registreerInstelling({ id: "toestellen-beheer", naam: "Eigenaar ziet en sluit je toestellen", icoon: "telefoon", soort: "aan", vak: "toegang", strengst: (a, b) => a || b,
   uitleg: "De eigenaar ziet op welke telefoons en computers je bent ingelogd en op welke dag je ze het laatst gebruikte, en kan er een afsluiten. Niet wat je doet of waar je bent.",
   // In een bedrijf hoort het erbij; thuis kiest ieder zelf. Bij het laden is de database er nog niet altijd.
   get standaard() { try { return gebruik() === "bedrijf"; } catch { return false; } } });

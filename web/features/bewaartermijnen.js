@@ -41,16 +41,17 @@ export function createBewaartermijnen({ api, esc, section, melding, reloadMail, 
   // ───────── Het scherm ─────────
 
   const wieEn = (r, tekst) => [r.vanNaam && esc(r.vanNaam), tekst].filter(Boolean).join(". ");
+  const BEELD = { map: "map", label: "label" };
   const soort = (r) => (r.soort === "map" ? (r.pad ? `Map in ${esc(r.pad)}` : "Map") : r.soort === "label" ? "Label in je mail" : "Map van je mail");
   function regelRij(r) {
     const stand = r.vast ? `<span class="sv-merk goed">Ligt vast</span>` : r.daarna === "vanzelf" ? `<span class="sv-merk matig">Vanzelf</span>` : "";
-    return knopRij(`data-regel="${esc(r.id)}"`, esc(heet(r)), `${wieEn(r, soort(r))}<br>${TERMIJN[r.termijn]}. ${(r.soort === "map" ? VANAF : VANAF_MAIL)[r.vanaf]}.`, stand);
+    return knopRij(`data-regel="${esc(r.id)}"`, esc(heet(r)), `${wieEn(r, soort(r))}<br>${TERMIJN[r.termijn]}. ${(r.soort === "map" ? VANAF : VANAF_MAIL)[r.vanaf]}.`, stand, BEELD[r.soort] ?? "mail");
   }
-  const lijstRij = (r) => knopRij(`data-lijst="${esc(r.id)}"`, esc(heet(r)), r.daarna === "vanzelf" ? `${tel(r.soort, r.open)}. Gaat na twee weken op deze lijst vanzelf weg.` : `${tel(r.soort, r.open)} om te bekijken`);
-  const vastRij = (v) => knopRij(`data-los="${v.bestand}"`, esc(v.naam), wieEn(v, `Tot en met ${dag(v.tot)}${v.reden ? `<br>${esc(v.reden)}` : ""}`));
-  const voorstelRij = (v, i) => knopRij(`data-neem="${i}"`, esc(v.naam), WAAROM[v.voorbeeld]);
+  const lijstRij = (r) => knopRij(`data-lijst="${esc(r.id)}"`, esc(heet(r)), r.daarna === "vanzelf" ? `${tel(r.soort, r.open)}. Gaat na twee weken op deze lijst vanzelf weg.` : `${tel(r.soort, r.open)} om te bekijken`, "", BEELD[r.soort] ?? "mail");
+  const vastRij = (v) => knopRij(`data-los="${v.bestand}"`, esc(v.naam), wieEn(v, `Tot en met ${dag(v.tot)}${v.reden ? `<br>${esc(v.reden)}` : ""}`), "", "slot");
+  const voorstelRij = (v, i) => knopRij(`data-neem="${i}"`, esc(v.naam), WAAROM[v.voorbeeld], "", BEELD[v.soort] ?? "mail");
   /** Kiezen gaat bij Regels: daar kan ook je cloud of je groep het voor je regelen. */
-  const buitenRij = (b) => knopRij("data-buiten", "Wat anderen bij je invullen", `Antwoorden op vragenlijsten, afspraken, aanvragen en vragen van klanten.<br>${!b.dagen ? "Blijft altijd." : `Gaat ${b.dagen} dagen na afloop voorgoed weg.`}${b.op ? ` ${b.aantal === 1 ? `Op ${dag(b.op)} is 1 ding aan de beurt.` : `Op ${dag(b.op)} zijn ${getal(b.aantal)} dingen aan de beurt.`}` : ""}`);
+  const buitenRij = (b) => knopRij("data-buiten", "Wat anderen bij je invullen", `Antwoorden op vragenlijsten, afspraken, aanvragen en vragen van klanten.<br>${!b.dagen ? "Blijft altijd." : `Gaat ${b.dagen} dagen na afloop voorgoed weg.`}${b.op ? ` ${b.aantal === 1 ? `Op ${dag(b.op)} is 1 ding aan de beurt.` : `Op ${dag(b.op)} zijn ${getal(b.aantal)} dingen aan de beurt.`}` : ""}`, "", "schrijf");
   const verslagRij = (v) => `<li><span class="grow"><b>${esc(heet(v))}</b><small>${v.soort === "buiten" ? getal(v.aantal) : `${tel(v.soort, v.aantal)}, ${bytes(v.bytes)}`}. ${v.oudste === v.nieuwste ? dag(v.oudste) : `Van ${dag(v.oudste)} tot ${dag(v.nieuwste)}`}.</small><small>${v.door === null ? `Vanzelf op ${dag(v.op)}` : v.door ? `Op ${dag(v.op)}, goedgekeurd door ${esc(v.door)}` : `Op ${dag(v.op)}`}</small></span></li>`;
   function teken() {
     const lijsten = d.regels.filter((r) => r.open), voor = d.voorstellen.slice(0, phoneScreen() ? 2 : 5), wacht = lijsten.reduce((n, r) => n + r.open, 0);

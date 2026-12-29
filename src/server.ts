@@ -1,3 +1,4 @@
+import { virusRoutes } from "./virus/routes.js";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import Fastify from "fastify";
@@ -355,6 +356,7 @@ export async function buildApp() {
   await app.register(async (s) => sharingRoutes(s)); await app.register(async (s) => verbondenRoutes(s)); await app.register(ocmRoutes); await app.register(mappenDav); await app.register(fotosUit); await app.register(kennisPaginas);
   await app.register(async (s) => filterRoutes(s));
   await app.register(async (s) => spamRoutes(s));
+  await app.register(async (s) => virusRoutes(s));
   await app.register(async (s) => contactRoutes(s));
   await app.register(async (s) => adresboekRoutes(s)); await app.register(async (s) => dubbelRoutes(s)); await app.register(async (s) => contactFotoRoutes(s)); await app.register(async (s) => telefoonContactRoutes(s)); await app.register(async (s) => contactLijstRoutes(s));
   await app.register(davRoutes); meldadresRoute(app);

@@ -17,6 +17,7 @@ import { db } from "../db.js";
 import { visitorKey } from "../net.js";
 import { beeld, type FotoRij } from "../photos/beeld.js";
 import { platteTekst } from "../platteTekst.js";
+import { mailOpSlot } from "../virus/stand.js";
 import { sendFileRange } from "../bereik.js";
 import { strafpunt } from "../security/blokkade.js";
 import { checkRateLimit } from "../security/rateLimit.js";
@@ -223,7 +224,7 @@ export async function nabestaandenPaginas(app: FastifyInstance) {
   });
   app.get<Q>(`${PAD}/mail/jaar/:id`, stil, async (req, reply) => {
     const n = mag(req, "mail"), rijen = db.prepare(`SELECT id,raw_path,subject,date ${POST} AND raw_path IS NOT NULL AND CAST(strftime('%Y', date/1000, 'unixepoch') AS INTEGER)=? ORDER BY date`).all(n.user_id, Number(req.params.id)) as { id: number; raw_path: string; subject: string; date: number }[];
-    return stuurZip(reply, `mail-${Number(req.params.id)}`, rijen.map((m): Rij => ({ id: m.id, is_folder: 0, path: m.raw_path, updated: m.date, pad: `${new Date(m.date).toISOString().slice(0, 10)}-${m.id}-${veiligeNaam(m.subject || "mail").slice(0, 80)}.eml` })), "ziplink");
+    return stuurZip(reply, `mail-${Number(req.params.id)}`, rijen.map((m): Rij => ({ id: m.id, is_folder: 0, path: m.raw_path, updated: m.date, tekst: mailOpSlot(m.id) ?? undefined, pad: `${new Date(m.date).toISOString().slice(0, 10)}-${m.id}-${veiligeNaam(m.subject || "mail").slice(0, 80)}.eml${mailOpSlot(m.id) ? ".op-slot.txt" : ""}` })), "ziplink");
   });
   const mailtje = (n: Nabestaande, id: string) => {
     const m = db.prepare(`SELECT id,from_name,from_addr,to_addrs,subject,date,body_text,body_html,raw_path ${POST} AND id=?`).get(n.user_id, id) as { id: number; from_name: string; from_addr: string; to_addrs: string; subject: string; date: number; body_text: string | null; body_html: string | null; raw_path: string | null } | undefined;

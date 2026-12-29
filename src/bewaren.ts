@@ -7,39 +7,39 @@ import { registreerInstelling } from "./beleid/lijst.js";
 
 const langst = (a: number, b: number) => Math.max(a, b), kortst = (a: number, b: number) => Math.min(a, b), DAG = 864e5;
 
-registreerInstelling({ id: "mail-weg-bewaren", naam: "Hoe lang weggegooide mail en spam blijven", uitleg: "Daarna wist je cloud ze voorgoed. De tijd begint te lopen als je dit kiest, dus er is nooit meteen iets weg.",
+registreerInstelling({ id: "mail-weg-bewaren", naam: "Hoe lang weggegooide mail en spam blijven", icoon: "prullenbak", uitleg: "Daarna wist je cloud ze voorgoed. De tijd begint te lopen als je dit kiest, dus er is nooit meteen iets weg.",
   soort: "getal", vak: "bewaren", standaard: 0, strengst: (a: number, b: number) => (a && b ? Math.max(a, b) : 0), keuzes: [[0, "Tot iemand het leegt"], [365, "Een jaar"], [90, "90 dagen"], [60, "60 dagen"], [30, "30 dagen"]] });
-registreerInstelling({ id: "oude-versies", naam: "Hoe lang oude versies blijven", uitleg: "Zo haal je terug wat er eerst in een bestand of notitie stond. Is je ruimte bijna op, dan gaan de oudste eerder weg.",
+registreerInstelling({ id: "oude-versies", naam: "Hoe lang oude versies blijven", icoon: "klok", uitleg: "Zo haal je terug wat er eerst in een bestand of notitie stond. Is je ruimte bijna op, dan gaan de oudste eerder weg.",
   soort: "getal", vak: "bewaren", standaard: 30, strengst: langst, keuzes: [[30, "30 dagen"], [60, "60 dagen"], [90, "90 dagen"], [180, "Een half jaar"], [365, "Een jaar"]] });
-registreerInstelling({ id: "oude-versies-aantal", naam: "Hoeveel oude versies per bestand of notitie", uitleg: "Meer dan dit, dan gaat de oudste weg.",
+registreerInstelling({ id: "oude-versies-aantal", naam: "Hoeveel oude versies per bestand of notitie", icoon: "lagen", uitleg: "Meer dan dit, dan gaat de oudste weg.",
   soort: "getal", vak: "bewaren", standaard: 50, strengst: langst, keuzes: [[50, "50 versies"], [100, "100 versies"], [200, "200 versies"]] });
-registreerInstelling({ id: "meldingen-bewaren", naam: "Hoe lang meldingen in de lijst blijven", uitleg: "Daarna verdwijnen ze vanzelf. Alleen de melding, niet waar hij over gaat.",
+registreerInstelling({ id: "meldingen-bewaren", naam: "Hoe lang meldingen in de lijst blijven", icoon: "bel", uitleg: "Daarna verdwijnen ze vanzelf. Alleen de melding, niet waar hij over gaat.",
   soort: "getal", vak: "bewaren", standaard: 30, strengst: langst, keuzes: [[30, "30 dagen"], [60, "60 dagen"], [90, "90 dagen"], [180, "Een half jaar"], [365, "Een jaar"]] });
-registreerInstelling({ id: "chat-bewaren", naam: "Hoe lang berichten in Chat blijven", uitleg: "Daarna gaan ze vanzelf weg, bij iedereen. Iedereen ziet in het gesprek hoe lang dat is.",
+registreerInstelling({ id: "chat-bewaren", naam: "Hoe lang berichten in Chat blijven", icoon: "gesprek", uitleg: "Daarna gaan ze vanzelf weg, bij iedereen. Iedereen ziet in het gesprek hoe lang dat is.",
   soort: "getal", vak: "bewaren", standaard: 0, alleenCloud: true, keuzes: [[0, "Altijd"], [1825, "Vijf jaar"], [730, "Twee jaar"], [365, "Een jaar"], [90, "90 dagen"], [30, "30 dagen"]] });
-registreerInstelling({ id: "buiten-bewaren", naam: "Hoe lang blijft wat anderen bij je invullen", uitleg: "Antwoorden op je vragenlijsten, afspraken die iemand zelf maakte, aanvragen en vragen van klanten. De tijd telt vanaf dat het voorbij is. Daarna gaat het voorgoed weg, voor het eerst twee weken nadat je dit kiest.",
+registreerInstelling({ id: "buiten-bewaren", naam: "Hoe lang blijft wat anderen bij je invullen", icoon: "schrijf", uitleg: "Antwoorden op je vragenlijsten, afspraken die iemand zelf maakte, aanvragen en vragen van klanten. De tijd telt vanaf dat het voorbij is. Daarna gaat het voorgoed weg, voor het eerst twee weken nadat je dit kiest.",
   soort: "getal", vak: "bewaren", standaard: 0, strengst: (a: number, b: number) => (a && b ? Math.min(a, b) : a || b), keuzes: [[0, "Altijd"], [1095, "Drie jaar"], [730, "Twee jaar"], [365, "Een jaar"], [180, "Een half jaar"], [90, "90 dagen"], [30, "30 dagen"]] });
-registreerInstelling({ id: "rooster-bewaren", naam: "Hoe lang oude roosters blijven", uitleg: "Daarna gaan de diensten van toen vanzelf weg. Een werkgever moet de uren een jaar kunnen laten zien.",
+registreerInstelling({ id: "rooster-bewaren", naam: "Hoe lang oude roosters blijven", icoon: "agenda", uitleg: "Daarna gaan de diensten van toen vanzelf weg. Een werkgever moet de uren een jaar kunnen laten zien.",
   soort: "getal", vak: "bewaren", standaard: 730, alleenCloud: true, keuzes: [[0, "Altijd"], [1825, "Vijf jaar"], [730, "Twee jaar"], [365, "Een jaar"]] });
-registreerInstelling({ id: "cloudlogboek", naam: "Hoe lang het logboek van de cloud blijft", uitleg: "Wie wat wijzigde aan de cloud. Voor een bedrijf kan langer nodig zijn.",
+registreerInstelling({ id: "cloudlogboek", naam: "Hoe lang het logboek van de cloud blijft", icoon: "logboek", uitleg: "Wie wat wijzigde aan de cloud. Voor een bedrijf kan langer nodig zijn.",
   soort: "getal", vak: "bewaren", standaard: 365, alleenCloud: true, keuzes: [[365, "Een jaar"], [730, "Twee jaar"], [1095, "Drie jaar"], [1825, "Vijf jaar"]] });
-registreerInstelling({ id: "centraallog", naam: "Hoe lang het centrale logboek blijft", uitleg: "Wat er met je servers, de achtergrondtaken en de app gebeurde. Uitslagen van back-uptests blijven altijd.",
+registreerInstelling({ id: "centraallog", naam: "Hoe lang het centrale logboek blijft", icoon: "logboek", uitleg: "Wat er met je servers, de achtergrondtaken en de app gebeurde. Uitslagen van back-uptests blijven altijd.",
   soort: "getal", vak: "bewaren", standaard: 90, alleenCloud: true, keuzes: [[30, "30 dagen"], [90, "90 dagen"], [180, "Een half jaar"], [365, "Een jaar"]] });
-registreerInstelling({ id: "verplaatst-terug", naam: "Hoe lang verplaatsen naar een andere omgeving terug kan", uitleg: "Zo lang staat bij Verplaatsen wat je van werk naar privé bracht, of andersom, met een knop om het terug te zetten.",
+registreerInstelling({ id: "verplaatst-terug", naam: "Hoe lang verplaatsen naar een andere omgeving terug kan", icoon: "terugdraai", uitleg: "Zo lang staat bij Verplaatsen wat je van werk naar privé bracht, of andersom, met een knop om het terug te zetten.",
   soort: "getal", vak: "bewaren", standaard: 30, strengst: langst, keuzes: [[30, "30 dagen"], [90, "90 dagen"], [180, "Een half jaar"], [365, "Een jaar"]] });
-registreerInstelling({ id: "prijzen-bewaren", naam: "Hoe lang je ziet wat er bij aanbieders veranderde", uitleg: "Je cloud onthoudt wanneer een aanbieder een prijs wijzigde of anders beoordeeld werd. Je ziet het bij Prijzen en bij Beoordeling.",
+registreerInstelling({ id: "prijzen-bewaren", naam: "Hoe lang je ziet wat er bij aanbieders veranderde", icoon: "verloop", uitleg: "Je cloud onthoudt wanneer een aanbieder een prijs wijzigde of anders beoordeeld werd. Je ziet het bij Prijzen en bij Beoordeling.",
   soort: "getal", vak: "bewaren", standaard: 730, alleenCloud: true, keuzes: [[365, "Een jaar"], [730, "Twee jaar"], [1825, "Vijf jaar"]] });
-registreerInstelling({ id: "elders-kopie", naam: "Hoe lang een tijdelijke kopie van elders blijft", uitleg: "Open je iets wat bij Google Drive, OneDrive of andere opslag blijft staan, dan opent het daarna sneller. Het telt niet mee in je ruimte.",
+registreerInstelling({ id: "elders-kopie", naam: "Hoe lang een tijdelijke kopie van elders blijft", icoon: "stekker", uitleg: "Open je iets wat bij Google Drive, OneDrive of andere opslag blijft staan, dan opent het daarna sneller. Het telt niet mee in je ruimte.",
   soort: "getal", vak: "bewaren", standaard: 1, alleenCloud: true, keuzes: [[1, "Een uur"], [24, "Een dag"], [168, "Een week"]] });
-registreerInstelling({ id: "oude-databases", naam: "Oude databases zelf opruimen", uitleg: "Neemt een andere server het over, dan blijft de database van daarvoor staan. Je cloud bewaart dan alleen wat er nog niet in de nieuwe staat, en wist de rest.",
+registreerInstelling({ id: "oude-databases", naam: "Oude databases zelf opruimen", icoon: "prullenbak", uitleg: "Neemt een andere server het over, dan blijft de database van daarvoor staan. Je cloud bewaart dan alleen wat er nog niet in de nieuwe staat, en wist de rest.",
   soort: "aan", vak: "bewaren", standaard: true, alleenCloud: true });
-registreerInstelling({ id: "nepmail-bewaren", naam: "Hoe lang gemelde nepmail in de lijst blijft", uitleg: "Zo lang waarschuwt je cloud ook anderen voor dezelfde links. Het gaat om de melding, niet om de mail zelf.",
+registreerInstelling({ id: "nepmail-bewaren", naam: "Hoe lang gemelde nepmail in de lijst blijft", icoon: "spam", uitleg: "Zo lang waarschuwt je cloud ook anderen voor dezelfde links. Het gaat om de melding, niet om de mail zelf.",
   soort: "getal", vak: "bewaren", standaard: 365, alleenCloud: true, keuzes: [[90, "90 dagen"], [180, "Een half jaar"], [365, "Een jaar"], [730, "Twee jaar"]] });
-registreerInstelling({ id: "link-duur", naam: "Hoe lang een nieuwe link werkt", uitleg: "Dit staat klaar als je iets met een link deelt. Per link kun je iets anders kiezen.",
+registreerInstelling({ id: "link-duur", naam: "Hoe lang een nieuwe link werkt", icoon: "link", uitleg: "Dit staat klaar als je iets met een link deelt. Per link kun je iets anders kiezen.",
   soort: "getal", vak: "delen", standaard: 7, strengst: kortst, keuzes: [[1, "1 dag"], [7, "7 dagen"], [30, "30 dagen"], [90, "90 dagen"]] });
-registreerInstelling({ id: "mail-per-uur", naam: "Mail naar buiten per uur", uitleg: "Zoveel ontvangers buiten je cloud mag iemand hooguit per uur mailen. Lager beperkt de schade als een account gestolen wordt.",
+registreerInstelling({ id: "mail-per-uur", naam: "Mail naar buiten per uur", icoon: "verzonden", uitleg: "Zoveel ontvangers buiten je cloud mag iemand hooguit per uur mailen. Lager beperkt de schade als een account gestolen wordt.",
   soort: "getal", vak: "server", standaard: 100, alleenCloud: true, keuzes: [[10, "10 ontvangers"], [25, "25 ontvangers"], [50, "50 ontvangers"], [100, "100 ontvangers"]] });
-registreerInstelling({ id: "mail-per-dag", naam: "Mail naar buiten per dag", uitleg: "Zoveel ontvangers buiten je cloud mag iemand hooguit per dag mailen.",
+registreerInstelling({ id: "mail-per-dag", naam: "Mail naar buiten per dag", icoon: "verzonden", uitleg: "Zoveel ontvangers buiten je cloud mag iemand hooguit per dag mailen.",
   soort: "getal", vak: "server", standaard: 300, alleenCloud: true, keuzes: [[25, "25 ontvangers"], [50, "50 ontvangers"], [100, "100 ontvangers"], [200, "200 ontvangers"], [300, "300 ontvangers"]] });
 
 /** 0 = tot iemand de prullenbak zelf leegt. */
