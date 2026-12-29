@@ -13,6 +13,7 @@ import { vertaalOm, vertaalWaarde } from "../taal/berichten.js";
 import { BASIS } from "../taal/index.js";
 import { type Verdeling, getoond } from "./prijs/kosten.js";
 import { plekVan } from "./prijs/kern.js";
+import { eersteMaanden, overJaar } from "./prijs/jaarstand.js";
 import { todayNl } from "./dag.js";
 import { toCents, fromCents, vatSplit, euro, dateNl, MONTHS } from "./bedrag.js";
 import { readInput } from "./invoer.js";
@@ -24,9 +25,9 @@ export function minusDay(d: string) {
   return new Date(Date.UTC(y, m - 1, day - 1)).toISOString().slice(0, 10);
 }
 
-/** Periode van een maand vanaf `start`: "10 oktober – 9 november 2026" (of met twee jaartallen over de jaargrens). */
-export function periodLabel(start: string) {
-  const end = minusDay(addMonths(start, 1));
+/** Periode van een maand (of meer) vanaf `start`: "10 oktober – 9 november 2026" (of met twee jaartallen over de jaargrens). */
+export function periodLabel(start: string, maanden = 1) {
+  const end = minusDay(addMonths(start, maanden));
   const [ys, ms, ds] = start.split("-").map(Number);
   const [ye] = end.split("-").map(Number);
   const from = ys === ye ? `${ds} ${MONTHS[ms - 1]}` : dateNl(start);
@@ -96,7 +97,7 @@ function invoiceLine(ctx: Ctx, o: OrderRow, pay: PaymentRow): { description: str
     const periods = rows.map((r) => (r.period_start ? periodLabel(r.period_start) : null)).filter(Boolean) as string[];
     return { description: `Achterstallige betaling ${base}`, period: periods.length ? periods.join("; ") : monthLabel(paidDay) };
   }
-  if (pay.kind === "first") return { description: base, period: periodLabel(paidDay) };
+  if (pay.kind === "first") return { description: base, period: periodLabel(paidDay, eersteMaanden(ctx, o.id)) };
   if (pay.period_start) return { description: base, period: periodLabel(pay.period_start) };
   return { description: base, period: monthLabel(paidDay) };
 }
@@ -118,7 +119,7 @@ export function createInvoice(ctx: Ctx, o: OrderRow, pay: PaymentRow): { row: In
   const incl = toCents(pay.amount ?? o.amount) - al - terug;
   if (incl <= 0) return null;
   const { excl, vat } = vatSplit(incl, ctx.cfg.vatPercent);
-  const maanden = covers.filter((id) => !db.prepare("SELECT 1 FROM invoices WHERE payment_id = ?").get(id)).length || 1, deel = pay.kind === "klus" ? null : getoond(ctx, fromCents(incl), plekVan(ctx, o), maanden);
+  const maanden = covers.filter((id) => !db.prepare("SELECT 1 FROM invoices WHERE payment_id = ?").get(id)).length || 1, deel = pay.kind === "klus" ? null : getoond(ctx, fromCents(incl), plekVan(ctx, o), overJaar(ctx, pay) ? "jaar" : maanden);
   const c = ctx.cfg.company;
   const date = todayNl();
   const year = Number(date.slice(0, 4));

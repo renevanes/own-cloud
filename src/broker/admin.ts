@@ -43,6 +43,8 @@ import { estimateCost } from "./prijs/kosten.js";
 import { registerRuimte } from "./ruimte/index.js";
 import { registerSamen } from "./samen/index.js";
 import { legVast } from "./prijs/kern.js";
+import { lopendJaar } from "./prijs/jaarstand.js";
+import { onthoudVergoeding, zelfGeprijsd } from "./prijs/vast.js";
 import { helper } from "./wederverkoop/kern.js";
 import { voorGroep } from "./werkplek/clouds.js";
 import { pakOp, werkView } from "./werkplek/hulp.js";
@@ -65,8 +67,8 @@ type HttpError = (reply: FastifyReply, status: number, error: string) => unknown
 
 // ───────── Kosten ─────────
 
-function priceAndMargin(ctx: Ctx, amount: string, b: Bundle | undefined) {
-  const cost = estimateCost(ctx, b);
+function priceAndMargin(ctx: Ctx, amount: string, b: Bundle | undefined, vast = false) {
+  const cost = estimateCost(ctx, b, vast);
   const incl = toCents(amount);
   const { excl, vat } = vatSplit(incl, ctx.cfg.vatPercent);
   return {
@@ -74,6 +76,12 @@ function priceAndMargin(ctx: Ctx, amount: string, b: Bundle | undefined) {
     cost,
     margin: cost ? fromCents(excl - toCents(cost.total)) : null,
   };
+}
+
+/** Van een lopend abonnement; bij een jaar vast met wat dat per maand opbrengt en kost. */
+function orderMargin(ctx: Ctx, o: OrderRow) {
+  const jaar = lopendJaar(ctx, o);
+  return priceAndMargin(ctx, jaar?.perMaand ?? o.amount, metRuimte(ctx, o.id, bundleOf(ctx, o.bundle)), !!jaar);
 }
 
 // ───────── Weergaven ─────────
@@ -86,7 +94,7 @@ function orderListView(ctx: Ctx, o: OrderRow & { email?: string }) {
   return {
     id: o.id, customer: { id: o.customer_id, email: o.email ?? getCustomer(ctx.db, o.customer_id)?.email ?? null },
     domain: o.domain, domainMode: o.domain_mode, bundle: o.bundle, bundleTitle: b?.title ?? o.bundle,
-    status: o.status, statusLabel: STATUS_LABELS[o.status] ?? o.status, amount: o.amount, extraUsers: o.extra_users, beheerd: isBeheerd(o),
+    status: o.status, statusLabel: STATUS_LABELS[o.status] ?? o.status, amount: o.amount, extraUsers: o.extra_users, beheerd: isBeheerd(o), jaar: lopendJaar(ctx, o),
     users: (metRuimte(ctx, o.id, b)?.includes.users ?? 1) + o.extra_users,
     createdAt: o.created_at, paidAt: o.paid_at, endsAt: o.ends_at, inviteCode: o.invite_code,
     health: h ? { healthy: !!h.healthy, flagged: !!h.flagged_at, reportedAt: h.reported_at, version: h.version } : null,
@@ -216,7 +224,7 @@ export function registerAdmin(app: FastifyInstance, ctx: Ctx, httpError: HttpErr
   registerHerroepen(app, ctx, admin); registerWachtlijst(app, ctx, admin);
   registerGereed(app, ctx, admin, backup);
   registerIncidenten(app, ctx, admin);
-  registerWerkplek(app, ctx, admin, httpError, (o) => priceAndMargin(ctx, o.amount, metRuimte(ctx, o.id, bundleOf(ctx, o.bundle))));
+  registerWerkplek(app, ctx, admin, httpError, (o) => orderMargin(ctx, o));
   registerWederverkoop(app, ctx, admin, httpError);
   registerMeekijken(app, ctx, admin, httpError);
   registerRegels(app, ctx, admin); registerPrijs(app, ctx, admin); registerSamen(app, ctx, admin); registerRuimte(app, ctx, admin); registerApart(app, ctx, admin); registerBeheerd(app, ctx, admin); registerGoogle(app, ctx, admin, httpError); registerMicrosoft(app, ctx, admin, httpError);
@@ -272,7 +280,7 @@ export function registerAdmin(app: FastifyInstance, ctx: Ctx, httpError: HttpErr
       out.unhealthy = (db.prepare("SELECT h.*, o.domain FROM health h JOIN orders o ON o.id = h.order_id WHERE h.flagged_at IS NOT NULL OR (h.healthy = 0 AND o.status IN ('ready','payment_problem')) ORDER BY h.reported_at").all() as (HealthRow & { domain: string })[])
         .map((h) => ({ orderId: h.order_id, domain: h.domain, ...healthView(h) }));
     }
-    out.operations = operationsOverview(ctx, s.role, (o) => priceAndMargin(ctx, o.amount, metRuimte(ctx, o.id, bundleOf(ctx, o.bundle))));
+    out.operations = operationsOverview(ctx, s.role, (o) => orderMargin(ctx, o));
     return out;
   }));
 
@@ -319,7 +327,7 @@ export function registerAdmin(app: FastifyInstance, ctx: Ctx, httpError: HttpErr
       },
       health: healthView(healthOf(ctx, o.id)),
       billing,
-      ...(can(s.role, "costs") ? { costs: priceAndMargin(ctx, o.amount, metRuimte(ctx, o.id, b)) } : {}),
+      ...(can(s.role, "costs") ? { costs: orderMargin(ctx, o) } : {}),
       tickets: can(s.role, "tickets") ? tickets : undefined,
       otherOrders: others,
       actions: can(s.role, "customers.act") ? actionsFor(ctx, o) : null,
@@ -384,7 +392,7 @@ export function registerAdmin(app: FastifyInstance, ctx: Ctx, httpError: HttpErr
       allowed: b ? b.includes.dataServers + b.includes.witnesses + 1 : null,
       running: running.length,
       runningCost: running.some((x) => x.type) ? fromCents(actualCents) : null,
-      ...priceAndMargin(ctx, o.amount, metRuimte(ctx, o.id, b)),
+      ...orderMargin(ctx, o),
     };
   }));
 
@@ -392,11 +400,11 @@ export function registerAdmin(app: FastifyInstance, ctx: Ctx, httpError: HttpErr
     const rows = db.prepare("SELECT o.*, c.email FROM orders o JOIN customers c ON c.id = o.customer_id WHERE o.status IN ('ready','payment_problem','provisioning','paid','suspended') ORDER BY o.created_at DESC").all() as (OrderRow & { email: string })[];
     let price = 0, cost = 0;
     const list = rows.map((o) => {
-      const pm = priceAndMargin(ctx, o.amount, metRuimte(ctx, o.id, bundleOf(ctx, o.bundle)));
+      const pm = orderMargin(ctx, o);
       price += toCents(pm.price.excl); cost += pm.cost ? toCents(pm.cost.total) : 0;
       return { id: o.id, domain: o.domain, email: o.email, bundle: o.bundle, status: o.status, ...pm };
     });
-    return { orders: list, totals: { priceExcl: fromCents(price), cost: fromCents(cost), margin: fromCents(price - cost) }, table: ctx.cfg.costs };
+    return { orders: list, totals: { priceExcl: fromCents(price), cost: fromCents(cost), margin: fromCents(price - cost) }, table: ctx.cfg.costs, inAanbod: [...new Set(ctx.cfg.bundles.flatMap((b) => b.placement.map((p) => p.size)))] };
   }));
 
   // ── Geld ──
@@ -478,7 +486,7 @@ export function registerAdmin(app: FastifyInstance, ctx: Ctx, httpError: HttpErr
   // Waar de servers van een bundel komen: regio's van Scaleway, UpCloud en Hetzner (uit de registry) met formaten en prijzen.
   app.get("/v1/admin/placement", admin("offering", async () => placementOptions(ctx)));
   app.put<{ Params: { id: string }; Body: any }>("/v1/admin/bundles/:id", admin("offering", async (s, req) => {
-    legVast(ctx);
+    legVast(ctx); onthoudVergoeding(ctx);
     const before = bundleOf(ctx, req.params.id);
     const body = (req.body ?? {}) as any;
     const raw: any = { ...(before ?? {}), ...body, id: req.params.id, includes: { ...(before?.includes ?? {}), ...(body.includes ?? {}) } };
@@ -494,6 +502,7 @@ export function registerAdmin(app: FastifyInstance, ctx: Ctx, httpError: HttpErr
     if (!body.storage && before) raw.storage = before.storage;
     if (body.extraUserMonthly === null || body.extraUserMonthly === "") raw.extraUserMonthly = null;
     const b = input(() => putBundle(ctx, raw));
+    if (before?.monthly.value !== b.monthly.value) zelfGeprijsd(ctx, b.id);
     audit(ctx, s, before ? "bundle-change" : "bundle-add", b.id, { monthly: b.monthly.value, ...(before && before.monthly.value !== b.monthly.value ? { was: before.monthly.value } : {}), users: b.includes.users, extraUserMonthly: b.extraUserMonthly?.value ?? null });
     return { bundle: publicBundle(b) };
   }));
@@ -506,7 +515,7 @@ export function registerAdmin(app: FastifyInstance, ctx: Ctx, httpError: HttpErr
   // ── Huisstijl ──
   // Geschatte kosten per serverformaat en per GB opslag (voor de marge); gaan voor bundles.json.
   app.put<{ Body: any }>("/v1/admin/costs", admin("offering", async (s, req) => {
-    legVast(ctx);
+    legVast(ctx); onthoudVergoeding(ctx);
     const c = input(() => saveCosts(ctx, req.body ?? {}));
     audit(ctx, s, "costs-change", null, c);
     return { costs: c };
