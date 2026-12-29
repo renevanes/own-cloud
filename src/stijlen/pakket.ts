@@ -10,13 +10,53 @@ import fs from "node:fs";
 import path from "node:path";
 
 /** Welke vormen de app kan tekenen (web/shared/bouwstenen.js). Een hoger getal = er kwam een bouwsteen bij die een stijl nodig kan hebben. */
-export const BOUWSTENEN = 2;
+export const BOUWSTENEN = 3;
 export const VORMEN = {
   dag: ["rug", "balken", "wijzerplaat", "koers", "halten", "plan", "guilloche", "ramen"],
   cijfers: ["staafjes", "getallen", "klokjes", "lijntjes", "halten", "maten", "rozetten", "ramen"],
   post: ["staafjes", "balken", "wijzerplaat", "koers", "halten", "maten", "guilloche", "ramen"],
 } as const;
 const HOEKEN = ["recht", "gewoon", "rond"];
+
+/**
+ * De opbouw van een stijl: welke stukken er op een scherm staan en waar. Een stuk is een onderdeel van de app dat zichzelf tekent (web/stukken/, één bestand
+ * per stuk); de stijl zegt alleen welke hij neemt en hoe ze staan, per scherm en apart voor telefoon en computer. Laat een stijl een scherm weg, dan is dat
+ * zoals het altijd was. Iemand kan per scherm de opbouw van een andere stijl kiezen (src/indeling.ts). Uitleg: stijlen/LEESMIJ.md, "Opbouw".
+ */
+
+/** De naam van een stuk, een paar stukken samen op één vel, of een la die je van onderaf omhoog trekt. */
+export type Plek = string | string[] | { la: string[] };
+export interface Opbouw {
+  /** Op de telefoon alles onder elkaar op één scherm; op de computer kolommen, met `breed` hoeveel ruimte elk krijgt. */
+  vandaag?: { telefoon: Plek[]; computer: { breed: number; stukken: Plek[] }[] };
+  /** Naast een geopende mail, als het scherm breed genoeg is. */
+  mail?: { naast: string[] };
+  /** Onder een geopende mail; blijft staan terwijl je leest. */
+  bericht?: { onder: string[] };
+  /** De balk met knoppen: `plus` zet er een knop Nieuw bij, `breed` zet op de computer de namen naast de iconen. */
+  balk?: { telefoon?: "plus"; computer?: "breed" };
+}
+export const SCHERMEN = ["vandaag", "mail", "bericht", "balk"] as const;
+/** De stukken per scherm waar ze op passen; dezelfde als in web/stukken (test/opbouw.test.ts). `rest` is wat iemand zelf op Vandaag zette en nog nergens staat. */
+export const STUKKEN = { vandaag: ["lucht", "week", "tijdlijn", "wacht", "rest"], mail: ["week", "tijdlijn"], bericht: ["antwoord"] } as const;
+
+/** Wat er mis is met een opbouw, of null. */
+export function opbouwFout(o: unknown): string | null {
+  const ding = (x: unknown): x is Record<string, unknown> => !!x && typeof x === "object" && !Array.isArray(x), alleen = (x: Record<string, unknown>, ...velden: string[]) => Object.keys(x).every((k) => velden.includes(k));
+  if (!ding(o) || !Object.keys(o).length || !alleen(o, ...SCHERMEN)) return "opbouw noemt een scherm dat niet bestaat";
+  const gezien = new Set<string>();
+  const rij = (soort: keyof typeof STUKKEN, l: unknown): l is string[] => Array.isArray(l) && l.length > 0 && l.length <= 8 && l.every((s) => typeof s === "string" && (STUKKEN[soort] as readonly string[]).includes(s) && !gezien.has(s) && gezien.add(s));
+  const plekken = (l: unknown) => Array.isArray(l) && l.length > 0 && l.length <= 8 && l.every((p) => (typeof p === "string" ? rij("vandaag", [p]) : ding(p) ? alleen(p, "la") && rij("vandaag", p.la) : rij("vandaag", p)));
+  if (o.vandaag !== undefined) {
+    if (!ding(o.vandaag) || !alleen(o.vandaag, "telefoon", "computer")) return "opbouw van vandaag klopt niet";
+    gezien.clear(); if (!plekken(o.vandaag.telefoon)) return "opbouw van vandaag op de telefoon klopt niet";
+    gezien.clear(); const k = o.vandaag.computer;
+    if (!Array.isArray(k) || !k.length || k.length > 4 || !k.every((x) => ding(x) && alleen(x, "breed", "stukken") && typeof x.breed === "number" && x.breed >= 1 && x.breed <= 12 && plekken(x.stukken))) return "opbouw van vandaag op de computer klopt niet";
+  }
+  for (const [scherm, veld] of [["mail", "naast"], ["bericht", "onder"]] as const) { gezien.clear(); const x = o[scherm]; if (x !== undefined && !(ding(x) && alleen(x, veld) && rij(scherm, x[veld]))) return `opbouw van ${scherm} klopt niet`; }
+  if (o.balk !== undefined && !(ding(o.balk) && alleen(o.balk, "telefoon", "computer") && [undefined, "plus"].includes(o.balk.telefoon as undefined) && [undefined, "breed"].includes(o.balk.computer as undefined))) return "opbouw van de balk klopt niet";
+  return null;
+}
 
 export interface Stijl {
   id: string; naam: string; /** Eigen telling, los van de versie van je cloud. */ versie: number; /** Vanaf welke BOUWSTENEN hij werkt. */ bouwstenen: number;
@@ -27,6 +67,7 @@ export interface Stijl {
   held?: "kleur" | { l: number; c: number }; /** De bovenbalk op de telefoon heeft de kleur van dat vlak; de statusbalk van je telefoon wordt dan ook zo. */ boven?: boolean;
   hoeken?: string; /** De naam van het lettertype in stijl.css. */ letter?: string;
   vormen: Partial<Record<keyof typeof VORMEN, string>>;
+  /** Hoe de schermen zijn opgebouwd, als dat anders is dan gewoon. */ opbouw?: Opbouw;
 }
 export type Bestanden = Map<string, Buffer>;
 export interface Pakket { stijl: Stijl; bestanden: Bestanden; /** Verandert mee met de inhoud, dus een toestel kan alles bewaren onder dit adres. */ pad: string }
@@ -50,7 +91,7 @@ export function beschrijvingFout(id: string, s: Stijl): string | null {
   if (s.hoeken !== undefined && !HOEKEN.includes(s.hoeken)) return "hoeken klopt niet";
   if (s.letter !== undefined && !/^[A-Za-z0-9 ]{1,40}$/.test(s.letter)) return "letter klopt niet";
   for (const [soort, vorm] of Object.entries(s.vormen ?? {})) if (!(VORMEN as Record<string, readonly string[]>)[soort]?.includes(vorm)) return `de vorm ${soort}: ${vorm} bestaat niet`;
-  return null;
+  return s.opbouw === undefined ? null : opbouwFout(s.opbouw);
 }
 function bestandenFout(id: string, bestanden: Bestanden): string | null {
   if (!bestanden.has("stijl.css")) return "stijl.css ontbreekt";
