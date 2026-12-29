@@ -34,6 +34,17 @@ export function privacyverklaring(a: Alles, m: Met): string {
     t(`Deze verklaring is van ${datumIn(m.taal, m.nu)}.`));
 }
 
+/** Wat je van je mensen vraagt (ISO 27001, 5.10, 6.2, 6.4, 6.6, 6.7, 7.7). Kort genoeg om echt te lezen: iedereen zegt er ja op (samen.ts). */
+export function afspraken(a: Alles, m: Met): string {
+  const { t } = m, stap = !a.meting.zonderStap || a.meting.eis;
+  return stuk(t("Afspraken over veilig werken"), t("Deze afspraken gelden voor iedereen die hier werkt, op kantoor en thuis."),
+    t("Inloggen"), t("Je wachtwoord is alleen van jou, en je gebruikt het nergens anders."), t(stap ? "Je logt in met een tweede stap." : "Je zet een tweede inlogstap aan."), t("Loop je weg, dan vergrendel je je scherm."),
+    t("Gegevens"), t("Wat je hier leest blijft hier, ook als je hier niet meer werkt."), t("Je deelt alleen met wie het nodig heeft, en leest het adres nog eens voordat je iets verstuurt."), t("Gegevens van klanten zet je niet in je eigen mail, in een andere cloud of in een gratis AI-dienst."), t("Je bewaart niets langer dan nodig is."),
+    t("Toestellen en onderweg"), t("Je werkt je telefoon en computer bij zodra dat kan, en zet er alleen programma's op die je voor je werk nodig hebt."), t("Onderweg gebruik je je eigen verbinding, en geen open wifi."), t("Papieren met gegevens laat je niet liggen."),
+    t("Als er iets misgaat"), t("Zie je iets wat je niet vertrouwt, of ging er iets fout, dan meld je dat meteen bij Veilig werken. Je krijgt daar geen verwijt over."),
+    t("Als je weggaat"), t("Je levert alles in, en je account gaat dezelfde dag dicht."), t("Houdt iemand zich er niet aan, dan praten we daar eerst over. Gebeurt het vaker, dan volgt een waarschuwing."));
+}
+
 /** Waar de privacyverklaring uit gemaakt is, in één getal. Verandert het, dan klopt de vastgelegde tekst misschien niet meer. In elke taal hetzelfde. */
 export function kenmerk(a: Alles, b: Bedrijf): string {
   const rij = (r: Rij) => (r.nagekeken || !r.ruw ? r.waarden : r.ruw), velden = ["naam", "doel", "wie", "gegevens", "grondslag", "ontvangers", "bewaren", "buiten"];
@@ -61,7 +72,7 @@ export function antwoord(r: Rij, gevonden: Vondst[], a: Alles, m: Met): { onderw
       `${t("Waarvoor we gegevens gebruiken en hoe lang we ze houden:")}\n${rijen.map((x) => `${w(x, "naam")}: ${w(x, "doel")}. ${w(x, "bewaren")}.`.replace(/\.\./g, ".")).join("\n")}`,
       t("Je mag je gegevens ook laten verbeteren of verwijderen, en vragen om ermee te stoppen.")] : [])],
     verbeteren: [t("We hebben aangepast wat niet klopte: [vul hier in wat er veranderd is]"), t("Aan wie we het eerder doorgaven, hebben we de verbetering ook laten weten.")],
-    verwijderen: [t("We hebben je gegevens verwijderd. In onze back-ups verdwijnen ze zodra die verlopen."), t("Dit bewaren we nog, omdat de wet dat vraagt: [vul hier in wat blijft, bijvoorbeeld facturen, of haal deze zin weg]")],
+    verwijderen: [t("We hebben je gegevens verwijderd. In onze back-ups kunnen ze langer blijven staan, tot die verlopen. We gebruiken ze daar niet meer."), t("Dit bewaren we nog, omdat de wet dat vraagt: [vul hier in wat blijft, bijvoorbeeld facturen, of haal deze zin weg]")],
     meenemen: [t("Je gegevens zitten bij deze mail, in een bestand dat andere programma's kunnen lezen. [Voeg het bestand toe]")],
     bezwaar: [t("We gebruiken je gegevens hier niet meer voor: [vul hier in waarvoor je stopt]")],
   };

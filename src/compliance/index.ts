@@ -9,6 +9,7 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import { object, string } from "../apiContract.js";
 import { requireOwner, uid } from "../auth.js";
 import { geldig } from "../export.js";
+import { onderdeelAan } from "../gebruik/index.js";
 import { requireRecht } from "../rollen/index.js";
 import { logSoorten, schrijf } from "../rollen/logboek.js";
 import { SlotZip } from "../slotzip.js";
@@ -16,24 +17,32 @@ import { door } from "../stroom.js";
 import { taalVan } from "../taal/index.js";
 import { OWNER_ID } from "../users.js";
 import { boundedWork } from "../work.js";
+import { AFSPRAKEN } from "./akkoord.js";
 import { dicht, eis, fout } from "./basis.js";
 import { datum, dossier, softwarelijst } from "./dossier.js";
+import { lekkenRoutes, openLekken, volgt } from "./lekken.js";
+import { nalopenRoutes } from "./nalopen.js";
 import { NAGEKEKEN, NORMEN } from "./normen.js";
 import { GROEPEN, type Lijst, onderwerpVan, verwijst } from "./onderwerpen.js";
 import { openbaar } from "./privacystand.js";
 import { bewaar, haalWeg, isLijst, REGISTERS, RISICOS, zwaarte } from "./registers.js";
-import { eerder, KEUZES, maatregelen, MAANDEN, normen, verklaar, verloop, zetNormen } from "./stand.js";
+import { samenBeheer } from "./samen.js";
+import { signaalRoutes, signalen } from "./signalen.js";
+import { alles, eerder, KEUZES, maatregelen, MAANDEN, normen, verklaar, verklaringen, verloop, zetNormen } from "./stand.js";
+import { bijNieuw, vastzetRoutes } from "./vastzetten.js";
+import { getekend } from "./verwerker.js";
+import { niveau } from "./zelf.js";
 import { aiStand, bekend, hulpRoutes, inTaal, privacyStand, takenVoor, vertaler, werkStand } from "./helpen.js";
 
 logSoorten("mensen", { "compliance-dossier": "Dossier voor een controle opgeslagen" });
 
 export function complianceRoutes(app: FastifyInstance) {
-  app.addHook("preHandler", requireRecht("logboek")); hulpRoutes(app);
+  app.addHook("preHandler", requireRecht("logboek")); hulpRoutes(app); samenBeheer(app); nalopenRoutes(app); signaalRoutes(app, vertaler); vastzetRoutes(app, (id) => bekend("voorvallen", id)); lekkenRoutes(app, async () => (await alles()).lijsten.bezittingen);
 
   app.get("/api/compliance", async (req) => {
     const t = vertaler(req), taal = taalVan(req), a = await inTaal(t, taal), gekozen = normen(), m = maatregelen(a.onderwerpen);
     return {
-      taken: takenVoor(a, t, taal), privacy: privacyStand(a), zelf: werkStand(t), ai: aiStand(), openbaar: openbaar(),
+      taken: takenVoor(a, t, taal), privacy: privacyStand(a), samen: a.meting.samen, afspraken: !!verklaringen(Date.now()).get(AFSPRAKEN), signalen: signalen(t), lekken: { open: openLekken().length, volgt: volgt(), uit: niveau("nieuws") === "uit" }, verwerker: { aan: onderdeelAan("tekenen", uid(req)), getekend: getekend() }, zelf: werkStand(t), ai: aiStand(), openbaar: openbaar(),
       dicht: dicht(), beheer: uid(req) === OWNER_ID, nagekeken: NAGEKEKEN, maanden: MAANDEN, groepen: GROEPEN.map(([id, naam]) => ({ id, naam: t(naam) })),
       normen: NORMEN.map((n) => ({ ...n, naam: t(n.naam), kort: t(n.kort), voor: t(n.voor), toets: t(n.toets), versie: t(n.versie), gekozen: gekozen.includes(n.id) })),
       onderwerpen: a.onderwerpen.map(({ iso: _i, hoofdstuk: _h, avg: _a, cbw: _c, soc2: _s, privacy: _p, cloud: _cl, ...o }, i) => ({ ...o, eisen: NORMEN.map((n) => ({ norm: n.id, delen: verwijst(a.onderwerpen[i], n.id).map(t) })).filter((e) => e.delen.length) })),
@@ -71,7 +80,9 @@ export function complianceRoutes(app: FastifyInstance) {
   // Welke velden er zijn en wat erin mag, verschilt per lijst: dat kijkt `bewaar` na.
   const waarden = object({ waarden: { type: "object", maxProperties: 40, additionalProperties: true } }, ["waarden"]);
   type Rijvraag = { Params: { soort: string; id?: string }; Body: { waarden: Record<string, string | number | null> } };
-  app.post<Rijvraag>("/api/compliance/register/:soort", { preHandler: requireOwner, schema: { body: waarden } }, async (req) => { eis(); return { id: bewaar(soortVan(req), null, req.body.waarden, uid(req), false) }; });
+  /** Wie alleen meekijkt schrijft wel op wat er beter kan: dat is waar een controle voor is. Wat ermee gebeurt beslist de eigenaar. */
+  app.post<{ Body: { naam: string; oorzaak?: string; gewicht?: string } }>("/api/compliance/bevinding", { schema: { body: object({ naam: string(300), oorzaak: string(4000), gewicht: string(10) }, ["naam"]) } }, async (req) => { eis(); const { naam, oorzaak, gewicht } = req.body; return { id: bewaar("verbeteringen", null, { naam, oorzaak, gewicht, bron: "controle" }, uid(req), false) }; });
+  app.post<Rijvraag>("/api/compliance/register/:soort", { preHandler: requireOwner, schema: { body: waarden } }, async (req) => { eis(); const soort = soortVan(req), id = bewaar(soort, null, req.body.waarden, uid(req), false); if (soort === "voorvallen") bijNieuw(id, req.body.waarden.ontdekt); return { id }; });
   app.put<Rijvraag>("/api/compliance/register/:soort/:id", { preHandler: requireOwner, schema: { body: waarden } }, async (req) => {
     eis(); const soort = soortVan(req), id = req.params.id!;
     const r = await bekend(soort, id); return { id: bewaar(soort, id, req.body.waarden, uid(req), !!r, undefined, r?.ruw) };

@@ -107,6 +107,9 @@ export const BEPAALT = [
   ["versleuteling", "compliance", "Of de schijven van je servers versleuteld zijn, telt mee bij Compliance."],
   ["zekerheid", "compliance", "Op hoeveel plekken je gegevens staan, telt mee bij Compliance."],
 
+  ["veiligwerken", "compliance", "Wat iemand bij Veilig werken meldt, staat bij Compliance in de lijst Voorvallen."],
+  ["toegang", "compliance", "Eens per half jaar loop je bij Compliance na wie erbij kan."],
+
   // Hoe het eruitziet en wat je hoort
   ["huisstijl", "ondertekening", "De ondertekening gebruikt het logo en de kleur van je huisstijl."],
   ["huisstijl", "thema", "De kleur van je huisstijl geldt tot iemand zelf een thema kiest."],
