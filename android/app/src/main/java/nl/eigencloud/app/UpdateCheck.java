@@ -122,6 +122,8 @@ final class UpdateCheck implements Application.ActivityLifecycleCallbacks {
         if (a.isFinishing() || visible.get() != a) return;
         // In je cloud staat het al onderin beeld, met één knop (web/features/bijwerken.js). Dan geen tweede vraag eroverheen.
         if (a instanceof MainActivity && ((MainActivity) a).updateKlaar(version)) return;
+        Weigering tegen = Updater.weigering(a);
+        if (tegen != null && tegen.wacht(System.currentTimeMillis())) return; // net geprobeerd en tegengehouden: dan helpt de knop niet
         String later = Prefs.str(a, "update.later");
         if (later != null && later.startsWith(version + "@") && System.currentTimeMillis() - Long.parseLong(later.substring(version.length() + 1)) < 20 * 3_600_000L) return;
         String msg = "Er is een nieuwe versie van Eigen Cloud.";

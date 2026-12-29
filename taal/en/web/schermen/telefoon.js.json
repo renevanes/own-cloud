@@ -45,6 +45,7 @@
  "Meldingen staan uit voor deze app in de instellingen van je telefoon.": "Notifications are off for this app in your phone's settings.",
  "Direct melden": "Notify instantly",
  "Via {0}: nieuwe mail en andere meldingen binnen een paar seconden in plaats van na een kwartier. Er gaat alleen een versleuteld seintje mee, geen inhoud.": "Via {0}: new mail and other notifications within a few seconds instead of after fifteen minutes. Only an encrypted signal is sent, no content.",
+ "Wat nu?": "What now?",
  "Installeer eerst een app voor directe meldingen, zoals ntfy (via F-Droid). Kies daarin bij voorkeur een server in Europa.": "First install an app for instant notifications, such as ntfy (via F-Droid). Preferably choose a server in Europe in it.",
  "Verbonden: je cloud meldt alles direct.": "Connected: your cloud reports everything instantly.",
  "Bezig met aanmelden…": "Signing up…",

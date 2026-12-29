@@ -4,8 +4,11 @@
  * als alleen de cloud nieuwer is. De versie zelf staat klein onderaan Instellingen, onderaan de balk op de computer en bij het inloggen.
  *
  * De app geeft de stand van het ophalen door als { versie, fase, procent } (UpdateStand.java); een oudere app doet dat niet.
+ * Weigert de telefoon de nieuwe versie, dan zegt de strook dat, met wat je kunt doen (shared/updateweigering.js).
  */
 import { icoon } from "/shared/iconen.js";
+import { haal, zet } from "/shared/lade.js";
+import { houdtTegen, toonWeigering, weigering, weigerZin } from "/shared/updateweigering.js";
 import { tijd } from "/shared/weergave.js";
 import { melding } from "./melding.js";
 import { duurt } from "./voortgang.js";
@@ -13,6 +16,8 @@ import { duurt } from "./voortgang.js";
 const MINUUT = 60_000, NOG_EENS = 10 * MINUUT;
 /** Zo lang mag een server wegblijven voordat we zeggen dat het te lang duurt, en daarna kijken we minder vaak. */
 const WEG_LANG = 3 * MINUUT, RUSTIG_AAN = 15 * MINUUT;
+/** Dat Google de app tegenhoudt kan weken duren. Heb je het weggetikt, dan zegt de strook het pas na een week weer. */
+const TEGEN = "bijwerken.tegengehouden", WEEK = 7 * 24 * 60 * MINUUT;
 const minuten = (ms) => { const m = Math.max(1, Math.round(ms / MINUUT)); return m === 1 ? "1 minuut" : `${m} minuten`; };
 
 /** Is versie a nieuwer dan b? "1.120" is nieuwer dan "1.99"; wat na het nummer staat (-dev) telt niet. */
@@ -31,6 +36,8 @@ function maak({ esc }) {
   const telefoon = window.EigenPhone ?? null;
   /** app: versie van de app; appKlaar: de nieuwere die klaarstaat; voortgang: hoe ver het ophalen is. */
   let app = null, appKlaar = null, voortgang = null, magInstalleren = true, zelfKijken = false;
+  /** geweigerd: waarom de telefoon die nieuwere niet aannam, of null. stilTot: zo lang zegt de strook daar niets over. zelf: jij tikte op bijwerken, dus je hoort hoe het afliep. */
+  let geweigerd = null, stilTot = 0, zelf = false;
   /** Van de cloud: geladen hoort bij deze pagina, nu is wat hij draait. */
   let geladen = null, nu = null;
   /**
@@ -93,9 +100,21 @@ function maak({ esc }) {
     const s = i.updates?.status;
     app = i.version; appKlaar = nieuwer(s?.available, app) ? s.available : null;
     voortgang = s?.voortgang ?? null; magInstalleren = s?.canInstall !== false; zelfKijken = !!i.updates?.on;
+    geweigerd = appKlaar && weigering(s);
   }
   /** Wat er klaarstaat, voor de app of anders voor de pagina. */
-  const klaar = () => (appKlaar ? { versie: nieuwer(nu, appKlaar) ? nu : appKlaar, app: true } : geladen && nu !== geladen ? { versie: nu, app: false } : null);
+  const klaar = () => {
+    const pagina = geladen && nu !== geladen ? { versie: nu, app: false } : null;
+    return appKlaar && !(pagina && houdtTegen(geweigerd)) ? { versie: nieuwer(nu, appKlaar) ? nu : appKlaar, app: true } : pagina;
+  };
+  /** De strook als er iets klaarstaat, of als de telefoon dat niet aannam. */
+  function klaarDeel(k) {
+    const weg = `<button type="button" class="ghost icoonknop" data-later aria-label="Later">${icoon("sluit")}</button>`, niet = k.app && geweigerd;
+    if (houdtTegen(niet)) return stilTot > Date.now() ? "" : `<div role="status"><span>${esc(weigerZin(niet, k.versie))}</span><button type="button" class="ghost" data-watnu>Wat nu?</button>${weg}</div>`;
+    return `<div role="status"><span>${niet ? esc(weigerZin(niet, k.versie)) : `Versie ${esc(k.versie)} staat klaar.${k.app && !magInstalleren ? " <small>Android vraagt één keer om toestemming.</small>" : ""}`}</span><button type="button" class="primary" data-bijwerken ${getikt ? "disabled" : ""}>${getikt ? "Bezig…" : "Bijwerken"}</button>${weg}</div>`;
+  }
+  /** Wat je kunt doen als Google de nieuwe versie tegenhoudt. Probeer je het daar opnieuw, dan hoor je ook hoe dat afliep. */
+  function watNu() { toonWeigering(geweigerd, telefoon).addEventListener("click", (e) => { if (e.target.closest("[data-nu]")) zelf = true; }); }
 
   function teken() {
     const delen = [], k = klaar(), bezig = voortgang && APP[voortgang.fase];
@@ -104,7 +123,7 @@ function maak({ esc }) {
       const p = Math.max(0, Math.min(100, Math.round(Number(voortgang.procent) || 0))), rust = ["wifi", "later", "half"].includes(voortgang.fase);
       delen.push(`<div><span>${bezig(p)}</span>${rust ? `<button type="button" class="ghost" data-bijwerken>Nu verder</button>` : ""}<progress max="100" ${voortgang.fase === "installeren" ? "" : `value="${p}"`} aria-label="Voortgang van het bijwerken"></progress></div>`);
     } else if (k && (!cloud.stand || cloud.stand === "gestopt") && later !== k.versie) {
-      delen.push(`<div role="status"><span>Versie ${esc(k.versie)} staat klaar.${k.app && !magInstalleren ? " <small>Android vraagt één keer om toestemming.</small>" : ""}</span><button type="button" class="primary" data-bijwerken ${getikt ? "disabled" : ""}>${getikt ? "Bezig…" : "Bijwerken"}</button><button type="button" class="ghost icoonknop" data-later aria-label="Later">${icoon("sluit")}</button></div>`);
+      const stuk = klaarDeel(k); if (stuk) delen.push(stuk);
     }
     const html = delen.join("");
     if (html !== getekend) { // alleen bij iets nieuws, anders leest een schermlezer elke paar tellen hetzelfde voor
@@ -125,10 +144,14 @@ function maak({ esc }) {
   strook.addEventListener("click", (e) => {
     if (e.target.closest("[data-details]")) { open = !open; return teken(); }
     if (e.target.closest("[data-verberg]")) { verborgen = cloudSoort(); open = false; return teken(); }
-    if (e.target.closest("[data-later]")) { later = klaar()?.versie; return teken(); }
+    if (e.target.closest("[data-watnu]")) return watNu();
+    if (e.target.closest("[data-later]")) {
+      if (klaar()?.app && houdtTegen(geweigerd)) void zet(TEGEN, stilTot = Date.now() + WEEK); else later = klaar()?.versie;
+      return teken();
+    }
     if (!e.target.closest("[data-bijwerken]")) return;
     if (!voortgang && !klaar()?.app) return location.reload();
-    getikt = magInstalleren; teken();
+    getikt = magInstalleren; zelf = true; teken();
     if (voortgang) strook.querySelector("[data-bijwerken]")?.setAttribute("disabled", "");
     telefoon.installUpdate();
   });
@@ -137,7 +160,7 @@ function maak({ esc }) {
     leesApp();
     if (d.type === "updateStand") { voortgang = d.voortgang; getikt = false; }
     if (d.type === "update" && !d.installing) {
-      if (getikt && d.error) melding(d.error);
+      if (d.error && zelf) { zelf = false; if (d.geweigerd && houdtTegen(geweigerd)) watNu(); else melding(d.error); }
       getikt = false;
     }
     teken();
@@ -145,6 +168,7 @@ function maak({ esc }) {
 
   addEventListener("hashchange", teken);
   leesApp(); teken();
+  if (telefoon) void haal(TEGEN, 0).then((t) => { stilTot = t; teken(); });
 
   return {
     /** De versie van de cloud, zoals de server die net noemde. */
@@ -160,6 +184,8 @@ function maak({ esc }) {
     },
     /** Wat de cloud nu draait. */
     nu: () => nu,
+    /** Het venster met wat je kunt doen, voor het scherm Telefoon. */
+    watNu,
     /**
      * Na elke blik op de cloud: info van /api/login/info, of null als hij niet antwoordt. Geeft true als het de moeite
      * waard is om over een paar tellen weer te kijken.

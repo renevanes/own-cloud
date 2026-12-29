@@ -149,3 +149,51 @@ test("de kop op de telefoon zegt waar je bent", async ({ page, context, request 
   await page.locator("#kopTerug").click(); await expect(titel).toHaveText("Kosten"); // terug naar waar je vandaan kwam
   await page.evaluate(() => { location.hash = "instellingen"; }); await expect(titel).toHaveText("Instellingen"); await expect(page.locator("#kopTerug")).toBeHidden();
 });
+
+test.describe("de telefoon weigert de nieuwe app", () => {
+  test.use({ serviceWorkers: "block", viewport: { width: 360, height: 740 } });
+  let echt = "";
+  test.beforeEach(async ({ context, request }) => {
+    const { token } = await (await request.post(`${URL}/__test/reset`)).json(); await context.addCookies([{ name: "session", value: token, url: URL }]);
+    echt = (await (await request.get(`${URL}/api/login/info`)).json()).version.replace("-dev", "");
+  });
+  const strook = (page: Page) => page.locator("#bijwerkBalk"), venster = (page: Page) => page.locator("#weigeringDlg");
+  const uitslag = (page: Page, geweigerd: string | null, error: string) => page.evaluate(([g, e]) => { const w = window as any; w.stand.geweigerd = g; w.stand.error = e; w.meld({ type: "update", error: e, geweigerd: true }); }, [geweigerd, error] as const);
+
+  test("houdt Google hem tegen, dan staat er wat je kunt doen; wegtikken geldt een week", async ({ page }) => {
+    await metApp(page, "1.0", { available: echt }); await page.goto(URL);
+    await page.evaluate(() => { const w = window as any; w.EigenPhone.telefoonScherm = (s: string) => w.gedaan.push(s); });
+    // Je tikt op Bijwerken en de telefoon weigert: meteen het venster, en de strook biedt geen knop meer aan die toch niet helpt.
+    await strook(page).getByRole("button", { name: "Bijwerken" }).click(); await uitslag(page, "maker", "Google houdt de nieuwe versie tegen.");
+    await expect(venster(page)).toContainText("makers die zich bij Google hebben aangemeld"); await expect(venster(page)).toContainText("Haal de app niet van je telefoon");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+    if (process.env.BEELD) await page.screenshot({ path: `${process.env.BEELD}/geweigerd.png` });
+    await venster(page).locator("summary").click(); await expect(venster(page)).toContainText("tik zeven keer op Buildnummer");
+    if (process.env.BEELD) await page.screenshot({ path: `${process.env.BEELD}/geweigerd-zelf.png` });
+    for (const k of await venster(page).getByRole("button", { name: "Openen" }).all()) await k.click();
+    await venster(page).getByRole("button", { name: "Nu proberen" }).click(); await expect(venster(page)).toHaveCount(0);
+    expect(await page.evaluate(() => (window as any).gedaan)).toEqual(["installeren", "toestel", "ontwikkelaar", "installeren"]);
+    await uitslag(page, "maker", "Google houdt de nieuwe versie tegen."); await venster(page).getByRole("button", { name: "Sluiten" }).click();
+    await expect(strook(page)).toContainText(`Google houdt versie ${echt} van de app tegen. Alles blijft gewoon werken.`); await expect(strook(page).getByRole("button", { name: "Bijwerken" })).toHaveCount(0);
+    if (process.env.BEELD) await page.screenshot({ path: `${process.env.BEELD}/geweigerd-strook.png` });
+    await strook(page).getByRole("button", { name: "Wat nu?" }).click(); await expect(venster(page)).toBeVisible(); await page.keyboard.press("Escape"); await expect(venster(page)).toHaveCount(0);
+    await strook(page).getByRole("button", { name: "Later" }).click(); await expect(strook(page)).toBeHidden();
+    // Ook na opnieuw openen, en bij de volgende versie. Je cloud werkt zichzelf wel bij: die ververst de pagina gewoon.
+    await page.evaluate(() => { const w = window as any; w.stand.available = "99.1"; w.meld({ type: "update", available: "99.1" }); }); await expect(strook(page)).toBeHidden();
+    await cloudIs(page, "99.1"); await kijk(page); await expect(strook(page)).toContainText("Versie 99.1 staat klaar"); await expect(strook(page).getByRole("button", { name: "Bijwerken" })).toBeVisible();
+  });
+
+  test("een oudere app geeft alleen de tekst van Android, en ook die wordt gewone taal", async ({ page }) => {
+    await metApp(page, "1.0", { available: echt, error: "Installeren mislukt: INSTALL_FAILED_VERIFICATION_FAILURE: Verifier rejected the installation" }); await page.goto(`${URL}/#instellingen/telefoon`);
+    await expect(strook(page)).toContainText(`Google houdt versie ${echt} van de app tegen`);
+    await page.locator("#phoneApp details.fold", { has: page.locator("summary", { hasText: /^\s*App\b/ }) }).locator("summary").first().click();
+    await expect(page.locator("#phoneApp")).toContainText(`Google houdt versie ${echt} van de app tegen`); await expect(page.locator("#phoneApp")).not.toContainText("INSTALL_FAILED");
+    await page.locator("#phoneWatNu").click(); await expect(venster(page)).toContainText("De controle van Google op je telefoon liet de nieuwe versie niet door");
+  });
+
+  test("kon Google het alleen even niet nakijken, dan kun je het gewoon nog eens proberen", async ({ page }) => {
+    await metApp(page, "1.0", { available: echt, geweigerd: "internet", error: "x" }); await page.goto(URL);
+    await expect(strook(page)).toContainText("want je telefoon had geen internet"); await strook(page).getByRole("button", { name: "Bijwerken" }).click();
+    expect(await page.evaluate(() => (window as any).gedaan)).toEqual(["installeren"]);
+  });
+});

@@ -10,6 +10,7 @@ wegwerp() { openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:4096 -outfor
 ANDROID_SLEUTEL=$(wegwerp); export ANDROID_SLEUTEL
 "$REPO/scripts/app-overstap.sh" "$W/eigen"
 "$REPO/scripts/app-ondertekenen.sh" "$W/nieuw.apk" "$W/eigen"
+"$REPO/scripts/app-aanmelden.sh" PROEFSTUKJE0123456789 "$W/nieuw.apk" "$W/bewijs.apk" "$W/eigen"   # kijkt zelf na of alleen de eigen sleutel erop staat
 openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$W/v.pem"
 openssl req -new -x509 -key "$W/v.pem" -subj /CN=vreemd -days 100 -out "$W/v.crt"
 openssl pkcs8 -in "$W/v.pem" -topk8 -nocrypt -outform DER -out "$W/v.pk8"
@@ -28,7 +29,7 @@ uid() { local d; d=$(adb shell dumpsys package $APP | tr -d '\r' | grep -oE '(us
 
 adb root >/dev/null; sleep 5; adb wait-for-device
 echo "Android $(adb shell getprop ro.build.version.release)"
-for f in oud nieuw vreemd; do adb push "$W/$f.apk" /data/local/tmp/ >/dev/null; done
+for f in oud nieuw vreemd bewijs; do adb push "$W/$f.apk" /data/local/tmp/ >/dev/null; done
 adb push "$W/proef.jar" /data/local/tmp/ >/dev/null; adb shell chmod 644 /data/local/tmp/*.apk /data/local/tmp/proef.jar
 adb uninstall $APP >/dev/null 2>&1 || true
 klopt "app met de testsleutel installeren" "$(zet oud)" ja
@@ -44,6 +45,7 @@ klopt "de updater accepteert een volgende versie" "$(maker nieuw)" true
 klopt "de updater weigert de oude testsleutel" "$(maker oud)" false
 klopt "Android weigert de oude testsleutel" "$(zet oud)" nee
 klopt "volgende versie met de eigen sleutel" "$(zet nieuw)" ja
+klopt "het bewijs voor Google is een gewone volgende versie" "$(zet bewijs)" ja
 adb shell am start -W -n "$(adb shell cmd package resolve-activity --brief $APP | tail -1 | tr -d '\r')" >/dev/null; sleep 3
 klopt "de app start" "$(adb shell pidof $APP >/dev/null && echo ja)" ja
 [ $FOUT = 0 ] && echo "PASS overstap" || { echo "FAIL overstap"; exit 1; }
