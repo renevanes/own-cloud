@@ -1,6 +1,7 @@
 import { koppelSlot, SLOT_UITLEG, slotVelden } from "/shared/slotvelden.js";
 import { dag, nf } from "./backupdoelen.js";
 import { knopRij, maakLijsten, merk } from "./compliancelijsten.js";
+import { icoonVan } from "/shared/keuzeiconen.js";
 import { foldSections } from "./fold.js";
 
 /**
@@ -28,12 +29,12 @@ function maak({ api, esc, section }) {
       <div class="meer-status ${klaar === l.length ? "ok" : "warn"}"><i></i><span class="grow"><b>${nf(klaar)} van ${nf(l.length)} onderwerpen geregeld</b><small>${let_op ? (let_op === 1 ? "Bij één onderwerp kan er nu iets beter." : `Bij ${nf(let_op)} onderwerpen kan er nu iets beter.`) : klaar === l.length ? "Je bent klaar voor een controle." : "De rest vul je zelf in. Er staat overal een voorstel klaar."}</small></span></div>
       <p class="form-msg ${fout ? "error" : "ok"}" role="status">${esc(melding)}</p>
       ${d.dicht ? `<p class="muted">${esc(d.dicht)}</p>` : ""}
-      ${d.groepen.map((g) => { const in_ = l.filter((o) => o.groep === g.id); return in_.length ? `<h3 data-state="${in_.filter((o) => KLAAR.includes(o.stand)).length} van ${in_.length}">${esc(g.naam)}</h3><ul class="meer-group">${in_.map((o) => knopRij(`data-onderwerp="${o.id}"`, esc(o.naam), esc(kort(o)), merk(o.stand))).join("")}</ul>` : ""; }).join("")}
-      <h3 data-state="${open ? `Nog ${nf(open)}` : "Klaar"}">Lijsten</h3><ul class="meer-group">${d.lijsten.map((x) => knopRij(`data-lijst="${x.id}"`, esc(x.naam), x.open ? (x.open === 1 ? "Nog één om na te kijken" : `Nog ${nf(x.open)} om na te kijken`) : x.aantal === 1 ? "1 regel" : `${nf(x.aantal)} regels`)).join("")}
-        ${knopRij("data-iso", "Maatregelen van ISO 27001", `${nf(d.maatregelen.klaar)} van ${nf(d.maatregelen.aantal)} geregeld`)}</ul>
+      ${d.groepen.map((g) => { const in_ = l.filter((o) => o.groep === g.id); return in_.length ? `<h3 data-state="${in_.filter((o) => KLAAR.includes(o.stand)).length} van ${in_.length}">${esc(g.naam)}</h3><ul class="meer-group">${in_.map((o) => knopRij(`data-onderwerp="${o.id}"`, esc(o.naam), esc(kort(o)), merk(o.stand), icoonVan(o.naam) ?? "goed")).join("")}</ul>` : ""; }).join("")}
+      <h3 data-state="${open ? `Nog ${nf(open)}` : "Klaar"}">Lijsten</h3><ul class="meer-group">${d.lijsten.map((x) => knopRij(`data-lijst="${x.id}"`, esc(x.naam), x.open ? (x.open === 1 ? "Nog één om na te kijken" : `Nog ${nf(x.open)} om na te kijken`) : x.aantal === 1 ? "1 regel" : `${nf(x.aantal)} regels`, "", icoonVan(x.naam) ?? "lijst")).join("")}
+        ${knopRij("data-iso", "Maatregelen van ISO 27001", `${nf(d.maatregelen.klaar)} van ${nf(d.maatregelen.aantal)} geregeld`, "", "medaille")}</ul>
       <h3 data-state="${gekozen.length ? esc(gekozen.map((n) => n.naam).join(", ")) : "Geen"}">Normen en wetten</h3>
         <p class="muted">Kies waar je mee te maken hebt. Dan zie je alleen wat daarvoor nodig is.</p>
-        <ul class="meer-group">${d.normen.map((n) => knopRij(`data-norm="${n.id}"`, esc(n.naam), esc(n.kort), n.gekozen ? `<span class="sv-merk goed">Gekozen</span>` : n.kies ? "" : `<span class="sv-merk">Voor de maker</span>`)).join("")}</ul>
+        <ul class="meer-group">${d.normen.map((n) => knopRij(`data-norm="${n.id}"`, esc(n.naam), esc(n.kort), n.gekozen ? `<span class="sv-merk goed">Gekozen</span>` : n.kies ? "" : `<span class="sv-merk">Voor de maker</span>`, "medaille")).join("")}</ul>
       <h3>Dossier voor een auditor</h3><p>Alles van dit scherm in één zipbestand: een overzicht om te lezen en lijsten voor een spreadsheet. Je mail en bestanden zitten er niet in.</p>
         <button type="button" class="primary" data-dossier>Dossier maken</button>
       <h3>Wat dit wel en niet is</h3><ul>

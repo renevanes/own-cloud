@@ -5,7 +5,7 @@ import { utcToWall } from "./calendar/recurrence.js";
 import { STANDAARD } from "./calendar/tijdzone.js";
 import { drukBron, type Taak } from "./druk.js";
 
-registreerInstelling({ id: "zwaar-werk", naam: "Zwaar werk op de achtergrond", uitleg: "Zoals gezichten herkennen en foto's en documenten doorzoekbaar maken. 's Nachts is van 23.00 tot 7.00 uur; wat overdag binnenkomt is dan pas de volgende dag doorzoekbaar.",
+registreerInstelling({ id: "zwaar-werk", naam: "Zwaar werk op de achtergrond", icoon: "draai", uitleg: "Zoals gezichten herkennen en foto's en documenten doorzoekbaar maken. 's Nachts is van 23.00 tot 7.00 uur; wat overdag binnenkomt is dan pas de volgende dag doorzoekbaar.",
   soort: "keuze", vak: "server", standaard: "meteen", alleenCloud: true, keuzes: [["meteen", "Meteen"], ["nacht", "Alleen 's nachts"]] });
 
 /** Hier wacht niemand op. Mail en Drive ophalen, scans lezen en een opname uitschrijven gaan altijd door. */

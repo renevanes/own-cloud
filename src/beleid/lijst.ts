@@ -18,6 +18,8 @@ export interface Instelling {
   alleenCloud?: boolean;
   /** Het onderwerp waar hij bij Regels onder staat. Zonder staat hij los bovenaan; geef een nieuwe er dus een. */
   vak?: "delen" | "mail" | "toegang" | "bewaren" | "server";
+  /** Het icoon bij Regels, uit web/shared/iconen.js. */
+  icoon?: string;
   /** Bij `elders`: de soort waar hij bij Meer in zit, zoals het daar heet. */
   pakket?: string;
 }
