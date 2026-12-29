@@ -59,6 +59,15 @@ test("op de computer: open onder het scherm, en een lange lijst begint met de ee
   expect(errors).toEqual([]);
 });
 
+test("wat op elkaar volgt: de volgende stap op het ene scherm, en wat ervoor komt op het andere", async ({ page }) => {
+  await begin(page, 390, 780); await ga(page, "instellingen/importeren"); const kop = blok(page).locator("summary"), koppen = blok(page).locator("h4");
+  await kop.click(); await expect(koppen).toHaveText(["Dit bepaalt mee", "Dit komt ervoor", "Dit doe je hierna"]); expect(await page.evaluate(buitenKader)).toEqual([]); await shot(page, "volgt-importeren");
+  await rij(page, "overzetten").click(); await expect(page).toHaveURL(/#instellingen\/overzetten$/); await kop.click(); await expect(rij(page, "importeren")).toBeVisible(); await expect(koppen).toContainText(["Dit komt ervoor", "Dit doe je hierna"]);
+  await expect(rij(page, "doen").locator(".val")).toHaveText(/open$/); expect(await page.evaluate(buitenKader)).toEqual([]); await shot(page, "volgt-overzetten");
+  // Een lijst van een app herhaalt niet wat er al als regel in staat.
+  await ga(page, "instellingen/mailkeuzes"); await expect(page.locator('[data-sec="mailkeuzes"] a[href="#instellingen/mailgemak"]')).toBeVisible(); await expect(rij(page, "mailgemak")).toHaveCount(0);
+});
+
 test("Waar alles staat en Profiel horen bij elkaar: van wat er nu staat naar wat je koos, met een tekening van straks", async ({ page }) => {
   let stand = profiel(false); await begin(page, 390, 780, () => stand);
   await ga(page, "instellingen/zekerheid"); const rijP = page.locator(".zk-profiel"); await expect(rijP).toContainText("Nog niet gekozen"); await expect(rij(page, "profiel")).toHaveCount(0); expect(await schermen(page)).toBeLessThan(1.3); await shot(page, "waar-zonder-profiel");
