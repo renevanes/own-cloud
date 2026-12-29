@@ -62,7 +62,7 @@ function maak(kit) {
     const tab = deel || (l.aantal ? "uitslag" : "vragen"), tabs = [["vragen", "Vragen"], ["uitslag", "Uitslag"], ["antwoorden", "Antwoorden"]];
     vak.innerHTML = `<p class="vl-terug"><a href="${HIER}">${icoon("links", "klein")}Alle vragenlijsten</a></p>
       <div class="files-head"><h2>${esc(l.titel)}</h2><button type="button" class="ghost icoonknop" data-meer aria-label="Meer keuzes">${icoon("puntjes")}</button><button type="button" class="primary" data-delen>${icoon("delen")}Delen</button></div>
-      <p class="muted">${stand(l.link || l.aantal > l.gevraagd ? { ...l, gevraagd: 0 } : l)}${l.anoniem ? " · anoniem" : ""}</p>
+      <p class="muted">${stand(l.link || l.aantal > l.gevraagd ? { ...l, gevraagd: 0 } : l)}${l.anoniem ? " · anoniem" : ""}</p>${l.wegOp && l.aantal ? `<p class="muted">${`De antwoorden gaan op ${new Date(l.wegOp).toLocaleDateString("nl-NL", { day: "numeric", month: "long", year: "numeric" })} weg. Wil je ze houden, download ze dan eerst.`}</p>` : ""}
       <div class="chips">${tabs.map(([t, naam]) => `<a href="${HIER}/${l.id}/${t}" class="${t === tab ? "active" : ""}" ${t === tab ? 'aria-current="page"' : ""}>${naam}</a>`).join("")}</div><div class="vl-inhoud"></div>`;
     vak.querySelector("[data-delen]").onclick = () => delen.toon(l.id);
     vak.querySelector("[data-meer]").onclick = () => bouwen.meer(l);

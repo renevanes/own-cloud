@@ -78,11 +78,11 @@ export function voorstel(ctx: Ctx) {
   return { regels, gelijk, onbekend, kenmerk: crypto.createHash("sha256").update(JSON.stringify(regels)).digest("hex").slice(0, 32) };
 }
 
-/** Staat de afspraak over herzien in de voorwaarden? "eigen" = de aanbieder heeft een eigen pagina, die kunnen we niet nakijken. */
-export function voorwaarden(ctx: Ctx): "goed" | "mist" | "eigen" {
+/** Staat een afspraak in de voorwaarden, zoals die over herzien? "eigen" = de aanbieder heeft een eigen pagina, die kunnen we niet nakijken. */
+export function voorwaarden(ctx: Ctx, zinnen = [/één keer per jaar/i, /60 dagen/]): "goed" | "mist" | "eigen" {
   const doc = currentDoc(ctx, "voorwaarden"), link = getBrand(ctx).termsUrl;
   if (link && link !== hostedDoc(ctx, "voorwaarden")) return "eigen";
-  return doc && /één keer per jaar/i.test(doc.body) && /60 dagen/.test(doc.body) ? "goed" : "mist";
+  return doc && zinnen.every((z) => z.test(doc.body)) ? "goed" : "mist";
 }
 
 export interface Herziening { id: string; ingang: string; door: string | null; at: number; ingetrokken_at: number | null }

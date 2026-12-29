@@ -10,6 +10,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { requireAuth, uid } from "../auth.js";
 import { integer, list, object, string } from "../apiContract.js";
 import { esc, html, linkPaginas, linksMag, linksVan, sha, zegIn } from "../bestanden/linkslot.js";
+import { zegBewaard } from "../bewaartermijn/buiten.js";
 import { runtime } from "../cluster/runtime.js";
 import { db } from "../db.js";
 import { meld, registreerSoort } from "../meldingen/index.js";
@@ -153,7 +154,7 @@ function paginas(app: FastifyInstance) {
       return html(reply, r.titel, `${kop(reply, r, k)}<p><b>${esc(f.dag(op[0]))}, ${esc(f.tijd(tijd))}</b></p><form method="post" action="${pad}"><input type="hidden" name="tijd" value="${tijd}">
         <label>${z("Je naam")}<input name="naam" required maxlength="100" autocomplete="name"></label><label>${z("Je mailadres of telefoonnummer")}<input name="contact" required maxlength="200" autocomplete="email"></label>
         <label>${z("Waar gaat het over? (mag leeg blijven)")}<textarea name="opmerking" maxlength="1000" rows="3"></textarea></label><label class="vang" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
-        <button>${z("Afspraak maken")}</button></form>${terug(`${pad}?dag=${op[0]}`, "Andere tijd")}`);
+        <button>${z("Afspraak maken")}</button></form>${zegBewaard(r.user_id) && `<p class="klein">${z(zegBewaard(r.user_id))}</p>`}${terug(`${pad}?dag=${op[0]}`, "Andere tijd")}`);
     }
     if (dag && momenten.has(dag)) return html(reply, r.titel, `${kop(reply, r, k)}<p><b>${esc(f.dag(dag))}</b></p><div class="tijden">${momenten.get(dag)!.map((t) => `<a class="knop licht" href="${pad}?tijd=${t}">${esc(f.tijd(t))}</a>`).join("")}</div>${zone(reply, k)}${terug(pad, "Alle dagen")}`);
     const vanaf = Math.max(0, Math.floor(Number(req.query.vanaf)) || 0), dagen = [...momenten.keys()], blad = dagen.slice(vanaf, vanaf + PER_KEER);

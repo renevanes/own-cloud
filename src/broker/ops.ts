@@ -1,6 +1,6 @@
 /** Beheerhandelingen: opzeggen (klant), opschorten, hervatten, opnieuw proberen en opruimen (CLI). */
 import { type OrderRow, getOrder, getCustomer, orderState, patchState, setStatus, event } from "./db.js";
-import { type Ctx, bundleOf, setStep, getSteps, withLock, paidThrough } from "./context.js";
+import { type Ctx, bundleOf, setStep, getSteps, withLock } from "./context.js";
 import { newApiKey, saveKit, provisionOrder, isCentral } from "./provision.js";
 import { mailKlant, trySend } from "./mail.js";
 import type { Bundle, ServerProviderId } from "./config.js";
@@ -10,6 +10,7 @@ import { todayNl } from "./dag.js";
 import { isApart, nietApart } from "./apart/soort.js";
 import { writeSecrets, readSecrets } from "./invoer.js";
 import { betaalStand, openstaand } from "./incasso.js";
+import { betaaldTot, lopendJaar } from "./prijs/jaarstand.js";
 import { dateNl, euro, fromCents, toCents } from "./bedrag.js";
 
 /** `herroepen`: binnen de bedenktijd ontbonden. Dan stopt het vandaag, ook na een gewone opzegging, en mailt herroepen.ts zelf. */
@@ -25,7 +26,7 @@ export async function cancelOrder(ctx: Ctx, orderId: string, opts: { herroepen?:
       try { await ctx.apis.mollie.cancelSubscription(cust.mollie_customer_id, o.mollie_subscription_id); }
       catch (e) { if (!(e instanceof ApiError && (e.status === 404 || e.status === 410))) throw e; }
     }
-    const endsAt = o.paid_at && !opts.herroepen ? paidThrough(o.subscription_start) : todayNl();
+    const jaar = lopendJaar(ctx, o), endsAt = o.paid_at && !opts.herroepen ? betaaldTot(ctx, o) : todayNl();
     ctx.db.prepare("UPDATE orders SET status = 'cancelled', cancelled_at = ?, ends_at = ? WHERE id = ?").run(Date.now(), endsAt, o.id);
     event(ctx.db, o.id, "cancelled", { endsAt });
     if (o.paid_at && !opts.herroepen) {
@@ -34,7 +35,7 @@ export async function cancelOrder(ctx: Ctx, orderId: string, opts: { herroepen?:
       const open = cents ? `\n\nEr staat nog ${euro(fromCents(cents))} open. Dat betaal je in de app, onder Abonnement.` : "";
       await mailKlant(ctx.mail, cust, "Je abonnement is opgezegd", isApart(o)
         ? `Hallo,\n\nJe abonnement voor hulp bij ${o.domain} is opgezegd. Er wordt niets meer afgeschreven. Tot ${dateNl(endsAt)} kun je nog om hulp vragen. Je cloud blijft gewoon draaien: de servers staan op jouw naam.${open}\n\nGroet,\nEigen Cloud Dienst`
-        : `Hallo,\n\nJe abonnement voor ${o.domain} is opgezegd. Er wordt niets meer afgeschreven. Alles blijft werken tot ${dateNl(endsAt)}; daarna bewaren we je gegevens nog 30 dagen, zodat je ze kunt meenemen.\n\nToch doorgaan? Dat kan tot die tijd in de app, onder Abonnement.${o.domain_mode === "register" || o.domain_mode === "transfer" ? "\n\nWil je je domeinnaam houden? Vraag dan in de app een verhuiscode aan." : ""}${open}\n\nGroet,\nEigen Cloud Dienst`);
+        : `Hallo,\n\nJe abonnement voor ${o.domain} is opgezegd. Er wordt niets meer afgeschreven. Alles blijft werken tot ${dateNl(endsAt)}; daarna bewaren we je gegevens nog 30 dagen, zodat je ze kunt meenemen.${jaar ? " Je legde een jaar vast, dus voor de maanden tot die dag krijg je geen geld terug." : ""}\n\nToch doorgaan? Dat kan tot die tijd in de app, onder Abonnement.${o.domain_mode === "register" || o.domain_mode === "transfer" ? "\n\nWil je je domeinnaam houden? Vraag dan in de app een verhuiscode aan." : ""}${open}\n\nGroet,\nEigen Cloud Dienst`);
       await trySend(ctx.mail, ctx.cfg.adminEmail, `Opgezegd: ${o.domain}`, `Bestelling ${o.id} (${cust.email}) loopt af op ${endsAt}.${isApart(o) ? "" : ` Opruimen daarna: npm run dienst:cli -- opruimen ${o.id} --zeker`}`);
     }
     return { endsAt };

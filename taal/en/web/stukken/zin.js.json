@@ -1,0 +1,11 @@
+{
+ "Je dag zit <b>erop</b>.": "Your day is <b>done</b>.",
+ "Je bent <b>vrij tot {0}</b>.": "You are <b>free until {0}</b>.",
+ "Daarna ben je <b>vrij tot {0}</b>.": "After that you are <b>free until {0}</b>.",
+ "Om <b>{0}</b> {1}.": "At <b>{0}</b> {1}.",
+ "tot <b>{0}</b>.": "until <b>{0}</b>.",
+ "Dan {0}.": "Then {0}.",
+ "Je dag is <b>vrij</b>.": "Your day is <b>free</b>.",
+ "Daarna <b>{0}</b>.": "Then <b>{0}</b>.",
+ "Daarna ben je <b>vrij</b>.": "After that you are <b>free</b>."
+}

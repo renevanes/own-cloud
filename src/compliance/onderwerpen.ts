@@ -11,7 +11,7 @@ import type { NormId } from "./normen.js";
 
 export type GroepId = "afspraken" | "toegang" | "gegevens" | "door" | "techniek" | "anderen";
 export const GROEPEN: [GroepId, string][] = [["afspraken", "Afspraken"], ["toegang", "Wie erbij kan"], ["gegevens", "Gegevens van mensen"], ["door", "Blijven werken"], ["techniek", "Servers en software"], ["anderen", "Leveranciers en gebouw"]];
-export type Lijst = "verwerkingen" | "risicos" | "voorvallen" | "verzoeken" | "leveranciers";
+export type Lijst = "verwerkingen" | "risicos" | "voorvallen" | "verzoeken" | "leveranciers" | "bezittingen" | "doelen" | "verbeteringen";
 export interface Onderwerp {
   id: string; groep: GroepId; naam: string; /** Waar het om gaat, in één of twee zinnen. */ wat: string;
   vast?: string[]; vraag?: string; voorstel?: string; /** Na zoveel maanden opnieuw nakijken. */ maanden?: number;
@@ -23,7 +23,7 @@ export const ONDERWERPEN: Onderwerp[] = [
   { id: "kader", groep: "afspraken", naam: "Beleid en taken", wat: "Wat je beschermt, waarom, en wie waarvoor zorgt. Hier begint elke controle.",
     vraag: "Wat willen jullie beschermen, en wie is waarvoor verantwoordelijk?",
     voorstel: "Wij beschermen de gegevens van onze klanten en medewerkers. Dit geldt voor alles wat in deze cloud staat en voor de apparaten waarmee we werken. De directie is verantwoordelijk. Wie de cloud beheert, voert het uit. Elk jaar kijken we of deze afspraken nog kloppen.",
-    maanden: 12, iso: "5.1 5.2 5.3 5.4 5.36 5.37", hoofdstuk: "4 5 7", avg: "24", cbw: "a", soc2: "CC1.1,CC1.2,CC1.3,CC2.2,CC5.3", privacy: "A.3", cloud: "5.38" },
+    maanden: 12, lijst: "doelen", iso: "5.1 5.2 5.3 5.4 5.36 5.37", hoofdstuk: "4 5 6 7", avg: "24", cbw: "a", soc2: "CC1.1,CC1.2,CC1.3,CC2.2,CC5.3", privacy: "A.3", cloud: "5.38" },
   { id: "risico", groep: "afspraken", naam: "Risico's", wat: "Wat er mis kan gaan, hoe erg dat is en wat je ertegen doet. De meest voorkomende staan al klaar.",
     lijst: "risicos", iso: "5.7 5.8", hoofdstuk: "6 8", avg: "32 35", cbw: "a", soc2: "CC3.1,CC3.2,CC3.3,CC3.4,CC5.1,CC5.2", privacy: "A.3" },
   { id: "mensen", groep: "afspraken", naam: "Mensen", wat: "Weten je mensen wat er van ze verwacht wordt, vanaf hun eerste dag tot na hun vertrek?",
@@ -34,7 +34,7 @@ export const ONDERWERPEN: Onderwerp[] = [
   { id: "nakijken", groep: "afspraken", naam: "Zelf nakijken", wat: "Eén keer per jaar loop je alles na en bespreek je de uitkomst met de leiding. Een auditor vraagt altijd naar het verslag.",
     vast: ["Je cloud houdt van elk onderwerp bij wanneer de stand veranderde."],
     vraag: "Wanneer keken jullie alles na, wie deed dat en wat kwam eruit?",
-    voorstel: "", maanden: 12, iso: "5.35 8.34", hoofdstuk: "9 10", avg: "32", cbw: "f", soc2: "CC2.1,CC4.1,CC4.2", privacy: "A.3" },
+    voorstel: "", maanden: 12, lijst: "verbeteringen", iso: "5.35 8.34", hoofdstuk: "9 10", avg: "32", cbw: "f", soc2: "CC2.1,CC4.1,CC4.2", privacy: "A.3" },
   { id: "wetten", groep: "afspraken", naam: "Wetten en contracten", wat: "Welke wetten en contracten gelden voor jullie, en wie volgt of er iets verandert?",
     vraag: "Aan welke wetten en contracten houden jullie je, en bij wie kun je terecht?",
     voorstel: "Wij houden ons aan de AVG en aan de bewaarplicht van de Belastingdienst. Met klanten voor wie wij persoonsgegevens verwerken, hebben we een verwerkersovereenkomst. We gebruiken alleen software waarvoor we een licentie hebben. Bij een datalek melden we ons bij de Autoriteit Persoonsgegevens. Nieuws over beveiliging volgen we via het Nationaal Cyber Security Centrum.",
@@ -46,14 +46,14 @@ export const ONDERWERPEN: Onderwerp[] = [
   { id: "rechten", groep: "toegang", naam: "Wie mag wat", wat: "Iedereen kan alleen bij wat nodig is. Kijk dat af en toe na, want mensen krijgen er een ander werk bij of gaan weg.",
     vast: ["Iedereen ziet alleen zijn eigen gegevens en wat met hem gedeeld is."],
     vraag: "Heb je nagekeken wie erbij kan, en klopt het nog?",
-    voorstel: "Wij hebben de lijst met mensen, gasten en links nagelopen. Wat niet meer nodig was, is ingetrokken.",
+    voorstel: "",
     maanden: 6, naar: ["toegang", "Wie heeft toegang"], iso: "5.15 5.16 5.18 8.3", avg: "25 32", cbw: "i", soc2: "CC6.2,CC6.3", privacy: "A.3" },
   { id: "beheer", groep: "toegang", naam: "Beheer van de cloud", wat: "Wie de cloud beheert kan veel. Daarom is dat er zo weinig mogelijk, en is te zien wat die doet.",
     vast: ["Eén persoon is eigenaar. Wat die aan mensen, rechten en regels wijzigt, komt in het logboek.", "Sleutels van aanbieders staan versleuteld in je cloud en komen niet terug op het scherm."],
     naar: ["noodhulp", "Noodhulp"], iso: "8.2 8.18", avg: "32", cbw: "i", soc2: "CC6.1,CC6.3", privacy: "A.3" },
   { id: "toestellen", groep: "toegang", naam: "Telefoons en computers", wat: "Een toestel dat kwijt is, mag geen open deur zijn.",
     vast: ["Een toestel sluit je op afstand af. Zodra het weer verbinding heeft, wist het zelf wat de app bewaarde.", "Wat de app offline bewaart, staat versleuteld op het toestel."],
-    naar: ["ieders", "Ieders toestellen"], iso: "7.9 8.1", avg: "32", cbw: "i", soc2: "CC6.7", privacy: "A.3" },
+    lijst: "bezittingen", naar: ["ieders", "Ieders toestellen"], iso: "5.9 7.9 8.1", avg: "32", cbw: "i", soc2: "CC6.7", privacy: "A.3" },
   { id: "delen", groep: "toegang", naam: "Delen naar buiten", wat: "Wat je deelt met mensen buiten je cloud, houd je in de hand.",
     vast: ["Links naar bestanden en albums verlopen vanzelf, en er kan een wachtwoord op."],
     naar: ["afspraken", "Regels"], iso: "5.14 8.12", avg: "25 32", cbw: "j", soc2: "CC6.7,C1.1", privacy: "A.3" },
@@ -66,7 +66,7 @@ export const ONDERWERPEN: Onderwerp[] = [
   { id: "privacy", groep: "gegevens", naam: "Register van verwerkingen", wat: "Welke gegevens van mensen je hebt, waarvoor en hoe lang. De AVG vraagt om deze lijst. Wat je cloud al weet staat klaar.",
     lijst: "verwerkingen", iso: "5.34", avg: "5 6 13 14 25 30", soc2: "P1.1,P2.1,P3.1", privacy: "A.1 A.2", cloud: "Toestemming en doel (27018)" },
   { id: "bewaren", groep: "gegevens", naam: "Bewaren en weggooien", wat: "Je bewaart gegevens niet langer dan nodig is, en wat weg moet gaat echt weg.",
-    vast: ["Wat je verwijdert, gaat na de prullenbak ook uit de opslag. In back-ups blijft het tot die verlopen."],
+    vast: ["Wat je verwijdert, gaat na de prullenbak weg uit je cloud. In een back-up kan het langer blijven staan."],
     vraag: "Hoe lang bewaren jullie wat, en wie ruimt op?",
     voorstel: "Onze administratie bewaren we zeven jaar, dat vraagt de Belastingdienst. Gegevens van sollicitanten gaan vier weken na de procedure weg. Een personeelsdossier bewaren we twee jaar na het vertrek. Gegevens van klanten gaan weg twee jaar na de laatste opdracht, behalve wat bij de administratie hoort. Elk jaar ruimen we op.",
     maanden: 12, naar: ["afspraken", "Regels"], iso: "5.33 8.10", avg: "5 17", soc2: "C1.2,P4.2,P4.3", privacy: "A.1 A.2", cloud: "Gegevens teruggeven en wissen (27018)" },

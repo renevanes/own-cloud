@@ -20,6 +20,7 @@ import { addFile, uploadDir } from "./store.js";
 import { blocked, fail, type FileRow } from "./basis.js";
 import { nietHier } from "../opslag/archief/merk.js";
 import { MINI_MAX, PLAATJE as KAN, vastBeeld } from "../opslag/archief/beeld.js";
+import { gezien } from "./gezien.js";
 
 const vorm = (naam: string) => (/\.png$/i.test(naam) ? "png" : /\.webp$/i.test(naam) ? "webp" : "jpg") as "png" | "webp" | "jpg";
 /** Deze soorten kunnen we in hetzelfde formaat terugschrijven; de rest wordt een nieuw bestand. */
@@ -50,6 +51,7 @@ export function plaatjesRoutes(app: FastifyInstance) {
   app.get("/api/bestanden/:id/beeld", async (req, reply) => {
     const { file } = pak(req), bron = await lokaal(file);
     const f = await grootVan(file, bron).catch(() => { throw mis(); });
+    gezien(file, { mens: uid(req) });
     return sendFileRange(req, reply.header("X-Versie", file.sha256!), f, "image/webp", "private, no-cache");
   });
 
