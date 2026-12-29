@@ -1,4 +1,5 @@
 import { db } from "../../db.js";
+import { magMailNaar, mailVast } from "../../bewaartermijn/vast.js";
 import { wisBerichten, type Folder } from "../store.js";
 
 /** Mappen zoals mailprogramma's ze zien. Eigen mappen maken kan (nog) niet. */
@@ -73,6 +74,7 @@ export function setFlags(userId: number, folder: string, r: Row, flags: Set<stri
 
 /** Verplaatst berichten; geeft per bericht het nieuwe UID in de doelmap. */
 export function moveMessages(userId: number, ids: number[], target: string): Map<number, number> {
+  magMailNaar(userId, ids, target);
   return db.transaction(() => {
     const upd = db.prepare("UPDATE messages SET folder=? WHERE id=? AND user_id=?");
     for (const id of ids) upd.run(target, id, userId);
@@ -86,8 +88,9 @@ export function moveMessages(userId: number, ids: number[], target: string): Map
 /** Weggooien zoals in de app: uit de prullenbak echt weg, anders naar de prullenbak. */
 export function expungeMessages(userId: number, folder: string, ids: number[]) {
   if (folder === "trash") return wisBerichten(ids.filter((id) => db.prepare("SELECT 1 FROM messages WHERE id=? AND user_id=? AND folder='trash'").get(id, userId)));
+  const vast = mailVast(userId, ids); // een programma krijgt hier geen uitleg te zien: wat vastligt blijft gewoon staan
   db.transaction(() => {
-    for (const id of ids) {
+    for (const id of ids) if (!vast.has(id)) {
       db.prepare("UPDATE messages SET folder='trash' WHERE id=? AND user_id=? AND folder=?").run(id, userId, folder);
     }
   })();

@@ -21,7 +21,7 @@ import { kluisActies, kluisNoot, kluisRij, naarKluis } from "./kluisbij.js";
 import { schermHoogte } from "/shared/schermhoogte.js";
 
 /** Bestanden: mappen en documenten in je cloud (src/bestanden), en wat bij een andere dienst blijft staan (elders.js). De map waarin je bent staat in het adres: #bestanden/12. */
-export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlage, foto, afdrukken, omgevingen, papieren, tekenen, onkosten, kiesMap, gedrag, houdBij, chat }) {
+export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlage, foto, afdrukken, omgevingen, papieren, tekenen, onkosten, kiesMap, bewaren, gedrag, houdBij, chat }) {
   const $ = (s, el = document) => el.querySelector(s), tab = $("#tab-bestanden"), list = $("#fileList"), pager = $("#filesPager"), busy = $("#filesBusy"), note = $("#filesNote");
   const st = { map: null, /** ergens anders: { bron, map } */ daar: null, trash: false, shared: false, from: null, invites: [], count: 0, q: "", page: 0, total: 0, items: [], path: [], days: 30 };
   let turn = 0, zoekDaar = "";
@@ -129,7 +129,7 @@ export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlag
         f.isMap || !offline.can() ? "" : offline.has(f.id) ? act("forget", "offline", "Niet meer offline bewaren") : act("keep", "offline", "Offline bewaren"),
         st.offline || st.trash || !(st.shared || f.map === null) ? "" : omgevingen().regel("bestand", f.id, f.omgeving),
         st.offline || st.trash || st.shared || f.map === null || st.from || !omgevingen().meer() ? "" : act("omgeving", "wissel", "Naar een andere omgeving"),
-        ...(st.offline || st.from?.schrijven === false ? [] : st.shared ? [f.beheer ? act("share", "delen", "Delen") + label(f) : "", f.delen ? act("leave", "sluit", "Niet meer met mij delen", "danger") : ""] : [st.from && !st.from.beheer || f.kluis || st.kluismap ? "" : act("share", "delen", "Delen") + label(f), act("rename", "schrijf", "Naam wijzigen"), f.isMap ? "" : act("versions", "klok", "Oude versies"), st.from ? "" : act("plek", "opslag", "Waar het bewaard wordt"), bewerken.kanSjabloon(f) ? act("template", "kopieer", "Bewaren als sjabloon") : "", f.isMap || !me().onderdelen?.includes("team") ? "" : act("akkoord", "goed", "Akkoord vragen"), act("move", "map-in", "Verplaatsen"), st.from || st.kluismap ? "" : kluisActies(f, me()?.onderdelen?.includes("formulieren")), act("trash", "prullenbak", "Naar de prullenbak", "danger")])].join("")}</ul><p class="error" role="alert"></p>`);
+        ...(st.offline || st.from?.schrijven === false ? [] : st.shared ? [f.beheer ? act("share", "delen", "Delen") + label(f) : "", f.delen ? act("leave", "sluit", "Niet meer met mij delen", "danger") : ""] : [st.from && !st.from.beheer || f.kluis || st.kluismap ? "" : act("share", "delen", "Delen") + label(f), act("rename", "schrijf", "Naam wijzigen"), f.isMap ? "" : act("versions", "klok", "Oude versies"), st.from ? "" : act("plek", "opslag", "Waar het bewaard wordt"), bewerken.kanSjabloon(f) ? act("template", "kopieer", "Bewaren als sjabloon") : "", f.isMap || !me().onderdelen?.includes("team") ? "" : act("akkoord", "goed", "Akkoord vragen"), act("move", "map-in", "Verplaatsen"), st.from && !st.from.beheer || f.kluis || st.kluismap ? "" : act("vast", "slot", "Vastzetten tot een datum"), st.from || st.kluismap ? "" : kluisActies(f, me()?.onderdelen?.includes("formulieren")), act("trash", "prullenbak", "Naar de prullenbak", "danger")])].join("")}</ul><p class="error" role="alert"></p>`);
     $("ul", dialog).onclick = async (e) => {
       const a = e.target.closest("[data-act]")?.dataset.act; if (!a) return;
       try {
@@ -144,6 +144,7 @@ export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlag
         if (a === "inzien") { dialog.close(); return go(f.id); }
         if (a === "versions") return versies(f);
         if (a === "plek") return opslagplek(f);
+        if (a === "vast") { await bewaren().vastzetten(f); return dialog.close(); }
         if (a === "template") { await bewerken.alsSjabloon(f, url(f)); dialog.close(); await load(); return say("Staat bij je sjablonen. Je kiest het bij Nieuw."); }
         if (a === "akkoord") { await akkoord(f); return dialog.close(); }
         if (a === "tekenen") { const naar = () => tekenen().met(f.id).catch((err) => say(err.message)); dialog.close(); if (!viewer.open) return naar(); addEventListener("popstate", naar, { once: true }); return closeViewer(); }
@@ -358,4 +359,4 @@ export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlag
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */
-export const onderdeel = { maak: (c, delen) => createBestanden({ ...c, chat: () => delen.chat, omgevingen: () => delen.omgevingen, papieren: () => delen.papieren, tekenen: () => delen.tekenen, onkosten: () => delen.onkosten, gedrag: () => delen.bestandengedrag, kiesMap: (o) => delen.bijlagen.kiesMap(o), offline: delen.offline.files, mailen: (f) => delen.bijlagen.mailen([f]), akkoord: async (f) => (await delen.uitbreidingen.laad("team")).vraagAkkoord(f), bijlage: (f) => delen.bijlagen.acties(f), afdrukken: (...a) => delen.afdrukken.print(...a), foto: (f, klaar) => delen.fotobewerken.openBestand(f, klaar) }) };
+export const onderdeel = { maak: (c, delen) => createBestanden({ ...c, chat: () => delen.chat, omgevingen: () => delen.omgevingen, papieren: () => delen.papieren, tekenen: () => delen.tekenen, onkosten: () => delen.onkosten, bewaren: () => delen.bewaartermijnen, gedrag: () => delen.bestandengedrag, kiesMap: (o) => delen.bijlagen.kiesMap(o), offline: delen.offline.files, mailen: (f) => delen.bijlagen.mailen([f]), akkoord: async (f) => (await delen.uitbreidingen.laad("team")).vraagAkkoord(f), bijlage: (f) => delen.bijlagen.acties(f), afdrukken: (...a) => delen.afdrukken.print(...a), foto: (f, klaar) => delen.fotobewerken.openBestand(f, klaar) }) };

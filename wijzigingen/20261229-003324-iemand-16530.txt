@@ -1,0 +1,4 @@
+Nieuw bij Instellingen, Opslag en gegevens: Bewaartermijnen. Kies per map, maillabel of mailmap hoe lang iets blijft. Wat eroverheen is komt op een lijst, en gaat pas weg als jij ja zegt.
+Zet een bestand of map vast tot een datum, bijvoorbeeld je administratie zeven jaar. Tot die dag kan niemand het weggooien of veranderen.
+Je cloud doet voorstellen voor mappen die hij herkent, zoals sollicitaties en administratie, met de termijn van de Belastingdienst of de Autoriteit Persoonsgegevens.
+Bij Regels kies je of de prullenbak en de spam van je mail na een tijd vanzelf leeg gaan. Standaard gebeurt dat niet.

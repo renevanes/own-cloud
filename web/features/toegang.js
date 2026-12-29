@@ -138,6 +138,11 @@ export function createToegang({ api, esc, me, section }) {
       case "label-weg": return `${a} haalde het label Vertrouwelijk van een bestand of map`;
       case "compliance-dossier": return `${a} maakte een dossier voor een controle`;
       case "weg": return `${a} verwijderde ${w}`;
+      case "termijn-bij": return r.over ? `${a} koos een bewaartermijn bij ${b}` : `${a} koos een bewaartermijn`;
+      case "termijn-losser": return r.over ? `${a} maakte een bewaartermijn van ${b} korter of haalde hem weg` : `${a} maakte een bewaartermijn korter of haalde hem weg`;
+      case "termijn-op": return r.wie ? `${a} ruimde op wat over zijn bewaartermijn heen was: ${r.detail}` : `Je cloud ruimde op wat over zijn bewaartermijn heen was: ${r.detail}`;
+      case "vast-bij": return `${a} zette iets vast tot en met ${r.detail}`;
+      case "vast-weg": return `${a} liet iets los dat vastlag tot en met ${r.detail}`;
       case "veilig-nieuw": return `${a} logde in op een nieuw apparaat of een nieuwe plek`;
       case "veilig-mislukt": return `Inloggen als ${a} mislukte`;
       case "veilig-geblokkeerd": return `Een bezoeker is geblokkeerd na pogingen bij ${a}`;

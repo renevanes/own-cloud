@@ -16,6 +16,7 @@ import { doetMee, removeUnreferencedFiles } from "../users.js";
 import { runtime } from "../cluster/runtime.js";
 import { vervang } from "./versies.js";
 import { eersteGrens, verlopen } from "../prullenbak.js";
+import { magVerhuizen } from "../bewaartermijn/vast.js";
 import { magWeg } from "./bewaard.js";
 import { omgevingen, plekVan, zetPlek } from "../omgevingen/index.js";
 import { type FileRow, fail, blocked, getFile } from "./basis.js";
@@ -126,7 +127,7 @@ export function addFile(tmp: string, meta: { owner: number; parent: number | nul
 export function change(file: FileRow, to: { name?: string; parent?: number | null }): FileRow {
   const parent = to.parent === undefined ? file.parent_id : to.parent, name = to.name === undefined ? file.name : cleanName(to.name);
   if (parent !== file.parent_id) {
-    liveFolder(file.user_id, parent);
+    liveFolder(file.user_id, parent); magVerhuizen(file, parent);
     if (file.is_folder && parent !== null && treeIds(file.id).includes(parent)) throw fail(400, "Een map kan niet in zichzelf");
     if (pathOf(db, parent).length + height(file.id) > MAX_DEPTH) throw fail(400, "Zo diep kunnen mappen niet in elkaar");
   }

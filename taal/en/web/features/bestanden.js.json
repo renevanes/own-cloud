@@ -53,6 +53,7 @@
  "{0} staat in je cloud. Over een paar minuten vind je hem ook op de tekst die erin staat.": "{0} is in your cloud. In a few minutes you can also find it by the text in it.",
  "Alles in de prullenbak definitief verwijderen?": "Permanently delete everything in the trash?",
  "{0} byte{1}": "{0} byte{1}",
+ "Vastzetten tot een datum": "Lock until a date",
  "weggegooid {0}": "deleted {0}",
  "van {0}": "from {0}",
  "gedeeld": "shared",

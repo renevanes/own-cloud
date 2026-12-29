@@ -11,6 +11,7 @@ const wijstNaar = () => [...document.querySelectorAll<HTMLElement>('main:not([hi
   .map((e) => (e.dataset.deel ? `${location.hash.slice(1).split("/").slice(0, location.hash.startsWith("#deel/") ? 2 : 1).join("/")}/${e.dataset.deel}` : e.getAttribute("href")!.slice(1)).replace(/\/$/, "")).filter((h) => /^(deel|werk|thuis|instellingen)\//.test(h));
 /** Per scherm de knoppen die een venster openen; na ">>" een knop in dat venster. Een nieuw venster hoort hierbij, zonder woorden uit één taal. */
 const VENSTERS: Record<string, string[]> = {
+  "instellingen/bewaartermijnen": ["[data-nieuw=mail]", "[data-regel]", "[data-lijst]", "[data-los]"],
   "instellingen/toestellen": ["[data-toestel]"], "instellingen/sneltoetsen": ["[data-toon]"],
   "instellingen/compliance": ["[data-taken]", "[data-stuk=privacyverklaring]", "[data-zelf=lijsten]", "[data-sec=compliance] [data-ai]", "[data-gedaan]", "[data-taken] >> #complianceDlg [data-taak='lijst:verwerkingen']", "[data-lijst=verzoeken] >> #complianceDlg [data-nieuw]", "[data-onderwerp=kader]", "[data-onderwerp=inloggen]", "[data-norm=nen7510]", "[data-lijst=verwerkingen]", "[data-lijst=verwerkingen] >> #complianceDlg [data-rij=mail]", "[data-lijst=voorvallen] >> #complianceDlg [data-nieuw]", "[data-iso]", "[data-iso] >> #complianceDlg summary >> #complianceDlg [data-nr='5.1']", "[data-dossier]"],
   vandaag: ["[data-omgeving-knop]", "[data-wacht]", "[data-wacht] >> #wachtDlg [data-voorstel]"], mail: ["#composeFab", "#composeFab >> #composeDlg .onderteken-rij button", "#composeFab >> #composeDlg button:text-matches('Vaste antwoorden|Saved replies')", "#composeFab >> #composeDlg button:text-matches('Uit je cloud|From your cloud')", "#mailFilter", "#mailWeergave"],
@@ -56,6 +57,11 @@ async function vul(page: Page) {
   }, { LANG, ADRES });
   expect(await (await page.request.post("/__test/melding", { data: { soort: "cloud.opslag", titel: `De ruimte van ${LANG} is bijna vol`, tekst: `Je gebruikt 92 procent van je ruimte met ${ADRES}.`, link: "instellingen/opslag" } })).json()).toEqual({ ok: true });
   for (const wat of ["opslag", "faces"]) expect((await page.request.post(`/__test/${wat}`, { data: {} })).ok()).toBe(true);
+  // Een map met een bewaartermijn waar al iets overheen is, en een map die vastligt. Ze staan in de map die er al is.
+  const doe = async (soort: "post" | "put", pad: string, data: object) => { const r = await page.request[soort](pad, { data }); expect(r.ok(), pad).toBe(true); return r.json(); }, { items } = await (await page.request.get("/api/bestanden")).json(), map = items.find((x: any) => x.isMap).id;
+  const { id: oud } = await doe("post", "/api/bestanden/map", { naam: `${LANG} sollicitaties`, map }), { id: vast } = await doe("post", "/api/bestanden/map", { naam: `${LANG} administratie`, map });
+  expect((await page.request.post(`/api/bestanden/upload?map=${oud}`, { multipart: { lastModified: String(Date.now() - 90 * 864e5), file: { name: `${LANG}.txt`, mimeType: "text/plain", buffer: Buffer.from("x") } } })).ok()).toBe(true);
+  await doe("post", "/api/bewaartermijnen", { soort: "map", ding: String(oud), termijn: "4w", vanaf: "wijziging", vast: 0, daarna: "vraag" }); await doe("put", `/api/bewaartermijnen/vast/${vast}`, { tot: "2040-12-31", reden: LANG });
 }
 
 for (const taal of ["nl", "en"]) test(`niets valt buiten zijn kader op een smalle telefoon (${taal})`, async ({ page, context, request }) => {

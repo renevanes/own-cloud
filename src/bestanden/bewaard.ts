@@ -8,6 +8,7 @@
 import { dagHier } from "../dag.js";
 import { db } from "../db.js";
 import { runtime } from "../cluster/runtime.js";
+import { magBestand } from "../bewaartermijn/vast.js";
 
 export const INKOOP_FEATURE = "inkoop-v1";
 /** Facturen bewaar je zeven jaar, na het jaar waar ze bij horen; die van een pand tien jaar (Belastingdienst). */
@@ -21,7 +22,11 @@ export function vastTot(id: number): string | null {
 }
 /** Een bonnetje bij onkosten die iemand heeft ingediend (src/onkosten): vast tot er over beslist is. */
 const ingediend = (id: number) => db.prepare("SELECT 1 FROM bewaard WHERE file_id = ? AND wat LIKE 'onkosten:%'").get(id);
-export function magWeg(f: { id: number; is_folder: number }) {
+/** Gooit een fout als dit niet weg mag: om de administratie, of om een bewaartermijn of slot dat iemand zelf koos (src/bewaartermijn). */
+export function magWeg(f: { id: number; user_id: number; is_folder: number }) { administratie(f); magBestand(f); }
+/** Mag er andere inhoud in? Een bewaartermijn houdt dat alleen tegen als iemand dat zo koos. */
+export function magAnders(f: { id: number; user_id: number; is_folder: number }) { administratie(f); magBestand(f, true); }
+function administratie(f: { id: number; is_folder: number }) {
   const tot = vastTot(f.id); if (!tot) return;
   if (ingediend(f.id)) throw Object.assign(new Error("Dit bonnetje hoort bij onkosten die je hebt ingediend. Trek ze eerst terug bij Onkosten, of wacht tot erover beslist is."), { statusCode: 423 });
   if (tot.startsWith("9999")) throw Object.assign(new Error(f.is_folder ? "In deze map staat een stuk dat je liet ondertekenen. Daarom kan hij niet weg." : "Dit bestand hoort bij een stuk dat je liet ondertekenen. Daarom kan het niet weg of anders worden. Wil je het toch, haal het stuk dan weg bij Ondertekenen."), { statusCode: 423 });
