@@ -3,10 +3,11 @@ import os from "node:os";
 import path from "node:path";
 import { test, expect, type Page } from "@playwright/test";
 import { meet, volgLaden } from "../helpers/kaders.js";
+import { kluisplek } from "../helpers/kluisplek.js";
 // Een nieuw toestel met alleen het herstelblad: een foto van het blad, en alles is terug. Daarna een nieuw blad in plaats van het oude. De echte beheerconsole,
 // op de computer en zoals in de app (daar loopt alles over de brug en gaat de kluis open met een vingerafdruk).
-const base = fs.mkdtempSync(path.join(os.tmpdir(), "blad-browser-")), KLUIS = path.join(base, "kluis.json");
-process.env.EIGEN_CONSOLE_LOCAL = "1"; process.env.EIGEN_VAULT = KLUIS;
+const base = fs.mkdtempSync(path.join(os.tmpdir(), "blad-browser-")), KLUIS = path.join(kluisplek(), "kluis.json");
+process.env.EIGEN_CONSOLE_LOCAL = "1";
 const { buildConsole } = await import("../../src/console/server.js"), { cloudConfig } = await import("../../src/console/nieuwekluis.js");
 const { bewaarKluis, bladCode } = await import("../../src/console/herstelsleutel.js"), { herstelblad } = await import("../../src/console/herstelblad.js");
 test.use({ serviceWorkers: "block", viewport: { width: 360, height: 780 } });
