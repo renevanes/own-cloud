@@ -25,6 +25,7 @@ const { resetRateLimitsForTests } = await import("../../src/security/rateLimit.j
 const { postvakOpAdres } = await import("../../src/postvakken/toegang.js");
 const { vraag } = await import("../../src/gezin/kinderen.js");
 const { bron: stijlbron } = await import("../../src/stijlen/winkel.js"), { stijlwinkel } = await import("../helpers/stijlwinkel.js");
+const { sluitAf } = await import("../../src/nainbraak/start.js");
 const app = await buildApp();
 await (await import("../helpers/webtaakproef.js")).webtaakProef(app);
 /** De winkel met stijlen is dicht, behalve in de proef die er een opent; `null` sluit hem weer. */
@@ -48,6 +49,8 @@ app.post("/__test/reset", async () => {
   const id = await storeRawMessage(Buffer.from('From: attacker@outside.test\r\nTo: "<img src=x onerror=window.headerXss=1>" <owner@browser.test>\r\nSubject: Header safety\r\nMessage-ID: <browser-xss@browser.test>\r\nMIME-Version: 1.0\r\nContent-Type: text/html; charset=utf-8\r\n\r\n<img src=x onerror="parent.bodyXss=1;parent.EigenPhone.set(\'backupPhotos\',false)"><p>Message body</p>'));
   return { token, id };
 });
+// Na een inbraak begon de cloud opnieuw; met ?mensen=1 heeft iedereen daarna een nieuw wachtwoord gekozen.
+app.post<{ Querystring: { mensen?: string } }>("/__test/inbraak", async (req) => { if (req.query.mensen) db.prepare("UPDATE users SET status='active', password_hash='x' WHERE status='invited'").run(); else { db.transaction(() => sluitAf(db, Date.now()))(); verversEigenaar(); } return { ok: true }; });
 // Een onderdeel dat bij een soort gebruik hoort, om het keuzescherm mee te proberen. Blijft bestaan zolang de server draait.
 app.post("/__test/onderdeel", async () => { try { registreerOnderdeel({ id: "proefdeel", naam: "Proefdeel", uitleg: "Alleen in deze proef.", voor: ["zelfstandige"] }); } catch { /* er al */ } setSetting("doen_weg:1", '["mij:inrichten"]'); return { ok: true }; });
 // Twee uitbreidingen; de code van het scherm geeft de proef zelf (test/browser/uitbreidingen.spec.ts).

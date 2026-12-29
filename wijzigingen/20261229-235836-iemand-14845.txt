@@ -1,0 +1,2 @@
+Begin je na een inbraak opnieuw, dan logt iedereen opnieuw in en werken oude wachtwoorden en codes niet meer. Een passkey blijft wel werken.
+Nieuw bij Veiligheid en toegang: Bij een inbraak. Daar staat wat je dan doet, en na een nieuwe start wat je buiten je cloud nog vervangt, zoals sleutels bij je aanbieder.

@@ -88,7 +88,7 @@ export async function startLaunch(k: Kluis, c: AdminConfig, first: { provider: s
   // Zolang je cloud nog uit een vorige opslag komt (nieuwesleutels.ts), staan daarin de instellingen en het wachtwoord van toen. Ook bij een tweede poging. Sliep
   // hij, dan stond alles al in de nieuwe.
   if (c.herkomst?.length && term && oudBewaren) {
-    adminOverride = { ...adminOverride, settings: { ...(c.console.appPasswordHash ? { password_hash: c.console.appPasswordHash } : {}), ...adminOverride?.settings } };
+    adminOverride = { ...adminOverride, settings: { ...(c.console.appPasswordHash ? { password_hash: c.console.appPasswordHash } : {}), na_inbraak: String(c.console.vorige?.[0]?.at ?? Date.now()), ...adminOverride?.settings } };
     if (c.console.vorige?.[0]) c.console.vorige[0].term = term;
   }
   const gen = ++launchGen, want = c.policy.minDataNodes + c.policy.witnesses;

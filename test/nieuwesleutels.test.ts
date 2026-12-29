@@ -55,6 +55,7 @@ test("ingebroken: verder met een nieuwe hoofdsleutel, een nieuwe opslag en een n
   const token = await inloggen(eerst.appUrl, "mijn-cloud-wachtwoord"), notitie = async (url: string, tk: string, titel: string) => assert.equal((await api(url, "/api/notities", { method: "POST", token: tk, body: { titel, tekst: "x" } })).status, 200);
   const inhoud = crypto.randomBytes(300_000), f = new FormData(); f.append("file", new Blob([inhoud]), "foto.bin");
   const [bestand] = await (await fetch(`${eerst.appUrl}/api/bestanden/upload`, { method: "POST", headers: { authorization: `Bearer ${token}`, "idempotency-key": crypto.randomUUID() }, body: f })).json() as { id: number }[];
+  assert.equal((await api(eerst.appUrl, "/api/users", { method: "POST", token, body: { name: "Sanne", localpart: "sanne", password: "sanne-oud-wachtwoord" } })).status, 200);
   await notitie(eerst.appUrl, token, "Van mij"); await wacht(6000); const moment = Date.now(); await wacht(1500); await notitie(eerst.appUrl, token, "Van de inbreker"); await wacht(3000);
 
   // Alles klaarzetten. Zolang er niets begint, weet de oude cloud van niets.
@@ -73,6 +74,9 @@ test("ingebroken: verder met een nieuwe hoofdsleutel, een nieuwe opslag en een n
   await goed("POST", "/api/verder/plekken", { id: "local", velden: {} }); await goed("POST", "/api/verder", { id: "local", plek: "hel", maat: "s" }); assert.equal(inKluis().masterKey, nu.masterKey); assert.equal(inKluis().herkomst!.length, 1);
   const na = await waitFor("de nieuwe cloud", async () => { const s = (await c("GET", "/api/status")).json; return s.appUrl !== eerst.appUrl && s.live?.nodes?.some((x: { status: string; country: string }) => x.status === "ready" && x.country === "FI") && s; }, 120_000);
   assert.equal((await api(na.appUrl, "/api/notities", { token })).status, 401, "wie was ingelogd, is dat niet meer"); const tokenNa = await inloggen(na.appUrl, w); assert.notEqual((await api(na.appUrl, "/api/login", { method: "POST", body: { password: "mijn-cloud-wachtwoord" } })).status, 200, "het oude wachtwoord werkt niet meer");
+  // Ook wie erbij hoort komt er met zijn oude wachtwoord niet meer in, en de eigenaar ziet wat hij nog doet.
+  assert.notEqual((await api(na.appUrl, "/api/login", { method: "POST", body: { user: "sanne", password: "sanne-oud-wachtwoord" } })).status, 200);
+  const nog = (await api(na.appUrl, "/api/inbraak", { token: tokenNa })).json as { at: number; punten: { id: string; gedaan: boolean }[] }; assert.ok(nog.at > moment); assert.deepEqual(nog.punten.filter((p) => !p.gedaan).map((p) => p.id).slice(0, 2), ["mensen", "aanbieder"]);
   const titels = async () => (await api(na.appUrl, "/api/notities", { token: tokenNa })).json.items.map((n: { titel: string }) => n.titel).sort(); assert.deepEqual(await titels(), ["Van mij"]);
   const haal = async () => Buffer.from(await (await fetch(`${na.appUrl}/api/bestanden/${bestand.id}/inhoud/foto.bin`, { headers: { authorization: `Bearer ${tokenNa}` } })).arrayBuffer()); assert.ok((await haal()).equals(inhoud), "elk bestand komt mee");
   await waitFor("de oude cloud gaat op slot", async () => (await api(eerst.appUrl, "/api/notities", { method: "POST", token, body: { titel: "Te laat", tekst: "x" } }).catch(() => ({ status: 503 }))).status !== 200, 90_000);

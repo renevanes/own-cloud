@@ -167,7 +167,10 @@ Na de start blijft de console nuttig:
     met het nieuwe. Iedereen logt opnieuw in.
   - Je herstelblad houdt zijn sleutel, want die kennen je servers niet. De opslag die erop staat is wel anders, dus Beheer vraagt om een nieuw blad. De oude hoofdsleutel blijft in je kluis (`console.vorige`), voor als je
     later nog iets in de oude opslag zoekt. Een kluis zonder eigen herstelsleutel krijgt eerst een nieuw blad.
-  - Wat dit niet doet: de oude sleutels bij je aanbieders intrekken en wachtwoorden van andere diensten vervangen. Test: `test/nieuwesleutels.test.ts`.
+  - Voordat er iemand in kan, sluit de nieuwe cloud af wat van vroeger was (`src/nainbraak/start.ts`): iedereen is uitgelogd, wachtwoorden van anderen, codes voor de tweede stap, app-wachtwoorden en sleutels voor programma's
+    vervallen, en de mail krijgt een nieuwe handtekening. Een passkey en een telefoon die mag inloggen blijven, want daarvan heeft de cloud alleen de openbare helft.
+  - Wat ook buiten je cloud geldt, zoals de oude sleutels bij je aanbieders, vervangt de eigenaar zelf. *Bij een inbraak* (`src/nainbraak`) laat zien wat er nog openstaat, alleen voor wat er echt is, tot alles gedaan is.
+    Een nieuwe tabel met een geheim dat iemand anders kent krijgt daar een regel (`punten`), of gaat weg in `sluitAf`. Tests: `test/nieuwesleutels.test.ts` en `test/nainbraak.test.ts`.
 - **Het adres bij een verhuizing** (`src/console/adreswijzer.ts`). Houdt je cloud de DNS bij, dan verhuist het adres vanzelf mee. Regel je de DNS zelf, dan zegt het overzicht welk adres er bij `cloud.` en `mail.` moet
   staan en welk oud adres weg moet, tot het klopt. Bij *Domein koppelen* kan je cloud het overnemen met *Alleen het adres bijhouden* (`alleenAdressen`): hij blijft dan van de regels voor mail af, en bij deSEC krijgt hij
   een eigen sleutel die alleen die vier regels kan wijzigen. Mag jouw token geen sleutels maken, dan gebruikt hij dat token zelf.

@@ -16,6 +16,7 @@ import { keuzes, schemaVoor } from "./backupkeuzes.js";
 import { losRonde, teWissen, weggooikeuze } from "./lossebackups.js";
 import { snapshotNodig, listSnapshots, prune, storedUpTo } from "./backup.js";
 import { hoeVer } from "./hoever.js";
+import { INBRAAK, sluitAf } from "../nainbraak/start.js";
 import { bronnen, herkomstRonde, nogOver } from "./herkomst.js";
 import { makeStore, type ObjectStore, type StoreConfig } from "./stores.js";
 import { RaftNode, type DataLog } from "./raft.js";
@@ -616,6 +617,8 @@ export class ClusterService {
           const cur = JSON.parse(this.getSetting("cluster_policy") ?? "{}");
           up.run("cluster_policy", JSON.stringify({ ...cur, placement: this.cfg.policy.placement, minDataNodes: this.cfg.policy.minDataNodes, witnesses: this.cfg.policy.witnesses }));
           for (const [k, v] of Object.entries(ov.settings ?? {})) up.run(k, v);
+          // Na een inbraak: iedereen eruit, voordat er iemand in kan (nainbraak/start.ts).
+          if (ov.settings?.[INBRAAK]) sluitAf(db, Number(ov.settings[INBRAAK]) || now);
           const wens = ov.nietVanzelf ? JSON.parse(this.getSetting("plaats_voorkeur") || "null") as { zelf?: boolean } | null : null;
           if (wens?.zelf) up.run("plaats_voorkeur", JSON.stringify({ ...wens, zelf: false }));
         })();
