@@ -105,7 +105,7 @@ function maak({ api, esc, section, me, houdBij }) {
     if (!root.querySelector("[data-lijst]")) {
       root.innerHTML = `${kop}<div class="ond-stand" data-stand data-nofold></div>
         <div class="log-keuze"><select data-ond="hoort" aria-label="Van wie het is">${Object.entries(HOORT).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select><select data-ond="soort" aria-label="Welke soort"></select><select data-ond="van" aria-label="Welke aanbieder"></select>
-          <input type="search" data-ond="zoek" maxlength="100" placeholder="Bijv. een naam of IP" aria-label="Zoeken in alle onderdelen"></div>
+          <input type="search" data-ond="zoek" maxlength="100" placeholder="Zoeken" aria-label="Zoeken in alle onderdelen"></div>
         <div data-lijst></div><h3>Laatst veranderd</h3><div data-laatst></div><h3>Waar dit vandaan komt</h3><div data-bron></div>`;
       root.querySelector('[data-ond="zoek"]').value = keuze.zoek; foldSections(root);
     }
