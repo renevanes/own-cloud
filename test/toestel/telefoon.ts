@@ -850,7 +850,8 @@ await step("Zelfcontrole: een foto die mist valt op, en daarna is alles echt gel
   // Als shell, want de galerij weigert een opdracht van root; daarna opnieuw laten kijken, zodat de rij ook echt weg is.
   sh(`su 2000 content delete --uri content://media/external/images/media/${oud}; rm -f /sdcard/DCIM/Proefmap/oud_niet.jpg; content call --uri content://media --method scan_file --arg /sdcard/DCIM/Proefmap/oud_niet.jpg`);
   await until("de foto is van de telefoon af", () => !rows("content://media/external/images/media", "_id", "_display_name='oud_niet.jpg'").length, 20_000);
-  const d = await loop(), fout = ["verbinding", "fotos", "agenda", "contacten"].filter((id) => d(id).stand !== "goed"); shot("zelfcontrole"); need(!fout.length, "niet goed: " + JSON.stringify(fout.map(d)));
+  const d = await loop(), fout = ["verbinding", "fotos", "agenda", "contacten"].filter((id) => d(id).stand !== "goed"); shot("zelfcontrole");
+  console.log("  " + ["achtergrond", "verbinding", "fotos", "mail", "agenda", "contacten", "kopie", "meebeslissen", "bijwerken"].map((id) => `${id} ${d(id).stand}/${d(id).code} ${JSON.stringify(d(id).n ?? {})}`).join(" | ")); need(!fout.length, "niet goed: " + JSON.stringify(fout.map(d)));
   need(d("agenda").n.n > 2 && d("contacten").n.n > 1, "er is te weinig vergeleken: " + JSON.stringify([d("agenda"), d("contacten")]));
   for (const id of ["achtergrond", "mail", "bijwerken"]) need(["goed", "later", "uit", "let"].includes(d(id).stand), `${id}: ${JSON.stringify(d(id))}`);
 });

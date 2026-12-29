@@ -212,8 +212,8 @@ final class CalendarSync {
     /** Een dag speling aan de randen: wat daar net in of uit schuift, zegt niets. */
     private static boolean binnen(long start, long now) { return start > now - PAST + 86_400_000L && start < now + FUTURE - 86_400_000L; }
 
-    /** Bij een hele dag alleen het begin: het eind zet elke telefoon net anders neer. */
-    private static String inhoud(String titel, long start, long eind, boolean heleDag) { return titel + "\n" + start + (heleDag ? "" : "\n" + eind); }
+    /** Bij een hele dag alleen de dag waarop hij begint: het uur en het eind zet elke telefoon net anders neer. */
+    private static String inhoud(String titel, long start, long eind, boolean heleDag) { return titel + "\n" + (heleDag ? "dag " + Math.floorDiv(start, 86_400_000L) : start + "\n" + eind); }
 
     static Map<String, String> inCloud(Context c, CloudApi api, long now) throws IOException {
         Map<String, String> uit = new HashMap<>();
@@ -231,9 +231,11 @@ final class CalendarSync {
         Map<String, String> uit = new HashMap<>();
         ContentResolver cr = c.getContentResolver();
         long cal = calendarId(cr, Clouds.rekening(c), false);
-        try (Cursor cur = cr.query(CalendarContract.Events.CONTENT_URI, new String[]{CalendarContract.Events._SYNC_ID, CalendarContract.Events.TITLE, CalendarContract.Events.DTSTART, CalendarContract.Events.DTEND,
-                CalendarContract.Events.ALL_DAY}, CalendarContract.Events.CALENDAR_ID + " = ? AND " + CalendarContract.Events.DELETED + " = 0 AND " + CalendarContract.Events.DIRTY + " = 0", new String[]{String.valueOf(cal)}, null)) {
-            while (cur != null && cur.moveToNext()) if (!cur.isNull(0) && binnen(cur.getLong(2), now)) uit.put(cur.getString(0), inhoud(cur.getString(1), cur.getLong(2), cur.getLong(3), cur.getInt(4) == 1));
+        // DIRTY is leeg (niet 0) bij wat de app er zelf in zette: dus hier nalopen, niet in de vraag.
+        try (Cursor cur = cr.query(asSync(CalendarContract.Events.CONTENT_URI, Clouds.rekening(c)), new String[]{CalendarContract.Events.SYNC_DATA1, CalendarContract.Events.TITLE, CalendarContract.Events.DTSTART,
+                CalendarContract.Events.DTEND, CalendarContract.Events.ALL_DAY, CalendarContract.Events.DIRTY, CalendarContract.Events.DELETED}, CalendarContract.Events.CALENDAR_ID + " = ?", new String[]{String.valueOf(cal)}, null)) {
+            while (cur != null && cur.moveToNext()) if (!cur.isNull(0) && cur.getInt(5) != 1 && cur.getInt(6) != 1 && binnen(cur.getLong(2), now))
+                uit.put(cur.getString(0), inhoud(cur.getString(1), cur.getLong(2), cur.getLong(3), cur.getInt(4) == 1));
         }
         return uit;
     }
