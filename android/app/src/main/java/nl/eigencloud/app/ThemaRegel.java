@@ -48,12 +48,19 @@ final class ThemaRegel {
     static Integer boven(String json, boolean nacht) { return kleur(json, nacht, "--rand"); }
 
     private static Integer kleur(String json, boolean nacht, String naam) {
-        String kleur = Json.str(lees(json), donker(json, nacht) ? "donker" : "licht", naam);
+        return kleur(Json.str(lees(json), donker(json, nacht) ? "donker" : "licht", naam));
+    }
+
+    /** Een kleur zoals de webpagina hem schrijft, of null als het geen kleur is. */
+    static Integer kleur(String kleur) {
         if (kleur == null || !KLEUR.matcher(kleur).matches()) return null;
         String k = kleur.substring(1);
         if (k.length() == 3) k = "" + k.charAt(0) + k.charAt(0) + k.charAt(1) + k.charAt(1) + k.charAt(2) + k.charAt(2);
         return 0xff000000 | Integer.parseInt(k, 16);
     }
+
+    /** Is dit zo licht dat er donkere knoppen op horen? */
+    static boolean licht(int kleur) { return 0.2126 * (kleur >> 16 & 255) + 0.7152 * (kleur >> 8 & 255) + 0.0722 * (kleur & 255) > 127; }
 
     private static Map<String, Object> lees(String json) {
         if (json == null || json.isEmpty()) return null;

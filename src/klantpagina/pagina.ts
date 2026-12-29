@@ -12,8 +12,10 @@ import { binnen, inhoudAdres, toonDeling } from "../bestanden/linkmap.js";
 import { linksOn } from "../bestanden/linksaan.js";
 import { ask, esc, html, linkPaginas, linksMag, ontgrendel, sha, size, unlocked, zegIn, type Slot } from "../bestanden/linkslot.js";
 import { viewType } from "../bestanden/store.js";
+import { gezien, gezienMap, houdtBij, ZEG } from "../bestanden/gezien.js";
 import { sendContent } from "../bestanden/stuur.js";
 import { stuurMap } from "../bestanden/zip.js";
+import { zegBewaard } from "../bewaartermijn/buiten.js";
 import { dichtVoor } from "../lekken/labellink.js";
 import { exportIcs } from "../calendar/ics.js";
 import { utcToWall } from "../calendar/recurrence.js";
@@ -145,19 +147,19 @@ export async function klantpaginaPaginas(app: FastifyInstance) {
   const bestand = (o: Open, req: Verzoek): FileRow => ding(o, "bestand", req.params.id!).bestand!, deel = (o: Open, req: Verzoek) => `${o.pad}/bestand/${req.params.id}`;
   const map = async (req: Verzoek, reply: FastifyReply) => {
     const o = open(req); if (achterSlot(o, req)) return reply.redirect(o.pad, 303);
-    const root = bestand(o, req); return toonDeling(reply, { base: deel(o, req), root, at: req.params.in ? binnen(root, req.params.in, dichtVoor(o.p)) : root, onder: "", terug: o.pad, dicht: dichtVoor(o.p) });
+    const root = bestand(o, req); return toonDeling(reply, { base: deel(o, req), root, at: req.params.in ? binnen(root, req.params.in, dichtVoor(o.p)) : root, onder: houdtBij(o.p.user_id) ? `<p class="klein">${zegIn(reply)(ZEG)}</p>` : "", terug: o.pad, dicht: dichtVoor(o.p) });
   };
   app.get<Vraag>(`${PAD}/:token/bestand/:id`, quiet, map);
   app.get<Vraag>(`${PAD}/:token/bestand/:id/:in`, quiet, map);
   const zip = async (req: Verzoek, reply: FastifyReply) => {
     checkRateLimit(`deelzip:${visitorKey(req.ip)}`, 30); const o = open(req); if (achterSlot(o, req)) return reply.redirect(o.pad, 303);
-    const root = bestand(o, req), at = req.params.in ? binnen(root, req.params.in, dichtVoor(o.p)) : root; if (!at.is_folder) throw fail(404, MIS); return stuurMap(reply, at, "ziplink", dichtVoor(o.p));
+    const root = bestand(o, req), at = req.params.in ? binnen(root, req.params.in, dichtVoor(o.p)) : root; if (!at.is_folder) throw fail(404, MIS); if (!o.proef) gezienMap(at, { klant: o.p.id, naam: o.k.naam }, dichtVoor(o.p)); return stuurMap(reply, at, "ziplink", dichtVoor(o.p));
   };
   app.get<Vraag>(`${PAD}/:token/bestand/:id/zip`, quiet, zip);
   app.get<Vraag>(`${PAD}/:token/bestand/:id/:in/zip`, quiet, zip);
   app.get<Vraag>(`${PAD}/:token/bestand/:id/:in/inhoud/*`, quiet, async (req, reply) => {
     const o = open(req); if (achterSlot(o, req)) return reply.redirect(o.pad, 303);
-    const f = binnen(bestand(o, req), req.params.in!, dichtVoor(o.p)); if (f.is_folder) throw fail(404, MIS); return sendContent(req, reply, f, !!req.query.download);
+    const f = binnen(bestand(o, req), req.params.in!, dichtVoor(o.p)); if (f.is_folder) throw fail(404, MIS); if (!o.proef) gezien(f, { klant: o.p.id, naam: o.k.naam }, !!req.query.download); return sendContent(req, reply, f, !!req.query.download);
   });
   app.get<Vraag>(`${PAD}/:token/afspraak/:id/afspraak.ics`, quiet, async (req, reply) => {
     const o = open(req); if (achterSlot(o, req)) return reply.redirect(o.pad, 303);
@@ -171,7 +173,7 @@ export async function klantpaginaPaginas(app: FastifyInstance) {
     const o = open(req), { p, k, pad } = o, z = zegIn(reply), f = opmaak(reply), l = vragenVan(k.id, 30); if (achterSlot(o, req)) return reply.redirect(pad, 303);
     if (!p.vragen && !l.length) throw fail(404, MIS);
     return html(reply, z("Vragen"), `<h1>${z("Vragen")}</h1>${req.query.klaar ? `<p class="goed" role="status">${z("Je vraag is verstuurd. Het antwoord komt op deze pagina te staan; je krijgt er geen mail over.")}</p>` : ""}
-      ${p.vragen ? `<form method="post" action="${pad}/vraag"><label>${z("Je naam")}<input name="naam" required maxlength="100" autocomplete="name"></label><label>${z("Je vraag")}<textarea name="tekst" required maxlength="2000" rows="4"></textarea></label><label class="vang" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label><button>${z("Versturen")}</button></form>` : ""}
+      ${p.vragen ? `<form method="post" action="${pad}/vraag"><label>${z("Je naam")}<input name="naam" required maxlength="100" autocomplete="name"></label><label>${z("Je vraag")}<textarea name="tekst" required maxlength="2000" rows="4"></textarea></label><label class="vang" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label><button>${z("Versturen")}</button></form>${zegBewaard(o.p.user_id) && `<p class="klein">${z(zegBewaard(o.p.user_id))}</p>`}` : ""}
       ${l.map((v) => `<article><p><b>${esc(v.naam)}</b> <small>${f.moment(v.gemaakt)}</small></p><p class="welkom">${esc(v.tekst)}</p>${v.antwoord ? `<p><b>${esc(afzender(o))}</b> <small>${f.moment(v.beantwoord!)}</small></p><p class="welkom">${esc(v.antwoord)}</p>` : `<p class="klein">${z("Nog geen antwoord.")}</p>`}</article>`).join("")}${terug(pad, z)}`, "klant");
   });
   app.post<Vraag>(`${PAD}/:token/vraag`, { ...quiet, bodyLimit: 16_384 }, async (req, reply) => {

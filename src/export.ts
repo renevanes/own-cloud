@@ -57,6 +57,12 @@ const selections = {
     FROM chat_leden l JOIN chat_gesprekken g ON g.id=l.gesprek_id JOIN chat_berichten b ON b.gesprek_id=g.id AND b.nr>l.vanaf WHERE l.user_id=? AND b.weg=0 AND b.wat IS NULL ORDER BY g.id,b.nr`,
   tasks: "SELECT id,list_id,title,note,due,remind_at,repeat,tz,done_at,created,updated,deleted_at FROM tasks WHERE user_id=? ORDER BY id",
   taskComments: "SELECT r.id,r.task_id,r.user_id,r.tekst AS text,r.created FROM taak_reacties r JOIN tasks t ON t.id=r.task_id WHERE t.user_id=? ORDER BY r.id",
+  retentionRules: "SELECT soort,ding,termijn,vanaf,vast,daarna,gemaakt,gewijzigd FROM bewaarregels WHERE user_id=? ORDER BY gemaakt",
+  lockedFiles: "SELECT file_id,tot,reden,gemaakt FROM vastgezet WHERE user_id=? ORDER BY file_id",
+  retentionLog: "SELECT naam,soort,termijn,aantal,bytes,oudste,nieuwste,op FROM bewaar_verslag WHERE user_id=? ORDER BY op",
+  // Wie iets opende wat jij deelde, en wat jij zelf opende van een ander.
+  fileViews: "SELECT file_id,hoe,wie,naam,dag,keer,opgehaald,laatst FROM bestand_gezien WHERE user_id=? ORDER BY dag,file_id",
+  myFileViews: "SELECT file_id,dag,keer,opgehaald,laatst FROM bestand_gezien WHERE hoe='mens' AND wie=CAST(? AS TEXT) ORDER BY dag,file_id",
   fileVersions: "SELECT id,file_id,size,sha256,updated,vervangen FROM file_versions WHERE user_id=? ORDER BY id",
   people: "SELECT id,name,created FROM face_people WHERE user_id=? ORDER BY id",
   photoPeople: "SELECT DISTINCT photo_id,person_id FROM faces WHERE user_id=? AND person_id IS NOT NULL",

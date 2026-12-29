@@ -65,7 +65,15 @@ function createOchtend({ api, esc, post, metTerugknop, me }, delen) {
     } catch (err) { b.disabled = false; if (dlg.open) dlg.querySelector(".error").textContent = err.message; else melding(err.message); }
   });
 
-  return { haal, teken, tik };
+  return {
+    haal, teken, tik,
+    /** De mails zelf, voor een stijl die ze in een eigen lijst zet (web/stukken/wacht.js). */
+    wacht: () => nu?.wacht ?? [],
+    async hoeftNiet(w) {
+      const zet = async (weg) => { await api(`/api/assistent/wacht/${w.id}`, { method: "PUT", body: { weg } }); await delen.vandaag.refresh(); };
+      try { await zet(true); melding(`${w.wie} is van de lijst.`, () => zet(false)); } catch (err) { melding(err.message); }
+    },
+  };
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */

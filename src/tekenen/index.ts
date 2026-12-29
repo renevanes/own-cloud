@@ -14,6 +14,7 @@ import { childByName, createFolder, freeName } from "../bestanden/store.js";
 import { view } from "../bestanden/stuur.js";
 import { ensureLocal } from "../blobs.js";
 import { dagHier } from "../dag.js";
+import { bijlageVoor } from "../compliance/verwerker.js";
 import { db } from "../db.js";
 import { bedrijfVan, klantKeuzes, makerBij } from "../facturen/index.js";
 import { onderdeelAan, registreerOnderdeel, requireOnderdeel } from "../gebruik/index.js";
@@ -143,9 +144,9 @@ function beheer(app: FastifyInstance) {
   app.get<{ Querystring: { klant?: string; soort?: string; taal?: string } }>("/api/tekenen/contract/begin", { schema: { querystring: object({ klant: string(60), soort: string(60), taal: TAAL }) } }, async (req) => {
     const me = uid(req), { klant, soort = "opdracht" } = req.query, k = klant ? klantVan(me, klant) : null, x = k && klantKeuzes(k), eigen = eigenTeksten(me), mijne = eigen.find((t) => t.id === soort), taal = req.query.taal ?? mijne?.taal ?? (x?.taal === "en" ? "en" : k ? "nl" : taalVoor(me) === "en" ? "en" : "nl"), b = bedrijfVan(me, k ? makerBij(me, k.id) : undefined);
     if (!mijne && !(SOORTEN as readonly string[]).includes(soort)) throw fail(404, "Deze tekst bestaat niet meer");
-    return { klant_id: k?.id ?? null, soort, taal, tekst: mijne?.tekst ?? voorbeeld(soort as Soort, taal), woorden: WOORDEN, eigen: eigen.map(({ tekst: _t, ...t }) => t),
+    return { klant_id: k?.id ?? null, soort, taal, tekst: mijne?.tekst ?? voorbeeld(soort as Soort, taal, soort === "verwerker" ? await bijlageVoor(me, taal) : undefined), woorden: WOORDEN, eigen: eigen.map(({ tekst: _t, ...t }) => t),
       ik: { naam: b.naam, adres: kommas(b.straat, `${b.postcode} ${b.plaats}`), kvk: b.kvk } satisfies Partij, klant: { naam: k?.naam ?? "", adres: x ? kommas(x.straat, `${x.postcode} ${x.plaats}`) : "", kvk: k?.kvk ?? "" } satisfies Partij,
-      velden: { opdracht: "", bedrag: "", begin: dagHier(), eind: null, opzeg: soort === "geheim" ? "" : "1m", betalen: x?.dagen ?? b.dagen } satisfies Velden };
+      velden: { opdracht: "", bedrag: "", begin: dagHier(), eind: null, opzeg: soort === "geheim" || soort === "verwerker" ? "" : "1m", betalen: x?.dagen ?? b.dagen } satisfies Velden };
   });
   async function legContract(req: FastifyRequest, c: ContractVraag, oud?: Stuk, wie?: MensVraag[]) {
     const me = uid(req), v = c.velden, titel = schoon(c.titel, 200), klant = c.klant_id || null; if (klant) klantVan(me, klant);

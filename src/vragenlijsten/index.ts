@@ -12,6 +12,7 @@ import crypto from "node:crypto";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { requireAuth, uid } from "../auth.js";
 import { integer, list, object, string } from "../apiContract.js";
+import { antwoordenWegOp } from "../bewaartermijn/buiten.js";
 import { linkHooguit, linkStand, linksVan } from "../bestanden/linkslot.js";
 import { db } from "../db.js";
 import { onderdeelAan, registreerOnderdeel, requireOnderdeel } from "../gebruik/index.js";
@@ -80,7 +81,7 @@ function beheer(app: FastifyInstance) {
   const kort = (l: Lijst) => ({ id: l.id, titel: l.titel, status: l.status === "open" && !isOpen(l) ? "dicht" : l.status, tot: l.tot, anoniem: !!l.anoniem, aantal: aantal(l), gevraagd: wieVan(l.id).length, link: linkWerkt(l) });
   const toon = (req: FastifyRequest, l: Lijst) => {
     const wie = wieVan(l.id), n = aantal(l);
-    return { ...kort(l), uitleg: l.uitleg, samen: !!l.samen, vragen: vragenVan(l), vast: n > 0,
+    return { ...kort(l), wegOp: antwoordenWegOp(l.user_id, l.id), uitleg: l.uitleg, samen: !!l.samen, vragen: vragenVan(l), vast: n > 0,
       // Anoniem: alleen hoeveel er antwoordden, niet wie.
       wie: wie.map((w) => ({ id: w.user_id, naam: naam(w.user_id), ik: w.user_id === l.user_id, ...(l.anoniem ? {} : { klaar: !!w.klaar }) })), klaar: wie.filter((w) => w.klaar).length,
       url: linkWerkt(l) ? `${publicBase(req)}/d/vragen/${l.token}` : null, linkTot: linkWerkt(l) ? l.link_tot : null };

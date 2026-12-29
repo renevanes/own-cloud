@@ -7,7 +7,7 @@
  *   sec   opent #instellingen/<sec>: een scherm van een onderdeel, of een lijst uit MENU zelf
  *   naar  een ander adres in de app; klik: knop om daar te gebruiken; plek: waar het scherm naartoe schuift
  *   doe   een handeling (features/menu.js)
- *   als   voor wie: eigenaar, lid (juist niet de eigenaar), kosten, logboek (eigenaar en controleur), groep (zit in een groep), kinderen (is ouder in een gezin), noodhulp (aangewezen door de eigenaar), vertrek (gevraagd om over te dragen), gevraagd (om eigenaar te worden), regels (er geldt een regel voor je), bedrijf (eigenaar, met bedrijf als soort gebruik), klant (abonnement bij een aanbieder), cluster (servers in eigen beheer), app, browser, aanbieder, deel-<id> (dat onderdeel staat aan, src/gebruik)
+ *   als   voor wie: eigenaar, lid (juist niet de eigenaar), kosten, logboek (eigenaar en controleur), groep (zit in een groep), kinderen (is ouder in een gezin), noodhulp (aangewezen door de eigenaar), vertrek (gevraagd om over te dragen), veiligwerken (de eigenaar zette het aan bij Compliance), gevraagd (om eigenaar te worden), regels (er geldt een regel voor je), bedrijf (eigenaar, met bedrijf als soort gebruik), klant (abonnement bij een aanbieder), cluster (servers in eigen beheer), app, browser, aanbieder, deel-<id> (dat onderdeel staat aan, src/gebruik)
  *   kaart hier begint een nieuw blokje regels
  *   deel  welk uitklapblok bij Telefoon open gaat. Achter elk tandwiel heet die regel "Op je telefoon" (test/cloudoftelefoon.test.ts)
  *   ook   dit scherm heeft zijn vaste plek ergens anders; dit is een tweede weg erheen
@@ -46,6 +46,7 @@ export const MENU = {
     { sec: "logboek", naam: "Logboek van de cloud", sub: "Wat er gebeurde en door wie", icoon: "logboek", als: ["lid", "logboek"], ook: true },
     { sec: "compliance", naam: "Compliance", sub: "Klaar voor een controle, zoals ISO 27001", icoon: "goed", als: ["lid", "logboek"], ook: true },
     { sec: "mijnlog", naam: "Voor jou geregeld", sub: "Je rol, groepen en wat met je gedeeld is", icoon: "lijst", als: ["lid"] },
+    { sec: "veiligwerken", naam: "Veilig werken", sub: "Afspraken, korte lessen en iets melden", icoon: "boek", als: ["veiligwerken"] },
     { sec: "afspraken", naam: "Regels voor jou", sub: "Wat je cloud of groep voor je regelt", icoon: "regels", als: ["lid", "regels"], ook: true },
     { sec: "vertrek", naam: "Je account overdragen", sub: "Wat er naar een ander gaat als je weggaat", icoon: "verhuis", als: ["lid", "vertrek"] },
     { sec: "eigenaar", naam: "Eigenaar worden", sub: "Je bent gevraagd de cloud over te nemen", icoon: "wissel", als: ["lid", "gevraagd"], ook: true },
@@ -202,6 +203,7 @@ export const MENU = {
     { sec: "mailgemak", naam: "Handtekening en afwezigheid", icoon: "schrijf" },
     { sec: "postvakken", naam: "Postvakken", sub: "Extra adressen, en oude mail erbij", icoon: "mail" },
     { sec: "mailprogramma", naam: "Mailprogramma's", sub: "Outlook, Thunderbird en Apple Mail", icoon: "computer" },
+    { sec: "spam", naam: "Spam en nepmail", sub: "Een filter dat van jou leert", icoon: "spam" },
     { naar: "mail", klik: "[data-kind=rules]", naam: "Mailregels", sub: "Nieuwe mail vanzelf sorteren", icoon: "regels" },
     { naar: "mail", klik: "[data-kind=nieuws]", naam: "Nieuwsbrieven", sub: "Afmelden en afzenders blokkeren", icoon: "verboden" },
     { sec: "bewaartermijnen", naam: "Bewaartermijnen", sub: "Hoe lang iets blijft, en wat vastligt", icoon: "klok", ook: true },

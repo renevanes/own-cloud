@@ -17,6 +17,8 @@ registreerInstelling({ id: "meldingen-bewaren", naam: "Hoe lang meldingen in de 
   soort: "getal", vak: "bewaren", standaard: 30, strengst: langst, keuzes: [[30, "30 dagen"], [60, "60 dagen"], [90, "90 dagen"], [180, "Een half jaar"], [365, "Een jaar"]] });
 registreerInstelling({ id: "chat-bewaren", naam: "Hoe lang berichten in Chat blijven", uitleg: "Daarna gaan ze vanzelf weg, bij iedereen. Iedereen ziet in het gesprek hoe lang dat is.",
   soort: "getal", vak: "bewaren", standaard: 0, alleenCloud: true, keuzes: [[0, "Altijd"], [1825, "Vijf jaar"], [730, "Twee jaar"], [365, "Een jaar"], [90, "90 dagen"], [30, "30 dagen"]] });
+registreerInstelling({ id: "buiten-bewaren", naam: "Hoe lang blijft wat anderen bij je invullen", uitleg: "Antwoorden op je vragenlijsten, afspraken die iemand zelf maakte, aanvragen en vragen van klanten. De tijd telt vanaf dat het voorbij is. Daarna gaat het voorgoed weg, voor het eerst twee weken nadat je dit kiest.",
+  soort: "getal", vak: "bewaren", standaard: 0, strengst: (a: number, b: number) => (a && b ? Math.min(a, b) : a || b), keuzes: [[0, "Altijd"], [1095, "Drie jaar"], [730, "Twee jaar"], [365, "Een jaar"], [180, "Een half jaar"], [90, "90 dagen"], [30, "30 dagen"]] });
 registreerInstelling({ id: "rooster-bewaren", naam: "Hoe lang oude roosters blijven", uitleg: "Daarna gaan de diensten van toen vanzelf weg. Een werkgever moet de uren een jaar kunnen laten zien.",
   soort: "getal", vak: "bewaren", standaard: 730, alleenCloud: true, keuzes: [[0, "Altijd"], [1825, "Vijf jaar"], [730, "Twee jaar"], [365, "Een jaar"]] });
 registreerInstelling({ id: "cloudlogboek", naam: "Hoe lang het logboek van de cloud blijft", uitleg: "Wie wat wijzigde aan de cloud. Voor een bedrijf kan langer nodig zijn.",
@@ -33,6 +35,8 @@ registreerInstelling({ id: "oude-databases", naam: "Oude databases zelf opruimen
   soort: "aan", vak: "bewaren", standaard: true, alleenCloud: true });
 registreerInstelling({ id: "back-ups-bewaren", naam: "Hoe lang elke back-up blijft", uitleg: "Zo lang kun je naar elk moment terug. Van daarvoor blijft er één back-up per maand, de rest gaat voorgoed weg. Bij Back-uptests zie je eerst wat dat is.",
   soort: "getal", vak: "bewaren", standaard: 0, alleenCloud: true, keuzes: [[0, "Altijd"], [365, "Een jaar"], [183, "Een half jaar"], [92, "Drie maanden"]] });
+registreerInstelling({ id: "nepmail-bewaren", naam: "Hoe lang gemelde nepmail in de lijst blijft", uitleg: "Zo lang waarschuwt je cloud ook anderen voor dezelfde links. Het gaat om de melding, niet om de mail zelf.",
+  soort: "getal", vak: "bewaren", standaard: 365, alleenCloud: true, keuzes: [[90, "90 dagen"], [180, "Een half jaar"], [365, "Een jaar"], [730, "Twee jaar"]] });
 registreerInstelling({ id: "link-duur", naam: "Hoe lang een nieuwe link werkt", uitleg: "Dit staat klaar als je iets met een link deelt. Per link kun je iets anders kiezen.",
   soort: "getal", vak: "delen", standaard: 7, strengst: kortst, keuzes: [[1, "1 dag"], [7, "7 dagen"], [30, "30 dagen"], [90, "90 dagen"]] });
 registreerInstelling({ id: "mail-per-uur", naam: "Mail naar buiten per uur", uitleg: "Zoveel ontvangers buiten je cloud mag iemand hooguit per uur mailen. Lager beperkt de schade als een account gestolen wordt.",
@@ -50,6 +54,8 @@ export const eldersUren = () => cloudGeldt("elders-kopie") as number;
 export const linkDuur = (userId: number) => geldt("link-duur", userId).waarde as number;
 /** 0 = altijd. */
 export const chatDagen = () => cloudGeldt("chat-bewaren") as number;
+/** 0 = altijd. */
+export const buitenDagen = (userId: number) => geldt("buiten-bewaren", userId).waarde as number;
 export const roosterDagen = () => cloudGeldt("rooster-bewaren") as number;
 export const logboekDagen = () => cloudGeldt("cloudlogboek") as number;
 export const centraallogDagen = () => cloudGeldt("centraallog") as number;

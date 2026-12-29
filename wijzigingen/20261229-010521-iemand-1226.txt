@@ -1,0 +1,3 @@
+Kosten laat nu alles zien waar je bij een aanbieder voor betaalt, onder Wat er meetelt. Je cloud meet voortaan ook het netwerkverkeer, per server en per opslag, ook tussen je clouds
+Oude versies in je back-ups en tijdelijke servers tellen nu mee in je kosten, en je kunt kiezen of er btw bij komt
+Prijzen van Hetzner staan nu zonder btw, net als die van de andere aanbieders

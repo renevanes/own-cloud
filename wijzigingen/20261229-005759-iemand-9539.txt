@@ -1,0 +1,3 @@
+Bij Delen zie je nu wie een bestand of map opende of downloadde, en wanneer: iemand in je cloud, iemand met een link, of een klant op zijn klantpagina.
+Bij een link vul je in voor wie hij is. Dat zie je alleen zelf.
+Wie iets opent wat jij deelt, ziet erbij staan dat jij dat ziet. Bij Regels zet je het uit, of kies je hoe lang het blijft. Standaard is dat 90 dagen.

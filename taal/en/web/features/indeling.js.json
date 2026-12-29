@@ -1,5 +1,6 @@
 {
  "Snel toevoegen": "Quick add",
+ "Naast Meer is er geen plek meer in de balk. Welke gaat ervoor weg?": "There is no room left in the bar next to More. Which one goes instead?",
  "Nieuwste foto's": "Latest photos",
  "Indeling": "Layout",
  "Knoppen in de balk": "Buttons in the bar",
@@ -9,14 +10,16 @@
  "Dit scherm zie je als eerste": "The screen you see first",
  "Alles staat weer zoals standaard.": "Everything is back to the default.",
  "Weghalen: {0}": "Remove: {0}",
+ "Opbouw van je schermen": "How your screens are built up",
+ "Zoals je stijl": "As your style does it",
  "Omhoog: {0}": "Move up: {0}",
  "Kluis": "Vault",
  "{0} van {1}": "{0} of {1}",
  "{0} in de balk": "{0} in the bar",
  "Meer apps": "More apps",
- "Er passen vijf knoppen naast Meer. Welke gaat ervoor weg?": "Five buttons fit next to More. Which one makes way for it?",
  "Sleep om te verplaatsen": "Drag to move",
  "Tik op een app om hem in de balk te zetten. Telefoon en computer hebben elk een eigen balk.": "Tap an app to put it in the bar. Phone and computer each have their own bar.",
  "Ochtendoverzicht": "Morning overview",
+ "Sommige stijlen zetten een scherm heel anders neer. Je mag dat per scherm mengen, los van de kleuren en vormen van je stijl.": "Some styles lay out a screen in a completely different way. You can mix that per screen, apart from the colours and shapes of your style.",
  "Papieren": "Papers"
 }

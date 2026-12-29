@@ -9,7 +9,7 @@
  */
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { db } from "../db.js";
-import { requireAuth, uid } from "../auth.js";
+import { requireAuth, tokenFrom, tokenUser, uid } from "../auth.js";
 import { getUser } from "../users.js";
 import { visitorKey } from "../net.js";
 import { checkRateLimit } from "../security/rateLimit.js";
@@ -20,17 +20,18 @@ import { taalVoor } from "../taal/gebruiker.js";
 import { streek, taalVan } from "../taal/index.js";
 import { pathOf } from "./store.js";
 import { binnen, toonDeling } from "./linkmap.js";
-import { ask, linkHooguit, linkPaginas, linksMag, linkStand, nieuweLink, ontgrendel, sha, unlocked, zegIn, type Slot } from "./linkslot.js";
+import { ask, linkHooguit, linkPaginas, linksMag, linkStand, linkVraag, nieuweLink, ontgrendel, sha, unlocked, zegIn, type Slot } from "./linkslot.js";
 import { stuurMap } from "./zip.js";
 import { ontvangBlocked } from "./ontvangen.js";
 import { fotoBlocked } from "../photos/bewerken.js";
 import { magDelen } from "../gezin/kinderen.js";
 import { publicBase } from "../adres.js";
 import { linksOn } from "./linksaan.js";
+import { gezien, gezienMap, houdtBij, linkNaam, linkVoor, ZEG } from "./gezien.js";
 import { sendContent } from "./stuur.js";
 import { blocked, fail, getFile, type FileRow } from "./basis.js";
 import { magGedeeld } from "../kluis/plek.js";
-import { list, object, integer, string } from "../apiContract.js";
+import { list, object, string } from "../apiContract.js";
 import { isVertrouwelijk, labelsVan, labelVan } from "../lekken/label.js";
 import { dichtVoor, labelTot, linkRegel, magLabelLink } from "../lekken/labellink.js";
 import { kijkDelingNa } from "../lekken/deling.js";
@@ -98,18 +99,19 @@ export function delenRoutes(app: FastifyInstance) {
         .map((s) => ({ id: s.id, naam: getUser(s.member_id)?.name ?? "Onbekend", schrijven: s.role === "write", status: s.status })),
       ...linkStand(uid(req)), klanten: db.prepare("SELECT k.id, k.naam FROM klant_pagina_dingen d JOIN klant_paginas p ON p.id=d.pagina_id JOIN klanten k ON k.id=p.klant_id WHERE d.soort='bestand' AND d.ding=? AND p.token_hash IS NOT NULL AND p.expires>? ORDER BY k.naam COLLATE NOCASE").all(String(f.id), Date.now()) as { id: string; naam: string }[],
       links: (db.prepare("SELECT * FROM file_links WHERE file_id=? AND expires>? ORDER BY created").all(f.id, Date.now()) as LinkRow[])
-        .map((l) => ({ id: l.id, gemaakt: l.created, verloopt: label ? Math.min(l.expires, labelTot(l) || l.expires) : l.expires, ...(label && labelTot(l) <= Date.now() ? { stil: true } : {}), wachtwoord: !!l.password_hash, geopend: l.opened, laatst: l.last_opened })),
+        .map((l) => ({ id: l.id, gemaakt: l.created, verloopt: label ? Math.min(l.expires, labelTot(l) || l.expires) : l.expires, ...(label && labelTot(l) <= Date.now() ? { stil: true } : {}), wachtwoord: !!l.password_hash, geopend: l.opened, laatst: l.last_opened, voor: linkNaam(l.id) })),
     };
   });
   /** Het antwoord bevat de link één keer; daarna is hij nergens meer op te vragen (zie ook operations.ts). */
-  app.post<{ Params: { id: string }; Body: { dagen?: number; wachtwoord?: string; nagekeken?: string[] } }>("/api/bestanden/:id/links", {
-    schema: { body: object({ dagen: integer(1, 90), wachtwoord: string(200), nagekeken: list(string(40), 50) }) },
+  app.post<{ Params: { id: string }; Body: { dagen?: number; wachtwoord?: string; voor?: string; nagekeken?: string[] } }>("/api/bestanden/:id/links", {
+    schema: { body: object({ ...linkVraag.properties, voor: string(80), nagekeken: list(string(40), 50) }) },
   }, async (req, reply) => {
     const me = uid(req), f = mine(req); magGedeeld(f.user_id, f.id);
     const dagen = isVertrouwelijk(f.id) ? magLabelLink(me, req.body, linkHooguit(me)) : req.body.dagen, mis = req.body.wachtwoord || !linkStand(me).linksAan ? null : await kijkDelingNa(me, f, req.body.nagekeken);
     if (mis) return reply.code(409).send(mis);
     const l = nieuweLink(me, { ...req.body, dagen }); magDelen(uid(req), `bestand:${f.id}`, f.name);
     db.prepare("INSERT INTO file_links (id, user_id, file_id, token_hash, password_hash, created, expires) VALUES (?,?,?,?,?,?,?)").run(l.id, uid(req), f.id, l.hash, l.wachtwoord, l.created, l.expires);
+    linkVoor(l.id, uid(req), (req.body.voor ?? "").trim());
     return { id: l.id, url: `${publicBase(req)}/d/${l.token}`, verloopt: l.expires };
   });
   app.delete<{ Params: { id: string; link: string } }>("/api/bestanden/:id/links/:link", async (req, reply) => {
@@ -131,6 +133,10 @@ export async function linkRoutes(app: FastifyInstance) {
     const dicht = dichtVoor(l); if (dicht.size && isVertrouwelijk(root.id)) throw fail(404, "Deze link werkt niet (meer). Vraag een nieuwe aan degene die hem stuurde.");
     return { link: l, root, dicht };
   };
+  /** De eigenaar die zijn eigen link probeert, telt niet mee. */
+  const zelf = (req: FastifyRequest, link: LinkRow) => tokenUser(tokenFrom(req)) === link.user_id;
+  const zag = (req: FastifyRequest, link: LinkRow, f: FileRow, opgehaald: boolean) => { if (!zelf(req, link)) gezien(f, { link: link.id, sinds: link.created }, opgehaald); };
+  const zagMap = (req: FastifyRequest, link: LinkRow, map: FileRow, dicht: ReadonlySet<number>) => { if (!zelf(req, link)) gezienMap(map, { link: link.id, sinds: link.created }, dicht); };
   const page = async (req: FastifyRequest<{ Params: { token: string; id?: string } }>, reply: FastifyReply) => {
     const { link, root, dicht } = find(req), z = zegIn(reply);
     if (!unlocked(req, link)) return ask(reply);
@@ -139,7 +145,7 @@ export async function linkRoutes(app: FastifyInstance) {
       db.prepare("UPDATE file_links SET opened=opened+1, last_opened=? WHERE id=?").run(Date.now(), link.id);
       meld(link.user_id, "delen.link", { vertaald: true, titel: vertaalBericht(taalVoor(link.user_id), "Je deellink is geopend"), tekst: root.name, link: root.parent_id ? `bestanden/${root.parent_id}` : "bestanden", sleutel: `link:${link.id}:${new Date().toISOString().slice(0, 10)}` });
     }
-    const until = `<p class="klein">${z(`Deze link werkt tot ${new Date(link.expires).toLocaleDateString(streek(taalVan(req)), { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Amsterdam" })}.`)}</p>`;
+    const until = `<p class="klein">${z(`Deze link werkt tot ${new Date(link.expires).toLocaleDateString(streek(taalVan(req)), { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Amsterdam" })}.`)}${houdtBij(link.user_id) ? ` ${z(ZEG)}` : ""}</p>`;
     return toonDeling(reply, { base: `/d/${req.params.token}`, root, at, onder: until, dicht });
   };
   // De link zelf is de sleutel en hoort dus niet in het logboek van de server.
@@ -153,7 +159,7 @@ export async function linkRoutes(app: FastifyInstance) {
     if (!unlocked(req, link)) return reply.redirect(`/d/${req.params.token}`, 303);
     const map = req.params.id ? binnen(root, req.params.id, dicht) : root;
     if (!map.is_folder) throw fail(404, "Dit bestand is er niet meer.");
-    return stuurMap(reply, map, "ziplink", dicht);
+    zagMap(req, link, map, dicht); return stuurMap(reply, map, "ziplink", dicht);
   };
   app.get("/d/:token/zip", quiet, zip);
   app.get("/d/:token/:id/zip", quiet, zip);
@@ -167,6 +173,6 @@ export async function linkRoutes(app: FastifyInstance) {
     if (!unlocked(req, link)) return reply.redirect(`/d/${req.params.token}`, 303);
     const f = binnen(root, req.params.id, dicht);
     if (f.is_folder) throw fail(404, "Dit bestand is er niet meer.");
-    return sendContent(req, reply, f, !!req.query.download);
+    zag(req, link, f, !!req.query.download); return sendContent(req, reply, f, !!req.query.download);
   });
 }

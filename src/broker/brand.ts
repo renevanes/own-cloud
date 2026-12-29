@@ -160,15 +160,19 @@ export function normalizeCosts(raw: any, base: CostTable): CostTable {
     if (!/^\d{1,5}(\.\d{1,4})?$/.test(t)) throw new Error(`${what}: vul een bedrag in zoals 4.50`);
     return t;
   };
-  const servers: Record<string, string> = { ...base.servers };
-  for (const [k, v] of Object.entries((raw.servers ?? {}) as Record<string, unknown>)) {
-    if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,40}$/.test(k)) throw new Error(`Ongeldig serverformaat: ${k}`);
-    if (v === null || String(v).trim() === "") { delete servers[k]; continue; }
-    servers[k] = money(v, k);
-  }
+  const lijst = (nieuw: unknown, oud: Record<string, string>) => {
+    const uit = { ...oud };
+    for (const [k, v] of Object.entries((nieuw ?? {}) as Record<string, unknown>)) {
+      if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,40}$/.test(k)) throw new Error(`Ongeldig serverformaat: ${k}`);
+      if (v === null || String(v).trim() === "") { delete uit[k]; continue; }
+      uit[k] = money(v, k);
+    }
+    return uit;
+  };
+  const servers = lijst(raw.servers, base.servers), serversJaar = lijst(raw.serversJaar, base.serversJaar ?? {});
   const gb = raw.storageGbMonthly === undefined ? base.storageGbMonthly : money(raw.storageGbMonthly, "Opslag per GB");
-  const of = (k: "scalewayServerMonthly" | "customerMonthly", what: string) => (raw[k] === undefined ? base[k] : money(raw[k], what));
-  return { servers, storageGbMonthly: gb, scalewayServerMonthly: of("scalewayServerMonthly", "Per server bij Scaleway"), customerMonthly: of("customerMonthly", "Per klant") };
+  const of = (k: "scalewayServerMonthly" | "customerMonthly" | "perBetaling", what: string) => (raw[k] === undefined ? base[k] ?? "0.00" : money(raw[k], what));
+  return { servers, serversJaar, storageGbMonthly: gb, scalewayServerMonthly: of("scalewayServerMonthly", "Per server bij Scaleway"), customerMonthly: of("customerMonthly", "Per klant"), perBetaling: of("perBetaling", "Per betaling") };
 }
 
 export function saveCosts(ctx: Ctx, raw: unknown) {

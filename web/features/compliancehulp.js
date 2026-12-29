@@ -10,7 +10,7 @@ import { knopRij } from "./compliancelijsten.js";
 const WIE = { cloud: "Je cloud", ai: "AI" };
 const vinkRij = (attr, kop, klein) => `<li><label class="check"><input type="checkbox" checked ${attr}><span class="grow"><b>${kop}</b>${klein ? `<small>${klein}</small>` : ""}</span></label></li>`;
 
-export function maakHulp({ api, esc, toon, mis, dialog, knoppen, ververs, lijsten, onderwerp, delen, stand }) {
+export function maakHulp({ api, esc, toon, mis, dialog, knoppen, ververs, lijsten, onderwerp, delen, stand, samen, bewaken }) {
   const $ = (s) => dialog.querySelector(s), aan = () => [...dialog.querySelectorAll("[data-vink]:checked")].map((x) => x.dataset.vink);
   const stuur = (url, body, method = "POST") => api(url, { method, body }), nette = (id) => encodeURIComponent(id);
   /** Doet iets, laadt het scherm opnieuw en gaat dan verder. Bij een fout blijft het venster staan. */
@@ -33,6 +33,8 @@ export function maakHulp({ api, esc, toon, mis, dialog, knoppen, ververs, lijste
     if (d.hoe === "bijwerken") return bijwerken(d.lijst);
     if (d.hoe === "stuk") return stuk(d.id);
     if (d.hoe === "toestellen") return toestellen();
+    if (d.hoe === "samen" || d.hoe === "toegang") return samen()[d.hoe]();
+    if (d.hoe === "lekken") return bewaken().lekken(); if (d.hoe === "signaal") return bewaken().signaal(d.id);
     if (d.hoe === "scherm") { dialog.close(); location.hash = `#instellingen/${d.naar}`; return; }
     return onderwerp(d.hoe === "regel" ? d.onderwerp : d.id);
   }
@@ -112,7 +114,7 @@ export function maakHulp({ api, esc, toon, mis, dialog, knoppen, ververs, lijste
   async function stuk(id, melding = "") {
     let s; try { s = await api(`/api/compliance/stuk/${nette(id)}`); } catch (err) { return mis(err); }
     const v = s.vast, privacy = id === "privacyverklaring", nieuw = !v || s.anders, adres = `${location.origin}${s.adres}`;
-    toon(`<h3>${esc(s.titel)}</h3><p>${privacy ? "Hierin staat voor je klanten wat je met hun gegevens doet. Je cloud maakt hem uit je lijsten." : "Dit onderzoek laat zien dat je vooraf nadacht over de risico's voor mensen."}</p>
+    toon(`<h3>${esc(s.titel)}</h3><p>${privacy ? "Hierin staat voor je klanten wat je met hun gegevens doet. Je cloud maakt hem uit je lijsten." : id === "afspraken" ? "Dit vraag je van iedereen die in je cloud werkt. Ze lezen het bij Veilig werken en zeggen of ze akkoord gaan." : "Dit onderzoek laat zien dat je vooraf nadacht over de risico's voor mensen."}</p>
       ${v ? `<p class="muted">Vastgelegd door ${esc(v.naam)} op ${esc(dag(v.at))}. ${s.anders ? "Er veranderde daarna iets in je lijsten. Hieronder staat een nieuwe tekst." : v.oud ? "Kijk of het nog klopt." : `Opnieuw nakijken op ${esc(dag(v.tot))}.`}</p>` : ""}
       ${s.mist.length ? `<p class="muted">Er mist nog iets: ${esc(s.mist.join(", "))}. Zet je dat bij <a href="#werk/facturen">Werk, Facturen</a> bij je bedrijfsgegevens, dan staat het hier voortaan vanzelf.</p>` : ""}<p class="form-msg ok" role="status">${esc(melding)}</p>
       <form class="form"><label>De tekst<textarea name="tekst" rows="12" maxlength="30000" required ${s.beheer ? "" : "readonly"}>${esc(nieuw ? s.voorstel : v.tekst)}</textarea></label>
@@ -120,6 +122,7 @@ export function maakHulp({ api, esc, toon, mis, dialog, knoppen, ververs, lijste
         <div class="row"><button type="button" class="ghost" data-kopie>Kopiëren</button><span class="grow"></span>${s.beheer ? `<button class="primary" ${stand().dicht ? "disabled" : ""}>${v ? "Opnieuw vastleggen" : "Vastleggen"}</button>` : ""}</div></form>
       ${privacy && v && s.beheer ? `<h4>Op een openbare pagina</h4><label class="switch"><input type="checkbox" name="pagina" ${s.openbaar.pagina ? "checked" : ""}><span><b>Iedereen kan hem lezen</b><small>Op ${esc(adres)}, en onder elke link die je deelt.</small></span></label>
         <label class="switch"><input type="checkbox" name="vragen" ${s.openbaar.vragen ? "checked" : ""} ${s.openbaar.pagina ? "" : "disabled"}><span><b>Mensen kunnen daar iets vragen</b><small>Hun vraag komt in de lijst Vragen van mensen, en je ziet hem op Vandaag.</small></span></label>${s.openbaar.pagina ? `<p><a href="${esc(s.adres)}" target="_blank" rel="noopener">Bekijk de pagina</a></p>` : ""}` : ""}
+      ${id === "afspraken" && v ? `<div><button type="button" class="ghost" data-samen>Wie ging er akkoord?</button></div>` : ""}
       ${s.eerder.length ? `<details class="fold"><summary>Eerdere teksten</summary><ul class="feature-list">${s.eerder.map((x) => `<li><span class="grow">${esc(dag(x.at))}, ${esc(x.naam)}<small class="cp-tekst">${esc(x.tekst.slice(0, 600))}${x.tekst.length > 600 ? "…" : ""}</small></span></li>`).join("")}</ul></details>` : ""}${knoppen()}`);
     const form = $("form"); form.onsubmit = (e) => { e.preventDefault(); void na(() => stuur(`/api/compliance/stuk/${nette(id)}`, { tekst: form.tekst.value }), () => stuk(id, "Vastgelegd."))(); };
     $("[data-kopie]").onclick = (e) => kopieer(e.currentTarget, form.tekst.value); koppelAi(["doc", id].join(":"), form.tekst);

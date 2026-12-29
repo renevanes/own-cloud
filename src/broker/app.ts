@@ -54,6 +54,9 @@ import { zetOpslag } from "./ruimte/index.js";
 import { samenDoen, samenView } from "./samen/index.js";
 import { startPrijs, voerDoor } from "./prijs/kern.js";
 import { getoond } from "./prijs/kosten.js";
+import { jaarAanbod, jaarHerinnering, jaarVoorApp } from "./prijs/jaar.js";
+import { legJaarVast } from "./prijs/jaarstand.js";
+import { onthoudVergoeding } from "./prijs/vast.js";
 import { VERSION } from "../version.js";
 import { ApiError } from "./aanroep.js";
 import { UserError } from "./fout.js";
@@ -112,7 +115,7 @@ export async function createBroker(cfg: BrokerConfig, deps: { apis?: Apis; mail?
     track(p) { pending.add(p); void p.catch((e) => console.error(`[dienst] ${(e as Error).message}`)).finally(() => pending.delete(p)); },
   };
   // Aanbod uit het beheer gaat voor bundles.json; de eerste eigenaar uit BROKER_OWNER_EMAIL.
-  loadOfferingFromDb(ctx); startPrijs(ctx);
+  loadOfferingFromDb(ctx); startPrijs(ctx); onthoudVergoeding(ctx);
   if (cfg.ownerEmail) {
     const r = ensureOwner(ctx, cfg.ownerEmail, "BROKER_OWNER_EMAIL");
     if (r.created) console.log(`[dienst] eigenaar ${cfg.ownerEmail} aangemaakt; inloggen op ${cfg.publicUrl}/beheer`);
@@ -279,7 +282,7 @@ export async function createBroker(cfg: BrokerConfig, deps: { apis?: Apis; mail?
     const brand = getBrand(ctx);
     return {
       name: brand.name,
-      bundles: cfg.bundles.map((b) => ({ ...publicBundle(b), nietErbij: nietErbij(ctx, b.id), verdeling: getoond(ctx, b.monthly.value, b) })),
+      bundles: cfg.bundles.map((b) => ({ ...publicBundle(b), nietErbij: nietErbij(ctx, b.id), verdeling: getoond(ctx, b.monthly.value, b), ...jaarVoorApp(ctx, b) })),
       termsUrl: brand.termsUrl,
       privacyUrl: brand.privacyUrl,
       freeZone: await freeZone(), domeinen: domeinenKan(ctx),
@@ -358,6 +361,8 @@ export async function createBroker(cfg: BrokerConfig, deps: { apis?: Apis; mail?
     if (dicht) return httpError(reply, 403, dicht);
     if (!bundle) return httpError(reply, 400, "Kies een bundel");
     if (b.acceptTerms !== true) return httpError(reply, 400, "Ga akkoord met de voorwaarden om te bestellen");
+    const jaar = b.termijn === "jaar" ? jaarAanbod(ctx, bundle) : null;
+    if (b.termijn === "jaar" && !jaar) return httpError(reply, 409, "Een jaar vast kan bij dit pakket nu niet. Kies per maand.");
     const mode = b.domain?.mode as DomainMode;
     if (!["register", "transfer", "own", "sub"].includes(mode)) return httpError(reply, 400, "Kies of je een nieuwe domeinnaam wilt, er een verhuist of je eigen domeinnaam houdt");
     if ((mode === "register" || mode === "transfer") && !domeinenKan(ctx)) return httpError(reply, 409, GEEN_DOMEINEN);
@@ -434,11 +439,12 @@ export async function createBroker(cfg: BrokerConfig, deps: { apis?: Apis; mail?
     const state = { ...(mode === "sub" && ctx.apis.adres ? { adres: "centraal" } : {}), ...bijBestellen(ctx, c.email, b.beheerd) };
     db.prepare("INSERT INTO orders (id, customer_id, bundle, domain, domain_mode, status, amount, input_enc, state, created_at, invite_code) VALUES (?, ?, ?, ?, ?, 'awaiting_payment', ?, ?, ?, ?, ?)")
       .run(id, c.id, bundle.id, domain, mode, bundle.monthly.value, ctx.secrets.seal({ registrant, authCode: authCode || undefined, transferCode: transferCode || undefined }, `input:${id}`), JSON.stringify(state), Date.now(), inviteCode);
+    if (jaar) legJaarVast(ctx, id, jaar);
     koppelViaCode(db, id, inviteCode);
     initSteps(db, id, mode);
     try {
       const checkoutUrl = await eersteBetaling(ctx, id, registrant ? `${registrant.firstName} ${registrant.lastName}` : undefined);
-      event(db, id, "order-created", { bundle: bundle.id, mode, ...(inviteCode ? { invite: inviteCode } : {}), ...(transferCode ? { adres: "overnemen" } : {}) });
+      event(db, id, "order-created", { bundle: bundle.id, mode, ...(jaar ? { jaar: jaar.totaal } : {}), ...(inviteCode ? { invite: inviteCode } : {}), ...(transferCode ? { adres: "overnemen" } : {}) });
       return { orderId: id, checkoutUrl };
     } catch (e) {
       console.error(`[dienst] betaling aanmaken: ${(e as Error).message}`);
@@ -607,7 +613,7 @@ export async function createBroker(cfg: BrokerConfig, deps: { apis?: Apis; mail?
     post: () => stuurPost(ctx),
     wachtlijst: () => wachtlijstBij(ctx),
     async incasso() { if (cfg.mollie.apiKey) await bewaakIncasso(ctx); },
-    prijs: () => voerDoor(ctx),
+    prijs: () => voerDoor(ctx), jaar: () => jaarHerinnering(ctx),
     klaarzetten: () => provisionDue(ctx),
     gezondheid: () => checkHealth(ctx),
   });

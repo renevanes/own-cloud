@@ -60,6 +60,13 @@ app.post("/__test/uitbreiding", async () => {
 // Een cloud waar nog geen enkele mail in staat.
 // Een ander programma op deze computer, dat elk seintje aanneemt.
 app.post<{ Body: { aan: boolean } }>("/__test/lokaal", async (req) => { lokaalVoorTests(req.body.aan); return { ok: true }; });
+(await import("../../src/compliance/lekken.js")).BRON.adres = ""; // geen echt nieuws ophalen in een proef
+/** Bij Compliance: nieuws over een lek, en iemand bij wie vaak vergeefs is ingelogd. */
+app.post("/__test/bewaken", async () => {
+  const nu = Date.now(), zet = db.prepare("INSERT INTO compliance_lekken (id, at, titel, link, tekst, raakt) VALUES (?,?,?,?,?,?)"); setSetting("compliance_lekken", JSON.stringify({ gelukt: nu, fout: "" }));
+  zet.run("NCSC-2026-0001", nu, "Google Chrome", "https://advisories.ncsc.nl/advisory?id=NCSC-2026-0001", "Google heeft kwetsbaarheden verholpen in Google Chrome voor Windows, macOS en Linux.", '["Chrome"]'); zet.run("NCSC-2026-0002", nu - 864e5, "Apple iOS en iPadOS", "https://advisories.ncsc.nl/advisory?id=NCSC-2026-0002", "", '["iPhone","iPad"]');
+  db.prepare("INSERT INTO security_events (user_id, at, soort, aantal) VALUES (1, ?, 'mislukt', 40)").run(nu - 36e5); return { ok: true };
+});
 app.post("/__test/haak", async () => ({ ok: true }));
 /** Een gezin met de eigenaar als ouder en Noor als kind. */
 app.post("/__test/gezin", async () => {
@@ -162,6 +169,8 @@ const { meld } = await import("../../src/meldingen/index.js");
 app.post<{ Body: { soort: string; titel: string; tekst: string; link: string } }>("/__test/melding", async (req) => ({ ok: !!meld(1, req.body.soort, req.body) }));
 // Een mail aan meerdere mensen, met een bijlage en een eigen antwoordadres.
 app.post("/__test/nieuwsbrief", async () => { const id = await storeRawMessage(Buffer.from(["From: Tuinwinkel <nieuws@tuin.test>", "To: owner@browser.test", "Subject: Winteraanbieding", `Message-ID: <nieuws-${Date.now()}@browser.test>`, "List-Unsubscribe: <https://tuin.test/afmelden>", "Content-Type: text/plain", "", "Alles voor de tuin.", ""].join("\r\n"))); await leesNieuwsbrieven(); await leesNieuwsbrieven(); return { id }; });
+// Binnengekomen zoals van een vreemde: met de proefzin gaat hij naar Spam.
+app.post<{ Body: { spam: boolean } }>("/__test/nepmail", async (req) => { const n = Date.now(); await (await import("../../src/mail/inbound.js")).deliverInbound(Buffer.from(["From: Je bank <info@bank-nl.test>", "To: owner@browser.test", `Subject: ${req.body.spam ? "Laatste waarschuwing" : "Je pas verloopt"}`, `Message-ID: <nep-${n}@browser.test>`, `Date: ${new Date(n).toUTCString()}`, "Content-Type: text/html; charset=utf-8", "", `<p>Je pas verloopt morgen.</p><p><a href="https://kwaad.test/pas">www.ing.nl</a></p><p><a href="https://bank-nl.test/over">Over ons</a></p>${req.body.spam ? "<p>XJS*C4JDBQADN1.NSBN3*2IDNEN*GTUBE-STANDARD-ANTI-UBE-TEST-EMAIL*C.34X</p>" : ""}`].join("\r\n"))); return { ok: true }; });
 app.post("/__test/groep", async () => ({ id: await storeRawMessage(Buffer.from(["From: Anna de Vries <anna@outside.test>", "Reply-To: anna.werk@outside.test", "To: owner@browser.test, Piet <piet@outside.test>", "Cc: Klaas <klaas@outside.test>", "Subject: Etentje", "Message-ID: <groep@browser.test>", "MIME-Version: 1.0", 'Content-Type: multipart/mixed; boundary="g"', "", "--g", "Content-Type: text/plain", "", "Wie komt er?", "--g", 'Content-Type: text/plain; name="menu.txt"', 'Content-Disposition: attachment; filename="menu.txt"', "", "Soep", "--g--", ""].join("\r\n"))) }));
 // Gezichtsherkenning: een nagebootste herkenner (iedere foto toont dezelfde persoon) en foto's op verzoek.
 const { setFaceEngine, drainFaces } = await import("../../src/photos/faces/index.js");
@@ -228,7 +237,13 @@ app.post("/__test/kosten", async () => {
   const { kostenBron } = await import("../../src/kosten.js"), maand = (terug: number) => { const d = new Date(); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - terug, 15)).toISOString().slice(0, 7); };
   kostenBron.maanden = () => [{ maand: maand(1), naam: "UpCloud", bedrag: 17.25, geschat: false }];
   kostenBron.rekening = (id) => (id === "upcloud" ? { naam: "UpCloud", url: "https://hub.upcloud.com", uitleg: null, tegoed: 6, gelezen: Date.now(), maanden: [{ maand: maand(0), bedrag: 4.5, geschat: false, posten: [{ naam: "Servers", bedrag: 3.5 }, { naam: "Opslag", bedrag: 1 }] }, { maand: maand(1), bedrag: 17.25, geschat: false, posten: [{ naam: "Servers", bedrag: 17.25 }] }] } : null);
-  kostenBron.stand = async () => ({ total: 18, complete: true, sleeping: false, at: Date.now(), providers: [{ id: "upcloud", name: "UpCloud", servers: 13, storage: 5, bytes: 3e9, total: 18, source: "geschat", spent: 4.5, balance: 6 }] });
+  const { vastVerkeer } = await import("../../src/cluster/tarieven.js"), sinds = Date.now() - 12 * 864e5, leeg = { uit: 0, binnen: 0, gratis: 0, naar_opslag: 0, naar_servers: 0, kort: false, sinds };
+  const delen = { servers: 2, opslagen: 2, tijdelijk: [], oud: { bytes: 4e8, bedrag: 0.5, onbekend: false }, ophalen: 0.009, verkeer: [
+    { ...leeg, soort: "server" as const, id: "a", naam: "UpCloud Frankfurt", aanbieder: "upcloud", uit: 42e9, binnen: 18e9, naar_opslag: 12e9, naar_servers: 21e9, hele: 108e9, prijs: vastVerkeer("servers", "upcloud") },
+    { ...leeg, soort: "server" as const, id: "b", naam: "Hetzner Helsinki", aanbieder: "hetzner", uit: 1e9, binnen: 2e9, hele: 3e9, prijs: vastVerkeer("servers", "hetzner") },
+    { ...leeg, soort: "opslag" as const, id: "c", naam: "Scaleway, Parijs", aanbieder: "scaleway", uit: 96e9, binnen: 14e9, gratis: 3e9, hele: 248e9, prijs: vastVerkeer("opslag", "scaleway") },
+    { ...leeg, soort: "opslag" as const, id: "d", naam: "Andere opslag", aanbieder: "x", uit: 1e6, hele: 2e6 }] };
+  kostenBron.stand = async () => ({ delen, total: 18, complete: true, sleeping: false, at: Date.now(), providers: [{ id: "upcloud", name: "UpCloud", servers: 11.2, storage: 5, verkeer: 1.7, tijdelijk: 0.1, bytes: 3e9, total: 18, source: "geschat", spent: 4.5, balance: 6 }] });
   return { ok: true };
 });
 // Bewaking: een dag en een maand aan metingen, met onderbrekingen, en een herstart die alleen telt.

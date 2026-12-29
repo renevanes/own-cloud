@@ -14,7 +14,7 @@ const TEGEL = { concept: "schrijf", open: "klok", maken: "klok", klaar: "vink", 
 
 /**
  * Ondertekenen (src/tekenen): een pdf of contract klaarzetten, de link doorgeven en volgen wie er tekende.
- * Adressen: #deel/tekenen, /<id>, /<id>/plek, /<id>/tekst, en /contract of /contract/<klant> voor een nieuw contract.
+ * Adressen: #deel/tekenen, /<id>, /<id>/plek, /<id>/tekst, en /contract, /contract/<klant> of /contract/verwerker (vanuit Compliance) voor een nieuw contract.
  */
 export function createTekenen(kit) {
   const { root, api, esc, melding, delen, me } = kit, ds = deelScherm(kit, { id: "tekenen", titel: "Ondertekenen", delen: [], tandwiel: () => probeer(() => instellen(ctx)) }), { $, vak, ga } = ds;
@@ -77,7 +77,7 @@ export function createTekenen(kit) {
   async function teken() {
     const mij = ++beurt, [id, wat] = st.sub.split("/"); st.diep?.dicht?.(); st.diep = null; let html = "";
     try {
-      if (id === "contract") { const d = await contractScherm(ctx, { klant: wat }); if (mij !== beurt) return d.dicht?.(); st.diep = d; ds.kop("", "Nieuw contract", true); kopknoppen(true); vak.replaceChildren(d.el); return; }
+      if (id === "contract") { const d = await contractScherm(ctx, wat === "verwerker" ? { begin: wat } : { klant: wat }); if (mij !== beurt) return d.dicht?.(); st.diep = d; ds.kop("", "Nieuw contract", true); kopknoppen(true); vak.replaceChildren(d.el); return; }
       if (ID.test(id)) {
         const r = await zet(`/${id}`); if (mij !== beurt) return; st.r = r;
         if (wat && r.status === "concept" && r.bestand) { const d = await (wat === "plek" ? plekScherm : contractScherm)(ctx, { stuk: r }); if (mij !== beurt) return d.dicht?.(); st.diep = d; ds.kop("", wat === "plek" ? "Plek aanwijzen" : "Contract wijzigen", true); kopknoppen(true); vak.replaceChildren(d.el); d.klaar?.(); return; }

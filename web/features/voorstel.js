@@ -6,7 +6,7 @@ import { melding } from "./melding.js";
 import { wanneer } from "./vandaag.js";
 
 /** Wat je kunt antwoorden: één tik en hij schrijft het uit (src/assistent/klaartekst.ts). */
-const KEUZES = { ja: "Ja, dat is goed", nee: "Nee, dat lukt niet", moment: "Ander moment", vraag: "Meer weten", later: "Ik kom erop terug", dank: "Bedankt" };
+export const KEUZES = { ja: "Ja, dat is goed", nee: "Nee, dat lukt niet", moment: "Ander moment", vraag: "Meer weten", later: "Ik kom erop terug", dank: "Bedankt" };
 export const TOON = { kort: "Kort", gewoon: "Gewoon", uitgebreid: "Uitgebreid" };
 
 /**
@@ -21,7 +21,8 @@ function createVoorstel({ api, esc, me, post, metTerugknop }, delen) {
   const mag = (m) => ["inbox", "archive"].includes(m.folder) && m.from_addr && !m.geblokkeerd && !m.nieuwsbrief?.manier && !isAutomaat(m.from_addr) && m.from_addr.toLowerCase() !== me()?.address?.toLowerCase() && delen.assistentgedrag.is("antwoord", "ja");
   const naam = "Antwoord voorstellen";
 
-  async function open(m) {
+  /** `wat`: meteen een van de KEUZES uitschrijven. */
+  async function open(m, wat) {
     const kan = await delen.assistent.kan(), vaste = kan ? await api("/api/mail/templates").catch(() => []) : [], vraag = zinnen(m.body_text ?? "").find((z) => isVraag(z));
     st = { m, kan, wat: null, tekst: "", rem: null, toon: delen.assistentgedrag.alles().toon };
     dlg.innerHTML = `<div class="row"><h2 class="grow">${naam}</h2><button type="button" class="ghost" data-dicht>Sluiten</button></div>
@@ -32,7 +33,7 @@ function createVoorstel({ api, esc, me, post, metTerugknop }, delen) {
       <div class="voorstel-uit" aria-live="polite" hidden></div><p class="error" role="alert"></p>
       <p class="muted voorstel-uitleg"><small>${kan ? "Hij leest alleen deze mail en verstuurt niets. Dat doe je zelf, nadat je het hebt nagelezen." : "Je krijgt een vaste zin en verstuurt hem zelf. Met een eigen taalmodel schrijft hij ook uit wat je erbij wilt zeggen."}${kan ? "" : ` <a href="#instellingen/assistent">Taalmodel aanzetten</a>`}</small></p>
       <div class="voorstel-doen" hidden><p class="muted voorstel-let" hidden></p><div class="row"><button type="button" class="ghost" data-stop hidden>Stoppen</button><button type="button" class="ghost" data-opnieuw hidden>Opnieuw</button><button type="button" class="primary" data-gebruik hidden>Zet in mijn antwoord</button></div></div>`;
-    dlg.showModal(); metTerugknop(dlg); void vrij(m);
+    dlg.showModal(); metTerugknop(dlg); void vrij(m); if (wat) void schrijf(wat);
   }
 
   /** Vraagt iemand of je dan kunt? Je agenda zegt het meteen. Dit rekent je toestel uit; het gaat niet naar het model. */
@@ -84,7 +85,7 @@ function createVoorstel({ api, esc, me, post, metTerugknop }, delen) {
   });
 
   return {
-    open,
+    open, mag,
     /** De knop in een geopend bericht; op de telefoon als icoon naast de afzender (lezen.js). */
     knop: (m) => (mag(m) ? `<button type="button" data-voorstel>${icoon("antwoord", "klein")} ${naam}</button>` : ""),
     klein: (m) => (mag(m) ? `<button type="button" class="ghost icoonknop" data-voorstel aria-label="${naam}">${icoon("schrijf")}</button>` : ""),

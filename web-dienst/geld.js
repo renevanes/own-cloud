@@ -40,6 +40,8 @@ export async function geld(tab) {
 
 export async function kosten() {
   const r = await api("/v1/admin/costs");
+  // Wat in je pakketten zit staat vooraan; op de telefoon gaat de lijst per bladzijde.
+  const formaten = Object.entries(r.table.servers).sort(([a], [b]) => r.inAanbod.includes(b) - r.inAanbod.includes(a));
   root.innerHTML = `<h1>Kosten</h1><p class="lead">Geschatte maandkosten per klant naast wat de klant betaalt, excl. btw. Jouw eigen tijd en de server van de Dienst zitten er niet in. De echte facturen kunnen afwijken.</p>
     <div class="cards"><div class="card"><span class="muted">Prijs, samen</span><span class="big">${euro(r.totals.priceExcl)}</span></div>
       <div class="card"><span class="muted">Kosten, samen</span><span class="big">${euro(r.totals.cost)}</span></div>
@@ -50,14 +52,15 @@ export async function kosten() {
     </tbody></table></div>
     <h2>Prijzen die we aannemen</h2><p class="hint">Wat je zelf betaalt, excl. btw, per maand. Vergelijk ze met je eigen factuur; de marge rekent hiermee.</p>
     ${can("offering") ? `<form class="panel fields" id="cf">
-      <div class="table-wrap"><table class="data"><thead><tr><th>Serverformaat</th><th class="num">€ per maand</th></tr></thead><tbody>
-      ${Object.entries(r.table.servers).map(([k, v]) => `<tr><td class="mono">${esc(k)}</td><td class="num"><input name="s:${esc(k)}" aria-label="${esc(k)}, € per maand" value="${esc(v)}" inputmode="decimal" style="max-width:8em"></td></tr>`).join("")}
-      <tr><td><input name="newSize" placeholder="Ander formaat, bijv. PRO2-XXS" style="max-width:14em"></td><td class="num"><input name="newPrice" inputmode="decimal" style="max-width:8em"></td></tr>
+      <div class="table-wrap"><table class="data"><thead><tr><th>Serverformaat</th><th class="num">€ per maand</th><th class="num">Jaar vooruit</th></tr></thead><tbody>
+      ${formaten.map(([k, v]) => `<tr><td class="mono">${esc(k)}</td><td class="num"><input name="s:${esc(k)}" aria-label="${esc(k)}, € per maand" value="${esc(v)}" inputmode="decimal" style="max-width:5.6em"></td><td class="num"><input name="j:${esc(k)}" aria-label="${esc(k)}, € per maand bij een jaar vooruit" value="${esc(r.table.serversJaar?.[k] ?? "")}" inputmode="decimal" style="max-width:5.6em"></td></tr>`).join("")}
+      <tr><td><input name="newSize" placeholder="Ander formaat, bijv. PRO2-XXS" style="max-width:14em"></td><td class="num"><input name="newPrice" inputmode="decimal" style="max-width:5.6em"></td><td></td></tr>
       </tbody></table></div>
       <label>Opslag (€ per GB per maand, per kopie)<input name="gb" value="${esc(r.table.storageGbMonthly)}" inputmode="decimal" style="max-width:8em"></label>
       <label>Per server bij Scaleway: IP-adres en schijf (€ per maand)<input name="scw" value="${esc(r.table.scalewayServerMonthly)}" inputmode="decimal" style="max-width:8em"></label>
       <label>Per klant: betalingen en domeinnaam (€ per maand)<input name="klant" value="${esc(r.table.customerMonthly)}" inputmode="decimal" style="max-width:8em"></label>
-      <p class="hint">Een prijs leegmaken haalt het formaat weg.</p>
+      <label>Daarvan per betaling bij Mollie (€)<input name="keer" value="${esc(r.table.perBetaling ?? "")}" inputmode="decimal" style="max-width:8em"></label>
+      <p class="hint">Een prijs per maand leegmaken haalt het formaat weg. Een prijs bij een jaar vooruit vul je alleen in als de aanbieder dan korting geeft. Die telt mee als een klant <a class="link" href="#/prijs">een jaar vastlegt</a>.</p>
       <div class="row"><button class="btn primary">Opslaan</button></div><p class="msg"></p></form>`
     : `<dl class="facts">${Object.entries(r.table.servers).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${euro(v)} per maand</dd>`).join("")}<dt>Opslag</dt><dd>€ ${esc(Number(r.table.storageGbMonthly).toLocaleString("nl-NL", { maximumFractionDigits: 6 }))} per GB per maand (per kopie)</dd></dl>`}
     ${can("customers.act") ? `<h2>Bewaker</h2><p class="hint">Elk uur kijkt de Dienst of een klant meer servers draait dan zijn bundel toestaat (plus één reserve). Je kunt dat ook nu laten doen.</p>
@@ -66,11 +69,11 @@ export async function kosten() {
   if (cf) cf.onsubmit = async (e) => {
     e.preventDefault();
     const v = formObj(cf);
-    const servers = {};
-    for (const [k, x] of Object.entries(v)) if (k.startsWith("s:")) servers[k.slice(2)] = x.trim() ? x.trim().replace(",", ".") : null;
+    const lijst = (kop) => Object.fromEntries(Object.entries(v).filter(([k]) => k.startsWith(kop)).map(([k, x]) => [k.slice(2), x.trim() ? x.trim().replace(",", ".") : null]));
+    const servers = lijst("s:"), serversJaar = lijst("j:");
     if (v.newSize.trim()) servers[v.newSize.trim()] = v.newPrice.trim().replace(",", ".");
     await busy(cf.querySelector("button.primary"), async () => {
-      try { await api("/v1/admin/costs", { method: "PUT", body: { servers, storageGbMonthly: v.gb.trim().replace(",", "."), scalewayServerMonthly: v.scw.trim().replace(",", "."), customerMonthly: v.klant.trim().replace(",", ".") } }); toast("Opgeslagen"); rerender(); }
+      try { await api("/v1/admin/costs", { method: "PUT", body: { servers, serversJaar, perBetaling: v.keer.trim().replace(",", ".") || "0", storageGbMonthly: v.gb.trim().replace(",", "."), scalewayServerMonthly: v.scw.trim().replace(",", "."), customerMonthly: v.klant.trim().replace(",", ".") } }); toast("Opgeslagen"); rerender(); }
       catch (err) { setMsg(cf.querySelector(".msg"), err.message); }
     });
   };

@@ -41,7 +41,7 @@ export const API_SCHEMAS: Record<string, Record<string, unknown>> = {
   "POST /api/users": { body: object({ name: string(60), localpart: string(320), password: string(1024), invite: boolean, rol: string(20), groepen: list(integer(1), 100), ruimte: { type: ["integer", "null"], minimum: 1, maximum: Number.MAX_SAFE_INTEGER } }, ["name", "localpart"]) },
   "POST /api/users/:id/reset": { body: object({ password: string(1024) }) },
   "PATCH /api/users/:id": { body: object({ name: string(60), disabled: boolean }) },
-  "DELETE /api/users/:id": { body: object({ confirm: string(320) }, ["confirm"]) },
+  "DELETE /api/users/:id": { body: object({ confirm: string(320), toch: boolean }, ["confirm"]) },
   "POST /api/invite/:code": { body: object({ password: string(1024) }, ["password"]) },
   "PUT /api/settings": { body: object({ mailFrom: string(320), alertEmail: string(320), spfExtra: string(2000), relay: { anyOf: [object({ host: { ...string(255), minLength: 1 }, port: integer(1, 65535), user: string(320), password: string(1024), secure: { type: "boolean" } }, ["host", "port"]), { type: "null" }] } }) },
   "POST /api/settings/test-mail": { body: object({ to: string(320) }) },

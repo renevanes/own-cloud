@@ -97,7 +97,8 @@ test("in een gedeelde map zonder wachtwoord is wat vertrouwelijk is er niet, ook
   const voor = (await bezoek(los)).body; assert.match(voor, /plan\.txt/); assert.doesNotMatch(voor, /Geld/);
   for (const p of [`/${g}`, `/${g}/zip`, `/${b}/inhoud/salaris.txt`]) assert.equal((await bezoek(los + p)).statusCode, 404, p);
   const zip = (await bezoek(`${los}/zip`)).rawPayload; assert.ok(zip.includes("Openbaar plan")); assert.ok(!zip.includes("GEHEIM-LOON"));
-  assert.match((await bezoek(dicht, SLOT)).body, /Geld/); assert.ok((await bezoek(`${dicht}/zip`, SLOT)).rawPayload.includes("GEHEIM-LOON"));
+  const zagen = async (id: number) => (await doe("GET", `/api/bestanden/${id}/gezien`)).items.length; assert.deepEqual([await zagen(a), await zagen(b)], [1, 0], "wat er niet in zat, is ook niet gedownload");
+  assert.match((await bezoek(dicht, SLOT)).body, /Geld/); assert.ok((await bezoek(`${dicht}/zip`, SLOT)).rawPayload.includes("GEHEIM-LOON")); assert.equal(await zagen(b), 1);
   assert.equal((await bezoek(`${los}/${a}/inhoud/plan.txt`)).body, "Openbaar plan");
   assert.equal((await doe("GET", `/api/bestanden/${m}/delen`)).binnenin, true);
   assert.ok((await call("GET", `/api/bestanden/${m}/zip`)).rawPayload.includes("GEHEIM-LOON"), "zelf download je gewoon alles");

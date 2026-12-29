@@ -16,6 +16,8 @@ import { isNotLeader } from "../cluster/fence.js";
 import { SNOOZED_SQL, SNOOZE_COLS, forgetSnooze, returnedIds } from "./snooze.js";
 import { inviteFor } from "./invites.js";
 import { nieuwsbriefVan } from "./nieuwsbrieven.js";
+import { verplaatst } from "./spam/leren.js";
+import { bijBericht } from "./spam/routes.js";
 import { isContact, mailgedrag, naAntwoord } from "./gedrag.js";
 import { wegwerpVan } from "./wegwerp.js";
 import { hasOthers } from "./adressen.js";
@@ -140,6 +142,8 @@ export function mailRoutes(app: FastifyInstance) {
     // Of openen genoeg is om hem op gelezen te zetten, kiest iedereen zelf; anders doet het scherm dat later, of jij met de knop.
     const gelezen = zelf && mailgedrag.van(persoon(req)).gelezen === "meteen";
     if (gelezen) try { db.prepare("UPDATE messages SET is_read = 1 WHERE id = ? AND is_read = 0").run(msg.id); } catch (e) { if (!isNotLeader(e)) throw e; }
+    // Voordat de plaatjes erin staan: dan is er minder om door te zoeken.
+    const nieuws = nieuwsbriefVan(me, msg.id as number, msg.from_addr as string | null), spam = bijBericht(me, msg as unknown as Parameters<typeof bijBericht>[1], !!nieuws.nieuwsbrief);
     const { html, erin } = await metBeelden(msg.id as number, msg.body_html as string | null); msg.body_html = html;
     const attachments = (db.prepare("SELECT id, filename, mime, size FROM attachments WHERE message_id = ?").all(msg.id) as { id: number; filename: string | null }[]).filter((a) => !erin.has(a.id)).map((a) => ({ ...a, soort: viewType(a.filename ?? ""), foto: isMediaFile(a.filename ?? "") }));
     const thread = db.prepare(`SELECT ${LIST_COLS} FROM messages WHERE thread_key = ? AND user_id = ? ORDER BY date`).all(msg.thread_key, me) as { id: number; sent_by?: string }[];
@@ -153,16 +157,18 @@ export function mailRoutes(app: FastifyInstance) {
     msg.security = db.prepare("SELECT status,score,action,details FROM mail_security WHERE message_id=?").get(msg.id) ?? null;
     msg.snoozed_until = db.prepare("SELECT until FROM mail_snooze WHERE message_id = ? AND returned IS NULL").pluck().get(msg.id) ?? null;
     // Afmelden, blokkeren en wegwerpadressen regelt iedereen zelf, dus daar hoort namens een ander geen knop voor.
-    return { ...msg, ...(namens ? {} : { ...nieuwsbriefVan(me, msg.id as number, msg.from_addr as string | null), wegwerp: wegwerpVan(me, msg.to_addrs, msg.cc_addrs) }), is_read: gelezen ? 1 : msg.is_read, contact: isContact(persoon(req), msg.from_addr as string | null), attachments, thread, invite: await inviteFor(msg.id as number, msg.folder as string, me, agendaBij(me, persoon(req))) };
+    return { ...msg, ...spam, ...(namens ? {} : { ...nieuws, wegwerp: wegwerpVan(me, msg.to_addrs, msg.cc_addrs) }), is_read: gelezen ? 1 : msg.is_read, contact: isContact(persoon(req), msg.from_addr as string | null), attachments, thread, invite: await inviteFor(msg.id as number, msg.folder as string, me, agendaBij(me, persoon(req))) };
   });
 
   app.patch<{ Params: { id: string }; Body: { folder?: string; is_read?: boolean; is_starred?: boolean } }>("/api/mail/messages/:id", async (req, reply) => {
     const { folder, is_read, is_starred } = req.body ?? {};
     if (folder && !FOLDERS.includes(folder as (typeof FOLDERS)[number])) return reply.code(400).send({ error: "Onbekende map" });
+    const van = folder && db.prepare("SELECT folder FROM messages WHERE id = ? AND user_id = ?").pluck().get(req.params.id, uid(req)) as string | undefined;
     if (folder) magMailNaar(uid(req), [Number(req.params.id)], folder);
     const r = db.prepare(`UPDATE messages SET folder = COALESCE(?, folder), is_read = COALESCE(?, is_read), is_starred = COALESCE(?, is_starred) WHERE id = ? AND user_id = ?`)
       .run(folder ?? null, is_read === undefined ? null : Number(is_read), is_starred === undefined ? null : Number(is_starred), req.params.id, uid(req));
     if (!r.changes) return reply.code(404).send({ error: "Niet gevonden" });
+    if (folder && van) verplaatst(uid(req), Number(req.params.id), van, folder);
     if (folder) forgetSnooze(Number(req.params.id)); // zelf verplaatst: dan komt hij niet nog eens terug
     return { ok: true };
   });

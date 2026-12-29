@@ -1,4 +1,5 @@
 import { db } from "../../db.js";
+import { verplaatst } from "../spam/leren.js";
 import { magMailNaar, mailVast } from "../../bewaartermijn/vast.js";
 import { wisBerichten, type Folder } from "../store.js";
 
@@ -76,8 +77,8 @@ export function setFlags(userId: number, folder: string, r: Row, flags: Set<stri
 export function moveMessages(userId: number, ids: number[], target: string): Map<number, number> {
   magMailNaar(userId, ids, target);
   return db.transaction(() => {
-    const upd = db.prepare("UPDATE messages SET folder=? WHERE id=? AND user_id=?");
-    for (const id of ids) upd.run(target, id, userId);
+    const upd = db.prepare("UPDATE messages SET folder=? WHERE id=? AND user_id=?"), was = db.prepare("SELECT folder FROM messages WHERE id=? AND user_id=?").pluck();
+    for (const id of ids) { const van = was.get(id, userId) as string | undefined; upd.run(target, id, userId); if (van) verplaatst(userId, id, van, target); }
     const { rows } = syncMailbox(userId, target);
     const out = new Map<number, number>();
     for (const r of rows) if (ids.includes(r.id)) out.set(r.id, r.uid);
