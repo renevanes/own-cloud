@@ -1,3 +1,4 @@
 De app op Android kan een versleutelde kopie van je cloud op je telefoon bijhouden. Is je cloud er even niet, dan kijk je daar in je mail, agenda, contacten, taken, notities, bestanden en foto's. Je zet hem aan bij Instellingen, Telefoon.
 Je kiest zelf wat er meegaat en hoeveel ruimte de kopie mag nemen. Past niet alles, dan gaan je nieuwste bestanden voor. Er blijft altijd 1 GB vrij op je telefoon.
 Bij Kopie thuis en bij Waar alles staat zie je op welke telefoons een kopie staat en hoe oud die is.
+Een blok dat je openklapt terwijl het scherm zich net ververst, blijft nu open.
