@@ -1,0 +1,28 @@
+{
+  "id": "duotoon",
+  "naam": "Duotoon",
+  "versie": 1,
+  "bouwstenen": 6,
+  "over": {
+    "nl": "Je foto in de kleur van je thema, met de dag als één groot getal en strakke vlakken zonder ronde hoeken.",
+    "en": "Your photo in the colour of your theme, with the day as one huge number and crisp square blocks."
+  },
+  "kleur": { "h": 262, "c": 0.4, "kleur": "#2348d6" },
+  "hoeken": "recht",
+  "letter": "Schibsted Grotesk",
+  "vormen": {},
+  "opbouw": {
+    "vandaag": {
+      "telefoon": ["datum", "straks", { "naast": ["postgetal", "takengetal"] }, { "rol": ["later", "wacht", "rest"] }],
+      "computer": [
+        { "breed": 8, "stukken": ["datum", "straks"] },
+        { "breed": 5, "stukken": [{ "naast": ["postgetal", "takengetal"] }, ["programma"]] },
+        { "breed": 4, "stukken": ["vrij", ["wacht"], { "rol": ["rest"] }] }
+      ]
+    },
+    "mail": { "naast": ["programma"] },
+    "bericht": { "onder": ["antwoord"] },
+    "balk": { "telefoon": "plus", "computer": "boven" },
+    "achter": "foto-tint"
+  }
+}

@@ -1,5 +1,21 @@
 [
   {
+    "version": "1.327",
+    "date": "2026-12-29",
+    "changes": [
+      "Vier nieuwe stijlen met een foto: Omslag, Schemer, Venster en Duotoon. Elk met een eigen indeling; je kiest zelf de foto. Je vindt ze bij Meer, op het blad Stijl."
+    ]
+  },
+  {
+    "version": "1.326",
+    "date": "2026-12-29",
+    "changes": [
+      "Een nieuwe server kan nu ook beginnen als GitHub er niet is. Je cloud zet daarvoor ongeveer eens per week het programma en de code in elke eigen opslagplaats, met een bewijs dat het echt van ons is.",
+      "Ook de kopie thuis bevat nu het programma zelf. Terughalen lukt dus ook als er van Eigen Cloud op internet niets meer te vinden is.",
+      "Je cloud bewaarde bij elke nieuwe versie een hele kopie van het programma in een back-up. Dat doet hij niet meer, en de oude kopieën ruimt hij op zodra ze niet meer op slot staan. Dat scheelt opslagkosten."
+    ]
+  },
+  {
     "version": "1.325",
     "date": "2026-12-29",
     "changes": [
