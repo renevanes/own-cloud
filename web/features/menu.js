@@ -60,7 +60,7 @@ function maak({ esc, me, section, gezond, logUit, klapTelefoon }, delen) {
     noodhulp: () => !!me()?.noodhulp,
     groep: () => !!me()?.groepen?.length,
     kinderen: () => !!me()?.kinderen,
-    vertrek: () => !!me()?.vertrek,
+    vertrek: () => !!me()?.vertrek, veiligwerken: () => !!me()?.veiligwerken,
     gevraagd: () => !!me()?.eigenaarGevraagd,
     regels: () => !!me()?.regels,
     overgezet: () => !!me()?.overgezet,

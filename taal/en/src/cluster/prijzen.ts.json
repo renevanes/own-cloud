@@ -1,6 +1,8 @@
 {
  "Een prijs is veranderd": "A price has changed",
+ "100 GB verkeer uit je opslag in {0} kost nu {1}. Dat was {2}.": "100 GB of traffic out of your storage in {0} now costs {1}. It was {2}.",
  "Een aanbieder vraagt voortaan meer of minder voor iets wat je cloud gebruikt.": "A provider now charges more or less for something your cloud uses.",
+ "100 GB uit het archief halen in {0} kost nu {1}. Dat was {2}.": "Taking 100 GB out of the archive in {0} now costs {1}. It was {2}.",
  "Je hoeft niets te doen. Je cloud rekent al met de nieuwe prijs.": "You don't have to do anything. Your cloud already uses the new price.",
  "Wil je iets anders? Bij Profiel zie je of er een voordeligere plek is.": "Want something else? Under Profile you see whether there is a cheaper place.",
  "Naar Prijzen": "Go to Prices",
