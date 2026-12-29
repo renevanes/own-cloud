@@ -201,7 +201,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 /** Zelfde regel als in de app (android/app Assets.java, KLUIS_CSP). */
 const KLUIS_CSP = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src blob:; font-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 /** Een vraag aan de assistent, of van Outlook naar de instellingen, wijzigt niets: er valt dus niets te bevestigen of op te slaan. Samen typen zegt zelf wanneer iets veilig staat, en van dat je in Chat typt wordt niets bewaard. */
-const ALLEEN_LEZEN = /^\/(?:api\/(?:assistent\/(?:vraag|antwoord|spraak)|samen\/[^?]*|chat\/\d+\/typt)|autodiscover\/autodiscover\.xml)(?:\?|$)/i;
+const ALLEEN_LEZEN = /^\/(?:api\/(?:assistent\/(?:vraag|antwoord|spraak)|samen\/[^?]*|chat\/\d+\/typt)|autodiscover\/autodiscover\.xml|scheids\/lijn)(?:\?|$)/i;
 
 export async function buildApp() {
   const app = Fastify({ rewriteUrl, logger: process.env.NODE_ENV === "production", bodyLimit: 60 * 1024 * 1024, trustProxy: ["loopback", "linklocal", "uniquelocal"],

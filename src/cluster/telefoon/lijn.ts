@@ -83,6 +83,9 @@ export class Lijnen implements Telefoonlijnen {
 
   net(id: string) { const l = this.lijnen.get(id); return !!l?.wacht && Date.now() - l.begon < 3 * this.t().heartbeat; }
 
+  /** De server stopt: laat elke telefoon meteen los, dan belt hij zo weer. */
+  sluit() { for (const id of [...this.lijnen.keys()]) this.vergeet(id); }
+
   /** Deze telefoon hoort niet meer bij de cloud. */
   vergeet(id: string) {
     const l = this.lijnen.get(id); if (!l) return;

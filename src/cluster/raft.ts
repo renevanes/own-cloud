@@ -274,13 +274,19 @@ export class RaftNode {
     if (now - this.lastMajority > this.t.electionMax) this.stepDown();
   }
 
+  /** Telefoons die nu met deze server én (als die er is) de reserve een lijn open hebben, met sinds wanneer. */
+  telefoonsEr(): Map<string, number> {
+    const nu = Date.now(), hier = this.hooks.telefoons?.open() ?? new Map<string, number>(), r = this.servers.filter((m) => m.kind === "data" && m.id !== this.self.id).map((m) => this.peers.get(m.id));
+    return new Map([...hier].filter(([id]) => r.every((p) => !!p && nu - p.lastContact < 5 * this.t.lease && p.telefoons?.includes(id))));
+  }
+
   /** Welke telefoon nu mee kan stemmen (telefoon/stem.ts). Zolang de vorige wisseling nog loopt, verandert er niets. */
   private kiesTelefoon(leden: Member[], nu: number): string | null {
     const mag = leden.filter((m) => m.telefoon).map((m) => m.id);
     if (!mag.length || !metTelefoon(leden)) return this.telefoon.geen();
     if (this.eerder.length) return this.telefoon.stemt;
-    const r = this.peers.get(leden.find((m) => !m.telefoon && m.voter && m.id !== this.self.id)?.id ?? ""), hier = this.hooks.telefoons?.open() ?? new Map<string, number>();
-    return this.telefoon.kies({ nu, reserve: { gehoord: r?.lastContact ?? 0, bij: !!r && r.ackSeq >= (this.log?.last().seq ?? 0) - 50 }, lijnen: mag.filter((id) => r?.telefoons?.includes(id)).flatMap((id) => (hier.has(id) ? [{ id, sinds: hier.get(id)! }] : [])) });
+    const r = this.peers.get(leden.find((m) => !m.telefoon && m.voter && m.id !== this.self.id)?.id ?? ""), er = this.telefoonsEr();
+    return this.telefoon.kies({ nu, reserve: { gehoord: r?.lastContact ?? 0, bij: !!r && r.ackSeq >= (this.log?.last().seq ?? 0) - 50 }, lijnen: mag.flatMap((id) => (er.has(id) ? [{ id, sinds: er.get(id)! }] : [])) });
   }
 
   /**
