@@ -8,7 +8,8 @@
  */
 import { getAdapter } from "../cluster/adapters.js";
 import type { ProviderAdapter } from "../cluster/adapters/types.js";
-import { probeCluster, readManifest } from "../cluster/admin.js";
+import { readManifest } from "../cluster/admin.js";
+import { bereik } from "../cluster/bereik.js";
 import { ALLES, kanRuilen } from "../cluster/bewaarschema.js";
 import { keysFor } from "../cluster/config.js";
 import { listChain } from "../cluster/keten.js";
@@ -57,7 +58,7 @@ export function kijk(c: AdminConfig): Promise<void> {
   return doorgaan(async () => {
     const m = await readManifest(c);
     if (!m) throw new Error("Geen enkele opslag geeft nu antwoord. Er is niets veranderd.");
-    if (m.state !== "asleep" && !(await probeCluster(c, m)).length) throw new Error("Je cloud geeft nu geen antwoord. Ruim pas op als hij weer draait, want misschien heb je een oudere back-up nog nodig.");
+    if (m.state !== "asleep" && (await bereik(c, m, null)) !== "draait") throw new Error("Je cloud geeft nu geen antwoord. Ruim pas op als hij weer draait, want misschien heb je een oudere back-up nog nodig.");
     lijst = { cloud: c.cluster, per: new Map() };
     s.dagen = wegKeuze(m.weggegooid); s.schema = w.stores.some((x) => schemaNu(m.opruimen, x.name, Infinity)) ? s.at < m.opruimen!.vanaf ? "straks" : "aan" : "uit";
     for (const x of w.stores) {

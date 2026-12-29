@@ -43,8 +43,12 @@ test("de cloud is weg: met de laatste back-up verder op een andere plek", { time
   await new Promise((r) => setTimeout(r, 6000));
 
   // De hele aanbieder valt weg: alles staat nog, maar niets geeft antwoord.
-  const oud = alle().map(([, s]) => s); for (const s of oud) process.kill(-s.pid, "SIGSTOP");
-  const v = await goed("GET", "/api/verder"); assert.equal(v.toestand, "weg"); assert.ok(v.gezien > Date.now() - 120_000); assert.deepEqual(v.opslag.map((s: { ok: boolean }) => s.ok), [true, true]);
+  const oud = alle().map(([, s]) => s), wie = eerst.live.nodes as { id: string; kind: string }[], rechter = oud.find((s) => wie.find((n) => n.id === s.nodeId)!.kind === "witness")!, data = oud.filter((s) => s !== rechter);
+  const stil = (s: { pid: number }, uit: boolean) => process.kill(-s.pid, uit ? "SIGSTOP" : "SIGCONT"), toestand = (wat: string) => waitFor(wat, async () => { const x = await goed("GET", "/api/verder"); return x.toestand === wat && x; });
+  // Eén dataserver kan niet alleen verder. En is alleen de scheidsrechter nog over, dan is je cloud echt weg.
+  stil(data[0], true); stil(rechter, true); await toestand("half"); assert.equal((await goed("GET", "/api/status")).half, true);
+  stil(data[1], true); stil(rechter, false);
+  const v = await toestand("weg"); assert.ok(v.gezien > Date.now() - 120_000); assert.deepEqual(v.opslag.map((s: { ok: boolean }) => s.ok), [true, true]);
   assert.deepEqual(v.aanbieders.filter((a: { sleutel: boolean }) => a.sleutel).map((a: { id: string; was: boolean }) => [a.id, a.was]), [["local", true]]);
   assert.match((await c("POST", "/api/verder/plekken", { id: "bestaat-niet" })).json.error, /uit de lijst/); assert.match((await c("POST", "/api/verder/plekken", { id: "hetzner" })).json.error, /Vul nog in/);
   const p = await goed("POST", "/api/verder/plekken", { id: "local" }); assert.deepEqual(p.plekken.map((x: { id: string; maten: unknown[] }) => [x.id, x.maten.length]), [["ams", 1], ["fra", 1], ["hel", 1]]);
@@ -57,7 +61,7 @@ test("de cloud is weg: met de laatste back-up verder op een andere plek", { time
   await new Promise((r) => setTimeout(r, 5000)); assert.equal(alle().length, oud.length + 1, "er komen vanzelf geen servers bij, en de oude blijven staan");
 
   // De oude cloud komt terug: Beheer blijft bij de nieuwe.
-  for (const s of oud) process.kill(-s.pid, "SIGCONT");
+  for (const s of data) stil(s, false);
   await new Promise((r) => setTimeout(r, 8000));
   const st = await goed("GET", "/api/status"); assert.equal(st.appUrl, na.appUrl); assert.deepEqual(st.live.nodes.map((n: { country: string }) => n.country), ["FI"]);
   assert.deepEqual((await api(na.appUrl, "/api/notities", { token: tokenNa })).json.items.length, 1);

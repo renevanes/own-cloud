@@ -113,7 +113,8 @@ export class Vault {
 
   /** `keyLock`: de sleutel op het herstelblad is de sleutel van de kluis; er is geen wachtwoordzin. */
   create(pass: string, cfg: AdminConfig, keyLock = false) {
-    if (keyLock) pass = this.slotzin = normKey(opPapier(cfg) ?? "");
+    this.slotzin = keyLock ? normKey(opPapier(cfg) ?? "") : ""; // ook leegmaken: anders denkt save() dat er een nieuw herstelblad is
+    if (keyLock) pass = this.slotzin;
     if (pass.length < 12) throw new Error("Kies een wachtwoordzin van minstens 12 tekens");
     this.keyLock = keyLock;
     this.salt = crypto.randomBytes(16);
@@ -155,13 +156,14 @@ export class Vault {
   lock() {
     this.key = null;
     this.config = null;
+    this.slotzin = "";
   }
 
   save() {
     if (!this.key || !this.salt || !this.config) throw new Error("Kluis is op slot");
     // Een nieuw herstelblad: voortaan gaat hij daarmee open.
     const zin = this.keyLock ? normKey(opPapier(this.config)) : "";
-    if (zin !== this.slotzin) { this.slotzin = zin; this.salt = crypto.randomBytes(16); this.params = PARAMS; this.key = derive(zin, this.salt); }
+    if (zin !== this.slotzin) { if (zin.length < 12) throw new Error("Herstelsleutel ontbreekt"); this.slotzin = zin; this.salt = crypto.randomBytes(16); this.params = PARAMS; this.key = derive(zin, this.salt); }
     const f: VaultFile = { v: 1, salt: this.salt.toString("base64"), ...this.params, data: seal(this.key, JSON.stringify(this.config), "vault").toString("base64"), ...(this.keyLock ? { lock: "herstelsleutel" as const } : {}) };
     fs.mkdirSync(path.dirname(this.file), { recursive: true });
     const tmp = this.file + ".tmp";
