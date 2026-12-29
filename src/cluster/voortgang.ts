@@ -19,6 +19,8 @@ export interface Stap {
   stand: "klaar" | "bezig" | "wacht" | "stil";
   /** Zo lang duurde deze stap, of is hij al bezig. null = niet bijgehouden. */
   duur: number | null;
+  /** Welke server, om naar zijn gegevens te gaan. */
+  server?: string;
 }
 export interface Voortgang {
   versie: string | null; van: string | null; terug: boolean; begon: number;
@@ -38,7 +40,7 @@ export interface Voortgang {
   reserve: boolean;
   stappen: Stap[];
 }
-export interface Eerder { id: string; versie: string | null; van: string | null; terug: boolean; begon: number; duur: number; ok: boolean; fout: string | null; stappen: { soort: Soort; naam: string | null; duur: number; delen: { fase: Fase; duur: number }[] }[] }
+export interface Eerder { id: string; versie: string | null; van: string | null; terug: boolean; begon: number; duur: number; ok: boolean; fout: string | null; stappen: { soort: Soort; naam: string | null; server?: string; duur: number; delen: { fase: Fase; duur: number }[] }[] }
 
 const SEC = 1000, MIN = 60 * SEC;
 /** Tot er eigen metingen zijn. */
@@ -121,9 +123,9 @@ export function voortgang(nu = Date.now()): Voortgang | null {
       ...plan.map((x, i): Stap => ({
         soort: x.soort, naam: x.soort === "wissel" ? naamVan(alle, verloop.find((y) => y.f === "wissel")?.n ?? volgorde.find((id) => id !== hoofd && alle.get(id)!.kind === "data")) : x.soort === "terug" ? naamVan(alle, extra ? hoofd : vast ?? hoofd) : x.soort === "proef" ? naamVan(alle, proef?.naar) : naamVan(alle, x.n),
         rol: !x.n ? null : x.n === extra ? "tijdelijk" : alle.get(x.n)!.kind === "witness" ? "scheidsrechter" : x.n === hoofd || !reserve ? "hoofdserver" : "reserve",
-        stand: i < hier ? "klaar" : i === hier ? "bezig" : "wacht", duur: i <= hier ? som[x.k] ?? null : null,
+        stand: i < hier ? "klaar" : i === hier ? "bezig" : "wacht", duur: i <= hier ? som[x.k] ?? null : null, ...(x.n ? { server: x.n } : {}),
       })),
-      ...ready.filter((n) => stil.includes(n.id)).map((n): Stap => ({ soort: "server", naam: place(n), rol: n.kind === "witness" ? "scheidsrechter" : "reserve", stand: "stil", duur: null })),
+      ...ready.filter((n) => stil.includes(n.id)).map((n): Stap => ({ soort: "server", naam: place(n), rol: n.kind === "witness" ? "scheidsrechter" : "reserve", stand: "stil", duur: null, server: n.id })),
     ],
   };
 }
@@ -136,7 +138,7 @@ export function eerdere(voor = Infinity, aantal = 20): Eerder[] {
     let was = "";
     if (s.verloop) for (const x of stukken(t, s, t.updated)) {
       const hier = sleutel(x); // op het nummer, want twee servers kunnen dezelfde naam hebben
-      if (hier !== was) stappen.push({ soort: soortVan(x.f), naam: naamVan(alle, x.n), duur: 0, delen: [] });
+      if (hier !== was) stappen.push({ soort: soortVan(x.f), naam: naamVan(alle, x.n), ...(soortVan(x.f) === "server" && x.n ? { server: x.n } : {}), duur: 0, delen: [] });
       const stap = stappen.at(-1)!; was = hier;
       const zelfde = stap.delen.find((d) => d.fase === x.f); // na een hapering kan een deel twee keer voorkomen
       stap.duur += x.duur; if (zelfde) zelfde.duur += x.duur; else stap.delen.push({ fase: x.f, duur: x.duur });

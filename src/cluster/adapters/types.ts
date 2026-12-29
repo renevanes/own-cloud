@@ -9,6 +9,7 @@
  * Zie PROVIDERS.md voor het stappenplan om een aanbieder toe te voegen.
  */
 import type { KeyCheck } from "./check.js";
+import type { Lees } from "../onderdelen/soorten.js";
 export type { KeyCheck } from "./check.js";
 
 // ───────── Servers ─────────
@@ -163,6 +164,8 @@ export interface ServersCapability {
   accountUitleg?: string;
   /** Wat een server hier kost bovenop de prijs van het formaat (een vast adres), in euro per maand. null = weet hij niet. */
   fetchBij?(fields: Record<string, string>, region: string): Promise<number | null>;
+  /** Alles wat er in dit account staat (servers, schijven, adressen …), voor "Alle onderdelen". ALLEEN lezende verzoeken; de lezers staan in onderdelen/bij. */
+  onderdelen?(fields: Record<string, string>, lees: Lees): Promise<void> | void;
 }
 
 export interface Kostenpost { naam: string; bedrag: number }
@@ -223,6 +226,8 @@ export interface DnsCapability {
   connect(fields: Record<string, string>, zone: string): Promise<{ nameservers: string[] }>;
   /** De DnsProvider waarmee het cluster records bijwerkt. */
   create(name: string, fields: Record<string, string>, zone: string): DnsProvider;
+  /** De zones die deze sleutel mag zien, voor "Alle onderdelen". ALLEEN lezende verzoeken. */
+  onderdelen?(fields: Record<string, string>, lees: Lees, zone: string): Promise<void> | void;
   /**
    * "Sleutels controleren" voor DNS: ALLEEN lezen (anders dan connect maakt dit nooit een zone aan). `zone` kan
    * leeg zijn; controleer dan alleen het inloggen en het bekijken van zones.

@@ -1,5 +1,6 @@
 /** In elk zoekveld vindt "ideeen" ook "Ideeën", ook in lijsten die de telefoon zelf doorzoekt en zonder verbinding. De cloud zelf: test/zoeken-accenten.test.ts. */
 import { test, expect } from "@playwright/test";
+import { LIJST, lijst } from "./onderdelenstand.js";
 
 test("zoeken let nergens op accenten: notities, contacten, klanten, recepten, bestanden en groepen", async ({ page, context, request }) => {
   const auth = { authorization: `Bearer ${(await (await request.post("/__test/reset")).json()).token}` }, fouten: string[] = []; page.on("pageerror", (e) => fouten.push(e.message));
@@ -20,6 +21,9 @@ test("zoeken let nergens op accenten: notities, contacten, klanten, recepten, be
   await zoek("werk/klanten", "#werkZoek", "#klantLijst [data-klant]");
   await zoek("thuis/recepten", "#receptZoek", '[data-ga^="recepten/"]');
   await zoek("bestanden", "#filesSearch", "#fileList .file-row");
+  // Alle onderdelen: de naam van een server kies je zelf.
+  await context.route("**/api/cluster/onderdelen", (r) => r.fulfill({ json: lijst({ lijst: ["Cadeau-ideeën", "Iets anders"].map((naam, i) => ({ ...LIJST[i], naam, anders: 0 })), laatst: [] }) }));
+  await zoek("instellingen/onderdelen", '[data-ond="zoek"]', "[data-lijst] .ond-rij");
   // De apps bij Meer: ook in wat je ermee kunt ("Eén tik als je geparkeerd hebt").
   await page.evaluate(() => { location.hash = "meer"; }); await expect(page.locator("#meerList .winkel li").first()).toBeVisible();
   for (const q of ["EEN TIK GEPARKEERD", "één tik geparkeerd"]) { await page.locator("#meerZoek").fill(q); await expect(page.locator("#meerList .winkel li"), q).toHaveCount(1); await expect(page.locator("#meerList .winkel li")).toContainText("Mijn auto"); }

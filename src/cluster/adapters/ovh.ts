@@ -4,6 +4,7 @@ import { api, sleep } from "./http.js";
 import { L, failText, good, look, loginFailed, row, ruleCovers, type KeyCheck } from "./check.js";
 import { eindeMaand, telPosten } from "./rekening.js";
 import { metSleutel } from "./slot.js";
+import { leesOvh, leesOvhDns } from "../onderdelen/bij/ovh.js";
 
 /**
  * OVHcloud (Frankrijk). API https://eu.api.ovh.com/1.0 met een application key, application secret en consumer key.
@@ -317,6 +318,7 @@ export const ovh: ProviderAdapter = {
       { id: "UK1", label: "Londen", country: "GB", city: "Londen" },
     ],
     create: (f) => new OvhProvider(f as never),
+    onderdelen: (f, lees) => { const c = new OvhClient(f as never); return leesOvh(async (pad) => (await c.call("GET", pad)).json, lees, f.projectId ?? ""); },
     fetchSizes: (f, region) => ovhSizes(f as never, region),
     schijf: { inbegrepen: async (f, region) => Object.fromEntries(((await new OvhClient(f as never).call("GET", `/cloud/project/${encodeURIComponent(f.projectId ?? "")}/flavor?region=${encodeURIComponent(region)}`)).json as { name: string; disk: number }[]).map((x) => [x.name, x.disk])) },
     check: ovhCheck,
@@ -349,6 +351,7 @@ export const ovh: ProviderAdapter = {
       return { nameservers: ns.length ? ns : ["dns.ovh.net", "ns.ovh.net"] };
     },
     create: (name, f, zone) => new OvhDns(name, { ...(f as never as OvhCfg), zone }),
+    onderdelen: (f, lees, zone) => { const c = new OvhClient(f as never); return leesOvhDns(async (pad) => (await c.call("GET", pad)).json, lees, zone); },
     check: ovhDnsCheck,
     // github.com/caddy-dns/ovh; endpoint "ovh-eu" = eu.api.ovh.com (zelfde API als hierboven). Zonder alle drie de sleutels: HTTP-01.
     caddy: (f) => f.appKey && f.appSecret && f.consumerKey

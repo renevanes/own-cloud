@@ -12,6 +12,7 @@ import type { CreateSpec, Provider, RegionInfo, ServerInfo, ServersCapability, S
 import { OPEN_PORTS, sleep } from "./http.js";
 import { L, RIGHTS_HIDDEN, loginFailed, row, type KeyCheck } from "./check.js";
 import { metSleutel } from "./slot.js";
+import { leesOpenstack } from "../onderdelen/bij/openstack.js";
 
 /** Wachten tot een nieuwe server draait (tests zetten pollMs op 0). */
 export const openstackTiming = { pollMs: 5000, polls: 60 };
@@ -80,6 +81,8 @@ const json = (t: string): any => { try { return t ? JSON.parse(t) : null; } catc
 const bericht = (t: string) => String(Object.values(json(t) ?? {}).map((x) => (x as { message?: unknown } | null)?.message).find((m) => typeof m === "string") ?? "").slice(0, 200);
 
 /** De verbinding met één account: inloggen, en vragen stellen aan een onderdeel in een regio. */
+/** Schijven (Cinder) heten bij de een "block-storage" en bij de ander "volumev3". */
+type Dienst = "compute" | "network" | "image" | "volume";
 class Verbinding {
   private haal: Haal;
   constructor(private w: Wolk, private f: Record<string, string>) { this.haal = w.haal ?? gewoon; }
@@ -123,15 +126,15 @@ class Verbinding {
     const c = (await this.sessie()).onderdelen.filter((o) => o.type === "compute").flatMap((o) => o.endpoints).filter((e) => e.interface === "public");
     return [...new Set(c.map((e) => e.region_id ?? e.region ?? "").filter(Boolean))];
   }
-  private async adres(type: "compute" | "network" | "image", regio: string) {
-    const c = (await this.sessie()).onderdelen.filter((o) => o.type === type).flatMap((o) => o.endpoints).filter((e) => e.interface === "public");
+  private async adres(type: Dienst, regio: string) {
+    const c = (await this.sessie()).onderdelen.filter((o) => o.type === type || (type === "volume" && /^(block-storage|volumev3)$/.test(o.type))).flatMap((o) => o.endpoints).filter((e) => e.interface === "public");
     const e = c.find((x) => (x.region_id ?? x.region) === regio);
     if (!e) throw new OpenStackError(`${this.w.naam} kent de locatie ${regio} niet`, 404);
     const u = veilig(e.url, this.w);
     // Nova staat met versie in de lijst; bij Neutron en Glance hangt het van de aanbieder af.
     return type === "network" ? u.replace(/\/v2(\.0)?$/, "") + "/v2.0" : type === "image" ? u.replace(/\/v2(\.\d+)?$/, "") + "/v2" : u;
   }
-  async vraag(type: "compute" | "network" | "image", regio: string, method: string, pad: string, body?: unknown, ook: number[] = []): Promise<{ status: number; json: any }> {
+  async vraag(type: Dienst, regio: string, method: string, pad: string, body?: unknown, ook: number[] = []): Promise<{ status: number; json: any }> {
     for (let keer = 0; ; keer++) {
       const url = (await this.adres(type, regio)) + pad, { token } = await this.sessie();
       const r = await this.haal(url, { method, headers: { "x-auth-token": token, accept: "application/json", ...(body === undefined ? {} : { "content-type": "application/json" }) }, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -362,6 +365,7 @@ export function openstackServers(w: Wolk, schijf?: ServersCapability["schijf"]):
   return {
     regions: w.plekken,
     create: (f) => new OpenStackProvider(w, f),
+    onderdelen: async (f, lees) => { const v = new Verbinding(w, f); leesOpenstack(async (dienst, regio, pad) => (await v.vraag(dienst, regio, "GET", pad)).json, lees, await v.regios()); },
     fetchSizes: (f, region) => formaten(w, f, region),
     vindPlekken: (f) => new OpenStackProvider(w, f).plekken(),
     schijf: schijf ?? { inbegrepen: async (f, region) => Object.fromEntries((await new OpenStackProvider(w, f).vormen(plek(region).regio)).filter((v) => v.disk > 0).map((v) => [v.name, v.disk])) },

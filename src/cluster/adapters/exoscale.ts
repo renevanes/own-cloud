@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import type { CreateSpec, DnsProvider, Provider, ProviderAdapter, ServerInfo, SizeOption } from "./types.js";
 import { api, parseMx, sleep, unquoteTxt } from "./http.js";
 import { L, NOT_CHECKED, RIGHTS_HIDDEN, failText, good, look, row, type KeyCheck } from "./check.js";
+import { leesExoscale, leesExoscaleDns } from "../onderdelen/bij/exoscale.js";
 
 /**
  * Exoscale (Zwitserland; zones in CH, DE, AT en BG). Compute API v2 op https://api-<zone>.exoscale.com/v2.
@@ -275,6 +276,7 @@ export const exoscale: ProviderAdapter = {
   servers: {
     regions: EXO_ZONES.map((z) => ({ id: z, label: city[z][0], country: city[z][1], city: city[z][0].replace(/ \d$/, "") })),
     create: (f) => new ExoscaleProvider(f as never),
+    onderdelen: (f, lees) => leesExoscale(async (zone, pad) => (await exo(f as never, zone, "GET", pad)).json, lees, EXO_ZONES),
     fetchSizes: (f, zone) => exoSizes(f as never, zone),
     check: exoscaleCheck,
     accountUitleg: "Exoscale geeft wel aantallen door, maar geen bedragen. Je cloud rekent het daarom zelf uit.",
@@ -305,6 +307,7 @@ export const exoscale: ProviderAdapter = {
       return { nameservers: ["ns1.exoscale.ch", "ns1.exoscale.com", "ns1.exoscale.io", "ns1.exoscale.net"] };
     },
     create: (name, f, zone) => new ExoscaleDns(name, { ...(f as unknown as ExoCfg), zone }),
+    onderdelen: (f, lees) => leesExoscaleDns(async (pad) => (await exo(f as never, EXO_ZONES[0], "GET", pad)).json, lees),
     check: exoscaleDnsCheck,
   },
 };

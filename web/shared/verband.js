@@ -34,6 +34,8 @@ export const BEPAALT = [
   ["clouds", "prijzen", "Je ziet prijzen van aanbieders waarvan je cloud een sleutel heeft."],
   ["clouds", "zekerheid", "Met een aanbieder erbij kan er ook een kopie op een tweede plek staan."],
   ["nodes", "kosten", "Elke server telt mee in wat je per maand betaalt."],
+  ["clouds", "onderdelen", "Van een aanbieder met een sleutel zie je alles wat er in je account staat."],
+  ["afspraken", "onderdelen", "Een regel bepaalt hoe lang je terugziet wat er aan je servers veranderde."],
   ["prijzen", "kosten", "Je kosten worden geschat met de prijzen van je aanbieders."],
   ["opslagsoorten", "kosten", "Oude bestanden goedkoper bewaren verlaagt wat je voor opslag betaalt."],
   ["opslagsoorten", "opslaggebruik", "Bij Soorten opslag kies je wat snel moet blijven en wat goedkoper mag staan."],
@@ -188,6 +190,10 @@ export const VOLGT = [
   ["probleem", "meekijken", "Kom je er samen niet uit, dan laat je iemand even meekijken."],
 ];
 export const ERBIJ = [
+  ["nodes", "onderdelen", "Bij Servers zet je er een bij of verhuis je hem, bij Alle onderdelen zie je er alles van."],
+  ["zekerheid", "onderdelen", "Bij Waar alles staat zie je de plekken, bij Alle onderdelen wat er precies draait."],
+  ["kosten", "onderdelen", "Bij Alle onderdelen zie je wat misschien onnodig geld kost."],
+  ["voortgang", "onderdelen", "Van elke server zie je bij Alle onderdelen welke versie hij heeft."],
   ["versleuteling", "zekerheid", "Je back-ups staan op slot, waar ze ook staan. Versleuteling laat zien wie de sleutel heeft."],
   ["bewaking", "zekerheid", "Bewaking laat zien wat er uitviel, Waar alles staat wat er dan met je gegevens gebeurt."],
   ["voortgang", "nodes", "Wanneer je cloud bijwerkt kies je bij Servers. Daarna zie je per server hoe ver hij is."],

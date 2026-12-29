@@ -55,6 +55,7 @@ import { pakUit, staatHier } from "../ingepakt.js";
 import type { Stand } from "../kosten.js";
 import { adapters, getAdapter } from "./adapters.js";
 import { EIGEN_INST, pasToe } from "./aanbiedereigen.js";
+import { onderdelenRonde } from "./onderdelen/ronde.js";
 import { prijsRonde } from "./prijzen.js";
 import { profielRonde } from "./profiel.js";
 import { toetsRonde } from "./toets/ronde.js";
@@ -462,6 +463,7 @@ export class ClusterService {
     if (this.due("eigenopslag", 5_000)) void opslagRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("eigen opslag:", (e as Error).message); });
     if (this.due("stil", 5_000)) void stilRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("stille servers:", (e as Error).message); });
     if (this.due("ingreep", 5 * 60_000)) void ingreepRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("onderhoud:", (e as Error).message); });
+    if (this.due("onderdelen", 60_000)) void onderdelenRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("onderdelen:", (e as Error).message); });
     if (this.due("prijzen", 60_000)) void prijsRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("prijzen:", (e as Error).message); });
     if (this.due("verbruik", 3600e3)) void verbruikRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("verbruik:", (e as Error).message); });
     if (this.due("toets", 3600e3)) try { toetsRonde(this); } catch (e) { if (isNotLeader(e)) throw e; console.error("beoordeling van aanbieders:", (e as Error).message); }

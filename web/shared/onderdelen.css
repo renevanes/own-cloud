@@ -1,0 +1,17 @@
+/* Alle onderdelen (web/features/onderdelen.js): de lijst, en de pagina van één server, schijf of adres. */
+[data-sec="onderdelen"] :is(.meer-group, .feature-list, .ond-stand, .ond-lang, .ond-ruw, .note) { max-width: 820px; }
+.ond-stand { display: grid; gap: 8px; margin-top: 12px; } .ond-stand:empty { display: none; }
+/* Drie keuzes en het zoekveld passen samen op twee regels. */
+@media (max-width: 900px) { [data-sec="onderdelen"] .log-keuze [type="search"] { grid-column: auto; } }
+.ond-rij b { font-weight: 600; }
+.ond-rij .ond-let { color: var(--warn); }
+.ond-bol { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); flex: none; }
+.ond-bol.warn { background: var(--warn); } .ond-bol.error { background: var(--danger); }
+.ond-bron { margin: 12px 0 0; font-size: 13px; color: var(--muted); }
+.ond-feiten { margin: 0 0 6px; } .ond-feiten li, .ond-log li { padding: 7px 0; }
+.ond-waarde { font-weight: 600; text-align: right; max-width: 62%; min-width: 0; overflow-wrap: anywhere; }
+.ond-waarde .link { text-align: right; min-height: 26px; overflow-wrap: anywhere; font-weight: 600; }
+.ond-log .grow { min-width: 0; overflow-wrap: anywhere; }
+.ond-lang { padding-left: 18px; margin: 8px 0; overflow-wrap: anywhere; } .ond-lang li { margin: 4px 0; }
+.ond-ruw { margin: 10px 0; font-size: 13px; } .ond-ruw div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; padding: 5px 0; border-bottom: 1px solid var(--line); }
+.ond-ruw dt { color: var(--muted); overflow-wrap: anywhere; } .ond-ruw dd { margin: 0; overflow-wrap: anywhere; }

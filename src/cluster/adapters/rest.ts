@@ -7,6 +7,8 @@
 import type { CreateSpec, Provider, RegionInfo, ServerInfo, ServersCapability, SizeOption } from "./types.js";
 import { send, sleep } from "./http.js";
 import { L, RIGHTS_HIDDEN, loginFailed, row, type KeyCheck } from "./check.js";
+import { REST } from "../onderdelen/bij/rest.js";
+import type { Lees } from "../onderdelen/soorten.js";
 
 /** Wachten tot een nieuwe server een adres heeft (tests zetten pollMs op 0). */
 export const restTiming = { pollMs: 5000, polls: 60 };
@@ -112,6 +114,7 @@ export function restServers(w: RestWolk, schijf?: ServersCapability["schijf"]): 
   return {
     regions: w.plekken,
     create: (f) => new RestProvider(w, f),
+    ...(REST[w.id] ? { onderdelen: (f: Record<string, string>, lees: Lees) => { const vraag = vrager(w, f); REST[w.id](async (pad) => (await vraag("GET", pad)).json, lees); } } : {}),
     async fetchSizes(f, region) {
       const l = await new RestProvider(w, f).formaten(region);
       if (!l.length) throw new Error(`${w.naam} geeft hier geen formaten`);

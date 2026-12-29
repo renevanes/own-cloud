@@ -46,6 +46,7 @@
  "Mail die niet aankwam": "Mail that did not arrive",
  "In de laatste week": "In the last week",
  ", en was {0} keer weg": ", and was away {0} times",
+ "Dit is de server die nu het werk doet. De andere zie je bij <a>Servers</a>, en alles over elke server bij <a>Alle onderdelen</a>.": "This is the server doing the work now. You see the others under <a>Servers</a>, and everything about each server under <a>All parts</a>.",
  "Nog geen onderbrekingen gezien.": "No interruptions seen yet.",
  "Niets": "Nothing",
  "Probleem doorgeven": "Report a problem",
@@ -84,6 +85,5 @@
  "{0} van {1}": "{0} of {1}",
  "Limieten en spamcontrole": "Limits and spam check",
  "Alles werkt goed": "Everything works",
- "Veiligheidscheck": "Security check",
- "Dit is de server die nu het werk doet. De andere zie je bij <a>Servers</a>.": "This is the server doing the work right now. You can see the others under <a>Servers</a>."
+ "Veiligheidscheck": "Security check"
 }

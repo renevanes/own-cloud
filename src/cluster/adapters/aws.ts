@@ -3,6 +3,7 @@ import zlib from "node:zlib";
 import type { CreateSpec, Provider, ProviderAdapter, ServerInfo, SizeOption } from "./types.js";
 import { OPEN_PORTS, send, sleep } from "./http.js";
 import { L, RIGHTS_HIDDEN, failText, good, look, loginFailed, row, type KeyCheck } from "./check.js";
+import { leesAws } from "../onderdelen/bij/groot.js";
 
 /**
  * Amazon Web Services: servers via de EC2 Query API (versie 2016-11-15, antwoorden in XML) en opslag via S3.
@@ -273,6 +274,7 @@ export const aws: ProviderAdapter = {
   servers: {
     regions: AWS_REGIONS.map((r) => ({ id: r, label: city[r], country: COUNTRY[r], city: city[r] })),
     create: (f) => new AwsProvider(f as never),
+    onderdelen: (f, lees) => leesAws((regio, actie, lijst, params = {}) => all(f as never, regio, actie, params, lijst), lees, AWS_REGIONS),
     fetchSizes: (f, region) => awsSizes(f as never, region),
     check: awsCheck,
     accountUitleg: "Bij Amazon kost elke vraag naar je verbruik geld, en het antwoord is in dollars. Kijk daarvoor in je account bij Amazon.",
