@@ -1,0 +1,3 @@
+Compliance laat zien of je cloud oplet bij gevoelige gegevens die naar buiten gaan. Staat dat uit, dan zet je het daar met één knop aan. Ook zie je hoeveel bestanden het label Vertrouwelijk hebben
+Wie een gedeeld bestand opende staat nu ook in je lijst van verwerkingen, en in het voorstel voor je privacyverklaring
+Ga je vlak na het inloggen meteen naar een scherm en begin je te typen, dan blijft nu altijd staan wat je typt

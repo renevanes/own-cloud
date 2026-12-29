@@ -153,7 +153,8 @@ export const isLijst = (s: string): s is Lijst => Object.hasOwn(REGISTERS, s);
 // ───────── Wat er al klaarstaat ─────────
 
 /** `als`: alleen als dit onderdeel aan staat. */
-interface Voorstel { id: string; als?: string; waarden: () => Waarden }
+/** `als`: hoort bij dit onderdeel. `mits`: alleen als deze keuze bij Regels zo staat. */
+interface Voorstel { id: string; als?: string; mits?: () => boolean; waarden: () => Waarden }
 const TOT = "Tot iemand het weggooit", dagen = (id: string) => { const n = cloudGeldt(id) as number; return n ? `${n} dagen` : TOT; };
 export const VERWERKINGEN: Voorstel[] = [
   { id: "mail", waarden: () => ({ naam: "Mail", doel: "Berichten sturen en ontvangen", wie: "Klanten, leveranciers en andere contacten", gegevens: "Naam, mailadres en alles wat iemand schrijft of meestuurt", grondslag: "belang", ontvangers: "De mailserver van wie je mailt", bewaren: TOT, buiten: "nee" }) },
@@ -162,6 +163,7 @@ export const VERWERKINGEN: Voorstel[] = [
   { id: "fotos", waarden: () => ({ naam: "Foto's", doel: "Foto's bewaren en delen", wie: "Wie op de foto staat", gegevens: "De foto, en de plaats en tijd waarop hij gemaakt is", grondslag: "belang", ontvangers: "Met wie je een album deelt", bewaren: TOT, buiten: "nee" }) },
   { id: "gezichten", als: "gezichten", waarden: () => ({ naam: "Gezichten herkennen op foto's", doel: "Foto's van dezelfde persoon bij elkaar zoeken", wie: "Wie op de foto staat", gegevens: "Een berekening van het gezicht. Dat is een bijzonder gegeven (artikel 9).", grondslag: "toestemming", ontvangers: "Niemand, het gebeurt op je eigen server", bewaren: "Tot je het herkennen uitzet", buiten: "nee", hoog: "zoek" }) },
   { id: "accounts", waarden: () => ({ naam: "Accounts en logboek", doel: "Mensen laten inloggen, en kunnen nagaan wat er gebeurde", wie: "Medewerkers en gasten", gegevens: "Naam, mailadres, toestellen, netwerkadres, wat iemand aan de cloud wijzigde, en of iemand de afspraken en lessen over veilig werken deed", grondslag: "belang", ontvangers: "Niemand", bewaren: `Een account tot het gesloten wordt, het logboek ${logboekDagen()} dagen`, buiten: "nee" }) },
+  { id: "gezien", mits: () => cloudGeldt("gezien-bijhouden") === true, waarden: () => ({ naam: "Wie iets opende wat je deelt", doel: "Kunnen nagaan of een gedeeld bestand is aangekomen, en wie erbij was", wie: "Medewerkers, gasten en wie een link kreeg", gegevens: "Welk bestand, wanneer, en wie het opende. Bij een link alleen welke link het was.", grondslag: "belang", ontvangers: "Wie het bestand deelde", bewaren: dagen("gezien-bewaren"), buiten: "nee" }) },
   { id: "werk", als: "werk", waarden: () => ({ naam: "Klanten, uren en facturen", doel: "Werk uitvoeren, rekeningen sturen en de administratie bijhouden", wie: "Klanten en leveranciers", gegevens: "Naam, adres, KVK-nummer, rekeningnummer, gewerkte uren en bedragen", grondslag: "overeenkomst", ontvangers: "De Belastingdienst en je boekhouder", bewaren: "Zeven jaar, dat vraagt de Belastingdienst", buiten: "nee" }) },
   { id: "team", als: "team", waarden: () => ({ naam: "Personeel en verlof", doel: "Afspraken met medewerkers en verlof bijhouden", wie: "Medewerkers", gegevens: "Naam, functie, werkdagen en verlof", grondslag: "overeenkomst", ontvangers: "Niemand", bewaren: "Twee jaar na het vertrek", buiten: "nee" }) },
   { id: "rooster", als: "rooster", waarden: () => ({ naam: "Rooster", doel: "Plannen wie wanneer werkt", wie: "Medewerkers", gegevens: "Naam, diensten en wanneer iemand niet kan", grondslag: "overeenkomst", ontvangers: "Collega's in hetzelfde rooster", bewaren: dagen("rooster-bewaren"), buiten: "nee" }) },
@@ -169,7 +171,7 @@ export const VERWERKINGEN: Voorstel[] = [
   { id: "chat", als: "chat", waarden: () => ({ naam: "Chat", doel: "Overleggen met collega's en gasten", wie: "Medewerkers en gasten", gegevens: "Naam en alles wat iemand schrijft", grondslag: "belang", ontvangers: "Wie in het gesprek zit", bewaren: dagen("chat-bewaren"), buiten: "nee" }) },
   { id: "tekenen", als: "tekenen", waarden: () => ({ naam: "Ondertekenen", doel: "Contracten laten tekenen en kunnen bewijzen wie dat deed", wie: "Wie tekent", gegevens: "Naam, mailadres, handtekening, netwerkadres en tijd", grondslag: "overeenkomst", ontvangers: "De andere ondertekenaars", bewaren: TOT, buiten: "nee" }) },
   { id: "papieren", als: "papieren", waarden: () => ({ naam: "Contracten en polissen", doel: "Contracten bewaren en op tijd opzeggen", wie: "Contactpersonen", gegevens: "Naam en wat er in het contract staat", grondslag: "overeenkomst", ontvangers: "Niemand", bewaren: TOT, buiten: "nee" }) },
-  { id: "vragenlijsten", als: "vragenlijsten", waarden: () => ({ naam: "Vragenlijsten", doel: "Vragen wat mensen vinden of nodig hebben", wie: "Wie de vragen invult", gegevens: "De antwoorden, en de naam als je daarom vraagt", grondslag: "toestemming", ontvangers: "Niemand", bewaren: TOT, buiten: "nee" }) },
+  { id: "vragenlijsten", als: "vragenlijsten", waarden: () => ({ naam: "Vragenlijsten", doel: "Vragen wat mensen vinden of nodig hebben", wie: "Wie de vragen invult", gegevens: "De antwoorden, en de naam als je daarom vraagt", grondslag: "toestemming", ontvangers: "Niemand", bewaren: dagen("buiten-bewaren"), buiten: "nee" }) },
 ];
 /** Onderdelen die iemand voor zichzelf gebruikt, die geen gegevens van anderen bewaren of die alleen iets tonen of wijzigen wat elders al staat. */
 export const GEEN_VERWERKING = ["pdf", "thuis", "stamgegevens", "formulieren", "id-kopie", "wachtwoorden", "authenticator", "ereader", "spotify", "later-lezen", "toiletten", "mijn-auto", "mijn-routes", "klembord", "reisverzoek", "checkin", "signalen", "muziek", "uitschrijven", "veilig-openen", "pakketten", "geheimlink"];
@@ -244,7 +246,7 @@ export function lijst(soort: Lijst, { leveranciers, bezittingen, kansen } = NIET
   const uit: (Rij | null)[] = [];
   if (soort === "verwerkingen") {
     const aan = new Set([...onderdelenAan(), ...(gezichten() ? ["gezichten"] : [])]);
-    for (const v of VERWERKINGEN) if (!v.als || aan.has(v.als) || bewaard.has(v.id)) uit.push(maak(v.id, false, v.waarden(), v.als && !aan.has(v.als) ? [{ tekst: "Dit onderdeel staat nu uit." }] : []));
+    for (const v of VERWERKINGEN) { const nu = (!v.als || aan.has(v.als)) && (v.mits?.() ?? true); if (nu || bewaard.has(v.id)) uit.push(maak(v.id, false, v.waarden(), nu ? [] : [{ tekst: "Dit onderdeel staat nu uit." }])); }
   }
   if (soort === "risicos") for (const r of RISICOS) uit.push(maak(r.id, false, { naam: r.naam, gevolg: r.gevolg, kans: String(kansen[r.id] ?? r.kans), ernst: String(r.ernst), doen: "kleiner" }));
   if (soort === "leveranciers") for (const l of leveranciers) uit.push(maak(l.id, false, { naam: l.naam, doet: l.doet, land: l.land, contract: l.contract, belang: l.belang }, l.weetjes));

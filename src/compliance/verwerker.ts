@@ -12,7 +12,7 @@ import { alles } from "./stand.js";
 export async function bijlageVoor(wie: number, taal: string): Promise<Bijlage | undefined> {
   if (wie !== OWNER_ID) return undefined; // welke bedrijven er helpen, ziet alleen de eigenaar
   const t: T = (s) => vertaalBericht(taal, s, { los: true }), a = await alles(t, undefined, taal), goed = (id: string) => !a.onderwerpen.find((o) => o.id === id)?.feiten.some((f) => f.stand === "let"), schijven = a.meting.cluster?.schijven ?? [];
-  const zo: [Maatregel, boolean][] = [["stap", !a.meting.zonderStap], ["account", !!a.meting.zonderStap], ["verkeer", goed("versleuteling")], ["schijf", schijven.length > 0 && schijven.every((s) => s === "ja")], ["backup", !!a.meting.cluster && goed("backup")], ["uitval", (a.meting.cluster?.plekken ?? 0) > 1 && goed("uitval")], ["updates", goed("bijwerken")], ["logboek", true], ["europa", a.europa && !!a.lijsten.leveranciers.length]];
+  const zo: [Maatregel, boolean][] = [["stap", !a.meting.zonderStap], ["account", !!a.meting.zonderStap], ["verkeer", goed("versleuteling")], ["schijf", schijven.length > 0 && schijven.every((s) => s === "ja")], ["backup", !!a.meting.cluster && goed("backup")], ["uitval", (a.meting.cluster?.plekken ?? 0) > 1 && goed("uitval")], ["updates", goed("bijwerken")], ["lekken", a.meting.lekken.gevoelig !== "niet"], ["logboek", true], ["europa", a.europa && !!a.lijsten.leveranciers.length]];
   return {
     maatregelen: zo.filter(([, klopt]) => klopt).map(([id]) => id),
     bedrijven: a.lijsten.leveranciers.filter((r) => r.waarden.contract !== "nvt").map((r) => { const w = (id: string) => String(r.waarden[id] ?? "").trim(); return `${w("naam")}${w("land") ? ` (${w("land")})` : ""}${w("doet") ? `: ${w("doet")}` : ""}`; }),

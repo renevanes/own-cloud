@@ -15,7 +15,7 @@ export const magSchrijven = () => (!runtime.enabled || runtime.isLeader()) && !d
  * goed = zo hoort het; let = hier kun je iets aan doen; jij = dit weet je cloud niet, dus dat vul je zelf in of loop je na; info = goed om te weten, zonder
  * oordeel. `naar` is het scherm waar je het oplost, `regel` een instelling die je met één knop goed zet (src/beleid).
  */
-export interface Feit { stand: "goed" | "let" | "jij" | "info"; tekst: string; naar?: string; /** Komt uit een lijst: de takenlijst zegt dan zelf wat er moet. */ lijst?: boolean; regel?: { id: string; waarde: boolean | number; knop: string } }
+export interface Feit { stand: "goed" | "let" | "jij" | "info"; tekst: string; naar?: string; /** Komt uit een lijst: de takenlijst zegt dan zelf wat er moet. */ lijst?: boolean; regel?: { id: string; waarde: boolean | number | string; knop: string } }
 /** Vertaalt wat van ons is; wat iemand zelf schreef blijft zoals het is. */
 export type T = (s: string) => string;
 /** Zoveel maanden na een dag. Bestaat die dag dan niet, dan de laatste van de maand: een maand na 31 januari is 28 februari. */

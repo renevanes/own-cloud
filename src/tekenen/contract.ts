@@ -227,6 +227,7 @@ const ZO = {
   account: ["Iedereen logt in met een eigen account.", "Everyone logs in with their own account."], stap: ["Iedereen logt in met een eigen account en een tweede inlogstap.", "Everyone logs in with their own account and a second login step."],
   verkeer: ["Verbindingen en back-ups zijn versleuteld.", "Connections and backups are encrypted."], schijf: ["De schijven van de servers zijn versleuteld.", "The disks of the servers are encrypted."],
   backup: ["Er zijn back-ups, en er wordt regelmatig getest of alles terug te halen is.", "There are backups, and it is regularly tested whether everything can be restored."], uitval: ["Valt een server uit, dan neemt een andere het over.", "If a server fails, another one takes over."],
+  lekken: ["Bij mail en links let het systeem op herkenbare gevoelige gegevens, zoals een burgerservicenummer.", "With mail and links, the system watches for recognisable sensitive data, such as a citizen service number."],
   logboek: ["In een logboek is terug te zien wie wat wijzigde.", "A log shows who changed what."], updates: ["Beveiligingsupdates komen er vanzelf op.", "Security updates are installed by themselves."], europa: ["De gegevens staan in Europa.", "The data is stored in Europe."],
 } satisfies Record<string, [string, string]>;
 export type Maatregel = keyof typeof ZO;
