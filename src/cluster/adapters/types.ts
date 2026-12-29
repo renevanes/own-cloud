@@ -163,13 +163,15 @@ export interface ServersCapability {
   accountUitleg?: string;
   /** Wat een server hier kost bovenop de prijs van het formaat (een vast adres), in euro per maand. null = weet hij niet. */
   fetchBij?(fields: Record<string, string>, region: string): Promise<number | null>;
+  /** Wat verkeer naar buiten hier kost: euro per GB, en per formaat hoeveel GB per maand gratis is. Zonder dit geldt tarieven.ts. */
+  fetchVerkeer?(fields: Record<string, string>, region: string): Promise<{ gb: number; vrij: Record<string, number> } | null>;
 }
 
 export interface Kostenpost { naam: string; bedrag: number }
 export interface AccountCosts { spent: number | null; balance: number | null; /** Het verbruik per soort (rekening.ts). */ posten?: Kostenpost[]; /** Waarom het er niet is, en wat eraan te doen is. */ uitleg?: string; /** Het ligt aan de rechten van de sleutel. Het scherm Aanbieders zegt dat meteen bij het invullen. */ magNiet?: boolean }
 
-/** Prijzen per GB per maand per soort opslag (lagen.ts). Wat ontbreekt is niet gevonden. */
-export interface OpslagPrijzen { gewoon?: number; zuinig?: number; archief?: number }
+/** Prijzen per GB per maand per soort opslag (lagen.ts), en per GB die eruit gaat of uit het archief komt. Wat ontbreekt is niet gevonden. */
+export interface OpslagPrijzen { gewoon?: number; zuinig?: number; archief?: number; verkeer?: number; ophalen?: number }
 
 export interface StorageCapability {
   /** Naam in de keuzelijst, bijv. "Hetzner Object Storage". */
@@ -186,7 +188,7 @@ export interface StorageCapability {
   /**
    * Lijstprijs in euro per GB (10^9 bytes) per maand voor wat er in de bucket staat, of null (of weggelaten) als we
    * hem niet betrouwbaar weten; de console toont dan "onbekend". Zie `priceInfo` voor btw, bron en datum.
-   * Gebruikt voor de kostenschatting (src/cluster/costs.ts); uitgaand verkeer telt daarin niet mee.
+   * Gebruikt voor de kostenschatting (src/cluster/costs.ts); wat verkeer kost staat in tarieven.ts.
    */
   pricePerGbMonth?: number | null;
   /** Prijs in euro per maand voor elke aangebroken stap van `gb` GB (minstens één stap), in plaats van een prijs per GB. */

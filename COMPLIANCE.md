@@ -14,8 +14,8 @@ van de maatregelen voor zijn rekening, en laat zien welk deel. Dit is geen jurid
 - **27 onderwerpen in gewone taal.** Samen dekken ze de 93 maatregelen van ISO 27001 en de hoofdstukken 4 tot en met 10. Bij elk staat
   wat je cloud op dit moment ziet, wat Eigen Cloud altijd doet, en wat je zelf vastlegt. Voor dat laatste staat een voorstel klaar.
 - **Je kiest welke normen voor jou gelden.** Dan zie je alleen wat daarvoor nodig is, met het nummer uit de norm erbij.
-- **Vijf lijsten**: risico's, verwerkingen van persoonsgegevens (artikel 30 van de AVG), voorvallen met de 72 uur van een datalek, vragen van
-  mensen over hun gegevens met de maand om te antwoorden, en leveranciers. Wat je cloud al weet, staat klaar. Een voorstel telt pas mee als iemand het nakeek.
+- **Acht lijsten**: risico's, verwerkingen van persoonsgegevens (artikel 30 van de AVG), voorvallen met de 72 uur van een datalek, vragen van
+  mensen over hun gegevens met de maand om te antwoorden, leveranciers, apparaten en programma's, doelen en verbeterpunten. Wat je cloud al weet, staat klaar. Een voorstel telt pas mee als iemand het nakeek.
 - **Een dossier** in één zipbestand voor de auditor: een leesbaar overzicht, alle maatregelen met hun stand (verklaring van
   toepasselijkheid), de lijsten, de privacyverklaring, het verloop, het bewijs per maand, wat er vanzelf gebeurde, de back-uptests, de onderdelen van anderen en een controlesom per bestand. Namen en het logboek alleen als je
   ze aanvinkt. Er gaat standaard een slot op, en in het logboek van de cloud komt wie het dossier maakte.
@@ -33,7 +33,19 @@ nergens bewaard. Is het geregeld, dan is hij weg.
 - **Stukken** (`documenten.ts`): de privacyverklaring, het onderzoek naar risico's (DPIA, artikel 35), het antwoord op een vraag van iemand, en de melding en het bericht
   bij een datalek. Wat je cloud niet weet staat tussen blokhaken, en zo kun je het niet vastleggen.
 - **Een openbare pagina** (`pagina.ts`, `/d/privacy`): de privacyverklaring, met een formulier voor vragen. Allebei uit tot de eigenaar ze aanzet. Er gaat geen mail uit.
+- **Veilig werken voor iedereen** (`samen.ts`, `akkoord.ts`, `lessen.ts`, `web/features/veiligwerken.js`): iedereen leest de afspraken en zegt ja, doet zes korte lessen en kan iets
+  melden. Uit tot de eigenaar het aanzet. Een akkoord geldt voor de tekst die iemand las, een les een jaar. Een melding komt bij Voorvallen en telt meteen de 72 uur af.
+- **Nalopen wie erbij kan** (`nalopen.ts`): alle mensen, gasten, gedeelde dingen, links en koppelingen op een rij, uit dezelfde bron als het scherm Wie heeft toegang. Wat de
+  eigenaar zag en besloot blijft bewaard met een controlegetal. Wat weg moet, blijft een taak tot het weg is.
+- **Apparaten, doelen en verbeterpunten** (`bezittingen.ts`, `doelen.ts`): servers en toestellen vult je cloud zelf in, en zes doelen meet hij zelf. Een verbeterpunt gaat nooit weg,
+  want een auditor kijkt of je ze afmaakt. Een controleur mag er een opschrijven.
 - **Bewijs per maand** (`bewijs.ts`): wat je cloud toen zag, met een controlegetal dat de maand ervoor meetelt.
+- **Nieuws over lekken** (`lekken.ts`, 5.7 en 8.8): één keer per dag de openbare adviezen van het NCSC, zonder account en zonder iets over jullie mee te sturen. Bewaard wordt alleen wat gaat over een
+  systeem op jullie toestellen, een programma uit de lijst of een eigen woord. Begint pas als de eigenaar iets bij Compliance vastlegde.
+- **Bewijs bij een voorval** (`vastzetten.ts`, 5.28): wat er vanaf drie dagen ervoor in de logboeken stond, met een controlegetal. Alleen de eigenaar kan het openen, want er staan namen in.
+- **Iets opvallends** (`signalen.ts`, 5.25): veel mislukte pogingen om in te loggen bij één persoon. Je cloud beslist niet of het een voorval is, dat doet de eigenaar.
+- **Verwerkersovereenkomst voor een klant** (`verwerker.ts`, artikel 28): een soort contract bij Ondertekenen (`src/tekenen/contract.ts`). Een zin over beveiliging komt er alleen in als je cloud
+  ziet dat hij klopt.
 - **AI die meeschrijft** (`ai.ts`): standaard het eigen model. Alleen hier mag de eigenaar ook een AI van buiten koppelen (`src/koppelingen/ai.ts`). Die krijgt alleen de tekst
   in het veld en de naam van het onderwerp, en pas nadat de eigenaar dat woord voor woord zag. Een AI legt niets vast en keurt niets goed.
 - **Wat er gebeurde** (`gedaan.ts`): alles wat je cloud en de AI deden, en wat iemand in één keer goedkeurde.
@@ -53,7 +65,7 @@ Een stand komt altijd ergens vandaan (`meten.ts`, `stand.ts`):
 | | De app | Maker of aanbieder | De organisatie die de cloud gebruikt |
 |---|---|---|---|
 | Techniek | Meet en laat zien, houdt logboek bij, werkt zichzelf bij | Bouwt, test en brengt uit; richt servers in | Zet tweede inlogstap, regels en bewaartijden zoals het moet |
-| Mensen | Laat zien wie erbij kan | Eigen medewerkers en hun rechten | Afspraken, geheimhouding, uitleg, vertrek |
+| Mensen | Laat zien wie erbij kan, legt afspraken voor en geeft korte lessen | Eigen medewerkers en hun rechten | Afspraken, geheimhouding, uitleg, vertrek |
 | Leveranciers | Noemt de aanbieders waar de cloud draait | Verwerkersovereenkomst met klanten, subverwerkers bijhouden | Contract met elke eigen leverancier |
 | Voorvallen | Houdt de termijn bij | Meldt lekken in de software, en een datalek aan de klant | Beslist, meldt en vertelt het de mensen zelf |
 | Bewijs | Dossier | Openbare code, tests en uitgaven | Jaarlijkse controle en een gesprek met de leiding |

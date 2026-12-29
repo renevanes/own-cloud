@@ -56,6 +56,7 @@ export interface ObjectStore {
   /** Zoveel dagen staat alles hier na het toevoegen op slot; 0 = niet. */
   slotDagen?(): Promise<number>;
   versiebeheer?(): Promise<boolean>;
+  oudeVersies?(): Promise<{ klasse?: string; size: number }[]>;
   /** Alles in een map echt weg, ook de oude versies, of alleen de bestanden in `alleen`. Wat op slot staat blijft tot het slot eraf is; false = dat kan nu nog niet. */
   wisVersies?(prefix: string, alleen?: Set<string>): Promise<boolean>;
   /** Een object uit het archief laten halen; het is na een paar uur weer te lezen. */
@@ -157,10 +158,10 @@ const hmac = (k: Buffer | string, d: string) => crypto.createHmac("sha256", k).u
 
 /** Op slot tot die dag. GOVERNANCE: alleen de eigenaar kan het bij de aanbieder zelf nog openbreken. */
 const opSlot = (tot?: number): Record<string, string> => (tot ? { "x-amz-object-lock-mode": "GOVERNANCE", "x-amz-object-lock-retain-until-date": new Date(tot).toISOString() } : {});
-interface Versie { key: string; id: string; /** Een merkteken dat het bestand gewist is, zonder inhoud. */ weg: boolean }
+interface Versie { key: string; id: string; /** Een merkteken dat het bestand gewist is, zonder inhoud. */ weg: boolean; /** De versie die nu geldt. */ nu: boolean; size: number; klasse?: string }
 const ontsnap = (s: string) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&");
 /** Het antwoord op ListObjectVersions, met de volledige sleutels. */
-const versiesIn = (xml: string): Versie[] => [...xml.matchAll(/<(Version|DeleteMarker)>([\s\S]*?)<\/\1>/g)].map((m) => ({ key: ontsnap(/<Key>([\s\S]*?)<\/Key>/.exec(m[2])?.[1] ?? ""), id: /<VersionId>([\s\S]*?)<\/VersionId>/.exec(m[2])?.[1] ?? "", weg: m[1] === "DeleteMarker" }));
+const versiesIn = (xml: string): Versie[] => [...xml.matchAll(/<(Version|DeleteMarker)>([\s\S]*?)<\/\1>/g)].map((m) => ({ key: ontsnap(/<Key>([\s\S]*?)<\/Key>/.exec(m[2])?.[1] ?? ""), id: /<VersionId>([\s\S]*?)<\/VersionId>/.exec(m[2])?.[1] ?? "", weg: m[1] === "DeleteMarker", nu: /<IsLatest>true</.test(m[2]), size: Number(/<Size>(\d+)<\/Size>/.exec(m[2])?.[1] ?? 0), klasse: /<StorageClass>([^<]+)</.exec(m[2])?.[1] }));
 
 export class S3Store implements ObjectStore {
   readonly name: string;
@@ -308,16 +309,27 @@ export class S3Store implements ObjectStore {
     const text = await r.body.text();
     return r.statusCode >= 300 || /<Status>/.test(text);
   }
-  async wisVersies(prefix: string, alleen?: Set<string>): Promise<boolean> {
-    if (!/^[^/]+\/./.test(prefix)) throw new Error("Kies een map");
-    const voor = this.voor, heel = voor + prefix, per = new Map<string, Versie[]>();
+  /** Alle versies onder een volledig pad, ook de oude. */
+  private async *versies(heel: string): AsyncGenerator<Versie> {
     for (let q: Record<string, string> | null = { versions: "", prefix: heel }; q;) {
       const r = await this.req("GET", "", q), xml = await r.body.text(), deel = (naam: string) => ontsnap(new RegExp(`<${naam}>([\\s\\S]*?)</${naam}>`).exec(xml)?.[1] ?? "");
       if (r.statusCode >= 300) throw new Error(`${this.name}: versies opvragen → ${r.statusCode}`);
-      for (const v of versiesIn(xml)) if (v.key.startsWith(heel) && v.id && (!alleen || alleen.has(v.key.slice(voor.length)))) per.set(v.key, [...(per.get(v.key) ?? []), v]);
+      yield* versiesIn(xml);
       const sleutel = deel("IsTruncated") === "true" && deel("NextKeyMarker"), versie = deel("NextVersionIdMarker");
       q = sleutel ? { versions: "", prefix: heel, "key-marker": sleutel, ...(versie ? { "version-id-marker": versie } : {}) } : null;
     }
+  }
+  /** Hoeveel ruimte oude en gewiste versies innemen, per klasse. Een aanbieder rekent die gewoon mee. Mag de sleutel het niet zien, dan een fout. */
+  async oudeVersies() {
+    if (!(await this.versiebeheer())) return [];
+    const per = new Map<string | undefined, number>();
+    for await (const v of this.versies(this.voor)) if (!v.weg && !v.nu) per.set(v.klasse, (per.get(v.klasse) ?? 0) + v.size);
+    return [...per].map(([klasse, size]) => ({ klasse, size }));
+  }
+  async wisVersies(prefix: string, alleen?: Set<string>): Promise<boolean> {
+    if (!/^[^/]+\/./.test(prefix)) throw new Error("Kies een map");
+    const voor = this.voor, heel = voor + prefix, per = new Map<string, Versie[]>();
+    for await (const v of this.versies(heel)) if (v.key.startsWith(heel) && v.id && (!alleen || alleen.has(v.key.slice(voor.length)))) per.set(v.key, [...(per.get(v.key) ?? []), v]);
     let dicht = false;
     // Zonder het slot te omzeilen. Staat er één op slot, dan de rest ook: ze zijn van dezelfde dag.
     const wis = async (v: Versie) => {
