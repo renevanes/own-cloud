@@ -58,6 +58,7 @@
   <link rel="stylesheet" href="shared/thema.css">
   <link rel="stylesheet" href="shared/bouwstenen.css">
   <link rel="stylesheet" href="shared/opbouw.css">
+  <link rel="stylesheet" href="shared/achterfoto.css">
   <link rel="stylesheet" href="shared/stukken.css">
   <link rel="stylesheet" href="shared/balken.css">
   <link rel="stylesheet" href="shared/sneltoetsen.css">
@@ -427,10 +428,12 @@
     <!-- MEER: je apps, en wat er nog bij kan (features/meer.js) -->
     <main id="tab-meer" class="tab" hidden>
       <a class="sec-back" id="meerTerug" href="#meer" hidden><i data-icoon="links"></i><span></span></a>
-      <div id="meerThuis" class="meer-deel"><h2>Meer</h2><form role="search"><input type="search" id="meerZoek" placeholder="Zoek een app" aria-label="Zoek een app" maxlength="60" autocomplete="off" enterkeyhint="search"></form><div id="meerList"></div></div>
+      <div id="meerBegin" class="meer-deel"><h2>Meer</h2><nav class="meer-tabs" id="meerTabs" aria-label="Meer"><a href="#meer"><i data-icoon="tegels"></i>Apps</a><a href="#meer/winkel"><i data-icoon="plus"></i>Winkel</a><a href="#meer/stijlen"><i data-icoon="palet"></i>Stijl</a></nav></div>
+      <div id="meerThuis" class="meer-deel" hidden><form role="search"><input type="search" id="meerZoek" placeholder="Zoek een app" aria-label="Zoek een app" maxlength="60" autocomplete="off" enterkeyhint="search"></form><div id="meerList"></div></div>
       <div id="meerApp" class="meer-deel" hidden></div>
       <div id="meerAnderen" class="meer-deel" hidden></div>
       <div id="meerStijlen" class="meer-deel" hidden></div>
+      <div id="meerFoto" class="meer-deel" hidden></div>
     </main>
 
     <!-- INSTELLINGEN -->

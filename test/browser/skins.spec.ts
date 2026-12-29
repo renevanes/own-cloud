@@ -2,7 +2,8 @@ import { test, expect, type Page } from "@playwright/test";
 import fs from "node:fs";
 import { volgLaden } from "../helpers/kaders.js";
 import { onleesbaar } from "../helpers/leesbaar.js";
-import { naar, openOp, past } from "./toestel.js";
+import { slechtOpDePunten } from "../helpers/opdepunten.js";
+import { naar, openOp, opPlank, past } from "./toestel.js";
 // Een stijl (in de code: skin) verandert de vorm van knoppen, kaarten en balken, bij elk thema. Een paar zitten in de app (web/shared/skins.css), de rest zijn
 // losse pakketten (stijlen/). Een nieuwe stijl doet hier vanzelf mee.
 const { SKINS } = await import("../../web/shared/stijl.js" as string) as { SKINS: Record<string, object> };
@@ -24,10 +25,12 @@ test.afterEach(() => { expect(fouten).toEqual([]); });
 
 test("een stijl kiezen op de plank in Meer: los van het thema, ook in de Kluis, en in de Android-app", async ({ page }) => {
   await page.addInitScript(() => { const w = window as any; w.gekregen = []; w.EigenPhone = { info: () => "null", thema: (t: string) => w.gekregen.push(t) }; });
-  await openOp(page, "meer"); await page.locator('#meerList a[href="#meer/stijlen"]').click(); const plank = page.locator(".stijl-plank");
-  await expect(plank.locator("li")).toHaveCount(ALLE.length); await expect(plank.locator("[aria-current]")).toContainText("Strak"); expect(await skin(page)).toBe("strak");
-  expect(await plank.locator("img").evaluateAll(async (l) => { for (const i of l as HTMLImageElement[]) { i.loading = "eager"; await i.decode(); } return l.length; })).toBe(ALLE.length);
-  await plank.locator('a[href="#meer/stijl-glas"]').click(); await expect(page.locator("#schermTitel")).toHaveText("Glas"); await page.locator("[data-gebruik]").click(); await expect(page.locator(".stijl-aan")).toBeFocused(); expect(await skin(page)).toBe("glas"); await foto(page, "skin-glas");
+  await openOp(page, "meer"); await page.locator("#meerTabs").getByRole("link", { name: "Stijl" }).click(); const plank = page.locator("#meerStijlen .stijl-plank"), mijn = page.locator(".stijl-nu");
+  await expect(mijn).toContainText("Strak"); await expect(mijn.locator("img")).toBeVisible(); expect(await skin(page)).toBe("strak");
+  // De andere staan per blad van zes; van elke stijl is er een plaatje.
+  const gezien: string[] = []; for (;;) { gezien.push(...await plank.locator("img").evaluateAll(async (l) => { for (const i of l as HTMLImageElement[]) { i.loading = "eager"; await i.decode(); } return l.map((i) => i.closest("a")!.hash.slice("#meer/stijl-".length)); })); const verder = page.locator('#meerStijlen [data-blad="1"]:enabled'); if (!await verder.count()) break; await verder.click(); }
+  expect(gezien.sort()).toEqual(ALLE.filter((s) => s !== "strak").sort());
+  await (await opPlank(page, "glas")).click(); await expect(page.locator("#schermTitel")).toHaveText("Glas"); await page.locator("[data-gebruik]").click(); await expect(page.locator(".stijl-aan")).toBeFocused(); expect(await skin(page)).toBe("glas"); await foto(page, "skin-glas");
   const naarApp = JSON.parse(await page.evaluate(() => (window as any).gekregen.at(-1))); expect(naarApp.skin).toBe("glas"); expect(naarApp.licht["--accent"]).toBe("#0c6b4e");
   // Een ander thema laat de stijl staan, en andersom.
   await naar(page, "#instellingen/thema"); await expect(page.locator(".thema-stijl")).toContainText("Glas"); await page.locator("[data-kies=zee]").click(); await expect.poll(() => vanCloud(page)).toEqual({ thema: "zee", skin: "glas" }); expect(await skin(page)).toBe("glas");
@@ -118,11 +121,12 @@ for (const naam of ALLE.filter((s) => s !== "strak")) test(`niets valt buiten zi
 for (const naam of LOS) test(`een losse stijl op echte schermen: ${naam}, met zijn eigen kleuren en met een thema`, async ({ page, request }) => {
   const om = (uur: number) => new Date().setHours(uur, 0, 0, 0);
   for (const [pad, data] of [["events", { title: "Overleg", start: om(9), end: om(10) }], ["events", { title: "Avondeten", start: om(23), end: om(23) + 18e5 }], ["taken", { titel: "Offerte nakijken", datum: new Date().toISOString().slice(0, 10) }]] as const) expect((await request.post(`/api/${pad}`, { headers: kop, data })).ok(), pad).toBe(true);
-  const slecht: string[] = []; await openOp(page, "vandaag");
+  // Staat er een foto achter, dan zegt de opmaak niet hoe goed iets te lezen is: dan meten we op het beeld zelf. Dat duurt langer.
+  const opFoto = /"achter": "(foto|tint)"/.test(fs.readFileSync(`stijlen/${naam}/stijl.json`, "utf8")), slecht: string[] = []; if (opFoto) { test.setTimeout(150_000); await page.emulateMedia({ reducedMotion: "reduce" }); } await openOp(page, "vandaag");
   for (const thema of ["standaard", "contrast"]) for (const [licht, w] of Object.entries({ licht: { thema: "licht" }, donker: { thema: "donker" }, zwart: { thema: "donker", zwart: true } })) {
     await request.put("/api/settings/thema", { headers: kop, data: { skin: naam, thema } }); await page.evaluate((w) => localStorage.setItem("eigen-weergave", w), JSON.stringify(w));
     await page.goto("/#vandaag"); await page.reload(); await expect(page.locator("#dagHeld svg:visible, .opbouw svg:visible").first()).toBeVisible();
-    for (const scherm of ["vandaag", "mail", "agenda", "meer", "instellingen", "instellingen/thema"]) { await naar(page, `#${scherm}`); await page.waitForTimeout(250); slecht.push(...(await onleesbaar(page)).map((t) => `${thema} ${licht} ${scherm}: ${t}`)); }
+    for (const scherm of ["vandaag", "mail", "agenda", "meer", "instellingen", "instellingen/thema"]) { await naar(page, `#${scherm}`); await page.waitForTimeout(250); slecht.push(...(opFoto ? await slechtOpDePunten(page, "body", 2) : await onleesbaar(page)).map((t) => `${thema} ${licht} ${scherm}: ${t}`)); }
   }
   expect(slecht).toEqual([]);
 });

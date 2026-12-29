@@ -26,6 +26,8 @@ const properties = {
   thema: keuze(...THEMAS.map(([id]) => id)), skin: { type: ["string", "null"], pattern: "^[a-z]{3,12}$" }, tint: keuze("neutraal", "zacht", "vol"), hoeken: keuze("recht", "gewoon", "rond"), letter: keuze("geist", "leesbaar", "schreef", "apparaat"),
   /** #rrggbb, of "huis": de kleur uit de huisstijl van de cloud. */
   kleur: { type: ["string", "null"], pattern: "^(#[0-9a-f]{6}|huis)$" },
+  /** De foto achter de app, bij een stijl die er een heeft: een naam uit web/shared/achterfotos.js. Niets = een foto die met de dag meeloopt. */
+  foto: { type: ["string", "null"], pattern: "^[a-z]{3,16}$" },
 };
 type Thema = Partial<Record<keyof typeof properties, string>>;
 
@@ -36,7 +38,7 @@ export function zetThema(userId: number, wijziging: Record<string, string | null
   setSetting(sleutel(userId), JSON.stringify(Object.fromEntries(Object.entries({ ...eigenThema(userId), ...wijziging }).filter(([, v]) => v !== null))));
 }
 /** Een ander thema kiezen: zoals het in de lijst staat, dus zonder wat je aan het vorige veranderde. De skin blijft. */
-export const kiesThema = (userId: number, thema: string) => zetThema(userId, { ...Object.fromEntries(Object.keys(properties).filter((k) => k !== "skin").map((k) => [k, null])), thema });
+export const kiesThema = (userId: number, thema: string) => zetThema(userId, { ...Object.fromEntries(Object.keys(properties).filter((k) => !["skin", "foto"].includes(k)).map((k) => [k, null])), thema });
 
 /** Wat er geldt. `vast` en `skinVast`: welke laag het thema of de skin voor je bepaalt. */
 export function themaVan(userId: number): Thema & { vast?: string; skinVast?: string; pakket?: Kort } {

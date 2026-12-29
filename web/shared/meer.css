@@ -1,15 +1,24 @@
 /* Meer: je apps, de winkel en de pagina van één app (features/meer.js). De tegels zelf (.menu-apps) staan in menu.css. */
 #tab-meer { padding: 18px 20px 28px; overflow: auto; }
 .meer-deel { max-width: 1040px; margin: 0 auto; }
-#meerList, #meerApp { display: grid; gap: 12px; }
-#meerTerug, #meerApp, #meerAnderen, #meerStijlen { max-width: 640px; margin-inline: auto; }
+#meerList, #meerApp { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.meer-stijl { margin-top: 10px; } :is(.meer-apps, .meer-stijl) { min-width: 0; }
+#meerTerug, #meerApp, #meerAnderen { max-width: 640px; margin-inline: auto; }
 @media (min-width: 901px) { #meerTerug { margin-left: max(0px, calc((100% - 640px) / 2)); } } /* de pijl staat boven de pagina, niet in het midden */
+#tab-meer:has(> #meerFoto:not([hidden])) > #meerTerug { max-width: 1040px; margin-inline: auto; }
 #meerApp > * { margin: 0; }
 #meerThuis > form { max-width: 420px; margin: 0 0 14px; }
 #meerZoek { width: 100%; }
 .meer-kop { display: flex; align-items: baseline; gap: 14px; }
 .meer-kop h3 { flex: 1; margin: 0; font-size: var(--fs-1); }
 .meer-kop :is(a, button) { display: inline-flex; align-items: center; min-height: 40px; margin: -10px 0; padding: 0; color: var(--accent); font-size: 14px; font-weight: 400; text-decoration: none; }
+
+/* De drie bladen van Meer. */
+#meerBegin { display: flex; align-items: center; gap: 24px; margin-bottom: 18px; } #meerBegin[hidden] { display: none; } #meerBegin h2 { margin: 0; }
+.meer-tabs { display: flex; gap: 4px; padding: 4px; border-radius: var(--hoek-knop, 14px); background: var(--sunk); } .meer-tabs a { display: inline-flex; flex: 1; align-items: center; justify-content: center; gap: 8px; min-width: 118px; min-height: 40px; padding: 0 14px; border-radius: calc(var(--hoek-knop, 14px) - 4px); color: var(--muted); font-size: 15px; font-weight: 550; text-decoration: none; } .meer-tabs .ic { width: 18px; height: 18px; } .meer-tabs a:hover { color: var(--text); } .meer-tabs [aria-current] { background: var(--vol-panel, var(--panel)); box-shadow: 0 1px 3px rgb(0 0 0 / .14); color: var(--accent); font-weight: 640; }
+/* Wat er in de winkel ligt. */
+.winkel-wenk { display: flex; align-items: center; gap: 14px; min-height: 68px; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--hoek-vak, 16px); background: var(--panel); color: var(--text); text-decoration: none; } .winkel-wenk .grow { flex: 1; min-width: 0; } .winkel-wenk :is(b, small) { display: block; } .winkel-wenk b { font-weight: 600; } .winkel-wenk small { overflow: hidden; color: var(--muted); font-size: 13.5px; text-overflow: ellipsis; white-space: nowrap; } .winkel-wenk:hover b { color: var(--accent); } .winkel-wenk .chev { flex: none; color: var(--muted); }
+.wenk-iconen { display: flex; flex: none; } .wenk-iconen .tegel { width: 38px; height: 38px; border: 2px solid var(--vol-panel, var(--panel)); border-radius: 50%; } .wenk-iconen .tegel + .tegel { margin-left: -12px; } .wenk-iconen .ic { width: 18px; height: 18px; } .winkel-voet { margin: 0; } .winkel-voet a { display: inline-flex; align-items: center; min-height: 40px; color: var(--accent); font-size: 14.5px; text-decoration: none; }
 
 .winkel-soorten { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
 .winkel-soorten button { flex: none; min-height: 36px; padding: 4px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); color: var(--text); font: inherit; font-size: 14px; }
@@ -51,14 +60,25 @@
 .stijl-plank a[aria-current] .stijl-beeld { box-shadow: 0 0 0 3px var(--accent); }
 .stijl-plank small, .stijl-aan { color: var(--accent); }
 .stijl-plank small { display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 12.5px; }
+/* In een rij onder je apps, en die van jou groot bovenaan de plank. */
+.stijl-rij { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 124px; gap: 14px; margin: 8px 0 0; padding: 4px 4px 6px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; } .stijl-rij li { scroll-snap-align: start; scroll-margin: 4px; }
+.stijl-nu { display: flex; align-items: center; gap: 22px; } .stijl-nu > .stijl-beeld { flex: none; width: 150px; margin: 0; } .stijl-nu > div { display: grid; gap: 4px; min-width: 0; } .stijl-nu :is(p, h3) { margin: 0; } .stijl-nu h3 { font-size: var(--fs-2); line-height: 1.2; } .stijl-over { max-width: 52ch; } .stijl-nu .row { flex-wrap: wrap; gap: 8px; margin-top: 10px; } .stijl-nu .btn { display: inline-flex; align-items: center; gap: 8px; }
+/* Een foto kiezen (features/achterfoto.js). */
+#meerFoto > * { margin: 0 0 14px; } .foto-plank { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 16px 14px; padding: 0; list-style: none; }
+.foto-plank button { display: grid; gap: 6px; width: 100%; height: auto; padding: 0; border: 0; background: none; box-shadow: none; color: var(--text); font-size: 14.5px; font-weight: 450; line-height: 1.3; text-align: center; }
+.foto-beeld { position: relative; display: flex; overflow: hidden; border-radius: 14px; box-shadow: 0 0 0 1px var(--line); aspect-ratio: 1; } .foto-beeld img { flex: 1; min-width: 0; width: 100%; height: 100%; object-fit: cover; }
+.foto-beeld .ic { position: absolute; right: 8px; bottom: 8px; display: none; width: 26px; height: 26px; padding: 5px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); } [aria-pressed=true] > .foto-beeld { box-shadow: 0 0 0 3px var(--accent); } [aria-pressed=true] > .foto-beeld .ic { display: block; }
 .stijl-platen { display: flex; gap: 14px; overflow-x: auto; padding: 4px 4px 12px; scroll-snap-type: x proximity; }
 .stijl-platen img { flex: none; width: 200px; height: auto; border-radius: 16px; box-shadow: 0 0 0 1px var(--line), var(--shadow); scroll-snap-align: center; }
 .stijl-aan { display: flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 600; outline: none; }
 @media (max-width: 900px) {
+  #meerBegin { margin-bottom: 14px; } .meer-tabs { flex: 1; } .meer-tabs a { min-width: 0; min-height: 42px; padding: 0 6px; }
+  .stijl-rij.stijl-rij { grid-template-columns: none; grid-auto-columns: 106px; gap: 12px; margin-inline: -14px; padding-inline: 14px; } .stijl-rij li { scroll-margin: 14px; }
+  .stijl-nu { gap: 16px; } .stijl-nu > .stijl-beeld { width: 108px; } .stijl-over { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; font-size: 14px; } .stijl-nu .btn { min-height: 40px; padding: 0 13px; font-size: 14px; } .stijl-nu .btn .ic { display: none; }
   .stijl-plank { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 10px; }
   .stijl-beeld { aspect-ratio: 39 / 54; border-radius: 10px; }
   #meerStijlen { padding-top: 4px; } #meerStijlen .stijl-platen { margin-inline: -14px; padding-inline: 14px; }
-  .stijl-platen img { width: 216px; }
+  .stijl-platen img { width: 216px; } .foto-plank { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 10px; } .foto-plank button { font-size: 13.5px; } .foto-beeld { aspect-ratio: 8 / 7; }
 }
 @media (max-width: 900px) {
   #tab-meer { padding: 10px 14px 18px; }

@@ -347,6 +347,12 @@ async function stijl(request, event) {
   event.waitUntil((async () => { if (pad.endsWith("/stijl.css")) for (const k of await c.keys()) if (!new URL(k.url).pathname.startsWith(map)) await c.delete(k); await c.put(pad, kopie); })().catch(() => {}));
   return r;
 }
+/** De foto achter de app blijft op het toestel, ook zonder verbinding. Hij is van iedereen en verandert nooit onder dezelfde naam; de laatste paar volstaan (features/achterfoto.js). */
+async function achterfoto(request, event) {
+  const c = await caches.open("eigen-achterfoto"), al = await c.match(request.url); if (al) return al;
+  const r = await fetch(request); if (r.ok) { const kopie = r.clone(); event.waitUntil((async () => { await c.put(request.url, kopie); for (const k of (await c.keys()).slice(0, -5)) await c.delete(k); })().catch(() => {})); }
+  return r;
+}
 const json = (value, status = 200) => new Response(JSON.stringify(value), { status, headers: { "content-type": "application/json" } });
 async function write(request) {
   const path = new URL(request.url).pathname;
@@ -423,6 +429,7 @@ self.addEventListener("fetch", (event) => {
   else if (request.method !== "GET" && url.pathname.startsWith("/api/")) event.respondWith(write(request));
   else if (request.method === "GET" && url.pathname.startsWith("/kaart/")) event.respondWith(kaart(request, event));
   else if (request.method === "GET" && /^\/stijlen\/.+\.(css|woff2|svg)$/.test(url.pathname)) event.respondWith(stijl(request, event));
+  else if (request.method === "GET" && /^\/beelden\/achterfotos\/[a-z]+(-tel)?\.webp$/.test(url.pathname)) event.respondWith(achterfoto(request, event));
   else if (request.method === "GET" && url.pathname.startsWith("/taal/kies/")) event.respondWith(andereTaal(request));
   else if (request.method === "GET" && /^\/huisstijl(\.css|\.json|\/logo)$/.test(url.pathname)) event.respondWith(huisstijl(request, event));
   else if (request.method === "GET" && (SHELL.includes(url.pathname) || /^\/(fonts|uitbreidingen)\//.test(url.pathname) || PDF.includes(url.pathname) || url.pathname === "/pdf/pdf-lib.min.mjs")) event.respondWith(scherm(request));

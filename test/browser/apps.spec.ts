@@ -22,7 +22,7 @@ test("een app toevoegen en gebruiken, en hij kan het venster niet uit", async ({
   await request.post("/__test/reset"); await page.setViewportSize({ width: 390, height: 780 }); await page.goto("/");
   await page.evaluate(() => fetch("/api/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ password: "browser-test-password" }) }).then((r) => r.text()));
   const plaat = async (n: string) => { if (process.env.PLAATJES) { await page.waitForTimeout(400); await page.screenshot({ path: `${process.env.PLAATJES}/${n}.png` }); } };
-  await page.goto("/#meer"); await page.reload(); await page.locator('#meerList a[href="#meer/anderen"]').click();
+  await page.goto("/#meer/winkel"); await page.reload(); await page.locator('#meerList a[href="#meer/anderen"]').click();
   const scherm = page.locator('#meerAnderen'), dlg = page.locator("#appDlg"), venster = page.locator("#appVenster"), binnen = page.frameLocator("#appVenster iframe");
   await expect(scherm.locator("[data-erbij]")).toHaveCount(3); await plaat("apps");
 

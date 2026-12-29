@@ -108,6 +108,8 @@
   /* De knop Nieuw staat al in de balk. */
   #app[data-plus] #compose { display: none; } .antw-snel { flex-wrap: wrap; }
 
+  @media (max-height: 1090px) and (min-height: 891px) { #app[data-plus]:not([data-breed], [data-boven]) .tabs { --knop: 45px; } #app[data-plus]:not([data-breed], [data-boven]) .tabs button { padding: 2px; gap: 1px; } }
+
   /* De balk links met de namen naast de iconen. */
   #app[data-breed] { grid-template-columns: 208px minmax(0, 1fr); } #app[data-breed] > .topbar { align-items: stretch; gap: 14px; padding: 18px 12px 12px; } #app[data-breed] .topbar .merk { align-self: flex-start; margin-left: 8px; } #app[data-breed] .tabs { --knop: 38px; --kier: 1px; }
   #app[data-breed] .tabs button { flex-direction: row; justify-content: flex-start; gap: 12px; padding: 4px 11px; font-size: 14.5px; } #app[data-breed] .tabs button .ic { flex: none; width: 19px; height: 19px; } #app[data-breed] .tabs :is(.bel-aantal, .health-dot) { position: static; margin-left: auto; } #app[data-breed] .tabs .health-dot { box-shadow: none; } #app[data-breed] #balkNieuw { flex: none; min-height: 42px; justify-content: center; border-radius: var(--hoek-knop, 12px); } #app[data-breed] #logout { flex-direction: row; }

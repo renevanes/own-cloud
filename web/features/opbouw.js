@@ -61,15 +61,17 @@ function maak({ api, esc, me, post, agenda, metTerugknop, naarScherm }, delen) {
   }
 
   // ───────── Vandaag ─────────
+  /** De kolommen op de computer, elk met zijn eigen breedte. */
+  const kolommen = (hoe) => hoe.computer.map((k) => { const kolom = document.createElement("div"); kolom.className = "op-kolom"; kolom.style.flexGrow = k.breed; kolom.append(...zet(k.stukken, opDag)); return kolom; });
   const vak = document.createElement("div"); vak.className = "opbouw"; dag.append(vak); vak.hidden = true;
   let staat = "", opDag = [];
   function bouwDag() {
-    const hoe = van("vandaag"), soort = smal.matches ? "telefoon" : "computer", nu = hoe ? soort + JSON.stringify(hoe[soort]) : ""; if (nu === staat) return; staat = nu;
+    const hoe = van("vandaag"), soort = smal.matches ? "telefoon" : "computer", nu = hoe ? soort + JSON.stringify([hoe[soort], hoe.boven]) : ""; if (nu === staat) return; staat = nu;
     // Wat van het scherm zelf is gaat eerst terug naar zijn plek; de stukken worden opnieuw gemaakt.
     dag.prepend(kopDag); kopDag.after($("#dagHeld"), $("#dagCijfers"), inrichten); for (const b of vak.querySelectorAll("[data-blok]")) dag.append(b);
     for (const s of opDag) s.weg?.(); opDag = []; vak.replaceChildren(); vak.hidden = !hoe; dag.toggleAttribute("data-opbouw", !!hoe); app.toggleAttribute("data-lucht", false); if (!hoe) return;
     if (soort === "telefoon") vak.append(...zet(hoe.telefoon, opDag));
-    else vak.append(...hoe.computer.map((k) => { const kolom = document.createElement("div"); kolom.className = "op-kolom"; kolom.style.flexGrow = k.breed; kolom.append(...zet(k.stukken, opDag)); return kolom; }));
+    else if (hoe.boven) { const kop = document.createElement("div"), onder = document.createElement("div"); kop.className = "op-boven"; onder.className = "op-kolommen"; kop.append(...zet(hoe.boven, opDag)); onder.append(...kolommen(hoe)); vak.append(kop, onder); } else vak.append(...kolommen(hoe));
     if (!opDag.some((s) => s.soort.blokken)) vak.append(...zet(["rest"], opDag)); // wat iemand zelf neerzette raakt nooit kwijt
     app.toggleAttribute("data-lucht", !!$('[data-stuk="lucht"]', vak)); opDag.find((s) => s.kop)?.kop.append(kopDag); rest().before(inrichten); vak.dataset.soort = soort; delen.bovenbalk.bij();
   }
@@ -140,7 +142,8 @@ function maak({ api, esc, me, post, agenda, metTerugknop, naarScherm }, delen) {
   function achter() { const aan = delen.thema.pakket()?.opbouw?.achter === "licht"; app.toggleAttribute("data-licht", aan); if (aan) zetLucht(document.body, Date.now()); }
 
   // ───────── Bijhouden ─────────
-  function randBij() { const kleur = !dag.hidden && !app.hidden && app.hasAttribute("data-lucht") && smal.matches ? rand : null; $("meta[name=theme-color]")?.setAttribute("content", kleur ?? getComputedStyle(document.documentElement).getPropertyValue("--bg").trim()); window.EigenPhone?.rand?.(kleur ?? ""); }
+  /** De randen van de telefoon, boven en onder de app, in de kleur van wat daar achter de app staat: de lucht, of de foto. */
+  function randBij() { const foto = !app.hidden && smal.matches ? delen.achterfoto.randen() : null, kleur = !dag.hidden && !app.hidden && app.hasAttribute("data-lucht") && smal.matches ? rand : foto?.boven ?? null; window.EigenPhone?.randOnder?.(foto?.onder ?? ""); $("meta[name=theme-color]")?.setAttribute("content", kleur ?? getComputedStyle(document.documentElement).getPropertyValue("--bg").trim()); window.EigenPhone?.rand?.(kleur ?? ""); }
   function opnieuw() { if (!dag.hidden && laatst) tekenDag(laatst); void toonNaast(true); }
   /** Een andere stijl, een andere keuze bij Indeling, of het venster werd smal of breed. */
   function bij() { achter(); bouwBalk(); berichten(); delen.indeling.opnieuw(); if (!dag.hidden) delen.vandaag.teken(); void toonNaast(); randBij(); }
@@ -148,7 +151,7 @@ function maak({ api, esc, me, post, agenda, metTerugknop, naarScherm }, delen) {
   setInterval(() => { if (!document.hidden) { achter(); void toonNaast(); } }, 60_000);
 
   return {
-    van, plus, dag: dagplan, teken: tekenDag, berichten, bericht, bij, /** Iets nieuws maken: mail, agenda, taken of notities. */ begin, nieuw, magApp,
+    van, plus, dag: dagplan, teken: tekenDag, berichten, bericht, bij, rand: randBij, /** Iets nieuws maken: mail, agenda, taken of notities. */ begin, nieuw, magApp,
     /** Wat er op de telefoon bovenaan Vandaag staat, of null als dat gewoon "Vandaag" is. `kort`: voor als het anders niet past. */
     titel(tab, kort) {
       const soort = tab === "vandaag" && smal.matches ? van("vandaag")?.titel : null, nu = new Date(); dag.dataset.titel = soort ?? ""; if (!soort) return null;
