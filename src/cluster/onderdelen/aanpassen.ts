@@ -24,7 +24,7 @@ export function kan(svc: ClusterService, r: Bewaard) {
   const n = nodeVan(svc, r), l = svc.nodes(LEVEND), tel = (kind: string) => l.filter((x) => x.kind === kind).length;
   return {
     naam: r.weg ? null : { eigen: eigenVan(svc, r) },
-    herstart: n && kanHerstart(svc, n) ? { niet: waaromNiet(svc, n), data: tel("data"), beslist: tel("witness") } : null,
+    herstart: n && kanHerstart(svc, n) ? { niet: waaromNiet(svc, n), data: tel("data"), beslist: tel("witness") + (svc.raft.stemtTelefoon ? 1 : 0) } : null,
     groter: !!n && kanGroter(svc, n) && !beheerd(svc),
     weg: isRest(r) && !beheerd(svc) ? { niet: waaromBlijft(svc, r) } : null,
   };

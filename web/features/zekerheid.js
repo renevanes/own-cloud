@@ -38,7 +38,7 @@ const OVER = {
   thuis: ["Een apparaat bij jou thuis, zoals een NAS, haalt zelf een kopie van alles op.", "Ja, maar op slot. Hij gaat open met je herstelsleutel.", "Je cloud werkt gewoon door. Je hebt dan wel een kopie minder."],
 };
 const MIST = {
-  reserve: "Er is nog geen tweede server. Valt de hoofdserver uit, dan ligt je cloud stil tot hij terug is.", getuige: "Zonder scheidsrechter neemt de reserve het niet vanzelf over.",
+  reserve: "Er is nog geen tweede server. Valt de hoofdserver uit, dan ligt je cloud stil tot hij terug is.", getuige: "Zonder scheidsrechter neemt de reserve het niet vanzelf over. Dat kan een kleine derde server zijn, of je telefoon.",
   kopie: "Er is nog geen back-up op een andere plek. Gaat er iets mis, dan kun je gegevens kwijtraken.",
 };
 const WEERGAVEN = [["tekening", "Tekening"], ["kaart", "Kaart"], ["lijst", "Lijst"]], KEUZE = "waarAllesStaat", EVEN = 20_000;
@@ -78,9 +78,9 @@ export function createZekerheid({ api, esc, section, me, houdBij }) {
   }
 
   /** Hoeveel servers met je gegevens, en hoeveel scheidsrechters. */
-  const aantallen = () => [nu.plekken.filter((p) => p.soort === "hoofd" || p.soort === "reserve").length, nu.plekken.filter((p) => p.soort === "getuige").length], vanzelf = () => neemtOver(...aantallen());
+  const aantallen = () => [nu.plekken.filter((p) => p.soort === "hoofd" || p.soort === "reserve").length, nu.plekken.filter((p) => p.soort === "getuige" && !(p.telefoon && !p.werkt)).length], vanzelf = () => neemtOver(...aantallen());
   /** Wat een plek doet, zoals je cloud nu is ingedeeld. */
-  const uitleg = (soort) => (soort === "reserve" && !vanzelf() ? "Deze server houdt alles bij. Zonder scheidsrechter neemt hij het niet vanzelf over."
+  const uitleg = ({ soort, telefoon }) => (telefoon ? "Je telefoon beslist mee als er iets uitvalt. Met de sleutel die hij daarvoor heeft, kan niemand je gegevens lezen." : soort === "reserve" && !vanzelf() ? "Deze server houdt alles bij. Zonder scheidsrechter neemt hij het niet vanzelf over."
     : soort === "getuige" && aantallen()[0] < 2 ? "Deze kleine server beslist mee als er iets uitvalt. Er is nu geen reserve, dus hij doet nog niets." : UITLEG[soort]);
   /** Uitleg bij een of meer plekken. */
   function vertel(html) { const d = venster(html); koppelSoev(d); d.addEventListener("click", rolTik); for (const a of d.querySelectorAll("a")) a.addEventListener("click", () => d.close()); }
@@ -94,12 +94,12 @@ export function createZekerheid({ api, esc, section, me, houdBij }) {
   function rolTik(e) { const b = e.target.closest("[data-rol]"); if (b) toonRol(b.dataset.rol); return !!b; }
   function toonPlek(p, kop) {
     const bedrijf = AANBIEDERS[p.cloud], [plaats, naam] = p.soort === "thuis" ? ["", ""] : waar(p), [t1, t2] = [`${esc(rolNaam(p))}`, [plaats, naam].filter(Boolean).map(esc).join(" · ")];
-    return `<div class="zk-plek"><${kop}>${t1}</${kop}>${t2 ? `<p class="muted">${vlag(p.land)} ${t2}</p>` : ""}${p.werkt ? "" : `<p>${chip(p.soort === "thuis" ? ["Nog niet bij", "matig"] : ["Reageert niet", "slecht"])}</p>`}<p>${uitleg(p.soort)} <button type="button" class="zk-link" data-rol="${p.soort}">Meer over deze rol</button></p>
-      ${bedrijf?.bedrijf ? `<p>${esc(bedrijf.naam)} is een bedrijf uit ${esc(land(bedrijf.bedrijf.land))}. ${merkKnop(p.cloud)}</p>` : ""}${p.onderdeel ? `<p class="zk-verder"><a href="${esc(onderdeelLink(p.onderdeel))}">Alle gegevens hiervan</a></p>` : ""}</div>`;
+    return `<div class="zk-plek"><${kop}>${t1}</${kop}>${t2 ? `<p class="muted">${vlag(p.land)} ${t2}</p>` : ""}${p.werkt ? "" : `<p>${chip(p.soort === "thuis" ? ["Nog niet bij", "matig"] : p.telefoon ? ["Niet bereikbaar", "matig"] : ["Reageert niet", "slecht"])}</p>`}<p>${uitleg(p)} <button type="button" class="zk-link" data-rol="${p.soort}">Meer over deze rol</button></p>
+      ${bedrijf?.bedrijf ? `<p>${esc(bedrijf.naam)} is een bedrijf uit ${esc(land(bedrijf.bedrijf.land))}. ${merkKnop(p.cloud)}</p>` : ""}${p.telefoon && me()?.owner ? `<p class="zk-verder"><a href="#instellingen/meebeslissen">Hoe het ermee gaat</a></p>` : p.onderdeel ? `<p class="zk-verder"><a href="${esc(onderdeelLink(p.onderdeel))}">Alle gegevens hiervan</a></p>` : ""}</div>`;
   }
   function tik(el) {
     const eigenaar = me()?.owner;
-    if (el.dataset.mist) return vertel(`<h2>${mistNaam(el.dataset.mist)}</h2><p>${MIST[el.dataset.mist]}</p>${eigenaar ? `<p class="zk-verder"><a href="#instellingen/clouds">Een extra plek regelen</a></p>` : ""}`);
+    if (el.dataset.mist) return vertel(`<h2>${mistNaam(el.dataset.mist)}</h2><p>${MIST[el.dataset.mist]}</p>${eigenaar ? `<p class="zk-verder">${el.dataset.mist === "getuige" ? `<a href="#instellingen/meebeslissen">Je telefoon laten meebeslissen</a>` : `<a href="#instellingen/clouds">Een extra plek regelen</a>`}</p>` : ""}`);
     const l = (el.dataset.plek ?? el.dataset.meer).split(",").map((i) => nu.plekken[Number(i)]);
     vertel(l.map((p, i) => toonPlek(p, i ? "h3" : "h2")).join(""));
   }
@@ -150,9 +150,9 @@ export function createZekerheid({ api, esc, section, me, houdBij }) {
     ].filter(Boolean);
 
     nu = z;
-    const stuk = z.plekken.filter((p) => !p.werkt && p.soort !== "thuis"), servers = z.plekken.filter((p) => p.soort === "hoofd" || p.soort === "reserve").length, kopieen = data.length - servers;
+    const stuk = z.plekken.filter((p) => !p.werkt && p.soort !== "thuis" && !p.telefoon), servers = z.plekken.filter((p) => p.soort === "hoofd" || p.soort === "reserve").length, kopieen = data.length - servers;
     const wissel = z.wissel ? `${esc(z.wissel.nu)} doet nu het werk in plaats van ${esc(z.wissel.anders)}. Alles werkt gewoon. Het gaat later vanzelf terug.` : "";
-    const weg = stuk.length ? `${esc(uniek(stuk.map(plek)).join(", "))} reageert nu niet. ${data.some((p) => p.werkt && p.soort !== "hoofd") ? "De andere plekken vangen het op." : "Je cloud werkt door, maar er is nu geen tweede kopie die bijblijft."}` : "";
+    const weg = stuk.length ? `${esc(uniek(stuk.map(plek)).join(", "))} reageert nu niet. ${data.some((p) => p.werkt && p.soort !== "hoofd") ? "De andere plekken vangen het op." : "Je cloud werkt door, maar er is nu geen tweede kopie die bijblijft."}` : z.plekken.some((p) => p.telefoon && !p.werkt) ? "Je telefoon is niet bereikbaar. Alles werkt, maar valt je hoofdserver nu uit, dan ligt je cloud stil tot hij terug is." : "";
     const kaart = opKaart(z.plekken), buiten = uniek(z.plekken.filter((p) => !CITIES[p.kaart]).map((p) => (p.soort === "thuis" ? "je kopie thuis" : waar(p).filter(Boolean).join(" · "))));
     const aantal = [servers === 1 ? "1 server" : `${servers} servers`, kopieen === 0 ? "" : kopieen === 1 ? "1 back-up" : `${kopieen} back-ups`].filter(Boolean);
     root.innerHTML = `<h2>Waar alles staat</h2>
@@ -166,7 +166,7 @@ export function createZekerheid({ api, esc, section, me, houdBij }) {
       ${wissel ? `<p class="zk-nu">${wissel}</p>` : ""}
       ${weg ? `<p class="zk-nu let">${weg}</p>` : ""}
       <h3 data-state="${z.plekken.length}">Servers en back-ups</h3>
-      <ul class="sv-lijst">${[...z.plekken].sort((a, b) => ROLLEN.indexOf(a.soort) - ROLLEN.indexOf(b.soort)).map((p) => rij(p.soort === "thuis" ? "Bij jou thuis" : `${vlag(p.land)} ${p.onderdeel ? `<a href="${esc(onderdeelLink(p.onderdeel))}">${esc(plek(p))}</a>` : esc(plek(p))}${p.cloud || p.stad ? ` · ${esc(p.naam)}` : ""}`, ROL[p.soort], `<span class="zk-rechts">${rolBadge(p.soort)}${p.werkt ? "" : chip(p.soort === "thuis" ? ["Nog niet bij", "matig"] : ["Reageert niet", "slecht"])}</span>`, TEKEN[p.soort])).join("")}</ul>
+      <ul class="sv-lijst">${[...z.plekken].sort((a, b) => ROLLEN.indexOf(a.soort) - ROLLEN.indexOf(b.soort)).map((p) => rij(p.soort === "thuis" ? "Bij jou thuis" : `${vlag(p.land)} ${p.onderdeel ? `<a href="${esc(onderdeelLink(p.onderdeel))}">${esc(plek(p))}</a>` : esc(plek(p))}${p.cloud || p.stad ? ` · ${esc(p.naam)}` : ""}`, ROL[p.soort], `<span class="zk-rechts">${rolBadge(p.soort)}${p.werkt ? "" : chip(p.soort === "thuis" ? ["Nog niet bij", "matig"] : p.telefoon ? ["Niet bereikbaar", "matig"] : ["Reageert niet", "slecht"])}</span>`, p.telefoon ? "telefoon" : TEKEN[p.soort])).join("")}</ul>
       ${kop("Blijft het werken?", z.blijft)}
       <ul class="sv-lijst">${val("stad")}${val("land")}${val("cloud")}${rij("Als jouw internet uitvalt", "Op je telefoon blijft staan wat je bij Offline hebt gekozen.")}</ul>
       ${z.blijft === "sterk" ? "" : z.gevolgen.land[0]?.uitslag !== "door" && z.gevolgen.cloud[0]?.uitslag === "door" ? link("clouds", "Sterker maken: verhuis een server naar een ander land") : link("clouds", "Sterker maken: zet een server bij een andere cloud")}

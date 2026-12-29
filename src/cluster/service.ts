@@ -8,7 +8,7 @@ import {
   applyEntries, blobRefs, ensureSequence, firstSeq, installReplication, lastSeq, lastSeqTerm,
   setLease, setTerm, termAt, trim, type Entry,
 } from "./changelog.js";
-import { keysFor, writeClusterConfig, type ClusterConfig, type Keys, type Member, type Policy } from "./config.js";
+import { keysFor, timings, writeClusterConfig, type ClusterConfig, type Keys, type Member, type Policy } from "./config.js";
 import { BestandEerst } from "./bestandeerst.js";
 import { haalIn } from "./inhalen.js";
 import { Zoektocht, telling } from "./kwijt.js";
@@ -35,6 +35,8 @@ import { terugRonde } from "./terug.js";
 import { ingreepRonde } from "../onderhoud/ingreep.js";
 import { Doorloop } from "./doorloop.js";
 import { antwoord as logboekVoor, startDelen } from "../centraallog/delen.js"; import { TAAKSOORTEN } from "../centraallog/soorten.js"; import { alleenHier, noteer } from "../centraallog/vang.js";
+import { telBereik, telefoonLeden, TELT_MS } from "./telefoon/leden.js";
+import { Lijnen } from "./telefoon/lijn.js";
 import { vastRonde } from "./vastwacht.js";
 import { testHier } from "./backuptestreserve.js";
 import { runJobs, autoHeal, createJob, choosePlacement, type JobType } from "./jobs.js";
@@ -120,6 +122,8 @@ export class ClusterService {
     if (wat === "los") this.event("doorloop", `${s.titel} duurt langer dan normaal. De rest van je cloud gaat gewoon door`);
     else this.event("doorloop", `${s.titel} is klaar, na ${Math.max(1, Math.round((Date.now() - s.sinds) / 60_000))} min`);
   });
+  /** De lijnen met telefoons die mee kunnen stemmen (telefoon/lijn.ts). */
+  readonly lijnen = new Lijnen(timings);
   fetchQueue = new Set<string>();
   zoektocht = new Zoektocht();
   /** Bestanden die expres niet op deze server staan (verdelen.ts), en hoe alles nu verdeeld is. */
@@ -185,6 +189,7 @@ export class ClusterService {
       onMessage: (m) => this.onMessage(m),
       leaderExtras: () => ({ uploadedSeq: this.uploadedSeq }),
       voorOverdracht: async () => { await this.kopie.alles(20_000); },
+      ...(this.db ? { telefoons: this.lijnen } : {}),
     });
 
     await this.startRpcServer();
@@ -193,7 +198,7 @@ export class ClusterService {
     setInterval(() => void this.loop(), 1000);
     volgAlles(this);
     setInterval(() => volgAlles(this), 60_000);
-    if (this.db) startDelen({ self: this.self, members: () => this.raft.members, vraag: (m, bericht) => rpc(this.keys.cluster, m.clusterUrl, bericht, 8000) });
+    if (this.db) startDelen({ self: this.self, members: () => this.raft.servers, vraag: (m, bericht) => rpc(this.keys.cluster, m.clusterUrl, bericht, 8000) });
     if (this.db) setInterval(() => this.brengWeg(), 1000);
     if (this.db) setInterval(() => void vastRonde(this), 30_000);
     if (this.cfg.joinToken) void this.joinLoop();
@@ -343,12 +348,12 @@ export class ClusterService {
 
   private registryMembers(): Member[] {
     // Tot de leider zijn register heeft bijgewerkt (bijv. na wekken staan oude nodes er nog in) blijft het lidmaatschap ongewijzigd.
-    if (!this.db || !this.leaderInit) return this.raft.members;
+    if (!this.db || !this.leaderInit) return this.db ? [...this.raft.servers, ...telefoonLeden(this)] : this.raft.members;
     const rows = this.nodes("status IN ('syncing', 'ready')");
     const members: Member[] = rows
       .filter((r) => r.cluster_url)
       .map((r) => ({ id: r.id, kind: r.kind, clusterUrl: r.cluster_url!, apiUrl: r.api_url ?? undefined, voter: r.status === "ready" }));
-    return members.sort((a, b) => a.id.localeCompare(b.id));
+    return [...members.sort((a, b) => a.id.localeCompare(b.id)), ...telefoonLeden(this)];
   }
 
   event(kind: string, message: string, level: "info" | "warn" | "error" = "info", data?: unknown) {
@@ -474,6 +479,7 @@ export class ClusterService {
     if (this.due("eigenopslag", 5_000)) void opslagRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("eigen opslag:", (e as Error).message); });
     if (this.due("stil", 5_000)) void stilRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("stille servers:", (e as Error).message); });
     if (this.due("ingreep", 5 * 60_000)) void ingreepRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("onderhoud:", (e as Error).message); });
+    if (this.due("telefoon", TELT_MS)) telBereik(this);
     if (this.due("onderdelen", 60_000)) void onderdelenRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("onderdelen:", (e as Error).message); });
     if (this.due("prijzen", 60_000)) void prijsRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("prijzen:", (e as Error).message); });
     if (this.due("verbruik", 3600e3)) void verbruikRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("verbruik:", (e as Error).message); });
@@ -866,7 +872,7 @@ export class ClusterService {
 
   private async joinLoop() {
     for (;;) {
-      for (const seed of this.raft.members.filter((s) => s.id !== this.self.id)) {
+      for (const seed of this.raft.servers.filter((s) => s.id !== this.self.id)) {
         try {
           const r = await rpc<{ ok: boolean }>(this.keys.cluster, seed.clusterUrl, { type: "join", nodeId: this.self.id, token: this.cfg.joinToken }, 3000);
           if (r.ok) {
@@ -976,7 +982,7 @@ export class ClusterService {
       nodeId: node.id,
       kind: node.kind,
       advertise: { clusterUrl: node.clusterUrl, apiUrl: node.apiUrl, ipv4: node.ipv4, ipv6: node.ipv6 },
-      seeds: this.raft.members,
+      seeds: this.raft.servers,
       bootstrapLeader: false,
       joinToken,
     };

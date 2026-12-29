@@ -134,6 +134,8 @@ public final class MainActivity extends Scherm {
         for (int nr : Clouds.alle(this)) if (CloudApi.fromApp(Clouds.in(this, nr)) != null) { SyncJob.runNow(this); break; }
         event(Json.obj("type", "changed")); // bijv. terug uit de instelling "onbekende apps installeren"
         UpdateCheck.resumed(this);
+        ScheidsDienst.luister(this::event);
+        ScheidsDienst.start(this);
         Toestel.open(this);
         main.removeCallbacks(vragen);
         main.postDelayed(vragen, 300);
@@ -147,6 +149,7 @@ public final class MainActivity extends Scherm {
         widgets();
         Toestel.open(null);
         UpdateCheck.paused(this);
+        ScheidsDienst.luister(null);
         CookieManager.getInstance().flush();
     }
 
@@ -691,6 +694,28 @@ public final class MainActivity extends Scherm {
             Object s;
             try { s = Json.parse(json); } catch (RuntimeException e) { return; }
             if (s instanceof Map) main.post(() -> Speler.stand(getApplicationContext(), Json.asMap(s), MainActivity.this::event));
+        }
+
+        /** Meebeslissen als de hoofdserver uitvalt (web/features/meebeslissen.js): {aan, id, vrij, stand: {op, van, stemt}}. */
+        @JavascriptInterface
+        public String scheids() { return trusted() ? Json.stringify(ScheidsDienst.info(MainActivity.this)) : "null"; }
+
+        /** Koppelen, met wat de cloud op POST /api/cluster/telefoon antwoordde. */
+        @JavascriptInterface
+        public boolean scheidsAan(String json) {
+            if (!trusted() || !isCloud(Uri.parse(currentUrl)) || json == null || json.length() > 10_000) return false;
+            try { if (!ScheidsDienst.aan(MainActivity.this, Json.parseObject(json))) return false; } catch (RuntimeException e) { return false; }
+            new Thread(() -> { for (String adres : ScheidsDienst.adressen(MainActivity.this)) if (!thuisnetwerk.vraag(adres)) return; ScheidsDienst.start(MainActivity.this); }).start(); // staat een server in huis, dan vraagt Android dat eerst
+            return true;
+        }
+
+        @JavascriptInterface
+        public void scheidsUit() { if (trusted()) ScheidsDienst.vergeet(MainActivity.this); }
+
+        /** Vraagt Android of de app ook contact mag houden als de telefoon stilligt. */
+        @JavascriptInterface
+        public void scheidsVrij() {
+            if (trusted()) main.post(() -> { try { startActivity(ScheidsDienst.vraagVrij(MainActivity.this)); } catch (android.content.ActivityNotFoundException e) { /* dit toestel kent het venster niet */ } });
         }
 
         /** Voorlezen (web/shared/voorlezen.js), als json; {} = stil. */

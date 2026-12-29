@@ -2,7 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { requireOwner } from "../auth.js";
 import { lastSeq } from "./changelog.js";
 import { choosePlacement, createJob, type JobType } from "./jobs.js";
-import type { ClusterService } from "./service.js";
+import type { ClusterService, NodeRow } from "./service.js";
 import { place } from "./places.js";
 import * as updates from "./updates.js";
 import { eerdere, voortgang } from "./voortgang.js";
@@ -18,6 +18,7 @@ import { wieVraagt } from "../security/onderhoud.js";
 import { keuze, klaar, stand, standaard } from "../onderhoud/keuze.js";
 import { onderhoudMet } from "../security/onderhoud.js";
 import { eigenServerRoutes } from "./eigenroutes.js";
+import { telefoonRoutes } from "./telefoon/routes.js";
 import { naarAppRoutes } from "./naarapp.js";
 import { cloudRoutes } from "./clouds.js";
 import { aanbiederRoutes } from "./aanbiederroutes.js";
@@ -36,6 +37,12 @@ export function setClusterService(s: ClusterService) {
 
 /** Voor onderdelen die alleen willen weten waar de cloud draait (src/zekerheid). */
 export const clusterService = () => svc;
+
+/** Hoe een server er vanaf deze server bij staat: wanneer hij voor het laatst antwoordde, en hoeveel wijzigingen hij nog moet ophalen. */
+function contact(s: ClusterService, n: NodeRow, laatste: number) {
+  const p = s.raft.peers.get(n.id), isSelf = n.id === s.self.id;
+  return { isSelf, lastContact: isSelf ? Date.now() : p?.lastContact ?? null, lag: n.kind === "data" && p?.lastContact ? Math.max(0, laatste - p.ackSeq) : isSelf ? 0 : null };
+}
 
 const ALLOWED: JobType[] = ["spawn", "move", "remove", "sleep", "drill", "snapshot"];
 
@@ -68,7 +75,7 @@ export function clusterRoutes(app: FastifyInstance) {
   onderdelenRoutes(app, () => svc);
   prijzenRoutes(app, () => svc);
   toetsRoutes(app, () => svc);
-  eigenServerRoutes(app, () => svc);
+  eigenServerRoutes(app, () => svc); telefoonRoutes(app, () => svc);
   naarAppRoutes(app, () => svc);
 
   /** Status van déze node (wordt niet doorgestuurd naar de leider). */
@@ -79,18 +86,13 @@ export function clusterRoutes(app: FastifyInstance) {
     const db = svc.db;
     const st = svc.raft.status();
     const ports = mailPorts(svc);
-    const nodes = svc.nodes("status != 'failed'").filter((n) => n.status !== "removed" || Date.now() - n.updated < 7 * 864e5).map((n) => {
-      const p = svc!.raft.peers.get(n.id);
-      return {
-        ...n, join_token_hash: undefined, place: place(n),
-        isLeader: n.id === st.leaderId,
-        isSelf: n.id === svc!.self.id,
-        lastContact: n.id === svc!.self.id ? Date.now() : p?.lastContact ?? null,
-        lag: n.kind === "data" && p?.lastContact ? Math.max(0, st.lastSeq - p.ackSeq) : n.id === svc!.self.id ? 0 : null,
-        // Firewall van vóór versie 1.30: mailprogramma's komen er niet in (vernieuwen lost het op).
-        mailPortsClosed: n.kind === "data" && ports[n.id]?.state === "dicht",
-      };
-    });
+    const nodes = svc.nodes("status != 'failed'").filter((n) => n.status !== "removed" || Date.now() - n.updated < 7 * 864e5).map((n) => ({
+      ...n, join_token_hash: undefined, place: place(n),
+      isLeader: n.id === st.leaderId,
+      ...contact(svc!, n, st.lastSeq),
+      // Firewall van vóór versie 1.30: mailprogramma's komen er niet in (vernieuwen lost het op).
+      mailPortsClosed: n.kind === "data" && ports[n.id]?.state === "dicht",
+    }));
     return {
       enabled: true,
       cluster: svc.cfg.cluster,
@@ -101,6 +103,8 @@ export function clusterRoutes(app: FastifyInstance) {
       lastSeq: lastSeq(db),
       durableSeq: st.durableSeq,
       sleeping: svc.getSetting("cluster_mode") === "sleeping",
+      /** Beslist er nu een telefoon mee? Dan telt die als scheidsrechter. */
+      telefoon: !!svc.raft.stemtTelefoon,
       policy: svc.policy(),
       providers: Object.keys(svc.cfg.providers),
       stores: svc.stores.map((s) => ({ name: s.name, purpose: s.purpose, country: s.config.country ?? null, uploadedSeq: svc!.storeProgress.get(s.name) ?? null })),
@@ -120,10 +124,13 @@ export function clusterRoutes(app: FastifyInstance) {
     if (!svc?.db) return { cluster: false };
     const voor = Number(req.query.voor) || undefined;
     if (voor) return { cluster: true, eerder: eerdere(voor) };
-    const loopt = voortgang(), u = loopt ? null : updates.updateSummary(svc);
+    const loopt = voortgang(), u = updates.updateSummary(svc), st = svc.raft.status();
     return {
       cluster: true, versie: VERSION(), loopt, eerder: eerdere(), aantal: svc.db.prepare("SELECT COUNT(*) FROM cluster_jobs WHERE type = 'update' AND status IN ('done','failed')").pluck().get(),
-      straks: u && { klaar: u.available, om: u.komt?.om ?? null, komt: u.komt?.version ?? null, wijze: u.mode, wacht: u.wacht, volgt: u.volgt, mislukt: u.failed && { versie: u.failed.version, fout: u.failed.error }, kijken: u.mode === "uit" ? null : u.checkError },
+      // Wat elke server nu draait (web/features/serverversies.js).
+      nodes: svc.nodes("status IN ('syncing','ready')").map((n) => ({ id: n.id, kind: n.kind, place: place(n), isLeader: n.id === st.leaderId, ...contact(svc!, n, st.lastSeq) })),
+      update: { nodes: Object.fromEntries(Object.entries(u.nodes).map(([id, n]) => [id, { version: n.version }])), running: u.running && { current: u.running.current } },
+      straks: loopt ? null : { klaar: u.available, om: u.komt?.om ?? null, komt: u.komt?.version ?? null, wijze: u.mode, wacht: u.wacht, volgt: u.volgt, mislukt: u.failed && { versie: u.failed.version, fout: u.failed.error }, kijken: u.mode === "uit" ? null : u.checkError },
     };
   });
 

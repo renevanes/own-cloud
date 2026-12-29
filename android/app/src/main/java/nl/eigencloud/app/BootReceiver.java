@@ -14,5 +14,6 @@ public final class BootReceiver extends BroadcastReceiver {
         KluisWekker.planAlles(c);
         FactuurSites.plan(c);
         Herinneringen.planAlles(c); // Android vergeet wekkers bij herstarten
+        ScheidsDienst.start(c); // en een dienst ook
     }
 }

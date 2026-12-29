@@ -9,6 +9,8 @@ export interface Member {
   clusterUrl: string; // http://ip:7946 — versleutelde node-tot-node berichten
   apiUrl?: string; // https://ip — webapp/API (voor doorsturen naar de leider)
   voter: boolean;
+  /** Geen server maar de telefoon van de eigenaar (telefoon/): stemt alleen, en houdt zelf een lijn open. clusterUrl is dan niet te bellen. */
+  telefoon?: boolean;
 }
 
 export interface Placement {

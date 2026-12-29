@@ -41,7 +41,7 @@ async function loadCluster() {
   $("#clusterSummary").innerHTML = [
     `<span class="pill ${c.sleeping ? "warn" : "ok"}">${c.sleeping ? "Slaapt" : "Wakker"}</span>`,
     `<span class="pill">Hoofdcloud: <b>${esc(c.nodes.find((n) => n.isLeader)?.place ?? c.leader)}</b></span>`,
-    `<span class="pill">${data} ${data === 1 ? "dataserver" : "dataservers"}${witness ? `, ${witness} ${witness === 1 ? "scheidsrechter" : "scheidsrechters"}` : ""}</span>`,
+    `<span class="pill">${data} ${data === 1 ? "dataserver" : "dataservers"}${witness ? `, ${witness} ${witness === 1 ? "scheidsrechter" : "scheidsrechters"}` : c.telefoon ? ", je telefoon beslist mee" : ""}</span>`,
     `<span class="pill">${countries.map((x) => FLAGS[x] || x).join(" ")} ${countries.length} ${countries.length === 1 ? "land" : "landen"}</span>`,
     // Niet elke aanbieder geeft een prijs door; dan geen € 0,00 beweren.
     priced.length ? `<span class="pill">${priced.length < active.length ? "vanaf " : ""}${eur(c.monthlyCost)} / maand</span>` : "",
@@ -54,7 +54,7 @@ async function loadCluster() {
   if ($("#nodeMap")) $("#nodeMap").innerHTML = europeMap(active.map((n) => ({ ...n, status: n.status })));
   $("#nodeCards").innerHTML = active.map((n) => {
     const nooit = n.status === "ready" && !n.isSelf && !n.lastContact, stale = n.status === "ready" && !n.isSelf && (nooit || Date.now() - n.lastContact > 15000);
-    const roleText = rolZin(n.kind, n.isLeader, data, witness);
+    const roleText = rolZin(n.kind, n.isLeader, data, witness + (c.telefoon ? 1 : 0));
     return `<div class="node ${n.isLeader ? "leader" : ""} ${stale ? "down" : ""}">
       <div class="top"><span class="flag">${FLAGS[n.country] || icoon("server")}</span><a class="name" href="${esc(onderdeelLink(n.id))}">${esc(n.place || n.id)}</a></div>
       <div class="meta"><span class="dot ${stale ? "stale" : n.status}"></span>${stale ? nooit ? "nog geen contact" : "onbereikbaar" : STATUS_NL[n.status] || n.status} · ${roleText}<br>

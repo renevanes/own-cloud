@@ -8,7 +8,7 @@ const ROL = { hoofd: "Hoofdserver", reserve: "Reserve", getuige: "Scheidsrechter
 const MIST = { reserve: "Nog geen reserve", getuige: "Nog geen scheidsrechter", kopie: "Nog geen back-up" };
 /** Vlak en letters van de badge per rol, in licht en donker hetzelfde. */
 const KLEUR = { hoofd: ["#ffd45e", "#2a2100"], reserve: ["#0f6b50", "#ffffff"], getuige: ["#cfe0ff", "#17356b"], kopie: ["#bfe6d7", "#07301f"], thuis: ["#f3dcc3", "#4a2a08"] };
-export const ROLLEN = Object.keys(ROL), rolNaam = (p) => ROL[p.soort], mistNaam = (soort) => MIST[soort];
+export const ROLLEN = Object.keys(ROL), rolNaam = (p) => (p.telefoon ? "Je telefoon" : ROL[p.soort]), mistNaam = (soort) => MIST[soort];
 
 export const kort = (t, max) => (t.length > max ? `${t.slice(0, Math.max(1, max - 1)).trimEnd()}…` : t);
 const kast = `<rect x="-42" y="-50" width="84" height="102" rx="10" class="ct-wit"/>${[0, 1, 2].map((i) => `<rect x="-32" y="${-38 + i * 28}" width="64" height="20" rx="4" class="ct-in"/><rect x="-26" y="${-31 + i * 28}" width="30" height="6" rx="3" class="ct-vol"/><circle cx="22" cy="${-28 + i * 28}" r="3.5" class="ct-lamp"/>`).join("")}`;
@@ -39,7 +39,7 @@ export function verdeel(plekken) {
 const land = (cc) => new Intl.DisplayNames("nl-NL", { type: "region" }).of(cc);
 /** De plaats van een plek, en [plaats, bedrijf] voor onder de tekening. */
 export const plaatsVan = (p) => p.stad ?? (p.land ? land(p.land) : p.naam);
-export const waarStaat = (p) => [plaatsVan(p), (p.cloud || p.stad || p.land) && p.naam !== plaatsVan(p) ? p.naam : ""];
+export const waarStaat = (p) => p.telefoon ? ["", ""] : [plaatsVan(p), (p.cloud || p.stad || p.land) && p.naam !== plaatsVan(p) ? p.naam : ""];
 
 /** De hele tekening. `waar(p)` geeft [plaats, bedrijf] als gewone tekst; `esc` maakt die veilig. `vast`: alleen om te bekijken, je kunt niets aantikken; een schermlezer hoort dan in één keer wat erop staat. */
 export function tekening(plekken, { waar, esc, vast = false }) {
@@ -61,16 +61,16 @@ export function tekening(plekken, { waar, esc, vast = false }) {
     return `<rect x="${x - breed / 2}" y="${y - 15}" width="${breed}" height="${r[0] ? 22 + r.length * 16 : 21}" class="ct-achter"/>${tekst(x, y, kort(naam, Math.floor(breed / 7.4)), "ct-naam")}${r.filter(Boolean).map((t, i) => tekst(x, y + 17 + i * 16, t, "ct-waar")).join("")}`;
   };
   const ding = (p, x, y, onder, breed, smal, naam) => {
-    const soort = p.mist ?? p.soort, s = schaal(soort, smal), titel = p.mist ? MIST[p.mist] : p.werkt ? naam ?? ROL[soort] : soort === "thuis" ? "Niet bij" : "Reageert niet", plek = p.mist || soort === "thuis" ? [] : waar(p);
+    const soort = p.mist ?? p.soort, s = schaal(soort, smal), titel = p.mist ? MIST[p.mist] : p.werkt ? naam ?? rolNaam(p) : soort === "thuis" ? "Niet bij" : p.telefoon ? "Niet bereikbaar" : "Reageert niet", plek = p.mist || soort === "thuis" ? [] : waar(p);
     const [kop, onderschrift] = p.mist === "getuige" ? ["Nog geen", ["scheidsrechter"]] : [titel, plek]; // de hele naam past niet tussen de servers
     const teken = p.mist ? "" : !p.werkt ? kruis : soort === "hoofd" ? kroon : "", [hx, hy] = HOEK[soort];
-    const zeg = [p.mist ? "" : ROL[soort], ...plek, p.mist ? MIST[p.mist] : p.werkt ? "" : titel].filter(Boolean).join(", ");
+    const zeg = [p.mist ? "" : rolNaam(p), ...plek, p.mist ? MIST[p.mist] : p.werkt ? "" : titel].filter(Boolean).join(", ");
     return `<g ${knop}class="ct-ding${p.mist || p.werkt ? "" : " ct-stuk"}" ${p.mist ? `data-mist="${p.mist}"` : `data-plek="${p.nr}"`} aria-label="${esc(zeg)}"><rect x="${x - breed / 2}" y="${y - 50 * s}" width="${breed}" height="${onder - y + 50 * s + 24}" rx="12" class="ct-raak"/>
-      <g transform="translate(${x} ${y}) scale(${s})"><g class="ct-beeld">${p.mist ? leeg[p.mist] : VORM[soort]}</g>${teken ? `<g transform="translate(${hx} ${hy})">${teken}</g>` : ""}</g>${bij(x, onder, kop, onderschrift, breed)}</g>`;
+      <g transform="translate(${x} ${y}) scale(${s})"><g class="ct-beeld">${p.mist ? leeg[p.mist] : p.telefoon ? `<g transform="scale(.5)">${telefoon}</g>` : VORM[soort]}</g>${teken ? `<g transform="translate(${hx} ${hy})">${teken}</g>` : ""}</g>${bij(x, onder, kop, onderschrift, breed)}</g>`;
   };
   const smalB = v.boven.length > 2, smalO = v.onder.length > 2, stand = (n, breed) => (n > 2 ? breed : 164);
   const meer = (o, x) => { const n = o.meer.length, stuk = o.meer.some((p) => !p.werkt); return `<g ${knop}class="ct-ding" data-meer="${o.meer.map((p) => p.nr).join()}" aria-label="${n === 1 ? "Nog één back-up" : `Nog ${n} back-ups`}"><circle cx="${x}" cy="${O}" r="25" class="ct-knop${stuk ? " ct-mis" : ""}"/><text x="${x}" y="${O + 6}" class="ct-plus">+${n}</text></g>`; };
-  const alles = plekken.map((p) => [ROL[p.soort], ...(p.soort === "thuis" ? [] : waar(p))].filter(Boolean).join(", ")).join("; ");
+  const alles = plekken.map((p) => [rolNaam(p), ...(p.soort === "thuis" ? [] : waar(p))].filter(Boolean).join(", ")).join("; ");
   return `<svg class="ct${vast ? " ct-vast" : ""}" viewBox="0 0 ${B} ${H}" ${vast ? `role="img" aria-label="${esc(alles)}"` : `role="group" aria-label="Tekening van je cloud"`}>${lijnen}
     <g transform="translate(179 52) scale(.7)">${telefoon}</g><text x="212" y="48" class="ct-naam ct-links">Jij</text>
     ${v.boven.map((p, i) => ding(p, xb[i], Y, Y + 64, stand(v.boven.length, 114), smalB)).join("")}

@@ -101,6 +101,11 @@ jrun VaultTest
 jrun SmtpTest SMTP_INFO="$BUILD/smtp-info.json"
 jrun ConsoleApiTest
 
+# De telefoon die meestemt over de leiding: eerst de regels, dan de lijn met een cloud van echte servers.
+run android-scheids.ts npx tsx scripts/android-scheids.ts "$BUILD/scheids.json"
+jrun ScheidsTest SCHEIDS_JSON="$BUILD/scheids.json"
+run telefoon-cloud env TELEFOON_JAVA="$CP" npm test -- test/telefoon-cloud.test.ts test/telefoon-loskoppelen.test.ts
+
 # Agenda en foto's op deze telefoon: ICS gelijk aan de cloud, reservekopie/herstel, Takeout, foto-cache.
 run telefoon-golden.ts npx tsx scripts/telefoon-golden.ts maak "$BUILD/telefoon-golden.json"
 jrun AgendaIcsTest

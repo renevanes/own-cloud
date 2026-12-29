@@ -7,14 +7,14 @@
 .vanzelf-standen { display: grid; gap: 14px; margin-bottom: 20px; }
 /* Wanneer bijwerken (features/bijwerktijd.js). */
 .tijdkeuze { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-/* Per server de versie (features/serverversies.js). */
-#serverVersies ul { list-style: none; margin: 0 0 16px; padding: 0; }
-#serverVersies li { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
-#serverVersies li b, #serverVersies li small { display: block; overflow-wrap: anywhere; }
-#serverVersies li small { color: var(--muted); }
-#serverVersies li[data-stand="goed"] svg { color: var(--accent); }
-#serverVersies li[data-stand="stil"] svg { color: var(--danger); }
-#serverVersies .versie-nr { font-variant-numeric: tabular-nums; }
+/* Per server en per app de versie (features/serverversies.js). */
+.versielijst { list-style: none; margin: 0 0 16px; padding: 0; }
+.versielijst li { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+.versielijst li b, .versielijst li small { display: block; overflow-wrap: anywhere; }
+.versielijst li small { color: var(--muted); }
+.versielijst li[data-stand="goed"] svg { color: var(--accent); }
+.versielijst li[data-stand="stil"] svg { color: var(--danger); }
+.versielijst .versie-nr { font-variant-numeric: tabular-nums; }
 /* Is de versie echt (features/echt.js). */
 #echtheid { margin-bottom: 16px; } #echtheid .noodhulp-vak { margin-top: 16px; } #echtheid .form-msg:empty { display: none; }
 .echt-lijst { list-style: none; margin: 0 0 12px; padding: 0; }

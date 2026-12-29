@@ -5,7 +5,7 @@
 import { TREDEN, trede, type PlanServer, type Trede, type Voorkeur } from "./afweging.js";
 import { eisenVan, namen } from "./toets/eisen.js";
 
-export interface Regels { snapshotEveryHours: number; /** Elke hoeveel dagen een volledige proef (backupdoelen.ts). */ proefDagen: number; retentionDays: number; /** Trede van oude bestanden. */ opslag: number; /** Per opslagplaats het bedrijf. */ kopieen: string[]; /** Haalt een NAS ook zelf een kopie op (thuiskopie.ts)? */ thuis?: boolean }
+export interface Regels { snapshotEveryHours: number; /** Elke hoeveel dagen een volledige proef (backupdoelen.ts). */ proefDagen: number; retentionDays: number; /** Trede van oude bestanden. */ opslag: number; /** Per opslagplaats het bedrijf. */ kopieen: string[]; /** Beslist er een telefoon mee in plaats van een derde server? */ telefoon?: boolean; /** Haalt een NAS ook zelf een kopie op (thuiskopie.ts)? */ thuis?: boolean }
 export interface Gevolg { naam: string; waarde: string; /** Hoe het nu is, als dat anders is. */ nu?: string }
 
 const uniek = (l: string[]) => [...new Set(l.filter(Boolean))];
@@ -21,9 +21,10 @@ const steden = (s: PlanServer[]) => uniek(s.map((x) => x.stad));
 const bedrijven = (s: PlanServer[]) => uniek(s.map((x) => x.naam));
 
 /** De aantallen in één regel, voor in de lijst met profielen. */
-export const inHetKort = (s: PlanServer[], kopieen?: number) => [aantal.servers(s.length), aantal.steden(Math.max(1, steden(s).length)), aantal.bedrijven(bedrijven(s).length), ...(kopieen ? [aantal.kopieen(kopieen)] : [])];
+export const inHetKort = (s: PlanServer[], kopieen?: number, telefoon = false) => [aantal.servers(s.length), ...(telefoon && s.length === 2 ? ["je telefoon beslist mee"] : []), aantal.steden(Math.max(1, steden(s).length)), aantal.bedrijven(bedrijven(s).length), ...(kopieen ? [aantal.kopieen(kopieen)] : [])];
 
 const UITVAL = ["Even offline, dan terug uit je back-up", "De reserve neemt het over", "Werkt door, ook als een stad uitvalt", "Werkt door, ook als de cloud onder je hoofdserver uitvalt", "Werkt door, ook als een hele cloud uitvalt"];
+const UITVAL_TELEFOON = [UITVAL[0], "De reserve neemt het over, als je telefoon aan staat", "Werkt door als een stad uitvalt, als je telefoon aan staat", "Werkt door als de cloud onder je hoofdserver uitvalt, als je telefoon aan staat"];
 const HELEMAAL: Record<number, string> = { 14: "Elke dag een deel, en elke twee weken helemaal", 30: "Elke dag een deel, en elke maand helemaal", 60: "Elke dag een deel, en elke twee maanden helemaal", 90: "Elke dag een deel, en elk kwartaal helemaal", 180: "Elke dag een deel, en elk half jaar helemaal" };
 
 function maten(s: PlanServer[]) {
@@ -32,12 +33,12 @@ function maten(s: PlanServer[]) {
 }
 
 function regel(s: PlanServer[], r: Regels): [string, string][] {
-  const data = s.filter((x) => x.kind === "data").length, m = maten(s), plek = steden(s), bij = bedrijven(s), kopie = uniek(r.kopieen);
+  const data = s.filter((x) => x.kind === "data").length, m = maten(s), plek = steden(s), bij = bedrijven(s), kopie = uniek(r.kopieen), telefoon = !!r.telefoon && data === 2 && s.length === 2;
   return [
-    ["Servers", data === s.length ? aantal.servers(data) : `${data} met al je gegevens, en een scheidsrechter`],
+    ["Servers", telefoon ? `${aantal.servers(data)}, en je telefoon beslist mee` : data === s.length ? aantal.servers(data) : `${data} met al je gegevens, en een scheidsrechter`],
     ["Plekken", plek.length === 1 ? `1 stad: ${plek[0]}` : plek.length ? `${plek.length} steden: ${plek.join(", ")}` : "Eigen server"],
     ["Clouds", bij.length === 1 ? bij[0] : `${bij.length}: ${bij.join(", ")}`],
-    ["Als er iets uitvalt", UITVAL[trede(s.map((x) => ({ ...x, oordeel: "", vast: false })))]],
+    ["Als er iets uitvalt", (telefoon ? UITVAL_TELEFOON : UITVAL)[trede(s.map((x) => ({ ...x, oordeel: "", vast: false })), telefoon)]],
     ["Snelheid", m.cpus === null || m.ram === null ? "Nog niet bekend" : m.cpus === 1 ? `1 processor en ${Math.round(m.ram)} GB geheugen` : `${m.cpus} processors en ${Math.round(m.ram)} GB geheugen`],
     ["Schijf per server", m.schijf === null ? "Nog niet bekend" : `${m.schijf} GB`],
     ["Back-ups", (r.kopieen.length ? (r.kopieen.length === 1 ? `1 kopie buiten je servers, bij ${kopie[0]}` : `${r.kopieen.length} kopieën buiten je servers, bij ${kopie.join(", ")}`) : "Geen") + (r.thuis ? ", en je kopie thuis" : "")],

@@ -2,10 +2,13 @@
  "Bijgewerkt en doet mee": "Updated and taking part",
  "Nog niet op versie {0}": "Not on version {0} yet",
  "Wordt nu bijgewerkt": "Being updated now",
+ "App op deze telefoon": "App on this phone",
  "Antwoordt niet": "Not answering",
  "Versie nog niet bekend": "Version not known yet",
  "Je server is bijgewerkt.": "Your server is up to date.",
  "Alle {0} servers zijn bijgewerkt en doen mee.": "All {0} servers are up to date and taking part.",
+ "App op {0}": "App on {0}",
+ "Open de app één keer, dan staat hier welke versie hij heeft": "Open the app once, then its version is shown here",
  "{0} van de {1} servers zijn klaar.": "{0} of the {1} servers are done.",
  ". Nog {0} wijzigingen op te halen": ". {0} changes still to fetch"
 }

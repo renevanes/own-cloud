@@ -34,7 +34,7 @@ function pas(anders: Record<string, unknown> = {}, o: { kop?: Record<string, unk
   return `${data}.${crypto.sign("sha256", Buffer.from(data), (o.vals ? vreemd : paar).privateKey).toString("base64url")}`;
 }
 const gebeurd: string[] = [];
-const svc: any = { db, self: { id: "a" }, cfg: { domain: "proef.nl", masterKey: "m", providers: {}, dns: [], cluster: "proef", image: {} }, stores: [], nodes: () => [], policy: () => ({ autoReplaceAfterMin: 1440, ...JSON.parse(getSetting("cluster_policy") || "{}") }), getSetting, setSettingRaw: setSetting, event: (_: string, m: string) => { gebeurd.push(m); } };
+const svc: any = { db, self: { id: "a" }, cfg: { domain: "proef.nl", masterKey: "m", providers: {}, dns: [], cluster: "proef", image: {} }, stores: [], raft: { stemtTelefoon: null }, nodes: () => [], policy: () => ({ autoReplaceAfterMin: 1440, ...JSON.parse(getSetting("cluster_policy") || "{}") }), getSetting, setSettingRaw: setSetting, event: (_: string, m: string) => { gebeurd.push(m); } };
 const berichten = (soort: string) => (db.prepare("SELECT titel FROM meldingen WHERE soort = ? ORDER BY id").pluck().all(soort) as string[]);
 
 test("de standen: wat vanzelf gaat, wat gevraagd wordt, en per handeling anders", () => {

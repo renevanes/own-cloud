@@ -9,7 +9,8 @@ import { createAanbieders } from "./profielaanbieders.js";
 import { adresHtml } from "./profieladres.js";
 import { createSchuiven, eur } from "./profielschuiven.js";
 
-const TREDEN = ["uitval", "kopie", "eigendom", "prijs", "rust", "backup", "opslag", "kracht", "ruimte", "kleiner"];
+const MEER = ["snel", "ruim"];
+const TREDEN = ["uitval", "beslist", "kopie", "eigendom", "prijs", "rust", "backup", "opslag", "kracht", "ruimte", "kleiner"];
 const LAAG = { gewoon: (x) => `Gewoon: ${x}`, zuinig: (x) => `Goedkoper: ${x}`, archief: (x) => `Archief: ${x}` };
 const gb = (b) => (b >= 1e9 ? `${(b / 1e9).toLocaleString("nl-NL", { maximumFractionDigits: 1 })} GB` : `${Math.round(b / 1e6)} MB`);
 const moment = (ts) => new Date(ts).toLocaleString("nl-NL", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
@@ -25,7 +26,7 @@ export function createProfiel({ api, esc, section, me, houdBij }) {
   const gekozen = () => p.profielen.find((x) => x.id === p.voorkeur?.profiel);
   // Tijdens het bijwerken kan een server van een vorige versie antwoorden; die kent nog geen eisen.
   const eigenEisen = () => !!p.eisen && Object.keys(p.eisen).some((c) => p.eisen[c] !== gekozen().eisen[c]);
-  const aangepast = () => TREDEN.some((t) => gekozen().v[t] !== p.voorkeur[t]) || eigenEisen();
+  const aangepast = () => TREDEN.some((t) => (gekozen().v[t] ?? 0) !== (p.voorkeur[t] ?? 0)) || eigenEisen();
   const servernaam = (s) => (s.kind === "data" ? "Server met je gegevens" : "Scheidsrechter");
   const serverRij = (s, soort) => `<li data-teken="${s.kind === "data" ? "server" : "recht"}"><div><span class="sv-naam"><b>${esc(s.stad ? `${s.naam}, ${s.stad}` : s.naam)}</b><small>${servernaam(s)}${s.bedrag ? `, ${eur(s.bedrag)}` : ""}</small></span><span class="sv-merk ${soort === "erbij" ? "goed" : soort === "weg" ? "slecht" : "onbekend"}">${soort === "erbij" ? "Erbij" : soort === "weg" ? "Weg" : "Blijft"}</span></div></li>`;
   const backupRij = (s, weer) => `<li data-teken="bewaar"><div><span class="sv-naam"><b>${esc(s.plek ? `${s.bedrijf}, ${s.plek}` : s.bedrijf)}</b><small>Back-up</small></span><span class="sv-merk ${weer ? "goed" : "slecht"}">${weer ? "Weer mee" : "Los"}</span></div></li>`;
@@ -78,6 +79,9 @@ export function createProfiel({ api, esc, section, me, houdBij }) {
       <p class="muted">Per soort gegevens kiezen, prijzen en uitleg: <a href="#instellingen/opslagsoorten">Soorten opslag</a>.</p>`;
   }
 
+  /** De profielen om uit te kiezen. Wat vooral over snelheid en schijf gaat staat apart, dan blijft de lijst kort. */
+  const keuzes = (l) => { const v = p.voorkeur, bezig = !!FASE[p.werk?.fase]; return `<ul class="sv-lijst">${l.map((x) => `<li><button type="button" data-profiel="${x.id}" ${bezig ? "disabled" : ""}><span class="sv-naam"><span class="pf-kop"><b>${esc(x.naam)}</b>${v?.profiel === x.id ? `<span class="sv-merk goed">Gekozen</span>` : x.aanrader && !v ? `<span class="sv-merk goed">Aanrader</span>` : ""}</span><small>${x.bedrag === null ? "Past niet binnen je grens" : x.gehaald ? `${eur(x.bedrag)} per maand` : `${eur(x.bedrag)} per maand, lukt nog niet helemaal`}</small>${x.kort ? `<small>${x.kort.map(esc).join(", ")}</small>` : ""}</span></button></li>`).join("")}</ul>`; };
+
   function teken() {
     const v = p.voorkeur, g = v && gekozen(), bezig = !!FASE[p.werk?.fase];
     if (!v && fold.open === "Advies") fold.open = "Laatste aanpassing";
@@ -85,10 +89,10 @@ export function createProfiel({ api, esc, section, me, houdBij }) {
       ${v ? `<p class="pf-nu" data-nofold>${tegel(icoonVan(g.naam) ?? "recht")}<span><b>${esc(g.naam)}</b>${aangepast() ? ", door jou bijgesteld" : ""}${p.plan ? ` · nu ${eur(p.plan.nu)} per maand` : ""}</span></p>` : `<p class="muted">Kies wat je belangrijk vindt. Je cloud kijkt dan steeds opnieuw welke plek daar het beste bij past.</p>`}
       <button type="button" class="ghost pf-knop" data-bijstellen data-nofold ${bezig ? "disabled" : ""}>Zelf bijstellen met schuiven</button>
       ${!v && (bezig || p.terug || p.werk?.fase === "mislukt") ? `<h3 data-state="${bezig ? "Bezig" : ""}">Laatste aanpassing</h3>${advies()}` : ""}
-      ${v ? `<h3 data-state="${bezig ? "Bezig" : ietsTeDoen(p.plan) ? "Er is iets te doen" : p.plan ? "Alles goed" : "Lukt niet"}">Advies</h3>${advies()}` : ""}
+      ${v ? `<h3 data-state="${bezig ? "Bezig" : ietsTeDoen(p.plan) ? "Er is iets te doen" : p.plan ? "Alles goed" : "Lukt niet"}">Advies</h3>${advies()}${v.beslist ? `<p><a href="#instellingen/meebeslissen">Je telefoon koppelen, en zien hoe vaak hij bereikbaar is</a></p>` : ""}` : ""}
       ${p.gevolgen ? `<h3>Wat dit betekent</h3>${gevolgen(p.gevolgen)}` : ""}
       <h3 data-state="${v ? esc(g.naam) : ""}">Kies een profiel</h3>
-      <ul class="sv-lijst">${p.profielen.map((x) => `<li><button type="button" data-profiel="${x.id}" ${bezig ? "disabled" : ""}><span class="sv-naam"><span class="pf-kop"><b>${esc(x.naam)}</b>${v?.profiel === x.id ? `<span class="sv-merk goed">Gekozen</span>` : x.aanrader && !v ? `<span class="sv-merk goed">Aanrader</span>` : ""}</span><small>${x.bedrag === null ? "Past niet binnen je grens" : x.gehaald ? `${eur(x.bedrag)} per maand` : `${eur(x.bedrag)} per maand, lukt nog niet helemaal`}</small>${x.kort ? `<small>${x.kort.map(esc).join(", ")}</small>` : ""}</span></button></li>`).join("")}</ul>
+      ${keuzes(p.profielen.filter((x) => !MEER.includes(x.id)))}<details class="fold" data-nofold ${MEER.includes(v?.profiel) ? "open" : ""}><summary>Sneller, of meer ruimte</summary>${keuzes(p.profielen.filter((x) => MEER.includes(x.id)))}</details>
       ${v && p.eisen ? `<h3 data-state="${eigenEisen() ? "Door jou bijgesteld" : esc(g.naam)}">Eisen aan aanbieders</h3>${eisen.html(p)}<div class="row wrap"><button type="button" class="ghost" data-eisen ${bezig ? "disabled" : ""}>Eisen aanpassen</button><a href="#instellingen/beoordeling">Alle beoordelingen</a></div>` : ""}
       ${p.aanbieders?.length ? `<h3 data-state="${wie.stand(p.aanbieders)}">Aanbieders</h3>${wie.html(p.aanbieders, bezig)}` : ""}
       ${v ? `<h3 data-state="${oud() ? "Aan" : "Uit"}">Oude bestanden</h3>${bestanden()}` : ""}
