@@ -90,6 +90,9 @@ int main(int n, char **a) {
   static const char *LEZEN[] = { "/usr", "/lib", "/lib64", "/bin", "/opt", "/etc/fonts", "/etc/ld.so.cache", "/etc/ld.so.conf", "/etc/ld.so.conf.d", "/etc/chromium.d", "/etc/ssl",
     "/proc", "/sys/devices/system/cpu", "/dev/urandom", "/dev/random", "/dev/zero" };
   for (size_t i = 0; i < sizeof LEZEN / sizeof *LEZEN; i++) pad(set, LEZEN[i], lees);
+#ifdef PROEF_LEZEN /* alleen voor de proeven (test/helpers/webbrowser.ts): daar staat de browser in een map van Playwright */
+  pad(set, PROEF_LEZEN, lees);
+#endif
   pad(set, "/dev/null", F_READ | F_WRITE); pad(set, "/dev/shm", alles); pad(set, a[1], alles);
   struct l_poort q = { N_CONNECT, (uint64_t)poort };
   if (syscall(L_ADD, set, 2, &q, 0)) stop(MIS, "poort");

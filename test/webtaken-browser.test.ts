@@ -22,6 +22,8 @@ const { sluit, tijden, webtaakRonde, zitting } = await import("../src/webtaken/z
 
 const er = maakHok(tmp); if (er) Object.assign(bron, er); bron.geheugen = () => ({ vrij: 3000, totaal: 4000 });
 const skip = !er ? "geen browser op deze computer" : kanNiet() === "slot" ? "deze computer kan het hok niet maken" : false;
+// Deze proeven bewaken de afscherming. Bij GitHub horen ze altijd te draaien: stilletjes overslaan telt daar als mislukt.
+if (skip && process.env.CI) throw new Error(`de proeven met webtaken draaien niet: ${skip}`);
 let app: Awaited<ReturnType<typeof buildApp>>, token = "", site: NepWebsite;
 const call = (method: string, url: string, payload?: unknown) => app.inject({ method: method as "GET", url: `/api/webtaken${url}`, payload: payload as never, headers: { authorization: `Bearer ${token}` } });
 const doe = async (method: string, url: string, body?: unknown) => { const r = await call(method, url, body); assert.equal(r.statusCode, 200, r.body); return r.json(); };

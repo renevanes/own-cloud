@@ -55,6 +55,8 @@ export interface Opgehaald { naam: string; pad: string; grootte: number }
 interface Blad { target: string; sessie: string; frame: string; van?: string; wereld?: number }
 
 const slaap = (ms: number) => new Promise<void>((k) => setTimeout(k, ms));
+/** Gegevens als stukje code: ook tekens die in een pagina iets betekenen, blijven gewoon tekst. */
+const alsCode = (o: unknown) => JSON.stringify(o).replace(/[<>/\u2028\u2029]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`);
 
 export class Browser {
   private bladen: Blad[] = []; private klok?: NodeJS.Timeout; private halen = new Map<string, { naam: string; grootte: number; af: boolean }>();
@@ -117,7 +119,7 @@ export class Browser {
     await Promise.all([l.stuur("Page.enable", {}, s), l.stuur("Network.enable", { maxTotalBufferSize: 0, maxResourceBufferSize: 0 }, s),
       l.stuur("Emulation.setDeviceMetricsOverride", { width: this.maat.breed, height: this.maat.hoog, deviceScaleFactor: this.maat.breed > 600 ? 1 : 1.5, mobile: this.maat.breed < 600 }, s), l.stuur("Emulation.setTouchEmulationEnabled", { enabled: false }, s)]);
     // Waar een website iets onthoudt buiten de koekjes om: alleen terugzetten zolang er nog niets staat.
-    if (Object.keys(this.opslag).length) await l.stuur("Page.addScriptToEvaluateOnNewDocument", { worldName: "wt-opslag", source: `(() => { try { const o = ${JSON.stringify(this.opslag)}[location.origin]; if (!o || localStorage.length || sessionStorage.length) return; for (const k in o.l) localStorage.setItem(k, o.l[k]); for (const k in o.s) sessionStorage.setItem(k, o.s[k]); } catch {} })()` }, s);
+    if (Object.keys(this.opslag).length) await l.stuur("Page.addScriptToEvaluateOnNewDocument", { worldName: "wt-opslag", source: `(() => { try { const o = ${alsCode(this.opslag)}[location.origin]; if (!o || localStorage.length || sessionStorage.length) return; for (const k in o.l) localStorage.setItem(k, o.l[k]); for (const k in o.s) sessionStorage.setItem(k, o.s[k]); } catch {} })()` }, s);
     const { frameTree } = await l.stuur<{ frameTree: { frame: { id: string; url: string } } }>("Page.getFrameTree", {}, s), b: Blad = { target, sessie: s, frame: frameTree.frame.id, van };
     this.bladen.push(b); if (van) this.gaat(frameTree.frame.url); await this.kijk(b);
   }
