@@ -48,9 +48,12 @@ concurrency:
   group: release-publication
   cancel-in-progress: false
 jobs:
+  # Op een ARM-machine, en niet voor niets: zijn alle 20 plekken bezet, dan geeft GitHub een vrije plek eerder aan een soort machine waar weinig op wacht.
+  # Van 27 tot 29-12-2026 wachtte ARM hooguit 4,3 minuten, terwijl gewone taken van hetzelfde moment tot 48 minuten wachtten. Deze taak draait twee keer per
+  # uitgave en alles wacht erop. Hij gebruikt alleen git, gh en python3, en die doen daar precies hetzelfde.
   versie:
     if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 15
     permissions:
       contents: write   # alleen om een versiecommit te maken voor een samengevoegd voorstel (zie hieronder)

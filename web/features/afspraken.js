@@ -5,7 +5,7 @@
 import { icoon } from "/shared/iconen.js";
 import { oneOpen, phoneScreen } from "./fold.js";
 
-const LAAG = { dienst: "je aanbieder", cloud: "de eigenaar van de cloud", groep: "een groep waar je in zit" };
+const LAAG = { dienst: "je aanbieder", cloud: "de eigenaar van de cloud", groep: "een groep waar je in zit", recht: "de eigenaar van de cloud" };
 /** Een app (bij Meer) staat aan of uit; iets anders mag of mag niet, of is ja of nee. */
 const WOORD = [["Mag", "Mag niet"], ["Aan", "Uit"], ["Ja", "Nee"]], JA_NEE = ["tweede-stap", "vrij-bezet"];
 const heet = (i, w) => (i.keuzes ? i.keuzes.find(([k]) => k === w)?.[1] ?? String(w) : i.soort === "aan" ? WOORD[i.elders ? 1 : JA_NEE.includes(i.id) ? 2 : 0][w ? 0 : 1] : String(w));
@@ -18,7 +18,7 @@ function veld(esc, i, w) {
 const lees = (el) => (el.type === "number" ? Number(el.value) : JSON.parse(el.value));
 
 /** De onderwerpen, in deze volgorde. Waar een regel bij hoort staat bij de regel zelf (`vak` in src/beleid/lijst.ts). */
-const VAKKEN = [["delen", "Delen en links"], ["mail", "Mail"], ["toegang", "Inloggen en toegang"], ["bewaren", "Hoe lang iets blijft"], ["server", "Drukte en grenzen"], ["elders", "Onderdelen"]];
+const VAKKEN = [["delen", "Delen en links"], ["mail", "Mail"], ["lekken", "Datalekken voorkomen"], ["toegang", "Inloggen en toegang"], ["bewaren", "Hoe lang iets blijft"], ["server", "Drukte en grenzen"], ["elders", "Onderdelen"]];
 
 /** Zet de regel met deze id open, met de blokken waar hij in zit. Op de telefoon staat er per laag hooguit één open. */
 function klap(plek, id) {
@@ -32,7 +32,7 @@ export function regelLijst(plek, { api, esc }, pad, laag, gegevens, na) {
   const rij = (i) => {
     const nu = i[laag], vast = vastDoor(i), hoger = (laag === "groep" && i.cloud) || i.dienst, basis = hoger?.waarde ?? i.standaard;
     const zin = vast ? `Vastgezet door ${vast}: ${heet(i, hoger.waarde)}` : !nu ? `Geen regel: ${heet(i, basis)}` : nu.stand === "verplicht" ? `Verplicht: ${heet(i, nu.waarde)}` : `Vooraf ingevuld: ${heet(i, nu.waarde)}`;
-    return `<details class="fold regel" data-id="${esc(i.id)}"><summary><span>${esc(i.naam)}<small>${esc(zin)}</small></span></summary><p class="muted">${esc(i.uitleg)}</p>${vast ? "" : `<form>
+    return `<details class="fold regel" data-id="${esc(i.id)}"><summary data-teken="${esc(i.icoon ?? "")}"><span>${esc(i.naam)}<small>${esc(zin)}</small></span></summary><p class="muted">${esc(i.uitleg)}</p>${vast ? "" : `<form>
         <label>Regel<select name="stand"><option value="vrij">Geen regel</option><option value="voor" ${nu?.stand === "voor" ? "selected" : ""}>Vooraf ingevuld, afwijken mag</option><option value="verplicht" ${nu?.stand === "verplicht" ? "selected" : ""}>Verplicht voor iedereen</option></select></label>
         <label data-waarde>Wat geldt er?${veld(esc, i, nu?.waarde ?? basis)}</label><p class="error" role="alert"></p><div class="row"><span class="grow"></span><button class="primary">Opslaan</button></div></form>`}</details>`;
   };
@@ -65,7 +65,7 @@ function maak({ api, esc, me, section }) {
     plek.innerHTML = (d.instellingen.map((i) => {
       const vast = i.stand === "verplicht" || i.alleenBeheer, door = vast && LAAG[i.laag], nu = `${esc(heet(i, i.waarde))}${door ? `, gekozen door ${door}` : ""}`;
       const uitleg = `<p class="muted">${esc(i.uitleg)}</p>${vast ? `<p>${icoon("slot")} ${nu}</p>` : `<label>Jouw keuze${veld(esc, i, i.waarde)}</label>`}<p class="error" role="alert"></p>`;
-      return phoneScreen() ? `<details class="fold regel" data-id="${esc(i.id)}"><summary><span>${esc(i.naam)}<small>${nu}</small></span></summary>${uitleg}</details>` : `<div class="regel" data-id="${esc(i.id)}"><b>${esc(i.naam)}</b>${uitleg}</div>`;
+      return phoneScreen() ? `<details class="fold regel" data-id="${esc(i.id)}"><summary data-teken="${esc(i.icoon ?? "")}"><span>${esc(i.naam)}<small>${nu}</small></span></summary>${uitleg}</details>` : `<div class="regel" data-id="${esc(i.id)}"><b>${esc(i.naam)}</b>${uitleg}</div>`;
     }).join("") || "<p>Er gelden geen regels voor je.</p>");
     klap(plek, open);
     for (const el of plek.querySelectorAll("[name=waarde]")) el.onchange = async () => {

@@ -12,7 +12,8 @@ import { keysFor, writeClusterConfig, type ClusterConfig, type Keys, type Member
 import { BestandEerst } from "./bestandeerst.js";
 import { haalIn } from "./inhalen.js";
 import { Zoektocht, telling } from "./kwijt.js";
-import { backupDagen } from "../bewaren.js";
+import { keuzes, schemaVoor } from "./backupkeuzes.js";
+import { losRonde, teWissen, weggooikeuze } from "./lossebackups.js";
 import { snapshotNodig, listSnapshots, prune, storedUpTo } from "./backup.js";
 import { hoeVer } from "./hoever.js";
 import { makeStore, type ObjectStore, type StoreConfig } from "./stores.js";
@@ -55,6 +56,7 @@ import { pakUit, staatHier } from "../ingepakt.js";
 import type { Stand } from "../kosten.js";
 import { adapters, getAdapter } from "./adapters.js";
 import { EIGEN_INST, pasToe } from "./aanbiedereigen.js";
+import { onderdelenRonde } from "./onderdelen/ronde.js";
 import { prijsRonde } from "./prijzen.js";
 import { profielRonde } from "./profiel.js";
 import { toetsRonde } from "./toets/ronde.js";
@@ -278,6 +280,7 @@ export class ClusterService {
     if (!this.db) return true;
     if (!this.raft.isLeader()) return false;
     const seq = lastSeq(this.db);
+    this.eerst.isAf(); // hier is deze wijziging af: komt er zo meteen een bij die op een bestand wacht, dan houdt die deze niet op
     const pending = (this.db.prepare("SELECT rel FROM blob_queue").all() as { rel: string }[]).map((x) => x.rel);
     let waarom = "duurde te lang";
     const persist = async () => {
@@ -326,7 +329,8 @@ export class ClusterService {
 
   policy(): Policy {
     const override = this.getSetting("cluster_policy");
-    return { ...this.cfg.policy, ...(override ? JSON.parse(override) : {}) };
+    const uren = keuzes(this).uren; // hoe vaak een volledige back-up, als de eigenaar dat bij Back-ups zelf koos
+    return { ...this.cfg.policy, ...(override ? JSON.parse(override) : {}), ...(uren ? { snapshotEveryHours: uren } : {}) };
   }
 
   /** Standaard zonder opgeheven servers en mislukte pogingen: die zijn bij de aanbieder al weg. */
@@ -453,6 +457,7 @@ export class ClusterService {
     // Elke opslag apart: een trage houdt de andere niet op.
     if (this.due("segments", pol.segmentEverySec * 1000)) await Promise.all(this.stores.map((s) => stap(`opslag:${s.name}`, `Wijzigingen naar opslag ${s.name} brengen`, () => opslag.uploadSegments(this, undefined, [s]))));
     if (this.due("snapshotCheck", 60_000) && !geremd("backup") && snapshotNodig(Date.now() - this.lastSnapshotAt, lastSeq(db) - this.lastSnapshotSeq, pol.snapshotEveryHours)) await stap("backup", "Een volledige back-up maken", () => volg("backup", () => this.snapshot()).catch((e) => opslag.backupMislukt(this, e)));
+    if (this.due("losseBackups", process.env.CLUSTER_FAST === "1" ? 500 : 5_000)) void losRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("losse back-ups:", (e as Error).message); });
     await stap("ophalen", "Ontbrekende bestanden ophalen", () => bestanden.fetchSome(this)); // na terughalen: ook de leider haalt ontbrekende bestanden op, zodat elke opslag weer compleet wordt
     this.promoteSyncing();
     if (this.due("trim", 60_000)) this.trimLog();
@@ -466,6 +471,7 @@ export class ClusterService {
     if (this.due("eigenopslag", 5_000)) void opslagRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("eigen opslag:", (e as Error).message); });
     if (this.due("stil", 5_000)) void stilRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("stille servers:", (e as Error).message); });
     if (this.due("ingreep", 5 * 60_000)) void ingreepRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("onderhoud:", (e as Error).message); });
+    if (this.due("onderdelen", 60_000)) void onderdelenRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("onderdelen:", (e as Error).message); });
     if (this.due("prijzen", 60_000)) void prijsRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("prijzen:", (e as Error).message); });
     if (this.due("verbruik", 3600e3)) void verbruikRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("verbruik:", (e as Error).message); });
     if (this.due("verkeer", 3600e3)) void verkeerRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("netwerkverkeer:", (e as Error).message); });
@@ -668,7 +674,10 @@ export class ClusterService {
   fetchPause = 0;
 
   /** Haalt een bestand op bij een andere server of uit de opslag, ontsleutelt en controleert de hash. */
-  fetchBlob(rel: string, van?: string): Promise<boolean> { return bestanden.fetchBlob(this, rel, van); }
+  fetchBlob(rel: string, van?: string, vraag = true): Promise<boolean> { return bestanden.fetchBlob(this, rel, van, vraag); }
+  /** Bestanden die alleen in het archief te vinden waren, en wanneer we dat zagen (service/bestanden.ts). */
+  readonly inArchief = new Map<string, number>();
+  zetBlob(s: ObjectStore, rel: string, abs: string, size: number) { return bestanden.zetBlob(this, s, rel, abs, size); }
 
   // ───────── Volger ─────────
 
@@ -902,9 +911,12 @@ export class ClusterService {
       cluster: this.cfg.cluster, state, term: this.raft.term, lastSeq: lastSeq(this.db!), updated: Date.now(), leader: this.self.id,
       nodes: active.map((n) => ({ id: n.id, kind: n.kind, provider: n.provider, region: n.region, country: n.country, ipv4: n.ipv4, clusterUrl: n.cluster_url, status: n.status })),
       topology: topology ?? active.filter((n) => n.provider !== "manual").map((n) => ({ kind: n.kind, provider: n.provider, region: n.region, size: n.size })),
-      lastDrill, backupDagen: backupDagen(),
+      lastDrill, opruimen: this.opruimen(), weggegooid: weggooikeuze(this.db!),
     };
   }
+
+  /** Voor de sleutel van de eigenaar, waar je cloud zelf niets mag wissen (console/backupsuitdunnen.ts). */
+  private opruimen() { const k = keuzes(this); return { vanaf: k.vanaf, schemas: Object.fromEntries(this.cfg.stores.filter((s) => s.purpose === "backup").map((s) => [s.name, schemaVoor(k, s)])), los: teWissen(this.db!) }; }
 
   async writeManifest(state: "awake" | "asleep" = "awake", topology?: unknown[]) {
     const body = sealJson(this.keys.manifest!, this.manifest(state, topology), "manifest");

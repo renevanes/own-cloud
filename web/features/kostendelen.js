@@ -2,11 +2,20 @@
  * Bij Kosten: "Wat er meetelt", een regel voor alles waar je bij een aanbieder voor kunt betalen, ook als het nu niets kost. Zo zie je dat er
  * niets is vergeten. Met een venster voor het netwerkverkeer en een voor de btw.
  */
+import { onderdeelLink } from "/shared/onderdeellink.js";
 import { bytes } from "/shared/weergave.js";
 
 const dag = (ts) => new Date(ts).toLocaleDateString("nl-NL", { day: "numeric", month: "long", year: "numeric" });
 /** Opgeteld wat bekend is; null als er ergens iets onbekend is en de rest niets kost. */
 const som = (l) => { const b = l.filter((x) => typeof x === "number"); return b.length || !l.length ? b.reduce((a, x) => a + x, 0) : null; };
+
+/** Een schijf, kopie of adres dat is achtergebleven. */
+function losTekst(l) {
+  if (!l) return "Je cloud keek nog niet wat er in je account staat.";
+  if (!l.aantal) return "Er is niets achtergebleven.";
+  const wat = l.aantal === 1 ? "1 schijf, kopie, adres of server is achtergebleven." : `${l.aantal} schijven, kopieën, adressen of servers zijn achtergebleven.`;
+  return !l.onbekend ? wat : l.onbekend === l.aantal ? `${wat} Wat dat kost weten we niet.` : `${wat} Van een deel weten we de prijs niet.`;
+}
 
 export function meetelt(k, { regel, eur }) {
   const d = k.delen, van = (naam) => som(k.aanbieders.map((a) => a[naam]).filter((x) => x !== undefined)), bedrag = (n) => (n === null ? "Onbekend" : eur(n)), knop = (id, tekst, naam) => `<button type="button" class="ghost" data-delen="${id}" aria-label="${naam}">${tekst}</button>`;
@@ -19,7 +28,7 @@ export function meetelt(k, { regel, eur }) {
     regel("Verkeer naar binnen", "Daar rekenen je aanbieders niets voor", "Gratis"),
     regel("Tijdelijke servers", "Bij een update en bij de oefening, de afgelopen 30 dagen", eur(van("tijdelijk") ?? 0)),
     d.ophalen === null ? "" : regel("Uit het archief halen", `Alleen als je dat doet: ${eur(d.ophalen * 100)} per 100 GB`, eur(0)),
-    regel("Losse onderdelen in je account", "Zoals een schijf die ergens is achtergebleven. Tik bij Per aanbieder op Verbruik om te zien of je daar iets voor betaalt.", "Apart"),
+    regel("Wat je cloud niet meer gebruikt", losTekst(d.los), d.los ? bedrag(d.los.aantal && d.los.onbekend === d.los.aantal ? null : van("los") ?? 0) : "Onbekend", d.los?.aantal ? `<a class="btn ghost" href="${onderdeelLink("kwijt")}" aria-label="Bekijken wat je cloud niet meer gebruikt">Bekijk</a>` : ""),
     regel("Domeinnaam en de rest", "Vul je zelf in bij Vaste kosten", eur(k.vast)),
     regel("Btw", k.btw ? `${String(k.btw).replace(".", ",")}% zit bij de bedragen van je aanbieders` : `Zit er niet bij. Met 21% wordt het samen ${eur((k.bedrag - k.vast) * 1.21 + k.vast)}.`, "", knop("btw", "Wijzig", "Btw wijzigen")),
   ].join("")}</ul>`;

@@ -40,12 +40,14 @@ export function zekerheidRoutes(app: FastifyInstance) {
     if (!svc?.db) return { cluster: false, plekken: [] };
     const plekken = plekkenVan(svc, now), thuis = thuisStand();
     if (thuis.aan) plekken.push({ soort: "thuis", stad: null, land: null, cloud: null, naam: "thuis", werkt: !thuis.verlopen && !!thuis.heel && now - thuis.heel < VERS_MS });
+    // Alleen de eigenaar ziet welke server het precies is, en kan daar naar de gegevens.
+    const wijst = uid(req) === OWNER_ID ? [...svc.nodes("status = 'ready'").map((n) => n.id), ...svc.cfg.stores.map((s) => s.name)] : [];
     const beleid = svc.policy(), test = svc.recoveryInfo();
     const getest = !!test.lastSuccessfulRestoreAt && now - test.lastSuccessfulRestoreAt < ritme(svc, "terug") * 2 * DAG;
     const gevolgen = gevolgenVan(plekken), stad = (id: string | undefined) => { const n = svc.nodes("status = 'ready'").find((x) => x.id === id); return n ? adapters().find((a) => a.id === n.provider)?.servers?.regions.find((r) => r.id === n.region)?.city ?? null : null; };
     const vast = svc.getSetting(HOOFD), leider = svc.raft.status().leaderId ?? undefined;
     return {
-      cluster: true, zelf: zelfLijst(svc), plekken, gevolgen, blijft: blijftWerken(gevolgen), kwijt: nietsKwijt(plekken, getest),
+      cluster: true, zelf: zelfLijst(svc), plekken: plekken.map((p, i) => (wijst[i] ? { ...p, onderdeel: wijst[i] } : p)), gevolgen, blijft: blijftWerken(gevolgen), kwijt: nietsKwijt(plekken, getest),
       getest: test.lastSuccessfulRestoreAt, terugDagen: beleid.retentionDays, vanzelf: beleid.autoHeal,
       /** Doet een andere server het werk dan je als hoofdcloud koos? */
       wissel: vast && leider && vast !== leider && stad(vast) && stad(leider) ? { nu: stad(leider), anders: stad(vast) } : null,

@@ -2,10 +2,12 @@
 import { viewType } from "./store.js";
 import type { FastifyRequest, FastifyReply } from "fastify";
 import { ensureLocal } from "../blobs.js";
+import { virusBij } from "../virus/stand.js";
 import { sendFileRange } from "../bereik.js";
 import type { FileRow } from "./basis.js";
+import { nietHier } from "../opslag/archief/merk.js";
 
-export const view = (f: FileRow) => ({ id: f.id, map: f.parent_id, isMap: !!f.is_folder, naam: f.name, grootte: f.size, gewijzigd: f.updated, weg: f.deleted_at, soort: f.is_folder ? null : viewType(f.name) });
+export const view = (f: FileRow) => ({ id: f.id, map: f.parent_id, isMap: !!f.is_folder, naam: f.name, grootte: f.size, gewijzigd: f.updated, weg: f.deleted_at, soort: f.is_folder ? null : viewType(f.name), ...virusBij(f.path) });
 /** Zet erbij hoe de browser hiermee om moet gaan, en geeft de soort terug. Ook voor wat bij een andere dienst staat (gdrive/elders.ts). */
 export function veiligeKop(reply: FastifyReply, naam: string, download: boolean): string {
   const type = viewType(naam);
@@ -18,6 +20,6 @@ export function veiligeKop(reply: FastifyReply, naam: string, download: boolean)
 /** Een bestand sturen: tonen als dat veilig kan, anders altijd als download. */
 export async function sendContent(req: FastifyRequest, reply: FastifyReply, f: FileRow, download: boolean) {
   const local = f.path ? await ensureLocal(f.path) : null;
-  if (!local) return reply.code(404).send({ error: "De inhoud van dit bestand is nu niet beschikbaar" });
+  if (!local) { const mis = nietHier(f); return reply.code(mis.code).send({ error: mis.tekst }); }
   return sendFileRange(req, reply, local, veiligeKop(reply, f.name, download));
 }

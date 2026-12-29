@@ -7,6 +7,7 @@ import { db } from "../db.js";
 import { paths, config } from "../config.js";
 import { fsyncFile, reserveSpace } from "../work.js";
 import { OWNER_ID, getUser, removeUnreferencedFiles } from "../users.js";
+import { bestandBinnen } from "../virus/bij.js";
 import { blobWritten, relData } from "../blobs.js";
 import { adressenUit, leesBericht } from "./lezen.js";
 import { onthoudBeeld } from "./beelden.js";
@@ -144,12 +145,15 @@ export async function storeRawMessage(raw: Buffer, opts: StoreOptions = {}): Pro
     blobWritten(rawRel);
     for (const [i, a] of atts.entries()) {
       onthoudBeeld(Number(addAtt.run(id, a.filename, a.mime, a.size, a.rel).lastInsertRowid), m.attachments[i], m.html);
-      blobWritten(a.rel);
+      blobWritten(a.rel); if (!VAN_MIJ.has(opts.folder ?? "")) bestandBinnen(a.rel, a.filename, true, m.attachments[i].content);
     }
     return id;
   })();
   } finally { release(); }
 }
+
+/** Wat je zelf verstuurt of schrijft hoeft niet langs de lichte controle: dat komt niet van een ander. */
+const VAN_MIJ = new Set(["sent", "drafts"]);
 
 /** Definitief weg, met de bestanden op de schijf erbij als geen ander bericht ze gebruikt. In de back-up blijven ze nog bewaard. */
 export function wisBerichten(ids: number[]) {

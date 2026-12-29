@@ -4,30 +4,33 @@ import fs from "node:fs";
 import type { StoreConfig } from "../stores.js";
 import { geenLeider } from "../fence.js";
 import { entriesAfter, lastSeq } from "../changelog.js";
-import { lijsten } from "../verdelen.js";
+import { lijsten, tempo } from "../verdelen.js";
 import { laagVan } from "../lagen.js";
 import { SEGMENT_MAX } from "../inhalen.js";
 import { perPlek } from "../backupdoelen.js";
 import { createJob } from "../jobs.js";
 import { heeftInhoud } from "../testuitslag.js";
 import { makeSnapshot, uploadSegment } from "../backup.js";
+import { vergeetInhoud } from "../backupkaart.js";
+import { keuzes, schemaVoor } from "../backupkeuzes.js";
+import { soortNaam } from "../bewaarschema.js";
 import { totWaar } from "../snoeien.js";
 import { eisPlaatsVoorBackup } from "../schijfwacht.js";
 import type { ClusterService } from "../service.js";
 
 /**
- * Een extra back-up koppelen (of de sleutel ervan vernieuwen), met behoud van alle andere opslag. Nog eens met dezelfde
+ * Een extra back-up of werkopslag koppelen (of de sleutel ervan vernieuwen), met behoud van alle andere opslag. Nog eens met dezelfde
  * gegevens: dan verandert er niets en zie je alleen hoe ver de back-up is.
  */
 export async function linkBackup(cluster: ClusterService, store: StoreConfig) {
   if (!cluster.raft.isLeader() || !cluster.db) throw geenLeider();
   const cur = cluster.cfg.stores.find((s) => s.name === store.name);
-  if (cur && cur.purpose !== "backup") throw new Error("Er is al een andere opslag met deze naam");
+  if (cur && cur.purpose !== store.purpose) throw new Error("Er is al een andere opslag met deze naam");
   if (!cur || JSON.stringify(Object.entries(cur).sort()) !== JSON.stringify(Object.entries(store).sort())) {
     const stores = [...cluster.cfg.stores.filter((s) => s.name !== store.name), store];
     await cluster.zetBeheer({ stores });
     cluster.manifestDirty = true;
-    cluster.event("config", cur ? "Extra back-up bijgewerkt" : "Extra back-up gekoppeld");
+    cluster.event("config", store.purpose === "replica" ? (cur ? "Werkopslag bijgewerkt" : "Werkopslag gekoppeld") : cur ? "Extra back-up bijgewerkt" : "Extra back-up gekoppeld");
   }
   const lag = Math.max(0, lastSeq(cluster.db) - (cluster.storeProgress.get(store.name) ?? 0));
   // Wacht een bestand alleen nog op een andere opslag, dan is deze back-up wel compleet.
@@ -47,9 +50,9 @@ export async function unlinkStore(cluster: ClusterService, name: string, over: 1
   const vol = cluster.cfg.stores.filter((s) => s.name !== name && !cluster.toCheck.has(s.name) && (cluster.storeProgress.get(s.name) ?? 0) >= lastSeq(cluster.db!));
   const bestanden = cluster.blobQueueLength() ? await blobsElders(cluster, name) : true;
   if (vol.length < over || (over === 1 && cluster.elders.lijst.length > 0) || !bestanden || cluster.fetchQueue.size) return { ok: false };
-  // Er moet een opslag overblijven die alles meteen kan geven.
-  const lijst = await lijsten(cluster);
-  if (!vol.some((s) => { const l = lijst.get(s.name); return l && ![...l.values()].some((o) => laagVan(o.klasse) === "archief"); })) return { ok: false };
+  // Er moet een opslag overblijven die alles meteen kan geven, op wat iemand zelf in het diepe archief zette na.
+  const lijst = await lijsten(cluster), keus = tempo(cluster);
+  if (!vol.some((s) => { const l = lijst.get(s.name); return l && ![...l].some(([rel, o]) => laagVan(o.klasse) === "archief" && !keus(rel)?.diep); })) return { ok: false };
   // En eentje waaruit echt alles een keer terugkwam. Is dat nog niet zo, dan is die test nu aan de beurt.
   if (heeftInhoud(cluster.db)) {
     const proef = perPlek(cluster, "terug").filter((p) => vol.some((s) => s.name === p.store));
@@ -109,24 +112,32 @@ export function backupMislukt(cluster: ClusterService, e: Error & { code?: strin
 
 /** Eén tegelijk: elke volledige back-up zet eerst een kopie van de hele database op de schijf. */
 const bezig = new WeakMap<ClusterService, Promise<unknown>>();
-export async function snapshot(cluster: ClusterService, stores = cluster.stores) {
-  const vorige = bezig.get(cluster) ?? Promise.resolve(), deze = vorige.catch(() => {}).then(() => maakSnapshot(cluster, stores));
+export async function eenTegelijk<T>(cluster: ClusterService, doe: () => Promise<T>): Promise<T> {
+  const vorige = bezig.get(cluster) ?? Promise.resolve(), deze = vorige.catch(() => {}).then(doe);
   bezig.set(cluster, deze);
   return deze;
 }
+export const snapshot = (cluster: ClusterService, stores = cluster.stores) => eenTegelijk(cluster, () => maakSnapshot(cluster, stores));
 
-async function maakSnapshot(cluster: ClusterService, stores: ClusterService["stores"]) {
+/** Een volledige back-up op de schijf van deze server, voor zolang `doe` ermee bezig is. */
+export async function verseBackup<T>(cluster: ClusterService, doe: (snap: Awaited<ReturnType<typeof makeSnapshot>>) => Promise<T>): Promise<T> {
   await eisPlaatsVoorBackup(cluster);
   const tmpDir = path.join(cluster.dataDir, "tmp");
   fs.mkdirSync(tmpDir, { recursive: true });
   const snap = await makeSnapshot(cluster.db!, cluster.keys.db!, tmpDir);
   // Een server die hiervan terugkomt moet alle bestanden kunnen vinden: eerst die, dan de back-up. Lukt dat niet, dan liever deze dan geen.
   if (!(await cluster.kopie.alles(60_000))) console.warn("back-up: nog niet elk bestand staat op een tweede plek");
+  try { return await doe(snap); } finally { await snap.cleanup(); }
+}
+
+const maakSnapshot = (cluster: ClusterService, stores: ClusterService["stores"]) => verseBackup(cluster, async (snap) => {
+  const keuze = keuzes(cluster);
   let ok = 0;
   // Wat het nu doet eerst: hangt er een, dan staat de back-up intussen al op de andere plekken.
   for (const s of [...stores].sort((a, b) => Number(cluster.storeFout.has(a.name)) - Number(cluster.storeFout.has(b.name)))) {
     try {
-      await s.put(snap.key, snap.open(), snap.size);
+      // De soort opslag die de eigenaar voor nieuwe back-ups koos; in een werkopslag altijd de gewone.
+      await s.put(snap.key, snap.open(), snap.size, s.purpose === "backup" ? soortNaam(s.config, schemaVoor(keuze, s.config).kort) : undefined);
       cluster.storeProgress.set(s.name, Math.max(cluster.storeProgress.get(s.name) ?? 0, snap.seq));
       cluster.metSnapshot.add(s.name); cluster.storeFout.delete(s.name);
       ok++;
@@ -141,7 +152,7 @@ async function maakSnapshot(cluster: ClusterService, stores: ClusterService["sto
     const mb = snap.plainSize / 1e6;
     cluster.event("snapshot", `Volledige back-up gemaakt (${mb < 1 ? Math.max(1, Math.round(snap.plainSize / 1024)) + " kB" : mb.toFixed(1).replace(".", ",") + " MB"}) in ${ok === 1 ? "1 opslagplaats" : `${ok} opslagplaatsen`}`, "info", { seq: snap.seq, size: snap.size });
   }
-  await snap.cleanup();
+  vergeetInhoud(cluster);
   cluster.uploadedSeq = totWaar(cluster.stores.map((s) => cluster.storeProgress.get(s.name) ?? 0), lastSeq(cluster.db!));
   return snap;
-}
+});

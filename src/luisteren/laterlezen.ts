@@ -14,6 +14,7 @@ import { artikelUit, kopVan } from "./artikel.js";
 import { blocked, deelSetup, fail, luisterDeel } from "./basis.js";
 import { leesBladwijzers, maakBladwijzers } from "./bladwijzers.js";
 import { kap, lees, regel, type Blok } from "./tekst.js";
+import { alsBytes, alsTekst } from "../bytes.js";
 
 /**
  * Later lezen: een webpagina bewaren met de tekst erbij, en bladwijzers. Je cloud haalt de pagina één keer op, zonder iets over jou mee te
@@ -94,7 +95,7 @@ async function haal(id: number, nu = Date.now()): Promise<void> {
   const had = JSON.parse(nog.tekst) as Blok[], tekst = uit.tekst?.length ? uit.tekst : had, vers = { url: nog.url, map: nog.map, titel: nog.titel === naamUit(nog.url) && uit.titel ? uit.titel : nog.titel, maker: uit.maker || nog.maker, begin: uit.begin || nog.begin };
   const woorden = woordenVan(vers, tekst), json = JSON.stringify(tekst);
   db.prepare("UPDATE later_lezen SET stand = ?, fout = ?, titel = ?, maker = ?, begin = ?, tekst = ?, woorden = ?, beeld = COALESCE(?, beeld), grootte = ?, pogingen = 0, gewijzigd = ? WHERE id = ?")
-    .run(tekst.length ? "klaar" : uit.stand, tekst.length ? null : uit.fout, vers.titel, vers.maker, vers.begin, json, woorden, uit.beeld ?? null, Buffer.byteLength(json) + Buffer.byteLength(woorden) + (uit.beeld?.length ?? 0), Date.now(), id);
+    .run(tekst.length ? "klaar" : uit.stand, tekst.length ? null : uit.fout, vers.titel, vers.maker, vers.begin, json, woorden, uit.beeld ? alsTekst(uit.beeld) : null, Buffer.byteLength(json) + Buffer.byteLength(woorden) + (uit.beeld?.length ?? 0), Date.now(), id);
 }
 /** Hooguit drie tegelijk per persoon; wie er veel achter elkaar bewaart wacht op de ronde. */
 const haalVoor = (me: number, id: number) => boundedWork(`later-lezen:${me}`, 3, () => haal(id));
@@ -188,8 +189,8 @@ export function laterRoutes(app: FastifyInstance) {
 
   app.get<{ Params: { id: string } }>("/api/later-lezen/:id", nummers, async (req) => heel(mijn(uid(req), req.params.id)));
   app.get<{ Params: { id: string } }>("/api/later-lezen/:id/beeld", { schema: { params: nummers.schema.params, querystring: object({ v: string(20) }) } }, async (req, reply) => {
-    const beeld = db.prepare("SELECT beeld FROM later_lezen WHERE id = ? AND user_id = ?").pluck().get(req.params.id, uid(req)) as Buffer | null | undefined; if (!beeld) throw fail(404, "Hier hoort geen plaatje bij");
-    return reply.type("image/webp").header("Cache-Control", "private, max-age=604800").header("X-Content-Type-Options", "nosniff").send(beeld);
+    const beeld = db.prepare("SELECT beeld FROM later_lezen WHERE id = ? AND user_id = ?").pluck().get(req.params.id, uid(req)) as string | Buffer | null | undefined; if (!beeld) throw fail(404, "Hier hoort geen plaatje bij");
+    return reply.type("image/webp").header("Cache-Control", "private, max-age=604800").header("X-Content-Type-Options", "nosniff").send(alsBytes(beeld));
   });
   app.patch<{ Params: { id: string }; Body: { titel?: string; map?: string; gelezen?: boolean; bladwijzer?: boolean; plek?: number } }>("/api/later-lezen/:id", { schema: { ...nummers.schema, body: object({ titel: string(300), map: string(80), gelezen: jaNee, bladwijzer: jaNee, plek: integer(0, 10_000) }) } }, async (req) => {
     const me = uid(req), s = mijn(me, req.params.id), b = req.body, nu = Date.now(), zet = (oud: number | null, wil?: boolean) => (wil === undefined ? oud : wil ? oud ?? nu : null);

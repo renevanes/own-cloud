@@ -1,0 +1,10 @@
+{
+ "De sleutel van je cloud mag dit niet weghalen. Doe het in je account bij {0}.": "The key your cloud uses is not allowed to remove this. Do it in your account at {0}.",
+ "Dit is van een andere Eigen Cloud in dit account.": "This belongs to another Eigen Cloud in this account.",
+ "Dit is er al niet meer.": "This is already gone.",
+ "Weghalen lukte niet. Kijk in je account bij {0} wat er aan de hand is.": "Removing it did not work. Check your account at {0} to see what is going on.",
+ "Dit is bij {0} beschermd tegen weghalen. Haal die bescherming daar eerst weg.": "This is protected against removal at {0}. Turn that protection off there first.",
+ "Je cloud kon nu niet nakijken bij {0} of iets dit nog gebruikt. Er is niets weggehaald.": "Your cloud could not check at {0} whether something still uses this. Nothing was removed.",
+ "Je cloud kan dit niet weghalen. Doe het in je account bij {0}.": "Your cloud cannot remove this. Do it in your account at {0}.",
+ "Dit is in gebruik. Je cloud haalt het niet weg.": "This is in use. Your cloud will not remove it."
+}

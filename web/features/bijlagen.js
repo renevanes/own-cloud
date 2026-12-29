@@ -18,20 +18,21 @@ export function createBijlagen({ api, esc, melding }, delen) {
     dialog.onclick = (e) => { if (e.target === dialog || e.target.closest("[data-close]")) dialog.close(); };
   }
   const kop = (titel, terug = false) => `<div class="row">${terug ? `<button type="button" class="ghost icoonknop" data-terug aria-label="Terug">${icoon("links")}</button>` : ""}<h3 class="grow">${esc(titel)}</h3><button type="button" class="ghost icoonknop" data-close aria-label="Sluiten">${icoon("sluit")}</button></div>`;
-  const fout = '<p class="error" role="alert"></p>', mis = (err) => { const p = $(".error"); if (p) p.textContent = err.message; };
+  const fout = '<p class="error" role="alert"></p>', mis = (err) => { const p = dialog.open && $(".error"); if (p) p.textContent = err.message; else melding(err.message); };
   /** Zoals Bestanden een bestand kent, maar dan op het adres van de bijlage. */
   const alsBestand = (a) => ({ id: a.id, naam: a.filename || "bijlage", soort: a.soort, foto: a.foto, grootte: a.size, isMap: false, adres: `/api/mail/attachments/${a.id}/bekijk/${encodeURIComponent(a.filename || "bijlage")}` });
 
   // ───────── Bij een bericht ─────────
 
-  let hier = [];
+  let hier = []; const vrij = () => hier.filter((a) => !a.virus?.slot);
   function rij(m) {
     hier = m.attachments; if (!hier.length) return "";
-    return `<div class="atts">${hier.map((a, i) => `<span class="bijlage"><a href="/api/mail/attachments/${a.id}" ${a.soort || TEZIEN(a.filename ?? "") ? `data-bijlage="${i}"` : ""}>${icoon("bijlage", "klein")} ${esc(a.filename)} <small>${bytes(a.size)}</small></a><button type="button" class="ghost icoonknop" data-bijlage-meer="${i}" aria-label="Meer voor ${esc(a.filename)}">${icoon("puntjes")}</button></span>`).join("")}${hier.length > 1 ? `<button type="button" class="ghost" data-bijlage-alles>${icoon("map-in")}Alles bewaren</button>` : ""}</div>`;
+    // Op slot (src/virus): wel te zien, niet te openen.
+    return `<div class="atts">${hier.map((a, i) => a.virus?.slot ? `<span class="bijlage dicht">${icoon("slot", "klein")} ${esc(a.filename)}</span>` : `<span class="bijlage"><a href="/api/mail/attachments/${a.id}" ${a.soort || TEZIEN(a.filename ?? "") ? `data-bijlage="${i}"` : ""}>${icoon("bijlage", "klein")} ${esc(a.filename)} <small>${bytes(a.size)}</small></a><button type="button" class="ghost icoonknop" data-bijlage-meer="${i}" aria-label="Meer voor ${esc(a.filename)}">${icoon("puntjes")}</button></span>`).join("")}${vrij().length > 1 ? `<button type="button" class="ghost" data-bijlage-alles>${icoon("map-in")}Alles bewaren</button>` : ""}</div>${hier.filter((a) => a.virus).map((a) => delen.virusscanner.zin(a.virus, hier.length > 1 ? a.filename : "")).join("")}`;
   }
   function tik(e) {
     const b = e.target.closest("[data-bijlage],[data-bijlage-meer],[data-bijlage-alles]"); if (!b) return false;
-    if ("bijlageAlles" in b.dataset) bewaar(hier.map(alsBestand));
+    if ("bijlageAlles" in b.dataset) bewaar(vrij().map(alsBestand));
     else if (b.dataset.bijlageMeer) acties(alsBestand(hier[b.dataset.bijlageMeer]));
     else { e.preventDefault(); delen.bestanden.view(alsBestand(hier[b.dataset.bijlage])); }
     return true;

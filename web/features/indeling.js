@@ -1,5 +1,6 @@
 import { icoon } from "/shared/iconen.js";
 import { knip } from "/shared/knip.js";
+import { magNiet } from "/shared/mag.js";
 import { foldSections, phoneScreen } from "./fold.js";
 import { SCHERMEN } from "./opbouw.js";
 import { melding } from "./melding.js";
@@ -21,9 +22,9 @@ const KNOPPEN = [
 ];
 /** Wat er op Vandaag kan staan. Snel toevoegen blijft altijd: de plusknop van de widgets komt daar uit. */
 const BLOKKEN = [
-  { id: "snel", naam: "Snel toevoegen", icoon: "plus", vast: true }, { id: "ochtend", naam: "Ochtendoverzicht", icoon: "assistent" }, { id: "agenda", naam: "Agenda", icoon: "agenda" }, { id: "taken", naam: "Te doen", icoon: "taken" },
+  { id: "snel", naam: "Snel toevoegen", icoon: "plus", vast: true }, { id: "ochtend", naam: "Ochtendoverzicht", icoon: "assistent", app: "assistent" }, { id: "agenda", naam: "Agenda", icoon: "agenda" }, { id: "taken", naam: "Te doen", icoon: "taken" },
   { id: "mail", naam: "Nieuwe mail", icoon: "mail" }, { id: "thuis", naam: "Thuis", icoon: "huis", deel: "thuis" }, { id: "notities", naam: "Notities", icoon: "notitie" }, { id: "fotos", naam: "Nieuwste foto's", icoon: "foto" },
-  { id: "herinnering", naam: "Op deze dag", icoon: "klok" }, { id: "papieren", naam: "Papieren", icoon: "archief", deel: "papieren" },
+  { id: "herinnering", naam: "Op deze dag", icoon: "klok", app: "fotos" }, { id: "papieren", naam: "Papieren", icoon: "archief", deel: "papieren" },
 ];
 const START = ["vandaag", "mail", "agenda", "fotos", "bestanden", "taken", "notities", "assistent", "contacten", "thuis", "werk"];
 /** Naast Meer passen er op een telefoon vijf knoppen met een leesbaar woord eronder, en vier als je stijl er de knop Nieuw bij zet. */
@@ -62,8 +63,8 @@ export function createIndeling({ api, esc, me, section }, vandaag, apps, chat, o
     let n = 0; return deel === "telefoon" ? aan.filter((id) => !kan(bekend.find((x) => x.id === id)) || ++n <= plaats()) : aan;
   }
   const start = () => (START.includes(bewaard.start) && kan(KNOPPEN.find((k) => k.id === bewaard.start)) ? bewaard.start : "vandaag");
-  /** Waar draai ik is er alleen voor de eigenaar van een cloud met meer servers, en een onderdeel (src/gebruik) als het aan staat. */
-  const kan = (x) => (x.deel ? !!me()?.onderdelen?.includes(x.deel) : x.doe ? typeof window.EigenPhone?.[x.doe] === "function" && (!x.eigenaar || !!me()?.owner) : x.id !== "nodes" || !knop("nodes").hidden);
+  /** Waar draai ik is er alleen voor de eigenaar van een cloud met meer servers, en een onderdeel (src/gebruik) als het aan staat. Een app kan ook voor jou uit staan (src/rechten). */
+  const kan = (x) => !magNiet(me(), `app-${BLOKKEN.includes(x) && x.app || x.id}`) && (x.deel ? !!me()?.onderdelen?.includes(x.deel) : x.doe ? typeof window.EigenPhone?.[x.doe] === "function" && (!x.eigenaar || !!me()?.owner) : x.id !== "nodes" || !knop("nodes").hidden);
   /** Openen wat geen eigen scherm in de balk heeft. */
   const open = (x) => { if (x.app) apps().start(x.app); else if (x.doe) window.EigenPhone[x.doe](); else location.href = x.adres; };
 
@@ -79,7 +80,7 @@ export function createIndeling({ api, esc, me, section }, vandaag, apps, chat, o
       k.classList.remove("wide-only"); k.classList.toggle("uit-balk", !aan.includes(id));
       k.classList.toggle("breed", lang > 10 && lang < 15); // een heel lange naam past toch niet, en zou de andere knoppen wegdrukken
     }
-    for (const k of KNOPPEN) if (k.deel || k.doe) knop(k.id).hidden = !kan(k);
+    for (const k of KNOPPEN) if (k.id !== "nodes") knop(k.id).hidden = !kan(k);
     for (const id of aan) balk.append(knop(id));
     chat().toon(); // het aantal nieuwe berichten op de knop
   }

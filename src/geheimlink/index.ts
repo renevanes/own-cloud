@@ -14,11 +14,12 @@ import { db } from "../db.js";
 import { registreerOnderdeel, requireOnderdeel } from "../gebruik/index.js";
 import { magDelen } from "../gezin/kinderen.js";
 import { MAX_PART, zetDeel } from "../kluis/deel.js";
+import { linkRegel } from "../lekken/labellink.js";
 import { reserveSpace } from "../work.js";
 import { DEEL, dicht, haal, isOp, keuzesVan, MAX_DELEN, MAX_GEHEIMEN, sha, UUR, wis, zetKeuzes, type Geheim, type Keuzes } from "./opslag.js";
 import { geheimPaginas } from "./pagina.js";
 
-registreerOnderdeel({ id: DEEL, naam: "Geheim versturen", uitleg: "Stuur een wachtwoord, tekst of bestand met een link die vanzelf verdwijnt.", voor: ["alleen", "gezin", "zelfstandige", "bedrijf"], label: "proef", pakket: "documenten", icoon: "verzonden", scherm: true,
+registreerOnderdeel({ id: DEEL, naam: "Geheim versturen", uitleg: "Stuur een wachtwoord, tekst of bestand met een link die vanzelf verdwijnt.", voor: ["alleen", "gezin", "zelfstandige", "bedrijf"], label: "proef", pakket: "documenten", icoon: "verzonden", scherm: true, nodig: "kluis",
   kan: ["Eén keer te openen, of vaker als jij dat wilt", "Met een einddatum en een wachtwoord", "Ook een login of notitie uit je Kluis"],
   gegevens: "Gaat op je eigen toestel op slot. De sleutel staat alleen in de link, dus ook je cloud kan het niet lezen.",
 });
@@ -41,7 +42,8 @@ function beheer(app: FastifyInstance) {
 
   app.get(PAD, async (req) => {
     const me = uid(req);
-    return { ...linkStand(me), keuzes: keuzesVan(me), items: (db.prepare("SELECT * FROM geheimlinks WHERE user_id = ? AND klaar = 1 AND expires > ? ORDER BY created DESC, id").all(me, Date.now()) as Geheim[])
+    // `vertrouwelijk`: wat er mag met een bestand dat dat label heeft. De cloud ziet niet welk bestand het is, dus het scherm houdt zich daaraan.
+    return { ...linkStand(me), vertrouwelijk: linkRegel(me), keuzes: keuzesVan(me), items: (db.prepare("SELECT * FROM geheimlinks WHERE user_id = ? AND klaar = 1 AND expires > ? ORDER BY created DESC, id").all(me, Date.now()) as Geheim[])
       .map((g) => ({ id: g.id, soort: g.soort, naam: g.naam, slot: !!g.slot, keer: g.max, geopend: g.opened, laatst: g.last_opened, gemaakt: g.created, tot: g.expires, op: isOp(g) })) };
   });
   app.put<{ Body: Keuzes }>(`${PAD}/keuzes`, { schema: { body: object({ uren: { type: ["integer", "null"], minimum: 1, maximum: MAX_UREN }, keer, verberg: bool, toon: bool }, ["uren", "keer", "verberg", "toon"]) } }, async (req) => { zetKeuzes(uid(req), req.body); return { ok: true }; });

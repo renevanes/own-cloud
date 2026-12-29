@@ -6,16 +6,13 @@
 import type { FastifyInstance } from "fastify";
 import { integer, object } from "../apiContract.js";
 import { requireOwner } from "../auth.js";
-import { backupDagen } from "../bewaren.js";
-import { SOORT, type DoelRij, type Toen } from "../cluster/backupdoelen.js";
+import type { Toen } from "../cluster/backupdoelen.js";
 import type { Nagekeken } from "../cluster/backupheel.js";
 import { testStand, type PlekProef } from "../cluster/backuptest.js";
 import { BUITEN } from "../cluster/buitentest.js";
 import { clusterService } from "../cluster/routes.js";
 import type { ClusterService } from "../cluster/service.js";
 import { heeftInhoud, oordeel, plekLeeg, type Inhoud, type Oordeel } from "../cluster/testuitslag.js";
-import type { Dun } from "../cluster/uitdunnen.js";
-import { dichtePlekken } from "../cluster/uitdunronde.js";
 import { taakStand } from "../druk.js";
 import { doelenNu, doelRoutes } from "./backupdoelen.js";
 import { plekNaam, type PlekNaam } from "./opslagplek.js";
@@ -89,14 +86,6 @@ function loopt(svc: ClusterService, plek: PlekNaam): Loopt | null {
   }) };
 }
 
-/** Hoe lang elke back-up blijft (cluster/uitdunnen.ts), en per opslagplaats wat er staat en wat er bij elke keuze weg zou gaan. Uit de laatste dagelijkse controle. */
-export interface Bewaren { dagen: number; plekken: ({ naam: string; land: string | null; dicht: boolean } & Dun)[] }
-export function bewaren(svc: ClusterService, plek: PlekNaam): Bewaren {
-  const data = svc.db!.prepare("SELECT data FROM cluster_events WHERE kind = ? ORDER BY id DESC LIMIT 1").pluck().get(SOORT.compleet) as string | null | undefined, dicht = dichtePlekken(svc);
-  let rijen: DoelRij[] = []; try { rijen = JSON.parse(data ?? "[]"); } catch { /* dan nog niets te laten zien */ }
-  return { dagen: backupDagen(), plekken: rijen.flatMap((r) => { if (!r.dun) return []; const { naam, land, weg } = plek(r.store); return weg ? [] : [{ naam, land, dicht: dicht.includes(r.kenmerk), ...r.dun }]; }) };
-}
-
 export function backuptestRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireOwner);
   doelRoutes(app);
@@ -113,7 +102,7 @@ export function backuptestRoutes(app: FastifyInstance) {
     const plek = plekNaam(svc);
     return {
       cluster: true, doelen: doelenNu(svc), aantal: aantal.goed + aantal.leeg + aantal.mis, mislukt: aantal.mis, leeg: aantal.leeg, bezig: loopt(svc, plek),
-      gevuld: heeftInhoud(db), bewaren: bewaren(svc, plek),
+      gevuld: heeftInhoud(db),
       tests: rijen.map((r) => leesUitslag(r, plek)),
     };
   });

@@ -172,7 +172,7 @@ function zoekInApp(wijzer, woorden, ruim = false) {
   for (const x of wijzer.items) {
     const [titel, anders, sub, tekst] = x.p; let som = 0, sterk = false;
     for (const w of zoek) { const p = ` ${titel} `.includes(` ${w} `) ? 4 : ` ${titel}`.includes(` ${w}`) ? 3.8 : ` ${anders}`.includes(` ${w}`) ? 3.4 : titel.includes(w) ? 2.2 : sub.includes(w) ? 2 : tekst.includes(w) ? 1.3 : 0; if (!p && !ruim) { som = 0; break; } som += p; sterk ||= p >= 2; }
-    if (som && (!ruim || sterk && som / zoek.length >= 1.3)) raak.push({ x, punten: som / zoek.length + { scherm: 0.5, kop: 0.35, hulp: 0.35, keuze: 0.2, knop: 0 }[x.soort] + (titel === zoek.join(" ") ? 0.8 : 0) });
+    if (som && (!ruim || sterk && som / zoek.length >= 1.3)) raak.push({ x, punten: som / zoek.length + { scherm: 0.5, kop: 0.35, hulp: 0.35, keuze: 0.2, knop: 0 }[x.soort] + (titel === zoek.join(" ") ? 0.8 : titel.startsWith(zoek.join(" ")) ? 0.4 : 0) });
   }
   if (!raak.length && !ruim && zoek.length > 1) return zoekInApp(wijzer, woorden, true);
   raak.sort((a, b) => b.punten - a.punten); if (ruim) raak.splice(5);

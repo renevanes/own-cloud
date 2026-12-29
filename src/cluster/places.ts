@@ -13,7 +13,13 @@ const CITIES: Record<string, string> = {
   "europe-west9-a": "Parijs", "europe-north1-a": "Hamina", "europe-central2-a": "Warschau", "europe-west8-a": "Milaan", "europe-southwest1-a": "Madrid",
   ams: "Amsterdam", fra: "Frankfurt", hel: "Helsinki",
 };
-export function place(n: { provider: string; region?: string | null; kind?: string }) {
+type Plek = { id?: string; provider: string; region?: string | null; kind?: string };
+/** De naam die de eigenaar zelf aan een server gaf (onderdelen/namen.ts vult dit in; hier komt geen database aan te pas). */
+export const eigenNaam: { van: (id: string) => string | undefined } = { van: () => undefined };
+/** Zo heet een server overal in de app: de eigen naam, en anders waar hij staat. */
+export const place = (n: Plek) => (n.id && eigenNaam.van(n.id)) || waar(n);
+/** Aanbieder en stad, ook als de server een eigen naam heeft. */
+export function waar(n: Plek) {
   const a = PROVIDERS[n.provider] && CITIES[n.region ?? ""] ? undefined : getAdapter(n.provider);
   const city = n.region ? CITIES[n.region] ?? a?.servers?.regions.find((r) => r.id === n.region)?.city ?? n.region : "";
   return `${PROVIDERS[n.provider] ?? a?.name ?? n.provider}${city ? " " + city : ""}`;

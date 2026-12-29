@@ -3,6 +3,7 @@ import { vlag } from "/shared/soevereiniteit.js";
 import { bytes } from "/shared/weergave.js";
 import { begin, dag, doelRijen, geld, hoelang, maakDoelvenster, moment, nf, samen, toenZin } from "./backupdoelen.js";
 import { foldSections } from "./fold.js";
+import { kiesProef, weggegooid } from "./weggegooid.js";
 
 /** Back-uptests (src/zekerheid/backuptests.ts): de vier vragen (backupdoelen.js), de proef die nu loopt, en alle volledige proeven tot nu toe. */
 const PER_PAGINA = 4;
@@ -10,13 +11,11 @@ const duur = (ms) => { const m = Math.round(ms / 60_000); return m < 1 ? "minder
 const CHIP = { goed: `<span class="sv-merk goed">Gelukt</span>`, leeg: `<span class="sv-merk matig">Leeg</span>`, mis: `<span class="sv-merk slecht">Mislukt</span>` };
 const uitkomst = (p) => (!p.ok ? "mis" : p.leeg ? "leeg" : "goed");
 const NU = "De proef die nu loopt";
-/** De keuzes bij Regels (src/bewaren.ts). */
-const BLIJFT = { 0: "Altijd", 92: "Drie maanden", 183: "Een half jaar", 365: "Een jaar" };
 
 function maak({ api, esc, section, houdBij }) {
   const root = section("backuptests", "Back-uptests"), fold = { open: null };
   const dialog = document.createElement("dialog"); dialog.className = "dlg"; dialog.id = "backuptestDlg"; document.body.append(dialog);
-  let d = null, toon = PER_PAGINA, tests = [], liep = false, proef = 0;
+  let d = null, toon = PER_PAGINA, tests = [], liep = false;
 
   /** Wat er op één plek uitkwam, in gewone woorden. */
   function zin(p) {
@@ -84,17 +83,6 @@ function maak({ api, esc, section, houdBij }) {
     };
     return `<h3 data-state="${klaar} van ${plekken.length}">${NU}</h3><p>${w ? wacht(w) : `Begonnen ${esc(moment(sinds))}.`}</p><ul class="feature-list">${plekken.map(rij).join("")}</ul>`;
   }
-  /** Hoe lang back-ups blijven, en wat er bij een andere keuze weg zou gaan. Kiezen zelf gaat bij Regels. */
-  function bewaren() {
-    const { dagen, plekken } = d.bewaren ?? {}; if (!plekken?.length) return "";
-    const kijk = proef || dagen || 92, eerst = (p) => p.sinds + kijk * 864e5;
-    const wat = (p) => { const w = p.weg[kijk]; return w.volledig || w.los ? `Er gaat dan ${bytes(w.bytes)} weg, waaronder ${w.volledig === 1 ? "1 volledige back-up" : `${nf(w.volledig)} volledige back-ups`}.` : eerst(p) > Date.now() ? `Er gaat nu nog niets weg. Dat begint rond ${dag(eerst(p))}.` : "Er gaat nu niets weg."; };
-    return `<h3 data-state="${BLIJFT[dagen]}">Hoe lang back-ups blijven</h3>
-      <p>${dagen ? `Je kunt ${BLIJFT[dagen].toLowerCase()} lang naar elk moment terug. Van daarvoor blijft er één back-up per maand.` : "Je cloud bewaart nu elke back-up voor altijd. Er komt elke dag een volledige kopie van je gegevens bij."} Foto's, mail en bestanden gaan nooit weg uit je back-up.</p>
-      <label>Kijk wat er weg zou gaan bij<select data-proef>${Object.entries(BLIJFT).filter(([n]) => n > 0).map(([n, t]) => `<option value="${n}" ${Number(n) === kijk ? "selected" : ""}>${t}</option>`).join("")}</select></label>
-      <ul class="feature-list" data-bewaren>${plekken.map((p) => `<li><span class="grow"><b>${naam(p)}</b><small>${p.volledig === 1 ? "1 volledige back-up" : `${nf(p.volledig)} volledige back-ups`} sinds ${dag(p.sinds)}, met alle wijzigingen samen ${bytes(p.bytes)}.</small><small>${wat(p)}</small>${p.dicht ? "<small>Je cloud mag hier zelf niets wissen. Zo kan een inbreker je back-up niet weggooien. Uitdunnen gaat hier alleen met jouw eigen sleutel van de aanbieder.</small>" : ""}</span></li>`).join("")}</ul>
-      <p><a href="#instellingen/afspraken">Kiezen doe je bij Regels</a></p>`;
-  }
   const testRij = (t) => {
     const mis = t.plekken.filter((p) => !p.ok), aantal = t.plekken.length;
     const sub = t.oefening ? `Oefening zonder je servers: ${t.plekken.map((p) => esc(p.naam)).join(", ")}` : t.buiten ? `Buiten je cloud: ${t.plekken.map((p) => esc(p.naam)).join(", ")}` : mis.length ? mis.map((p) => esc(p.naam)).join(", ") : aantal === 1 ? "1 opslagplaats" : aantal ? `${aantal} opslagplaatsen` : "";
@@ -119,7 +107,6 @@ function maak({ api, esc, section, houdBij }) {
       ${tests.length ? `<h3 data-state="${nf(d.aantal)}">Volledige proeven</h3>
         <p class="muted">${telling()}</p>
         <ul class="meer-group">${tests.slice(0, toon).map(testRij).join("")}</ul>${d.aantal > toon ? `<button type="button" class="ghost" data-meer>Meer laten zien</button>` : ""}` : ""}
-      ${bewaren()}
       <h3>Hoe het werkt</h3>
       <ul>
         <li>Je cloud test de opslagplaatsen die je nu hebt. Een nieuwe is meteen aan de beurt, en telt pas als bewezen na een volledige proef.</li>
@@ -141,8 +128,6 @@ function maak({ api, esc, section, houdBij }) {
       toon += PER_PAGINA; teken();
     } catch (err) { teken(err.message, true); }
   });
-
-  root.addEventListener("change", (e) => { if (e.target.matches("[data-proef]")) { proef = Number(e.target.value); teken(); root.querySelector("[data-proef]").focus(); } });
 
   /** Het begin van de lijst opnieuw ophalen; wat je al verder terug had opgevraagd blijft staan. */
   async function haal() {

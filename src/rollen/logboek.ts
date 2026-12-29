@@ -14,6 +14,7 @@ import { db } from "../db.js";
 import { delingVan } from "../groepen/delen.js";
 import { postVan } from "../groepen/post.js";
 import { findLogin, getUser } from "../users.js";
+import { logRol } from "../rechten/stand.js";
 import { rollenDicht } from "./index.js";
 
 /** Hoe lang het blijft kiest de eigenaar (src/bewaren.ts); per jaar hooguit zoveel regels. */
@@ -38,9 +39,11 @@ const HANDELINGEN: Record<string, Regel> = {
   "POST /api/domeinen": { doe: (req) => ({ soort: "domein-bij", detail: String(body(req).domein) }) }, "DELETE /api/domeinen/:domein": { doe: (req) => ({ soort: "domein-weg", detail: (req.params as { domein: string }).domein }) },
   "POST /api/adressen": { doe: (req) => ({ soort: "adres-bij", over: body(req).id, detail: String(body(req).adres) }) }, "DELETE /api/adressen/:adres": { doe: (req) => ({ soort: "adres-weg", detail: (req.params as { adres: string }).adres }) },
   "PUT /api/beleid": { doe: (req) => ({ soort: "regel", detail: String(body(req).id) }) }, "PUT /api/groepen/:id/beleid": { doe: (req) => ({ soort: "regel", over: id(req), detail: String(body(req).id) }) },
+  "PUT /api/backups/schema": vast("backup-schema", ""), "PUT /api/backups/schema/:plek": vast("backup-schema", ""), "DELETE /api/backups/schema/:plek": vast("backup-schema", ""), "POST /api/backups/los": { doe: (req) => ({ soort: "backup-bij", detail: String(body(req).naam) }) },
+  "DELETE /api/backups/los/:id": { voor: (req) => db.prepare("SELECT naam FROM losse_backups WHERE id = ?").pluck().get((req.params as { id: string }).id), doe: (_r, _a, naam) => ({ soort: "backup-weg", detail: String(naam ?? "") }) },
   "POST /api/users/:id/vertrek": over("overdracht-vraag"),
   "POST /api/toestellen/dicht": { doe: (req) => (body(req).persoon && body(req).persoon !== persoon(req) ? { soort: "toestel-dicht", over: body(req).persoon } : null) },
-  "PUT /api/users/:id/rol": { doe: (req) => ({ soort: "rol", over: id(req), detail: body(req).rol }) },
+  "PUT /api/users/:id/rol": { doe: (req) => ({ soort: "rol", over: id(req), detail: logRol(body(req).rol) }) },
   "POST /api/postvakken": { doe: (_r, a) => ({ soort: "postvak-bij", over: a().id }) },
   "PATCH /api/postvakken/:id": { doe: (req) => (body(req).members ? { soort: "postvak-leden", over: id(req) } : null) },
   "DELETE /api/postvakken/:id": weg("postvak-weg"),
@@ -82,6 +85,7 @@ const HANDELINGEN: Record<string, Regel> = {
   "DELETE /api/sleutels/:id": { voor: (req) => db.prepare("SELECT naam FROM koppelsleutels WHERE id = ? AND user_id = ?").pluck().get((req.params as { id: string }).id, persoon(req)), doe: (_r, _a, naam) => ({ soort: "sleutel-weg", detail: naam }) },
   "DELETE /api/calendars/:id": vast("weg", "calendar"), "DELETE /api/albums/:id": vast("weg", "album"), "DELETE /api/taken/lijsten/:id": vast("weg", "tasklist"), "DELETE /api/adresboeken/:id": vast("weg", "addressbook"),
   "DELETE /api/bestanden/prullenbak": vast("weg", "prullenbak"),
+  "POST /api/virusscanner/:sha/vrij": { doe: (req) => ({ soort: body(req).vrij ? "slot-eraf" : "slot-erop" }) },
 };
 
 /** `wie`: het nummer van een gebruiker, of de naam van iemand die geen gebruiker is (een hulpverlener van je aanbieder). */
@@ -114,9 +118,9 @@ export function installCloudlog(app: FastifyInstance) {
 
 const GROEPEN: Record<Groep, string[]> = {
   mensen: ["persoon-bij", "persoon-uit", "persoon-aan", "rol", "wachtwoord-nieuw", "toestel-dicht", "postvak-bij", "postvak-leden", "groep-bij", "groep-leden", "groep-post", "overdracht-vraag", "eigenaar-vraag", "eigenaar", "domein-bij", "domein-weg", "adres-bij", "adres-weg", "overzet-begin", "overzet", "overzet-klaar", "regel", "dienst-regels", "inlog-bij", "inlog-weg", "programma-bij", "programma-weg", "gast-bij", "gast-weg", "noodhulp-bij", "noodhulp-weg", "noodhulp-vraagt", "noodhulp-ja", "noodhulp-open", "noodhulp-stop", "noodhulp-doet", "onderhoud"],
-  delen: ["deelt", "doet-mee", "deelt-niet", "link-bij", "link-weg", "ingetrokken", "koppeling-bij", "koppeling-weg", "sleutel-bij", "sleutel-weg", "app-bij", "app-weg", "namens-bij", "namens-weg", "namens-mail", "namens-lezen", "namens-agenda", "meekijk-open", "meekijk-begin", "meekijk-stop", "nabestaande-vraagt", "nabestaande-binnen", "keuken-bij"],
+  delen: ["deelt", "doet-mee", "deelt-niet", "link-bij", "link-weg", "ingetrokken", "koppeling-bij", "koppeling-weg", "sleutel-bij", "sleutel-weg", "app-bij", "app-weg", "namens-bij", "namens-weg", "namens-mail", "namens-lezen", "namens-agenda", "meekijk-open", "meekijk-begin", "meekijk-stop", "nabestaande-vraagt", "nabestaande-binnen", "keuken-bij", "slot-eraf", "slot-erop"],
   inloggen: [],
-  weg: ["persoon-weg", "postvak-weg", "groep-weg", "overgedragen", "weg", "logboek-mee"],
+  weg: ["persoon-weg", "postvak-weg", "groep-weg", "overgedragen", "weg", "backup-schema", "backup-bij", "backup-weg", "logboek-mee"],
 };
 /** Hoe een regel heet in de lijst die je opslaat; op het scherm staat er een zin (web/features/toegang.js). */
 export const HEET: Record<string, string> = {
@@ -126,12 +130,13 @@ export const HEET: Record<string, string> = {
   "overdracht-vraag": "Overdracht gevraagd", overgedragen: "Account gesloten en overgedragen", "eigenaar-vraag": "Nieuwe eigenaar gevraagd", eigenaar: "Nieuwe eigenaar", "inlog-bij": "Bedrijfsaccount aangezet", "inlog-weg": "Bedrijfsaccount weggehaald", "programma-bij": "Programma aangemeld", "programma-weg": "Programma weggehaald",
   "gast-bij": "Gast uitgenodigd", "gast-weg": "Gast weggehaald", deelt: "Gedeeld", "doet-mee": "Uitnodiging aangenomen", "deelt-niet": "Delen gestopt", "link-bij": "Link gemaakt", "link-weg": "Link ingetrokken", ingetrokken: "Toegang ingetrokken",
   "koppeling-bij": "Koppeling toegevoegd", "koppeling-weg": "Koppeling weggehaald", "sleutel-bij": "Sleutel gegeven", "sleutel-weg": "Sleutel ingetrokken", "app-bij": "App toegevoegd", "app-weg": "App weggehaald", "namens-bij": "Mag namens een ander", "namens-weg": "Mag niet meer namens een ander", "namens-mail": "Mail gestuurd namens een ander", "namens-lezen": "Mail gelezen namens een ander", "namens-agenda": "Agenda bijgewerkt namens een ander", "meekijk-open": "Meekijken toegestaan", "meekijk-begin": "Meekijken begonnen", "meekijk-stop": "Meekijken gestopt",
-  "nabestaande-vraagt": "Nabestaande vraagt toegang", "nabestaande-binnen": "Nabestaande heeft toegang", "keuken-bij": "Keukenscherm gekoppeld", "noodhulp-bij": "Noodhulp aangewezen", "noodhulp-weg": "Noodhulp weggehaald", "noodhulp-vraagt": "Noodhulp gevraagd", "noodhulp-ja": "Noodhulp goedgevonden", "noodhulp-open": "Noodhulp vanzelf geopend", "noodhulp-stop": "Noodhulp gestopt", "noodhulp-doet": "Noodhulp deed iets", onderhoud: "Onderhoud", weg: "Verwijderd", "logboek-mee": "Logboek opgeslagen",
+  "backup-schema": "Bewaarschema van back-ups gewijzigd", "backup-bij": "Losse back-up gevraagd", "backup-weg": "Losse back-up weggehaald",
+  "nabestaande-vraagt": "Nabestaande vraagt toegang", "nabestaande-binnen": "Nabestaande heeft toegang", "keuken-bij": "Keukenscherm gekoppeld", "slot-eraf": "Bestand van het slot gehaald (virusscanner)", "slot-erop": "Bestand weer op slot gezet (virusscanner)", "noodhulp-bij": "Noodhulp aangewezen", "noodhulp-weg": "Noodhulp weggehaald", "noodhulp-vraagt": "Noodhulp gevraagd", "noodhulp-ja": "Noodhulp goedgevonden", "noodhulp-open": "Noodhulp vanzelf geopend", "noodhulp-stop": "Noodhulp gestopt", "noodhulp-doet": "Noodhulp deed iets", onderhoud: "Onderhoud", weg: "Verwijderd", "logboek-mee": "Logboek opgeslagen",
   "veilig-nieuw": "Ingelogd op een nieuw apparaat", "veilig-mislukt": "Inloggen mislukt", "veilig-geblokkeerd": "Bezoeker geblokkeerd", "veilig-wachtwoord": "Wachtwoord gewijzigd", "veilig-tweestap-aan": "Tweede inlogstap aan", "veilig-tweestap-uit": "Tweede inlogstap uit",
-  "veilig-mail-open": "Mail naar buiten open", "veilig-mail-dicht": "Mail naar buiten dicht", "veilig-links-open": "Delen met een link aan", "veilig-links-dicht": "Delen met een link uit", "veilig-cloud-bij": "Sleutel van aanbieder ingevuld", "veilig-cloud-weg": "Sleutel van aanbieder weggehaald", "veilig-server-bij": "Opdracht voor een eigen server gemaakt",
+  "veilig-mail-open": "Mail naar buiten open", "veilig-mail-dicht": "Mail naar buiten dicht", "veilig-links-open": "Delen met een link aan", "veilig-links-dicht": "Delen met een link uit", "veilig-cloud-bij": "Sleutel van aanbieder ingevuld", "veilig-cloud-weg": "Sleutel van aanbieder weggehaald", "veilig-server-bij": "Opdracht voor een eigen server gemaakt", "veilig-server-herstart": "Server opnieuw gestart", "veilig-server-groter": "Server groter gemaakt", "veilig-resten-weg": "Iets ongebruikts weggehaald bij een aanbieder",
 };
 /** Gewoon inloggen op een bekend apparaat staat er niet in: dat zegt een ander niets. */
-const VEILIG = ["nieuw", "mislukt", "geblokkeerd", "wachtwoord", "tweestap-aan", "tweestap-uit", "mail-open", "mail-dicht", "links-open", "links-dicht", "cloud-bij", "cloud-weg", "server-bij"];
+const VEILIG = ["nieuw", "mislukt", "geblokkeerd", "wachtwoord", "tweestap-aan", "tweestap-uit", "mail-open", "mail-dicht", "links-open", "links-dicht", "cloud-bij", "cloud-weg", "server-bij", "server-herstart", "server-groter", "resten-weg"];
 
 export interface Logregel { at: number; soort: string; wie: string; /** Deed iemand dit die geen gebruiker is? */ buiten: boolean; over: string | null; detail: string; aantal: number }
 /** `over`: alleen regels over deze persoon (zijn eigen regels mag iedereen lezen). */

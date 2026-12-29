@@ -5,6 +5,7 @@ import { STAPPEN, STAPPEN_ZELF } from "/shared/cloudstappen.js";
 import { createAanpassen } from "./aanbiederaanpassen.js";
 import { foldSections } from "./fold.js";
 import { melding } from "./melding.js";
+import { allesBij } from "/shared/onderdeellink.js";
 
 const ROL = { hoofd: ["Hoofdcloud", "Hoofdcloud in {0}"], reserve: ["Reserve", "Reserve in {0}"], getuige: ["Scheidsrechter", "Scheidsrechter in {0}"], opslag: ["Opslag", "Opslag in {0}"], "back-up": ["Back-up", "Back-up in {0}"], adres: ["Adres (DNS)", "Adres (DNS)"] };
 const STAND = { gebruikt: ["In gebruik", "goed"], klaar: ["Klaar", "goed"], kapot: ["Sleutel werkt niet", "slecht"], niet: ["Niet ingesteld", "onbekend"] };
@@ -65,13 +66,13 @@ export function createClouds({ api, esc, section, me }) {
     const verbruik = (controles[c.id]?.controles ?? []).find((x) => x.id === "verbruik-mag-niet");
     const hier = wijzigen ? c.opslagen.filter((s) => s.uitApp) : [];
     d.innerHTML = `<h3>${esc(c.naam)}</h3><p>${merk(c)} ${merkKnop(c.id)}</p>
-      ${c.rollen.length ? `<p><b>Je gebruikt dit voor</b><br>${esc(c.rollen.map(rol).join(", "))}</p>` : ""}
+      ${c.rollen.length ? `<p><b>Je gebruikt dit voor</b><br>${esc(c.rollen.map(rol).join(", "))}</p>` : ""}${c.rollen.length || c.sleutel ? `<p><a href="${esc(allesBij(c.id))}">Alles wat hier staat</a></p>` : ""}
       <p><b>Wat kan hier</b><br>${esc(kan(c).join(", "))}${c.servers.length ? `<br><small>${esc(c.servers.join(", "))}</small>` : ""}</p>
       ${uitleg ? `<p class="muted">${uitleg}</p>` : ""}
       ${verbruik ? `<p class="note">${esc(verbruik.detail)} Tot dan rekent je cloud het zelf uit.</p>` : ""}
       ${GRENS[c.keuze] ? `<p class="note">${GRENS[c.keuze]} <a href="#instellingen/profiel">Aanpassen</a></p>` : ""}
       ${wijzigen ? `<div class="row wrap"><button type="button" class="ghost" data-aanpassen>${icoon("instellingen")}Aanpassen</button>${koppelen ? `<button type="button" class="ghost" data-opslag>${icoon("opslag")}Opslag koppelen</button>` : ""}</div>` : ""}
-      ${hier.length ? `<ul class="sv-lijst">${hier.map((s) => `<li><div><span class="sv-naam"><b>Back-up ${esc(s.plek ? `in ${s.plek}` : s.naam)}</b><small>${s.bij ? "Gekoppeld in de app" : "Wordt nog gevuld"}</small></span><button type="button" class="ghost" data-los="${esc(s.naam)}">Loskoppelen</button></div></li>`).join("")}</ul>` : ""}
+      ${hier.length ? `<ul class="sv-lijst">${hier.map((s) => `<li><div><span class="sv-naam"><b>${s.doel === "replica" ? "Werkopslag" : "Back-up"} ${esc(s.plek ? `in ${s.plek}` : s.naam)}</b><small>${s.bij ? "Gekoppeld in de app" : "Wordt nog gevuld"}</small></span><button type="button" class="ghost" data-los="${esc(s.naam)}">Loskoppelen</button></div></li>`).join("")}</ul>` : ""}
       <div data-controle></div>
       ${!instellen ? "" : `<details class="fold" ${c.sleutel || c.rollen.length ? "" : "open"}><summary>${c.sleutel ? "Nieuwe sleutel invullen" : "Zo stel je dit in"}</summary>
         <ol class="clouds-stappen">${stappen.map((s) => `<li>${esc(s.tekst)}${s.url ? `<br><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.naam)}</a>` : ""}</li>`).join("")}<li>${invullen ? "Vul hieronder de sleutel in. Je cloud bewaart hem en laat hem nooit meer zien." : c.velden.length ? "Vul de sleutel in bij Beheer, als je daar een cloud maakt." : c.opslag && !c.adres ? (koppelen ? "Tik hierboven op Opslag koppelen en vul de sleutels in." : "Koppel de opslag bij Beheer.") : "Koppel je adres bij Beheer."}</li></ol>
@@ -85,7 +86,7 @@ export function createClouds({ api, esc, section, me }) {
     d.querySelectorAll("[data-los]").forEach((b) => { b.onclick = async () => {
       if (!confirm("Deze back-up niet meer gebruiken? Wat er staat blijft bij de aanbieder staan tot je het daar zelf weghaalt.")) return;
       b.disabled = true;
-      try { await api(`/api/security/clouds/${c.id}/opslag/${encodeURIComponent(b.dataset.los)}`, { method: "DELETE" }); d.close(); melding("De back-up is losgekoppeld."); await laad(); } catch (x) { melding(x.message); b.disabled = false; }
+      try { await api(`/api/security/clouds/${c.id}/opslag/${encodeURIComponent(b.dataset.los)}`, { method: "DELETE" }); d.close(); melding("De opslag is losgekoppeld."); await laad(); } catch (x) { melding(x.message); b.disabled = false; }
     }; });
 
     const doos = d.querySelector("[data-controle]");

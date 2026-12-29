@@ -228,6 +228,38 @@ Lijstprijzen voor opslag (`pricePerGbMonth`), nagekeken op 12-10-2026:
 
 Weet je een prijs zeker, zet hem dan in de adapter (`pricePerGbMonth` en `priceInfo` met datum en bron).
 
+### Alle onderdelen
+
+Bij *Alle onderdelen* (`web/features/onderdelen.js`, `src/cluster/onderdelen`) ziet de eigenaar elk ding dat bij een aanbieder staat: servers, schijven,
+kopieën, adressen, netwerken, firewalls, opslag, SSH-sleutels, domeinen en certificaten. Ook wat niet bij je cloud hoort, zolang de sleutel het mag zien.
+
+- **Lezen**: `servers.onderdelen(fields, lees)` en `dns.onderdelen(fields, lees, zone)` in de adapter. Die geeft alleen een lezend verzoek (`haal`, altijd
+  GET) aan `src/cluster/onderdelen/bij/<aanbieder>.ts`, en dat bestand maakt er `RuwOnderdeel` van. Per soort één `lees("schijf", …)`: weigert de
+  aanbieder er een (401 of 403), dan gaat de rest door en staat er bij *Nagekeken per aanbieder* wat de sleutel niet mag zien.
+- **Geheimen**: alles wat de aanbieder teruggeeft gaat eerst langs `schoon.ts`. Van een sleutel of wachtwoord blijft alleen over dat hij er is.
+- **Bij elkaar leggen** (`samen.ts`): wat je cloud zelf weet naast wat de aanbieder zegt, waar het aan vastzit, van wie het is, en wat er anders staat. "Kost
+  misschien onnodig geld" staat er alleen bij iets wat nergens aan hangt, of wat van je cloud was en niet meer gebruikt wordt.
+- **Wanneer**: de leider kijkt elk uur, na werk aan je servers, en als iemand op verversen tikt (hooguit eens per minuut). Alleen een echte
+  wijziging gaat naar de tabellen. Hoe lang de wijzigingen blijven staat bij Regels.
+- **Prijzen** (`prijs.ts`): wat de aanbieder bij het onderdeel zelf zegt, en anders de prijslijst (`src/cluster/onderdeelprijs.ts`). Van een schijf of adres dat
+  aan een server vastzit staat er niets: dat zit vaak in de prijs van die server. Wat van je cloud was en niets meer gebruikt telt mee bij *Kosten*.
+
+**Aanpassen** (`onderdelen/aanpassen.ts`, `web/features/onderdeelaanpassen.js`): wat er mag beslist `kan`, per onderdeel, met de reden als het nu niet kan.
+
+- **Andere naam** (`namen.ts`): staat alleen in je cloud, met het nummer van de server als sleutel. `place(n)` geeft hem overal. Komt er een andere server voor in de
+  plaats, dan gaat de naam mee (`neemNaamMee`).
+- **Opnieuw starten** (`src/cluster/herstart.ts`, taak `herstart`): eerst neemt een reserve de leiding over. Dat het gevraagd is wordt bewaard vóór het verzoek,
+  want de server die het vraagt kan zelf uitgaan; zo gebeurt het nooit twee keer. Klaar is het pas als de machine echt later is gestart.
+- **Groter maken** (`src/cluster/vergroten.ts`): een plan van *Profiel* met één server, dus met dezelfde controles en dertig dagen terug te draaien. De prijs op
+  het scherm gaat mee; is die intussen anders, dan gebeurt er niets.
+- **Weghalen** (`opruimen.ts`): alleen een schijf, kopie of adres die niets gebruikt, met wachtwoord. Je cloud leest de aanbieder vlak ervoor opnieuw. Kon hij de
+  servers daar niet lezen, dan haalt hij niets weg. Per aanbieder zegt `servers.opruimen` waar het staat (`plek`, uit `bij/weg.ts`) en hoe het weggaat
+  (`weg`). Zonder dat verwijst het venster naar het account. Een server haal je hier nooit weg: dat gaat bij *Servers*.
+
+Een firewall, netwerk of DNS pas je hier niet aan; dat doet je cloud zelf.
+
+Alles is getest tegen nagebootste antwoorden volgens de documentatie van de aanbieders (`test/onderdelen-lezen.test.ts`, `test/onderdelen-aanpassen.test.ts`), niet tegen echte accounts.
+
 ## Aanpassen en zelf toevoegen
 
 In de app, bij *Aanbieders*, zet de eigenaar een aanbieder naar zijn hand (`src/cluster/aanbiedereigen.ts`, `aanbiederroutes.ts`,
@@ -235,7 +267,8 @@ In de app, bij *Aanbieders*, zet de eigenaar een aanbieder naar zijn hand (`src/
 
 - **Aanpassen**: locaties aan, uit of erbij, servertypes uit of erbij, een eigen prijs per type of per GB opslag, en het adres van een opslaglocatie.
 - **Zelf toevoegen**: een aanbieder met OpenStack en/of S3. De id begint met `zelf-`.
-- **Opslag koppelen**: een extra back-up bij elke aanbieder met opslag, met wachtwoord en alleen als schrijven en teruglezen lukt.
+- **Opslag koppelen**: een extra back-up bij elke aanbieder met opslag, met wachtwoord en alleen als schrijven en teruglezen lukt. Heeft de locatie een goedkopere soort, dan kan het ook als
+  werkopslag (`purpose: "replica"`): zonder versies en slot, zodat wat er al staat later goedkoper kan worden gezet.
 
 Alles staat in één gedeelde instelling (`aanbieders_eigen`) die over de ingebouwde adapters heen gaat. `getAdapter` geeft dus altijd de aangepaste
 versie. Iets wat uit staat krijgt `uit: true` in plaats van te verdwijnen: het telt niet mee voor iets nieuws, maar een server die er al staat houdt zijn
@@ -271,6 +304,9 @@ dan is het één blok in `opslagaanbieders.ts`.
 5. **Sleutels controleren.** Geef `servers.check` en/of `dns.check` (alleen lezen, zie hierboven) en zet de
    verwachte lijstjes in `test/fixtures/key-checks.json` (voor `test/key-check.test.ts`).
    Probeer het daarna met een echt account (zie "Testen met een echt account").
+   Kan je API ook schijven, adressen en firewalls opsommen, geef dan `servers.onderdelen` (zie *Alle onderdelen*). Zonder dat zie je van je servers
+   alleen wat de cloud zelf weet. Kan je API een losse schijf, kopie of los adres verwijderen, zet het pad dan in `WEG` (`onderdelen/bij/weg.ts`) en geef
+   `servers.opruimen`.
 6. **Soevereiniteit.** Zet je aanbieder in `web/shared/soevereiniteit.js`: eigenaar, recht, datacenters en keurmerken, elk met
    datum en bron. Een test faalt zolang dat ontbreekt. Zie SOEVEREINITEIT.md. Zet er ook bij wat hij belooft, hoe het met privacy en vertrek
    zit, en of er lekken of storingen waren (`src/cluster/toets`, zie AANBIEDERS-TOETSEN.md).

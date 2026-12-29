@@ -15,6 +15,7 @@
  "per maand, zonder btw": "per month, without VAT",
  "deze maand verbruikt {0}": "used this month {0}",
  "tijdelijke servers {0}": "temporary servers {0}",
+ "achtergebleven {0}": "left behind {0}",
  ", genoeg voor {0}": ", enough for {0}",
  "De kosten zijn nog niet bekend. Kijk over een kwartier nog eens.": "The costs are not known yet. Check again in fifteen minutes.",
  "Deze cloud draait niet bij een aanbieder die we kennen. Zet wat je betaalt bij Vaste kosten.": "This cloud does not run at a provider we know. Enter what you pay at Fixed costs.",

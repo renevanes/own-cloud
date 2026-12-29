@@ -29,6 +29,8 @@ button.versie:hover { color: var(--text); background: none; }
 .menu-pad a { display: inline-flex; align-items: center; min-height: 40px; padding: 0 6px; border-radius: 8px; color: var(--accent); text-decoration: none; }
 .menu-pad a:hover { text-decoration: underline; }
 .menu-pad a + a::before { content: "›"; display: inline-block; margin: 0 10px 0 -4px; color: var(--muted); }
+/* Eén ding uit een lijst (een server uit Alle onderdelen): op de telefoon alleen de laatste twee, dan blijft het pad op één regel. */
+@media (max-width: 900px) { .menu-pad.diep a:nth-last-child(n + 3) { display: none; } .menu-pad.diep a:nth-last-child(2)::before { content: none; } }
 
 .bijwerk-balk { grid-column: 2; grid-row: 4; display: grid; gap: 6px; margin: 0 12px 12px 0; padding: 6px 6px 6px 16px; border-radius: var(--hoek-vak, 12px); background: var(--accent-soft); font-size: 14px; }
 .bijwerk-balk[hidden] { display: none; }

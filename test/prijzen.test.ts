@@ -117,7 +117,7 @@ test("opslag: de prijs van nu uit de openbare lijst, per soort, en alleen als hi
   await prijsRonde(svc, NU);
   const { ClusterService } = await import("../src/cluster/service.js"), gewoon = () => ClusterService.prototype.gewonePrijs.call(svc, s.name);
   assert.equal(gewoon()!.toFixed(5), "0.01752"); assert.equal(klasse(s, "archief")!.prijs!.toFixed(6), "0.002555");
-  assert.equal(klasse(s, "zuinig")!.prijs, 0.00752, "een prijs die niet kan kloppen telt niet: de vaste geldt");
+  assert.equal(klasse(s, "zuinig")!.prijs, 0.012045, "een prijs die niet kan kloppen telt niet: de vaste geldt");
   keer = 2; await prijsRonde(svc, NU + 24 * UUR);
   assert.match(berichten()[0].tekst, /^100 GB gewone opslag in Amsterdam kost nu € 3,50 per maand\. Dat was € 1,75\.$/);
 });

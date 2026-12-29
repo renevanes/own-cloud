@@ -15,8 +15,9 @@ import { taalVan } from "../taal/index.js";
 import { DOELEN, metEsbuild } from "../webbundel.js";
 import { BOUWSTENEN, inpakken, leesMap, mappen, SOORT, uitpakken, type Pakket, type Stijl } from "./pakket.js";
 import { dicht, inWinkel, kijk, pakketUit, winkel } from "./winkel.js";
+import { alsBytes, alsTekst } from "../bytes.js";
 
-registreerInstelling({ id: "stijlen-bijwerken", naam: "Stijlen vanzelf bijwerken", uitleg: "Je cloud kijkt elke dag bij GitHub, waar wij de stijlen uitgeven, of er een nieuwe versie is van een stijl die iemand gebruikt. Zet je dit uit, dan kies je zelf wanneer.",
+registreerInstelling({ id: "stijlen-bijwerken", naam: "Stijlen vanzelf bijwerken", icoon: "ophalen", uitleg: "Je cloud kijkt elke dag bij GitHub, waar wij de stijlen uitgeven, of er een nieuwe versie is van een stijl die iemand gebruikt. Zet je dit uit, dan kies je zelf wanneer.",
   soort: "aan", vak: "server", standaard: true, alleenCloud: true });
 
 /** De schermen waar een stijl een plaatje van heeft, voor de plank in Meer (scripts/stijlbeelden.mjs maakt ze). */
@@ -41,7 +42,7 @@ function opgehaald(id: string): Pakket | undefined {
   if (u?.versie !== versie) {
     let pakket: Pakket | undefined;
     // Een cloud die terugging naar een vorige versie kan een stijl hebben die meer bouwstenen nodig heeft: dan telt wat er in de map zit.
-    try { const p = uitpakken(id, db.prepare("SELECT inhoud FROM stijlen WHERE id = ?").pluck().get(id) as Buffer); if (p.stijl.bouwstenen <= BOUWSTENEN) pakket = p; } catch (e) { console.error((e as Error).message); }
+    try { const p = uitpakken(id, alsBytes(db.prepare("SELECT inhoud FROM stijlen WHERE id = ?").pluck().get(id) as string | Buffer)); if (p.stijl.bouwstenen <= BOUWSTENEN) pakket = p; } catch (e) { console.error((e as Error).message); }
     uitgepakt.set(id, (u = { versie, pakket }));
   }
   return u.pakket;
@@ -56,7 +57,7 @@ export async function neem(id: string): Promise<Pakket> {
   await kijk(); const al = beste(id); if (!nieuwer(id)) { if (al) return al; throw dicht() ? mis("De winkel met stijlen is nu niet te bereiken. Probeer het straks opnieuw.", 424) : mis("Deze stijl bestaat niet", 404); }
   try {
     const p = (await pakketUit(id))!;
-    db.prepare("INSERT INTO stijlen (id, versie, opgehaald, inhoud) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET versie = excluded.versie, opgehaald = excluded.opgehaald, inhoud = excluded.inhoud").run(id, p.stijl.versie, Date.now(), inpakken(p));
+    db.prepare("INSERT INTO stijlen (id, versie, opgehaald, inhoud) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET versie = excluded.versie, opgehaald = excluded.opgehaald, inhoud = excluded.inhoud").run(id, p.stijl.versie, Date.now(), alsTekst(inpakken(p)));
     return p;
   } catch (e) {
     console.error("stijlen:", (e as Error).message); if (al) return al;

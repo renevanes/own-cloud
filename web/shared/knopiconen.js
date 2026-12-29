@@ -34,6 +34,7 @@ const REGELS = [
   ["herhaal", /^(herhalen|gaat vanzelf)$/],
   ["slot", /^privé$/],
   ["slot", /^nu op slot zetten$/],
+  ["slot", /^(vasthouden|houden)$/], ["los", /^slot eraf$/], ["archief", /^uit archief halen$/], ["agenda", /^(eind volgend jaar|zeven jaar|tien jaar)$/],
   ["map", /^blijft in bestanden$/],
   ["opslag", /^opslag$/],
   ["schrijf", /^(zelf kiezen|zelf samenstellen)$/],
@@ -85,7 +86,7 @@ const REGELS = [
   ["antwoord", /^(beantwoord|antwoord)/],
   ["allen", /^allen beantwoord/],
   ["doorsturen", /^doorstur/],
-  ["archief", /archiv/],
+  ["archief", /archiv/], ["ophalen", /^terughalen$/], ["terugdraai", /^voorgoed uit het archief$/], ["sluit", /^laten staan$/],
   ["inbox", /naar (de )?inbox|geen spam/],
   ["spam", /^spam$/],
   ["goed", /gelezen en akkoord|^zo klopt het$/], ["lijst", /^de afspraken lezen$/],
@@ -148,6 +149,7 @@ const ENGELS = [
   ["taken", /^jobs( and collective)?$/], ["personen", /^collective$/], ["plus", /^become a member$/], ["kosten", /^pledge$/], ["vink", /^agree(d)?$/],
   ["assistent", /^(suggestion|ask for a proposal)$/], ["antwoord", /^put in my reply$/], ["sluit", /^not needed$/],
   ["vingerafdruk", /fingerprint/],
+  ["slot", /^(hold|keep)$/], ["los", /^remove lock$/], ["agenda", /^(end of next year|seven years|ten years)$/],
   ["wissel", /^hand over/], ["oog", /^look(ing)? along/], ["hulp", /^questions$/],
   ["ververs", /^(working|one moment|again|refresh|renew|resume|reopen|restart|\d+%)|try again|^new (link|recovery code)/],
   ["vink", /^(copied|sent|done|yes\b|i have|accept|confirm|allow|complete|receipt confirmed)/],
@@ -225,13 +227,17 @@ function geef(knop) {
 
 const zoek = (el) => { if (el.matches?.(KNOP)) geef(el); el.querySelectorAll?.(KNOP).forEach(geef); };
 
-/** Eén keer per pagina aanroepen: geeft de knoppen die er zijn een icoon en houdt de rest bij, en zet de uitleg bij iconen aan. */
-export function volgKnoppen(root = document.documentElement) {
-  zoek(root); volgTooltips(); noemVensters();
+/**
+ * Eén keer per pagina aanroepen: geeft de knoppen die er zijn een icoon en houdt de rest bij, en zet de uitleg bij iconen aan. `ook` krijgt alles
+ * wat erbij komt, zoals `geefTekens` voor kopjes en keuzes (keuzeiconen.js).
+ */
+export function volgKnoppen(root = document.documentElement, ook = () => {}) {
+  zoek(root); ook(root); volgTooltips(); noemVensters();
   new MutationObserver((lijst) => {
     for (const m of lijst) {
       const knop = m.target.closest?.(KNOP);
       if (knop) geef(knop); else m.addedNodes.forEach(zoek);
+      m.addedNodes.forEach((n) => ook(n));
     }
   }).observe(root, { childList: true, subtree: true });
 }

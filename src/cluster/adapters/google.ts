@@ -2,6 +2,8 @@ import crypto from "node:crypto";
 import type { CreateSpec, Provider, ProviderAdapter, RegionInfo, ServerInfo, SizeOption } from "./types.js";
 import { OPEN_PORTS, send, sleep } from "./http.js";
 import { L, RIGHTS_HIDDEN, good, look, loginFailed, row, failText, type KeyCheck } from "./check.js";
+import { WEG } from "../onderdelen/bij/weg.js";
+import { leesGoogle } from "../onderdelen/bij/groot.js";
 
 /**
  * Google Cloud: servers via de Compute Engine API v1 en opslag via Cloud Storage (dat ook S3 spreekt, met HMAC-sleutels).
@@ -206,6 +208,15 @@ export const google: ProviderAdapter = {
   servers: {
     regions: GOOGLE_ZONES,
     create: (f) => new GoogleProvider(f),
+    opruimen: { plek: WEG.google, weg: (f, plek) => gce(googleAccount(f), "DELETE", plek) },
+    onderdelen: (f, lees) => {
+      const a = googleAccount(f), per = (x: any) => Object.values(x ?? {}) as any[];
+      const blader = async (pad: string, rijen: (j: any) => any[]) => {
+        const uit: any[] = [];
+        for (let na = ""; ;) { const { json } = await gce(a, "GET", `${pad}?maxResults=500${na ? `&pageToken=${encodeURIComponent(na)}` : ""}`); uit.push(...rijen(json)); if (!json.nextPageToken || json.nextPageToken === na) return uit; na = json.nextPageToken; }
+      };
+      leesGoogle((wat) => blader(`/aggregated/${wat}`, (j) => per(j.items).flatMap((z) => z[wat] ?? [])), (wat) => blader(`/global/${wat}`, (j) => j.items ?? []), lees);
+    },
     fetchSizes: googleSizes,
     check: googleCheck,
     accountUitleg: "Google geeft verbruik alleen door via een aparte database die je zelf moet inrichten. Kijk daarvoor in je account bij Google.",

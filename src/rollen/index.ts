@@ -1,40 +1,29 @@
 /**
  * Rollen in een cloud: wat iemand naast zijn eigen mail, agenda en foto's mag. De eigenaar mag alles; verder is iedereen lid,
- * tenzij de eigenaar een rol geeft. Een rol geeft nooit toegang tot wat een ander bewaart.
+ * tenzij de eigenaar een rol geeft of iets apart instelt (src/rechten). Een rol geeft nooit toegang tot wat een ander bewaart.
  *
- *   betaler      ziet alle kosten en stelt het budget en de vaste kosten in
- *   controleur   ziet wie waarbij kan en wat er gebeurde, en wijzigt niets
- *   administratie  ziet goedgekeurde onkosten en houdt bij wat er is uitbetaald (src/onkosten)
+ *   kosten       ziet alle kosten en stelt het budget en de vaste kosten in
+ *   logboek      ziet wie waarbij kan en wat er gebeurde, en wijzigt niets
+ *   onkosten     ziet goedgekeurde onkosten en houdt bij wat er is uitbetaald (src/onkosten)
  *
- * Een nieuw recht: zet het bij RECHTEN en bescherm de route met requireRecht("…").
+ * Een nieuw recht: zet het hier bij Recht, met naam en uitleg bij BEHEER in src/rechten/lijst.ts, en bescherm de route met requireRecht("…").
  */
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { requireAuth } from "../auth.js";
 import { runtime } from "../cluster/runtime.js";
-import { db } from "../db.js";
+import { inEenKeer } from "../momentopname.js";
 import { helptNu } from "../noodhulp/stand.js";
-import { OWNER_ID, getUser } from "../users.js";
+import { rechtVoor } from "../rechten/stand.js";
+import { OWNER_ID, listUsers } from "../users.js";
 
+export { rolMet, rolVan, zetRol } from "../rechten/stand.js";
 export const ROLLEN_FEATURE = "rollen-v1";
 export type Recht = "kosten" | "logboek" | "onkosten";
-const RECHTEN = { lid: [], betaler: ["kosten"], controleur: ["logboek"], administratie: ["onkosten"] } as const satisfies Record<string, readonly Recht[]>;
-export type Rol = keyof typeof RECHTEN;
-export const ROLLEN = Object.keys(RECHTEN) as Rol[];
 
-/** De rol die nu geldt. Voorbij de einddatum, of een rol uit een nieuwere versie: gewoon lid. */
-export function rolVan(userId: number, nu = Date.now()): { rol: Rol; tot: number | null } {
-  const r = db.prepare("SELECT rol, tot FROM rollen WHERE user_id = ?").get(userId) as { rol: string; tot: number | null } | undefined;
-  return r && Object.hasOwn(RECHTEN, r.rol) && (r.tot === null || r.tot > nu) ? { rol: r.rol as Rol, tot: r.tot } : { rol: "lid", tot: null };
-}
-export const heeftRecht = (userId: number, recht: Recht) => userId === OWNER_ID || (RECHTEN[rolVan(userId).rol] as readonly Recht[]).includes(recht) || helptNu(userId); // noodhulp leest mee zolang het open staat
+export const heeftRecht = (userId: number, recht: Recht) => userId === OWNER_ID || rechtVoor(userId, `recht-${recht}`)?.mag === true || helptNu(userId); // noodhulp leest mee zolang het open staat
 
-export function zetRol(userId: number, rol: Rol, tot: number | null) {
-  if (rol === "lid") db.prepare("DELETE FROM rollen WHERE user_id = ?").run(userId);
-  else db.prepare("INSERT INTO rollen (user_id, rol, tot, sinds) VALUES (?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET rol=excluded.rol, tot=excluded.tot, sinds=excluded.sinds").run(userId, rol, tot, Date.now());
-}
-
-/** Iedereen die dit nu mag: de eigenaar en wie er een rol voor heeft. */
-export const metRecht = (recht: Recht) => [OWNER_ID, ...(db.prepare("SELECT user_id FROM rollen ORDER BY user_id").pluck().all() as number[]).filter((id) => getUser(id)?.status === "active" && heeftRecht(id, recht))];
+/** Iedereen die dit nu mag: de eigenaar, en wie het mag door een rol, een groep of omdat de eigenaar het apart instelde. */
+export const metRecht = (recht: Recht) => inEenKeer(() => listUsers().filter((u) => u.owner || (u.status === "active" && rechtVoor(u.id, `recht-${recht}`)?.mag === true)).map((u) => u.id));
 
 export const rollenDicht = () => runtime.featuresBlocked() ?? (runtime.featureMissing(ROLLEN_FEATURE) ? "Je servers worden nog bijgewerkt. Dit kan zodra alle dataservers de nieuwste versie draaien." : null);
 

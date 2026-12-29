@@ -4,6 +4,8 @@ import { L, RIGHTS_HIDDEN, failText, good, look, loginFailed, row, type KeyCheck
 import { grens } from "../../grens.js";
 import { telPosten } from "./rekening.js";
 import { slotSleutel } from "./slot.js";
+import { WEG } from "../onderdelen/bij/weg.js";
+import { leesScaleway, leesScalewayDns } from "../onderdelen/bij/scaleway.js";
 import { scalewaySchijf } from "../tarieven.js";
 
 /** Basisadres van de Scaleway-API (in tests een nepserver via EIGEN_SCW_API). */
@@ -430,6 +432,8 @@ export const scaleway: ProviderAdapter = {
       { id: "pl-waw-1", label: "Warschau 1", country: "PL", city: "Warschau" },
     ],
     create: (f) => new ScalewayProvider(f as never),
+    opruimen: { plek: WEG.scaleway, weg: (f, plek) => api(`${scwApi()}${plek}`, { method: "DELETE", headers: { "x-auth-token": f.secretKey } }) },
+    onderdelen: (f, lees) => leesScaleway((pad) => getJson(`${scwApi()}${pad}`, { "x-auth-token": f.secretKey }), lees, ZONES),
     async fetchSizes(cfg, region) {
       // `api`: een ander basisadres (de Eigen Cloud Dienst gebruikt zijn eigen SCW_API_URL).
       const base = (cfg.api || scwApi()).replace(/\/+$/, ""), h = { "x-auth-token": cfg.secretKey };
@@ -484,6 +488,7 @@ export const scaleway: ProviderAdapter = {
       return { nameservers: z.ns?.length ? z.ns : z.ns_default?.length ? z.ns_default : ["ns0.dom.scw.cloud", "ns1.dom.scw.cloud"] };
     },
     create: (name, f, zone) => new ScalewayDns(name, { secretKey: f.secretKey, zone }),
+    onderdelen: (f, lees) => leesScalewayDns((pad) => getJson(`${scwApi()}${pad}`, { "x-auth-token": f.secretKey }), lees),
     check: scalewayDnsCheck,
     // github.com/caddy-dns/scaleway; die wil secret_key én organization_id. Zonder organisatie-ID: HTTP-01.
     caddy: (f) => f.secretKey && f.organizationId

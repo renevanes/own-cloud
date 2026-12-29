@@ -44,6 +44,14 @@ test("iemand in je cloud: bekeken en gedownload, per persoon, en alleen de eigen
   assert.equal((await call("GET", `/api/bestanden/${cv}/gezien`, undefined, kim)).statusCode, 404); assert.equal(db.prepare("SELECT COUNT(*) FROM meldingen WHERE soort LIKE '%gezien%'").pluck().get(), 0);
 });
 
+test("wat de virusscanner op slot zette, ging niet open en staat er dus niet bij", async () => {
+  const { blobSlot } = await import("../src/blobs.js"), vast = bestand("besmet.txt"), was = blobSlot.waarom, pad = db.prepare("SELECT path FROM files WHERE id=?").pluck().get(vast);
+  const s = await doe("POST", "/api/sharing", { kind: "file", resourceId: vast, member: "kim", role: "read" }); await doe("POST", `/api/sharing/${s.id}/respond`, { accept: true }, kim);
+  blobSlot.waarom = (p) => (p === pad ? "Het staat op slot" : null);
+  try { assert.equal((await inhoud(vast, kim)).statusCode, 423); assert.deepEqual(await wie(vast), []); } finally { blobSlot.waarom = was; }
+  assert.equal((await inhoud(vast, kim)).statusCode, 200); assert.deepEqual(await wie(vast), ["mens:Kim::1:0"]);
+});
+
 test("met een link: welke link het was, niet wie; het staat op de pagina, en het blijft na intrekken", async () => {
   const map = createFolder(1, null, "Jaarstukken").id, f = bestand("balans.txt", map), bezoek = (url: string, token = "") => call("GET", url, undefined, token);
   const een = await doe("POST", `/api/bestanden/${map}/links`, { voor: " De boekhouder " }), twee = await doe("POST", `/api/bestanden/${map}/links`, {}), pad = (l: any) => new URL(l.url).pathname;

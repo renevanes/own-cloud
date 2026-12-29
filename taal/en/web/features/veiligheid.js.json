@@ -1,4 +1,5 @@
 {
+ "Iets ongebruikts weggehaald bij een aanbieder": "Something unused removed at a provider",
  "Ingelogd": "Signed in",
  "Nieuw apparaat of nieuwe plek": "New device or new place",
  "Wat beter kan": "What can be better",
@@ -11,6 +12,7 @@
  "Passkey verwijderd": "Passkey removed",
  "App-wachtwoord gemaakt": "App password created",
  "App-wachtwoord ingetrokken": "App password revoked",
+ "Server groter gemaakt": "Server made bigger",
  "Uitgelogd": "Signed out",
  "Mail naar buiten opengezet": "Outgoing mail opened",
  "Mail naar buiten dichtgezet": "Outgoing mail closed",

@@ -8,6 +8,7 @@
  "Alleen wie in de groep zit kan dit": "Only people in the group can do this",
  "Alleen een beheerder van de groep kan dit": "Only a manager of the group can do this",
  "Je kunt hooguit {0} groepen maken": "You can make at most {0} groups",
+ "Aan deze groep hangen rechten. Alleen de eigenaar van de cloud verandert wie erin zit.": "This group has permissions. Only the owner of the cloud changes who is in it.",
  "Alleen de eigenaar van de cloud geeft een groep een adres": "Only the owner of the cloud can give a group an address",
  "Deze groep heeft al een adres": "This group already has an address",
  "Typ ter bevestiging de naam {0}": "Type the name {0} to confirm",

@@ -18,8 +18,8 @@ export const THEMAS = [["standaard", "Standaard"], ["zee", "Zee"], ["bos", "Bos"
 export const VORMEN = [["strak", "Strak"], ["vlak", "Vlak"], ["glas", "Glas"], ["relief", "Reliëf"], ["strip", "Strip"], ["klassiek", "Klassiek"]] as const;
 /** Alles wat iemand als stijl kan kiezen: die vormen en de losse pakketten (src/stijlen), en daar kunnen er elke dag bij komen. In de opslag en op de lijn heet dit `skin`, zoals altijd. */
 const vorm = (id: string) => VORMEN.some(([v]) => v === id), skins = (): readonly (readonly [string, string])[] => [...VORMEN, ...stijlnamen()];
-registreerInstelling({ id: "thema", naam: "Thema", uitleg: "Kleuren, hoeken en letters van de app. Licht of donker kiest iedereen altijd zelf.", soort: "keuze", standaard: "standaard", keuzes: THEMAS, elders: true });
-registreerInstelling({ id: "skin", naam: "Stijl", uitleg: "Hoe de schermen, knoppen, kaarten en balken eruitzien. Elke stijl past bij elk thema.", soort: "keuze", standaard: "strak", get keuzes() { return skins(); }, elders: true });
+registreerInstelling({ id: "thema", naam: "Thema", icoon: "palet", uitleg: "Kleuren, hoeken en letters van de app. Licht of donker kiest iedereen altijd zelf.", soort: "keuze", standaard: "standaard", keuzes: THEMAS, elders: true });
+registreerInstelling({ id: "skin", naam: "Stijl", icoon: "weergave", uitleg: "Hoe de schermen, knoppen, kaarten en balken eruitzien. Elke stijl past bij elk thema.", soort: "keuze", standaard: "strak", get keuzes() { return skins(); }, elders: true });
 
 const keuze = (...waarden: string[]) => ({ enum: [...waarden, null] });
 const properties = {

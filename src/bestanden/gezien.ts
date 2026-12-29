@@ -9,6 +9,7 @@
  */
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { requireAuth, uid } from "../auth.js";
+import { blobSlot } from "../blobs.js";
 import { geldt } from "../beleid/index.js";
 import { registreerInstelling } from "../beleid/lijst.js";
 import { runtime } from "../cluster/runtime.js";
@@ -23,9 +24,9 @@ import { pathOf } from "./store.js";
 
 export const GEZIEN_FEATURE = "bestand-gezien-v1";
 FEATURES.push(GEZIEN_FEATURE);
-registreerInstelling({ id: "gezien-bijhouden", naam: "Zien wie iets opent wat je deelt", uitleg: "Bij Delen zie je wie een bestand opende of downloadde, en wanneer. Wie het opent, ziet dat erbij staan. Bij een link zie je alleen welke link het was.",
+registreerInstelling({ id: "gezien-bijhouden", naam: "Zien wie iets opent wat je deelt", icoon: "oog", uitleg: "Bij Delen zie je wie een bestand opende of downloadde, en wanneer. Wie het opent, ziet dat erbij staan. Bij een link zie je alleen welke link het was.",
   soort: "aan", vak: "delen", standaard: true, strengst: (a: boolean, b: boolean) => a && b });
-registreerInstelling({ id: "gezien-bewaren", naam: "Hoe lang je ziet wie iets opende", uitleg: "Daarna verdwijnt het vanzelf.",
+registreerInstelling({ id: "gezien-bewaren", naam: "Hoe lang je ziet wie iets opende", icoon: "klok", uitleg: "Daarna verdwijnt het vanzelf.",
   soort: "getal", vak: "bewaren", standaard: 90, strengst: (a: number, b: number) => Math.min(a, b), keuzes: [[30, "30 dagen"], [90, "90 dagen"], [180, "Een half jaar"], [365, "Een jaar"]] });
 registreerVertrek({ id: "gezien", naam: "Wie iets opende wat je deelt", eigen: true, tabellen: ["bestand_gezien", "link_voor"], wissen: (u) => { db.prepare("DELETE FROM bestand_gezien WHERE hoe='mens' AND wie=?").run(String(u)); } });
 
@@ -37,15 +38,25 @@ export const ZEG = "Wie dit met je deelt, ziet dat en wanneer je het opent.";
 
 export type Wie = { mens: number } | { link: string; sinds: number } | { klant: string; naam: string };
 /** Onthoud dat iemand dit opende. Gaat nooit mis: het bestand komt altijd, ook als dit niet lukt. */
-export function gezien(f: Pick<FileRow, "id" | "user_id">, wie: Wie, opgehaald = false, nu = Date.now()) {
+export function gezien(f: Pick<FileRow, "id" | "user_id"> & Partial<FileRow>, wie: Wie, opgehaald = false, nu = Date.now()) {
   try {
     if (("mens" in wie && wie.mens === f.user_id) || !f.id || (runtime.enabled && !runtime.isLeader()) || runtime.featuresBlocked() || !houdtBij(f.user_id)) return;
+    if (f.path && blobSlot.waarom?.(f.path)) return; // op slot door de virusscanner: het ging niet open
     const [hoe, id, naam, sinds] = "mens" in wie ? ["mens", String(wie.mens), "", null] : "link" in wie ? ["link", wie.link, linkNaam(wie.link), wie.sinds] : ["klant", wie.klant, wie.naam, null];
     const dag = dagHier(nu), er = db.prepare("SELECT laatst, keer, opgehaald FROM bestand_gezien WHERE file_id=? AND hoe=? AND wie=? AND dag=?").get(f.id, hoe, id, dag) as { laatst: number; keer: number; opgehaald: number } | undefined;
     if (er && nu - er.laatst < RUST && (opgehaald ? er.opgehaald : er.keer || er.opgehaald)) return; // hoort nog bij dezelfde keer
     db.prepare(`INSERT INTO bestand_gezien (file_id, user_id, hoe, wie, dag, naam, sinds, keer, opgehaald, laatst) VALUES (?,?,?,?,?,?,?,?,?,?)
       ON CONFLICT(file_id, hoe, wie, dag) DO UPDATE SET keer = keer + excluded.keer, opgehaald = opgehaald + excluded.opgehaald, laatst = excluded.laatst, naam = excluded.naam`).run(f.id, f.user_id, hoe, id, dag, naam, sinds, opgehaald ? 0 : 1, opgehaald ? 1 : 0, nu);
   } catch (e) { console.warn("bijhouden wie een bestand opende:", (e as Error).message); }
+}
+/** Een hele map gedownload. Bleef er iets vertrouwelijks uit (`dicht`, src/lekken/labellink.ts), dan telt alleen wat er echt in zat. */
+export function gezienMap(map: Pick<FileRow, "id" | "user_id">, wie: Wie, dicht: ReadonlySet<number> = new Set()) {
+  const erboven = new Set([...dicht].flatMap((id) => pathOf(db, id).map((p) => p.id).filter((p) => p !== id)));
+  const ga = (f: Pick<FileRow, "id" | "user_id">) => {
+    if (!erboven.has(f.id)) return gezien(f, wie, true);
+    for (const kind of db.prepare("SELECT id, user_id, path FROM files WHERE parent_id=? AND deleted_at IS NULL").all(f.id) as Pick<FileRow, "id" | "user_id" | "path">[]) if (!dicht.has(kind.id)) ga(kind);
+  };
+  ga(map);
 }
 /** Voor wie de maker zei dat een link is, of "". */
 export const linkNaam = (id: string) => (kan() ? (db.prepare("SELECT naam FROM link_voor WHERE link_id=?").pluck().get(id) as string | undefined) ?? "" : "");

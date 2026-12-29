@@ -1,3 +1,4 @@
 {
+ "Oudere back-ups bij {0} staan nu ook in de soort opslag van je schema: {1}, samen {2}": "Older backups at {0} are now also in the storage type of your scheme: {1}, {2} in total",
  "Oude back-ups uitgedund bij {0}: {1} volledige back-ups en {2} losse wijzigingen weg, samen {3}": "Old backups thinned out at {0}: {1} full backups and {2} separate changes removed, {3} in total"
 }

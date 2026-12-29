@@ -3,6 +3,8 @@ import { api, getJson } from "./http.js";
 import { L, failText, good, look, loginFailed, row, type KeyCheck } from "./check.js";
 import { grens } from "../../grens.js";
 import { metSleutel } from "./slot.js";
+import { WEG } from "../onderdelen/bij/weg.js";
+import { leesHetzner, leesHetznerDns } from "../onderdelen/bij/hetzner.js";
 
 // ───────── Hetzner Cloud (Duitsland, Finland) ─────────
 
@@ -150,6 +152,8 @@ export const hetzner: ProviderAdapter = {
       { id: "hel1", label: "Helsinki", country: "FI", city: "Helsinki" },
     ],
     create: (f) => new HetznerProvider(f as never),
+    opruimen: { plek: WEG.hetzner, weg: (f, plek) => api(`${hzBase(f)}${plek}`, { method: "DELETE", headers: { authorization: `Bearer ${f.token}` } }) },
+    onderdelen: (f, lees) => leesHetzner((pad) => getJson(`${hzBase(f)}${pad}`, { authorization: `Bearer ${f.token}` }), lees),
     async fetchSizes(cfg, region) {
       const j = await getJson(`${hzBase(cfg)}/server_types?per_page=50`, { authorization: `Bearer ${cfg.token}` });
       return (j.server_types as any[])
@@ -201,6 +205,7 @@ export const hetzner: ProviderAdapter = {
       return { nameservers: j.zones[0].authoritative_nameservers?.assigned ?? ["hydrogen.ns.hetzner.com", "oxygen.ns.hetzner.com", "helium.ns.hetzner.de"] };
     },
     create: (name, f, zone) => new HetznerDns(name, { token: f.token, zone }),
+    onderdelen: (f, lees) => leesHetznerDns((pad) => getJson(`${hzBase()}${pad}`, { authorization: `Bearer ${f.token}` }), lees),
     check: hetznerDnsCheck,
     caddy: (f) => `dns hetzner ${f.token}`,
   },

@@ -11,6 +11,7 @@ process.env.DATA_DIR = path.join(tmp, "data"); process.env.MAIL_DOMAINS = "muzie
 const { buildApp } = await import("../src/server.js");
 const { setPassword, createToken } = await import("../src/auth.js");
 const { db } = await import("../src/db.js");
+const { alsBytes } = await import("../src/bytes.js");
 const { getUser } = await import("../src/users.js");
 const { spotifyAdres } = await import("../src/luisteren/spotifyapi.js");
 const { spotifyBackup, spotifyRonde, verschil } = await import("../src/luisteren/spotify.js");
@@ -39,7 +40,7 @@ test("koppelen met je eigen Client ID: één keer, alleen met de juiste terugkom
   assert.match((await call("GET", "/api/spotify/terug?code=x&state=verzonnen", undefined, null)).body, /lukte niet/); const terug = nep.toestaan(url);
   assert.match((await call("GET", terug, undefined, ander)).body, /lukte niet/, "een ander die ingelogd is kan jouw koppeling niet afmaken"); assert.equal(db.prepare("SELECT COUNT(*) FROM spotify_koppeling").pluck().get(), 0);
   const weer = nep.toestaan(ok(await call("POST", "/api/spotify/koppel", { clientId: CLIENT })).url); assert.match((await call("GET", weer, undefined, null)).body, /Spotify is gekoppeld/); await klaar(); assert.match((await call("GET", weer, undefined, null)).body, /lukte niet/);
-  assert.ok(!(db.prepare("SELECT sleutel FROM spotify_koppeling").pluck().get() as Buffer).toString("latin1").includes("ververs"));
+  assert.ok(!alsBytes(db.prepare("SELECT sleutel FROM spotify_koppeling").pluck().get() as string).toString("latin1").includes("ververs"));
 });
 
 test("de backup: alle bladzijden, wat je niet mag lezen alleen op naam, en de bibliotheek", async () => {

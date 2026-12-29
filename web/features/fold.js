@@ -27,7 +27,7 @@ export function foldSections(root, keep = {}, head = "H3") {
   for (const h of [...root.children].filter((e) => e.tagName === head)) {
     const d = document.createElement("details"); d.className = "fold"; d.dataset.fold = h.textContent;
     if (h.id) { d.id = h.id; h.removeAttribute("id"); }
-    const s = document.createElement("summary"); s.textContent = h.textContent; d.append(s);
+    const s = document.createElement("summary"); s.textContent = h.textContent; if (h.dataset.teken) s.dataset.teken = h.dataset.teken; d.append(s);
     if (h.dataset.state) { const v = document.createElement("span"); v.className = "fold-state"; v.textContent = h.dataset.state; s.append(v); }
     for (let n = h.nextSibling; n && !(n.nodeType === 1 && (n.tagName === head || n.hasAttribute("data-nofold")));) { const next = n.nextSibling; d.append(n); n = next; }
     h.replaceWith(d);

@@ -30,7 +30,7 @@ export async function api(path, opts = {}) {
   const data = res.headers.get("content-type")?.includes("json") ? await res.json() : await res.text();
   if (fingerprint && (res.ok || res.status < 500 && !data?.uncertain)) pendingRequests.delete(fingerprint);
   if (data?.tweedeStap && res.status === 403 && booted) location.reload(); // het uitstel is voorbij terwijl de app openstond
-  if (!res.ok) { const e = Object.assign(new Error(data?.error || res.statusText || `Je cloud gaf geen goed antwoord (${res.status}).`), { status: res.status, ...data }); misluktVerzoek(method, path, e); throw e; }
+  if (!res.ok) { const e = Object.assign(new Error(data?.error || res.statusText || `Je cloud gaf geen goed antwoord (${res.status}).`), { status: res.status, ...data }); if (!e.nakijken) misluktVerzoek(method, path, e); throw e; }
   return data;
 }
 

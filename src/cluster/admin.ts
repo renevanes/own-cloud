@@ -14,6 +14,8 @@ import { rpc } from "./transport.js";
 import type { ServerInfo } from "./adapters/types.js";
 import { parseBudget, serverPrices } from "./costs.js";
 import { startOpslag } from "./startopslag.js";
+import type { Opruimen } from "../console/backupsuitdunnen.js";
+import type { Weggooikeuze } from "./weggegooid.js";
 import { maakServer } from "./voorraad.js";
 
 /** Extra back-up koppelen via het gewone webadres (zie routes.ts); buiten /api/cluster, want daar moet je ingelogd zijn. */
@@ -24,7 +26,8 @@ export interface Manifest {
   nodes: { id: string; kind: string; provider: string; region: string | null; country: string | null; ipv4: string | null; clusterUrl?: string | null; status: string }[];
   topology: { kind: string; provider: string; region: string; size: string }[];
   lastDrill?: { ts: number; message: string } | null;
-  /** Zoveel dagen blijft elke back-up; 0 = altijd (bewaren.ts). Een oudere versie zegt er niets over. */ backupDagen?: number;
+  /** Wat er van de back-ups weg mag (console/backupsuitdunnen.ts). Een oudere versie zegt er niets over. */ opruimen?: Opruimen;
+  /** Hoe lang wat je weggooide in je back-ups blijft (console/weggegooidwissen.ts). */ weggegooid?: Weggooikeuze;
   _store?: string;
 }
 

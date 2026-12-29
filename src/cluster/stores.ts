@@ -40,7 +40,7 @@ export interface ObjectStore {
   readonly purpose: "replica" | "backup";
   readonly config: StoreConfig;
   /** `klasse`: de opslagklasse bij de aanbieder (lagen.ts); leeg = de gewone. */
-  put(key: string, body: Buffer | Readable, size?: number, klasse?: string): Promise<void>;
+  put(key: string, body: Buffer | Readable, size?: number, klasse?: string, /** Tot dan kan niemand dit object wissen, ook deze cloud niet (object-lock). */ slotTot?: number): Promise<void>;
   get(key: string): Promise<Readable | null>;
   getBuffer(key: string): Promise<Buffer | null>;
   head(key: string): Promise<boolean>;
@@ -49,6 +49,12 @@ export interface ObjectStore {
   delete(key: string): Promise<void>;
   /** Een object dat er al staat in een andere klasse zetten. Niet in een opslag met versiebeheer: daar blijft de oude versie staan. */
   zetKlasse?(key: string, klasse: string): Promise<void>;
+  /** Bij de aanbieder zelf kopiëren, zonder de inhoud op te halen. */
+  kopieer?(van: string, naar: string, klasse?: string, slotTot?: number): Promise<void>;
+  /** Tot wanneer dit object op slot staat, voor zover de aanbieder dat zegt. */
+  slotVan?(key: string): Promise<number | null>;
+  /** Zoveel dagen staat alles hier na het toevoegen op slot; 0 = niet. */
+  slotDagen?(): Promise<number>;
   versiebeheer?(): Promise<boolean>;
   oudeVersies?(): Promise<{ klasse?: string; size: number }[]>;
   /** Alles in een map echt weg, ook de oude versies, of alleen de bestanden in `alleen`. Wat op slot staat blijft tot het slot eraf is; false = dat kan nu nog niet. */
@@ -131,6 +137,9 @@ export class FsStore implements ObjectStore {
   async delete(key: string) {
     fs.rmSync(this.p(key), { force: true });
   }
+  async kopieer(van: string, naar: string) {
+    await this.put(naar, fs.createReadStream(this.p(van)));
+  }
   presignGet(key: string) {
     return "file://" + this.p(key);
   }
@@ -147,6 +156,8 @@ const encKey = (k: string) => k.split("/").map(enc).join("/");
 const sha256hex = (d: string | Buffer) => crypto.createHash("sha256").update(d).digest("hex");
 const hmac = (k: Buffer | string, d: string) => crypto.createHmac("sha256", k).update(d).digest();
 
+/** Op slot tot die dag. GOVERNANCE: alleen de eigenaar kan het bij de aanbieder zelf nog openbreken. */
+const opSlot = (tot?: number): Record<string, string> => (tot ? { "x-amz-object-lock-mode": "GOVERNANCE", "x-amz-object-lock-retain-until-date": new Date(tot).toISOString() } : {});
 interface Versie { key: string; id: string; /** Een merkteken dat het bestand gewist is, zonder inhoud. */ weg: boolean; /** De versie die nu geldt. */ nu: boolean; size: number; klasse?: string }
 const ontsnap = (s: string) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&");
 /** Het antwoord op ListObjectVersions, met de volledige sleutels. */
@@ -202,8 +213,8 @@ export class S3Store implements ObjectStore {
     return request(url, { method, headers, body, headersTimeout: 60_000, bodyTimeout: 300_000 });
   }
 
-  put(key: string, body: Buffer | Readable, size?: number, klasse?: string) { return metBron(body, () => this.breng(key, body, size, klasse)); }
-  private async breng(key: string, body: Buffer | Readable, size?: number, klasse?: string) {
+  put(key: string, body: Buffer | Readable, size?: number, klasse?: string, slotTot?: number) { return metBron(body, () => this.breng(key, body, size, klasse, slotTot)); }
+  private async breng(key: string, body: Buffer | Readable, size?: number, klasse?: string, slotTot?: number) {
     // Buckets met object-lock (back-upopslag) eisen Content-MD5; daarvoor moet de inhoud in het geheugen.
     // Grote bestanden (video's) gaan daarvoor eerst naar de schijf, anders raakt het geheugen van een kleine server vol.
     let tmp: string | null = null, md5: string | null = null;
@@ -219,7 +230,7 @@ export class S3Store implements ObjectStore {
       } else if (!Buffer.isBuffer(body) && (size === undefined || this.purpose === "backup")) body = await toBuffer(body);
       if (Buffer.isBuffer(body)) md5 = crypto.createHash("md5").update(body).digest("base64");
       await metBron(body, async () => {
-        const r = await this.req("PUT", key, {}, body, size, { ...(md5 ? { "content-md5": md5 } : {}), ...(klasse ? { "x-amz-storage-class": klasse } : {}) });
+        const r = await this.req("PUT", key, {}, body, size, { ...(md5 ? { "content-md5": md5 } : {}), ...(klasse ? { "x-amz-storage-class": klasse } : {}), ...opSlot(slotTot) });
         const text = await r.body.text();
         if (r.statusCode >= 300) throw new Error(`${this.name}: PUT ${key} → ${r.statusCode} ${text.slice(0, 200)}`);
       });
@@ -273,12 +284,24 @@ export class S3Store implements ObjectStore {
   }
 
   /** Bij de aanbieder zelf overzetten, zonder de inhoud op te halen: een kopie over zichzelf heen in de nieuwe klasse. */
-  async zetKlasse(key: string, klasse: string) {
-    const bron = `/${this.config.bucket}/${encKey(this.voor + key)}`;
-    const r = await this.req("PUT", key, {}, Buffer.alloc(0), undefined, { "x-amz-copy-source": bron, "x-amz-storage-class": klasse, "x-amz-metadata-directive": "COPY" });
+  zetKlasse(key: string, klasse: string) { return this.kopieer(key, key, klasse); }
+  async kopieer(van: string, naar: string, klasse?: string, slotTot?: number) {
+    const bron = `/${this.config.bucket}/${encKey(this.voor + van)}`;
+    const r = await this.req("PUT", naar, {}, Buffer.alloc(0), undefined, { "x-amz-copy-source": bron, "x-amz-metadata-directive": "COPY", ...(klasse ? { "x-amz-storage-class": klasse } : {}), ...opSlot(slotTot) });
     const text = await r.body.text();
+    if (/InvalidObjectState|ObjectNotInActiveTier/.test(text)) throw new InArchief(`${this.name}: ${van} staat in het archief`);
     // S3 kan halverwege een kopie nog een fout geven, met status 200.
-    if (r.statusCode >= 300 || /<Error>/.test(text)) throw new Error(`${this.name}: klasse ${klasse} → ${r.statusCode} ${/<Code>([^<]+)/.exec(text)?.[1] ?? ""}`);
+    if (r.statusCode >= 300 || /<Error>/.test(text)) throw new Error(`${this.name}: kopie naar ${klasse ?? "gewoon"} → ${r.statusCode} ${/<Code>([^<]+)/.exec(text)?.[1] ?? ""}`);
+  }
+  async slotVan(key: string) {
+    const r = await this.req("HEAD", key); await r.body.dump();
+    return r.statusCode < 300 ? Date.parse(String(r.headers["x-amz-object-lock-retain-until-date"] ?? "")) || null : null;
+  }
+  async slotDagen() {
+    const r = await this.req("GET", "", { "object-lock": "" }), xml = await r.body.text();
+    if ([404, 405, 501].includes(r.statusCode) || /ObjectLockConfigurationNotFound|NotImplemented|MethodNotAllowed/.test(xml)) return 0; // niet ingesteld, of deze aanbieder kent het niet
+    if (r.statusCode >= 300) throw new Error(`${this.name}: slot opvragen → ${r.statusCode}`);
+    return Number(/<Days>(\d+)<\/Days>/.exec(xml)?.[1] ?? 0) || Number(/<Years>(\d+)<\/Years>/.exec(xml)?.[1] ?? 0) * 366;
   }
   /** Bewaart deze bucket oude versies? Weten we het niet, dan gaan we daar wel van uit. */
   async versiebeheer() {

@@ -57,6 +57,8 @@ function cloudWeg() {
   clearTimeout(straksWeer); straksWeer = setTimeout(() => { phoneSignInTried = false; $("#loginError").textContent = ""; boot(); }, 10_000);
 }
 export let booted = false;
+/** De app is al te zien, maar boot() moet het eerste scherm nog openen. Ga je intussen ergens heen, dan opent hij dat: anders tekent hij het zo nog eens, over wat je net typte heen. */
+export let opentZo = false;
 /** Klaar zodra bekend is of deze cloud op meer servers kan draaien: pas dan staat vast welke schermen erbij horen. */
 export let serversBekend = Promise.resolve();
 /** Is je cloud net even weg (hij werkt zichzelf bij), dan vragen we het straks nog eens. */
@@ -79,7 +81,9 @@ export async function boot() {
   $("#logout").title = `Uitloggen (${me.address})`;
   if (booted) { location.reload(); return; } // andere gebruiker: alles opnieuw laden
   booted = true; features.verversen.begin();
-  await Promise.all([features.postvakken.load(), features.omgevingen.laad()]); features.postvakken.teken();
+  opentZo = true;
+  try { await Promise.all([features.postvakken.load(), features.omgevingen.laad()]); } finally { opentZo = false; }
+  features.postvakken.teken();
   if (isOwner()) serversBekend = zoekServers();
   switchTab(location.hash.slice(1) || (linking && canOpenApp ? "instellingen/telefoon" : features.indeling.start()));
   features.inloggen.ingelogd(); features.computer.ingelogd();

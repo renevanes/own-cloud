@@ -1,5 +1,140 @@
 [
   {
+    "version": "1.321",
+    "date": "2026-12-29",
+    "changes": [
+      "Het spamfilter leert nu ook op een cloud met een reserve; daar bleef het steeds opnieuw beginnen",
+      "Een stijl uit de winkel, een kaft van een e-book, een plaatje bij Later lezen, een koppeling met Spotify en vastgezet bewijs worden weer goed bewaard op een cloud met een reserve"
+    ]
+  },
+  {
+    "version": "1.320",
+    "date": "2026-12-29",
+    "changes": [
+      "Bij Back-ups zie je nu wat er van weggegooide foto's, mail en bestanden nog in je back-ups staat, en hoeveel ruimte dat kost",
+      "Je kiest bij Regels hoe lang weggegooide foto's, mail en bestanden nog in je back-ups blijven. Daarna gaan ze ook daar voorgoed weg. Zolang je niets kiest, gaat er niets weg",
+      "Bij Compliance zie je of wat je weggooit ook uit je back-ups gaat"
+    ]
+  },
+  {
+    "version": "1.319",
+    "date": "2026-12-29",
+    "changes": [
+      "Compliance laat zien of je cloud oplet bij gevoelige gegevens die naar buiten gaan. Staat dat uit, dan zet je het daar met één knop aan. Ook zie je hoeveel bestanden het label Vertrouwelijk hebben",
+      "Wie een gedeeld bestand opende staat nu ook in je lijst van verwerkingen, en in het voorstel voor je privacyverklaring",
+      "Ga je vlak na het inloggen meteen naar een scherm en begin je te typen, dan blijft nu altijd staan wat je typt"
+    ]
+  },
+  {
+    "version": "1.318",
+    "date": "2026-12-29",
+    "changes": [
+      "Nieuw scherm Back-ups, bij Mijn cloud, Onderhoud en back-ups: kies zelf hoe lang back-ups blijven. Er zijn zes kant-en-klare profielen, zoals Grootvader, vader, zoon of Een jaar terug, en je kunt zelf samenstellen hoeveel dagen, weken, maanden, kwartalen en jaren je bewaart. Ook per opslagplaats anders",
+      "Je ziet eerst wat er weg zou gaan en wat het kost. Kies je niets, dan blijft alles staan. Na een keuze heb je een dag om je te bedenken",
+      "Losse back-ups: maak of bewaar er een met een reden en een einddatum, bijvoorbeeld voor je administratie. Als je wilt op slot, zodat niemand hem eerder kan weghalen",
+      "Kies per back-up de soort opslag: snel, goedkoop of archief. Een back-up uit het archief haal je met één knop weer terug",
+      "Een bestand bewaren gaat niet meer soms mis als je cloud op datzelfde moment ook een ander bestand wegschrijft"
+    ]
+  },
+  {
+    "version": "1.317",
+    "date": "2026-12-29",
+    "changes": [
+      "Nieuw bij Mijn cloud, Servers en aanbieders: Alle onderdelen. Daar staan al je servers, schijven, IP-adressen, firewalls, opslag en domeinen, ook die niet bij je cloud horen. Tik op een regel en je ziet alle gegevens, waar het aan vastzit en wat er wanneer veranderde.",
+      "Bij Updates, Servers, Waar alles staat, Aanbieders en Prijzen tik je op een server en dan zie je alle gegevens ervan.",
+      "Je ziet het meteen als er bij je aanbieder iets anders staat dan je cloud denkt, en wat er misschien onnodig geld kost.",
+      "Bij Alle onderdelen kun je een server nu ook aanpassen: een andere naam geven, opnieuw starten of groter maken. Je ziet eerst wat er gebeurt en wat het kost.",
+      "Staat er bij je aanbieder nog een oude schijf, kopie of adres die niets gebruikt, dan kun je die daar met je wachtwoord weghalen.",
+      "Bij Kosten telt nu mee wat er van je cloud is achtergebleven bij je aanbieder, zoals een oude schijf. Je kunt van daar meteen door om het te bekijken of weg te halen."
+    ]
+  },
+  {
+    "version": "1.316",
+    "date": "2026-12-29",
+    "changes": [
+      "Voordat je een mail naar buiten stuurt, kijkt je cloud of er per ongeluk iets gevoeligs in staat: een burgerservicenummer, bankpas, pincode, wachtwoord of paspoortnummer, ook in een bijlage. Je ziet wat er is en kiest zelf of het weg mag",
+      "Je krijgt een vraag bij een tikfout in een adres, bij veel zichtbare adressen en bij verborgen bladen of opmerkingen in een Word- of Excelbestand. Vaak zet je het met één tik goed",
+      "Bij Regels, Datalekken voorkomen, kies je of je cloud hierop let, het eerst vraagt of het bericht tegenhoudt",
+      "Vergeet je een bijlage, dan vraagt Mail dat nu vanzelf. Uitzetten kan bij Hoe Mail werkt",
+      "In Bestanden maak je een bestand of map vertrouwelijk. Een link werkt dan alleen met een wachtwoord en niet te lang, en mail je het naar buiten, dan vraagt je cloud eerst of dat klopt",
+      "Verstuur je een vertrouwelijk bestand met Geheim versturen, dan hoort er ook een wachtwoord bij en werkt de link hooguit een week",
+      "Maak je een link zonder wachtwoord naar een bestand met bijvoorbeeld een burgerservicenummer of een kopie van een paspoort, dan vraagt je cloud eerst of dat de bedoeling is",
+      "Zoek in Bestanden op vertrouwelijk en je ziet alles waar dat label op zit",
+      "Huisstijl: een logo dat je kiest vlak na het typen van een naam, komt nu altijd aan"
+    ]
+  },
+  {
+    "version": "1.315",
+    "date": "2026-12-29",
+    "changes": [
+      "Bestanden archiveren: tik bij een bestand of map op de drie puntjes en kies Archiveren. Je ziet eerst hoeveel ruimte en geld het scheelt. Er blijven altijd minstens twee kopieën, en de naam en het voorbeeld zie je gewoon.",
+      "Kies zelf tussen het archief, dat meteen opent, en het diepe archief. Dat is het goedkoopst, maar terughalen kan een dag duren. Je ziet vooraf wat dat kost en daarna hoe ver het is.",
+      "In Bestanden zie je aan een icoontje wat in het archief staat. Bij Waar het bewaard wordt staat nu ook wat het per maand kost en hoe snel het opent.",
+      "Kies in Bestanden meer tegelijk: houd er één ingedrukt, of klik met Ctrl of Shift. Zo archiveer, verplaats of verwijder je ze in één keer.",
+      "De app stelt nu zelf voor wat naar het archief kan: bestanden en mappen die je een jaar niet opende. Je ziet wat het oplevert en keurt het in één keer goed. Zonder jouw ja gebeurt er niets.",
+      "Maak in Archief je eigen regels, voor een map of een soort zoals filmpjes: na een maand, een jaar of vijf jaar, eerst voorstellen, vanzelf of nooit. Je ziet erbij wat wij kozen en wat jij kiest.",
+      "Koppel in Mijn cloud, bij een aanbieder, een werkopslag voor je archief. Daar worden ook bestanden die er al staan goedkoper zodra je ze archiveert. Je ziet vooraf wat het per maand kost, en je back-ups blijven ernaast staan."
+    ]
+  },
+  {
+    "version": "1.314",
+    "date": "2026-12-29",
+    "changes": [
+      "Nieuw scherm Rechten (Mijn cloud, Veiligheid en toegang): bepaal per persoon, per groep of voor iedereen welke apps iemand heeft en wat die mag, zoals delen met een link, mailen met mensen buiten je cloud of gasten uitnodigen.",
+      "Kies een kant-en-klare rol, zoals Alleen mail en agenda, Werkvloer of Tijdelijke kracht, of maak zelf een rol en zet per app en per recht aan of uit wat mag.",
+      "Staat een app voor iemand uit, dan is hij overal weg: in het menu, bij zoeken, in meldingen en in andere programma's. Er wordt niets gewist, mail komt gewoon binnen, en alles is terug zodra je de app weer aanzet.",
+      "Ieder ziet bij Jouw account, Wat jij mag, welke apps en rechten er zijn en waardoor iets uit staat."
+    ]
+  },
+  {
+    "version": "1.313",
+    "date": "2026-12-29",
+    "changes": [
+      "Overal icoontjes: bij elk profiel, zoals Goede balans, bij elk kopje en bij bijna elke keuze in de instellingen, zodat je sneller ziet wat je zoekt.",
+      "Ook bij Waar alles staat, Regels, Meldingen, Compliance en de blokken op Vandaag staan nu icoontjes.",
+      "Je cloud heeft een virusscanner: bijlagen in mail, bestanden die je via een link krijgt en wat je zelf uploadt worden op je eigen server nagekeken. Er gaat nooit een bestand naar een ander",
+      "Zit er een virus in, of is het een programma dat zich voordoet als een document, dan gaat het bestand op slot. Bij een zipbestand met een wachtwoord of een document met macro's staat een waarschuwing",
+      "Bij Mijn cloud, Veiligheid en toegang, Virusscanner zie je wat er op slot staat, haal je een slot eraf en kijk je alles een keer na. De volledige scanner heeft een server met 4 GB geheugen nodig; op een kleinere server doet je cloud een lichte controle"
+    ]
+  },
+  {
+    "version": "1.312",
+    "date": "2026-12-29",
+    "changes": [
+      "Mail heeft een eigen spamfilter dat van jou leert. Tik bij spam op Spam en bij een goede mail op Geen spam; dat gebeurt in je eigen cloud. Bij een mail in Spam staat waarom hij daar staat, en hoe streng het filter is kies je bij Instellingen van Mail, Spam en nepmail.",
+      "Een link die ergens anders heen gaat dan er staat, gaat in je mail uit, met een waarschuwing erboven. Je zet hem zelf weer aan als je hem vertrouwt.",
+      "Nieuwe knop Nepmail melden bij een mail. De mail gaat naar Spam, en wie in je cloud een mail met dezelfde link krijgt wordt gewaarschuwd.",
+      "Bij Compliance vraag je iedereen om de afspraken over veilig werken te lezen en ja te zeggen, met zes korte lessen van een minuut. Je ziet wie klaar is, en herinnert de rest met één knop. Het staat uit tot jij het aanzet",
+      "Iedereen kan bij Veilig werken met één knop iets verdachts melden. Je ziet het meteen op Vandaag, met hoeveel uur je nog hebt als het een datalek is",
+      "Bij Compliance loop je in één keer na wie er nog bij je cloud kan: mensen, gasten, links en koppelingen. Je cloud bewaart wat je besloot, en onthoudt wat je nog moet intrekken",
+      "Bij Compliance staan nu ook lijsten met apparaten, doelen en verbeterpunten. Je servers en toestellen staan er al in, en bij zes doelen meet je cloud zelf hoe het gaat",
+      "Pdf bewerken kan nu zelf zoeken wat zwart moet: burgerservicenummers, rekeningnummers, adressen, telefoonnummers, mailadressen, geboortedatums en namen, plus de woorden die je zelf invult. Je ziet eerst wat er gevonden is.",
+      "Maak je iets zwart in een pdf, dan staat het in het nieuwe bestand ook niet meer in de titel, een invulveld of de naam van het bestand.",
+      "Drie nieuwe stijlen, elk met een eigen indeling. Focus is donker en vertelt je dag in één zin. Lucht heeft één grote kaart voor wat er straks komt, op zacht daglicht dat meeloopt met de tijd. Blokken laat je dag zien in vlakken met grote cijfers. Je vindt ze bij Meer, Stijlen.",
+      "In Focus staat één veld waarmee je zoekt en dingen toevoegt. Typ bijvoorbeeld morgen 15 uur kapper en het staat in je agenda; op de computer open je het met Ctrl+K.",
+      "In Blokken zie je hoe vol je week is, zet je een vrij uur met één tik vast en staat de eerste vraag die op antwoord wacht groot boven je mail.",
+      "Bij Instellingen, Weergave en indeling, Indeling kun je de opbouw van al deze stijlen per scherm mengen.",
+      "Op een telefoon die je op zijn kant houdt schuift Vandaag nu als één geheel.",
+      "Bij Delen zie je nu wie een bestand of map opende of downloadde, en wanneer: iemand in je cloud, iemand met een link, of een klant op zijn klantpagina.",
+      "Bij een link vul je in voor wie hij is. Dat zie je alleen zelf.",
+      "Wie iets opent wat jij deelt, ziet erbij staan dat jij dat ziet. Bij Regels zet je het uit, of kies je hoe lang het blijft. Standaard is dat 90 dagen.",
+      "Je cloud leest elke dag het nieuws over lekken van het Nationaal Cyber Security Centrum. Gaat er een over iets wat jullie gebruiken, dan staat het bij Compliance bij je taken",
+      "Schrijft iemand een voorval op, dan bewaart je cloud meteen wat er rond die tijd in de logboeken stond. Zo kun je later laten zien wat er gebeurde",
+      "Probeert iemand opvallend vaak in te loggen, dan legt je cloud dat bij Compliance aan je voor. Jij zegt dat het klopt, of schrijft het op als voorval",
+      "Voor een klant van wie je gegevens bewaart, staat er een verwerkersovereenkomst klaar. Je cloud vult in hoe je beveiligt en welke bedrijven je helpen, en je klant ondertekent met een link",
+      "Kies bij Regels hoe lang blijft wat anderen bij je invullen: antwoorden op vragenlijsten, afspraken die iemand zelf maakte, aanvragen en vragen van klanten. Zolang je niets kiest, blijft alles.",
+      "Bij een vragenlijst zie je wanneer de antwoorden weggaan, en wie iets invult leest hoe lang het blijft.",
+      "Kosten laat nu alles zien waar je bij een aanbieder voor betaalt, onder Wat er meetelt. Je cloud meet voortaan ook het netwerkverkeer, per server en per opslag, ook tussen je clouds",
+      "Oude versies in je back-ups en tijdelijke servers tellen nu mee in je kosten, en je kunt kiezen of er btw bij komt",
+      "Prijzen van Hetzner staan nu zonder btw, net als die van de andere aanbieders",
+      "Verwijder je iemand uit je cloud, een groep of een postvak terwijl daar nog iets vastligt tot een datum, dan zegt je cloud dat eerst.",
+      "Bij de Eigen Cloud Dienst kun je klanten een jaar laten vastleggen voor een lagere prijs. Ze betalen het jaar in één keer en kunnen niet tussentijds stoppen. De korting is nooit meer dan wat je zelf bespaart met inkopen. Het staat uit tot jij het aanzet.",
+      "Koop je goedkoper in, dan zegt het beheer van de Dienst welke lagere prijs daarbij hoort terwijl je zelf evenveel overhoudt. Met één tik neem je hem over voor nieuwe klanten.",
+      "Het adres van je cloud komt niet meer dubbel in de DNS bij OVHcloud als twee dingen er tegelijk mee bezig zijn",
+      "Een stijl op de plank Stijlen verdwijnt niet meer even onder je vinger als de lijst opnieuw binnenkomt"
+    ]
+  },
+  {
     "version": "1.311",
     "date": "2026-12-29",
     "changes": [

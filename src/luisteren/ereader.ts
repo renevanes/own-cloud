@@ -4,11 +4,12 @@ import { integer, object, string } from "../apiContract.js";
 import { db } from "../db.js";
 import { registreerVertrek } from "../vertrek/index.js";
 import { deelSetup, fail, luisterDeel } from "./basis.js";
+import { alsBytes, alsTekst } from "../bytes.js";
 
 /** E-reader: de epub-boeken uit Bestanden lezen. Hier staan alleen je plek, bladwijzers en markeringen; het boek opent op je eigen toestel. */
 export const EREADER_FEATURE = "ereader-v1";
 luisterDeel("ereader", "E-reader", "Je eigen boeken (epub) lezen en laten voorlezen, op elk toestel verder waar je was.", "boek",
-  ["Boeken uit Bestanden openen", "Laten voorlezen", "Bladwijzers en markeringen zetten"], "Je boeken staan in Bestanden, in je eigen cloud.");
+  ["Boeken uit Bestanden openen", "Laten voorlezen", "Bladwijzers en markeringen zetten"], "Je boeken staan in Bestanden, in je eigen cloud.", "bestanden");
 registreerVertrek({ id: "ereader", naam: "E-reader", eigen: true, tabellen: ["ereader_merken", "ereader_boeken"] });
 
 const MAX_KAFT = 80_000, MAX_MERKEN = 5000;
@@ -32,13 +33,13 @@ export function ereaderRoutes(app: FastifyInstance) {
   app.put<{ Params: { id: string }; Body: { titel: string; maker?: string; kaft?: string } }>("/api/ereader/:id", { schema: { ...nummers, body: object({ titel: string(300), maker: string(300), kaft: string(120_000) }, ["titel"]) } }, async (req) => {
     const me = uid(req), b = mijn(me, req.params.id), kaft = req.body.kaft ? Buffer.from(req.body.kaft, "base64") : null;
     if (kaft && (kaft.length > MAX_KAFT || kaft.readUIntBE(0, 3) !== 0xffd8ff)) throw fail(400, "Deze kaft kan niet bewaard worden");
-    db.prepare("INSERT INTO ereader_boeken (user_id, sha256, titel, maker, kaft) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO UPDATE SET titel = excluded.titel, maker = excluded.maker, kaft = COALESCE(excluded.kaft, kaft)").run(me, b.sha256, req.body.titel.trim(), (req.body.maker ?? "").trim(), kaft);
+    db.prepare("INSERT INTO ereader_boeken (user_id, sha256, titel, maker, kaft) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO UPDATE SET titel = excluded.titel, maker = excluded.maker, kaft = COALESCE(excluded.kaft, kaft)").run(me, b.sha256, req.body.titel.trim(), (req.body.maker ?? "").trim(), kaft && alsTekst(kaft));
     return toon(mijn(me, b.id));
   });
   app.get<{ Params: { id: string } }>("/api/ereader/:id/kaft", { schema: { ...nummers, querystring: object({ v: string(64) }) } }, async (req, reply) => {
-    const me = uid(req), kaft = db.prepare("SELECT kaft FROM ereader_boeken WHERE user_id = ? AND sha256 = ?").pluck().get(me, mijn(me, req.params.id).sha256) as Buffer | null | undefined;
+    const me = uid(req), kaft = db.prepare("SELECT kaft FROM ereader_boeken WHERE user_id = ? AND sha256 = ?").pluck().get(me, mijn(me, req.params.id).sha256) as string | Buffer | null | undefined;
     if (!kaft) throw fail(404, "Dit boek heeft geen kaft");
-    return reply.type("image/jpeg").header("Cache-Control", "private, max-age=2592000").send(kaft);
+    return reply.type("image/jpeg").header("Cache-Control", "private, max-age=2592000").send(alsBytes(kaft));
   });
   /** Waar je bent. `op` is wanneer je daar las: een toestel dat later weer verbinding krijgt, zet je dan niet terug. */
   app.put<{ Params: { id: string }; Body: { hoofdstuk: number; teken: number; deel: number; klaar?: boolean; op?: number } }>("/api/ereader/:id/plek", {

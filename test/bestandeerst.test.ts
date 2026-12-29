@@ -115,6 +115,12 @@ test("een volledige back-up komt na de bestanden die erin genoemd worden", async
   const plek = (x: string) => volgorde.findIndex((k) => k.includes(x)); assert.ok(plek("db/snapshots/") > Math.max(plek(m.raw), plek(m.bijlage)) && plek(m.raw) >= 0, volgorde.join(" "));
 });
 
+test("schrijft er vlak na jouw wijziging iets anders een bestand, dan wordt die van jou gewoon bevestigd", async () => {
+  const s = opslag("vlak-erna"); a.stores = [s]; await a.snapshot();
+  a.setSettingRaw("proef", "van jou"); const klaar = a.waitDurable(); mail(); // die mail staat nog nergens anders
+  assert.equal(await klaar, true); assert.equal(a.storeProgress.get("vlak-erna"), lastSeq(db) - 2, "en de mail wacht nog op zijn bestanden");
+});
+
 test("vóór een geplande wissel gaan de bestanden eerst, terwijl er nog geschreven mag worden", async () => {
   const stappen: string[] = [], r = new RaftNode({ id: "a", kind: "data", clusterUrl: "http://127.0.0.1:1", voter: true } as any, Buffer.alloc(32), path.join(tmp, "raft.json"), null, { voorOverdracht: async () => { stappen.push(`overdracht:${(r as any).transferring}`); } }) as any;
   r.role = "leader"; r.members = [{ id: "b", kind: "data", clusterUrl: "http://127.0.0.1:1", voter: true }]; r.peers.set("b", { ackSeq: 0 });

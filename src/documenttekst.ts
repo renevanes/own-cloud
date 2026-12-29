@@ -13,7 +13,7 @@ import { adem } from "./druk.js";
 import { hulp } from "./hulp.js";
 import { ensureLocal } from "./blobs.js";
 import { runtime } from "./cluster/runtime.js";
-import { SCAN_FEATURE } from "./bestanden/scannen.js";
+import { SCAN_FEATURE } from "./bestanden/scanfunctie.js";
 import { boundedWork } from "./work.js";
 import { LEEST, MAX_LEZEN, netjes } from "./documentlezer.js";
 import { leesApart } from "./documentdraad.js";

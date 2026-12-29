@@ -16,8 +16,12 @@ export interface Instelling {
   elders?: boolean;
   /** Geldt voor de hele cloud tegelijk: alleen de aanbieder en de eigenaar kiezen, niet per groep of persoon. Vraag hem met `cloudGeldt`. */
   alleenCloud?: boolean;
+  /** Iets wat iemand mag of niet mag: staat ook bij Rechten (src/rechten), waar de eigenaar er per persoon, rol of groep van afwijkt. Alleen met `soort: "aan"`. */
+  recht?: boolean;
   /** Het onderwerp waar hij bij Regels onder staat. Zonder staat hij los bovenaan; geef een nieuwe er dus een. */
-  vak?: "delen" | "mail" | "toegang" | "bewaren" | "server";
+  vak?: "delen" | "mail" | "lekken" | "toegang" | "bewaren" | "server";
+  /** Het icoon bij Regels, uit web/shared/iconen.js. */
+  icoon?: string;
   /** Bij `elders`: de soort waar hij bij Meer in zit, zoals het daar heet. */
   pakket?: string;
 }

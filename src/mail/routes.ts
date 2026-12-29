@@ -10,6 +10,7 @@ import { gesprek, hierSql, mailHier, plekGesprek, type Hier } from "../omgevinge
 import { enqueueMail, processOutbox } from "./outbox.js";
 import { viewType } from "../bestanden/store.js";
 import { isMediaFile } from "../photos/store.js";
+import { mailOpSlot, virusBij } from "../virus/stand.js";
 import { ensureLocal, leesLokaal } from "../blobs.js";
 import { wisBerichten } from "./store.js";
 import { isNotLeader } from "../cluster/fence.js";
@@ -31,6 +32,7 @@ import { agendaBij } from "../machtigen/agenda.js";
 import { onderteken } from "../ondertekening/kern.js";
 import { metTeam, teamSql, type Keuze } from "../postvakken/team.js";
 import { magMailNaar } from "../bewaartermijn/vast.js";
+import { kijkNa, oordeel } from "../lekken/mail.js";
 
 const FOLDERS = ["inbox", "sent", "archive", "trash", "spam", "drafts"] as const;
 
@@ -144,7 +146,7 @@ export function mailRoutes(app: FastifyInstance) {
     // Voordat de plaatjes erin staan: dan is er minder om door te zoeken.
     const nieuws = nieuwsbriefVan(me, msg.id as number, msg.from_addr as string | null), spam = bijBericht(me, msg as unknown as Parameters<typeof bijBericht>[1], !!nieuws.nieuwsbrief);
     const { html, erin } = await metBeelden(msg.id as number, msg.body_html as string | null); msg.body_html = html;
-    const attachments = (db.prepare("SELECT id, filename, mime, size FROM attachments WHERE message_id = ?").all(msg.id) as { id: number; filename: string | null }[]).filter((a) => !erin.has(a.id)).map((a) => ({ ...a, soort: viewType(a.filename ?? ""), foto: isMediaFile(a.filename ?? "") }));
+    const attachments = (db.prepare("SELECT id, filename, mime, size, path FROM attachments WHERE message_id = ? ORDER BY id").all(msg.id) as { id: number; filename: string | null; path: string }[]).filter((a) => !erin.has(a.id)).map(({ path: pad, ...a }) => ({ ...a, ...virusBij(pad), soort: viewType(a.filename ?? ""), foto: isMediaFile(a.filename ?? "") }));
     const thread = db.prepare(`SELECT ${LIST_COLS} FROM messages WHERE thread_key = ? AND user_id = ? ORDER BY date`).all(msg.thread_key, me) as { id: number; sent_by?: string }[];
     // In een gedeeld postvak: wie van jullie dit antwoord stuurde.
     const by = db.prepare("SELECT user_id FROM mail_sent_by WHERE message_id = ?").pluck();
@@ -198,6 +200,7 @@ export function mailRoutes(app: FastifyInstance) {
 
   app.get<{ Params: { id: string } }>("/api/mail/messages/:id/raw", async (req, reply) => {
     const m = db.prepare("SELECT raw_path FROM messages WHERE id = ? AND user_id = ?").get(req.params.id, uid(req)) as { raw_path: string } | undefined;
+    const slot = m && mailOpSlot(Number(req.params.id)); if (slot) return reply.code(423).send({ error: slot });
     const raw = m?.raw_path ? await leesLokaal(m.raw_path) : null;
     if (!raw) return reply.code(404).send({ error: "Niet gevonden" });
     reply.header("Content-Type", "message/rfc822");
@@ -205,7 +208,7 @@ export function mailRoutes(app: FastifyInstance) {
     return reply.send(raw);
   });
 
-  type SendBody = { to: string[] | string; cc?: string[]; bcc?: string[]; subject: string; text: string; html?: string; replyToId?: number;
+  type SendBody = { to: string[] | string; cc?: string[]; bcc?: string[]; subject: string; text: string; html?: string; replyToId?: number; nagekeken?: string[];
             attachments?: { filename: string; base64: string; contentType?: string }[]; sendAt?: number; van?: string; ondertekening?: boolean };
   const send = async (req: FastifyRequest<{ Body: SendBody }>, reply: FastifyReply) => {
     const b = req.body;
@@ -221,10 +224,13 @@ export function mailRoutes(app: FastifyInstance) {
       if (orig?.message_id) { inReplyTo = orig.message_id; references = [orig.message_id]; }
     }
     try {
+      const bijlagen = (b.attachments ?? []).map((a) => ({ filename: a.filename, content: Buffer.from(a.base64, "base64"), contentType: a.contentType }));
+      const nee = oordeel(await kijkNa(wie, box, { aan: [...to, ...(b.cc ?? [])], bcc: b.bcc, subject: b.subject ?? "", text: b.text ?? "", html: b.html, bijlagen, antwoordOp: inReplyTo ? b.replyToId : undefined }, { vragen: !!b.nagekeken }), b.nagekeken);
+      if (nee) return reply.code(409).send(nee);
       const { beelden, ...tekst } = await onderteken({ text: b.text ?? "", html: b.html }, uid(req), b.ondertekening);
       const outbox = await enqueueMail({
         to, cc: b.cc, bcc: b.bcc, subject: b.subject ?? "", ...tekst, inReplyTo, references, sendAt: b.sendAt, by: persoon(req), van: b.van,
-        attachments: [...(b.attachments ?? []).map((a) => ({ filename: a.filename, content: Buffer.from(a.base64, "base64"), contentType: a.contentType })), ...beelden],
+        attachments: [...bijlagen, ...beelden],
       }, uid(req), typeof req.headers["idempotency-key"] === "string" ? req.headers["idempotency-key"] : undefined);
       // Binnen een minuut: precies op tijd. Anders pakt de vaste ronde van het postvak uit hem op.
       const wait = (b.sendAt ?? 0) - Date.now();

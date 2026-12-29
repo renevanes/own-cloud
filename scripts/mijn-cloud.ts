@@ -22,7 +22,7 @@ const verberg = (s: string) => {
   const zone = env("CLOUD_ADRES").split(".").slice(1).join(".");
   if (zone) s = s.split(zone).join("•••");
   // Foutmeldingen van opslag kunnen een bucketnaam, bestandspad of het antwoord van de aanbieder bevatten.
-  s = s.replace(/<(\?xml|Error)[^]*/, "•••").replace(/eigen-cloud-(backup|tweede)-[\w-]+/g, "•••").replace(/\b(PUT|GET|HEAD|DELETE|LIST) \S+/g, "$1 •••");
+  s = s.replace(/<(\?xml|Error)[^]*/, "•••").replace(/eigen-cloud-(backup|tweede|werk)-[\w-]+/g, "•••").replace(/\b(PUT|GET|HEAD|DELETE|LIST) \S+/g, "$1 •••");
   return s.replace(/\b\d{1,3}(\.\d{1,3}){3}\b/g, "•••").replace(/[a-z0-9.-]+\.(dedyn\.io|upcloudobjects\.com|scw\.cloud)/gi, "•••");
 };
 /**
@@ -50,7 +50,7 @@ function leesbaarVoorEigenaar(naam: string, regels: string[]) {
 }
 let code = 0;
 try {
-  const acties: string[] = ["opzetten", "status", "bijwerken", "herstarten", "reserve-herstarten", "reserve-herstellen", "reserve-vervangen", "reserve-schone-schijf", "hoofd-schone-schijf", "hoofd-bijwerken", "servers-bijwerken", "opnieuw", "back-up", "hersteltest", "hersteltest-upcloud", "uitslag-melden", "terug-uit-upcloud", "firewall-open", "firewall-dicht", "vernieuwen", "oude-schijf-weg", "naar-scaleway", "naar-upcloud", "oude-server-weg", "formaat", "tweede-opslag", "kopie-upcloud", "reserve", "reserve-upcloud", "overname-proef", "adres-volgt", "dns-vergelijken", "opslagsoorten", "verbruik-lezen", "back-ups-uitdunnen", "pasje-aan", "noodsleutel-aan"];
+  const acties: string[] = ["opzetten", "status", "bijwerken", "herstarten", "reserve-herstarten", "reserve-herstellen", "reserve-vervangen", "reserve-schone-schijf", "hoofd-schone-schijf", "hoofd-bijwerken", "servers-bijwerken", "opnieuw", "back-up", "hersteltest", "hersteltest-upcloud", "uitslag-melden", "terug-uit-upcloud", "firewall-open", "firewall-dicht", "vernieuwen", "oude-schijf-weg", "naar-scaleway", "naar-upcloud", "oude-server-weg", "formaat", "tweede-opslag", "werkopslag", "kopie-upcloud", "reserve", "reserve-upcloud", "overname-proef", "adres-volgt", "dns-vergelijken", "opslagsoorten", "verbruik-lezen", "back-ups-uitdunnen", "pasje-aan", "noodsleutel-aan"];
   if (!acties.includes(actie)) throw new Error(`Kies ${acties.join(", ")}`);
   if (!env("SCALEWAY_ACCESS_KEY") !== !env("SCALEWAY_SECRET_KEY")) throw new Error("Zet SCALEWAY_ACCESS_KEY en SCALEWAY_SECRET_KEY allebei, of geen van beide");
   const backup = env("SCALEWAY_ACCESS_KEY") && env("SCALEWAY_SECRET_KEY") ? { accessKey: env("SCALEWAY_ACCESS_KEY"), secretKey: env("SCALEWAY_SECRET_KEY") } : undefined;

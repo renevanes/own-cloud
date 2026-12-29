@@ -19,6 +19,7 @@ import { adapters, opslagIds, type KeyCheck, type ProviderAdapter } from "./adap
 import { checkStorage, genericServersCheck } from "./adapters/check.js";
 import { storeOfferId } from "./costs.js";
 import type { ClusterService } from "./service.js";
+import { klasse } from "./lagen.js";
 import type { StoreConfig } from "./stores.js";
 import { MAG_NIET, nieuweSleutel, verbruikCheck } from "./verbruik.js";
 
@@ -108,7 +109,7 @@ export function cloudRoutes(app: FastifyInstance, kern: () => ClusterService | n
         id: a.id, naam: a.name, url: a.signupUrl,
         servers: a.servers ? [...new Set(a.servers.regions.filter((r) => !r.uit).map((r) => r.city))] : [], kanServers: !!a.servers,
         zelf: eigen?.zelf.find((z) => z.id === a.id) ?? null, aangepast: !!eigen?.aanpassing[a.id] && !isZelf(a.id),
-        opslagPlekken: (a.storage?.regions ?? []).filter((r) => !r.uit).map((r) => ({ id: r.id, naam: r.label, land: r.country, adres: r.endpoint })), opslagHulp: a.storage?.keyHelp ?? "",
+        opslagPlekken: (a.storage?.regions ?? []).filter((r) => !r.uit).map((r) => ({ id: r.id, naam: r.label, land: r.country, adres: r.endpoint, /** Kan een bestand hier later naar een goedkopere soort? */ zuinig: !!klasse({ name: `${a.id}-${r.id}`, purpose: "replica", region: r.id, endpoint: r.endpoint }, "zuinig") })), opslagHulp: a.storage?.keyHelp ?? "",
         /** Maakt je cloud de sleutels voor de opslag zelf, en mag je het adres zelf invullen? */
         opslagVanzelf: !!a.storage?.maakSleutel && !!actief?.cfg.providers[a.id], opslagAdres: !!a.storage?.customEndpoint, opslagPrijs: a.storage?.pricePerGbMonth ?? null,
         opslagen: actief ? winkels(actief, a.id).map((s) => gekoppeld(s, a)) : [],

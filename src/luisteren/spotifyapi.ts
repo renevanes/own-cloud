@@ -4,6 +4,7 @@ import { open, seal } from "../cluster/crypto.js";
 import { db } from "../db.js";
 import { fail } from "./basis.js";
 import { regel } from "./tekst.js";
+import { alsBytes, alsTekst } from "../bytes.js";
 
 /**
  * Praten met Spotify volgens developer.spotify.com (stand december 2026): inloggen met PKCE en een eigen Client ID, dus zonder geheim
@@ -11,7 +12,7 @@ import { regel } from "./tekst.js";
  */
 export const spotifyAdres = { api: "https://api.spotify.com/v1", inlog: "https://accounts.spotify.com", wacht: (ms: number) => new Promise<void>((r) => setTimeout(r, ms).unref()) };
 export const RECHTEN = "playlist-read-private playlist-read-collaborative playlist-modify-private playlist-modify-public user-library-read user-library-modify user-follow-read user-follow-modify user-top-read user-read-recently-played user-read-playback-position";
-export interface Koppeling { user_id: number; client_id: string; sleutel: Buffer | null; rechten: string; spotify_id: string; naam: string; gekoppeld: number; volgende: number; gelukt: number | null; fout: string | null }
+export interface Koppeling { user_id: number; client_id: string; sleutel: string | Buffer | null; rechten: string; spotify_id: string; naam: string; gekoppeld: number; volgende: number; gelukt: number | null; fout: string | null }
 export const koppelingVan = (me: number) => db.prepare("SELECT * FROM spotify_koppeling WHERE user_id = ?").get(me) as Koppeling | undefined;
 
 const key = () => crypto.createHash("sha256").update(`spotify:${config.sessionSecret}`).digest(), aad = (me: number) => `spotify:${me}`;
@@ -31,7 +32,7 @@ async function vraag(url: string, o: RequestInit): Promise<{ status: number; bod
 const formulier = (velden: Record<string, string>) => vraag(`${spotifyAdres.inlog}/api/token`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(velden).toString() });
 function neem(me: number, b: Json) {
   uur.set(me, { sleutel: String(b.access_token), tot: Date.now() + Math.max(60, (Number(b.expires_in) || 3600) - 60) * 1000 });
-  if (b.refresh_token) db.prepare("UPDATE spotify_koppeling SET sleutel = ? WHERE user_id = ?").run(seal(key(), String(b.refresh_token), aad(me)), me); // geen nieuwe: de oude blijft geldig
+  if (b.refresh_token) db.prepare("UPDATE spotify_koppeling SET sleutel = ? WHERE user_id = ?").run(alsTekst(seal(key(), String(b.refresh_token), aad(me))), me); // geen nieuwe: de oude blijft geldig
 }
 
 // ───────── Koppelen ─────────
@@ -62,7 +63,7 @@ async function sleutel(me: number): Promise<string> {
   // Eén tegelijk: Spotify kan bij het verversen een nieuwe sleutel geven die de oude vervangt.
   const loopt = bezig.get(me); if (loopt) return loopt;
   const p = (async () => {
-    const k = koppelingVan(me); let ververs = ""; try { ververs = k?.sleutel ? open(key(), k.sleutel, aad(me)).toString() : ""; } catch { /* op een andere cloud teruggezet: dan opnieuw */ }
+    const k = koppelingVan(me); let ververs = ""; try { ververs = k?.sleutel ? open(key(), alsBytes(k.sleutel), aad(me)).toString() : ""; } catch { /* op een andere cloud teruggezet: dan opnieuw */ }
     if (!k || !ververs) throw fail(409, OPNIEUW);
     const r = await formulier({ grant_type: "refresh_token", refresh_token: ververs, client_id: k.client_id });
     if (r.body.error === "invalid_grant" || r.body.error === "invalid_client") { db.prepare("UPDATE spotify_koppeling SET sleutel = NULL WHERE user_id = ?").run(me); throw fail(409, OPNIEUW); }

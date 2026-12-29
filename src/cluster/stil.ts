@@ -64,8 +64,8 @@ async function ronde(svc: ClusterService, nu: number, vraag: typeof vraagStand) 
   const g = grenzen(svc), stand = lees(svc), nodes = svc.nodes("status = 'ready'");
   const bewaar = () => { const nieuw = JSON.stringify(stand); if (nieuw !== (svc.getSetting(SETTING) || "{}")) svc.setSettingRaw(SETTING, nieuw); };
   const open = svc.db!.prepare("SELECT type, params, state FROM cluster_jobs WHERE status IN ('pending','running')").all() as { type: string; params: string; state: string }[];
-  // Een server die wordt bijgewerkt of vervangen, is met reden even weg.
-  const metReden = new Set(open.flatMap((j) => (j.type === "update" ? [JSON.parse(j.state || "{}").current] : ["move", "remove"].includes(j.type) ? [JSON.parse(j.params || "{}").nodeId] : [])).filter(Boolean) as string[]);
+  // Een server die wordt bijgewerkt, vervangen of opnieuw gestart, is met reden even weg.
+  const metReden = new Set(open.flatMap((j) => (j.type === "update" ? [JSON.parse(j.state || "{}").current] : ["move", "remove", "herstart"].includes(j.type) ? [JSON.parse(j.params || "{}").nodeId] : [])).filter(Boolean) as string[]);
   for (const id of Object.keys(stand)) if (!nodes.some((n) => n.id === id)) delete stand[id];
 
   for (const n of nodes) {

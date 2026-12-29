@@ -54,6 +54,8 @@ import { drainSnoozed } from "./mail/snooze.js";
 import { meldRonde } from "./meldingen/rondes.js";
 import { nabestaandenRonde } from "./nabestaanden/index.js";
 import { ruimVerplaatst } from "./omgevingen/breng.js";
+import { regelRonde } from "./opslag/archief/regels.js";
+import { beeldRonde, terugRonde } from "./opslag/archief/terug.js";
 import { startInpakken } from "./opslag/inpakken.js";
 import { drainFaces } from "./photos/faces/index.js";
 import { drainFototijd, fototijdKlaar } from "./photos/fototijd.js";
@@ -65,12 +67,17 @@ import { stijlRonde } from "./stijlen/index.js";
 import { drainReminders, purgeTaken } from "./taken/store.js";
 import { zetKlaar } from "./wegwijzer/index.js";
 import { verbondenRonde } from "./verbonden/ronde.js";
+import { stop as stopScanner } from "./virus/clamav.js";
+import { drainVirus, teDoen, virusRonde } from "./virus/ronde.js";
+import { ruimVondsten } from "./virus/routes.js";
 import { contactRonde } from "./werk/klanten.js";
 import { weekRonde } from "./werk/week.js";
 
 export function vasteRondes(app: FastifyInstance) {
   installSeintjes(); installAutomatisch();
   for (const start of [startDruk, startGdrive, startInpakken]) { const stop = start(); app.addHook("onClose", async () => stop()); }
+
+  app.addHook("onClose", () => stopScanner());
 
   elke(app, 5 * SEC, "seintjes", seintjesRonde);
   elke(app, 10 * SEC, "postvak uit", () => drainOutbox());
@@ -80,6 +87,7 @@ export function vasteRondes(app: FastifyInstance) {
   elke(app, 10 * SEC, "automatisch", () => automatischRonde());
   elke(app, 10 * SEC, "nieuwsbrieven", () => leesNieuwsbrieven());
   elke(app, 10 * SEC, "spamfilter", () => leerRonde());
+  elke(app, 10 * SEC, "virusscanner", async () => { await virusRonde(); if (teDoen()) await zwaarRonde("virusscan", () => drainVirus()); });
   elke(app, 10 * SEC, "import", () => drainImports());
   elke(app, 10 * SEC, "andere clouds", () => verbondenRonde());
   elke(app, 10 * SEC, "fotoverwerking", () => zwaarRonde("fototekst", () => drainMedia()));
@@ -97,6 +105,7 @@ export function vasteRondes(app: FastifyInstance) {
   elke(app, 30 * SEC, "bijhouden", () => bijhoudenRonde());
   elke(app, MIN, "ondertekende pdf's", () => tekenRonde());
   elke(app, MIN, "geheimen met een link", () => geheimRonde());
+  elke(app, MIN, "archief", async () => { await terugRonde(); await zwaarRonde("kleinefotos", () => beeldRonde()); }); elke(app, UUR, "regels voor het archief", () => regelRonde());
   elke(app, MIN, "agenda volgen", () => volgRonde());
   elke(app, 5 * MIN, "boekhouden", () => drainBoekhouden());
   elke(app, 5 * MIN, "centraal logboek", () => werkRonde());
@@ -106,6 +115,7 @@ export function vasteRondes(app: FastifyInstance) {
   elke(app, UUR, "oude roosters", () => roosterRonde());
   elke(app, UUR, "oude versies", () => purgeVersies());
   elke(app, UUR, "oude nepmail", () => ruimNepmail());
+  elke(app, UUR, "oude virusvondsten", () => ruimVondsten());
   elke(app, UUR, "deellinks", () => { purgeLinks(); ruimGezien(); });
   elke(app, UUR, "oude gebeurtenissen", () => ruimGebeurtenissen()); elke(app, UUR, "compliance", () => complianceRonde());
   elke(app, UUR, "taken opruimen", () => purgeTaken());

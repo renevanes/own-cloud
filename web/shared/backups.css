@@ -1,0 +1,15 @@
+/* Back-ups (web/features/backups.js) en de vensters die erbij horen. */
+[data-sec="backups"] > .meer-status, .bs-knoppen { margin-top: 12px; }
+#backupSchemaDlg .os-wijze { margin: 0; padding: 6px 0; }
+.bs-zelf { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 0 12px; margin-top: 6px; }
+.bs-zelf[hidden] { display: none; }
+.bs-gevolg h4 { margin: 12px 0 4px; }
+.bs-gevolg .feature-list { margin: 0; }
+.bs-plekken { border: 0; padding: 0; margin: 10px 0 0; min-width: 0; }
+.bs-plekken legend { padding: 0; font-size: 14px; color: var(--muted); }
+#backupLosDlg .check input { flex: none; width: auto; }
+#backupLosDlg .check small { display: block; color: var(--muted); }
+/* Naast elkaar, ook met een icoon ervoor (keuzeiconen.css zet de keuze anders op een eigen regel). */
+[data-sec="backups"] label.bs-filter:has(> select) { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.bs-filter > .kk { flex: none; } .bs-filter select { flex: 1; min-width: 0; margin: 0; }
+.bs-alles { margin: 0 0 6px; } .bs-alles a { color: var(--accent); }

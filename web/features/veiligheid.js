@@ -11,7 +11,7 @@ const SOORT = {
   "tweestap-aan": "Tweede inlogstap aangezet", "tweestap-uit": "Tweede inlogstap uitgezet", "passkey-bij": "Passkey toegevoegd", "passkey-weg": "Passkey verwijderd", "telefoon-bij": "Telefoon mag inloggen goedkeuren", "telefoon-weg": "Telefoon mag niet meer goedkeuren", "telefoon-nee": "Inloggen geweigerd op je telefoon",
   "app-bij": "App-wachtwoord gemaakt", "app-weg": "App-wachtwoord ingetrokken", "sleutel-bij": "Sleutel voor een programma gemaakt", "sleutel-weg": "Sleutel ingetrokken", uitgelogd: "Uitgelogd", "toestel-dicht": "Toestel afgesloten",
   "mail-open": "Mail naar buiten opengezet", "mail-dicht": "Mail naar buiten dichtgezet", "links-open": "Delen met een link aangezet", "links-dicht": "Delen met een link uitgezet",
-  "cloud-bij": "Sleutel van een aanbieder ingevuld", "cloud-weg": "Sleutel van een aanbieder weggehaald", "server-bij": "Opdracht voor een eigen server gemaakt",
+  "cloud-bij": "Sleutel van een aanbieder ingevuld", "cloud-weg": "Sleutel van een aanbieder weggehaald", "server-bij": "Opdracht voor een eigen server gemaakt", "server-herstart": "Server opnieuw gestart", "server-groter": "Server groter gemaakt", "resten-weg": "Iets ongebruikts weggehaald bij een aanbieder",
 };
 const LET_OP = new Set(["nieuw", "mislukt", "geblokkeerd", "tweestap-uit", "telefoon-nee"]);
 const GLYPH = { ok: "✓", warn: "!", fail: "✕" };

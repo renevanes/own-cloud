@@ -12,7 +12,10 @@ import { nodeInfos } from "../cluster/updates.js";
 import type { Doel } from "../cluster/backupdoelen.js";
 import { db } from "../db.js";
 import { previousHealth, type Status } from "../health.js";
+import { lekStand } from "../lekken/tellen.js";
 import { zonderFilter } from "../mail/spam/stand.js";
+import { metClamav } from "../virus/bij.js";
+import { keuze as virusKeuze } from "../virus/stand.js";
 import { mailStreng } from "../mail/streng.js";
 import { inEenKeer } from "../momentopname.js";
 import { noodhulp } from "../noodhulp/stand.js";
@@ -33,9 +36,11 @@ export interface Meting {
   toestellenOud: number; /** Hoeveel daarvan de eigenaar zelf kan afsluiten, en wie het zelf moet doen. */ toestellenMag: number; toestellenAnderen: string[]; linksAan: boolean; links: number; linkDagen: number; prullenbak: number; chat: number; logDagen: number; logRegels: number;
   /** null = nog niet alle servers kennen bewaartermijnen. */
   bewaar: ReturnType<typeof bewaarFeiten>;
+  /** Vragen of tegenhouden voor er iets gevoeligs weggaat, en het label Vertrouwelijk (src/lekken). `gevraagd` en `tegen` tellen over het laatste jaar. */
+  lekken: { gevoelig: string; gevraagd: number; tegen: number; label: number; link: string; gezien: boolean };
   /** Veilig werken (samen.ts): wie akkoord ging, wie de lessen deed, en wie allebei. */
   samen: { aan: boolean; lessen: boolean; mensen: number; gelezen: number; geleerd: number; klaar: number };
-  gezond: Record<string, Status>; niveau: number | null; spamfilter: number; mailStreng: boolean; versie: string;
+  gezond: Record<string, Status>; niveau: number | null; spamfilter: number; virus: "vol" | "licht" | "uit"; mailStreng: boolean; versie: string;
   /** null = één losse server, zonder back-ups die je cloud zelf maakt. */
   cluster: { schijven: Schijf[]; doelen: Partial<Record<Doel, Stand>>; plekken: number; werkt: Oordeel } | null;
 }
@@ -50,7 +55,7 @@ export const meet = (nu = Date.now()): Meting => inEenKeer(() => {
     toestellenOud: oud.mag.length + oud.anderen.length, toestellenMag: oud.mag.length, toestellenAnderen: oud.anderen,
     linksAan: linksOn(), links: tel("SELECT (SELECT COUNT(*) FROM file_links WHERE expires > ?) + (SELECT COUNT(*) FROM album_links WHERE expires > ?) + (SELECT COUNT(*) FROM ontvang_links WHERE expires > ?)", nu, nu, nu), linkDagen: geldt("link-einddatum", OWNER_ID).waarde as number,
     prullenbak: geldt("prullenbak", OWNER_ID).waarde as number, chat: cloudGeldt("chat-bewaren") as number, logDagen: logboekDagen(), logRegels: tel("SELECT COUNT(*) FROM cloud_log WHERE at > ?", nu - 30 * DAG),
-    bewaar: bewaarFeiten(), samen: samenNu(nu), gezond: previousHealth(), niveau: hostLevel(), spamfilter: zonderFilter(), mailStreng: mailStreng(), versie: VERSION(),
+    bewaar: bewaarFeiten(), lekken: lekkenNu(nu), samen: samenNu(nu), gezond: previousHealth(), niveau: hostLevel(), spamfilter: zonderFilter(), virus: virusKeuze().hoe === "uit" ? "uit" : metClamav() ? "vol" : "licht", mailStreng: mailStreng(), versie: VERSION(),
     cluster: !svc?.db ? null : {
       schijven: nodes.map((n, i) => ({ p: plekken[i], n })).filter(({ p }) => p.soort !== "getuige").map(({ p, n }) => schijfVan(p.cloud, infos[n.id]?.dicht, infos[n.id]?.slot)),
       doelen: Object.fromEntries(doelenNu(svc, nu).map((d) => [d.id, d.stand])), plekken: metGegevens(plekken).length, werkt: blijftWerken(gevolgenVan(plekken)),
@@ -58,6 +63,10 @@ export const meet = (nu = Date.now()): Meting => inEenKeer(() => {
   };
 });
 
+function lekkenNu(nu: number): Meting["lekken"] {
+  const l = lekStand(), vanaf = new Date(nu - 365 * DAG).toISOString().slice(0, 7), jaar = Object.entries(l.maanden).filter(([m]) => m > vanaf).map(([, m]) => m), som = (wat: "gevraagd" | "tegen") => jaar.reduce((n, m) => n + (m[wat] ?? 0), 0);
+  return { gevoelig: l.gevoelig, gevraagd: som("gevraagd"), tegen: som("tegen"), label: l.label.aantal, link: l.label.link, gezien: cloudGeldt("gezien-bijhouden") as boolean };
+}
 function samenNu(nu: number): Meting["samen"] {
   const l = leden(nu), { lessen } = samenKeuze(), geleerd = (x: (typeof l)[number]) => !lessen || x.lessen.length === LESSEN.length;
   return { aan: samenAan(), lessen, mensen: l.length, gelezen: l.filter((x) => x.afspraken).length, geleerd: l.filter(geleerd).length, klaar: l.filter((x) => x.afspraken && geleerd(x)).length };
@@ -96,11 +105,21 @@ export function feitenVan(m: Meting): Record<string, Feit[]> {
   zet("delen", !m.linksAan ? { stand: "goed", tekst: "Delen met een link staat uit." } : { stand: "info", tekst: m.links === 1 ? "Delen met een link staat aan. Er werkt nu één link." : `Delen met een link staat aan. Er werken nu ${m.links} links.`, naar: "toegang" },
     m.linksAan && { stand: "goed", tekst: m.linkDagen === 1 ? "Een nieuwe link werkt hooguit een dag." : `Een nieuwe link werkt hooguit ${m.linkDagen} dagen.` });
 
+  const w = m.lekken;
+  zet("delen", w.gevoelig === "niet" ? { stand: "let", tekst: "Je cloud let er niet op of er gevoelige gegevens naar buiten gaan.", regel: { id: "lek-gevoelig", waarde: "vragen", knop: "Eerst laten vragen" } }
+    : { stand: "goed", tekst: w.gevoelig === "vragen" ? "Je cloud vraagt het eerst als er vanuit de app gevoelige gegevens naar buiten gaan." : "Je cloud houdt gevoelige gegevens tegen die naar buiten gaan.", naar: "afspraken" },
+    w.gevraagd > 0 && { stand: "info", tekst: w.gevraagd === 1 ? "In het laatste jaar vroeg je cloud één keer of iets wel weg mocht." : `In het laatste jaar vroeg je cloud ${w.gevraagd} keer of iets wel weg mocht.` },
+    w.tegen > 0 && { stand: "info", tekst: w.tegen === 1 ? "In het laatste jaar hield je cloud één keer iets tegen." : `In het laatste jaar hield je cloud ${w.tegen} keer iets tegen.` },
+    w.gezien && { stand: "info", tekst: "Wie iets deelt, ziet wie het opende.", naar: "afspraken" });
+  zet("gegevens", w.label ? { stand: "goed", tekst: w.label === 1 ? "Op één bestand of map staat het label Vertrouwelijk." : `Op ${w.label} bestanden en mappen staat het label Vertrouwelijk.` } : { stand: "info", tekst: "Nog geen bestand of map heeft het label Vertrouwelijk. Je zet het erop in Bestanden." },
+    { stand: "info", tekst: w.link === "niet" ? "Iets met dat label kan niet met een link naar buiten." : "Een link naar iets met dat label werkt alleen met een wachtwoord.", naar: "afspraken" });
+
   zet("bewaren", { stand: "info", tekst: `Wat iemand weggooit, blijft nog ${m.prullenbak} dagen in de prullenbak.` }, { stand: "info", tekst: m.chat ? `Berichten in Chat verdwijnen na ${m.chat} dagen.` : "Berichten in Chat blijven staan tot iemand ze weghaalt.", naar: "afspraken" });
 
   const b = m.bewaar;
   if (b) zet("bewaren", b.termijnen ? { stand: "goed", tekst: b.termijnen === 1 ? "Voor één map of label is gekozen hoe lang het blijft." : `Voor ${b.termijnen} mappen en labels is gekozen hoe lang het blijft.`, naar: "bewaartermijnen" } : { stand: "info", tekst: "Nog voor geen enkele map is gekozen hoe lang het blijft.", naar: "bewaartermijnen" },
-    b.wacht > 0 && { stand: "let", tekst: b.wacht === 1 ? "Er ligt een lijst klaar met wat weg mag. Kijk hem na." : `Er liggen ${b.wacht} lijsten klaar met wat weg mag. Kijk ze na.`, naar: "bewaartermijnen" }, b.vastgezet + b.vastDoorTermijn > 0 && { stand: "info", tekst: "Er liggen bestanden vast. Die kan niemand weggooien tot de datum voorbij is.", naar: "bewaartermijnen" });
+    b.wacht > 0 && { stand: "let", tekst: b.wacht === 1 ? "Er ligt een lijst klaar met wat weg mag. Kijk hem na." : `Er liggen ${b.wacht} lijsten klaar met wat weg mag. Kijk ze na.`, naar: "bewaartermijnen" }, b.vastgezet + b.vastDoorTermijn > 0 && { stand: "info", tekst: "Er liggen bestanden vast. Die kan niemand weggooien tot de datum voorbij is.", naar: "bewaartermijnen" },
+    m.cluster && (b.inBackups ? { stand: "goed", tekst: `Wat uit de prullenbak is, gaat na ${b.inBackups} dagen ook uit je back-ups.`, naar: "backups" } : { stand: "info", tekst: "Wat uit de prullenbak is, blijft in je back-ups staan. Bij Regels kies je hoe lang.", naar: "afspraken" }));
 
   const c = m.cluster, open = c?.schijven.filter((s) => s === "nee").length ?? 0, onbekend = c?.schijven.filter((s) => s === "onbekend").length ?? 0;
   zet("versleuteling", gezond("tls", "Het certificaat van je cloud klopt.", "Er is iets met het certificaat van je cloud."),
@@ -128,6 +147,8 @@ export function feitenVan(m: Meting): Record<string, Feit[]> {
   zet("bijwerken", gezond("software", "Je cloud heeft de nieuwste versie.", "Je cloud loopt achter met bijwerken."), gezond("echtheid", "Al je servers draaien een echte versie.", "Je cloud hield een versie tegen die niet echt was."), { stand: "info", tekst: `Nu draait versie ${m.versie}.`, naar: "onderhoud" });
   zet("netwerk", gezond("firewall", "De firewall bij je aanbieder staat aan.", "De firewall bij je aanbieder klopt niet."),
     m.niveau === null ? { stand: "info", tekst: "Deze server heb je zelf ingericht. Voor de beveiliging ervan zorg je dan ook zelf." } : m.niveau >= HOST_LEVEL ? { stand: "goed", tekst: "Niemand kan op afstand inloggen op de server zelf." } : { stand: "let", tekst: "De server heeft nog een oudere inrichting.", naar: "veiligheid" });
-  zet("malware", !m.spamfilter ? { stand: "goed", tekst: "Nieuwe mail gaat bij iedereen langs een spamfilter, en verdachte links gaan uit." } : { stand: "let", tekst: m.spamfilter === 1 ? "Bij één postvak staat het spamfilter uit." : `Bij ${m.spamfilter} postvakken staat het spamfilter uit.`, naar: "spam" });
+  zet("malware", m.virus === "uit" ? { stand: "let", tekst: "De virusscanner staat uit.", naar: "virusscanner" }
+    : m.spamfilter ? { stand: "let", tekst: m.spamfilter === 1 ? "Bij één postvak staat het spamfilter uit." : `Bij ${m.spamfilter} postvakken staat het spamfilter uit.`, naar: "spam" }
+    : { stand: "goed", tekst: m.virus === "vol" ? "Mail gaat langs een spamfilter, en bijlagen en bestanden langs een virusscanner." : "Mail gaat langs een spamfilter, en bijlagen langs een lichte controle. Die herkent geen gewone virussen." });
   return uit;
 }

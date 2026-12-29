@@ -8,6 +8,7 @@ import { runtime } from "../cluster/runtime.js";
 import { getUser, OWNER_ID } from "../users.js";
 import { seintje, type Doel } from "../push.js";
 import { keuze, lees, stilOp } from "./instellingen.js";
+import { magApp } from "../rechten/stand.js";
 import { vrijVanWerk } from "./werktijd.js";
 import { soort } from "./soorten.js";
 import { vertaalBericht } from "../taal/berichten.js";
@@ -53,7 +54,7 @@ export function meld(userId: number, soortId: string, b: Bericht, now = Date.now
   const s = soort(soortId);
   if (!s) throw new Error(`Onbekende soort melding: ${soortId}`);
   try {
-    if (!runtime.isLeader() || blocked() || getUser(userId)?.status !== "active" || (s.eigenaar && userId !== OWNER_ID) || isSchaduw(userId)) return false;
+    if (!runtime.isLeader() || blocked() || getUser(userId)?.status !== "active" || (s.eigenaar && userId !== OWNER_ID) || isSchaduw(userId) || !magApp(userId, s.onderdeel)) return false;
     const taal = b.vertaald ? "nl" : taalVoor(userId), los = { los: !!b.eigen }, titel = vertaalBericht(taal, b.titel, los), tekst = vertaalBericht(taal, b.tekst ?? "", los);
     const i = lees(userId), k = keuze(i, s), aan = i.aan || !!b.proef;
     const telefoon = aan && k.telefoon, computer = aan && k.computer;

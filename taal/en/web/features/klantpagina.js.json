@@ -17,6 +17,7 @@
  "Door iedereen ondertekend": "Signed by everyone",
  "1 keer geopend, {0}": "opened once, {0}",
  "{0} keer geopend, laatst {1}": "opened {0} times, last {1}",
+ "Vertrouwelijk, dus je klant ziet dit nu niet": "Confidential, so your client can't see this now",
  "Werkt tot en met {0}": "Works until {0}",
  "De link is verlopen op {0}": "The link expired on {0}",
  "Er is geen link": "There is no link",

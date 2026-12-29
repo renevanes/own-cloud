@@ -13,6 +13,7 @@
  *   ook   dit scherm heeft zijn vaste plek ergens anders; dit is een tweede weg erheen
  *   binnen  geen regel maar meteen op dit scherm zelf, bovenaan: "koppen" = elk kopje van dat scherm is een blok, "blok" = het hele scherm is één blok met deze naam, "heel" = het staat er gewoon.
  *         Zijn eigen adres blijft werken (shared/binnen.js). Neem dit voor een scherm met een paar keuzes of één knop
+ *   recht  alleen voor wie dit mag (src/rechten); een lijst met `tab` hoort vanzelf bij die app
  *   ververs  (bij de lijst zelf) ook met de knop om te verversen, voor blokken waar je iets ziet lopen
  */
 export const MENU = {
@@ -35,6 +36,7 @@ export const MENU = {
     { sec: "account", naam: "Account", sub: "Je naam en wachtwoord", icoon: "persoon" },
     { sec: "veilig", naam: "Beveiliging", sub: "Inloggen, toestellen en wat beter kan", icoon: "beveiligd" },
     { sec: "versleuteling", naam: "Versleuteling", sub: "Wat op slot zit en wie de sleutel heeft", icoon: "sleutel" },
+    { sec: "watmag", naam: "Wat jij mag", sub: "Je apps en rechten, en waardoor", icoon: "vink", als: ["lid"] },
     { sec: "namens", naam: "Namens jou", sub: "Iemand je mail of agenda laten doen", icoon: "persoon-erbij" },
     { sec: "meekijken", naam: "Laten meekijken", sub: "Even hulp van iemand, zolang jij wilt", icoon: "oog" },
     { sec: "nabestaanden", naam: "Nabestaanden", sub: "Wie erbij mag als jij er niet meer bent", icoon: "doorsturen" },
@@ -43,6 +45,7 @@ export const MENU = {
     { sec: "kosten", naam: "Kosten", sub: "Jouw deel van de cloud", icoon: "kosten", als: ["lid", "kosten"], ook: true },
     { sec: "gasten", naam: "Gasten", sub: "Iemand van buiten laten meewerken", icoon: "contacten", als: ["lid", "gasten"], ook: true },
     { sec: "toegang", naam: "Wie heeft toegang", sub: "Rollen, delen en links in deze cloud", icoon: "delen", als: ["lid", "logboek"], ook: true },
+    { sec: "rechten", naam: "Rechten", sub: "Wat iedereen wel en niet mag", icoon: "aanuit", als: ["lid", "logboek"], ook: true },
     { sec: "logboek", naam: "Logboek van de cloud", sub: "Wat er gebeurde en door wie", icoon: "logboek", als: ["lid", "logboek"], ook: true },
     { sec: "compliance", naam: "Compliance", sub: "Klaar voor een controle, zoals ISO 27001", icoon: "goed", als: ["lid", "logboek"], ook: true },
     { sec: "mijnlog", naam: "Voor jou geregeld", sub: "Je rol, groepen en wat met je gedeeld is", icoon: "lijst", als: ["lid"] },
@@ -74,15 +77,15 @@ export const MENU = {
     { sec: "takenkeuzes", naam: "Taken", sub: "Weergave en waar je begint", icoon: "taken" },
     { sec: "notitiekeuzes", naam: "Notities", sub: "Weergave en zoeken op betekenis", icoon: "notitie" },
     { sec: "contactkeuzes", naam: "Contacten", sub: "Volgorde, en bijhouden", icoon: "contacten" },
-    { sec: "assistent", naam: "Assistent", sub: "Wat hij mag gebruiken, en waar hij draait", icoon: "assistent" },
+    { sec: "assistent", naam: "Assistent", sub: "Wat hij mag gebruiken, en waar hij draait", icoon: "assistent", recht: "app-assistent" },
   ] },
   verbinden: { naam: "Koppelen en automatiseren", onder: "begin", regels: [
     { sec: "automatisch", naam: "Automatisch", sub: "Als dit gebeurt, doe dan dat", icoon: "herhaal" },
-    { sec: "koppelingen", naam: "Koppelingen", sub: "Boekhouden, betalen en videobellen", icoon: "stekker" },
-    { sec: "verbonden", naam: "Andere clouds", sub: "Delen met iemand die een eigen cloud heeft", icoon: "wolk" },
-    { sec: "mailprogramma", naam: "Mailprogramma's", sub: "Outlook, Thunderbird en Apple Mail", icoon: "computer", ook: true },
-    { sec: "sleutels", naam: "Sleutels", sub: "Laat een ander programma bij je gegevens", icoon: "sleutel" },
-    { sec: "seintjes", naam: "Seintjes", sub: "Een ander programma hoort wat er verandert", icoon: "bericht" },
+    { sec: "koppelingen", naam: "Koppelingen", sub: "Boekhouden, betalen en videobellen", icoon: "stekker", recht: "koppelen" },
+    { sec: "verbonden", naam: "Andere clouds", sub: "Delen met iemand die een eigen cloud heeft", icoon: "wolk", recht: "delen-clouds" },
+    { sec: "mailprogramma", naam: "Mailprogramma's", sub: "Outlook, Thunderbird en Apple Mail", icoon: "computer", ook: true, recht: "eigen-programmas" },
+    { sec: "sleutels", naam: "Sleutels", sub: "Laat een ander programma bij je gegevens", icoon: "sleutel", recht: "koppelen" },
+    { sec: "seintjes", naam: "Seintjes", sub: "Een ander programma hoort wat er verandert", icoon: "bericht", recht: "koppelen" },
   ] },
   bewaren: { naam: "Opslag en gegevens", onder: "begin", regels: [
     { sec: "opslaggebruik", naam: "Opslag", sub: "Waar de ruimte aan opgaat, en opruimen", icoon: "opslag" },
@@ -134,11 +137,13 @@ export const MENU = {
     { sec: "eigenaar", naam: "Nieuwe eigenaar", sub: "De hele cloud aan iemand overdragen", icoon: "wissel" },
   ] },
   beschermen: { naam: "Veiligheid en toegang", onder: "mijncloud", als: ["eigenaar"], regels: [
-    { sec: "afspraken", naam: "Regels", sub: "Wat iedereen mag of moet", icoon: "regels" },
+    { sec: "rechten", naam: "Rechten", sub: "Wat iemand wel en niet mag, met rollen", icoon: "aanuit" },
+    { sec: "afspraken", naam: "Regels", sub: "Wat vaststaat, en hoe lang iets blijft", icoon: "regels" },
     { sec: "iedereen", naam: "Ieders veiligheid", sub: "Wie nog geen tweede inlogstap heeft", icoon: "vingerafdruk" },
     { sec: "ieders", naam: "Ieders toestellen", sub: "Een telefoon of computer afsluiten", icoon: "computer" },
     { sec: "toegang", naam: "Wie heeft toegang", sub: "Rollen, delen en links, en intrekken", icoon: "delen" },
     { sec: "inloggen", naam: "Inloggen", sub: "Bedrijfsaccount en andere programma's", icoon: "inloggen" },
+    { sec: "virusscanner", naam: "Virusscanner", sub: "Bijlagen en bestanden nakijken", icoon: "spam" },
     { sec: "logboek", naam: "Logboek van de cloud", sub: "Wat er gebeurde en door wie", icoon: "logboek" },
     { sec: "compliance", naam: "Compliance", sub: "Klaar voor een controle, zoals ISO 27001", icoon: "goed" },
   ] },
@@ -155,6 +160,7 @@ export const MENU = {
   ] },
   plekken: { naam: "Servers en aanbieders", onder: "mijncloud", als: ["eigenaar"], regels: [
     { naar: "nodes", naam: "Servers", sub: "Waar ze staan, erbij zetten en bijwerken", icoon: "server", als: ["cluster"] },
+    { sec: "onderdelen", naam: "Alle onderdelen", sub: "Elke server, schijf en IP-adres, met alle gegevens", icoon: "lijst" },
     { sec: "clouds", naam: "Aanbieders", sub: "Welke je gebruikt en hoe je er een instelt", icoon: "wolk" },
     { sec: "eigenserver", naam: "Eigen servers", sub: "Thuis of op kantoor, en wat je nodig hebt", icoon: "computer" },
     { sec: "profiel", naam: "Profiel", sub: "Zuinig, snel of extra veilig", icoon: "weergave" },
@@ -165,8 +171,8 @@ export const MENU = {
   ] },
   onderhoud: { naam: "Onderhoud en back-ups", onder: "mijncloud", als: ["eigenaar"], regels: [
     { sec: "loopt", naam: "Bewaking en onderhoud", sub: "Drukte, updates en wat er nu loopt", icoon: "gezond" },
+    { sec: "backups", naam: "Back-ups", sub: "Hoe lang ze blijven, losse en waar ze staan", icoon: "archief", als: ["cluster"] },
     { sec: "backuptests", naam: "Back-uptests", sub: "Wanneer getest, en of terughalen lukte", icoon: "goed", als: ["cluster"] },
-    { naar: "nodes", plek: "#runDrill", naam: "Back-up maken of testen", icoon: "herhaal", als: ["cluster"] },
     { sec: "thuiskopie", naam: "Kopie thuis", sub: "Je NAS haalt zelf alles op", icoon: "huis" },
     { naar: "nodes", plek: "#software", naam: "Je cloud bijwerken", sub: "Vanzelf, of wanneer jij het wilt", icoon: "download", als: ["cluster"] },
     { doe: "beheer", naam: "Beheer: servers en back-ups", sub: "Starten, laten slapen en wakker maken", icoon: "server", als: ["app"] },
@@ -202,7 +208,7 @@ export const MENU = {
     { sec: "mailgedrag", naam: "Hoe Mail werkt", sub: "Openen, vegen, beantwoorden en versturen", icoon: "instellingen", binnen: "koppen" },
     { sec: "mailgemak", naam: "Handtekening en afwezigheid", icoon: "schrijf" },
     { sec: "postvakken", naam: "Postvakken", sub: "Extra adressen, en oude mail erbij", icoon: "mail" },
-    { sec: "mailprogramma", naam: "Mailprogramma's", sub: "Outlook, Thunderbird en Apple Mail", icoon: "computer" },
+    { sec: "mailprogramma", naam: "Mailprogramma's", sub: "Outlook, Thunderbird en Apple Mail", icoon: "computer", recht: "eigen-programmas" },
     { sec: "spam", naam: "Spam en nepmail", sub: "Een filter dat van jou leert", icoon: "spam" },
     { naar: "mail", klik: "[data-kind=rules]", naam: "Mailregels", sub: "Nieuwe mail vanzelf sorteren", icoon: "regels" },
     { naar: "mail", klik: "[data-kind=nieuws]", naam: "Nieuwsbrieven", sub: "Afmelden en afzenders blokkeren", icoon: "verboden" },
@@ -233,6 +239,7 @@ export const MENU = {
   bestandkeuzes: { naam: "Instellingen van Bestanden", tab: "bestanden", regels: [
     { sec: "bestandengedrag", naam: "Hoe Bestanden werkt", sub: "Weergave, volgorde en voorbeelden", icoon: "instellingen", binnen: "koppen" },
     { sec: "kluisgedrag", naam: "Bestanden en Kluis", sub: "Wat op slot hoort en wat niet", icoon: "slot" },
+    { sec: "archief", naam: "Archief", sub: "Wat je zelden opent, uit de weg", icoon: "archief" },
     { sec: "opslaggebruik", naam: "Opslag", sub: "Waar de ruimte aan opgaat, en opruimen", icoon: "opslag", ook: true },
     { sec: "bewaartermijnen", naam: "Bewaartermijnen", sub: "Hoe lang iets blijft, en wat vastligt", icoon: "klok", ook: true },
     { sec: "overstap", naam: "Bestanden van een ander", sub: "Google Drive, OneDrive, Dropbox en meer", icoon: "verhuis", ook: true },

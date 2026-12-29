@@ -3,6 +3,7 @@ import { db } from "../db.js";
 import { findLogin, getUser, mailDomain } from "../users.js";
 import { postvak, postvakOpAdres } from "../postvakken/toegang.js";
 import { wieHeeft } from "../domeinen/index.js";
+import { regels } from "../inlogregels.js";
 
 export type AppScope = "caldav" | "carddav" | "mail" | "bestanden" | "thuiskopie";
 
@@ -14,7 +15,7 @@ export function appCredential(login: string, secret: string): { id: number; scop
   const hash = crypto.createHash("sha256").update(secret).digest("hex");
   const row = db.prepare("SELECT scopes, expires, generation FROM app_credentials WHERE hash=? AND user_id=?").get(hash, user.id) as { scopes: string; expires: number; generation: number } | undefined;
   if (!row || row.expires <= Date.now() || row.generation !== user.sessionGen) return null;
-  return { id: user.id, scopes: JSON.parse(row.scopes) as string[] };
+  return { id: user.id, scopes: regels.rechten.programma(user.id, JSON.parse(row.scopes) as string[]) };
 }
 
 export function appCredentialFor(login: string, secret: string, scope: AppScope): number | null {

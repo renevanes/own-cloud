@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { vensterDicht } from "../helpers/vensterdicht.js";
 const login = async (page: Page, wie: string, woord: string) => { await page.goto("/"); await page.locator("#loginUser").fill(wie); await page.locator("#password").fill(woord); await page.locator("#loginForm button.primary").click(); await expect(page.locator("#app")).toBeVisible(); };
 test.beforeEach(async ({ request }) => {
   const { token } = await (await request.post("/__test/reset")).json(), headers = { authorization: `Bearer ${token}` };
@@ -12,9 +13,8 @@ test("de eigenaar geeft een rol en trekt iets in; een controleur kijkt mee op de
   await page.setViewportSize({ width: 390, height: 780 }); await login(page, "owner", "browser-test-password");
   await page.goto("/#instellingen/gebruikers");
   const sanne = page.locator("#userList li", { hasText: "Sanne <b>" }); await sanne.locator("summary").click(); await sanne.locator('[data-act="rol"]').click();
-  const dlg = page.locator("dialog[open]"); await expect(dlg.locator("[data-tot]")).toBeHidden(); await dlg.locator('input[value="controleur"]').check(); await expect(dlg.locator("[data-tot]")).toBeVisible();
-  if (process.env.SCHERM) await page.screenshot({ path: `${process.env.SCHERM}/rol.png` });
-  await dlg.locator("button.primary").click(); await expect(dlg).toHaveCount(0); await expect(sanne.locator(".pill")).toHaveText("Controleur");
+  const dlg = page.locator("#rechtenDlg"); await expect(dlg.locator("h3")).toHaveText("Sanne <b>"); await expect(dlg.locator('[name="tot"]')).toHaveCount(0); await dlg.locator('[name="rol"]').selectOption("controleur"); await expect(dlg.locator('[name="tot"]')).toBeVisible();
+  await dlg.getByRole("button", { name: "Klaar" }).click(); await expect(dlg).toBeHidden(); await expect(sanne.locator(".pill")).toHaveText("Controleur"); await vensterDicht(page);
   await page.goto("/#instellingen/beschermen"); await page.locator('.settings-sec:not([hidden]) a[href="#instellingen/toegang"]').click();
   const root = page.locator('.settings-sec[data-sec="toegang"]'); await expect(root).toContainText("Sanne <b>");
   if (process.env.SCHERM) await page.screenshot({ path: `${process.env.SCHERM}/toegang.png` });

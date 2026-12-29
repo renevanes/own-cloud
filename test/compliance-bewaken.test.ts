@@ -59,7 +59,7 @@ test("een voorval: de logboeken van dat moment blijven bewaard, en je ziet of er
   const { id } = ok(await call("POST", "/api/compliance/register/voorvallen", { waarden: { naam: "Laptop kwijt", soort: "datalek", ontdekt: Date.now(), risico: "zoek" } })), b = ok(await call("GET", `/api/compliance/voorval/${id}/bewijs`, undefined, kijker)); assert.equal(b.regels.length, 1); assert.deepEqual([b.regels[0].klopt, b.regels[0].naam, b.regels[0].aantal > 0], [true, "", true]);
   ok(await call("GET", `/api/compliance/bewijs/${b.regels[0].id}`, undefined, kijker), 403); const r = await call("GET", `/api/compliance/bewijs/${b.regels[0].id}`); assert.match(r.body, /niet gewijzigd sinds/); assert.match(r.body, new RegExp(b.regels[0].som)); assert.match(String(r.headers["content-disposition"]), /bewijs-\d{4}/);
   ok(await call("POST", `/api/compliance/voorval/${id}/bewijs`)); assert.equal(vastgezet(id).length, 2); ok(await call("POST", "/api/compliance/voorval/bestaat-niet/bewijs"), 404);
-  db.prepare("UPDATE compliance_vastgezet SET inhoud = ? WHERE id = ?").run(Buffer.from("anders"), b.regels[0].id); assert.equal(inhoudVan(b.regels[0].id)!.klopt, false); assert.match((await call("GET", `/api/compliance/bewijs/${b.regels[0].id}`)).body, /gewijzigd nadat/);
+  db.prepare("UPDATE compliance_vastgezet SET inhoud = ? WHERE id = ?").run(Buffer.from("anders").toString("base64"), b.regels[0].id); assert.equal(inhoudVan(b.regels[0].id)!.klopt, false); assert.match((await call("GET", `/api/compliance/bewijs/${b.regels[0].id}`)).body, /gewijzigd nadat/);
   // Iemand anders meldt iets: dan ook. Houdt de eigenaar bewijs zelf bij, dan niet vanzelf.
   ok(await call("POST", "/api/compliance/stuk/afspraken", { tekst: "Zo werken we veilig met elkaar.", maanden: 12 })); ok(await call("PUT", "/api/compliance/samen", { aan: true, lessen: true })); ok(await call("POST", "/api/veiligwerken/melden", { soort: "kwijt", naam: "Telefoon kwijt" }, sanne)); assert.equal(vastgezet().length, 3);
   ok(await call("PUT", "/api/compliance/zelf", { werk: "bewijs", stand: "uit" })); ok(await call("POST", "/api/compliance/register/voorvallen", { waarden: { naam: "Nog iets", soort: "anders", ontdekt: Date.now(), risico: "nee" } })); assert.equal(vastgezet().length, 3); ok(await call("PUT", "/api/compliance/zelf", { werk: "bewijs", stand: "zelf" }));
@@ -78,6 +78,19 @@ test("iets opvallends: je cloud legt het voor, en iemand zegt wat het is", async
 test("bewaartermijnen tellen mee bij Bewaren en weggooien", async () => {
   const zeg = (b: object | null) => feitenVan({ ...meet(), bewaar: b && { termijnen: 0, metLijst: 0, vastDoorTermijn: 0, vastgezet: 0, wacht: 0, laatst: null, ...b } }).bewaren.map((f) => `${f.stand}: ${f.tekst}`).join("\n");
   assert.doesNotMatch(zeg(null), /map/); assert.match(zeg({}), /info: Nog voor geen enkele map/); assert.match(zeg({ termijnen: 3, wacht: 1, vastgezet: 2 }), /goed: Voor 3 mappen en labels[\s\S]*let: Er ligt een lijst klaar[\s\S]*info: Er liggen bestanden vast/); assert.ok(meet().bewaar);
+});
+
+test("opletten bij gevoelige gegevens en het label Vertrouwelijk tellen mee, en uit is met één knop hersteld", async () => {
+  const m = meet(), zeg = (l: object, id: string) => feitenVan({ ...m, lekken: { ...m.lekken, ...l } })[id].map((f) => `${f.stand}: ${f.tekst}`).join("\n");
+  assert.equal(m.lekken.gevoelig, "vragen"); assert.match(zeg({ gevraagd: 4, tegen: 1 }, "delen"), /goed: Je cloud vraagt het eerst[\s\S]*info: [^\n]*4 keer of iets[\s\S]*info: [^\n]*één keer iets tegen/); assert.match(zeg({ gevoelig: "tegenhouden" }, "delen"), /goed: Je cloud houdt gevoelige gegevens tegen/);
+  assert.match(zeg({ label: 0 }, "gegevens"), /info: Nog geen bestand/); assert.match(zeg({ label: 2, link: "niet" }, "gegevens"), /goed: Op 2 bestanden[\s\S]*kan niet met een link/);
+  // De teller van dit jaar telt mee, die van langer geleden niet.
+  const nu = new Date(), oud = new Date(nu.getTime() - 400 * 864e5); setSetting("lekken_teller", JSON.stringify({ [nu.toISOString().slice(0, 7)]: { gevraagd: 2, tegen: 1 }, [oud.toISOString().slice(0, 7)]: { gevraagd: 9 } })); assert.deepEqual([meet().lekken.gevraagd, meet().lekken.tegen], [2, 1]);
+  assert.ok((await bijlageVoor(1, "nl"))!.maatregelen.includes("lekken"));
+  ok(await call("PUT", "/api/beleid", { id: "lek-gevoelig", stand: "voor", waarde: "niet" })); assert.ok(!(await bijlageVoor(1, "nl"))!.maatregelen.includes("lekken"));
+  const t = (await taak("regel:lek-gevoelig"))!; assert.deepEqual(t.doe, { hoe: "regel", onderwerp: "delen", id: "lek-gevoelig", waarde: "vragen" }); ok(await call("PUT", "/api/beleid", { id: t.doe.id, stand: "verplicht", waarde: t.doe.waarde })); assert.equal(await taak("regel:lek-gevoelig"), undefined);
+  // Wie iets opende staat in het register van verwerkingen, tot je het bijhouden uitzet.
+  const inLijst = async () => ok(await call("GET", "/api/compliance/register/verwerkingen")).rijen.some((r: any) => r.id === "gezien"); assert.equal(await inLijst(), true); ok(await call("PUT", "/api/beleid", { id: "gezien-bijhouden", stand: "verplicht", waarde: false })); assert.equal(await inLijst(), false);
 });
 
 test("in het dossier: wat er met het nieuws, het bewijs en de signalen is gedaan, met namen alleen als je dat vraagt", async () => {

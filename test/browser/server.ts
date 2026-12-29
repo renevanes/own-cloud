@@ -6,6 +6,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "eigen-browser-"));
 process.env.DATA_DIR = path.join(tmp, "data"); process.env.MAIL_FROM = "owner@browser.test"; process.env.MAIL_DOMAINS = "browser.test";
 process.env.TLS_CERT_FILE = path.join(tmp, "certificaat"); fs.writeFileSync(process.env.TLS_CERT_FILE, ""); // er is een certificaat, dus mailprogramma's kunnen erbij
 process.env.EIGEN_AI_MOTOR = path.resolve("test/helpers/nep-motor.mjs");
+process.env.EIGEN_CLAMD = "/bestaat/niet"; // overal hetzelfde: alleen de lichte controle
 process.env.EIGEN_SPRAAK_MOTOR = path.resolve("test/helpers/nep-spraak.mjs");
 import { lokaalVoorTests } from "../../src/veiligophalen.js";
 const { fakePostvak, fakeMicrosoft } = await import("../helpers/fake-postvak.js");
@@ -170,6 +171,13 @@ app.post<{ Body: { soort: string; titel: string; tekst: string; link: string } }
 // Een mail aan meerdere mensen, met een bijlage en een eigen antwoordadres.
 app.post("/__test/nieuwsbrief", async () => { const id = await storeRawMessage(Buffer.from(["From: Tuinwinkel <nieuws@tuin.test>", "To: owner@browser.test", "Subject: Winteraanbieding", `Message-ID: <nieuws-${Date.now()}@browser.test>`, "List-Unsubscribe: <https://tuin.test/afmelden>", "Content-Type: text/plain", "", "Alles voor de tuin.", ""].join("\r\n"))); await leesNieuwsbrieven(); await leesNieuwsbrieven(); return { id }; });
 // Binnengekomen zoals van een vreemde: met de proefzin gaat hij naar Spam.
+app.post("/__test/virusmail", async () => { // één bijlage op slot, één met een waarschuwing, één gewone
+  const n = Date.now(), exe = Buffer.alloc(300); exe.write("MZ"); exe.writeUInt32LE(128, 0x3c); exe.write("PE", 128); exe.writeDoubleLE(n, 200);
+  const deel = (naam: string, b: Buffer) => ["--grens", "Content-Type: application/octet-stream", "Content-Transfer-Encoding: base64", `Content-Disposition: attachment; filename="${naam}"`, "", b.toString("base64").replace(/.{76}/g, "$&\r\n")];
+  await (await import("../../src/mail/inbound.js")).deliverInbound(Buffer.from(["From: Een leverancier <info@leverancier.test>", "To: owner@browser.test", "Subject: Rekening van deze maand", `Message-ID: <virus-${n}@browser.test>`, `Date: ${new Date(n).toUTCString()}`, "MIME-Version: 1.0", "Content-Type: multipart/mixed; boundary=grens", "",
+    "--grens", "Content-Type: text/plain", "", "De rekening zit erbij.", ...deel("rekening-van-deze-maand.pdf", exe), ...deel("bestelling.html", Buffer.from("<html><form>")), ...deel("voorwaarden.txt", Buffer.from("tekst")), "--grens--", ""].join("\r\n")), { ip: "127.0.0.1", helo: "mail.test", sender: "info@leverancier.test", recipients: ["owner@browser.test"] });
+  return { ok: true };
+});
 app.post<{ Body: { spam: boolean } }>("/__test/nepmail", async (req) => { const n = Date.now(); await (await import("../../src/mail/inbound.js")).deliverInbound(Buffer.from(["From: Je bank <info@bank-nl.test>", "To: owner@browser.test", `Subject: ${req.body.spam ? "Laatste waarschuwing" : "Je pas verloopt"}`, `Message-ID: <nep-${n}@browser.test>`, `Date: ${new Date(n).toUTCString()}`, "Content-Type: text/html; charset=utf-8", "", `<p>Je pas verloopt morgen.</p><p><a href="https://kwaad.test/pas">www.ing.nl</a></p><p><a href="https://bank-nl.test/over">Over ons</a></p>${req.body.spam ? "<p>XJS*C4JDBQADN1.NSBN3*2IDNEN*GTUBE-STANDARD-ANTI-UBE-TEST-EMAIL*C.34X</p>" : ""}`].join("\r\n"))); return { ok: true }; });
 app.post("/__test/groep", async () => ({ id: await storeRawMessage(Buffer.from(["From: Anna de Vries <anna@outside.test>", "Reply-To: anna.werk@outside.test", "To: owner@browser.test, Piet <piet@outside.test>", "Cc: Klaas <klaas@outside.test>", "Subject: Etentje", "Message-ID: <groep@browser.test>", "MIME-Version: 1.0", 'Content-Type: multipart/mixed; boundary="g"', "", "--g", "Content-Type: text/plain", "", "Wie komt er?", "--g", 'Content-Type: text/plain; name="menu.txt"', 'Content-Disposition: attachment; filename="menu.txt"', "", "Soep", "--g--", ""].join("\r\n"))) }));
 // Gezichtsherkenning: een nagebootste herkenner (iedere foto toont dezelfde persoon) en foto's op verzoek.
@@ -238,12 +246,12 @@ app.post("/__test/kosten", async () => {
   kostenBron.maanden = () => [{ maand: maand(1), naam: "UpCloud", bedrag: 17.25, geschat: false }];
   kostenBron.rekening = (id) => (id === "upcloud" ? { naam: "UpCloud", url: "https://hub.upcloud.com", uitleg: null, tegoed: 6, gelezen: Date.now(), maanden: [{ maand: maand(0), bedrag: 4.5, geschat: false, posten: [{ naam: "Servers", bedrag: 3.5 }, { naam: "Opslag", bedrag: 1 }] }, { maand: maand(1), bedrag: 17.25, geschat: false, posten: [{ naam: "Servers", bedrag: 17.25 }] }] } : null);
   const { vastVerkeer } = await import("../../src/cluster/tarieven.js"), sinds = Date.now() - 12 * 864e5, leeg = { uit: 0, binnen: 0, gratis: 0, naar_opslag: 0, naar_servers: 0, kort: false, sinds };
-  const delen = { servers: 2, opslagen: 2, tijdelijk: [], oud: { bytes: 4e8, bedrag: 0.5, onbekend: false }, ophalen: 0.009, verkeer: [
+  const delen = { servers: 2, opslagen: 2, tijdelijk: [], oud: { bytes: 4e8, bedrag: 0.5, onbekend: false }, ophalen: 0.009, los: { aantal: 3, onbekend: 1 }, verkeer: [
     { ...leeg, soort: "server" as const, id: "a", naam: "UpCloud Frankfurt", aanbieder: "upcloud", uit: 42e9, binnen: 18e9, naar_opslag: 12e9, naar_servers: 21e9, hele: 108e9, prijs: vastVerkeer("servers", "upcloud") },
     { ...leeg, soort: "server" as const, id: "b", naam: "Hetzner Helsinki", aanbieder: "hetzner", uit: 1e9, binnen: 2e9, hele: 3e9, prijs: vastVerkeer("servers", "hetzner") },
     { ...leeg, soort: "opslag" as const, id: "c", naam: "Scaleway, Parijs", aanbieder: "scaleway", uit: 96e9, binnen: 14e9, gratis: 3e9, hele: 248e9, prijs: vastVerkeer("opslag", "scaleway") },
     { ...leeg, soort: "opslag" as const, id: "d", naam: "Andere opslag", aanbieder: "x", uit: 1e6, hele: 2e6 }] };
-  kostenBron.stand = async () => ({ delen, total: 18, complete: true, sleeping: false, at: Date.now(), providers: [{ id: "upcloud", name: "UpCloud", servers: 11.2, storage: 5, verkeer: 1.7, tijdelijk: 0.1, bytes: 3e9, total: 18, source: "geschat", spent: 4.5, balance: 6 }] });
+  kostenBron.stand = async () => ({ delen, total: 18, complete: true, sleeping: false, at: Date.now(), providers: [{ id: "upcloud", name: "UpCloud", servers: 11.2, storage: 5, verkeer: 1.7, tijdelijk: 0.1, los: 0.88, bytes: 3e9, total: 18, source: "geschat", spent: 4.5, balance: 6 }] });
   return { ok: true };
 });
 // Bewaking: een dag en een maand aan metingen, met onderbrekingen, en een herstart die alleen telt.

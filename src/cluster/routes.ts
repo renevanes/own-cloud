@@ -23,6 +23,7 @@ import { aanbiederRoutes } from "./aanbiederroutes.js";
 import { zelfLijst } from "./aanbiedereigen.js";
 import { profielRoutes } from "./profiel.js";
 import { soortenRoutes } from "./soortenroutes.js";
+import { onderdelenRoutes } from "./onderdelen/routes.js";
 import { prijzenRoutes } from "./prijzen.js";
 import { toetsRoutes } from "./toets/routes.js";
 
@@ -50,7 +51,7 @@ export function clusterRoutes(app: FastifyInstance) {
     if (reserve) return stelReserveIn(svc, reserve);
     if (dns) return zetDns(svc, dns);
     if (hoofd) return hoofdStand(svc, typeof hoofd.id === "string" ? hoofd.id : undefined);
-    if (!store || store.purpose !== "backup" || store.type !== "s3" || !store.name || !store.endpoint || !store.bucket || !store.accessKey || !store.secretKey) return reply.code(400).send({ error: "Ongeldige opslag" });
+    if (!store || !["backup", "replica"].includes(store.purpose) || store.type !== "s3" || !store.name || !store.endpoint || !store.bucket || !store.accessKey || !store.secretKey) return reply.code(400).send({ error: "Ongeldige opslag" });
     return svc.linkBackup(store);
   });
 
@@ -63,6 +64,7 @@ export function clusterRoutes(app: FastifyInstance) {
   aanbiederRoutes(app, () => svc);
   profielRoutes(app, () => svc);
   soortenRoutes(app, () => svc);
+  onderdelenRoutes(app, () => svc);
   prijzenRoutes(app, () => svc);
   toetsRoutes(app, () => svc);
   eigenServerRoutes(app, () => svc);

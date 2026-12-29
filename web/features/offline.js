@@ -61,7 +61,12 @@ export function createOffline({ api, esc, section }, delen) {
     return new Promise((resolve, reject) => { const timer = setTimeout(() => reject(new Error("Offline instellingen zijn nog niet beschikbaar.")), 15000); channel.port1.onmessage = (e) => { clearTimeout(timer); channel.port1.close(); e.data.error ? reject(new Error(e.data.error)) : resolve(e.data.value); }; worker.postMessage({ type, ...extra }, [channel.port2]); });
   }
   // ───────── Bestanden die je zelf offline bewaart ─────────
-  const ids = new Set(); let checked = 0;
+  const ids = new Set(); let checked = 0, gezegd = null;
+  /** De cloud weet zo wat er offline staat: dat gaat nooit vanzelf naar het archief. */
+  function zeg() {
+    const l = [...ids].filter((id) => id > 0).sort((a, b) => a - b).slice(0, 5000), nu = l.join(); if (nu === gezegd || !navigator.onLine) return;
+    gezegd = nu; api("/api/bestanden/archief/offline", { method: "PUT", body: { ids: l } }).catch(() => { gezegd = null; });
+  }
   async function keep(file, onProgress = () => {}) {
     const { id, naam, grootte, gewijzigd, soort } = file, copy = { id, naam, grootte, gewijzigd, soort };
     const to = await message("keep-start", { file: copy });
@@ -71,7 +76,7 @@ export function createOffline({ api, esc, section }, delen) {
     let got = 0; const count = new TransformStream({ transform(part, out) { got += part.length; onProgress(got / Math.max(1, grootte)); out.enqueue(part); } });
     try { await (await openVak(to.cache, to.geheim)).put(to.key, new Response(r.body.pipeThrough(count), { headers: r.headers })); }
     catch { await message("keep-drop", { id }).catch(() => {}); throw new Error("Bewaren lukte niet. Is er nog genoeg ruimte op dit apparaat?"); }
-    await message("keep-done", { file: copy, identity: to.identity }); ids.add(id);
+    await message("keep-done", { file: copy, identity: to.identity }); ids.add(id); zeg();
   }
   /** Welke bestanden zijn hier bewaard? Met verbinding wordt hooguit elke tien minuten gekeken of ze nog kloppen. */
   async function kept() {
@@ -79,7 +84,7 @@ export function createOffline({ api, esc, section }, delen) {
     const read = async () => { const list = await message("kept"); ids.clear(); for (const f of list) ids.add(f.id); };
     await read();
     if (ids.size && navigator.onLine && Date.now() - checked > 600_000) { checked = Date.now(); for (const f of await message("keep-check")) await keep(f).catch(() => {}); await read(); }
-    return ids;
+    zeg(); return ids;
   }
   /** De verbinding is weg: het bestand blijft hier staan en gaat later vanzelf. Geeft false als bewaren hier uit staat. */
   async function wachten(file, url) {
@@ -87,7 +92,7 @@ export function createOffline({ api, esc, section }, delen) {
     await message("bewaar-bestand", { file, url, omgeving: delen.omgevingen.open()?.id }); navigator.storage?.persist?.().catch(() => {}); return true;
   }
   const weg = async () => !navigator.onLine || !!navigator.serviceWorker?.controller && (await message("status").catch(() => ({}))).weg === true;
-  const files = { wachten, weg, can: () => !!navigator.serviceWorker && !!window.caches, has: (id) => ids.has(id), keep, kept, drop: async (id) => { await message("keep-drop", { id }); ids.delete(id); } };
+  const files = { wachten, weg, can: () => !!navigator.serviceWorker && !!window.caches, has: (id) => ids.has(id), keep, kept, drop: async (id) => { await message("keep-drop", { id }); ids.delete(id); zeg(); } };
   let updating = false, nogEens = false;
   async function update() {
     if (!navigator.serviceWorker?.controller) return;
@@ -133,7 +138,7 @@ export function createOffline({ api, esc, section }, delen) {
   }
   navigator.serviceWorker?.addEventListener("message", (e) => { if (e.data.type === "offline-status") update(); if (e.data.type === "bijgewerkt" && !root.hidden && !document.querySelector("#tab-instellingen").hidden) render(); });
   window.addEventListener("online", () => { message("sync").catch(() => {}); update(); }); window.addEventListener("offline", update);
-  return { start, files, message, show: (name) => name === "offline" ? render() : undefined, clear: () => message("clear").catch(() => {}),
+  return { start, files, message, show: (name) => name === "offline" ? render() : undefined, clear: () => message("clear").catch(() => {}), /** Een app ging voor jou uit (rechten.js): wat er hier van stond gaat weg, wat nog wacht blijft. */ appDicht: (apps) => (navigator.serviceWorker?.controller ? message("app-dicht", { apps }).catch(() => {}) : undefined),
     /** Mag een wijziging of bestand hier wachten tot er verbinding is? */
     wachtAan: async () => !!navigator.serviceWorker?.controller && !!(await message("status").catch(() => ({}))).config?.queue,
     /** Is je cloud nu niet te bereiken, of wacht er nog iets? Dan is het goed om vaker te kijken of hij er weer is (verversen.js). */

@@ -39,6 +39,9 @@ function naarElkeOpslag(cluster: ClusterService, rel: string) {
   if (!cluster.safeBlobs.has(rel)) { cluster.safeBlobs.add(rel); cluster.opServer.add(rel); }
 }
 
+/** Dit bestand kan in een opslag ontbreken: het gaat er opnieuw heen. */
+export const opnieuwBrengen = (cluster: ClusterService, rel: string) => { cluster.db!.prepare("INSERT OR IGNORE INTO blob_queue (rel, added) VALUES (?, ?)").run(rel, Date.now()); };
+
 /** Een bestand naar één opslag. Loopt dat al, dan wachten we daarop in plaats van het nog eens te sturen. Lukt het niet, dan rust die opslag even. */
 export function naarOpslag(cluster: ClusterService, s: ObjectStore, rel: string, abs: string, size: number): Promise<void> {
   const naam = `${s.name}/${rel}`, loopt = cluster.zetten.get(naam);
@@ -150,7 +153,7 @@ export async function scanMissingBlobs(cluster: ClusterService) {
   const l = mist.some((rel) => tempoVan(rel)) ? await lijsten(cluster).catch(() => null) : null, oud: string[] = [];
   for (const rel of mist) {
     const t = tempoVan(rel), o = l ? [...l.values()].map((x) => x.get(rel)).filter((x) => x !== undefined) : [];
-    if (t && o.length && doetMee(rel) && o[0].size >= SERVER_MIN && magVanServer(l!, rel, o[0].size) && Date.now() - Math.min(...o.map((x) => x.at ?? Infinity)) > t.dagen * 864e5) oud.push(rel);
+    if (t && o.length && doetMee(rel) && o[0].size >= SERVER_MIN && magVanServer(l!, rel, o[0].size, undefined, t.diep) && (t.sinds !== undefined || Date.now() - Math.min(...o.map((x) => x.at ?? Infinity)) > t.dagen * 864e5)) oud.push(rel);
     else cluster.fetchQueue.add(rel);
   }
   if (oud.length) cluster.elders.bewaar(oud);
@@ -160,7 +163,9 @@ export async function fetchSome(cluster: ClusterService) {
   if (!cluster.fetchQueue.size || cluster.fetchPause > Date.now()) return;
   // Een volle reserve kan niets overnemen: dan blijft de rest in de opslag tot er plek is (schijfwacht.ts).
   if (schijfVol(cluster.dataDir)) { cluster.fetchPause = Date.now() + 60_000; return; }
-  const batch = [...cluster.fetchQueue].slice(0, 8);
+  const batch: string[] = [];
+  for (const rel of cluster.fetchQueue) { if (net(cluster, rel)) continue; batch.push(rel); if (batch.length >= 8) break; }
+  if (!batch.length) { cluster.fetchPause = Date.now() + 5000; return; }
   // Verwijst er niets meer naar (intussen weggegooid), dan hoeft het ook niet meer.
   const weg = batch.filter((rel) => !isReferenced(cluster, rel));
   if (weg.length) { for (const rel of weg) { cluster.fetchQueue.delete(rel); cluster.zoektocht.gevonden(rel); } return; }
@@ -183,19 +188,26 @@ export function bereikbaar(cluster: ClusterService, m: { id: string }): boolean 
   return cluster.raft.role !== "leader" || Date.now() - (cluster.raft.peers.get(m.id)?.lastContact ?? 0) < 10_000;
 }
 
-/** Haalt een bestand op bij een andere server of uit de opslag, ontsleutelt en controleert de hash. `van`: deze server heeft het zeker. */
-export function fetchBlob(cluster: ClusterService, rel: string, van?: string): Promise<boolean> {
-  if (rel.includes("..")) return Promise.resolve(false);
+/** Net gezien dat dit alleen in het archief staat: dan heeft meteen nog eens kijken geen zin. */
+const NET = process.env.CLUSTER_FAST === "1" ? 1000 : 5 * 60_000;
+const net = (cluster: ClusterService, rel: string) => Date.now() - (cluster.inArchief.get(rel) ?? 0) < NET;
+
+/**
+ * Haalt een bestand op bij een andere server of uit de opslag, ontsleutelt en controleert de hash. `van`: deze server heeft het zeker.
+ * `vraag`: staat het alleen in het archief, laat het er dan uit halen. Wie zelf het diepe archief koos, beslist daar zelf over: dat kost geld.
+ */
+export function fetchBlob(cluster: ClusterService, rel: string, van?: string, vraag = true): Promise<boolean> {
+  if (rel.includes("..") || (!vraag && net(cluster, rel) && !staatHier(path.join(cluster.dataDir, rel)))) return Promise.resolve(false);
   const running = cluster.fetching.get(rel);
   if (running) return running;
-  const p = doFetchBlob(cluster, rel, van).finally(() => cluster.fetching.delete(rel));
+  const p = doFetchBlob(cluster, rel, van, vraag).finally(() => cluster.fetching.delete(rel));
   // Veel oude bestanden achter elkaar openen kan de schijf vullen: dan eerder ruimte maken dan de volgende ronde.
-  void p.then((ok) => { const v = ok && cluster.elders.has(rel) ? fs.statfsSync(cluster.dataDir) : null; if (v && v.bavail < v.blocks * 0.1 && cluster.due("verdeelKrap", 60_000)) cluster.verdeelNu(); }).catch(() => {});
+  void p.then((ok) => { const v = ok && cluster.elders.terug(rel) ? fs.statfsSync(cluster.dataDir) : null; if (v && v.bavail < v.blocks * 0.1 && cluster.due("verdeelKrap", 60_000)) cluster.verdeelNu(); }).catch(() => {});
   cluster.fetching.set(rel, p);
   return p;
 }
 
-export async function doFetchBlob(cluster: ClusterService, rel: string, van?: string): Promise<boolean> {
+export async function doFetchBlob(cluster: ClusterService, rel: string, van?: string, vraag = true): Promise<boolean> {
   const abs = path.join(cluster.dataDir, rel);
   if (await pakUit(abs)) { cluster.zoektocht.gevonden(rel); return true; }
   fs.mkdirSync(path.dirname(abs), { recursive: true });
@@ -234,7 +246,7 @@ export async function doFetchBlob(cluster: ClusterService, rel: string, van?: st
       const fd = fs.openSync(tmp, "r"); try { fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
       fs.renameSync(tmp, abs);
       const directory = fs.openSync(path.dirname(abs), "r"); try { fs.fsyncSync(directory); } finally { fs.closeSync(directory); }
-      cluster.zoektocht.gevonden(rel);
+      cluster.zoektocht.gevonden(rel); cluster.inArchief.delete(rel);
       if (cluster.raft.isLeader() && cluster.stores.length && (i >= vanaf || i < eerst.length)) naarElkeOpslag(cluster, rel); // kwam van een server, dus misschien staat het in geen enkele opslag
       return true;
     } catch (e) {
@@ -244,7 +256,8 @@ export async function doFetchBlob(cluster: ClusterService, rel: string, van?: st
       fs.rmSync(tmp, { force: true });
     }
   }
-  if (archief && cluster.due(`archief:${rel}`, 12 * 3600e3) && await vraagUitArchief(cluster, rel) && cluster.due("archiefMelding", 3600e3) && cluster.raft.isLeader())
+  if (archief) { if (cluster.inArchief.size > 20_000) cluster.inArchief.clear(); cluster.inArchief.set(rel, Date.now()); }
+  if (archief && (vraag || !tempoNu(cluster, rel)?.diep) && cluster.due(`archief:${rel}`, 12 * 3600e3) && await vraagUitArchief(cluster, rel) && cluster.due("archiefMelding", 3600e3) && cluster.raft.isLeader())
     cluster.event("store", "Bestanden worden uit het archief gehaald. Dat kan een paar uur duren.", "warn");
   if (!onzeker) cluster.zoektocht.nergens(rel, stuk ? "beschadigd" : "nergens");
   return false;
@@ -285,8 +298,8 @@ export function purgeTrash(cluster: ClusterService) {
   const rows = verlopen(db.prepare("SELECT id, user_id, deleted_at, path, thumb_path FROM photos WHERE deleted_at IS NOT NULL AND deleted_at < ?").all(eersteGrens(nu)) as { id: number; user_id: number; deleted_at: number; path: string; thumb_path: string | null }[], nu);
   for (const r of rows) {
     db.prepare("DELETE FROM photos WHERE id = ?").run(r.id);
-    // Lokale kopie weg (tenzij een andere gebruiker dezelfde foto heeft); in de back-upopslag blijft het bestand
-    // bewaard (bewaartermijn bij de aanbieder).
+    // Lokale kopie weg (tenzij een andere gebruiker dezelfde foto heeft); in de opslag blijft het bestand
+    // staan (weggegooid.ts).
     const inUse = (p: string) => !!db.prepare("SELECT 1 FROM photos WHERE path = ? OR thumb_path = ? LIMIT 1").get(p, p);
     if (!inUse(r.path)) fs.rmSync(path.join(cluster.dataDir, r.path), { force: true });
     if (r.thumb_path && !inUse(r.thumb_path)) fs.rmSync(path.join(cluster.dataDir, r.thumb_path), { force: true });

@@ -1,6 +1,7 @@
 import { dag, nf } from "./backupdoelen.js";
 import { knopRij } from "./compliancelijsten.js";
 import { foldSections } from "./fold.js";
+import { icoonVan } from "/shared/keuzeiconen.js";
 
 /**
  * Veilig werken (src/compliance/samen.ts), voor iedereen in de cloud: de afspraken lezen en ja zeggen, korte lessen doen, en iets verdachts melden. De eigenaar
@@ -21,8 +22,8 @@ function maak({ api, esc, section }) {
     if (fold.open === null) fold.open = d.lessen.length && klaar < d.lessen.length ? "Korte lessen" : "";
     root.innerHTML = `<h2>Veilig werken</h2><p class="muted">Zo houden we samen onze gegevens veilig. Het kost een paar minuten per jaar.</p><p class="form-msg ok" role="status">${esc(melding)}</p>
       ${d.dicht ? `<p class="muted">${esc(d.dicht)}</p>` : ""}${d.aan ? "" : `<p class="muted">Dit staat nog niet aan voor de anderen. Dat doe je bij <a href="#instellingen/compliance">Compliance</a>.</p>`}
-      <ul class="meer-group">${d.afspraken ? knopRij("data-afspraken", "Onze afspraken", ja ? `Je ging akkoord op ${esc(dag(ja))}` : "Lees ze en zeg of je akkoord gaat", merk(ja)) : ""}${knopRij("data-melden", "Iets melden", "Een verdachte mail, iets kwijt of iets verkeerd verstuurd")}</ul>
-      ${d.lessen.length ? `<h3 data-state="${nf(klaar)} van ${nf(d.lessen.length)}">Korte lessen</h3><ul class="meer-group">${d.lessen.map((l) => knopRij(`data-les="${l.id}"`, esc(l.naam), "", merk(l.klaar))).join("")}</ul>` : ""}
+      <ul class="meer-group">${d.afspraken ? knopRij("data-afspraken", "Onze afspraken", ja ? `Je ging akkoord op ${esc(dag(ja))}` : "Lees ze en zeg of je akkoord gaat", merk(ja), "taken") : ""}${knopRij("data-melden", "Iets melden", "Een verdachte mail, iets kwijt of iets verkeerd verstuurd", "", "let-op")}</ul>
+      ${d.lessen.length ? `<h3 data-state="${nf(klaar)} van ${nf(d.lessen.length)}">Korte lessen</h3><ul class="meer-group">${d.lessen.map((l) => knopRij(`data-les="${l.id}"`, esc(l.naam), "", merk(l.klaar), icoonVan(l.naam) ?? "boek")).join("")}</ul>` : ""}
       ${d.gemeld.length ? `<h3 data-state="${nf(d.gemeld.length)}">Wat je meldde</h3><ul class="feature-list">${d.gemeld.map((g) => `<li><span class="grow">${esc(g.naam)}<small>${esc(dag(g.at))}${g.geleerd ? `. ${esc(g.geleerd)}` : ""}</small></span>${g.klaar ? `<span class="sv-merk goed">Afgerond</span>` : `<span class="sv-merk matig">In behandeling</span>`}</li>`).join("")}</ul>` : ""}`;
     foldSections(root, fold);
   }
@@ -37,7 +38,7 @@ function maak({ api, esc, section }) {
   async function les(id) {
     let l; try { l = await api(`/api/veiligwerken/les/${id}`); } catch (err) { return mis(err); }
     toon(`<h3>${esc(l.naam)}</h3><ul>${l.tekst.map((s) => `<li>${esc(s)}</li>`).join("")}</ul>
-      <form class="form">${l.vragen.map((v, i) => `<fieldset class="cp-vraag"><legend>${esc(v.vraag)}</legend>${v.antwoorden.map((a, n) => `<label class="check"><input type="radio" name="v${i}" value="${n}" required><span class="grow">${esc(a)}</span></label>`).join("")}<p data-uitslag="${i}" role="status"></p></fieldset>`).join("")}
+      <form class="form">${l.vragen.map((v, i) => `<fieldset class="cp-vraag" data-geen-icoon><legend>${esc(v.vraag)}</legend>${v.antwoorden.map((a, n) => `<label class="check"><input type="radio" name="v${i}" value="${n}" required><span class="grow">${esc(a)}</span></label>`).join("")}<p data-uitslag="${i}" role="status"></p></fieldset>`).join("")}
       <p class="error" role="alert"></p>${knoppen(`<button class="primary">Nakijken</button>`)}</form>`);
     const form = dialog.querySelector("form");
     form.onsubmit = async (e) => {

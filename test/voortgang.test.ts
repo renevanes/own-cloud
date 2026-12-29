@@ -85,7 +85,7 @@ test("noteren: alleen als er iets nieuws begint, en na afloop is te zien waar de
   const [b, a] = eerdere();
   assert.deepEqual([b.ok, b.fout, b.duur, b.stappen], [false, "ams: downloaden mislukt", 2 * MIN, []]);
   assert.deepEqual([a.ok, a.van, a.versie, a.duur], [true, "1.298", "1.299", 9 * MIN]);
-  assert.deepEqual(a.stappen, [{ soort: "begin", naam: null, duur: MIN, delen: [{ fase: "begin", duur: MIN }] }, { soort: "server", naam: "Hetzner Helsinki", duur: 4 * MIN, delen: [{ fase: "ophalen", duur: 3 * MIN }, { fase: "herstart", duur: MIN }] }, { soort: "wissel", naam: "Scaleway Amsterdam", duur: MIN, delen: [{ fase: "wissel", duur: MIN }] }, { soort: "server", naam: "weg-1", duur: 3 * MIN, delen: [{ fase: "ophalen", duur: 3 * MIN }] }]);
+  assert.deepEqual(a.stappen, [{ soort: "begin", naam: null, duur: MIN, delen: [{ fase: "begin", duur: MIN }] }, { soort: "server", naam: "Hetzner Helsinki", server: "hel", duur: 4 * MIN, delen: [{ fase: "ophalen", duur: 3 * MIN }, { fase: "herstart", duur: MIN }] }, { soort: "wissel", naam: "Scaleway Amsterdam", duur: MIN, delen: [{ fase: "wissel", duur: MIN }] }, { soort: "server", naam: "weg-1", server: "weg-1", duur: 3 * MIN, delen: [{ fase: "ophalen", duur: 3 * MIN }] }]);
   assert.deepEqual(eerdere(NU + MIN).map((x) => x.id), ["a"]); assert.deepEqual(eerdere(undefined, 1).map((x) => x.id), ["b"]);
 });
 

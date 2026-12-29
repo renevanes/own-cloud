@@ -12,6 +12,7 @@ import { ernaast } from "../../leesdraad.js";
 import { OWNER_ID } from "../../users.js";
 import { kenmerken, type Bericht } from "./kenmerken.js";
 import { dicht, keuze, modelVan } from "./stand.js";
+import { alsTekst } from "../../bytes.js";
 
 /** Jij zegt wat het is. */
 export function leer(postvak: number, id: number, spam: boolean, now = Date.now()) {
@@ -45,7 +46,7 @@ async function verwerk(postvak: number): Promise<number> {
   db.transaction(() => {
     // Koos iemand intussen Opnieuw beginnen, dan geldt dit niet meer.
     if (((db.prepare("SELECT at FROM spam_model WHERE user_id=?").pluck().get(postvak) as number | undefined) ?? 0) !== at) return;
-    db.prepare("INSERT OR REPLACE INTO spam_model (user_id,at,goed,spam,inhoud) VALUES (?,?,?,?,?)").run(postvak, Math.max(Date.now(), at + 1), nieuw.aantalGoed, nieuw.aantalSpam, inhoud);
+    db.prepare("INSERT OR REPLACE INTO spam_model (user_id,at,goed,spam,inhoud) VALUES (?,?,?,?,?)").run(postvak, Math.max(Date.now(), at + 1), nieuw.aantalGoed, nieuw.aantalSpam, alsTekst(inhoud));
     const klaar = db.prepare("UPDATE spam_geleerd SET nu=? WHERE message_id=? AND nu IS ?"); for (const r of rijen) klaar.run(r.moet, r.id, r.nu);
   })();
   return rijen.length;

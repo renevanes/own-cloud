@@ -23,7 +23,7 @@ import { ECHTE_GAST, isSchaduw } from "../verbonden/schaduw.js";
 
 export const GASTEN_CLOUD_FEATURE = "gasten-cloud-v1";
 const DAG = 864e5, MAX_GASTEN = 200, EMAIL = /^[^\s@<>"',;:]{1,64}@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/;
-registreerInstelling({ id: "gasten-uitnodigen", naam: "Gasten uitnodigen", uitleg: "Iemand van buiten laten meekijken of meewerken in een map, takenlijst, agenda of album. De eigenaar van de cloud kan het altijd.", soort: "aan", vak: "toegang", standaard: false, alleenBeheer: true, strengst: (a, b) => a && b });
+registreerInstelling({ id: "gasten-uitnodigen", naam: "Gasten uitnodigen", icoon: "persoon-erbij", uitleg: "Iemand van buiten laten meekijken of meewerken in een map, takenlijst, agenda of album. De eigenaar van de cloud kan het altijd.", soort: "aan", vak: "toegang", standaard: false, alleenBeheer: true, recht: true, strengst: (a, b) => a && b });
 // Wie uitnodigde gaat weg: de eigenaar neemt zijn gasten over, zodat er altijd iemand is die ze kan weghalen.
 registreerVertrek({ id: "gasten", naam: "Gasten", tabellen: ["gasten"], eigen: true, wissen: (id) => void db.prepare("UPDATE gasten SET door = ? WHERE door = ?").run(OWNER_ID, id) });
 

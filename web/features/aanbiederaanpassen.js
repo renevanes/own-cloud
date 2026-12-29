@@ -172,27 +172,34 @@ export function createAanpassen({ api, esc, klaar }) {
   // ───────── Opslag koppelen ─────────
 
   /** Een extra back-up bij deze aanbieder. `gb` is hoeveel er nu in een back-up staat. */
-  function opslagKoppelen(c, gb) {
-    const plekken = c.opslagPlekken, maand = c.opslagPrijs === null ? null : gb * c.opslagPrijs;
+  function opslagKoppelen(c, gb, werk = false) {
+    const plekken = c.opslagPlekken, werkKan = plekken.some((p) => p.zuinig), plek = (p) => `<option value="${esc(p.id)}">${vlag(p.land)} ${esc(p.naam)}</option>`, maand = c.opslagPrijs === null ? null : gb * c.opslagPrijs;
     const kosten = c.opslagPrijs === null ? "We weten de prijs van deze opslag niet. Kijk bij de aanbieder wat je gaat betalen."
       : gb < 0.05 ? `Deze opslag kost ongeveer ${perGb(c.opslagPrijs)} per GB per maand. Er staat nog bijna niets in je cloud.`
       : `Je back-up is nu ${gb < 10 ? gb.toFixed(1).replace(".", ",") : Math.round(gb)} GB. Dat kost hier ongeveer ${eur(Math.max(0.01, maand))} per maand, en het groeit mee met je cloud.`;
-    const { form } = formulier(`<h3>Opslag bij ${esc(c.naam)} koppelen</h3><p class="muted">Je cloud bewaart er een extra, versleutelde back-up. Je andere back-ups blijven zoals ze zijn.</p>
+    const { form } = formulier(`<h3>Opslag bij ${esc(c.naam)} koppelen</h3>${werkKan ? `<fieldset class="os-doel"><legend>Waarvoor</legend>
+        <label class="check os-wijze"><input type="radio" name="doel" value="backup" ${werk ? "" : "checked"}><span>Extra back-up<small>Bewaart elke versie. Wat er staat, blijft staan zoals het is.</small></span></label>
+        <label class="check os-wijze"><input type="radio" name="doel" value="werk" ${werk ? "checked" : ""}><span>Werkopslag voor je archief<small>Hier wordt wat je archiveert echt goedkoper, ook wat er al staat. Het is geen back-up, maar komt ernaast.</small></span></label></fieldset>` : ""}
+      <p class="muted">Alles staat er versleuteld. Je andere back-ups blijven zoals ze zijn.</p>
       <p class="note">${kosten} Je betaalt de aanbieder.</p>
       ${c.opslagVanzelf ? `<p>De sleutels voor de opslag maakt je cloud zelf. Je hoeft bij de aanbieder niets te doen.</p>` : c.opslagHulp ? `<p><b>Zo maak je de sleutels</b><br>${esc(c.opslagHulp)}</p>` : ""}
-      <label>Locatie<select name="plek">${plekken.map((p) => `<option value="${esc(p.id)}">${vlag(p.land)} ${esc(p.naam)}</option>`).join("")}</select></label>
+      <label>Locatie<select name="plek">${plekken.map(plek).join("")}</select></label>
       <label data-adres>Adres van de opslag<input name="adres" maxlength="300" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url" placeholder="Bijv. https://s3.aanbieder.eu"><small>Bij de aanbieder heet dit S3 endpoint.</small></label>
       ${c.opslagVanzelf ? "" : `<label>Toegangssleutel<input name="toegang" required maxlength="300" autocomplete="off" autocapitalize="off" spellcheck="false"><small>Bij de aanbieder heet dit Access key.</small></label>
       <label>Geheime sleutel<input name="geheim" type="password" required maxlength="1000" autocomplete="off"><small>Bij de aanbieder heet dit Secret key.</small></label>`}
       <details><summary>Zelf een bucket kiezen</summary><label>Bucket<input name="bucket" maxlength="63" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Bijv. mijn-backup"><small>Leeg betekent dat je cloud er zelf een maakt. Neem anders een lege bucket die nergens anders voor dient.</small></label></details>
       <label>Je wachtwoord van deze cloud<input name="wachtwoord" type="password" required autocomplete="current-password"></label><label>Tweede inlogcode, als je die gebruikt<input name="code" inputmode="numeric" autocomplete="one-time-code"></label>
       ${knoppen("Controleren en koppelen")}`, async (f) => {
-      const { beschermd } = await api(`/api/security/clouds/${c.id}/opslag`, { method: "PUT", body: { plek: f.plek.value, adres: f.adres.value, ...(c.opslagVanzelf ? {} : { toegang: f.toegang.value, geheim: f.geheim.value }), bucket: f.bucket.value, password: f.wachtwoord.value, code: f.code.value } });
+      const { beschermd } = await api(`/api/security/clouds/${c.id}/opslag`, { method: "PUT", body: { plek: f.plek.value, ...(f.doel?.value === "werk" ? { doel: "werk" } : {}), adres: f.adres.value, ...(c.opslagVanzelf ? {} : { toegang: f.toegang.value, geheim: f.geheim.value }), bucket: f.bucket.value, password: f.wachtwoord.value, code: f.code.value } });
       await klaar();
+      if (f.doel?.value === "werk") return "Gekoppeld. Je cloud zet er nu alles neer. Daarna wordt wat je archiveert er vanzelf goedkoper.";
       return beschermd ? "Gekoppeld. Je cloud zet er nu een back-up neer." : "Gekoppeld. Je cloud zet er nu een back-up neer. Deze aanbieder kan een back-up niet tegen wissen vergrendelen.";
     });
     const adres = () => { const p = plekken.find((x) => x.id === form.elements.plek.value); form.elements.adres.value = p?.adres ?? ""; form.elements.adres.required = true; form.querySelector("[data-adres]").hidden = !!p?.adres && !c.zelf && !c.opslagAdres; };
-    form.elements.plek.onchange = adres; adres();
+    form.elements.plek.onchange = adres;
+    // Niet elke locatie heeft een goedkopere soort.
+    const doel = () => { const w = form.elements.doel?.value === "werk", nu = form.elements.plek.value, l = plekken.filter((p) => !w || p.zuinig); form.elements.plek.innerHTML = l.map(plek).join(""); if (l.some((p) => p.id === nu)) form.elements.plek.value = nu; adres(); };
+    for (const x of form.querySelectorAll("[name=doel]")) x.onchange = doel; doel();
   }
 
   return { aanpassen, toevoegen, opslagKoppelen };

@@ -6,7 +6,8 @@
  *             zodra iemand het opent (blobs.ts, ensureLocal).
  *   gewoon    de gewone klasse van de object-opslag.
  *   zuinig    een goedkopere klasse die ook meteen leest.
- *   archief   de goedkoopste klasse. Lezen kan pas na uren wachten, dus alleen voor een back-up, en nooit als enige kopie.
+ *   archief   de goedkoopste klasse. Lezen kan pas na uren wachten, dus alleen voor een back-up, en nooit als enige kopie. De enige
+ *             uitzondering is wat iemand zelf in het diepe archief zet (src/opslag/archief): dan is wachten de keuze.
  *
  * Hoe snel dat gaat is een trede van het profiel (afweging.ts, `opslag`), of een eigen keuze per soort gegevens (Keuzes). De database, miniaturen en kleine bestanden doen niet mee.
  */
@@ -18,6 +19,10 @@ export interface Tempo {
   dagen: number;
   /** Waar een nieuw bestand in een back-up meteen terechtkomt. Achteraf verplaatsen kan daar niet: de oude versie blijft staan. */
   backup: Laag;
+  /** Zelf gearchiveerd, en wanneer. Wat daarna niet meer open was hoeft niet te wachten; anders gelden `dagen` weer. */
+  sinds?: number;
+  /** Zelf in het diepe archief gezet: elke kopie mag in de klasse waar lezen uren duurt. */
+  diep?: boolean;
 }
 
 /** Per trede van `opslag` in het profiel; null = alles direct bij de hand. */
@@ -28,7 +33,7 @@ export const SERVER_MIN = 1024 ** 2;
 /** Kleinere bestanden blijven in de gewone klasse: aanbieders rekenen in de zuinige vaak minstens 128 KB. */
 export const KLASSE_MIN = 128 * 1024;
 /** Eén verzoek mag hooguit zo'n groot bestand overzetten (S3 CopyObject). */
-const KLASSE_MAX = 5 * 1024 ** 3;
+export const KLASSE_MAX = 5 * 1024 ** 3;
 
 /** Soorten gegevens waar je apart voor kiest, en waar ze staan. De rest (database, miniaturen) blijft altijd snel. */
 export const SOORTEN = ["fotos", "mail", "bestanden"] as const;
@@ -62,20 +67,32 @@ export function wachtdagen(dagen: number, grootte: number, g: Gebruik | undefine
   return Math.round(dagen * (n >= 10 ? 4 : n >= 3 ? 2 : grootte >= GROOT ? 0.5 : 1));
 }
 
+/** Wat zelf gearchiveerd is en toch weer open was, blijft nog zoveel dagen op de server. */
+export const NOG_EVEN = 7;
+/** Mag dit nu naar zijn goedkope plek? `laatst`: wat we van mensen weten; `anders`: wat de schijf of de opslag zegt. */
+export function rijp(t: Tempo, grootte: number, g: Gebruik | undefined, anders: number, nu: number, slim: boolean): boolean {
+  if (t.sinds !== undefined) { const op = g?.laatst ?? 0; return op <= t.sinds || nu - op >= t.dagen * 864e5; }
+  return nu - (g?.laatst ?? anders) >= wachtdagen(t.dagen, grootte, g, slim) * 864e5;
+}
+
 interface Klasse { naam: string; /** Euro per GB per maand, of null als we hem niet zeker weten. */ prijs: number | null; regios?: string[] }
 /**
  * De klassen per aanbieder. Wie hier niet staat heeft er één (Hetzner, UpCloud) of geeft de andere nog niet vrij (Exoscale, 24-12-2026).
- * Scaleway nagekeken op 24-12-2026: https://www.scaleway.com/en/pricing/storage/ (excl. btw; uit het archief halen € 0,009 per GB) en
+ * Scaleway nagekeken op 29-12-2026: https://www.scaleway.com/en/pricing/storage/ (excl. btw; uit het archief halen € 0,009 per GB) en
  * https://www.scaleway.com/en/docs/object-storage/concepts/ (Glacier alleen in Parijs en Amsterdam). OVHcloud en AWS rekenen ook voor
  * lezen uit de zuinige klasse.
  */
 const KLASSEN: Record<string, Partial<Record<Exclude<Laag, "gewoon">, Klasse>>> = {
-  scaleway: { zuinig: { naam: "ONEZONE_IA", prijs: 0.00752 }, archief: { naam: "GLACIER", prijs: 0.00254, regios: ["nl-ams", "fr-par"] } },
+  scaleway: { zuinig: { naam: "ONEZONE_IA", prijs: 0.012045 }, archief: { naam: "GLACIER", prijs: 0.00254, regios: ["nl-ams", "fr-par"] } },
   ovh: { zuinig: { naam: "STANDARD_IA", prijs: null } },
   aws: { zuinig: { naam: "STANDARD_IA", prijs: null }, archief: { naam: "GLACIER", prijs: null } },
 };
 
-type Plek = Pick<StoreConfig, "name" | "purpose" | "region" | "endpoint">;
+/** Euro per GB om iets uit het archief te halen, waar we dat zeker weten (Scaleway, nagekeken op 29-12-2026). */
+const TERUG: Record<string, number> = { scaleway: 0.009 };
+export const terugPrijs = (s: Plek) => TERUG[aanbieder(s) ?? ""] ?? null;
+
+export type Plek = Pick<StoreConfig, "name" | "purpose" | "region" | "endpoint">;
 /** Bij welke aanbieder een opslag hoort. Het adres telt mee: 'tweede-opslag' zegt zelf niet waar hij staat. */
 export function aanbieder(s: Plek): string | null {
   const host = (() => { try { return new URL(s.endpoint ?? "").host; } catch { return ""; } })();
@@ -109,6 +126,7 @@ export function laagVan(naam: string | undefined): Laag {
  */
 export function laagBijSchrijven(t: Tempo | null, s: Plek, alle: Plek[], rel: string, grootte: number): Laag {
   if (!t || s.purpose !== "backup" || t.backup === "gewoon" || alle.length < 2 || grootte < KLASSE_MIN || !doetMee(rel)) return "gewoon";
+  if (t.diep && klasse(s, "archief")) return "archief";
   const eerste = alle.find((x) => x.purpose === "backup" && klasse(x, "archief"));
   if (t.backup === "archief" && eerste?.name === s.name) return "archief";
   return klasse(s, "zuinig") ? "zuinig" : "gewoon";
@@ -130,28 +148,29 @@ export function kopieen(lijsten: Lijsten, rel: string, grootte: number, /** Zo g
   return { aantal, direct };
 }
 
-/** Mag dit bestand van de schijf van de server? Er moeten twee andere kopieën zijn, en minstens één die meteen leest. */
-export function magVanServer(lijsten: Lijsten, rel: string, grootte: number, klein?: number) {
+/** Mag dit bestand van de schijf van de server? Er moeten twee andere kopieën zijn, en minstens één die meteen leest (tenzij iemand zelf diep koos). */
+export function magVanServer(lijsten: Lijsten, rel: string, grootte: number, klein?: number, diep = false) {
   const k = kopieen(lijsten, rel, grootte, klein);
-  return k.aantal >= 2 && k.direct >= 1;
+  return k.aantal >= 2 && (diep || k.direct >= 1);
 }
 
 /**
  * Welke bestanden in de werkopslag naar een andere klasse moeten. `gebruikt`: wanneer het bestand op de server voor het laatst open was,
  * of null als het daar niet staat. `gebruik`: wat we van mensen weten; dat gaat voor. Tempo null: wat zuinig stond gaat terug naar gewoon.
+ * Wat in de archiefklasse staat kwam daar door een eigen keuze; is die weg en hoort het bestand er nog (`nodig`), dan moet het eruit.
  */
-export function teVerplaatsen(tempo: TempoVan, s: Plek, lijsten: Lijsten, gebruikt: (rel: string) => number | null, nu: number, gebruik?: (rel: string) => Gebruik | undefined, slim = false): { rel: string; naar: Laag; grootte: number }[] {
+export function teVerplaatsen(tempo: TempoVan, s: Plek, lijsten: Lijsten, gebruikt: (rel: string) => number | null, nu: number, gebruik?: (rel: string) => Gebruik | undefined, slim = false, nodig: (rel: string) => boolean = () => true): { rel: string; naar: Laag; grootte: number }[] {
   if (s.purpose !== "replica" || !klasse(s, "zuinig")) return [];
   const uit: { rel: string; naar: Laag; grootte: number }[] = [];
   for (const [rel, o] of lijsten.get(s.name) ?? []) {
     if (!doetMee(rel) || o.size < KLASSE_MIN || o.size > KLASSE_MAX) continue;
-    const laag = laagVan(o.klasse), t = tempo(rel);
+    const laag = laagVan(o.klasse), t = tempo(rel), doel: Laag = t?.diep && klasse(s, "archief") ? "archief" : "zuinig";
+    if (laag === "archief") { if (!t?.diep && nodig(rel)) uit.push({ rel, naar: "gewoon", grootte: o.size }); continue; }
     if (t === undefined) continue;
     if (!t) { if (laag === "zuinig") uit.push({ rel, naar: "gewoon", grootte: o.size }); continue; }
-    const g = gebruik?.(rel);
-    if (laag !== "gewoon" || !o.at || nu - (g?.laatst ?? Math.max(o.at, gebruikt(rel) ?? 0)) < wachtdagen(t.dagen, o.size, g, slim) * 864e5) continue;
+    if (laag === doel || !o.at || !rijp(t, o.size, gebruik?.(rel), Math.max(o.at, gebruikt(rel) ?? 0), nu, slim)) continue;
     // De zuinige klasse staat bij Scaleway in één gebouw. Daarom alleen als het ook nog ergens anders staat.
-    if (kopieen(lijsten, rel, o.size).aantal >= 2) uit.push({ rel, naar: "zuinig", grootte: o.size });
+    if (kopieen(lijsten, rel, o.size).aantal >= 2) uit.push({ rel, naar: doel, grootte: o.size });
   }
   return uit;
 }
