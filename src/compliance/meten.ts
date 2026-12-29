@@ -13,6 +13,8 @@ import type { Doel } from "../cluster/backupdoelen.js";
 import { db } from "../db.js";
 import { previousHealth, type Status } from "../health.js";
 import { zonderFilter } from "../mail/spam/stand.js";
+import { metClamav } from "../virus/bij.js";
+import { keuze as virusKeuze } from "../virus/stand.js";
 import { mailStreng } from "../mail/streng.js";
 import { inEenKeer } from "../momentopname.js";
 import { noodhulp } from "../noodhulp/stand.js";
@@ -35,7 +37,7 @@ export interface Meting {
   bewaar: ReturnType<typeof bewaarFeiten>;
   /** Veilig werken (samen.ts): wie akkoord ging, wie de lessen deed, en wie allebei. */
   samen: { aan: boolean; lessen: boolean; mensen: number; gelezen: number; geleerd: number; klaar: number };
-  gezond: Record<string, Status>; niveau: number | null; spamfilter: number; mailStreng: boolean; versie: string;
+  gezond: Record<string, Status>; niveau: number | null; spamfilter: number; virus: "vol" | "licht" | "uit"; mailStreng: boolean; versie: string;
   /** null = één losse server, zonder back-ups die je cloud zelf maakt. */
   cluster: { schijven: Schijf[]; doelen: Partial<Record<Doel, Stand>>; plekken: number; werkt: Oordeel } | null;
 }
@@ -50,7 +52,7 @@ export const meet = (nu = Date.now()): Meting => inEenKeer(() => {
     toestellenOud: oud.mag.length + oud.anderen.length, toestellenMag: oud.mag.length, toestellenAnderen: oud.anderen,
     linksAan: linksOn(), links: tel("SELECT (SELECT COUNT(*) FROM file_links WHERE expires > ?) + (SELECT COUNT(*) FROM album_links WHERE expires > ?) + (SELECT COUNT(*) FROM ontvang_links WHERE expires > ?)", nu, nu, nu), linkDagen: geldt("link-einddatum", OWNER_ID).waarde as number,
     prullenbak: geldt("prullenbak", OWNER_ID).waarde as number, chat: cloudGeldt("chat-bewaren") as number, logDagen: logboekDagen(), logRegels: tel("SELECT COUNT(*) FROM cloud_log WHERE at > ?", nu - 30 * DAG),
-    bewaar: bewaarFeiten(), samen: samenNu(nu), gezond: previousHealth(), niveau: hostLevel(), spamfilter: zonderFilter(), mailStreng: mailStreng(), versie: VERSION(),
+    bewaar: bewaarFeiten(), samen: samenNu(nu), gezond: previousHealth(), niveau: hostLevel(), spamfilter: zonderFilter(), virus: virusKeuze().hoe === "uit" ? "uit" : metClamav() ? "vol" : "licht", mailStreng: mailStreng(), versie: VERSION(),
     cluster: !svc?.db ? null : {
       schijven: nodes.map((n, i) => ({ p: plekken[i], n })).filter(({ p }) => p.soort !== "getuige").map(({ p, n }) => schijfVan(p.cloud, infos[n.id]?.dicht, infos[n.id]?.slot)),
       doelen: Object.fromEntries(doelenNu(svc, nu).map((d) => [d.id, d.stand])), plekken: metGegevens(plekken).length, werkt: blijftWerken(gevolgenVan(plekken)),
@@ -128,6 +130,8 @@ export function feitenVan(m: Meting): Record<string, Feit[]> {
   zet("bijwerken", gezond("software", "Je cloud heeft de nieuwste versie.", "Je cloud loopt achter met bijwerken."), gezond("echtheid", "Al je servers draaien een echte versie.", "Je cloud hield een versie tegen die niet echt was."), { stand: "info", tekst: `Nu draait versie ${m.versie}.`, naar: "onderhoud" });
   zet("netwerk", gezond("firewall", "De firewall bij je aanbieder staat aan.", "De firewall bij je aanbieder klopt niet."),
     m.niveau === null ? { stand: "info", tekst: "Deze server heb je zelf ingericht. Voor de beveiliging ervan zorg je dan ook zelf." } : m.niveau >= HOST_LEVEL ? { stand: "goed", tekst: "Niemand kan op afstand inloggen op de server zelf." } : { stand: "let", tekst: "De server heeft nog een oudere inrichting.", naar: "veiligheid" });
-  zet("malware", !m.spamfilter ? { stand: "goed", tekst: "Nieuwe mail gaat bij iedereen langs een spamfilter, en verdachte links gaan uit." } : { stand: "let", tekst: m.spamfilter === 1 ? "Bij één postvak staat het spamfilter uit." : `Bij ${m.spamfilter} postvakken staat het spamfilter uit.`, naar: "spam" });
+  zet("malware", m.virus === "uit" ? { stand: "let", tekst: "De virusscanner staat uit.", naar: "virusscanner" }
+    : m.spamfilter ? { stand: "let", tekst: m.spamfilter === 1 ? "Bij één postvak staat het spamfilter uit." : `Bij ${m.spamfilter} postvakken staat het spamfilter uit.`, naar: "spam" }
+    : { stand: "goed", tekst: m.virus === "vol" ? "Mail gaat langs een spamfilter, en bijlagen en bestanden langs een virusscanner." : "Mail gaat langs een spamfilter, en bijlagen langs een lichte controle. Die herkent geen gewone virussen." });
   return uit;
 }

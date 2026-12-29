@@ -26,6 +26,7 @@ import { opnamesInRij } from "./persoonlijk/uitschrijven/index.js";
 import { fototijdTeDoen } from "./photos/fototijd.js";
 import { fotosTeZien } from "./photos/inhoud/index.js";
 import { snelInpakken } from "./opslag/inpakken.js";
+import { nogNaTeKijken } from "./virus/ronde.js";
 
 const tel = (sql: string) => db.prepare(sql).pluck().get() as number;
 const inRij = (tabel: string) => () => tel(`SELECT COUNT(*) FROM ${tabel} WHERE status IN ('queued','running')`);
@@ -52,6 +53,7 @@ const NOG: Record<Taak, () => number | null | undefined> = {
   fototijd: fototijdTeDoen,
   notities: notitiesTeLezen,
   uitschrijven: opnamesInRij,
+  virusscan: nogNaTeKijken,
   inpakken: () => undefined,
   backup: () => (runtime.enabled ? undefined : null),
   backuptest: () => (runtime.enabled ? tel("SELECT COUNT(*) FROM cluster_jobs WHERE type = 'drill' AND status IN ('pending','running')") : null),

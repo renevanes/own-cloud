@@ -1,3 +1,6 @@
+import { vertaalBericht } from "../../taal/berichten.js";
+import { taalVoor } from "../../taal/gebruiker.js";
+import { mailOpSlot } from "../../virus/stand.js";
 import fs from "node:fs";
 import net from "node:net";
 import tls from "node:tls";
@@ -140,17 +143,17 @@ function compact(nums: number[]): string {
 interface Loaded { raw: Buffer; root: Part }
 
 async function loadRaw(userId: number, r: Row): Promise<Loaded> {
-  let raw: Buffer | null = null;
-  if (r.raw_path) raw = await leesLokaal(r.raw_path, { stil: true });
+  let raw: Buffer | null = null; const slot = mailOpSlot(r.id);
+  if (r.raw_path && !slot) raw = await leesLokaal(r.raw_path, { stil: true });
   if (!raw) {
-    // Geen origineel meer (oude import): maak een eenvoudig tekstbericht uit wat we wel weten.
+    // Geen origineel meer (oude import), of een bijlage die op slot staat: maak een eenvoudig tekstbericht uit wat we wel weten.
     const m = db.prepare("SELECT message_id, from_addr, from_name, subject, body_text, date FROM messages WHERE id=? AND user_id=?").get(r.id, userId) as any;
     const enc = (s: string) => /[^\x20-\x7e]/.test(s) ? `=?UTF-8?B?${Buffer.from(s).toString("base64")}?=` : s;
     raw = Buffer.from([
       `From: ${m?.from_name ? enc(m.from_name) + " " : ""}<${m?.from_addr ?? "onbekend@invalid"}>`,
       `Subject: ${enc(m?.subject ?? "")}`, `Date: ${new Date(m?.date ?? Date.now()).toUTCString()}`,
       `Message-ID: ${m?.message_id ?? `<${r.id}@eigen-cloud>`}`, "MIME-Version: 1.0", "Content-Type: text/plain; charset=utf-8",
-      "Content-Transfer-Encoding: base64", "", Buffer.from(m?.body_text ?? "").toString("base64").replace(/.{76}/g, "$&\r\n"), "",
+      "Content-Transfer-Encoding: base64", "", Buffer.from((slot ? `${vertaalBericht(taalVoor(userId), slot)} ${vertaalBericht(taalVoor(userId), "Je vindt het in Eigen Cloud bij de virusscanner.")}\r\n\r\n` : "") + (m?.body_text ?? "")).toString("base64").replace(/.{76}/g, "$&\r\n"), "",
     ].join("\r\n"));
   }
   return { raw, root: parseMime(raw) };

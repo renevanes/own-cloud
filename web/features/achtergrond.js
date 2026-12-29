@@ -21,6 +21,7 @@ const TAAK = {
   fototijd: { naam: "Tijd van foto's nakijken", uitleg: "Zet foto's recht die een of twee uur te laat stonden. Een datum die je zelf koos blijft staan.", icoon: "klok", naar: ["fototijd", "Tijd van foto's"] },
   notities: { naam: "Notities doorzoekbaar maken", uitleg: "Zo vind je een notitie ook als je andere woorden gebruikt.", icoon: "notitie" },
   uitschrijven: { naam: "Opnames uitschrijven", uitleg: "Maakt van een gesprek tekst, op je eigen server.", icoon: "microfoon" },
+  virusscan: { naam: "Nakijken op virussen", uitleg: "Nieuwe bijlagen en bestanden, op je eigen server. Zet je dit stil, dan blijft de lichte controle aan.", icoon: "beveiligd", naar: ["virusscanner", "Virusscanner"] },
   inpakken: { naam: "Opslag opruimen", uitleg: "Slaat bestanden zuiniger op. Er gaat niets weg.", icoon: "opslag", naar: ["opslaggebruik", "Opslag"] },
   backup: { naam: "Volledige back-up", uitleg: "Dit gaat altijd door. Zo raak je bij pech niets kwijt.", icoon: "beveiligd" },
   backuptest: { naam: "Back-uptest", uitleg: "Haalt je gegevens op een aparte plek terug uit elke back-up en kijkt elk bestand na. Met veel foto's duurt dat uren.", icoon: "beveiligd", naar: ["backuptests", "Back-uptests"] },

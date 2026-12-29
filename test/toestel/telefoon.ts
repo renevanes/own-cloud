@@ -151,6 +151,9 @@ async function step(name: string, fn: () => Promise<void>) {
     failed.push(name); console.log(`::error::✗ ${name}: ${(e as Error).message.replace(/\n/g, " ").slice(0, 900)}`);
     try { console.log("  scherm:", screen().map((x) => x.text).join(" | ").slice(0, 1500)); shot(`fout-${failed.length}`); } catch { /* scherm bezet */ }
     try { console.log("  logboek:", adb("logcat", "-d", "-t", "600", "chromium:I", "*:W").split("\n").filter((l) => /eigencloud|FATAL|Process:|Exception|:CONSOLE/i.test(l) && !/app_process|ziparchive|hidden method|InputManager|FrameTracker|CPU variant/.test(l)).slice(-12).join("\n    ")); } catch { /* te druk */ }
+    // Wat de pagina zelf laat zien, en waar hij nog op wacht: `screen` is soms leeg als Android het druk heeft.
+    try { console.log("  pagina:", await within(page.evaluate(() => { const t = (el: Element | null) => (el && !(el as HTMLElement).hidden ? (el as HTMLElement).innerText.replace(/\s+/g, " ").slice(0, 400) : "verborgen");
+      return JSON.stringify({ adres: location.href, stand: document.readyState, login: t(document.querySelector("#login")), app: t(document.querySelector("#app")), vragen: performance.getEntriesByType("resource").slice(-12).map((r) => `${new URL(r.name).pathname} ${Math.round(r.startTime)}+${Math.round(r.duration)}`), nu: Math.round(performance.now()) }); }), 5000, "pagina")); } catch (e2) { console.log("  pagina: geen antwoord,", (e2 as Error).message.slice(0, 200)); }
     // Waarom loopt een taak op de achtergrond niet? Android noemt per taak waar hij nog op wacht.
     try { console.log("  taken:", sh(`dumpsys jobscheduler ${PKG} | grep -E '^ +JOB #|Unsatisfied constraints|Ready:|Minimum latency|Backoff'`).split("\n").map((l) => l.trim()).join(" | ").slice(0, 3500)); } catch { /* te druk */ }
     try { open(); console.log("  app:", JSON.stringify(await info()).slice(0, 1500)); } catch { /* geen app open */ }

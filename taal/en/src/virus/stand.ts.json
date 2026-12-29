@@ -1,0 +1,9 @@
+{
+ "Dit bestand doet zich voor als een document, maar is een programma. Het staat op slot.": "This file pretends to be a document, but is a program. It is locked.",
+ "In dit zipbestand zit een programma. Open het alleen als je het zelf verwachtte.": "There is a program in this zip file. Only open it if you were expecting it.",
+ "Dit is een programma. Open het alleen als je het zelf verwachtte.": "This is a program. Only open it if you were expecting it.",
+ "Hier zit een wachtwoord op, dus je cloud kan er niet in kijken. Open het alleen als je het verwachtte.": "This has a password, so your cloud cannot look inside. Only open it if you were expecting it.",
+ "In dit document zitten macro's: kleine programma's die meedoen als je het opent. Zet ze alleen aan als je de afzender kent.": "This document contains macros: small programs that run along when you open it. Only turn them on if you know the sender.",
+ "Dit is een webpagina. Vraagt die om een wachtwoord, vul het dan niet in.": "This is a web page. If it asks for a password, do not enter it.",
+ "In dit bestand zit een virus. Het staat op slot.": "There is a virus in this file. It is locked."
+}
