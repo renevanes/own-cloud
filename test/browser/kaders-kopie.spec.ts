@@ -58,6 +58,10 @@ for (const [taal, locale] of [["nl", "nl-NL"], ["en", "en-GB"]]) test(`de kopie 
 
   await naar("mail", "Uitnodiging 2 van"); await expect(box.locator("a.kp-rij")).toHaveCount(40); await box.locator("[data-blad='1']").click(); await expect(box.locator("a.kp-rij")).toHaveCount(5);
   await box.locator("#mzoek").fill("ideeen"); await expect(box.locator("a.kp-rij")).toHaveCount(1); await expect(box.locator("a.kp-rij")).toContainText("Ideeën");
+  // Meteen typen, en doortypen terwijl de lijst nog wordt opgehaald: er raakt geen letter kwijt en je blijft in het veld.
+  await page.evaluate(() => { const typ = (t: string) => { const el = document.querySelector<HTMLInputElement>("#mzoek")!; el.focus(); el.value = t; el.dispatchEvent(new Event("input", { bubbles: true })); };
+    typ(""); return new Promise<void>((klaar) => { new MutationObserver((_, o) => { o.disconnect(); typ("ide"); setTimeout(() => typ("ideeen v"), 351); klaar(); }).observe(document.querySelector("#inhoud")!, { childList: true }); }); });
+  await expect(box.locator("a.kp-rij")).toHaveCount(1); await page.waitForTimeout(800); await expect(box.locator("#mzoek")).toHaveValue("ideeen v"); await expect(box.locator("#mzoek")).toBeFocused();
   await naar("mail/1", "jaarrekening"); await expect(page.frameLocator("iframe").locator("p")).toContainText("Beste"); expect(await page.evaluate("window.stuk")).toBeUndefined();
   await box.locator("[data-bestand]").click(); await expect(box.locator(".msg")).toHaveText("Dit bestand staat niet in je kopie"); expect(geopend.at(-1)).toMatchObject({ pad: "mail/attachments/a", mime: "application/pdf" }); await kijk("bijlage");
   await naar("mail/2", "Hallo");

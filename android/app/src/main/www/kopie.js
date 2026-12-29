@@ -20,21 +20,30 @@ const app = (wat, o = {}) => new Promise((ja, nee) => { if (!brug) return nee(ne
 const vraag = ({ sql, waarden }, max = 5000) => app("vraag", { sql, waarden, max });
 
 // ── Het scherm ──
-let open = null, laatste = 0;
+let open = null, beurt = Promise.resolve();
 const st = { vak: 1, map: "inbox", zoek: "", vanaf: 0, maand: 0, waar: null, bzoek: "", bvanaf: 0, czoek: "", fvanaf: 0 };
 const NAMEN = { mail: "Mail", agenda: "Agenda", contacten: "Contacten", taken: "Taken", notities: "Notities", bestanden: "Bestanden", fotos: "Foto's" };
 const ICONEN = { mail: "mail", agenda: "agenda", contacten: "contacten", taken: "taken", notities: "notitie", bestanden: "bestand", fotos: "foto" };
 const MAPPEN = { inbox: "Inbox", archive: "Archief", sent: "Verzonden", drafts: "Concepten", spam: "Spam", trash: "Prullenbak" };
-const box = $("#inhoud");
-function toon(titel, html) { $("#titel").textContent = titel; $("#terug").hidden = !location.hash; box.innerHTML = html; vulIconen(box); }
+const box = $("#inhoud"), zoekvelden = {}; let typt;
+function toon(titel, html) {
+  const { id, selectionStart: plek } = document.activeElement, typte = zoekvelden[id] && id;
+  $("#titel").textContent = titel; $("#terug").hidden = !location.hash; box.innerHTML = html; vulIconen(box);
+  const veld = typte && $(`#${id}`); if (veld) { veld.focus(); veld.setSelectionRange(plek, plek); }
+}
 const leeg = (tekst) => `<p class="empty">${tekst}</p>`;
 const pager = (vanaf, aantal, meer) => (vanaf || meer ? `<div class="pager"><button class="btn small" type="button" data-blad="-1" ${vanaf ? "" : "disabled"}>Vorige</button><span class="muted">${aantal ? `${nf(vanaf + 1)} tot ${nf(vanaf + aantal)}` : ""}</span><button class="btn small" type="button" data-blad="1" ${meer ? "" : "disabled"}>Volgende</button></div>` : "");
 function bladeren(zet) { for (const b of box.querySelectorAll("[data-blad]")) b.onclick = () => { zet(Number(b.dataset.blad)); scrollTo(0, 0); void teken(); }; }
-/** Zoeken terwijl je typt, zonder dat het toetsenbord dichtgaat. */
+/** Zoeken terwijl je typt, zonder dat het toetsenbord dichtgaat. Wat je typt telt meteen: ook als de lijst net opnieuw wordt getekend, raakt er geen letter kwijt. */
 function zoekveld(id, waarde, uitleg, zet) {
-  setTimeout(() => { const el = $(`#${id}`); if (!el) return; let t; el.oninput = () => { clearTimeout(t); t = setTimeout(async () => { zet(el.value); await teken(); const nu = $(`#${id}`); nu?.focus(); nu?.setSelectionRange(nu.value.length, nu.value.length); }, 350); }; });
+  zoekvelden[id] = zet;
   return `<input class="kp-zoek" id="${id}" type="search" value="${esc(waarde)}" aria-label="${uitleg}" placeholder="${uitleg}">`;
 }
+box.addEventListener("input", ({ target: { id, value } }) => {
+  if (!zoekvelden[id]) return;
+  zoekvelden[id](value); clearTimeout(typt);
+  typt = setTimeout(teken, 350);
+});
 
 async function slot() {
   const { kopieen } = await app("stand");
@@ -165,12 +174,14 @@ async function fotos() {
 }
 
 const SCHERMEN = { mail: [mail, bericht], agenda: [agenda], contacten: [contacten, contact], taken: [taken], notities: [notities, notitie], bestanden: [bestanden, bestanden], fotos: [fotos] };
-async function teken() {
-  const ik = ++laatste, [naam, id] = location.hash.slice(1).split("/");
+/** Eén tegelijk: anders kan een scherm dat traag werd opgehaald over het nieuwste heen komen. */
+const teken = () => (beurt = beurt.then(tekenNu));
+async function tekenNu() {
+  const [naam, id] = location.hash.slice(1).split("/");
   try {
     if (!open) { if (location.hash) history.replaceState(null, "", "/kopie.html"); await slot(); }
     else { const s = SCHERMEN[naam]; await (s ? (id && s[1] ? s[1](naam === "contacten" ? decodeURIComponent(id) : Number(id)) : s[0]()) : thuis()); }
-  } catch (e) { if (ik === laatste) toon($("#titel").textContent, `<p class="msg error" role="alert">${esc(e.message)}</p>`); }
+  } catch (e) { toon($("#titel").textContent, `<p class="msg error" role="alert">${esc(e.message)}</p>`); }
 }
 window.addEventListener("hashchange", () => { scrollTo(0, 0); void teken(); });
 $("#terug").onclick = () => history.back();
