@@ -86,6 +86,8 @@ async function meldingenOpen(re: RegExp) {
   }
 }
 const rows = (uri: string, cols: string, where = "") => sh(`content query --uri ${uri} --projection ${cols}${where ? ` --where ${q(where)}` : ""}`).split("\n").filter((l) => l.startsWith("Row:"));
+/** In welke bestanden van de app staat dit letterlijk? Zoals iemand het vindt die de opslag van de telefoon kopieert. */
+const leesbaarIn = (woord: string) => sh(`grep -rlaF ${q(woord)} /data/data/${PKG} 2>/dev/null || true`).trim();
 const shot = (name: string) => fs.writeFileSync(path.join(out, `${name}.png`), execFileSync("adb", ["exec-out", "screencap", "-p"], { maxBuffer: 64 << 20, timeout: 20_000 }));
 
 // ───────── cloud ─────────
@@ -1107,8 +1109,6 @@ await step("Slot op de app: ook dicht als je meteen terug bent, en open na een b
 /** Hoe het slot op de offline gegevens ervoor staat (web/sw-slot.js), en welke adressen er bewaard zijn. */
 const offlineStand = () => within(page.evaluate(() => new Promise<any>((klaar) => { const k = new MessageChannel(); k.port1.onmessage = (e) => klaar(e.data.value); navigator.serviceWorker.controller!.postMessage({ type: "status" }, [k.port2]); })), 15_000, "offline");
 const offlineAdressen = () => within(page.evaluate(async () => { const { vak } = await import("/shared/vak.js" as string), uit: string[] = []; for (const n of await caches.keys()) if (n.startsWith("eigen-private-")) uit.push(...(await (await vak(n)).keys()).map((k: any) => k.url)); return uit; }), 30_000, "offline");
-/** In welke bestanden van de app staat dit letterlijk? Zoals iemand het vindt die de opslag van de telefoon kopieert. */
-const leesbaarIn = (woord: string) => sh(`grep -rlaF ${q(woord)} /data/data/${PKG} 2>/dev/null || true`).trim();
 voor(2);
 await step("Offline gegevens op slot: niets leesbaar op de telefoon, en wel te gebruiken zonder je cloud", async () => {
   const { id } = await api("POST", "/api/notities", { titel: "Zeppelinnotitie", tekst: "Zeppelininhoud van de notitie" }), start = Date.now() + 3 * 36e5;
