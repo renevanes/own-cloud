@@ -6,7 +6,7 @@ import crypto from "node:crypto";
 import { deriveKey, openJson, sealJson } from "./crypto.js";
 import { keysFor, type ClusterConfig, type Member } from "./config.js";
 import { makeProvider } from "./providers.js";
-import { makeStore, S3Store, type StoreConfig } from "./stores.js";
+import { makeStore, S3Store, type ObjectStore, type StoreConfig } from "./stores.js";
 import { imageUrls, userData } from "./cloudinit.js";
 import { rustigeImages } from "./rustig.js";
 import { nieuwBegin, schrijf as schrijfOpvolging } from "./opvolging.js";
@@ -110,16 +110,20 @@ export async function sendJob(c: ClusterConfig, leaderUrl: string, type: string,
 }
 
 /** Start de eerste node van een (nieuw of slapend) cluster. */
-export async function provisionFirstNode(c: ClusterConfig, opts: { vernieuw?: (nodeId: string, script: string) => Promise<ServerInfo>; provider: string; region: string; size: string; disk?: number; country?: string; term?: number; initialSettings?: Record<string, string>; adminOverride?: ClusterConfig["adminOverride"]; oudBewaren?: boolean }) {
+export async function provisionFirstNode(c: ClusterConfig, opts: { vernieuw?: (nodeId: string, script: string) => Promise<ServerInfo>; provider: string; region: string; size: string; disk?: number; country?: string; term?: number; initialSettings?: Record<string, string>; adminOverride?: ClusterConfig["adminOverride"]; oudBewaren?: boolean; /** Een tijdelijke proefcloud (oefening/overstap.ts): zonder de sleutels van je aanbieders, van buiten dicht, en na zoveel uur uit. */ oefening?: { uren: number; deel: NonNullable<ClusterConfig["oefening"]>; /** Met welk programma: hetzelfde als je eigen cloud (imageSource in jobs.ts). */ programma: (nodeId: string, via: ObjectStore) => Promise<Partial<Parameters<typeof userData>[1]>> } }) {
   const nodeId = `n-${crypto.randomBytes(3).toString("hex")}`;
   const token = crypto.randomBytes(32).toString("hex");
   const store = await startOpslag(c.stores.map(makeStore), nodeId);
   const key = `bootstrap/${nodeId}.enc`;
   const prov = makeProvider(opts.provider, c.providers[opts.provider] ?? {}); // met `vernieuw` hoeft de sleutel niet in de configuratie
   // Eerst nagaan of de software echt van ons is (uitgave.ts), dan pas iets bestellen. Antwoordt GitHub niet, dan uit je eigen opslag (programma.ts).
-  const lijn = rustigeImages(c.image, opts.initialSettings), kopie = vanOns(c.image.ref) ? await zetKlaar(c.stores.map(makeStore), store, nodeId).catch(() => null) : null;
-  const vast = await vasteImages(lijn.appImage ? { ref: lijn.appImage, caddyRef: lijn.caddyImage } : c.image).catch((e) => { if (!kopie) throw e; return { appImage: kopie.app, caddyImage: kopie.caddy }; });
-  const script = userData(c, { nodeId, kind: "data", bootstrapUrl: store.presignGet(key, 7200), joinToken: token, ...lijn, ...(vast.appImage ? { ...vast, kopie } : await imageUrls(store)) });
+  const gewoon = async () => {
+    const lijn = rustigeImages(c.image, opts.initialSettings), kopie = vanOns(c.image.ref) ? await zetKlaar(c.stores.map(makeStore), store, nodeId).catch(() => null) : null;
+    const vast = await vasteImages(lijn.appImage ? { ref: lijn.appImage, caddyRef: lijn.caddyImage } : c.image).catch((e) => { if (!kopie) throw e; return { appImage: kopie.app, caddyImage: kopie.caddy }; });
+    return { ...lijn, ...(vast.appImage ? { ...vast, kopie } : await imageUrls(store)) };
+  };
+  const programma = opts.oefening ? { ...(await opts.oefening.programma(nodeId, store)), oefening: { uren: opts.oefening.uren } } : await gewoon();
+  const script = userData(c, { nodeId, kind: "data", bootstrapUrl: store.presignGet(key, 7200), joinToken: token, ...programma });
   // `vernieuw`: geen nieuwe server, maar een bestaande opnieuw inrichten (die houdt dan zijn IP-adres).
   const info = opts.vernieuw ? await opts.vernieuw(nodeId, script) : await maakServer(opts, () => prov.create({ cluster: c.cluster, nodeId, kind: "data", region: opts.region, size: opts.size, ...(opts.disk ? { disk: opts.disk } : {}), userData: script }));
   const stores = c.stores.map(makeStore), manifest = keysFor(c).manifest!, opvolging = await nieuwBegin(stores, manifest);
@@ -129,6 +133,7 @@ export async function provisionFirstNode(c: ClusterConfig, opts: { vernieuw?: (n
     selfInfo: { provider: opts.provider, region: opts.region, size: opts.size, serverId: info.serverId, country: info.country ?? opts.country ?? prov.country(opts.region) },
     initialSettings: opts.initialSettings,
     ...(opts.adminOverride ? { adminOverride: opts.adminOverride } : {}), ...(opts.oudBewaren ? { oudBewaren: true } : {}),
+    ...(opts.oefening ? { providers: {}, oefening: opts.oefening.deel } : {}),
   };
   delete (nodeCfg as { console?: unknown }).console;
   await store.put(key, sealJson(deriveKey(Buffer.from(token, "hex"), "bootstrap"), nodeCfg, "bootstrap"));

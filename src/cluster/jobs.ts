@@ -321,8 +321,8 @@ const STEPS: Record<JobType, Step> = {
       const niet = kanNietSlapen(svc);
       if (niet) return { fail: niet };
       // Eerst de tijdelijke servers van een oefening weg: slaapt je cloud, dan ruimt niemand ze op.
-      const { oefening, stopOefening } = await import("./oefening/regie.js");
-      if (oefening(svc)) { stopOefening(svc); return; }
+      const { oefening, stopOefening } = await import("./oefening/regie.js"), { overstap, stopOverstap } = await import("./oefening/overstap.js");
+      if (oefening(svc) || overstap(svc)) { stopOefening(svc); stopOverstap(svc); return; }
       db.prepare("INSERT INTO settings (key, value) VALUES ('cluster_mode', 'sleeping') ON CONFLICT(key) DO UPDATE SET value = 'sleeping'").run();
       svc.event("sleep", "Je cloud gaat slapen: alles wordt weggeschreven en gecontroleerd");
       return { state: { step: "flush" } };

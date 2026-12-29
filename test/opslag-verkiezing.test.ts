@@ -64,7 +64,8 @@ test("nooit twee leiders, ook niet met opslag die hapert", { timeout: 90_000 }, 
       else if (x < 0.83) { gedaan.push(`bestand weg ${o.naam}`); o.vergeet("stem.enc"); }
       else { for (const q of [...n.servers, ...n.telefoons, ...n.opslagen]) q.afgesneden.clear(); for (const q of n.opslagen) { q.weg = false; q.traag = 12; q.kwijt = 0; } }
     };
-    for (const tot = Date.now() + duur; Date.now() < tot; ) {
+    // Het toeval bepaalt wat er gebeurt. Nam in die tijd nog niemand het over, dan gaat de proef door tot het wel gebeurt.
+    for (const tot = Date.now() + duur; Date.now() < tot || (!(over && mee > 50) && Date.now() < tot + 20_000); ) {
       rust = 0; await doe();
       for (const even = Date.now() + rust + 60 + kans() * 700; Date.now() < even; await wacht(4)) {
         const l = n.leiders(); assert.ok(l.length < 2, `twee leiders (${l.map((s) => s.id)}), zaad ${begin}, na: ${gedaan.slice(-14).join(", ")}`);

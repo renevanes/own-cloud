@@ -274,7 +274,8 @@ In de app, bij *Aanbieders*, zet de eigenaar een aanbieder naar zijn hand (`src/
 - **Opslag maken**: bij Scaleway en UpCloud maakt je cloud de opslag helemaal zelf (`storage.maken`, `src/cluster/opslagmaken.ts`). De eigenaar vult één keer een sterke sleutel in. Bij Scaleway
   komt er een eigen project met een sleutel die alleen daar iets mag, en bij een back-up niets mag wissen; UpCloud kan het met het token voor de servers. De sterke sleutel staat alleen in
   het geheugen van de server die bezig is (`opslagbezig.ts`), nooit in een instelling, taak of logboek. De kern gebruikt niets van een server, zodat de console in de app hem ook kan draaien.
-  De bucket krijgt per plek steeds dezelfde naam: wie later terugkomt, gebruikt wat er nog staat.
+  De bucket krijgt per plek steeds dezelfde naam: wie later terugkomt, gebruikt wat er nog staat. `weg` haalt opslag met precies die naam weer helemaal weg; dat gebruikt alleen de oefening
+  met overstappen (CLUSTER.md), voor opslag die ze zelf maakte. Kan een nieuwe aanbieder dit ook met de sleutel voor de servers (`metServers`), vul `weg` dan in.
   In Beheer kan hetzelfde (*Opslag*, *Opslag laten maken*; `src/console/opslaglaten.ts`), zonder dat de sterke sleutel langs je cloud gaat. Wie wil, bewaart hem daar in de kluis (`console.sterk`):
   dan staat hij ook in `kluis.enc`, maar nooit in `admin-config.enc` of op een server. Werk dat na het antwoord doorloopt, gebruikt `doorgaan` (`src/console/bezig.ts`) en `nu()` van de kluis.
 - **Oude back-ups opruimen**: waar de sleutel van je cloud niets mag wissen (Scaleway), doet de eigenaar het in Beheer (*Instellingen*, *Back-ups opruimen*; `src/console/opruimen.ts`). Eerst laat

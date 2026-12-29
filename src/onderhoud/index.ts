@@ -121,7 +121,7 @@ export function onderhoudRoutes(app: FastifyInstance) {
     const b = openBinnen(OWNER_ID), lees = async (url: string) => { const r = await app.inject({ method: "GET", url, headers: { authorization: `Bearer ${b.token}` } }); return r.statusCode === 200 ? r.json() : null; };
     try {
       const [cluster, gezondheid, bewaking, opslag, logboek] = [await lees("/api/cluster/status"), await lees("/api/health?fresh=1"), await lees("/api/bewaking"), await lees("/api/opslag"), magMeelezen() ? await lees("/api/centraallog?aantal=150") : null];
-      const backuptests = { ...(await lees("/api/backuptests")), ramp: await lees("/api/backuptests/oefening") };
+      const backuptests = { ...(await lees("/api/backuptests")), ramp: await lees("/api/backuptests/oefening"), overstap: await lees("/api/backuptests/overstap") };
       return { cluster, gezondheid, bewaking, logboek, backuptests, opslag: opslag && { delen: opslag.delen, schijf: opslag.schijf } };
     } finally { b.dicht(); }
   });

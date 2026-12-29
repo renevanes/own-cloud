@@ -22,7 +22,7 @@ const TEKST = {
 /** De stappen van een oefening, zoals ze in cluster/oefening/regie.ts heten. */
 const STAPPEN = [[["eerste"], "Een lege server huren"], [["terug"], "Je cloud terughalen en openen"], [["tweede", "bij"], "Een reserve erbij"], [["uitval"], "De eerste server laten uitvallen"], [["opruimen"], "Alles opruimen"]];
 const DEEL = { database: "Haalt de database terug", bestanden: "Haalt de bestanden terug", starten: "Opent alle onderdelen", aansluiten: "De reserve haalt alles op", bij: "De reserve heeft alles" };
-const WAAROM = {
+export const WAAROM = {
   aanbieder: "Je cloud kan nu nergens zelf een server huren. Koppel een aanbieder bij Mijn clouds, dan kan het wel.",
   opslag: "Hiervoor is een opslagplaats bij een aanbieder nodig. Koppel er een bij Mijn clouds, dan kan het wel.",
   leeg: "Je cloud is nog leeg, dus er valt nog niets te oefenen.",
@@ -37,7 +37,7 @@ const BINNEN = { 14: "Binnen twee weken", 30: "Binnen een maand", 60: "Binnen tw
 const MERK = {
   goed: ["goed", "Goed"], mis: ["slecht", "Niet goed"], stil: ["matig", "Geen antwoord"], wacht: ["matig", "Nog niet klaar"], leeg: ["matig", "Leeg"], nooit: ["matig", "Nog niet"], deels: ["matig", "Deels"], oud: ["matig", "Te lang geleden"],
 };
-const merk = (s) => { const [k, t] = MERK[s ?? "nooit"]; return `<span class="sv-merk ${k}">${t}</span>`; };
+export const merk = (s) => { const [k, t] = MERK[s ?? "nooit"]; return `<span class="sv-merk ${k}">${t}</span>`; };
 
 /** Wat er op één opslagplaats uitkwam, in gewone woorden. */
 function zin(id, p) {
@@ -76,14 +76,16 @@ function wanneer(d) {
 }
 
 /** Hoe het er in het geheel voor staat. De oefening zonder je servers telt alleen mee als hij misging: niet iedereen kan of wil hem doen. */
-export function samen(doelen) {
+export function samen(doelen, overstap) {
   const l = doelen.filter((d) => d.id !== "ramp");
   if (l.some((d) => d.stand === "mis")) return ["fail", "Er is iets mis met je back-up", "Tik hieronder op de vraag om te zien wat."];
   if (l.every((d) => d.stand === "goed") && doelen.some((d) => d.id === "ramp" && d.stand === "mis")) return ["warn", "Je back-up werkt, de oefening nog niet", "Zonder je eigen servers ging er iets mis."];
+  if (l.every((d) => d.stand === "goed") && overstap?.stand === "mis") return ["warn", "Je back-up werkt, de oefening nog niet", "Bij het verdergaan bij een andere aanbieder ging er iets mis."];
   if (l.every((d) => d.stand === "goed")) return ["ok", "Je back-up werkt", "Alles staat er, is heel en is terug te halen."];
   return ["warn", "Nog niet alles is bewezen", "Je cloud is er vanzelf mee bezig."];
 }
-export const doelRijen = (doelen, esc) => `<ul class="meer-group" data-doelen>${doelen.map((d) => `<li><button type="button" class="meer-row" data-doel="${d.id}"><span class="grow">${TEKST[d.id].vraag}<small>${esc(kort(d))}</small></span>${merk(d.stand)}${icoon("rechts", "chev")}</button></li>`).join("")}</ul>`;
+/** `erbij`: nog een rij onderaan (overstapoefening.js). */
+export const doelRijen = (doelen, esc, erbij = "") => `<ul class="meer-group" data-doelen>${doelen.map((d) => `<li><button type="button" class="meer-row" data-doel="${d.id}"><span class="grow">${TEKST[d.id].vraag}<small>${esc(kort(d))}</small></span>${merk(d.stand)}${icoon("rechts", "chev")}</button></li>`).join("")}${erbij}</ul>`;
 
 /** Het venster van één vraag. `haal`: haalt het scherm opnieuw op en geeft de doelen terug. */
 export function maakDoelvenster({ api, esc, haal, kijkMee }) {
