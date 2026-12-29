@@ -61,7 +61,7 @@ test("mislukt: de reden in een vast woord", async () => {
 });
 
 test("nog nooit getest, en een test die nu loopt", async () => {
-  const { doelen, ...leeg } = (await haal()).json; assert.deepEqual(leeg, { cluster: true, aantal: 0, mislukt: 0, leeg: 0, bezig: null, gevuld: false, tests: [] }); assert.deepEqual(doelen.map((d: any) => [d.id, d.stand]), [["compleet", "nooit"], ["heel", "nooit"], ["terug", "nooit"], ["ramp", "nooit"]]);
+  const { doelen, ...leeg } = (await haal()).json; assert.deepEqual(leeg, { cluster: true, aantal: 0, mislukt: 0, leeg: 0, bezig: null, gevuld: false, overstap: { stand: "nooit", at: null, bezig: false }, tests: [] }); assert.deepEqual(doelen.map((d: any) => [d.id, d.stand]), [["compleet", "nooit"], ["heel", "nooit"], ["terug", "nooit"], ["ramp", "nooit"]]);
   db.prepare("INSERT INTO cluster_jobs (id, type, status, created, updated) VALUES ('d', 'drill', 'pending', ?, ?)").run(NU, NU);
   const plek = [{ naam: "Amsterdam · Scaleway", land: "NL" }, { naam: "Parijs · Scaleway", land: "FR" }], bezig = async () => (await haal()).json.bezig;
   assert.deepEqual(await bezig(), { sinds: NU, wacht: null, plekken: plek.map((p) => ({ ...p, stand: "straks" })) });

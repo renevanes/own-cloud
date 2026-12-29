@@ -53,6 +53,7 @@
         <button class="btn primary" id="retry">Nu proberen</button>
         <button class="btn" id="manage">Beheer</button>
         <button class="btn" id="offlineUpdate" hidden>App bijwerken</button>
+        <button class="btn" data-weigering hidden>Waarom lukt bijwerken niet?</button>
       </div>
       <div class="actions" id="offlineKopie" hidden>
         <button class="btn" id="kopieOpenen">Kopie op deze telefoon openen</button>
@@ -76,6 +77,7 @@
         <label class="check"><input type="checkbox" id="autoUpd"> <span>Automatisch bijwerken</span></label>
         <div class="actions">
           <button class="btn primary" id="install" hidden>Nu bijwerken</button>
+          <button class="btn" data-weigering hidden>Waarom lukt dat niet?</button>
           <button class="btn" id="check">Zoeken naar nieuwe versie</button>
           <button class="btn" id="news">Wat is er nieuw</button>
           <button class="btn" id="errors" hidden>Foutlogboek</button>
@@ -130,5 +132,6 @@
   <script src="/blokken.js"></script>
   <script src="/start.js"></script>
   <script type="module" src="/doorgeven.js"></script>
+  <script type="module" src="/weigering.js"></script>
 </body>
 </html>

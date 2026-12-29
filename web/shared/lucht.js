@@ -25,6 +25,11 @@ const LUCHT = {
 /** Tussen twee kleuren door, langs de korte weg en niet over de regenboog: van zand naar blauw komt er dan geen groen tussen. */
 const tussen = ([l1, c1, h1], [l2, c2, h2], t) => { const mix = (a, b) => a + (b - a) * t, x = mix(c1 * Math.cos(h1 * RAD), c2 * Math.cos(h2 * RAD)), y = mix(c1 * Math.sin(h1 * RAD), c2 * Math.sin(h2 * RAD)); return [mix(l1, l2), Math.hypot(x, y), (Math.atan2(y, x) / RAD + 360) % 360]; };
 
+/** De kleur van een knop op de lucht: een waas van de letters. Hetzelfde deel als bij `--op-lucht` (opbouw.css). */
+export const WAAS = 0.12;
+const delen = (k) => [1, 3, 5].map((i) => parseInt(k.slice(i, i + 2), 16));
+export const metWaas = (vlak, inkt) => { const i = delen(inkt); return `#${delen(vlak).map((v, n) => Math.round(v * (1 - WAAS) + i[n] * WAAS).toString(16).padStart(2, "0")).join("")}`; };
+
 /** De kleuren van een moment en hoe `hoog` de zon staat: `boven`, `midden`, `onder`, `zon`, `inkt` (de letters) en `papier` (de letters op een knop in de kleur van de inkt). `donker`: het scherm staat op donker. */
 export function luchtkleuren(ms, { zone = 60, donker = false } = {}) {
   const hoog = zonnestand(ms, zone), rij = LUCHT[zonnestand(ms + 6e5, zone) >= hoog ? "ochtend" : "avond"], n = rij.findIndex(([h]) => h > hoog);
@@ -32,8 +37,9 @@ export function luchtkleuren(ms, { zone = 60, donker = false } = {}) {
   const [boven, midden, onder, zon] = [1, 2, 3, 4].map((i) => { const [l, c, h] = tussen(a[i], b[i], t); return donker && i < 4 ? [0.13 + l * (i === 3 ? 0.42 : 0.3), c * 0.8, h] : [l, c, h]; });
   // Donkere of witte letters: wat op de lucht zelf het beste te lezen is, en zo nodig wordt de lucht iets lichter of donkerder. De tint blijft, anders wordt een avondrood bruin.
   const inkt = [boven, midden].reduce((s, k) => s + Math.log(contrast(oklch(...k), "#0d1626") / contrast(oklch(...k), "#ffffff")), 0) > 0 ? "#0d1626" : "#ffffff", stap = inkt === "#ffffff" ? -0.01 : 0.01;
-  const goed = ([l, c, h], eis) => { while (l > 0 && l < 1 && contrast(oklch(l, c, h), inkt) < eis) l += stap; return oklch(l, c, h); };
-  return { hoog, boven: goed(boven, 5), midden: goed(midden, 5.6), onder: goed(onder, inkt === "#ffffff" ? 4.6 : 5), zon: oklch(...zon), inkt, papier: inkt === "#ffffff" ? "#0d1626" : "#ffffff" };
+  // Boven en midden dragen ook knoppen met een waas van de inkt (`--op-lucht`), en daarop leest hetzelfde cijfer net wat slechter. In de schemer scheelt dat het meest.
+  const goed = ([l, c, h], eis, waas = false) => { while (l > 0 && l < 1 && (contrast(oklch(l, c, h), inkt) < eis || waas && contrast(metWaas(oklch(l, c, h), inkt), inkt) < 4.6)) l += stap; return oklch(l, c, h); };
+  return { hoog, boven: goed(boven, 5, true), midden: goed(midden, 5.6, true), onder: goed(onder, inkt === "#ffffff" ? 4.6 : 5), zon: oklch(...zon), inkt, papier: inkt === "#ffffff" ? "#0d1626" : "#ffffff" };
 }
 
 /** Staat het scherm op donker? */

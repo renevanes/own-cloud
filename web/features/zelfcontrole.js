@@ -6,6 +6,7 @@
 import { icoon } from "/shared/iconen.js";
 import { kopieer } from "/shared/probleem.js";
 import { magNiet } from "/shared/mag.js";
+import { houdtTegen, weigering } from "/shared/updateweigering.js";
 import { foldSections } from "./fold.js";
 import { melding } from "./melding.js";
 
@@ -89,6 +90,7 @@ const ZINNEN = {
   bijwerken: {
     ok: (n) => `Je hebt de nieuwste versie. Gekeken ${wanneer(n.van)}.`, nieuw: () => "Er is een nieuwe versie. Die komt vanzelf, of tik bij Telefoon op Nu bijwerken.", oud: (n) => `De app keek al ${nf(n.dagen)} dagen niet of er een nieuwe versie is.`,
     toestaan: () => "Android moet de app nog toestaan om updates te installeren.", fout: FOUT,
+    tegen: () => "Google houdt de nieuwe versie van de app tegen. Alles blijft gewoon werken.", google: () => "Google kon de nieuwe versie van de app nog niet controleren. De app probeert het vanzelf opnieuw.",
   },
   meldingen: { ok: () => "Android laat meldingen van de app door.", toegang: () => "Ze staan aan in de app, maar Android houdt ze tegen. Zet ze aan in de instellingen van de app." },
 };
@@ -118,7 +120,9 @@ function createZelfcontrole({ api, esc, section, me, houdBij, metTerugknop }, de
     },
     bijwerken() {
       const u = info().updates, s = u?.status ?? {}; if (!u?.on) return ["uit", "uit"];
-      if (s.auto && s.canInstall === false) return ["mis", "toestaan"]; if (s.error) return ["mis", "fout", { fout: String(s.error).slice(0, 300) }]; if (s.available) return ["let", "nieuw"];
+      if (s.auto && s.canInstall === false) return ["mis", "toestaan"];
+      const niet = s.available ? weigering(s) : null; if (niet) return houdtTegen(niet) ? ["mis", "tegen"] : ["let", "google"];
+      if (s.error) return ["mis", "fout", { fout: String(s.error).slice(0, 300) }]; if (s.available) return ["let", "nieuw"];
       const dagen = s.checked ? Math.floor((Date.now() - s.checked) / DAG) : 0; return dagen >= 2 ? ["let", "oud", { n: { dagen } }] : ["goed", "ok", { n: { van: s.checked || Date.now() } }];
     },
     meldingen() { const n = info().notify; return !n?.all ? ["uit", "uit"] : n.permitted === false ? ["mis", "toegang"] : ["goed", "ok"]; },
@@ -220,6 +224,7 @@ function createZelfcontrole({ api, esc, section, me, houdBij, metTerugknop }, de
     if (d.id === "herstelblad") return d.code === "beheer" ? naar("naarapp", "Beheer in de app") : doe("blad", d.code === "blad" ? "Nakijken" : "Nog een keer");
     if (d.code === "toegang" || d.id === "achtergrond" && ["mis", "let"].includes(d.stand)) return instellingen;
     if (d.id === "bijwerken" && d.code === "toestaan") return doe("installeren", "Toestaan");
+    if (d.id === "bijwerken" && d.code === "tegen") return doe("watnu", "Wat nu?");
     if (d.id === "bijwerken" && d.stand !== "goed") return naar("telefoon", "Naar Telefoon");
     return d.id === "meebeslissen" && ["mis", "let"].includes(d.stand) ? naar("meebeslissen", "Naar Meebeslissen") : "";
   }
@@ -266,7 +271,7 @@ function createZelfcontrole({ api, esc, section, me, houdBij, metTerugknop }, de
   }
 
   const DOE = {
-    alles, app: () => app.appInstellingen(), installeren: () => app.allowInstalls(), kopie: () => app.zelfcontroleKopie(), offline: zonder, blad: () => app.openConsoleAt("#bladproef"),
+    alles, app: () => app.appInstellingen(), installeren: () => app.allowInstalls(), kopie: () => app.zelfcontroleKopie(), offline: zonder, blad: () => app.openConsoleAt("#bladproef"), watnu: () => delen.bijwerken.watNu(),
     rapport: async () => melding(await kopieer(rapport(), app) ? "Gekopieerd. Je kunt het nu plakken." : "Kopiëren lukte niet."),
   };
   root.addEventListener("click", (e) => { const b = e.target.closest("[data-doe]"); if (b) void DOE[b.dataset.doe](); });

@@ -15,6 +15,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.print.PrintAttributes;
 import android.print.PrintManager;
+import android.provider.Settings;
 import android.webkit.CookieManager;
 import android.webkit.GeolocationPermissions;
 import android.webkit.JavascriptInterface;
@@ -341,6 +342,9 @@ public final class MainActivity extends Scherm {
         event(Json.obj("type", "update", "available", versie));
         return true;
     }
+
+    /** De telefoon nam de nieuwe versie niet aan. Waarom staat ook in de stand (Updater.status, "geweigerd"). */
+    void updateMislukt(String zin) { event(Json.obj("type", "update", "error", zin, "geweigerd", true)); }
 
     /** Hoe ver het bijwerken van de app is, voor de strook onderin (web/features/bijwerken.js). */
     void updateStand(Object voortgang) { event(Json.obj("type", "updateStand", "voortgang", voortgang)); }
@@ -966,6 +970,15 @@ public final class MainActivity extends Scherm {
         public void allowInstalls() {
             if (!trusted()) return;
             startActivity(Updater.installPermissionIntent(MainActivity.this));
+        }
+
+        /** Een scherm van de telefoon zelf, voor bij de uitleg als Google een nieuwe versie tegenhoudt: "toestel" of "ontwikkelaar" (web/shared/updateweigering.js). */
+        @JavascriptInterface
+        public void telefoonScherm(String welk) {
+            if (!trusted()) return;
+            String scherm = "toestel".equals(welk) ? Settings.ACTION_DEVICE_INFO_SETTINGS : "ontwikkelaar".equals(welk) ? Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS : null;
+            if (scherm == null) return;
+            try { startActivity(new Intent(scherm)); } catch (RuntimeException e) { startActivity(new Intent(Settings.ACTION_SETTINGS)); } // niet elke telefoon heeft dit scherm los
         }
 
         /** Startscherm: verbinden met een bestaande cloud. Antwoord komt als event {type:"connect"}. */

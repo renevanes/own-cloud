@@ -392,7 +392,7 @@ export async function buildApp() {
   await app.register(persoonlijkRoutes); persoonlijkRondes(app);
   await app.register(bestandenDavRoutes); await app.register(computerDavRoutes); await app.register(async (s) => computerRoutes(s)); await app.register(thuisDavRoutes);
   vasteRondes(app);
-  app.get("/healthz", async () => ({ ok: true }));
+  app.get("/healthz", async () => ({ ok: true, ...(runtime.opgevolgd() ? { opgevolgd: true } : {}) }));
   return app;
 }
 

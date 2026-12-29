@@ -293,7 +293,18 @@ final class Updater {
     /** Deze versie lukte niet, of Android wil eerst een tik: vanzelf pas later weer proberen ({@link UpdateRegel#NA_FOUT}). */
     static void mislukt(Context c, String versie) { Prefs.setStr(c, "update.mislukt", UpdateRegel.mislukt(versie, System.currentTimeMillis())); }
 
-    static boolean evenNiet(Context c, String versie) { return UpdateRegel.evenNiet(Prefs.str(c, "update.mislukt"), versie, System.currentTimeMillis()); }
+    static boolean evenNiet(Context c, String versie) {
+        long nu = System.currentTimeMillis();
+        Weigering w = weigering(c);
+        return w != null && w.wacht(nu) || UpdateRegel.evenNiet(Prefs.str(c, "update.mislukt"), versie, nu);
+    }
+
+    /** Hield de controle van Google de vorige poging tegen? Dan waarom ({@link Weigering}), anders null. */
+    static Weigering weigering(Context c) { return Weigering.lees(Prefs.str(c, "update.geweigerd"), BuildConfig.VERSION_CODE); }
+
+    static void geweigerd(Context c, String soort) {
+        Prefs.setStr(c, "update.geweigerd", soort == null ? null : new Weigering(soort, System.currentTimeMillis(), BuildConfig.VERSION_CODE).toString());
+    }
 
     /** Installeert de app nieuwe versies zelf? */
     private static boolean zelf(Context c) { return Prefs.flag(c, Prefs.UPDATES) && Prefs.flag(c, Prefs.AUTO_INSTALL) && canInstall(c); }
@@ -430,10 +441,13 @@ final class Updater {
     }
 
     static Map<String, Object> status(Context c) {
+        String fout = Prefs.str(c, "update.error"); // vóór de weigering: InstallReceiver bewaart hem erna, dus zo horen de twee altijd bij elkaar
+        Weigering w = weigering(c);
         return Json.obj("current", BuildConfig.VERSION_NAME, "available", Prefs.str(c, "update.version"),
                 "currentNotes", new java.util.ArrayList<Object>(WhatsNew.changesOf(WhatsNew.log(c), BuildConfig.VERSION_NAME)),
                 "checked", Prefs.num(c, "update.checked"),
-                "auto", Prefs.flag(c, Prefs.AUTO_INSTALL), "mobiel", Prefs.flag(c, Prefs.UPDATE_MOBIEL), "canInstall", canInstall(c), "error", Prefs.str(c, "update.error"),
+                "auto", Prefs.flag(c, Prefs.AUTO_INSTALL), "mobiel", Prefs.flag(c, Prefs.UPDATE_MOBIEL), "canInstall", canInstall(c), "error", fout,
+                "geweigerd", w == null ? null : w.soort,
                 "installing", Prefs.str(c, "update.installing"), "voortgang", voortgang(c));
     }
 }

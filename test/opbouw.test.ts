@@ -33,8 +33,10 @@ test("wat op de lucht staat is te lezen, elk half uur van het jaar, licht en don
   for (let dag = 0; dag < 365; dag += 13) for (let half = 0; half < 48; half++) for (const donker of [false, true]) {
     const ms = Date.UTC(2026, 0, 1 + dag, 0, half * 30), k = lucht.luchtkleuren(ms, { donker }), wat = `${new Date(ms).toISOString()} ${donker ? "donker" : "licht"} ${JSON.stringify(k)}`;
     assert.ok(contrast(k.inkt, k.boven) >= 4.95 && contrast(k.inkt, k.midden) >= 4.95 && contrast(k.inkt, k.onder) >= 4.55, wat); assert.ok(contrast(k.papier, k.inkt) >= 12, wat);
+    for (const n of ["boven", "midden"]) assert.ok(contrast(k.inkt, lucht.metWaas(k[n], k.inkt)) >= 4.55, `een knop op de lucht: ${wat}`);
     for (const n of ["boven", "midden", "onder", "zon"]) assert.match(k[n], /^#[0-9a-f]{6}$/, wat); // de balk van de telefoon neemt alleen zo'n kleur
   }
+  assert.match(fs.readFileSync("web/shared/opbouw.css", "utf8"), new RegExp(`--op-lucht: color-mix\\(in srgb, var\\(--lucht-inkt\\) ${lucht.WAAS * 100}%`), "de knop zelf heeft hetzelfde waas");
 });
 
 test("de boog loopt over de volle breedte en een tijd is gewoon te lezen", () => {

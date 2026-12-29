@@ -13,7 +13,7 @@ const root = path.resolve(import.meta.dirname, "../..");
 
 export interface Harness { base: string; cfg: ClusterConfig; first: { http: number; smtp: number; cl: number; dir: string; pid: number } }
 
-export async function startFirstNode(base: string, policy: Partial<ClusterConfig["policy"]> = {}, stores?: ClusterConfig["stores"], dns?: ClusterConfig["dns"]): Promise<Harness> {
+export async function startFirstNode(base: string, policy: Partial<ClusterConfig["policy"]> = {}, stores?: ClusterConfig["stores"], dns?: ClusterConfig["dns"], providers?: ClusterConfig["providers"]): Promise<Harness> {
   fs.mkdirSync(base, { recursive: true });
   const [http, smtp, cl] = [await freePort(), await freePort(), await freePort()];
   const dir = path.join(base, "first");
@@ -26,7 +26,7 @@ export async function startFirstNode(base: string, policy: Partial<ClusterConfig
       { name: "replica-nl", type: "fs", purpose: "replica", country: "NL", dir: path.join(base, "store-replica") },
       { name: "backup-fi", type: "fs", purpose: "backup", country: "FI", dir: path.join(base, "store-backup") },
     ],
-    providers: { local: { baseDir: path.join(base, "servers") } },
+    providers: providers ?? { local: { baseDir: path.join(base, "servers") } },
     dns: dns ?? [{ type: "file", name: "dnsfile", file: path.join(base, "dns.json") }],
     image: {}, appEnv: { MAIL_DOMAINS: "test.nl", MAIL_FROM: "rene@test.nl", HOSTNAME_FQDN: "mail.test.nl" },
     selfInfo: { provider: "manual" },

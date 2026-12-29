@@ -3,6 +3,7 @@ import { vlag } from "/shared/soevereiniteit.js";
 import { bytes } from "/shared/weergave.js";
 import { begin, dag, doelRijen, geld, hoelang, maakDoelvenster, moment, nf, samen, toenZin } from "./backupdoelen.js";
 import { foldSections } from "./fold.js";
+import { maakOverstapvenster, overstapRij } from "./overstapoefening.js";
 import { kiesProef, weggegooid } from "./weggegooid.js";
 
 /** Back-uptests (src/zekerheid/backuptests.ts): de vier vragen (backupdoelen.js), de proef die nu loopt, en alle volledige proeven tot nu toe. */
@@ -98,10 +99,10 @@ function maak({ api, esc, section, houdBij }) {
     if (!d.cluster) { root.innerHTML = `<h2>Back-uptests</h2><p>Deze cloud draait op één losse server. Back-ups maken en testen regel je daar zelf.</p><p><a href="#instellingen/gegevens">Je gegevens nu downloaden</a></p>`; return; }
     // Begint of eindigt er een volledige proef, dan staat meteen open waar het nu om gaat.
     if (!!d.bezig !== liep) { liep = !!d.bezig; fold.open = liep ? NU : null; }
-    const [klas, kop, sub] = samen(d.doelen);
+    const [klas, kop, sub] = samen(d.doelen, d.overstap);
     root.innerHTML = `<h2>Back-uptests</h2>
       <div class="meer-status ${klas}"><i></i><span class="grow"><b>${kop}</b><small>${sub}</small></span></div>
-      ${doelRijen(d.doelen, esc)}
+      ${doelRijen(d.doelen, esc, d.overstap ? overstapRij(d.overstap, esc) : "")}
       <p class="form-msg ${fout ? "error" : "ok"}" role="status">${esc(melding)}</p>
       ${d.bezig ? bezig() : ""}
       ${tests.length ? `<h3 data-state="${nf(d.aantal)}">Volledige proeven</h3>
@@ -119,7 +120,8 @@ function maak({ api, esc, section, houdBij }) {
   }
 
   root.addEventListener("click", async (e) => {
-    const b = e.target.closest("[data-test], [data-meer], [data-doel]"); if (!b) return;
+    const b = e.target.closest("[data-test], [data-meer], [data-doel], [data-overstap]"); if (!b) return;
+    if ("overstap" in b.dataset) return overstap.open();
     if (b.dataset.doel) return venster.open(d.doelen.find((x) => x.id === b.dataset.doel));
     if (b.dataset.test) return open(Number(b.dataset.test));
     b.disabled = true;
@@ -139,8 +141,10 @@ function maak({ api, esc, section, houdBij }) {
     const anders = knop || JSON.stringify(d) !== was;
     if (anders) teken();
     if (d.cluster && (anders || d.doelen.some((x) => x.id === "ramp" && x.bezig))) venster.bij(d.doelen); // de stappen van een oefening staan alleen in het venster
-    return !!d.bezig || !!d.doelen?.some((x) => x.bezig);
+    if (d.cluster) await overstap.bij();
+    return !!d.bezig || !!d.overstap?.bezig || !!d.doelen?.some((x) => x.bezig);
   });
+  const overstap = maakOverstapvenster({ api, esc, kijkMee });
   const venster = maakDoelvenster({ api, esc, kijkMee, haal: async () => { await haal(); teken(); return d.doelen; } });
   async function laad() {
     toon = PER_PAGINA; if (!d) root.innerHTML = `<h2>Back-uptests</h2><p class="muted">Bezig met laden…</p>`;

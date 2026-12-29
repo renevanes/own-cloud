@@ -19,7 +19,7 @@ function nepApp() {
   w.meld = meld; const aan = { on: true, permitted: true, last: Date.now(), count: 3 };
   w.EigenPhone = {
     info: () => JSON.stringify({ version: "1.337", android: "16", device: "Pixel 9", backgroundLogin: true, console: w.app.console, backup: { photos: true, last: Date.now() }, calendar: aan, contacts: aan, notify: { all: false, permitted: true },
-      updates: { on: true, status: { auto: true, canInstall: true, checked: Date.now() - uur } }, kopie: w.app.kopie }),
+      updates: { on: true, status: { auto: true, canInstall: true, checked: Date.now() - uur, ...w.app.update } }, kopie: w.app.kopie }),
     zelfcontrole: () => { w.gedaan.push("alles"); setTimeout(() => { if (w.hou) return; for (const [id, stand, code, n] of w.app.delen) meld({ deel: { id, stand, code, n } }); meld({ klaar: true }); }, 50); },
     zelfcontroleKopie: () => { w.gedaan.push("kopie"); setTimeout(() => meld({ deel: { id: "kopie", stand: "goed", code: "ok", n: { van: Date.now() - 9 * uur, mails: 5210, afspraken: 131, contacten: 412, bestanden: 900, proef: 25, stuk: 0 } } }), 50); },
     zelfcontroleBlad: () => JSON.stringify(w.app.blad), openConsoleAt: (h: string) => w.gedaan.push(h), appInstellingen: () => w.gedaan.push("instellingen"), kopieer: (t: string) => { w.gekopieerd = t; return true; },
@@ -74,5 +74,15 @@ test("zonder internet: de vliegtuigstand aan, alles gaat open van je telefoon, e
   await page.evaluate(async () => { for (const naam of await caches.keys()) if (naam.startsWith("eigen-private-")) { const c = await caches.open(naam); for (const k of await c.keys()) await c.delete(k); } });
   await offline.getByRole("button", { name: "Nog een keer" }).click(); await expect(dlg).toContainText("Zet nu de vliegtuigstand aan"); await context.setOffline(true); await expect(dlg).toContainText("Niet alles ging open."); await dlg.getByRole("button", { name: "Sluiten" }).click();
   await expect(offline).toContainText("Zonder verbinding ging dit niet open: de app zelf"); await context.setOffline(false);
+  expect(fouten).toEqual([]); await context.close();
+});
+
+test("houdt Google een nieuwe versie van de app tegen, dan zegt de zelfcontrole dat, met wat je kunt doen", async ({ browser, request }) => {
+  const { context, page, fouten } = await telefoon(browser, request, { serviceWorkers: "block" }), deel = page.locator("[data-deel=bijwerken]");
+  const loop = async (update: object) => { await page.evaluate((u) => (window as any).zet({ update: u }), update); await page.reload(); await page.getByRole("button", { name: /nalopen$/i }).click(); await expect(page.locator("[data-kort]")).toContainText("Nagekeken"); };
+  await page.goto(`${ADRES}/#instellingen/zelfcontrole`); await loop({ available: "9.999", error: "INSTALL_FAILED_VERIFICATION_FAILURE", geweigerd: "maker" });
+  await expect(deel).toHaveAttribute("data-stand", "mis"); await expect(deel).toContainText("Google houdt de nieuwe versie van de app tegen"); await past(page, "google"); await deel.getByRole("button", { name: "Wat nu?" }).click();
+  await expect(page.locator("#weigeringDlg")).toContainText("Je app en je cloud blijven gewoon werken"); await page.locator("#weigeringDlg [data-dicht]").click();
+  await loop({ available: "9.999", error: "geen internet", geweigerd: "internet" }); await expect(deel).toHaveAttribute("data-stand", "let"); await expect(deel).toContainText("De app probeert het vanzelf opnieuw");
   expect(fouten).toEqual([]); await context.close();
 });

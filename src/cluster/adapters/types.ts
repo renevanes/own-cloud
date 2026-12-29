@@ -224,6 +224,8 @@ export interface OpslagMaken {
   traag?: boolean;
   /** Nog eens met dezelfde gegevens gebruikt wat er al staat. */
   maak(velden: Record<string, string>, w: { doel: "backup" | "replica"; plek: StorageRegion; bucket: string; naam: string; wachtMs: number }): Promise<NieuweOpslag>;
+  /** Alles wat `maak` onder deze naam maakte weer weg, met wat erin staat. Alleen voor de opslag van een oefening (oefening/overstap.ts). true = er is niets meer van. */
+  weg?(velden: Record<string, string>, w: { bucket: string; naam: string }): Promise<boolean>;
   /**
    * Bij een opslagplaats waar je cloud niets mag wissen: de sleutel van de eigenaar in de vorm die daar werkt. Alleen Beheer vraagt dit, om oude back-ups weg te
    * halen (console/opruimen.ts). `sleutel`: de toegangssleutel die je cloud er heeft.
