@@ -592,6 +592,7 @@ export class RaftNode {
       leaderSince: this.role === "leader" ? this.leaderSince : null,
       members: this.servers,
       telefoon: this.stemtTelefoon,
+      gehoord: (this.role === "leader" ? 0 : Date.now() - this.lastHeard) as number | undefined, // zo lang geleden de laatste keer van een leider (bereik.ts)
       ...(this.gesloten ? { opgevolgd: true } : {}),
       draaitMs: Date.now() - this.gestart as number | undefined, // oudere versies sturen dit niet mee
       haperingen: this.haperingen.map((h) => ({ geleden: Date.now() - h.ts, ms: h.ms, ...(h.wat ? { wat: h.wat } : {}) })) as { geleden: number; ms: number; wat?: string }[] | undefined,

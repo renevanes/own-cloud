@@ -54,8 +54,8 @@ export function startRoutes(s: Routes, k: Kluis) {
     // Veranderde je in de cloud nog iets nadat deze kluis voor het laatst open was? Met een oude sleutel lukt starten misschien niet.
     if (await uitKopie(c).catch(() => false)) k.bewaar();
     const m = await readManifest(c);
-    if (m && m.state !== "asleep" && (await probeCluster(c, m)).length) return reply.code(409).send({ error: "Je cloud is al wakker" });
     if (bezig()) return reply.code(409).send({ error: "Er wordt al gestart" });
+    try { await verder.moetWeg(k, m, "Je cloud is al wakker"); } catch (e) { return reply.code(409).send({ error: (e as Error).message }); }
     const t = m?.topology?.find((x) => x.kind === "data");
     const first = t ? { provider: t.provider, region: t.region, size: t.size } : c.policy.placement.find((p) => p.kind !== "witness")!;
     return startLaunch(k, c, { ...first, ...(m?.schijf ? { disk: m.schijf } : {}) }, (m?.term ?? 0) + 1, c.console.opslagNieuw || nogDoorgeven(c) ? { settings: {} } : undefined, !!m && m.state !== "asleep");
