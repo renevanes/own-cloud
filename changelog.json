@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.330",
+    "date": "2026-12-29",
+    "changes": [
+      "Je Android-telefoon kan meebeslissen als je hoofdserver uitvalt. Dan is er geen derde server nodig, en dat scheelt geld. Je zet het aan bij Instellingen, Meebeslissen. Het staat uit tot je je telefoon koppelt",
+      "Nieuw profiel: Reserve met je telefoon. Dat is de goedkoopste manier om door te werken als een server uitvalt. Staat je telefoon dan ook uit, dan ligt je cloud stil tot een van de twee terug is"
+    ]
+  },
+  {
     "version": "1.329",
     "date": "2026-12-29",
     "changes": [
