@@ -16,12 +16,16 @@ RUN ORT=node_modules/onnxruntime-node/bin/napi-v6 && ARCH=$(node -p process.arch
   && rm -f "$ORT/linux/$ARCH"/libonnxruntime_providers_cuda.so "$ORT/linux/$ARCH"/libonnxruntime_providers_tensorrt.so \
   && node scripts/face-models.mjs models
 
+# Freshclam (de lijst met virussen) stopt als het zijn groepen niet mag wisselen, en in de afgesloten container van een server mag niemand dat (src/virus/clamav.ts).
+RUN mkdir hulp && echo 'int initgroups(const char *naam, unsigned groep) { (void)naam; (void)groep; return 0; }' | gcc -shared -fPIC -O2 -x c - -o hulp/groepen.so
+
 FROM node:26-trixie-slim
-RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg libheif-examples libheif-plugin-libde265 poppler-utils tesseract-ocr tesseract-ocr-eng tesseract-ocr-nld ca-certificates && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ffmpeg libheif-examples libheif-plugin-libde265 poppler-utils tesseract-ocr tesseract-ocr-eng tesseract-ocr-nld clamav-daemon clamav-freshclam ca-certificates && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/models ./models
+COPY --from=build /app/hulp ./hulp
 COPY package.json LICENSE ./
 # De AI-motor voor de assistent (motor/LEESMIJ.md); het model zelf haalt de server pas op als je hem aanzet
 COPY motor ./motor

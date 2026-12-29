@@ -9,6 +9,7 @@ import os from "node:os";
 import path from "node:path";
 import readline from "node:readline";
 import { geheugen, modelPad, motorDir, type Model } from "./modellen.js";
+import { maakRuimte } from "../virus/clamav.js";
 import { hulp } from "../hulp.js";
 import { kanAi } from "../processor.js";
 
@@ -48,6 +49,7 @@ async function start(model: Model): Promise<Motor> {
   stopMotor();
   if (!motorKan()) throw fail(501, "De assistent werkt niet op dit soort server");
   // Een model dat niet past zou de hele server (en dus je mail) laten vastlopen: dan liever nu een duidelijke melding.
+  if (geheugen().vrij < model.geheugen) await maakRuimte();
   const { vrij } = geheugen();
   if (vrij < model.geheugen) throw fail(503, "Je server heeft nu te weinig vrij geheugen voor de assistent. Probeer het straks opnieuw, kies een kleiner model of gebruik de assistent op je telefoon.");
   // Eén kern vrijhouden voor de rest van je cloud, als er meer dan één is.

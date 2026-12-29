@@ -109,7 +109,7 @@ export const ONDERWERPEN: Onderwerp[] = [
     vast: ["Elke server wordt met hetzelfde recept ingericht. Er gaat niets met de hand."],
     naar: ["veilig", "Beveiliging"], iso: "8.9 8.20 8.21 8.22", avg: "32", cbw: "e g", soc2: "CC6.6,CC7.1", privacy: "A.3", cloud: "8.35 8.36" },
   { id: "malware", groep: "techniek", naam: "Spam en virussen", wat: "Schadelijke mail, bestanden en websites krijgen geen kans.",
-    vast: ["Bestanden die iemand je stuurt, voert je cloud nooit uit. Een bestand bekijken kan zonder het te openen op je computer.", "Nieuwe mail gaat langs een spamfilter dat van iedereen apart leert. Een link die ergens anders heen gaat dan er staat, zet je cloud uit.", "Nepmail meldt iedereen met een knop in de mail. Wie dezelfde link krijgt, wordt gewaarschuwd."],
+    vast: ["Bestanden die iemand je stuurt, voert je cloud nooit uit. Een bestand bekijken kan zonder het te openen op je computer.", "Nieuwe mail gaat langs een spamfilter dat van iedereen apart leert. Een link die ergens anders heen gaat dan er staat, zet je cloud uit.", "Nepmail meldt iedereen met een knop in de mail. Wie dezelfde link krijgt, wordt gewaarschuwd.", "Een bijlage of bestand met een virus gaat op slot. Hoe grondig je cloud kan kijken, hangt af van je server en staat bij Virusscanner."],
     vraag: "Hoe zijn jullie computers beschermd tegen virussen en foute websites?",
     voorstel: "Op alle computers staat de virusscanner van het systeem aan en worden updates vanzelf gezet. Medewerkers installeren zelf geen software. De browser waarschuwt voor foute websites, en die waarschuwing negeren we niet. Nepmail melden we met de knop in de mail.",
     maanden: 12, iso: "8.7 8.23", avg: "32", cbw: "g", soc2: "CC6.8", privacy: "A.3" },

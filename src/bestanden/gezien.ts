@@ -9,6 +9,7 @@
  */
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { requireAuth, uid } from "../auth.js";
+import { blobSlot } from "../blobs.js";
 import { geldt } from "../beleid/index.js";
 import { registreerInstelling } from "../beleid/lijst.js";
 import { runtime } from "../cluster/runtime.js";
@@ -37,9 +38,10 @@ export const ZEG = "Wie dit met je deelt, ziet dat en wanneer je het opent.";
 
 export type Wie = { mens: number } | { link: string; sinds: number } | { klant: string; naam: string };
 /** Onthoud dat iemand dit opende. Gaat nooit mis: het bestand komt altijd, ook als dit niet lukt. */
-export function gezien(f: Pick<FileRow, "id" | "user_id">, wie: Wie, opgehaald = false, nu = Date.now()) {
+export function gezien(f: Pick<FileRow, "id" | "user_id"> & Partial<FileRow>, wie: Wie, opgehaald = false, nu = Date.now()) {
   try {
     if (("mens" in wie && wie.mens === f.user_id) || !f.id || (runtime.enabled && !runtime.isLeader()) || runtime.featuresBlocked() || !houdtBij(f.user_id)) return;
+    if (f.path && blobSlot.waarom?.(f.path)) return; // op slot door de virusscanner: het ging niet open
     const [hoe, id, naam, sinds] = "mens" in wie ? ["mens", String(wie.mens), "", null] : "link" in wie ? ["link", wie.link, linkNaam(wie.link), wie.sinds] : ["klant", wie.klant, wie.naam, null];
     const dag = dagHier(nu), er = db.prepare("SELECT laatst, keer, opgehaald FROM bestand_gezien WHERE file_id=? AND hoe=? AND wie=? AND dag=?").get(f.id, hoe, id, dag) as { laatst: number; keer: number; opgehaald: number } | undefined;
     if (er && nu - er.laatst < RUST && (opgehaald ? er.opgehaald : er.keer || er.opgehaald)) return; // hoort nog bij dezelfde keer

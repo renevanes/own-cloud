@@ -1,0 +1,3 @@
+Je cloud heeft een virusscanner: bijlagen in mail, bestanden die je via een link krijgt en wat je zelf uploadt worden op je eigen server nagekeken. Er gaat nooit een bestand naar een ander
+Zit er een virus in, of is het een programma dat zich voordoet als een document, dan gaat het bestand op slot. Bij een zipbestand met een wachtwoord of een document met macro's staat een waarschuwing
+Bij Mijn cloud, Veiligheid en toegang, Virusscanner zie je wat er op slot staat, haal je een slot eraf en kijk je alles een keer na. De volledige scanner heeft een server met 4 GB geheugen nodig; op een kleinere server doet je cloud een lichte controle

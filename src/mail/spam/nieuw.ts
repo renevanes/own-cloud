@@ -11,6 +11,7 @@ import { adressenUit, leesBericht } from "../lezen.js";
 import { linksUit, type Bericht } from "./kenmerken.js";
 import { beoordeel, type Oordeel } from "./oordeel.js";
 import { gemeld, keuze, modelVan } from "./stand.js";
+import { bijlageSignalen } from "../../virus/signaal.js";
 
 export interface Herkomst {
   /** Is dit bericht bewezen van dit adres? null = niet nagekeken. */
@@ -25,7 +26,7 @@ export function uitMail(m: ParsedMail): Bericht {
 }
 
 /** Iemand die je kent: een contact, of iemand aan wie je zelf schreef. */
-async function bekend(postvak: number, adres: string): Promise<boolean> {
+export async function bekend(postvak: number, adres: string): Promise<boolean> {
   if (!adres) return false;
   if ([postvak, ...leden(postvak)].some((wie) => isContact(wie, adres))) return true;
   const zoek = JSON.stringify(adres);
@@ -46,7 +47,7 @@ export async function naarSpam(raw: Buffer, postvak: number, h: Herkomst): Promi
     const o = beoordeel(b, {
       echt, antwoordNaar: adressenUit(m.replyTo)[0]?.address ?? null, heeftNummer: !!m.messageId, heeftDatum: m.headerLines.some((r) => r.key === "date"), heeftOntvanger: !!m.to || !!m.cc,
       lijst: m.headerLines.some((r) => r.key === "list-unsubscribe" || r.key === "list-id"),
-    }, model, h.opgehaald && k.opgehaald === "duidelijk" ? "voorzichtig" : k.streng, nep.size ? [{ punten: 3, zin: "Iemand in je cloud meldde eerder nepmail met deze link" }] : []);
+    }, model, h.opgehaald && k.opgehaald === "duidelijk" ? "voorzichtig" : k.streng, [...(nep.size ? [{ punten: 3, zin: "Iemand in je cloud meldde eerder nepmail met deze link" }] : []), ...bijlageSignalen(m.attachments)]);
     if (!o.spam) return null;
     // Pas nu, want bijna alle mail komt hier niet. Wie je kent of vaker leest komt altijd in je inbox, tenzij een ander zijn naam gebruikt.
     if (antwoord(postvak, m) || (echt !== false && (model.vertrouwd(`van:${b.adres}`) || await bekend(postvak, b.adres)))) return null;
