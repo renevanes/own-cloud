@@ -11,6 +11,7 @@ const wijstNaar = () => [...document.querySelectorAll<HTMLElement>('main:not([hi
   .map((e) => (e.dataset.deel ? `${location.hash.slice(1).split("/").slice(0, location.hash.startsWith("#deel/") ? 2 : 1).join("/")}/${e.dataset.deel}` : e.getAttribute("href")!.slice(1)).replace(/\/$/, "")).filter((h) => /^(deel|werk|thuis|instellingen)\//.test(h));
 /** Per scherm de knoppen die een venster openen; na ">>" een knop in dat venster. Een nieuw venster hoort hierbij, zonder woorden uit één taal. */
 const VENSTERS: Record<string, string[]> = {
+  "instellingen/bewaartermijnen": ["[data-nieuw=mail]", "[data-regel]", "[data-lijst]", "[data-los]"],
   "instellingen/toestellen": ["[data-toestel]"], "instellingen/sneltoetsen": ["[data-toon]"],
   "instellingen/compliance": ["[data-onderwerp=kader]", "[data-onderwerp=inloggen]", "[data-norm=nen7510]", "[data-lijst=verwerkingen]", "[data-lijst=verwerkingen] >> #complianceDlg [data-rij=mail]", "[data-lijst=voorvallen] >> #complianceDlg [data-nieuw]", "[data-iso]", "[data-iso] >> #complianceDlg summary >> #complianceDlg [data-nr='5.1']", "[data-dossier]"],
   vandaag: ["[data-omgeving-knop]", "[data-wacht]", "[data-wacht] >> #wachtDlg [data-voorstel]"], mail: ["#composeFab", "#composeFab >> #composeDlg .onderteken-rij button", "#composeFab >> #composeDlg button:text-matches('Vaste antwoorden|Saved replies')", "#composeFab >> #composeDlg button:text-matches('Uit je cloud|From your cloud')", "#mailFilter", "#mailWeergave"],
@@ -53,6 +54,10 @@ async function vul(page: Page) {
     const morgen = new Date(Date.now() + 864e5).toLocaleDateString("sv-SE"); await doe("POST", "/api/rooster/plan", { rooster: 0, wie: 1, dagen: [morgen], begin: 480, eind: 1020, pauze: 30, taak: LANG, notitie: LANG }); await doe("POST", "/api/rooster/plan", { rooster: 0, wie: null, dagen: [morgen], begin: 1080, eind: 1320, taak: LANG }); await doe("POST", "/api/rooster/delen", { rooster: 0, week: morgen });
     for (const [soort, velden] of [["zonder", { bedrag: 123456, winkel: LANG }], ["km", { van: LANG, naar: LANG, meters: 1234500, retour: true }]] as [string, object][]) { const { id } = await doe("POST", "/api/onkosten", { soort }); await doe("PATCH", `/api/onkosten/${id}`, { ...velden, omschrijving: `Overleg met ${LANG}`, project: LANG }); }
     await doe("POST", "/api/groepen", { naam: LANG, soort: "gezin", adres: "algemene-ledenvergadering-oudercommissie", leden: [{ id: 1, beheer: true }, { id: user.id }], delen: ["calendar"] });
+    // Een map met een bewaartermijn waar al iets overheen is, en een map die vastligt.
+    const oud = await doe("POST", "/api/bestanden/map", { naam: `${LANG} sollicitaties` }), vast = await doe("POST", "/api/bestanden/map", { naam: `${LANG} administratie` }), f = new FormData();
+    f.append("lastModified", String(Date.now() - 90 * 864e5)); f.append("file", new Blob(["x"]), `${LANG}.txt`); await fetch(`/api/bestanden/upload?map=${oud.id}`, { method: "POST", body: f });
+    await doe("POST", "/api/bewaartermijnen", { soort: "map", ding: String(oud.id), termijn: "4w", vanaf: "wijziging", vast: false, daarna: "vraag" }); await doe("PUT", `/api/bewaartermijnen/vast/${vast.id}`, { tot: "2040-12-31", reden: LANG });
   }, { LANG, ADRES });
   expect(await (await page.request.post("/__test/melding", { data: { soort: "cloud.opslag", titel: `De ruimte van ${LANG} is bijna vol`, tekst: `Je gebruikt 92 procent van je ruimte met ${ADRES}.`, link: "instellingen/opslag" } })).json()).toEqual({ ok: true });
   for (const wat of ["opslag", "faces"]) expect((await page.request.post(`/__test/${wat}`, { data: {} })).ok()).toBe(true);

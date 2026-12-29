@@ -9,9 +9,8 @@ export type Vanaf = (typeof VANAF)[number];
 /** vraag: het komt op de lijst en jij zegt ja. vanzelf: het gaat weg nadat het een tijd op de lijst stond. */
 export const DAARNA = ["niets", "vraag", "vanzelf"] as const;
 export type Daarna = (typeof DAARNA)[number];
-export const TERMIJNEN: readonly (readonly [string, string])[] = [
-  ["4w", "Vier weken"], ["3m", "Drie maanden"], ["6m", "Een half jaar"], ["12m", "Een jaar"], ["24m", "Twee jaar"], ["36m", "Drie jaar"], ["60m", "Vijf jaar"], ["84m", "Zeven jaar"], ["120m", "Tien jaar"], ["180m", "Vijftien jaar"], ["240m", "Twintig jaar"],
-];
+/** Van vier weken tot twintig jaar. Hoe ze heten staat in het scherm. */
+export const TERMIJNEN = ["4w", "3m", "6m", "12m", "24m", "36m", "60m", "84m", "120m", "180m", "240m"] as const;
 export interface Loop { termijn: string; vanaf: Vanaf }
 
 const DAG = 864e5, ms = (dag: string) => Date.parse(`${dag}T00:00:00Z`), alsDag = (x: number) => new Date(x).toISOString().slice(0, 10);

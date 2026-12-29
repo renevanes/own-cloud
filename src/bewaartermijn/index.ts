@@ -40,11 +40,11 @@ logSoorten("weg", { "termijn-bij": "Bewaartermijn gekozen", "termijn-losser": "B
 const DAG = 864e5, MAX_REGELS = 200;
 /** Zo lang staat iets op de lijst voordat het vanzelf weggaat, en zo lang wacht je cloud ook na een nieuwe of gewijzigde keuze. */
 export const RUIM = 14;
-const MAILMAPPEN: Record<string, string> = { inbox: "Postvak IN", archive: "Archief", sent: "Verzonden" };
+const MAILMAPPEN = ["inbox", "archive", "sent"];
 const dicht = () => runtime.featuresBlocked() ?? (runtime.featureMissing(FEATURE) ? "Je servers worden nog bijgewerkt. Bewaartermijnen kan zodra alle dataservers de nieuwste versie draaien." : null);
 
 const mapNaam = (r: Regel) => { const p = pathOf(db, Number(r.ding)); return p.length ? p : null; };
-const naamVan = (r: Regel) => (r.soort === "map" ? mapNaam(r)?.at(-1)?.name ?? "" : r.soort === "label" ? r.ding : MAILMAPPEN[r.ding] ?? r.ding);
+const naamVan = (r: Regel) => (r.soort === "map" ? mapNaam(r)?.at(-1)?.name ?? "" : r.ding);
 const tel = async (r: Regel, baan: "mensen" | "achtergrond" = "mensen") => {
   const n = r.daarna === "niets" ? 0 : (await telling(r, dagHier(), Date.now(), baan)).aantal;
   if (n !== r.open) db.prepare("UPDATE bewaarregels SET open = ? WHERE id = ?").run(n, r.id);
@@ -55,7 +55,7 @@ const losser = (oud: Regel, nieuw: Pick<Regel, "termijn" | "vast" | "vanaf">) =>
 const weken = (t: string) => Number(t.slice(0, -1)) * (t.endsWith("m") ? 4.35 : 1);
 
 interface Invoer { termijn: string; vanaf: Regel["vanaf"]; vast: Regel["vast"]; daarna: Regel["daarna"] }
-const INVOER = { termijn: { enum: TERMIJNEN.map(([t]) => t) }, vanaf: { enum: VANAF }, vast: integer(0, 2), daarna: { enum: DAARNA } };
+const INVOER = { termijn: { enum: TERMIJNEN }, vanaf: { enum: VANAF }, vast: integer(0, 2), daarna: { enum: DAARNA } };
 function klopt(soort: Regel["soort"], ding: string, i: Invoer) {
   if (soort !== "map" && i.vanaf === "komst") throw fout(400, "Bij mail telt de datum van het bericht.");
   if (soort !== "map" && i.vast === 2) i.vast = 1; // een bericht verandert nooit
@@ -114,8 +114,8 @@ async function mailPrullenbak(nu: number) {
 const weggezet = (user: number): string[] => { try { return JSON.parse(getSetting(`bewaar_voorstel_weg:${user}`) ?? "[]"); } catch { return []; } };
 /** Mappen en labels waarvan de naam bij een bekende termijn past, en die nog geen termijn hebben. */
 async function voorstellen(e: Eigenaar) {
-  const niet = new Set(weggezet(e.id)), uit: { van: number; soort: "map" | "label"; ding: string; naam: string; voorbeeld: string; waarom: string }[] = [];
-  const erbij = (soort: "map" | "label", ding: string, naam: string) => { const v = voorbeeldVoor(naam); if (v && !niet.has(`${soort}:${ding}`)) uit.push({ van: e.id, soort, ding, naam, voorbeeld: v.id, waarom: v.waarom }); };
+  const niet = new Set(weggezet(e.id)), uit: { van: number; soort: "map" | "label"; ding: string; naam: string; voorbeeld: string }[] = [];
+  const erbij = (soort: "map" | "label", ding: string, naam: string) => { const v = voorbeeldVoor(naam); if (v && !niet.has(`${soort}:${ding}`)) uit.push({ van: e.id, soort, ding, naam, voorbeeld: v.id }); };
   if (e.bestanden) {
     const al = new Set(regelsVan(e.id, "map").map((r) => Number(r.ding))), mappen = await ernaast<{ id: number; name: string; parent_id: number | null }>("SELECT id, name, parent_id FROM files WHERE user_id = ? AND is_folder = 1 AND deleted_at IS NULL ORDER BY id").all(e.id);
     const per = new Map(mappen.map((m) => [m.id, m])), onder = (m: { parent_id: number | null }) => { for (let op = m.parent_id, n = 0; op !== null && n < 100; n++) { const o = per.get(op); if (!o) return false; if (al.has(op) || voorbeeldVoor(o.name)) return true; op = o.parent_id; } return false; };
@@ -153,10 +153,10 @@ export function bewaartermijnRoutes(app: FastifyInstance) {
   });
 
   app.post<{ Body: Invoer & { van?: number; soort: Regel["soort"]; ding: string } }>("/api/bewaartermijnen", { schema: { body: object({ van: integer(1), soort: { enum: ["map", "label", "mailmap"] }, ding: { ...string(1000), minLength: 1 }, ...INVOER }, ["soort", "ding", "termijn", "vanaf", "vast", "daarna"]) } }, async (req) => {
-    const b = req.body, e = van(req, b.van, b.soort === "map" ? "bestanden" : "mail"), ik = uid(req), nu = Date.now(); klopt(b.soort, b.ding, b);
-    let ding = b.ding;
-    if (b.soort === "map") { const f = getFile(Number(ding)); if (!f || f.user_id !== e.id || !f.is_folder || f.deleted_at) throw fout(404, "Deze map bestaat niet meer."); ding = String(f.id); }
-    else if (b.soort === "label" ? !labelsOf(e.id).includes(ding) : !(ding in MAILMAPPEN)) throw fout(404, "Dit label bestaat niet meer.");
+    const b = req.body, ik = uid(req), nu = Date.now(), f = b.soort === "map" ? getFile(Number(b.ding)) : undefined, ding = f ? String(f.id) : b.ding; klopt(b.soort, ding, b);
+    if (b.soort === "map" && (!f?.is_folder || f.deleted_at)) throw fout(404, "Deze map bestaat niet meer.");
+    const e = van(req, f?.user_id ?? b.van, f ? "bestanden" : "mail"); // een map is van jou of van een groep: dat weet je cloud zelf
+    if (!f && (b.soort === "label" ? !labelsOf(e.id).includes(ding) : !MAILMAPPEN.includes(ding))) throw fout(404, "Dit label bestaat niet meer.");
     if (regelsVan(e.id, b.soort).some((r) => r.ding === ding)) throw fout(409, "Hier staat al een bewaartermijn op.");
     if ((db.prepare("SELECT COUNT(*) FROM bewaarregels WHERE user_id = ?").pluck().get(e.id) as number) >= MAX_REGELS) throw fout(400, `Je kunt hooguit ${MAX_REGELS} bewaartermijnen hebben.`);
     const id = crypto.randomUUID();

@@ -7,6 +7,7 @@
  "Nog geen regels": "No rules yet",
  "Tweede stap uit": "Second step off",
  "Staat uit": "Off",
+ "1 lijst om te bekijken": "1 list to review",
  "1 server, 1 back-up": "1 server, 1 backup",
  "1 in gebruik": "1 in use",
  "1 gast": "1 guest",
@@ -19,6 +20,7 @@
  "1 server, {0} back-ups": "1 server, {0} backups",
  "Gelukt, gisteren": "Succeeded yesterday",
  "Via je aanbieder": "Through your provider",
+ "{0} lijsten om te bekijken": "{0} lists to review",
  "Gelukt, vandaag nog": "Succeeded today",
  "Nog niet gelukt": "Not yet succeeded"
 }

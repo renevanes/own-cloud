@@ -6,6 +6,7 @@
 import type { FastifyInstance } from "fastify";
 import { requireAuth, uid } from "./auth.js";
 import { beleidVan } from "./beleid/index.js";
+import { wachtOpJa } from "./bewaartermijn/stand.js";
 import { PROFIELEN } from "./cluster/afweging.js";
 import { voorkeur } from "./cluster/profiel.js";
 import { runtime } from "./cluster/runtime.js";
@@ -37,6 +38,7 @@ export function nuVan(me: number): Record<string, string> {
   const uit: Record<string, string> = { beveiliging: heeftTweedeStap(me) ? "Tweede stap aan" : "Tweede stap uit" };
   // Wat ook bij Werkomgeving staat komt daarvandaan, dan zeggen ze altijd hetzelfde.
   for (const k of keuzesNu(me)) if (["thema", "gebruik"].includes(k.id) && k.nu) uit[k.id] = k.nu;
+  const klaar = wachtOpJa(me); if (klaar) uit.bewaartermijnen = klaar === 1 ? "1 lijst om te bekijken" : `${klaar} lijsten om te bekijken`;
   if (me !== OWNER_ID) return uit;
   const regels = Object.keys(beleidVan("cloud")).length, mensen = countUsers(), gasten = tel("SELECT COUNT(*) FROM gasten"), svc = clusterService();
   uit.afspraken = regels === 0 ? "Nog geen regels" : regels === 1 ? "1 regel" : `${regels} regels`;

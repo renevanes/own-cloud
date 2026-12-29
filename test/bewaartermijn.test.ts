@@ -81,7 +81,7 @@ test("vastzetten: niet weg, niet anders, niet uit de map, via welke weg ook", as
   ok(await call("PUT", `/api/bewaartermijnen/vast/${map.id}`, { tot, reden: "Belastingdienst" }));
   for (const id of [f.id, sub.id, map.id]) nee(await call("DELETE", `/api/bestanden/${id}`), /ligt/);
   nee(await call("PATCH", `/api/bestanden/${f.id}`, { map: elders.id }), /binnen die map/); ok(await call("PATCH", `/api/bestanden/${f.id}`, { map: map.id })); ok(await call("PATCH", `/api/bestanden/${f.id}`, { map: sub.id, naam: "balans 2025.pdf" }));
-  assert.throws(() => zet(1, sub.id, "balans 2025.pdf", NU, "andere inhoud"), /anders worden/); assert.throws(() => trash(getFile(map.id)!), /ligt iets vast/);
+  assert.throws(() => zet(1, sub.id, "balans 2025.pdf", NU, "andere inhoud"), /niets anders in/); assert.throws(() => trash(getFile(map.id)!), /ligt iets vast/);
   copyTree(getFile(f.id)!, 1, elders.id, "kopie.pdf"); // een kopie is vrij
   const kopie = db.prepare("SELECT id FROM files WHERE parent_id = ?").pluck().get(elders.id) as number; ok(await call("DELETE", `/api/bestanden/${kopie}`));
   const s = ok(await call("GET", `/api/bewaartermijnen/vast/${f.id}`)); assert.deepEqual(s.slot, { tot, map: "Boeken 2025" }); assert.equal(s.eigen, null);
@@ -99,7 +99,7 @@ test("een termijn die vastzet: wat nog moet blijven kan niet weg, wat erover is 
   const r = await termijn({ soort: "map", ding: map.id, termijn: "84m", vanaf: "jaar", vast: 1 }); assert.equal(r.open, 1);
   nee(await call("DELETE", `/api/bestanden/${nieuw.id}`), new RegExp(`31 december ${vast.slice(0, 4)}`)); nee(await call("DELETE", `/api/bestanden/${map.id}`), /ligt iets vast/);
   zet(1, map.id, "nieuw.pdf", Date.UTC(jaar - 2, 1, 1), "verbeterd"); // anders worden mag bij deze keuze
-  ok(await call("PATCH", `/api/bewaartermijnen/${r.id}`, { termijn: "84m", vanaf: "jaar", vast: 2, daarna: "vraag" })); assert.throws(() => zet(1, map.id, "nieuw.pdf", NU, "nog eens"), /anders worden/);
+  ok(await call("PATCH", `/api/bewaartermijnen/${r.id}`, { termijn: "84m", vanaf: "jaar", vast: 2, daarna: "vraag" })); assert.throws(() => zet(1, map.id, "nieuw.pdf", NU, "nog eens"), /niets anders in/);
   ok(await call("DELETE", `/api/bestanden/${oud.id}`));
   ok(await call("PATCH", `/api/bewaartermijnen/${r.id}`, { termijn: "12m", vanaf: "wijziging", vast: 0, daarna: "vraag" })); ok(await call("DELETE", `/api/bestanden/${nieuw.id}`));
   assert.ok(ok(await call("GET", "/api/logboek?aantal=50")).regels.some((x: any) => x.soort === "termijn-losser"));

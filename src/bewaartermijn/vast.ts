@@ -50,11 +50,12 @@ export function slotOp(f: { id: number; user_id: number }, vandaag = dagHier()):
   return uit;
 }
 const datum = (dag: string) => new Date(`${dag}T12:00:00Z`).toLocaleDateString("nl-NL", { day: "numeric", month: "long", year: "numeric" });
-const hoe = (s: Slot) => `Je ziet waarom bij Instellingen, Opslag en gegevens, Bewaartermijnen.${s.map ? " Het komt door de map waar het in staat." : ""}`;
 /** Gooit een fout als dit niet weg mag, of (met `anders`) als de inhoud niet mag veranderen. */
 export function magBestand(f: { id: number; user_id: number; is_folder: number }, anders = false) {
-  const s = slotOp(f); if (!s || (anders && !s.anders)) return;
-  throw fout(423, `${f.is_folder ? "In deze map ligt iets vast" : "Dit bestand ligt vast"} tot en met ${datum(s.tot)}. Daarom kan ${f.is_folder ? "hij" : "het"} niet ${anders ? "anders worden" : "weg"}. ${hoe(s)}`);
+  const s = slotOp(f); if (!s || (anders && !s.anders)) return; const tot = datum(s.tot);
+  if (anders) throw fout(423, `Dit bestand ligt vast tot en met ${tot}. Tot die tijd kan er niets anders in komen. Bij Bewaartermijnen zie je waarom.`);
+  if (f.is_folder) throw fout(423, `In deze map ligt iets vast tot en met ${tot}. Daarom kan hij niet weg. Bij Bewaartermijnen zie je waarom.`);
+  throw fout(423, s.map ? `Dit bestand ligt vast tot en met ${tot}, door de map waar het in staat. Daarom kan het niet weg.` : `Dit bestand ligt vast tot en met ${tot}. Daarom kan het niet weg.`);
 }
 /** Wat vastligt door de map waar het in staat, blijft in die map. */
 export function magVerhuizen(f: { id: number; user_id: number }, naar: number | null) {
@@ -65,8 +66,7 @@ export function magVerhuizen(f: { id: number; user_id: number }, naar: number | 
 /** Iemand gaat weg en zijn bestanden of mail gaan naar een ander: wat vastligt blijft dat, en de termijnen gaan mee. Binnen een transactie aanroepen. */
 export function termijnenMee(wat: "bestanden" | "mail", van: number, naar: number) {
   if (!kan()) return;
-  const soort = wat === "bestanden" ? "soort = 'map'" : "soort IN ('label','mailmap')";
-  for (const t of ["bewaarregels", "bewaar_verslag"]) db.prepare(`UPDATE OR IGNORE ${t} SET user_id = ? WHERE user_id = ? AND ${soort}`).run(naar, van);
+  for (const t of ["bewaarregels", "bewaar_verslag"]) for (const soort of wat === "bestanden" ? ["map"] : ["label", "mailmap"]) db.prepare(`UPDATE OR IGNORE ${t} SET user_id = ? WHERE user_id = ? AND soort = ?`).run(naar, van, soort);
   db.prepare("UPDATE bewaar_houd SET user_id = ? WHERE user_id = ? AND soort = ?").run(naar, van, wat === "bestanden" ? "bestand" : "mail");
   db.prepare(`UPDATE ${wat === "bestanden" ? "vastgezet" : "mail_weg"} SET user_id = ? WHERE user_id = ?`).run(naar, van);
 }
