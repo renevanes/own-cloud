@@ -1,0 +1,29 @@
+/* Duotoon: de foto in één kleur, die van je thema. Daarop de dag als een heel groot getal, en vlakken die tegen elkaar en tegen de rand aan staan. */
+@font-face { font-family: "Schibsted Grotesk"; font-weight: 400 900; font-display: swap; src: url("letter.woff2") format("woff2"); }
+:root[data-skin=duotoon] {
+  --volkleur: light-dark(var(--accent), oklch(from var(--accent) .4 .14 h)); --opvol: light-dark(var(--accent-ink), #fff); --blok: var(--vol-panel); --lijn: 1px solid var(--vol-line); --tint-licht: oklch(from var(--accent) .86 .1 h); --tint-diep: oklch(from var(--accent) .27 .14 h);
+  & body {
+    --behang: var(--vol-bg); --blad: transparent; --vel: var(--vol-panel); --vel-schaduw: none; --kaart: var(--vol-panel); --kaart-rand: var(--lijn); --kaart-schaduw: none; --veld: var(--vol-sunk); --veld-rand: 1px solid transparent;
+    --kop-vlak: none; --kop-rand: 0; --balk-vlak: var(--vol-panel); --balk-rand: 0;
+  }
+  & :is(h1, h2) { font-weight: 740; letter-spacing: -.035em; } & h3 { font-weight: 680; letter-spacing: -.015em; } & :is(.ava, .tegel) { border-radius: 0; } & .tegel { background: var(--accent-soft); color: var(--accent); } & .ava { background: var(--accent-soft); color: var(--accent); font-weight: 700; }
+
+  & #app :is([data-stuk=datum], .bovenbalk) { --op-foto: ja; } & [data-stuk=datum] { color: #fff; } & .dt-getal { font-weight: 780; } & .dt-dag { font-weight: 700; }
+  & .opbouw { --tg-rand: transparent; --op-kier: 0px; } & .opbouw :is(.stuk, .op-vel) { border-radius: 0; } & .tegelknop { border-radius: 0; } & [data-stuk=straks] { --st-vlak: var(--volkleur); --st-inkt: var(--opvol); --st-knop: var(--volkleur); } & .st-kop { font-weight: 600; } & .st-kop b { border-radius: 0; } & .st-open b { font-weight: 720; letter-spacing: -.035em; } & .st-doen .st-knop { border-radius: 0; }
+  & .op-naast > .stuk { --tg-vlak: var(--blok); } & .op-naast > .stuk + .stuk { border-left: var(--lijn); } & .tg-label .ic { display: none; } & .tg-getal { font-weight: 720; } & [data-stuk=vrij] { --tg-vlak: var(--accent-soft); }
+  & .op-vel, & .op-rol { border: 0; border-radius: 0; background: var(--blok); } & .wacht-knop { border-radius: 0; border-color: transparent; background: var(--accent-soft); color: var(--accent); } & .pr-vak { border-radius: 0; background: color-mix(in srgb, var(--k) 11%, var(--blok)); } & .pr-vak::before { left: 0; top: 0; bottom: 0; border-radius: 0; } & .pr-kaart.zo .pr-vak { background: var(--volkleur); color: var(--opvol); } & .pr-kaart.zo .pr-vak::before { background: currentColor; }
+
+  & .messages li[data-id] { border-radius: 0; } & .messages li[data-id] + li[data-id]:not([data-kop])::after { content: ""; position: absolute; top: 0; left: 14px; right: 14px; border-top: var(--lijn); } & .messages li.active { background: var(--accent-soft); } & .messages li.unread :is(.from, .subj) { font-weight: 700; } & .reader .actions { border-bottom: 0; } & .bijlage { border: var(--lijn); border-radius: 0; }
+
+  @media (max-width: 900px) {
+    & #achterFoto { bottom: auto; height: max(46lvh, 360px); }
+    & #app > .bovenbalk { --text: #fff; --muted: #fff; --accent: #fff; color: #fff; padding-top: calc(4px + env(safe-area-inset-top)); } & .tab:not(#tab-vandaag) { background: var(--vol-panel) !important; } & #schermTitel:not(.lang) { font-size: 30px; font-weight: 760; letter-spacing: -.04em; }
+    & .opbouw { --op-rand: 0px; } & [data-stuk=datum] { display: flex; flex: 1 0 auto; flex-direction: column; justify-content: flex-end; min-height: 236px; padding: 0 16px 22px; } & .dt-getal { font-size: 168px; margin-left: -8px; } & .dt-dag { font-size: min(27px, 5.8vw); } & [data-stuk=straks] { padding: 16px 18px; } & .op-naast { border-bottom: var(--lijn); } & .opbouw > .op-rol { flex: 0 1 34dvh; margin: 0; padding: 12px 18px; } & #balkNieuw { border-radius: 0; }
+  }
+  @media (min-width: 901px) {
+    & #achterFoto { top: 62px; right: auto; width: 47.06vw; } & #app { background: none; --balk-grond: transparent; } & #app > .topbar { background: var(--tint-diep); color: #fff; } & .topbar .ghost { color: #fff; } & .tabs button { border-radius: 0; color: #fff; font-weight: 600; } & .tabs button.active { background: #fff; color: #10151c; } & #balkNieuw { border-radius: 0; background: #fff; color: #10151c; }
+    & #tab-vandaag#tab-vandaag { margin: 0; border: 0; border-radius: 0; background: none; box-shadow: none; } & #tab-vandaag > .opbouw { gap: 0; padding: 0; } & .op-kolom { gap: 0; } & .op-kolom + .op-kolom { background: var(--blok); } & .op-kolom:nth-child(3) { border-left: var(--lijn); }
+    & [data-stuk=datum] { display: flex; flex: 1; flex-direction: column; padding: 16px 28px 30px; } & [data-stuk=datum] .stuk-kopdag { margin-bottom: auto; } & .dt-getal { font-size: min(34vh, 330px); margin-left: -14px; } & .dt-dag { font-size: min(44px, 2.9vw); } & .dt-maand { font-size: min(20px, 1.5vw); } & [data-stuk=straks] { padding: 26px 30px; } & .st-open b { font-size: 44px; }
+    & #app[data-boven] .tabs button { padding: 0 11px; font-size: 14px; } & .tab:not(#tab-vandaag) { background: var(--vol-panel); margin: 0 !important; border: 0 !important; border-radius: 0; }
+  }
+}

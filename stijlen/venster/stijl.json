@@ -1,0 +1,28 @@
+{
+  "id": "venster",
+  "naam": "Venster",
+  "versie": 1,
+  "bouwstenen": 6,
+  "over": {
+    "nl": "Je foto als een groot raam tussen vlakken met cijfers. De kleuren van de vlakken komen uit de foto die je kiest.",
+    "en": "Your photo as a large window among tiles with numbers. The colours of the tiles come from the photo you choose."
+  },
+  "kleur": { "h": 235, "c": 1, "kleur": "#2c6a94" },
+  "hoeken": "rond",
+  "vormen": {},
+  "opbouw": {
+    "vandaag": {
+      "titel": "datum",
+      "telefoon": [{ "rol": ["zicht", { "naast": ["postgetal", "takengetal"] }, "uren", ["wacht"], "rest"] }],
+      "computer": [
+        { "breed": 10, "stukken": ["zicht", { "naast": ["postgetal", "takengetal", "vrij"] }] },
+        { "breed": 5, "stukken": ["uren", ["wacht"], { "rol": ["rest"] }] },
+        { "breed": 5, "stukken": [["programma"]] }
+      ]
+    },
+    "mail": { "naast": ["programma"] },
+    "bericht": { "onder": ["antwoord"] },
+    "balk": { "telefoon": "zweeft", "computer": "breed" },
+    "achter": "foto-vak"
+  }
+}

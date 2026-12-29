@@ -10,7 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 /** Welke vormen de app kan tekenen (web/shared/bouwstenen.js). Een hoger getal = er kwam een bouwsteen bij die een stijl nodig kan hebben. */
-export const BOUWSTENEN = 5;
+export const BOUWSTENEN = 6;
 export const VORMEN = {
   dag: ["rug", "balken", "wijzerplaat", "koers", "halten", "plan", "guilloche", "ramen"],
   cijfers: ["staafjes", "getallen", "klokjes", "lijntjes", "halten", "maten", "rozetten", "ramen"],
@@ -39,14 +39,16 @@ export interface Opbouw {
   /** De balk met knoppen, zie BALK. */
   balk?: { telefoon?: (typeof BALK.telefoon)[number]; computer?: (typeof BALK.computer)[number] };
   /** Achter alle schermen het licht van de dag: heel zacht, en het loopt mee met de tijd. Dit hoort bij de stijl zelf en is niet los te kiezen. */
-  achter?: "licht" | "foto";
+  achter?: (typeof ACHTER)[number];
 }
 /** Overal komt er een knop Nieuw bij, behalve bij `zoek`: dat is één veld om iets te zoeken of te doen. `zweeft`: los van de rand. `breed`: namen naast de iconen, `boven`: een rij bovenaan. */
 export const BALK = { telefoon: ["plus", "zweeft", "zoek"], computer: ["plus", "breed", "boven", "zoek"] } as const;
+/** `licht`: het licht van de dag. De andere zijn een foto die iemand zelf kiest: zoals hij is, altijd donker met witte letters, in één kleur (die van het thema), of in het vak van het stuk `zicht` (web/features/achterfoto.js). */
+export const ACHTER = ["licht", "foto", "foto-donker", "foto-tint", "foto-vak"] as const;
 export const SCHERMEN = ["vandaag", "mail", "bericht", "balk"] as const;
 /** De stukken per plaats waar ze op passen; dezelfde als in web/stukken (test/opbouw.test.ts). `rest` is wat iemand zelf op Vandaag zette en nog nergens staat. */
 export const STUKKEN = {
-  vandaag: ["daarna", "dagbalk", "groet", "later", "lucht", "postgetal", "postlijst", "programma", "rest", "straks", "takengetal", "tijdlijn", "uren", "vrij", "wacht", "week", "zicht", "zin"],
+  vandaag: ["daarna", "dagbalk", "datum", "groet", "later", "lucht", "postgetal", "postlijst", "programma", "rest", "straks", "takengetal", "tijdlijn", "uren", "vrij", "wacht", "week", "zicht", "zin"],
   mail: ["dagbalk", "programma", "tijdlijn", "week"], boven: ["eerst"], bericht: ["acties", "antwoord"],
 } as const;
 
@@ -68,7 +70,7 @@ export function opbouwFout(o: unknown): string | null {
   if (o.mail !== undefined && !(ding(o.mail) && Object.keys(o.mail).length && alleen(o.mail, "naast", "boven") && (o.mail.naast === undefined || rij("mail", o.mail.naast)) && (o.mail.boven === undefined || rij("boven", o.mail.boven)))) return "opbouw van mail klopt niet";
   if (o.bericht !== undefined && !(ding(o.bericht) && alleen(o.bericht, "onder") && rij("bericht", o.bericht.onder))) return "opbouw van bericht klopt niet";
   if (o.balk !== undefined && !(ding(o.balk) && alleen(o.balk, "telefoon", "computer") && eenVan(o.balk.telefoon, BALK.telefoon) && eenVan(o.balk.computer, BALK.computer))) return "opbouw van de balk klopt niet";
-  return eenVan(o.achter, ["licht", "foto"]) ? null : "achter is licht, foto of niets";
+  return eenVan(o.achter, ACHTER) ? null : `achter is ${ACHTER.join(", ")} of niets`;
 }
 
 export interface Stijl {

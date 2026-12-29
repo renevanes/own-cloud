@@ -64,7 +64,7 @@ function maak({ api, esc, me, post, agenda, metTerugknop, naarScherm }, delen) {
   /** De kolommen op de computer, elk met zijn eigen breedte. */
   const kolommen = (hoe) => hoe.computer.map((k) => { const kolom = document.createElement("div"); kolom.className = "op-kolom"; kolom.style.flexGrow = k.breed; kolom.append(...zet(k.stukken, opDag)); return kolom; });
   const vak = document.createElement("div"); vak.className = "opbouw"; dag.append(vak); vak.hidden = true;
-  let staat = "", opDag = [];
+  let staat = "", opDag = []; new ResizeObserver(() => window.dispatchEvent(new Event("opfoto"))).observe(vak); // er kwam een melding boven, of iets werd hoger: de letters op de foto schoven mee
   function bouwDag() {
     const hoe = van("vandaag"), soort = smal.matches ? "telefoon" : "computer", nu = hoe ? soort + JSON.stringify([hoe[soort], hoe.boven]) : ""; if (nu === staat) return; staat = nu;
     // Wat van het scherm zelf is gaat eerst terug naar zijn plek; de stukken worden opnieuw gemaakt.
@@ -84,7 +84,7 @@ function maak({ api, esc, me, post, agenda, metTerugknop, naarScherm }, delen) {
   function tekenDag(d) {
     const nu = Date.now(), begin = new Date(nu).setHours(0, 0, 0, 0); if (gekozen === null || gekozen < begin) gekozen = begin; achter();
     laatst = { ...d, nu, begin, gekozen, wacht: delen.ochtend.wacht(), kleur: (e) => d.kleuren.get(e.calendar_id) ?? "#5b6470" };
-    for (const s of opDag) s.teken(laatst);
+    for (const s of opDag) s.teken(laatst); window.dispatchEvent(new Event("opfoto")); // wat er los op een foto staat, staat nu op zijn plek
   }
 
   // ───────── Mail ─────────
