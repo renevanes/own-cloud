@@ -5,6 +5,7 @@ import { rpc } from "../cluster/transport.js";
 import { GeenVoorraad } from "../cluster/voorraad.js";
 import { request } from "../verkeer.js";
 import * as extras from "./extras.js";
+import { netGestart } from "./gelijk.js";
 import type { Kluis } from "./routes/basis.js";
 import type { AdminConfig } from "./vault.js";
 
@@ -116,6 +117,7 @@ export async function startLaunch(k: Kluis, c: AdminConfig, first: { provider: s
     c.console.firstLaunch = { at: Date.now(), nodeId: r.nodeId, provider: first.provider, region: first.region, clusterUrl: r.clusterUrl, apiUrl: r.info.apiUrl };
     c.console.done = true;
     c.console.step = "klaar";
+    netGestart(c, extras.DIENST_URL());
     delete c.console.startPoging;
     k.bewaar();
     launch.appUrl = k.appUrl(c);

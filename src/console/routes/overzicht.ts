@@ -1,13 +1,18 @@
 /** Het overzicht: hoe staat je cloud ervoor, wat kost hij, en opdrachten aan de draaiende cloud. */
-import { adminProof, clusterStatus, saveAdminCopy, sendJob } from "../../cluster/admin.js";
+import { adminProof, clusterStatus, sendJob } from "../../cluster/admin.js";
 import { keysFor } from "../../cluster/config.js";
 import { rpc } from "../../cluster/transport.js";
 import { bekend, budget, kosten, status } from "../overzicht.js";
 import { stand } from "../starten.js";
 import type { Kluis, Routes } from "./basis.js";
 
+let gelijkOp = 0;
 export function overzichtRoutes(s: Routes, k: Kluis) {
-  s.get("/api/status", async () => status(k.cfg(), stand(), k.appUrl(k.cfg())));
+  s.get("/api/status", async () => {
+    // Staat het overzicht open, dan halen we af en toe op wat er in de cloud zelf veranderde (gelijk.ts).
+    if (k.cfg().console.done && Date.now() - gelijkOp > 5 * 60_000) { gelijkOp = Date.now(); k.save(); }
+    return status(k.cfg(), stand(), k.appUrl(k.cfg()));
+  });
 
   // ── Kosten en budget (zie costs.ts) ──
   s.get<{ Querystring: { fresh?: string } }>("/api/costs", async (req) => kosten(k.cfg(), k.storeOffers(), req.query.fresh === "1"));
@@ -28,7 +33,6 @@ export function overzichtRoutes(s: Routes, k: Kluis) {
     const pol = Object.fromEntries(Object.entries(req.body).filter(([n]) => allowed.includes(n)));
     Object.assign(c.policy, pol);
     k.save();
-    await saveAdminCopy(c);
     const st = await clusterStatus(c, bekend(c));
     if (st.leaderUrl) await rpc(keysFor(c).cluster, st.leaderUrl, { type: "setPolicy", policy: pol, proof: adminProof(c.masterKey!, pol) }, 5000).catch(() => null);
     return { ok: true };

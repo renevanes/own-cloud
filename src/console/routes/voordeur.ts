@@ -3,6 +3,7 @@ import type { StoreConfig } from "../../cluster/stores.js";
 import * as extras from "../extras.js";
 import { leesBladCode, zoekMetBlad } from "../herstelsleutel.js";
 import { bewaarLogin, cloudConfig, dienstConfig, klantConfig, type CloudInput } from "../nieuwekluis.js";
+import { AlEenBlad, haalOp, vergeetOpgehaald } from "../ophalen.js";
 import type { AdminConfig } from "../vault.js";
 import type { Aanbod, Antwoord, Routes, Verzoek } from "./basis.js";
 import { brandCached } from "./dienst.js";
@@ -18,7 +19,7 @@ export interface Voordeur extends Aanbod {
 }
 
 interface Slot { passphrase?: string; useKey?: boolean }
-const fout = (e: unknown) => ({ error: (e as Error).message });
+export const fout = (e: unknown) => ({ error: (e as Error).message, ...(e instanceof AlEenBlad ? { blad: e.blad } : {}) });
 
 /** Inloggen bij de dienst vóórdat er een kluis is (herstellen op een nieuw apparaat). Alleen in het geheugen. */
 let herstel: { email: string; token?: string; base?: string } | null = null;
@@ -56,7 +57,7 @@ export function voordeurRoutes(s: Routes, v: Voordeur) {
         if (!metSleutel && (b.passphrase ?? "").length < 12) throw new Error("Kies een wachtwoordzin van minstens 12 tekens");
         v.maak(reply, b.passphrase ?? "", c, metSleutel);
       } catch (e) { return reply.code(400).send(fout(e)); }
-      herstel = null;
+      herstel = null; vergeetOpgehaald();
       return { ok: true };
     });
 
@@ -112,6 +113,9 @@ export function voordeurRoutes(s: Routes, v: Voordeur) {
     // Een kluis alleen voor een Dienst (herstelkopie uit zijn back-upbucket) heeft geen cloud om "klaar" te zijn.
     return { ...c, console: { ...c.console, ...(c.console?.alleenDienst ? {} : { step: "klaar", done: true }), keyConfirmed: true } };
   });
+
+  // De cloud draait nog, maar staat hier niet in de kluis: met een code uit de cloud zelf (ophalen.ts).
+  nieuw<{ Body: Slot & { adres?: string; code?: string; toch?: boolean } }>("/api/setup/ophalen", BEZET, (b) => haalOp(b));
 
   // Herstellen via de Eigen Cloud Dienst: inloggen met een code; opslag en sleutels komen uit je pakket.
   s.post<{ Body: { email: string; url?: string } }>("/api/recover/dienst/login", async (req, reply) => {

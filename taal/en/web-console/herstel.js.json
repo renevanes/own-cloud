@@ -3,7 +3,9 @@
  "Liever overtypen": "Type it in instead",
  "Pak je herstelblad erbij. Met de code die erop staat komt alles terug.": "Get your recovery sheet. The code on it brings everything back.",
  "Je cloud terughalen": "Get your cloud back",
+ "Mijn cloud draait nog": "My cloud is still running",
  "De foto blijft op {0}. Staat er geen code op je blad, typ het dan over.": "The photo stays on {0}. If there is no code on your sheet, type it in.",
+ "Staat je cloud nog niet in Beheer, dan zet je hem erin met een code uit je cloud.": "If your cloud is not in Management yet, you add it with a code from your cloud.",
  "Kies een foto van de code": "Choose a photo of the code",
  "Maak een foto van de code": "Take a photo of the code"
 }

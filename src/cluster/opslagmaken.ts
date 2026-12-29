@@ -1,12 +1,13 @@
 /**
  * Een nieuwe opslagplaats helemaal klaarzetten bij een aanbieder: maken, instellen, een eigen beperkte sleutel, en proberen of het echt werkt. De
  * sterke sleutel van de eigenaar komt alleen langs als `velden` en gaat nergens anders heen. Dit bestand gebruikt daarom geen bestanden, processen of
- * instellingen van een server: zo kan de console in de app het later ook, en gaat de sterke sleutel dan niet meer langs je cloud.
+ * instellingen van een server: Beheer doet het er ook mee (../console/opslaglaten.ts), en dan gaat de sterke sleutel niet langs je cloud.
  */
 import crypto from "node:crypto";
 import { sleep } from "./adapters/http.js";
 import type { ProviderAdapter, StorageRegion } from "./adapters/types.js";
 import { prepareStore, type StepResult } from "./admin.js";
+import { klasse } from "./lagen.js";
 import { makeStore, type StoreConfig } from "./stores.js";
 
 /** Kan deze sleutel lezen, zoeken en toevoegen? Een nieuwe sleutel werkt soms pas na even wachten. */
@@ -33,6 +34,18 @@ async function proefSoorten(store: StoreConfig, soorten: string[]) {
 }
 
 export interface Wens { doel: "backup" | "replica"; plek: string; /** Naam in de lijst met opslag van je cloud. */ naam: string; bucket: string; /** Goedkopere soorten die het hier moeten doen. */ soorten: string[] }
+
+/**
+ * Wat er op deze plek moet komen. De namen hangen alleen van de cloud en de plek af: of je cloud het maakt of Beheer, en of je er al eens eerder was,
+ * er wordt altijd gebruikt wat er nog staat.
+ */
+export function wensVoor(masterKey: string, a: ProviderAdapter, plekId: string, werk: boolean): { wens: Wens; plek: StorageRegion } {
+  const plek = maakPlekken(a).find((r) => r.id === plekId);
+  if (!plek) throw new Error("Kies eerst een locatie.");
+  const naam = `${a.id}-${plek.id}${werk ? "" : "-backup"}`, soort = (w: "zuinig" | "archief") => klasse({ name: naam, purpose: "replica", region: plek.id, endpoint: plek.endpoint }, w)?.naam;
+  const bucket = `eigen-cloud-${werk ? "werk" : "kopie"}-${crypto.createHmac("sha256", masterKey).update(`opslag:${naam}`).digest("hex").slice(0, 12)}`;
+  return { plek, wens: { doel: werk ? "replica" : "backup", plek: plek.id, naam, bucket, soorten: werk ? [soort("zuinig"), soort("archief")].filter((x): x is string => !!x) : [] } };
+}
 
 /** Geeft de opslag met zijn beperkte sleutel, klaar om te koppelen. `beschermd`: een back-up is er tegen wissen vergrendeld. */
 export async function maakOpslag(a: ProviderAdapter, velden: Record<string, string>, w: Wens, o: { wachtMs?: number; maxMs?: number } = {}): Promise<{ store: StoreConfig; beschermd: boolean }> {

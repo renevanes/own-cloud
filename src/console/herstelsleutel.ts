@@ -12,6 +12,7 @@ import crypto from "node:crypto";
 import { findAdminConfig, recoverAdminConfig } from "../cluster/admin.js";
 import { deriveKey, openJson, parseKey, randomKeyHex, sealJson } from "../cluster/crypto.js";
 import { makeStore, type StoreConfig } from "../cluster/stores.js";
+import { neemKopie } from "./gelijk.js";
 import type { AdminConfig } from "./vault.js";
 
 export interface Herstel {
@@ -46,7 +47,7 @@ export const metNieuw = (c: AdminConfig): AdminConfig => ({ ...c, console: { ...
 export function neemNieuw(c: AdminConfig) {
   c.console.herstel = c.console.herstelNieuw!.herstel;
   c.console.keyConfirmed = true;
-  delete c.console.herstelNieuw; delete c.console.keyAsk; delete c.console.keyCheckLater;
+  delete c.console.herstelNieuw; delete c.console.bladElders; delete c.console.keyAsk; delete c.console.keyCheckLater;
 }
 
 // ───────── De kopie op slot ─────────
@@ -59,7 +60,11 @@ let rij: Promise<unknown> = Promise.resolve();
 /** In elke opslagplaats; geeft terug in hoeveel het lukte. Om de beurt, zodat de nieuwste altijd als laatste aankomt. */
 export function bewaarKluis(c: AdminConfig): Promise<number> {
   const b = kluisKopie(c), stores = b ? c.stores.map(makeStore) : [];
-  const klaar = rij.then(async () => (await Promise.all(stores.map((s) => s.put(KLUIS, b!).then(() => 1, () => 0)))).reduce<number>((n, x) => n + x, 0));
+  const nu = JSON.stringify(c), zelfde = (daar: Buffer | null) => JSON.stringify(openKluis(daar, c.console.herstel!.sleutel)?.config) === nu;
+  const klaar = rij.then(async () => (await Promise.all(stores.map(async (s) => {
+    if (await s.getBuffer(KLUIS).then(zelfde, () => false)) return 1; // staat er al zo
+    return s.put(KLUIS, b!).then(() => 1, () => 0);
+  }))).reduce<number>((n, x) => n + x, 0));
   rij = klaar.catch(() => {});
   return klaar;
 }
@@ -71,7 +76,12 @@ export function openKluis(b: Buffer | null, sleutel: string): Inhoud | null {
 /** De instellingen uit een opslagplaats, met wat er op het blad staat: eerst de hele kluis, anders wat ook je servers kunnen openen (blad of cloud van vroeger). */
 export async function leesMetBlad(sleutel: string, store: StoreConfig): Promise<AdminConfig> {
   const kluis = openKluis(await makeStore(store).getBuffer(KLUIS), sleutel);
-  if (kluis) return kluis.config;
+  if (kluis) {
+    // De cloud houdt zijn eigen instellingen bij. Veranderde je daar nog iets nadat je de kluis voor het laatst open had, dan komt dat erbij.
+    const kopie = await recoverAdminConfig(kluis.config.masterKey!, store).catch(() => null);
+    if (kopie) neemKopie(kluis.config, kopie as AdminConfig);
+    return kluis.config;
+  }
   try { return await recoverAdminConfig(sleutel, store) as AdminConfig; } catch (e) { if (!/past niet/.test((e as Error).message)) throw e; }
   const c = await recoverAdminConfig(hoofdUit(sleutel), store) as AdminConfig;
   return { ...c, console: { ...c.console, herstel: { sleutel, at: 0 } } };
@@ -119,13 +129,14 @@ export function leesBladCode(tekst: string): { sleutel: string; stores: StoreCon
 export const noteerBlad = (c: AdminConfig, nu = Date.now()) => { if (c.console.herstel) c.console.herstel.blad = { at: nu, sleutel: kort(c.console.herstel.sleutel), opslag: opBlad(c).map(afdruk) }; };
 /**
  * Klopt het blad dat je het laatst maakte nog? "geen": er is er nog geen. "opslag": van wat erop staat is er een weg of veranderd, of er is inmiddels
- * een tweede plek die er nog niet op staat. "vroeger": een kluis zonder eigen sleutel op het blad. null: het klopt. Bij een pakket van een Dienst
+ * een tweede plek die er nog niet op staat. "elders": op een ander toestel maakte je een nieuwer blad. "vroeger": een kluis zonder eigen sleutel op het blad. null: het klopt. Bij een pakket van een Dienst
  * zijn de herstelsleutel en je e-mailadres genoeg, dus daar vragen we niet om een nieuw blad.
  */
-export function bladOud(c: AdminConfig): "geen" | "opslag" | "vroeger" | null {
+export function bladOud(c: AdminConfig): "geen" | "opslag" | "vroeger" | "elders" | null {
   const h = c.console.herstel;
   if (c.console.dienst?.orderId) return null;
   if (!h) return "vroeger";
+  if (c.console.bladElders && c.console.keyConfirmed) return "elders";
   if (!h.blad || h.blad.sleutel !== kort(h.sleutel)) return "geen";
   const nu = opBlad(c).map(afdruk);
   return h.blad.opslag.every((x) => nu.includes(x)) && h.blad.opslag.length >= nu.length ? null : "opslag";

@@ -1,0 +1,22 @@
+{
+ "Locatie{0}": "Location{0}",
+ "{0} wordt klaargezet. {1} Houd Beheer open.": "{0} is being set up. {1} Keep Management open.",
+ "Beheer gebruikt je sleutel van {0}.": "Management uses your key from {0}.",
+ "Aanbieder{0}": "Provider{0}",
+ "De opslag maken lukte niet": "Creating the storage failed",
+ "Sleutel wissen": "Erase key",
+ "Andere sleutel": "Different key",
+ "De sleutel voor je servers kan dit ook.": "The key for your servers can do this too.",
+ "{0} hoort nu bij je cloud. Draait je cloud, dan zet hij er vanzelf alles neer.": "{0} now belongs to your cloud. If your cloud is running, it fills the storage by itself.",
+ "Dan kan Beheer ook opslag maken als je cloud weg is. Hij staat op {0}, en op slot in je opslag. Alleen je herstelblad opent hem daar.": "Then Management can also create storage when your cloud is gone. The key is on {0}, and locked in your storage. Only your recovery sheet opens it there.",
+ "Opslag laten maken": "Have storage created",
+ "Back-up, die kan niemand wissen": "Backup that nobody can erase",
+ "De sleutel van {0} uit je kluis wissen? Je opslag blijft gewoon werken. Trek de sleutel ook bij {1} in.": "Erase the key for {0} from your vault? Your storage keeps working. Revoke the key at {1} too.",
+ "Bewaar deze sleutel in mijn kluis": "Keep this key in my vault",
+ "Ongeveer {0} per {1} GB per maand.": "About {0} per {1} GB per month.",
+ "Beheer maakt de opslag, met een eigen sleutel die alleen daarbij kan. Je sterke sleutel gaat nooit naar je cloud.": "Management creates the storage, with its own key that only opens that storage. Your strong key never goes to your cloud.",
+ "Bezig met je opslag": "Working on your storage",
+ "Deze sleutel wordt één keer gebruikt. Bewaren kan met een nieuw herstelblad.": "This key is used once. To keep it, make a new recovery sheet.",
+ "De opslag is klaar": "The storage is ready",
+ "Ongeveer {0} per {1} GB per maand, zonder btw.": "About {0} per {1} GB per month, excluding VAT."
+}

@@ -419,4 +419,6 @@ details.uitleg > summary { color: var(--accent); font-size: 14px; cursor: pointe
 /* De knop achter een regel mag smaller worden, zodat hij op het scherm blijft. */
 .items li { overflow-wrap: anywhere; }
 .items .end { min-width: 0; }
+/* Staan er twee knoppen of meer achter, dan op een telefoon eronder: anders blijft er voor de naam geen plek over. */
+@media (max-width: 700px) { .items li:has(.flag) .end:has(> :nth-child(2)) { grid-column: 2 / -1; grid-row: auto; display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; } }
 .items .end .btn { max-width: 40vw; overflow-wrap: anywhere; }

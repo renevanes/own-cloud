@@ -1,0 +1,11 @@
+{
+ "De code bestaat uit 10 letters en cijfers": "The code has 10 letters and digits",
+ "Deze cloud staat al in Beheer op dit toestel": "This cloud is already in Management on this device",
+ "Op dit adres antwoordt geen Eigen Cloud": "There is no Eigen Cloud at this address",
+ "Dit adres is niet beveiligd. Gebruik het adres dat met https begint.": "This address is not secure. Use the address that starts with https.",
+ "In Beheer op dit toestel staat al een andere cloud{0}": "Management on this device already holds a different cloud{0}",
+ "Er is al een herstelblad van deze cloud": "There already is a recovery sheet for this cloud",
+ "Deze cloud kan dit nog niet. Werk hem eerst bij en probeer het dan opnieuw.": "This cloud can't do this yet. Update it first, then try again.",
+ "Op dit adres antwoordt geen cloud. Klopt het adres, en draait je cloud nog?": "No cloud answers at this address. Is the address right, and is your cloud still running?",
+ "Vul het adres van je cloud in, zoals in je browser": "Enter your cloud's address, as in your browser"
+}

@@ -37,9 +37,10 @@ function neemOver(echt: any, was: any, nieuw: any) {
 
 /**
  * Bouwt de bundel en geeft terug hoe je er een vraag aan stelt, en welke vragen hij kent. `config` is de kluis na de vraag, als die veranderde. `bij` krijgt
- * elke keer bewaren, met of het nog tijdens de vraag was; geeft hij een kluis terug, dan is dat wat de gedeelde code als de hele kluis ziet.
+ * elke keer bewaren, met of het nog tijdens de vraag was; geeft hij een kluis terug, dan is dat wat de gedeelde code als de hele kluis ziet. `om` stuurt
+ * vragen aan een echt adres naar een nagebootste server.
  */
-export async function telefoonkern(bij: (b: Bewaard, tijdens: boolean) => AdminConfig | void = () => {}) {
+export async function telefoonkern(bij: (b: Bewaard, tijdens: boolean) => AdminConfig | void = () => {}, om: Record<string, string> = {}) {
   const map = fs.mkdtempSync(path.join(os.tmpdir(), "telefoonkern-"));
   try {
     const { bundel } = await import("../../scripts/telefoonkern.mjs" as string);
@@ -52,7 +53,8 @@ export async function telefoonkern(bij: (b: Bewaard, tijdens: boolean) => AdminC
       http: (nr: number, json: string) => {
         const v = JSON.parse(json);
         delete v.headers.host; delete v.headers["content-length"];
-        void fetch(v.url, { method: v.method, headers: v.headers, body: v.vanBestand ? bestanden.get(v.vanBestand) : v.body ? u(v.body) : undefined, redirect: "manual" })
+        const echt = Object.keys(om).find((x) => v.url.startsWith(x)), url = echt ? om[echt] + v.url.slice(echt.length) : v.url;
+        void fetch(url, { method: v.method, headers: v.headers, body: v.vanBestand ? bestanden.get(v.vanBestand) : v.body ? u(v.body) : undefined, redirect: "manual" })
           .then(async (r) => {
             const b = Buffer.from(await r.arrayBuffer()), kop = { status: r.status, headers: Object.fromEntries(r.headers) };
             if (!v.naarBestand || !r.ok) return { ...kop, body: b.toString("base64") };
@@ -93,9 +95,9 @@ export async function telefoonkern(bij: (b: Bewaard, tijdens: boolean) => AdminC
 }
 
 /** Een telefoon met een kluis in het geheugen: `doe` stelt een vraag zoals het scherm dat doet, en `kluis.c` is wat er dan in de kluis staat. */
-export async function telefoon(omgeving: Record<string, string> = {}) {
+export async function telefoon(omgeving: Record<string, string> = {}, om: Record<string, string> = {}) {
   const kluis = { c: null as AdminConfig | null };
-  const kern = await telefoonkern((b) => { neemOver(kluis.c, b.was, b.nieuw); return kopie(kluis.c!); });
+  const kern = await telefoonkern((b) => { neemOver(kluis.c, b.was, b.nieuw); return kopie(kluis.c!); }, om);
   const doe = async (method: string, pad: string, body: unknown = {}) => {
     const r = await kern.vraag({ method, path: pad, body: body as Record<string, unknown>, config: kopie(kluis.c), kluis: { vault: !!kluis.c, unlocked: !!kluis.c, phone: true }, omgeving });
     if (r.maak) kluis.c = r.maak;

@@ -177,6 +177,7 @@ export const MENU = {
     { sec: "thuiskopie", naam: "Kopie thuis", sub: "Je NAS haalt zelf alles op", icoon: "huis" },
     { naar: "nodes", plek: "#software", naam: "Je cloud bijwerken", sub: "Vanzelf, of wanneer jij het wilt", icoon: "download", als: ["cluster"] },
     { doe: "beheer", naam: "Beheer: servers en back-ups", sub: "Starten, laten slapen en wakker maken", icoon: "server", als: ["app"] },
+    { sec: "naarapp", naam: "Beheer in de app", sub: "Alles regelen, ook als je cloud weg is", icoon: "sleutel", als: ["cluster"] },
     { sec: "telefoon", naam: "Beheer staat in de app", sub: "Starten, slapen en sleutels", icoon: "telefoon", als: ["browser"], ook: true },
     { sec: "centraallog", naam: "Centraal logboek", sub: "Wat servers, taken en de app melden", icoon: "logboek" },
   ] },

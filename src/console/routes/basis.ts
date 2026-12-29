@@ -19,6 +19,8 @@ export interface Aanbod { storeOffers(): StoreOffer[]; serverOffers(): ServerOff
 /** De open kluis en wat daarbij hoort. */
 export interface Kluis extends Aanbod {
   cfg(): AdminConfig;
+  /** De kluis zoals hij nu is, voor werk dat klaar is lang nadat de vraag beantwoord werd: met wat andere schermen intussen veranderden. */
+  nu(): AdminConfig;
   /** Bewaren; daarna ook de herstelkopie en het draaiende cluster bijwerken. */
   save(): void;
   /** Alleen de kluis; niets naar de opslag of de cloud sturen (tijdens starten en overstappen). */
