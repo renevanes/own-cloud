@@ -1,22 +1,13 @@
 /** De opbouw van schermen (web/features/opbouw.js): een stijl die Vandaag, Mail en de balk zelf neerzet, en per scherm te mengen bij Indeling. */
 import { test, expect, type Page } from "@playwright/test";
-import { naar, openOp } from "./toestel.js";
-import sharp from "sharp";
+import { slechtOpDePunten } from "../helpers/opdepunten.js";
 import { vensterDicht } from "../helpers/vensterdicht.js";
+import { naar, openOp } from "./toestel.js";
+import { om, werkdag } from "./werkdag.js";
 
-let kop: { authorization: string }; const fouten: string[] = [];
-const om = (d: number, uur: number) => { const x = new Date(); x.setDate(x.getDate() + d); return x.setHours(Math.floor(uur), (uur % 1) * 60, 0, 0); };
-const zet = async (page: Page, wat: string, data: object) => expect((await page.request.put(`/api/settings/${wat}`, { headers: kop, data })).ok()).toBe(true);
+let kop: { authorization: string }, zet: Awaited<ReturnType<typeof werkdag>>["zet"]; const fouten: string[] = [];
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, colorScheme: "light" });
-test.beforeEach(async ({ request, page }) => {
-  fouten.length = 0; page.on("pageerror", (e) => fouten.push(e.message));
-  kop = { authorization: `Bearer ${(await (await request.post("/__test/reset")).json()).token}` };
-  const maak = async (url: string, data: object) => expect((await request.post(url, { headers: kop, data })).ok()).toBe(true);
-  for (const [title, d, uur, duur, location] of [["Directie", 0, 9, 1, ""], ["Offerte De Vries", 0, 11, 1, "Handelskade 12, Utrecht"], ["Kwartaalcijfers", 0, 15, 1.5, "Kamer 2"], ["Tandarts", 1, 9, 1, ""]] as const) await maak("/api/events", { title, start: om(d, uur), end: om(d, uur + duur), location });
-  for (const [titel, d] of [["Declaraties", -1], ["Offerte nakijken", 0]] as const) await maak("/api/taken", { titel, datum: new Date(om(d, 12)).toLocaleDateString("sv") });
-  await maak("/__test/mail", { van: "Marit de Boer", subject: "Offerte fase 2", tekst: "Goedemorgen,\n\nKun je de oplevering naar 12 februari zetten?\n\nGroet, Marit", op: om(0, 8) });
-  await page.clock.install({ time: om(0, 10) }); await zet(page, "thema", { skin: "helder" });
-});
+test.beforeEach(async ({ request, page }) => { fouten.length = 0; page.on("pageerror", (e) => fouten.push(e.message)); ({ kop, zet } = await werkdag(request, page, "helder")); });
 test.afterEach(() => expect(fouten).toEqual([]));
 
 const lucht = (page: Page) => page.locator("[data-stuk=lucht]"), blok = (page: Page, naam: string) => page.locator(".tl-blok", { hasText: naam });
@@ -34,7 +25,7 @@ test("Vandaag: wat er nu telt staat groot, je dag eronder, en een andere dag kie
 
 test("de la: omhoog en omlaag met een tik of je vinger, een taak afvinken, en terug sluit hem", async ({ page }) => {
   await openOp(page, "vandaag"); const la = page.locator(".op-la"), greep = la.locator(".la-greep"), hoog = async () => (await la.boundingBox())!.height, rijen = la.locator(".wacht-rij > li"); await expect(rijen.first()).toContainText("Te laat"); const dicht = await hoog();
-  await greep.click(); await expect(la).toHaveClass(/open/); await expect.poll(hoog).toBeGreaterThan(dicht + 150); await expect(greep).toHaveAttribute("aria-expanded", "true");
+  await expect(rijen).toHaveCount(3); await greep.click(); await expect(la).toHaveClass(/open/); await expect.poll(hoog).toBeGreaterThan(dicht + 150); await expect(greep).toHaveAttribute("aria-expanded", "true");
   const n = await rijen.count(); await rijen.filter({ hasText: "Declaraties" }).getByRole("button", { name: /^Klaar/ }).click(); await expect(rijen).toHaveCount(n - 1); await expect(rijen.filter({ hasText: "Declaraties" })).toHaveCount(0);
   await page.goBack(); await expect(la).not.toHaveClass(/open/); await expect.poll(hoog).toBeLessThan(dicht + 2); await expect(page).toHaveURL(/#vandaag$/);
   // Met een echte vinger omhoog.
@@ -57,12 +48,12 @@ test("een geopende mail: snel antwoorden onderaan opent een concept, er gaat nie
 });
 
 test("per scherm te mengen bij Indeling, en wat iemand zelf op Vandaag zette raakt nooit kwijt", async ({ page }) => {
-  await zet(page, "indeling", { vandaag: { aan: ["agenda", "taken", "mail", "notities"], uit: [] } }); await openOp(page, "vandaag"); await expect(page.locator('[data-stuk=rest] [data-blok="mail"]')).toHaveCount(1); await expect(page.locator('[data-stuk=rest] [data-blok="agenda"]:not([hidden])')).toHaveCount(0);
+  await zet("indeling", { vandaag: { aan: ["agenda", "taken", "mail", "notities"], uit: [] } }); await openOp(page, "vandaag"); await expect(page.locator('[data-stuk=rest] [data-blok="mail"]')).toHaveCount(1); await expect(page.locator('[data-stuk=rest] [data-blok="agenda"]:not([hidden])')).toHaveCount(0);
   const kies = async (scherm: string, wat: string) => { await naar(page, "#instellingen/indeling"); const s = page.locator(`[name=opbouw][data-scherm=${scherm}]`); if (!(await s.isVisible())) await page.locator("#tab-instellingen summary", { hasText: "Opbouw van je schermen" }).click(); const klaar = page.waitForResponse((r) => r.url().endsWith("/api/settings/indeling") && r.ok()); await s.selectOption(wat); await klaar; };
   await kies("vandaag", "gewoon"); await expect(page.locator("#balkNieuw")).toBeVisible(); // alleen dit ene scherm verandert
   await naar(page, "#vandaag"); await expect(lucht(page)).toHaveCount(0); await expect(page.locator('#tab-vandaag > [data-blok="agenda"]')).toBeVisible(); await expect(page.locator("#app")).not.toHaveAttribute("data-lucht", "");
   // Andersom: een gewone stijl met alleen Vandaag van Helder.
-  await kies("vandaag", "helder"); await zet(page, "thema", { skin: "strak" }); await page.reload(); await expect(page.locator("#app")).toBeVisible(); await expect(page.locator("#balkNieuw")).toHaveCount(0); await naar(page, "#vandaag"); await expect(lucht(page).locator("h3")).toHaveText("Over 1 uur");
+  await kies("vandaag", "helder"); await zet("thema", { skin: "strak" }); await page.reload(); await expect(page.locator("#app")).toBeVisible(); await expect(page.locator("#balkNieuw")).toHaveCount(0); await naar(page, "#vandaag"); await expect(lucht(page).locator("h3")).toHaveText("Over 1 uur");
   await kies("vandaag", ""); await naar(page, "#vandaag"); await expect(lucht(page)).toHaveCount(0); await expect(page.locator('#tab-vandaag > [data-blok="taken"]')).toBeVisible();
 });
 
@@ -75,26 +66,14 @@ test.describe("op een breed scherm", () => {
   });
 });
 
-/** Hoe goed de letters op de lucht te lezen zijn, gemeten aan de punten die er echt achter staan: de zon geeft een gloed die geen enkele kleur in de opmaak laat zien. */
-async function opDeLucht(page: Page) {
-  const letters = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>("#schermTitel, #dagTitel, .lucht-tekst h3, .lucht-tekst :is(p, .lucht-open) > span")].map((el) => {
-    const r = document.createRange(); r.selectNodeContents(el); const d = r.getBoundingClientRect(), k = el.getBoundingClientRect(); return { wat: el.textContent!, x: d.x, y: d.y + d.height * 0.16, w: Math.min(d.width, k.right - d.x), h: d.height * 0.68, groot: parseFloat(getComputedStyle(el).fontSize) >= 24, inkt: getComputedStyle(el).color.match(/\d+/g)!.slice(0, 3).map(Number) };
-  }));
-  const kaal = await page.addStyleTag({ content: "#app *, #app *::before { color: transparent !important; } #app :is(svg, button, .btn, .dag-kop > *) { opacity: 0 !important; } #app :is(.lucht-open) { opacity: 1 !important; } *, *::before { animation: none !important; transition: none !important; }" });
-  const { data, info } = await sharp(await page.screenshot({ scale: "css" })).removeAlpha().raw().toBuffer({ resolveWithObject: true }); await kaal.evaluate((s) => (s as HTMLElement).remove());
-  const licht = (k: number[]) => { const [r, g, b] = k.map((n) => { const s = n / 255; return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
-  return letters.map((l) => {
-    let min = 21; for (let y = Math.round(l.y); y < l.y + l.h; y += 3) for (let x = Math.round(l.x); x < l.x + l.w; x += 3) { const i = (y * info.width + x) * 3, [a, b] = [licht(l.inkt), licht([data[i], data[i + 1], data[i + 2]])].sort((m, n) => n - m); min = Math.min(min, (a + 0.05) / (b + 0.05)); }
-    return { wat: l.wat, min: Math.round(min * 100) / 100, eis: l.groot ? 3 : 4.5 };
-  });
-}
+/** De zon geeft een gloed die geen enkele kleur in de opmaak laat zien, dus gemeten aan de punten die er echt achter staan. */
 for (const [soort, colorScheme] of [["licht", "light"], ["donker", "dark"]] as const) test.describe(soort, () => {
   test.use({ colorScheme });
   test("de letters op de lucht zijn te lezen, ook vlak bij de zon", async ({ page }) => {
-    const slecht: string[] = []; await openOp(page, "vandaag");
+    const slecht: string[] = []; await page.emulateMedia({ reducedMotion: "reduce", colorScheme }); await openOp(page, "vandaag");
     for (const uur of [7.5, 8.4, 9, 10.4, 12, 14, 15.75, 16.5, 17.25, 18, 21]) {
       await page.clock.setFixedTime(om(0, uur)); await naar(page, "#mail"); await naar(page, "#vandaag"); await expect(page.locator(".lucht-tekst")).toBeVisible(); await page.waitForTimeout(150);
-      slecht.push(...(await opDeLucht(page)).filter((l) => l.min < l.eis).map((l) => `${uur} uur: "${l.wat}" ${l.min}`));
+      slecht.push(...(await slechtOpDePunten(page, "#schermTitel, #dagTitel, .lucht-tekst")).map((x) => `${uur} uur: ${x}`));
     }
     expect(slecht).toEqual([]);
   });

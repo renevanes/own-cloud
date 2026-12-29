@@ -171,8 +171,9 @@ function maak({ esc, me, section, gezond, logUit, klapTelefoon }, delen) {
     naam: (sec) => MENU[sec]?.naam ?? $(`#settingsNav a[data-sec="${sec}"]`)?.textContent ?? "",
     /** Het tandwiel in de kop op de telefoon: bij een app met eigen instellingen die, en anders alle instellingen. */
     tandwiel(tab) {
-      kop.hidden = ["instellingen", ...EIGEN].includes(tab); kop.href = TANDWIEL[tab] ? `#instellingen/${TANDWIEL[tab]}` : "#instellingen";
-      kop.title = TANDWIEL[tab] ? MENU[TANDWIEL[tab]].naam : MENU.begin.naam; kop.setAttribute("aria-label", kop.title);
+      const lijst = TANDWIEL[tab], inrichten = tab === "vandaag" && !!delen.opbouw.titel(tab); // dan staat het tandwiel van Vandaag zelf er niet
+      kop.hidden = ["instellingen", ...EIGEN].includes(tab); kop.href = lijst ? `#instellingen/${lijst}` : inrichten ? "#instellingen/indeling" : "#instellingen";
+      kop.title = lijst ? MENU[lijst].naam : inrichten ? "Vandaag inrichten" : MENU.begin.naam; kop.setAttribute("aria-label", kop.title);
     },
     /** Hoeveel nieuwe fouten er in het foutlogboek staan. */
     async tel() { const n = await delen.fouten.count().catch(() => fouten); if (n !== fouten) { fouten = n; bij(); } },

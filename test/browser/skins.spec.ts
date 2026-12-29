@@ -111,7 +111,7 @@ for (const naam of ALLE.filter((s) => s !== "strak")) test(`niets valt buiten zi
   await request.put("/api/settings/thema", { headers: kop, data: { skin: naam, thema: "contrast" } });
   await openOp(page, "vandaag"); expect(await skin(page)).toBe(naam);
   for (const scherm of ["vandaag", "mail", "agenda", "taken", "bestanden", "contacten", "meer", "instellingen", "instellingen/thema", "instellingen/ondertekening", "instellingen/meldingen"]) { await naar(page, `#${scherm}`); await page.waitForTimeout(250); await past(page, `${naam}: ${scherm}`); await foto(page, `kader-${naam}-${scherm.replace("/", "-")}`); }
-  await naar(page, "#agenda"); if (await page.locator("#balkNieuw").isVisible()) { await page.locator("#balkNieuw").click(); await past(page, `${naam}: nieuw`); await page.locator("[data-nieuw=agenda]").click(); } else await page.locator("#newEvent").click();
+  await naar(page, "#agenda"); if (await page.locator("#balkNieuw").isVisible()) { await page.locator("#balkNieuw").click(); await past(page, `${naam}: nieuw`); await page.locator("[data-nieuw=agenda]").click(); } else if (await page.locator("#doeBalk").isVisible()) { await page.locator("#doeBalk").click(); await past(page, `${naam}: zoek of doe iets`); await page.locator("#doeDlg [data-i]", { hasText: "Afspraak" }).click(); } else await page.locator("#newEvent").click();
   await expect(page.locator("#eventDlg")).toBeVisible(); await past(page, `${naam}: afspraak`); await foto(page, `kader-${naam}-afspraak`);
 });
 

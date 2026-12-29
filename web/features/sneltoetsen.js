@@ -20,7 +20,7 @@ const NAAM = { Escape: "Esc", ArrowLeft: "←", ArrowRight: "→" };
 /** Zo lang wacht de g op de letter erna. */
 const WACHT = 1500;
 
-export function createSneltoetsen({ api, esc, me, section, agenda, post, naarScherm }) {
+export function createSneltoetsen({ api, esc, me, section, agenda, post, naarScherm }, delen) {
   const $ = (s) => document.querySelector(s), root = section("sneltoetsen", "Sneltoetsen");
   const dlg = document.createElement("dialog"); dlg.className = "dlg"; dlg.id = "sneltoetsenDlg"; document.body.append(dlg);
 
@@ -53,7 +53,7 @@ export function createSneltoetsen({ api, esc, me, section, agenda, post, naarSch
 
   const hier = () => $("main.tab:not([hidden])")?.id.slice(4) ?? "";
   const zie = (el) => !!el && el.getClientRects().length > 0;
-  const zoeken = () => { if ($("#tab-zoeken").hidden) location.hash = "zoeken"; $("#zoekQ").select(); };
+  const zoeken = () => { if (delen.doebalk.open()) return; if ($("#tab-zoeken").hidden) location.hash = "zoeken"; $("#zoekQ").select(); };
   /** De eerste van deze knoppen die er nu staat; een veld krijgt de cursor. */
   function druk(knoppen) {
     const el = knoppen.find((e) => zie(e) && !e.disabled); if (!el) return false;
