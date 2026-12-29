@@ -13,8 +13,10 @@ import { cloudGeldt } from "../beleid/index.js";
 import { onderdelenAan } from "../gebruik/index.js";
 import { streek, TALEN } from "../taal/index.js";
 import { vertaalBericht } from "../taal/berichten.js";
-import { getUser } from "../users.js";
+import { getUser, OWNER_ID } from "../users.js";
 import { DAG, fout, JAAR, maandenLater, UUR } from "./basis.js";
+import type { Bezit } from "./bezittingen.js";
+import { DOELEN, type Gemeten } from "./doelen.js";
 import type { Leverancier } from "./leveranciers.js";
 import type { Lijst } from "./onderwerpen.js";
 
@@ -22,7 +24,7 @@ export type Waarden = Record<string, string | number | null>;
 /** regel = één regel tekst; tekst = meer regels; moment = dag en tijd (milliseconden); dag = jjjj-mm-dd. */
 export interface Veld { id: string; naam: string; soort: "regel" | "tekst" | "keuze" | "dag" | "moment" | "getal"; keuzes?: [string, string][]; hulp?: string; nodig?: boolean }
 export interface Weetje { tekst: string; bron?: string }
-export interface Rij { id: string; /** Zelf toegevoegd, dus niet door je cloud voorgesteld. */ eigen: boolean; waarden: Waarden; nagekeken: number | null; door: string | null; /** Moet iemand hier nog naar kijken? */ open: boolean; weetjes: Weetje[]; /** Dit kan niet wachten. */ let: string | null; /** Wanneer het uiterlijk klaar moet zijn. */ tot: number | null; /** Wat er veranderde in je cloud nadat iemand deze regel opsloeg. */ anders: Verschil[]; /** Het voorstel van nu, zoals het in de code staat. */ ruw?: Waarden }
+export interface Rij { id: string; /** Zelf toegevoegd, dus niet door je cloud voorgesteld. */ eigen: boolean; waarden: Waarden; nagekeken: number | null; door: string | null; /** Moet iemand hier nog naar kijken? */ open: boolean; weetjes: Weetje[]; /** Dit kan niet wachten. */ let: string | null; /** Wanneer het uiterlijk klaar moet zijn. */ tot: number | null; /** Wat er veranderde in je cloud nadat iemand deze regel opsloeg. */ anders: Verschil[]; /** Het voorstel van nu, zoals het in de code staat. */ ruw?: Waarden; /** Iemand anders schreef dit op en de eigenaar keek er nog niet naar. */ nieuw?: boolean; /** Hoe het er met een doel voor staat, volgens je cloud. */ gemeten?: Gemeten }
 /** `veilig`: iemand liet dit veld zoals je cloud het voorstelde. Dan kan je cloud het ook zelf bijwerken. */
 export interface Verschil { veld: string; naam: string; was: string; wordt: string; waarde: string | number | null; veilig: boolean }
 interface Register { naam: string; uitleg: string; velden: Veld[]; toevoegen: string }
@@ -64,6 +66,7 @@ export const REGISTERS: Record<Lijst, Register> = {
       { id: "naam", naam: "Wat is er gebeurd?", soort: "regel", nodig: true },
       { id: "soort", naam: "Wat voor voorval is het?", soort: "keuze", keuzes: [["datalek", "Datalek"], ["storing", "Storing"], ["anders", "Iets anders"], ["oefening", "Oefening"]] },
       { id: "ontdekt", naam: "Wanneer ontdekte je het?", soort: "moment", nodig: true },
+      { id: "melder", naam: "Wie meldde het?", soort: "regel" },
       { id: "wat", naam: "Hoe ging het?", soort: "tekst" },
       { id: "gegevens", naam: "Om welke gegevens gaat het?", soort: "regel" },
       { id: "aantal", naam: "Van hoeveel mensen?", soort: "getal" },
@@ -105,6 +108,44 @@ export const REGISTERS: Record<Lijst, Register> = {
       { id: "notitie", naam: "Wat viel op bij het nakijken?", soort: "tekst" },
     ],
   },
+  bezittingen: {
+    naam: "Apparaten en programma's", toevoegen: "Iets toevoegen",
+    uitleg: "Waar jullie mee werken en wie ervoor zorgt. Servers en toestellen die je cloud kent staan klaar. Vul de rest zelf aan, zoals een printer of een boekhoudprogramma.",
+    velden: [
+      { id: "naam", naam: "Wat is het?", soort: "regel", nodig: true },
+      { id: "soort", naam: "Wat voor iets is het?", soort: "keuze", keuzes: [["toestel", "Computer of telefoon"], ["server", "Server"], ["programma", "Programma"], ["papier", "Papier"], ["anders", "Iets anders"]] },
+      { id: "wie", naam: "Wie zorgt ervoor?", soort: "regel" },
+      { id: "beveiligd", naam: "Is het beveiligd?", soort: "keuze", hulp: "Een toestel gaat vanzelf op slot en de schijf is versleuteld. Papier ligt achter slot.", keuzes: [["zoek", "Nog nakijken"], ["ja", "Ja"], ["nee", "Nee"], ["nvt", "Niet nodig"]] },
+      { id: "bij", naam: "Krijgt het nog updates?", soort: "keuze", keuzes: [["zoek", "Nog nakijken"], ["ja", "Ja, vanzelf"], ["nee", "Nee, niet meer"], ["nvt", "Niet nodig"]] },
+      { id: "notitie", naam: "Wat is er nog meer over te zeggen?", soort: "tekst" },
+    ],
+  },
+  doelen: {
+    naam: "Doelen", toevoegen: "Doel toevoegen",
+    uitleg: "Wat jullie willen halen. ISO 27001 vraagt om doelen die je kunt meten. Bij de doelen die klaarstaan meet je cloud zelf hoe het gaat.",
+    velden: [
+      { id: "naam", naam: "Wat willen jullie halen?", soort: "regel", nodig: true },
+      { id: "meten", naam: "Hoe weet je of het gelukt is?", soort: "tekst" },
+      { id: "wie", naam: "Wie zorgt daarvoor?", soort: "regel" },
+      { id: "voor", naam: "Voor wanneer?", soort: "dag" },
+      { id: "stand", naam: "Hoe staat het ervoor?", soort: "tekst", hulp: "Alleen nodig als je cloud het niet zelf meet." },
+    ],
+  },
+  verbeteringen: {
+    naam: "Verbeterpunten", toevoegen: "Verbeterpunt opschrijven",
+    uitleg: "Wat beter kan, waardoor het komt en wat jullie eraan doen. Een auditor kijkt vooral of je punten ook echt afmaakt.",
+    velden: [
+      { id: "naam", naam: "Wat kan er beter?", soort: "regel", nodig: true },
+      { id: "bron", naam: "Hoe kwam het aan het licht?", soort: "keuze", keuzes: [["zelf", "Zelf gezien"], ["controle", "Bij een controle"], ["voorval", "Na een voorval"], ["idee", "Een idee van iemand"]] },
+      { id: "gewicht", naam: "Hoe zwaar weegt het?", soort: "keuze", keuzes: [["klein", "Het kan beter"], ["groot", "We houden ons niet aan een eis"]] },
+      { id: "oorzaak", naam: "Waardoor komt het?", soort: "tekst" },
+      { id: "doen", naam: "Wat gaan jullie doen?", soort: "tekst" },
+      { id: "wie", naam: "Wie doet dat?", soort: "regel" },
+      { id: "voor", naam: "Voor wanneer?", soort: "dag" },
+      { id: "werkt", naam: "Heeft het geholpen?", soort: "tekst" },
+      { id: "klaar", naam: "Is het afgerond?", soort: "keuze", keuzes: [["nee", "Nee"], ["ja", "Ja"]] },
+    ],
+  },
 };
 export const isLijst = (s: string): s is Lijst => Object.hasOwn(REGISTERS, s);
 
@@ -119,7 +160,7 @@ export const VERWERKINGEN: Voorstel[] = [
   { id: "bestanden", waarden: () => ({ naam: "Bestanden, notities en taken", doel: "Het gewone werk bewaren en delen", wie: "Iedereen die erin voorkomt", gegevens: "Wat er in de bestanden staat", grondslag: "belang", ontvangers: "Met wie je iets deelt", bewaren: TOT, buiten: "nee" }) },
   { id: "fotos", waarden: () => ({ naam: "Foto's", doel: "Foto's bewaren en delen", wie: "Wie op de foto staat", gegevens: "De foto, en de plaats en tijd waarop hij gemaakt is", grondslag: "belang", ontvangers: "Met wie je een album deelt", bewaren: TOT, buiten: "nee" }) },
   { id: "gezichten", als: "gezichten", waarden: () => ({ naam: "Gezichten herkennen op foto's", doel: "Foto's van dezelfde persoon bij elkaar zoeken", wie: "Wie op de foto staat", gegevens: "Een berekening van het gezicht. Dat is een bijzonder gegeven (artikel 9).", grondslag: "toestemming", ontvangers: "Niemand, het gebeurt op je eigen server", bewaren: "Tot je het herkennen uitzet", buiten: "nee", hoog: "zoek" }) },
-  { id: "accounts", waarden: () => ({ naam: "Accounts en logboek", doel: "Mensen laten inloggen, en kunnen nagaan wat er gebeurde", wie: "Medewerkers en gasten", gegevens: "Naam, mailadres, toestellen, netwerkadres, en wat iemand aan de cloud wijzigde", grondslag: "belang", ontvangers: "Niemand", bewaren: `Een account tot het gesloten wordt, het logboek ${logboekDagen()} dagen`, buiten: "nee" }) },
+  { id: "accounts", waarden: () => ({ naam: "Accounts en logboek", doel: "Mensen laten inloggen, en kunnen nagaan wat er gebeurde", wie: "Medewerkers en gasten", gegevens: "Naam, mailadres, toestellen, netwerkadres, wat iemand aan de cloud wijzigde, en of iemand de afspraken en lessen over veilig werken deed", grondslag: "belang", ontvangers: "Niemand", bewaren: `Een account tot het gesloten wordt, het logboek ${logboekDagen()} dagen`, buiten: "nee" }) },
   { id: "werk", als: "werk", waarden: () => ({ naam: "Klanten, uren en facturen", doel: "Werk uitvoeren, rekeningen sturen en de administratie bijhouden", wie: "Klanten en leveranciers", gegevens: "Naam, adres, KVK-nummer, rekeningnummer, gewerkte uren en bedragen", grondslag: "overeenkomst", ontvangers: "De Belastingdienst en je boekhouder", bewaren: "Zeven jaar, dat vraagt de Belastingdienst", buiten: "nee" }) },
   { id: "team", als: "team", waarden: () => ({ naam: "Personeel en verlof", doel: "Afspraken met medewerkers en verlof bijhouden", wie: "Medewerkers", gegevens: "Naam, functie, werkdagen en verlof", grondslag: "overeenkomst", ontvangers: "Niemand", bewaren: "Twee jaar na het vertrek", buiten: "nee" }) },
   { id: "rooster", als: "rooster", waarden: () => ({ naam: "Rooster", doel: "Plannen wie wanneer werkt", wie: "Medewerkers", gegevens: "Naam, diensten en wanneer iemand niet kan", grondslag: "overeenkomst", ontvangers: "Collega's in hetzelfde rooster", bewaren: dagen("rooster-bewaren"), buiten: "nee" }) },
@@ -155,8 +196,8 @@ const gezichten = () => !!db.prepare("SELECT 1 FROM face_users WHERE enabled = 1
 
 // ───────── Lezen en schrijven ─────────
 
-interface DbRij { id: string; waarden: string; weg: number; naam: string; gewijzigd: number }
-const rijen = (soort: Lijst) => new Map((db.prepare("SELECT id, waarden, weg, naam, gewijzigd FROM compliance_register WHERE soort = ? ORDER BY gemaakt, id").all(soort) as DbRij[]).map((r) => [r.id, r]));
+interface DbRij { id: string; waarden: string; weg: number; door: number; naam: string; gewijzigd: number }
+const rijen = (soort: Lijst) => new Map((db.prepare("SELECT id, waarden, weg, door, naam, gewijzigd FROM compliance_register WHERE soort = ? ORDER BY gemaakt, id").all(soort) as DbRij[]).map((r) => [r.id, r]));
 
 /** Binnen 72 uur na het ontdekken meld je een datalek met risico; null = dit voorval hoeft niet (meer) gemeld. */
 export function meldenVoor(w: Waarden): number | null {
@@ -165,7 +206,7 @@ export function meldenVoor(w: Waarden): number | null {
 /** Binnen een maand antwoord je op een vraag over iemands gegevens, of binnen drie als je uitstel nam (artikel 12 lid 3); null = al klaar. */
 export const antwoordVoor = (w: Waarden): number | null => (w.klaar !== "ja" && !w.beantwoord && typeof w.ontvangen === "string" ? maandenLater(Date.parse(w.ontvangen), w.uitstel === "ja" ? 3 : 1) : null);
 /** Een lijst die je niet elk jaar naloopt: hij is klaar als elke regel is afgerond. */
-export const perKeer = (soort: Lijst) => soort === "voorvallen" || soort === "verzoeken";
+export const perKeer = (soort: Lijst) => soort === "voorvallen" || soort === "verzoeken" || soort === "verbeteringen";
 /** Kans maal schade: 1 en 2 laag, 3 en 4 middel, 6 en 9 hoog. */
 export const zwaarte = (w: Waarden) => { const n = Number(w.kans) * Number(w.ernst); return n >= 6 ? "hoog" : n >= 3 ? "middel" : "laag"; };
 
@@ -180,8 +221,11 @@ function verschillen(soort: Lijst, waarden: Waarden, basis: Waarden, nieuw: Waar
   });
 }
 
+/** Waar de voorstellen vandaan komen. `kansen`: hoe groot je cloud de kans op een risico nu vindt (stand.ts). */
+export interface Bij { leveranciers: Leverancier[]; bezittingen: Bezit[]; kansen: Record<string, 1 | 2 | 3> }
+const NIETS: Bij = { leveranciers: [], bezittingen: [], kansen: {} };
 /** `t` vertaalt wat van ons is: de voorstellen. Wat iemand opsloeg blijft zoals het is. */
-export function lijst(soort: Lijst, leveranciers: Leverancier[], t = (s: string) => s, nu = Date.now(), taal = "nl"): Rij[] {
+export function lijst(soort: Lijst, { leveranciers, bezittingen, kansen } = NIETS, t = (s: string) => s, nu = Date.now(), taal = "nl"): Rij[] {
   const bewaard = rijen(soort), leeg = (w: Waarden): Waarden => Object.fromEntries(REGISTERS[soort].velden.map((v) => [v.id, typeof w[v.id] === "string" ? t(w[v.id] as string) : w[v.id] ?? (v.keuzes?.[0][0] ?? null)]));
   const basis = new Map((db.prepare("SELECT id, voorstel FROM compliance_basis WHERE soort = ?").all(soort) as { id: string; voorstel: string }[]).map((b) => [b.id, JSON.parse(b.voorstel) as Waarden]));
   const maak = (id: string, eigen: boolean, voor: Waarden, weetjes: Weetje[] = []): Rij | null => {
@@ -193,16 +237,20 @@ export function lijst(soort: Lijst, leveranciers: Leverancier[], t = (s: string)
     let let_op: string | null = null;
     if (voorMelden !== null) let_op = nu > voorMelden ? t("De 72 uur om dit te melden zijn om.") : t(`Meld dit binnen ${Math.max(1, Math.round((voorMelden - nu) / UUR))} uur, of leg uit waarom het niet hoeft.`);
     if (antwoord !== null && nu > antwoord - 7 * DAG) let_op = nu > antwoord + DAG ? t("Je had hier al op moeten antwoorden.") : t(`Antwoord uiterlijk op ${new Date(antwoord).toLocaleDateString(streek(taal), { day: "numeric", month: "long", timeZone: "UTC" })}.`);
-    return { id, eigen, waarden, nagekeken: b?.gewijzigd ?? null, door: b?.naam ?? null, open, weetjes, let: let_op, tot: voorMelden ?? antwoord, anders: b && toen && !eigen ? verschillen(soort, waarden, toen, voor, t) : [], ...(eigen ? {} : { ruw: voor }) };
+    if (soort === "verbeteringen" && open && typeof waarden.voor === "string" && Date.parse(waarden.voor) + DAG < nu) let_op = t("Dit had al klaar moeten zijn.");
+    return { id, eigen, waarden, nagekeken: b?.gewijzigd ?? null, door: b?.naam ?? null, open, weetjes, let: let_op, tot: voorMelden ?? antwoord, anders: b && toen && !eigen ? verschillen(soort, waarden, toen, voor, t) : [], ...(eigen ? {} : { ruw: voor }), ...(perKeer(soort) && b && b.door !== OWNER_ID ? { nieuw: true } : {}) };
   };
   const uit: (Rij | null)[] = [];
   if (soort === "verwerkingen") {
     const aan = new Set([...onderdelenAan(), ...(gezichten() ? ["gezichten"] : [])]);
     for (const v of VERWERKINGEN) if (!v.als || aan.has(v.als) || bewaard.has(v.id)) uit.push(maak(v.id, false, v.waarden(), v.als && !aan.has(v.als) ? [{ tekst: "Dit onderdeel staat nu uit." }] : []));
   }
-  if (soort === "risicos") for (const r of RISICOS) uit.push(maak(r.id, false, { naam: r.naam, gevolg: r.gevolg, kans: String(r.kans), ernst: String(r.ernst), doen: "kleiner" }));
+  if (soort === "risicos") for (const r of RISICOS) uit.push(maak(r.id, false, { naam: r.naam, gevolg: r.gevolg, kans: String(kansen[r.id] ?? r.kans), ernst: String(r.ernst), doen: "kleiner" }));
   if (soort === "leveranciers") for (const l of leveranciers) uit.push(maak(l.id, false, { naam: l.naam, doet: l.doet, land: l.land, contract: l.contract, belang: l.belang }, l.weetjes));
-  for (const id of [...bewaard.keys()]) uit.push(maak(id, true, {}, soort === "leveranciers" && /^plek-/.test(id) ? [{ tekst: "Je cloud gebruikt dit bedrijf nu niet meer." }] : []));
+  if (soort === "bezittingen") for (const { id, weetjes, ...b } of bezittingen) uit.push(maak(id, false, b, weetjes));
+  if (soort === "doelen") for (const d of DOELEN) uit.push(maak(d.id, false, { naam: d.naam, meten: d.meten }));
+  const WEG: Partial<Record<Lijst, [RegExp, string]>> = { leveranciers: [/^plek-/, "Je cloud gebruikt dit bedrijf nu niet meer."], bezittingen: [/^(server|toestel|van)-/, "Je cloud ziet dit nu niet meer. Is het weg, haal het dan uit de lijst."] };
+  for (const id of [...bewaard.keys()]) uit.push(maak(id, true, {}, WEG[soort]?.[0].test(id) ? [{ tekst: WEG[soort]![1] }] : []));
   return uit.filter((r): r is Rij => !!r);
 }
 
@@ -246,7 +294,7 @@ export function werkBij(soort: Lijst, r: Rij, alles: boolean): Verschil[] {
 }
 /** Een voorgestelde regel gaat niet weg maar uit beeld: anders stond hij er morgen weer. */
 export function haalWeg(soort: Lijst, id: string, door: number, nu = Date.now()) {
-  if (soort === "voorvallen") throw fout(400, "Een voorval blijft bewaard, want daar kan iemand later naar vragen. Rond het af als het klaar is.");
+  if (soort === "voorvallen" || soort === "verbeteringen") throw fout(400, soort === "voorvallen" ? "Een voorval blijft bewaard, want daar kan iemand later naar vragen. Rond het af als het klaar is." : "Een verbeterpunt blijft bewaard, want daar kan iemand later naar vragen. Rond het af als het klaar is.");
   db.prepare(`INSERT INTO compliance_register (id, soort, waarden, weg, door, naam, gemaakt, gewijzigd) VALUES (?,?,'{}',1,?,?,?,?)
     ON CONFLICT(soort, id) DO UPDATE SET weg = 1, door = excluded.door, naam = excluded.naam, gewijzigd = excluded.gewijzigd`).run(id, soort, door, getUser(door)?.name ?? "", nu, nu);
 }

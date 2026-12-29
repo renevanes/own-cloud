@@ -3,9 +3,9 @@ import { runtime } from "../cluster/runtime.js";
 import { FEATURES } from "../cluster/updates.js";
 
 export const DAG = 864e5, UUR = 36e5, JAAR = 365 * DAG;
-/** v2: ook de tabellen voor taken en bewijs. Kent een server die nog niet, dan wachten we met schrijven tot hij bij is. */
-const FEATURE = "compliance-v2";
-FEATURES.push("compliance-v1", FEATURE);
+/** v3: ook de tabellen voor Veilig werken en nalopen. Kent een server die nog niet, dan wachten we met schrijven tot hij bij is. */
+const FEATURE = "compliance-v3";
+FEATURES.push("compliance-v1", "compliance-v2", FEATURE);
 export const dicht = () => runtime.featuresBlocked() ?? (runtime.featureMissing(FEATURE) ? "Je servers worden nog bijgewerkt. Dit kan zodra ze allemaal de nieuwste versie draaien." : null);
 export const fout = (statusCode: number, tekst: string) => Object.assign(new Error(tekst), { statusCode });
 export const eis = () => { const d = dicht(); if (d) throw fout(409, d); };

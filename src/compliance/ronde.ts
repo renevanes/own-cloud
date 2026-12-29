@@ -9,8 +9,10 @@ import { OWNER_ID } from "../users.js";
 import { magSchrijven } from "./basis.js";
 import { bewaarMaand } from "./bewijs.js";
 import { ruimGedaanOp, schrijfOp } from "./gedaan.js";
+import { ruimRondesOp } from "./nalopen.js";
 import type { Lijst } from "./onderwerpen.js";
 import { REGISTERS, werkBij } from "./registers.js";
+import { herinnerVanzelf } from "./samen.js";
 import { type Alles, alles, bewaarVerloop, normen } from "./stand.js";
 import { niveau } from "./zelf.js";
 
@@ -25,6 +27,7 @@ export function vanzelf(a: Alles, nu = Date.now()): boolean {
     zetBeleid("cloud", { [f.regel.id]: { stand: "verplicht", waarde: f.regel.waarde } }); deed("Een instelling veiliger gezet", f.tekst);
   }
   if (niveau("toegang") === "zelf" && a.meting.toestellenMag) for (const v of sluitVergeten(OWNER_ID, vergetenSinds(nu))) deed("Een vergeten toestel afgesloten", `${v.naam}: ${v.toestel}`);
+  if (niveau("herinneren") === "zelf" && herinnerVanzelf(nu)) iets = true;
   return iets;
 }
 
@@ -35,7 +38,7 @@ export async function complianceRonde(nu = Date.now()) {
   let a = await alles(undefined, nu);
   if (vanzelf(a, nu)) a = await alles(undefined, nu);
   db.transaction(() => {
-    setSetting("compliance_ronde", dag); bewaarVerloop(a, nu); ruimGedaanOp(nu);
+    setSetting("compliance_ronde", dag); bewaarVerloop(a, nu); ruimGedaanOp(nu); ruimRondesOp(nu);
     if (niveau("bewijs") === "zelf") bewaarMaand(a, normen(), nu);
   })();
 }

@@ -8,7 +8,7 @@ import { teOpenen } from "./apps/index.js";
 import { meetMee } from "./cijfers/index.js";
 import { gebruik, onderdelenAan, schermenVan, uitbreidbaar } from "./gebruik/index.js";
 import { heeftRegels } from "./beleid/index.js";
-import { groepenVan } from "./groepen/index.js";
+import { gast, groepenVan } from "./groepen/index.js";
 import { eigenaarGevraagd } from "./eigenaar/index.js";
 import { heeftKinderen } from "./gezin/stil.js";
 import { overgezet } from "./bedrijfover/routes.js";
@@ -17,6 +17,7 @@ import { noodhulp } from "./noodhulp/stand.js";
 import { vertrekGevraagd } from "./vertrek/index.js";
 import { GEDRAGEN } from "./gedragen.js";
 import { regels } from "./inlogregels.js";
+import { samenAan } from "./compliance/akkoord.js";
 import { OWNER_ID, getUser } from "./users.js";
 import { persoon, requireAuth, sessieVan, tokenFrom, uid } from "./auth.js";
 import { taalGezien, taalKeuze, taalVoor } from "./taal/gebruiker.js";
@@ -39,6 +40,7 @@ export const overMij = (id: number, persoon: number) => ({
   ...(noodhulp()?.user_id === id ? { noodhulp: true } : {}),
   groepen: groepenVan(id).map((g) => ({ id: g.id, naam: g.naam, soort: g.soort })),
   ...(heeftKinderen(persoon) ? { kinderen: true } : {}),
+  ...(samenAan() && !gast(persoon) ? { veiligwerken: true } : {}),
   ...(vertrekGevraagd(id) ? { vertrek: true } : {}),
   ...(eigenaarGevraagd(id) ? { eigenaarGevraagd: true } : {}),
   ...(heeftRegels(id) ? { regels: true } : {}),

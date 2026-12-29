@@ -10,6 +10,7 @@
  "Laag": "Low",
  "Geldt dit niet voor jullie? Schrijf op waarom": "Does this not apply to you? Write down why",
  "Binnengekomen via je openbare pagina op {0}.": "Came in through your public page on {0}.",
+ "De eigenaar ziet het bij zijn taken.": "The owner sees it in their tasks.",
  "Niet van toepassing. Door {0} op {1}.": "Not applicable. By {0} on {1}.",
  "Geldt toch wel": "It does apply after all",
  "Dit hoort bij": "This belongs to",
@@ -23,6 +24,7 @@
  "Dit is een voorstel van je cloud. Kijk het na en sla het op, dan telt het mee.": "This is a suggestion from your cloud. Check it and save it, then it counts.",
  "In één keer nalopen": "Go through all at once",
  "Maatregelen van ISO 27001": "ISO 27001 controls",
+ "Gehaald": "Achieved",
  "Gebouw en apparaten": "Building and equipment",
  "Nog invullen": "Still to fill in",
  "Geregeld": "In place"
