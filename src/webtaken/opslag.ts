@@ -28,9 +28,9 @@ import { siteVan, type Stap } from "./stappen.js";
 
 export const DEEL = "webtaken", WEBTAKEN_FEATURE = "webtaken-v1", MAX_TAKEN = 50, UUR = 3600_000;
 FEATURES.push(WEBTAKEN_FEATURE);
-registreerOnderdeel({ id: DEEL, naam: "Webtaken", uitleg: "Doe iets één keer voor op een website, en je cloud doet het daarna voor je.", voor: [], label: "proef", icoon: "hand", scherm: true, nodig: "bestanden",
-  kan: ["Facturen en andere bestanden ophalen waar je moet inloggen", "Een stand of bedrag opzoeken en bijhouden", "Op vaste momenten, op je eigen server"],
-  gegevens: "Je wachtwoord wordt nergens bewaard. Bij banken, betalen en DigiD doet hij niets.",
+registreerOnderdeel({ id: DEEL, naam: "Webtaken", uitleg: "Doe iets één keer voor op een website, en daarna gaat het vanzelf.", voor: [], label: "proef", icoon: "hand", scherm: true, nodig: "bestanden",
+  kan: ["Facturen en andere bestanden ophalen waar je moet inloggen", "Een stand of bedrag opzoeken en bijhouden", "Op vaste momenten, op je telefoon of je eigen server"],
+  gegevens: "Je wachtwoord komt nooit in je cloud. Bij banken, betalen en DigiD doet hij niets.",
 });
 registreerVertrek({ id: DEEL, naam: "Webtaken", eigen: true, tabellen: ["webtaken", "webtaak_keren", "webtaak_bestanden", "webtaak_sessies"] });
 registreerSoort({ id: "webtaken.hulp", onderdeel: "automatisch", deel: DEEL, naam: "Een webtaak heeft je nodig", uitleg: "Als je opnieuw moet inloggen bij een website, of als daar iets veranderd is.", standaard: { telefoon: false, belang: "stil" },

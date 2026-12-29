@@ -10,6 +10,7 @@ on:
       - android/app/**
       - kern/java/**
       - kern/ai-modellen.json
+      - hulp/webtaak-*.js
       - motor/**
       - test/toestel/**
       - .github/workflows/toestel.yml
