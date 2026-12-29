@@ -12,6 +12,7 @@ const { LESSEN } = await import("../src/compliance/lessen.js"), { leden, nogVoor
 const { dossier } = await import("../src/compliance/dossier.js"), { rondes, wieErbijKan } = await import("../src/compliance/nalopen.js");
 
 const DAG = 864e5, CHROME = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36";
+(await import("../src/compliance/lekken.js")).BRON.adres = ""; // geen echt nieuws ophalen in een proef
 let app: Awaited<ReturnType<typeof buildApp>>, owner = "", sanne = "", sanneId = 0, kijker = "", kijkerId = 0;
 const call = (method: string, url: string, payload?: unknown, token = owner, headers = {}) => app.inject({ method: method as "GET", url, payload: payload as never, headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), ...headers } });
 const ok = (r: any, code = 200) => { assert.equal(r.statusCode, code, r.body); return r.json(); };

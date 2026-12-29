@@ -24,7 +24,7 @@ export function signalen(t: T = (s) => s, nu = Date.now()): Signaal[] {
   return [...per].filter(([id, p]) => p.mis >= VEEL && !beslist.has(id)).flatMap(([id, p]) => {
     const naam = getUser(p.wie)?.name; if (!naam) return [];
     const erg = rijen.some((r) => r.soort === "nieuw" && r.user_id === p.wie && r.at >= p.at - DAG && r.at <= p.at + DAG);
-    return [{ id, at: p.at, erg, wie: naam, titel: t(`Er is ${p.mis} keer vergeefs ingelogd bij ${naam}`), uitleg: t(erg ? "Rond die tijd is er ook ingelogd op een nieuw apparaat. Vraag of dat klopt." : "Er is niemand binnengekomen. Vraag of het een vergeten wachtwoord was.") }];
+    return [{ id, at: p.at, erg, wie: naam, titel: t(`Er is ${p.mis} keer vergeefs ingelogd bij ${naam}`), uitleg: t(erg ? "Rond die tijd is er ook ingelogd op een nieuw apparaat. Vraag of dat klopt." : "Er is daarna niet ingelogd op een nieuw apparaat. Vraag of het een vergeten wachtwoord was.") }];
   }).sort((a, b) => Number(b.erg) - Number(a.erg) || b.at - a.at);
 }
 /** Wat er eerder opviel en wie zei wat het was, voor het dossier. */

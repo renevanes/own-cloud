@@ -31,7 +31,7 @@ after(async () => { lokaalVoorTests(false); await app.close(); bron.close(); db.
 
 test("nieuws over lekken: pas lezen als de eigenaar begon, en alleen bewaren wat over iets van jullie gaat", async () => {
   feed = bericht(1, "Kwetsbaarheden verholpen in Google Chrome") + bericht(2, "Kwetsbaarheden verholpen in Cisco IOS XE") + bericht(3, "Kwetsbaarheden verholpen in Microsoft Windows", Date.now() - 90 * DAG) + bericht(4, "Kwetsbaarheid verholpen in Afas Profit");
-  await ronde(); assert.equal(gevraagd.length, 0); assert.deepEqual((await stand()).lekken, { open: 0, volgt: false });
+  await ronde(); assert.equal(gevraagd.length, 0); assert.deepEqual((await stand()).lekken, { open: 0, volgt: false, uit: false });
   ok(await call("POST", "/api/compliance/onderwerp/wetten", { stand: "gedaan", tekst: "Zo doen we het.", maanden: 12 })); assert.ok(inGebruik().some((x) => x.naam === "Chrome") && inGebruik().some((x) => x.naam === "Windows"));
   // De ronde van vandaag was al geweest: het eerste nieuws wacht niet tot morgen.
   assert.equal(getSetting("compliance_ronde"), new Date().toISOString().slice(0, 10)); await complianceRonde(); assert.equal(gevraagd.length, 1); assert.deepEqual(openLekken().map((l) => [l.id, l.titel, l.raakt, l.tekst]), [["NCSC-2026-1", "Google Chrome", ["Chrome"], "Er zijn lekken gevonden."]]);

@@ -66,7 +66,7 @@ export const ONDERWERPEN: Onderwerp[] = [
   { id: "privacy", groep: "gegevens", naam: "Register van verwerkingen", wat: "Welke gegevens van mensen je hebt, waarvoor en hoe lang. De AVG vraagt om deze lijst. Wat je cloud al weet staat klaar.",
     lijst: "verwerkingen", iso: "5.34", avg: "5 6 13 14 25 30", soc2: "P1.1,P2.1,P3.1", privacy: "A.1 A.2", cloud: "Toestemming en doel (27018)" },
   { id: "bewaren", groep: "gegevens", naam: "Bewaren en weggooien", wat: "Je bewaart gegevens niet langer dan nodig is, en wat weg moet gaat echt weg.",
-    vast: ["Wat je verwijdert, gaat na de prullenbak ook uit de opslag. In back-ups blijft het tot die verlopen."],
+    vast: ["Wat je verwijdert, gaat na de prullenbak weg uit je cloud. In een back-up kan het langer blijven staan."],
     vraag: "Hoe lang bewaren jullie wat, en wie ruimt op?",
     voorstel: "Onze administratie bewaren we zeven jaar, dat vraagt de Belastingdienst. Gegevens van sollicitanten gaan vier weken na de procedure weg. Een personeelsdossier bewaren we twee jaar na het vertrek. Gegevens van klanten gaan weg twee jaar na de laatste opdracht, behalve wat bij de administratie hoort. Elk jaar ruimen we op.",
     maanden: 12, naar: ["afspraken", "Regels"], iso: "5.33 8.10", avg: "5 17", soc2: "C1.2,P4.2,P4.3", privacy: "A.1 A.2", cloud: "Gegevens teruggeven en wissen (27018)" },

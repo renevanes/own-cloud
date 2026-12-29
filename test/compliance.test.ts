@@ -15,6 +15,7 @@ const { alles, maatregelen, standVan, teDoen, verklaar, verloop } = await import
 const { MENU } = await import(new URL("../web/shared/menu.js", import.meta.url).href);
 
 const UUR = 36e5, DAG = 864e5;
+(await import("../src/compliance/lekken.js")).BRON.adres = ""; // geen echt nieuws ophalen in een proef
 let app: Awaited<ReturnType<typeof buildApp>>, owner = "", lid = "", lidId = 0;
 const call = (method: string, url: string, payload?: unknown, token = owner, headers = {}) => app.inject({ method: method as "GET", url, payload: payload as never, headers: { authorization: `Bearer ${token}`, ...headers } });
 const ok = (r: any, code = 200) => { assert.equal(r.statusCode, code, r.body); return r.json(); };

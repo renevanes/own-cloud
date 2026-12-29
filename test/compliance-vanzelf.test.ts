@@ -15,6 +15,7 @@ const { antwoordVoor } = await import("../src/compliance/registers.js"), { opdra
 const { dossier } = await import("../src/compliance/dossier.js"), { naarHtml } = await import("../src/compliance/documenten.js");
 
 const DAG = 864e5, dag = (t: number) => new Date(t).toISOString().slice(0, 10);
+(await import("../src/compliance/lekken.js")).BRON.adres = ""; // geen echt nieuws ophalen in een proef
 let app: Awaited<ReturnType<typeof buildApp>>, owner = "", lid = "", lidId = 0;
 const call = (method: string, url: string, payload?: unknown, token = owner, headers = {}) => app.inject({ method: method as "GET", url, payload: payload as never, headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), ...headers } });
 const ok = (r: any, code = 200) => { assert.equal(r.statusCode, code, r.body); return r.json(); };
@@ -36,7 +37,7 @@ before(async () => {
 after(async () => { nep.close(); await app.close(); db.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
 
 test("de takenlijst: eerst wat niet kan wachten, met wat je cloud al klaarzette", async () => {
-  const d = await stand(); assert.ok(d.taken.length > 5); assert.deepEqual(d.zelf.map((z: any) => [z.id, z.stand]), [["bewijs", "zelf"], ["lijsten", "klaar"], ["instellingen", "klaar"], ["toegang", "klaar"], ["herinneren", "klaar"], ["teksten", "klaar"]]);
+  const d = await stand(); assert.ok(d.taken.length > 5); assert.deepEqual(d.zelf.map((z: any) => [z.id, z.stand]), [["bewijs", "zelf"], ["lijsten", "klaar"], ["instellingen", "klaar"], ["toegang", "klaar"], ["herinneren", "klaar"], ["nieuws", "zelf"], ["teksten", "klaar"]]);
   const l = d.taken.find((t: any) => t.id === "lijst:verwerkingen"); assert.deepEqual([l.wie, l.doe], ["klaar", { hoe: "akkoord", lijst: "verwerkingen" }]);
   assert.ok(!d.taken.some((t: any) => t.id === "stuk:privacyverklaring"), "eerst de lijst, dan pas de verklaring"); assert.ok(!d.taken.some((t: any) => t.id === "onderwerp:nakijken"));
   assert.deepEqual(d.taken.map((t: any) => t.rang), d.taken.map((t: any) => t.rang).sort()); assert.match(d.onderwerpen.find((o: any) => o.id === "bewaren").voorstel, /blijft nog \d+ dagen in de prullenbak/);
@@ -104,7 +105,7 @@ test("een onderzoek naar de risico's hoort bij een verwerking, en beantwoordt da
 test("bewijs per maand: vanzelf, en te zien als er later iets aan veranderd is", async () => {
   const nu = Date.now(); setSetting("compliance_ronde", ""); await complianceRonde(nu); assert.ok(isErAl(nu)); await complianceRonde(nu + 32 * DAG); await complianceRonde(nu + 33 * DAG); const m = maanden(); assert.equal(m.length, 2); assert.ok(m.every((x) => x.klopt)); assert.ok(m[0].inhoud.onderwerpen.length > 20);
   await complianceRonde(nu + 1500 * DAG); assert.deepEqual([maanden().length, maanden()[0].klopt], [1, true], "na het opruimen rekent hij door"); await complianceRonde(nu + 1540 * DAG);
-  const eerste = maanden()[0]; db.prepare("UPDATE compliance_bewijs SET inhoud = replace(inhoud, 'jij', 'goed') WHERE maand = ?").run(eerste.maand); assert.ok(maanden().some((x) => !x.klopt)); assert.match(String(dossier(await alles(), { t: (x) => x, taal: "nl", mensen: false }).find((x) => /Bewijs/.test(x.naam))!.inhoud), /Nee/); setSetting("compliance_ronde", "");
+  const eerste = maanden()[0]; db.prepare("UPDATE compliance_bewijs SET inhoud = replace(inhoud, 'jij', 'goed') WHERE maand = ?").run(eerste.maand); assert.ok(maanden().some((x) => !x.klopt)); assert.match(String(dossier(await alles(), { t: (x) => x, taal: "nl", mensen: false }).find((x) => /Bewijs per maand/.test(x.naam))!.inhoud), /Nee/); setSetting("compliance_ronde", "");
 });
 
 test("de AI schrijft mee: de eigen AI krijgt alleen de tekst, en naar buiten gaat niets wat je niet eerst zag", async () => {

@@ -72,7 +72,7 @@ export function antwoord(r: Rij, gevonden: Vondst[], a: Alles, m: Met): { onderw
       `${t("Waarvoor we gegevens gebruiken en hoe lang we ze houden:")}\n${rijen.map((x) => `${w(x, "naam")}: ${w(x, "doel")}. ${w(x, "bewaren")}.`.replace(/\.\./g, ".")).join("\n")}`,
       t("Je mag je gegevens ook laten verbeteren of verwijderen, en vragen om ermee te stoppen.")] : [])],
     verbeteren: [t("We hebben aangepast wat niet klopte: [vul hier in wat er veranderd is]"), t("Aan wie we het eerder doorgaven, hebben we de verbetering ook laten weten.")],
-    verwijderen: [t("We hebben je gegevens verwijderd. In onze back-ups verdwijnen ze zodra die verlopen."), t("Dit bewaren we nog, omdat de wet dat vraagt: [vul hier in wat blijft, bijvoorbeeld facturen, of haal deze zin weg]")],
+    verwijderen: [t("We hebben je gegevens verwijderd. In onze back-ups kunnen ze langer blijven staan, tot die verlopen. We gebruiken ze daar niet meer."), t("Dit bewaren we nog, omdat de wet dat vraagt: [vul hier in wat blijft, bijvoorbeeld facturen, of haal deze zin weg]")],
     meenemen: [t("Je gegevens zitten bij deze mail, in een bestand dat andere programma's kunnen lezen. [Voeg het bestand toe]")],
     bezwaar: [t("We gebruiken je gegevens hier niet meer voor: [vul hier in waarvoor je stopt]")],
   };

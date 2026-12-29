@@ -83,7 +83,7 @@ export function lekFeiten(nu = Date.now()): Feit[] {
 }
 
 export function lekkenRoutes(app: FastifyInstance, bezittingen: () => Promise<Rij[]>) {
-  const stand = async (beheer: boolean) => ({ beheer, volgt: volgt(), ...leesStand(), op: inGebruik(await bezittingen()).map((x) => x.naam), woorden: eigenWoorden(), regels: lekken(60) });
+  const stand = async (beheer: boolean) => ({ beheer, volgt: volgt(), uit: niveau("nieuws") === "uit", ...leesStand(), op: inGebruik(await bezittingen()).map((x) => x.naam), woorden: eigenWoorden(), regels: lekken(60) });
   app.get("/api/compliance/lekken", async (req) => stand(uid(req) === OWNER_ID));
   app.post<{ Body: { ids: string[]; besluit: "gedaan" | "niet" } }>("/api/compliance/lekken", { preHandler: requireOwner, schema: { body: object({ ids: list(string(300), 200), besluit: { type: "string", enum: ["gedaan", "niet"] } }, ["ids", "besluit"]) } }, async (req) => {
     eis(); const nu = Date.now(), t = (s: string) => vertaalBericht(taalVan(req), s, { los: true }), zet = db.prepare("UPDATE compliance_lekken SET besluit = ?, naam = ?, besloten = ? WHERE id = ? AND besluit = '' RETURNING titel"), l = req.body.ids.map((id) => zet.pluck().get(req.body.besluit, getUser(uid(req))?.name ?? "", nu, id) as string | undefined).filter(Boolean);

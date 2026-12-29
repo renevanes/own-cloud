@@ -60,6 +60,13 @@ app.post("/__test/uitbreiding", async () => {
 // Een cloud waar nog geen enkele mail in staat.
 // Een ander programma op deze computer, dat elk seintje aanneemt.
 app.post<{ Body: { aan: boolean } }>("/__test/lokaal", async (req) => { lokaalVoorTests(req.body.aan); return { ok: true }; });
+(await import("../../src/compliance/lekken.js")).BRON.adres = ""; // geen echt nieuws ophalen in een proef
+/** Bij Compliance: nieuws over een lek, en iemand bij wie vaak vergeefs is ingelogd. */
+app.post("/__test/bewaken", async () => {
+  const nu = Date.now(), zet = db.prepare("INSERT INTO compliance_lekken (id, at, titel, link, tekst, raakt) VALUES (?,?,?,?,?,?)"); setSetting("compliance_lekken", JSON.stringify({ gelukt: nu, fout: "" }));
+  zet.run("NCSC-2026-0001", nu, "Google Chrome", "https://advisories.ncsc.nl/advisory?id=NCSC-2026-0001", "Google heeft kwetsbaarheden verholpen in Google Chrome voor Windows, macOS en Linux.", '["Chrome"]'); zet.run("NCSC-2026-0002", nu - 864e5, "Apple iOS en iPadOS", "https://advisories.ncsc.nl/advisory?id=NCSC-2026-0002", "", '["iPhone","iPad"]');
+  db.prepare("INSERT INTO security_events (user_id, at, soort, aantal) VALUES (1, ?, 'mislukt', 40)").run(nu - 36e5); return { ok: true };
+});
 app.post("/__test/haak", async () => ({ ok: true }));
 /** Een gezin met de eigenaar als ouder en Noor als kind. */
 app.post("/__test/gezin", async () => {

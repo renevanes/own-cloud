@@ -114,7 +114,7 @@ Vraagt iemand naar eigen gegevens, dan stuurt de verwerker die vraag door en hel
 De verwerker laat zien dat deze afspraken worden nagekomen, en geeft de klant de informatie die daarvoor nodig is. De klant mag dat één keer per jaar nakijken of laten nakijken, en vaker als daar een goede reden voor is.
 
 ## 8. Begin en einde
-Deze overeenkomst begint op {begin} en geldt zolang de verwerker gegevens van de klant heeft. Daarna geeft de verwerker de gegevens terug of verwijdert ze, wat de klant kiest. Dat gebeurt binnen 30 dagen, behalve voor gegevens die de verwerker van de wet langer moet bewaren. In back-ups verdwijnen ze zodra die verlopen.
+Deze overeenkomst begint op {begin} en geldt zolang de verwerker gegevens van de klant heeft. Daarna geeft de verwerker de gegevens terug of verwijdert ze, wat de klant kiest. Dat gebeurt binnen 30 dagen, behalve voor gegevens die de verwerker van de wet langer moet bewaren. In back-ups kunnen ze langer blijven staan, tot die verlopen. De verwerker gebruikt ze daar niet meer.
 
 ## 9. Tot slot
 Gaat iets in een andere afspraak tussen hen tegen deze overeenkomst in, dan geldt voor persoonsgegevens wat hier staat. Op deze overeenkomst is Nederlands recht van toepassing.`,
@@ -217,7 +217,7 @@ If someone asks about their own data, the processor passes the request on and he
 The processor shows that these agreements are kept, and gives the client the information needed for that. The client may check this or have it checked once a year, and more often if there is a good reason.
 
 ## 8. Start and end
-This agreement starts on {begin} and applies as long as the processor holds data from the client. After that the processor returns the data or deletes it, whichever the client chooses. This happens within 30 days, except for data the processor must keep longer by law. In backups the data disappears once those expire.
+This agreement starts on {begin} and applies as long as the processor holds data from the client. After that the processor returns the data or deletes it, whichever the client chooses. This happens within 30 days, except for data the processor must keep longer by law. In backups the data may remain longer, until those expire. The processor no longer uses it there.
 
 ## 9. Finally
 If another agreement between them conflicts with this one, what is written here applies to personal data. Dutch law applies to this agreement.`,
