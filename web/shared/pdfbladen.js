@@ -71,16 +71,17 @@ const draaiBij = (blad, kwart) => { if (kwart) blad.setRotation(lib.degrees((((b
 /**
  * Maakt de nieuwe pdf. `bronnen` zijn de bytes van elke pdf. Blijft elke bladzijde van de eerste bron erin, dan wijzigen we die pdf zelf,
  * zodat invulvelden en de inhoudsopgave blijven. Is er iets weggehaald, dan komt er een nieuw bestand met alleen wat je hield.
+ * `kaal`: altijd een nieuw bestand, ook zonder de titel. Voor een pdf met iets zwart erin: in een titel of bijlage staat soms dezelfde naam.
  */
-export async function maak(bronnen, bladen) {
+export async function maak(bronnen, bladen, { kaal = false } = {}) {
   const { PDFDocument, PDFName, PDFNumber } = await laad();
   if (!bladen.length) throw new Error("Er moet minstens één bladzijde overblijven.");
   const nodig = [...new Set(bladen.map((b) => b.bron))], docs = new Map();
   for (const i of nodig) docs.set(i, await open(bronnen[i]));
   const eerste = docs.get(0), mijn = bladen.filter((b) => b.bron === 0).map((b) => b.n);
-  const heel = !!eerste && mijn.length === eerste.getPageCount() && new Set(mijn).size === mijn.length;
+  const heel = !kaal && !!eerste && mijn.length === eerste.getPageCount() && new Set(mijn).size === mijn.length;
   const uit = heel ? eerste : await PDFDocument.create(), kopie = new Map();
-  if (!heel && eerste) { const t = eerste.getTitle(); if (t) uit.setTitle(t); }
+  if (!heel && !kaal && eerste) { const t = eerste.getTitle(); if (t) uit.setTitle(t); }
   for (const i of nodig) {
     if (heel && i === 0) continue;
     const doc = docs.get(i), van = bladen.filter((b) => b.bron === i); losmaken(doc);

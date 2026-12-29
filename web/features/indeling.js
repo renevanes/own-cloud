@@ -1,6 +1,7 @@
 import { icoon } from "/shared/iconen.js";
 import { knip } from "/shared/knip.js";
 import { foldSections, phoneScreen } from "./fold.js";
+import { SCHERMEN } from "./opbouw.js";
 import { melding } from "./melding.js";
 
 /**
@@ -25,7 +26,7 @@ const BLOKKEN = [
   { id: "herinnering", naam: "Op deze dag", icoon: "klok" }, { id: "papieren", naam: "Papieren", icoon: "archief", deel: "papieren" },
 ];
 const START = ["vandaag", "mail", "agenda", "fotos", "bestanden", "taken", "notities", "assistent", "contacten", "thuis", "werk"];
-/** Naast Meer passen er op een telefoon vijf knoppen met een leesbaar woord eronder. */
+/** Naast Meer passen er op een telefoon vijf knoppen met een leesbaar woord eronder, en vier als je stijl er de knop Nieuw bij zet. */
 const MAX_TELEFOON = 5;
 /** Zoveel apps tegelijk om uit te kiezen op de telefoon: twee rijen van vijf, dan past alles met de balk erboven op het scherm. */
 const PER_BLAD = 10;
@@ -40,11 +41,11 @@ const STANDAARD = {
  * (src/indeling.ts); telefoon en computer hebben elk een eigen balk. Meer staat altijd achteraan in de balk en kan niet weg: daar
  * staan al je apps (features/meer.js), ook wat je uit de balk haalt. Zo raakt niemand iets kwijt.
  */
-export function createIndeling({ api, esc, me, section }, vandaag, apps, chat) {
+export function createIndeling({ api, esc, me, section }, vandaag, apps, chat, opbouw, thema) {
   const root = section("indeling", "Indeling"), balk = document.querySelector(".tabs"), fold = { open: "Knoppen in de balk" }, dialog = document.createElement("dialog");
   dialog.className = "dlg"; dialog.id = "indelingDlg"; document.body.append(dialog); let blad = 0;
   const knop = (id) => balk.querySelector(`[data-tab="${id}"]`), welke = () => (phoneScreen() ? "telefoon" : "computer");
-  let bewaard = {};
+  let bewaard = {}, stijlen = []; const plaats = () => MAX_TELEFOON - (phoneScreen() && opbouw().plus() ? 1 : 0);
   /** Ook een uitbreiding met een eigen scherm (features/uitbreidingen.js) en een app van een ander (features/apps.js) kan in de balk. */
   const knoppen = () => [...KNOPPEN, ...(me()?.uitbreidingen ?? []).map((u) => ({ id: `deel-${u.id}`, naam: u.naam, icoon: u.icoon, adres: `#deel/${u.id}` })), ...(me()?.apps ?? []).map((a) => ({ id: `app-${a.nr}`, naam: a.naam, icoon: "pakket", app: a.nr }))];
   const soort = (deel) => (deel === "vandaag" ? BLOKKEN : knoppen().filter((k) => deel === "telefoon" || !k.smal));
@@ -54,11 +55,11 @@ export function createIndeling({ api, esc, me, section }, vandaag, apps, chat) {
   /** Wat er staat, in volgorde. Iets wat er sinds je keuze bij kwam, staat er zoals bij iedereen; wat niet meer bestaat valt weg. */
   function lijst(deel) {
     const bekend = soort(deel), b = bewaard[deel];
-    if (!b) return STANDAARD[deel];
+    if (!b) return deel === "telefoon" ? STANDAARD[deel].slice(0, plaats()) : STANDAARD[deel];
     const aan = b.aan.filter((id) => bekend.some((x) => x.id === id));
     for (const x of bekend) if (!aan.includes(x.id) && (x.vast || !b.uit.includes(x.id) && STANDAARD[deel].includes(x.id))) aan.splice(plekVoor(deel, x.id, aan), 0, x.id);
     // Wat hier nu niet kan (Beheer buiten de telefoonapp, een onderdeel dat uit staat) neemt geen plek in, maar blijft wel je keuze.
-    let n = 0; return deel === "telefoon" ? aan.filter((id) => !kan(bekend.find((x) => x.id === id)) || ++n <= MAX_TELEFOON) : aan;
+    let n = 0; return deel === "telefoon" ? aan.filter((id) => !kan(bekend.find((x) => x.id === id)) || ++n <= plaats()) : aan;
   }
   const start = () => (START.includes(bewaard.start) && kan(KNOPPEN.find((k) => k.id === bewaard.start)) ? bewaard.start : "vandaag");
   /** Waar draai ik is er alleen voor de eigenaar van een cloud met meer servers, en een onderdeel (src/gebruik) als het aan staat. */
@@ -90,7 +91,11 @@ export function createIndeling({ api, esc, me, section }, vandaag, apps, chat) {
     const oud = bewaard, mijn = ++beurt;
     zet(Object.fromEntries(Object.entries({ ...bewaard, ...wijziging }).filter(([, v]) => v !== null))); toon();
     if ("vandaag" in wijziging) vandaag().refresh();
-    try { await api("/api/settings/indeling", { method: "PUT", body: wijziging }); daarna?.(oud); }
+    try {
+      const r = await api("/api/settings/indeling", { method: "PUT", body: wijziging });
+      if ("opbouw" in wijziging && mijn === beurt && r?.indeling) { bewaard = r.indeling; opbouw().bij(); } // hoe die andere stijl het doet, weet de cloud
+      daarna?.(oud);
+    }
     catch (err) { if (mijn === beurt) { zet(oud); toon(); } melding(err.message); }
   }
   /** Van uitbreidingen en apps hoeft niet bewaard dat je ze niet koos: die komen nooit vanzelf in de balk. */
@@ -115,12 +120,12 @@ export function createIndeling({ api, esc, me, section }, vandaag, apps, chat) {
       <div class="menu-apps indeling-apps" data-deel="${deel}">${(bladen > 1 ? tegels.slice(blad * PER_BLAD, (blad + 1) * PER_BLAD) : tegels).join("")}</div>
       ${bladen > 1 ? `<div class="files-pager"><button type="button" class="ghost" data-blad="-1" ${blad ? "" : "disabled"}>Vorige</button><span class="muted">${blad + 1} van ${bladen}</span><button type="button" class="ghost" data-blad="1" ${blad < bladen - 1 ? "" : "disabled"}>Volgende</button></div>` : ""}`;
   }
-  const vol = (deel) => deel === "telefoon" && lijst(deel).filter((id) => kan(knoppen().find((x) => x.id === id))).length >= MAX_TELEFOON;
+  const vol = (deel) => deel === "telefoon" && lijst(deel).filter((id) => kan(knoppen().find((x) => x.id === id))).length >= plaats();
   /** De balk is vol: welke knop maakt plaats? De nieuwe komt op dezelfde plek. `klaar` ook als je niets kiest. */
   function ruil(deel, id, klaar) {
     const aan = lijst(deel), van = (x) => knoppen().find((k) => k.id === x), nieuw = van(id);
     dialog.innerHTML = `<div class="row"><h3 class="grow">${esc(nieuw.naam)} in de balk</h3><button type="button" class="ghost icoonknop" data-sluit aria-label="Sluiten">${icoon("sluit")}</button></div>
-      <p class="muted">Er passen vijf knoppen naast Meer. Welke gaat ervoor weg?</p>
+      <p class="muted">Naast Meer is er geen plek meer in de balk. Welke gaat ervoor weg?</p>
       <ul class="files-acts">${aan.map(van).filter(kan).map((x) => `<li><button type="button" class="meer-row" data-ruil="${esc(x.id)}">${icoon(x.icoon)}<span class="grow">${esc(x.naam)}</span></button></li>`).join("")}</ul>`;
     dialog.onclick = (e) => {
       const b = e.target.closest("button"); if (!b) return;
@@ -130,6 +135,12 @@ export function createIndeling({ api, esc, me, section }, vandaag, apps, chat) {
     dialog.showModal();
   }
 
+  /** Per scherm van welke stijl de opbouw komt. Alleen stijlen die er zelf iets mee doen staan in de lijst. */
+  function opgebouwd() {
+    const met = (s) => stijlen.filter((x) => x.opbouw?.[s]), nu = bewaard.opbouw ?? {}, regel = ([s, naam]) => `<label>${naam}<select name="opbouw" data-scherm="${s}"><option value="">Zoals je stijl</option><option value="gewoon" ${nu[s] === "gewoon" ? "selected" : ""}>Gewoon</option>${met(s).map((x) => `<option value="${esc(x.id)}" ${nu[s] === x.id ? "selected" : ""}>Van ${esc(x.naam)}</option>`).join("")}</select></label>`;
+    if (!stijlen.some((x) => x.opbouw)) return "";
+    return `<h3>Opbouw van je schermen</h3><div class="form"><p class="muted">Sommige stijlen zetten een scherm heel anders neer. Je mag dat per scherm mengen, los van de kleuren en vormen van je stijl.</p>${Object.entries(SCHERMEN).filter(([s]) => met(s).length).map(regel).join("")}</div>`;
+  }
   function toon() {
     if (root.hidden) return;
     const deel = welke(), namen = START.map((id) => KNOPPEN.find((k) => k.id === id)).filter(kan);
@@ -139,14 +150,18 @@ export function createIndeling({ api, esc, me, section }, vandaag, apps, chat) {
       <h3>Blokken op Vandaag</h3>${regels("vandaag")}${erbij("vandaag")}
       <h3>Openen met</h3>
       <label class="indeling-start">Dit scherm zie je als eerste<select name="start">${namen.map((k) => `<option value="${k.id}" ${k.id === start() ? "selected" : ""}>${esc(k.naam)}</option>`).join("")}</select></label>
+      ${opgebouwd()}
       <p data-nofold><button type="button" class="ghost" data-standaard>Terug naar standaard</button></p>`;
     foldSections(root, fold);
   }
 
-  root.addEventListener("change", (e) => { if (e.target.name === "start") bewaar({ start: e.target.value }); });
+  root.addEventListener("change", (e) => {
+    const { name, value, dataset } = e.target; if (name === "start") bewaar({ start: value });
+    if (name === "opbouw") { const { [dataset.scherm]: _, ...rest } = bewaard.opbouw ?? {}, nieuw = { ...rest, ...(value ? { [dataset.scherm]: value } : {}) }; bewaar({ opbouw: Object.keys(nieuw).length ? nieuw : null }).then(() => root.querySelector(`[data-scherm="${dataset.scherm}"]`)?.focus({ preventScroll: true })); }
+  });
   root.addEventListener("click", (e) => {
     const b = e.target.closest("button"); if (!b) return;
-    if ("standaard" in b.dataset) return bewaar({ telefoon: null, computer: null, vandaag: null, start: null }, (oud) => melding("Alles staat weer zoals standaard.", () => bewaar(oud)));
+    if ("standaard" in b.dataset) return bewaar({ telefoon: null, computer: null, vandaag: null, start: null, opbouw: null }, (oud) => melding("Alles staat weer zoals standaard.", () => { const { opbouwen: _, ...was } = oud; return bewaar(was); }));
     if (b.dataset.blad) { const stap = b.dataset.blad; blad += Number(stap); toon(); return root.querySelector(`[data-blad="${stap}"]:enabled, [data-blad]:enabled`)?.focus({ preventScroll: true }); }
     const deel = b.closest("[data-deel]")?.dataset.deel; if (!deel) return;
     const aan = [...lijst(deel)];
@@ -185,7 +200,9 @@ export function createIndeling({ api, esc, me, section }, vandaag, apps, chat) {
   matchMedia("(max-width: 900px)").addEventListener("change", () => { balkBij(); toon(); });
 
   return {
-    zet, start, toon, opnieuw: balkBij, open: (id) => open(knoppen().find((x) => x.id === id)),
+    zet, start, opnieuw: balkBij, toon() { toon(); thema().stijlen().then((l) => { const nieuw = l.filter((x) => x.opbouw); if (nieuw.length !== stijlen.length) { stijlen = nieuw; toon(); } }).catch(() => {}); },
+    /** Van welke stijl elk scherm zijn opbouw heeft, als iemand dat zelf koos (features/opbouw.js). */
+    keuze: () => bewaard, open: (id) => open(knoppen().find((x) => x.id === id)),
     blokken: () => lijst("vandaag").filter((id) => kan(BLOKKEN.find((x) => x.id === id))),
     /** Al je apps, voor Meer. Servers staat bij Mijn cloud, en zoeken en meldingen staan er alleen als ze op de computer uit de balk zijn. */
     apps() {
@@ -203,4 +220,4 @@ export function createIndeling({ api, esc, me, section }, vandaag, apps, chat) {
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */
-export const onderdeel = { maak: (c, delen) => createIndeling(c, () => delen.vandaag, () => delen.apps, () => delen.chat), instellingen: (i, naam) => { if (naam === "indeling") i.toon(); } };
+export const onderdeel = { maak: (c, delen) => createIndeling(c, () => delen.vandaag, () => delen.apps, () => delen.chat, () => delen.opbouw, () => delen.thema), instellingen: (i, naam) => { if (naam === "indeling") i.toon(); } };

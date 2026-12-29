@@ -59,6 +59,40 @@ Samen hooguit 400 kB. De opmaak haalt alleen bestanden uit de eigen map. `src/st
   | 1 | `rug`, `balken`, `wijzerplaat` | `staafjes`, `getallen`, `klokjes` | `staafjes`, `balken`, `wijzerplaat` | `web/shared/bouwstenen.js` |
   | 2 | `koers`, `halten`, `plan`, `guilloche`, `ramen` | `lijntjes`, `halten`, `maten`, `rozetten`, `ramen` | `koers`, `halten`, `maten`, `guilloche`, `ramen` | `web/shared/bouwstenen-zakelijk.js` |
 
+## Opbouw: een stijl die ook de indeling van een scherm bepaalt
+
+Standaard verandert een stijl alleen hoe iets eruitziet. Met `opbouw` in `stijl.json` zegt hij ook wat er op een scherm staat en waar, en elke stijl mag dat helemaal op zijn eigen manier doen:
+
+```json
+"opbouw": {
+  "vandaag": {
+    "telefoon": ["lucht", ["week", "tijdlijn"], { "la": ["wacht", "rest"] }],
+    "computer": [{ "breed": 6, "stukken": ["lucht", ["wacht"], "rest"] }, { "breed": 5, "stukken": [["week", "tijdlijn"]] }]
+  },
+  "mail": { "naast": ["tijdlijn"] }, "bericht": { "onder": ["antwoord"] }, "balk": { "telefoon": "plus", "computer": "breed" }
+}
+```
+
+- Een scherm dat je weglaat blijft zoals het altijd was. Zonder `opbouw` verandert er niets.
+- `vandaag.telefoon`: van boven naar beneden, samen precies één scherm hoog. Een naam is een stuk, een rij namen is één vel met die stukken, en `la` is een la die je van onderaf omhoog trekt.
+- `vandaag.computer`: kolommen, met `breed` hoeveel ruimte elk krijgt.
+- `mail.naast`: een kolom naast je mail, vanaf 1560 punten breed. `bericht.onder`: wat onder een geopende mail blijft staan.
+- `balk`: `"plus"` zet een knop Nieuw in de balk (er past dan een app minder in), `"breed"` zet op de computer de namen naast de iconen.
+- `bouwstenen` is dan minstens 3.
+
+| Stuk | Op | |
+| --- | --- | --- |
+| `lucht` | vandaag | groot wat er nu telt, onder een lucht die meeloopt met de zon; je dag is de boog. Zit ook het overzicht van de ochtend in |
+| `week` | vandaag, mail | vandaag en zes dagen verder, met hoe vol ze zijn; kiest de dag van `tijdlijn` |
+| `tijdlijn` | vandaag, mail | één dag per uur, met de vrije tijd ertussen |
+| `wacht` | vandaag | mail, taken en klusjes die op je wachten, elk met één knop |
+| `rest` | vandaag | de gewone blokken die iemand zelf koos en die nog in geen ander stuk zitten. Laat je hem weg, dan komt hij er vanzelf onderaan bij: niemand raakt iets kwijt |
+| `antwoord` | bericht | snelle antwoorden en een veld om te beantwoorden |
+
+Een stuk is code: één bestand in `web/stukken/` met `export const stuk = { scherm, dekt, maak }`, dat zichzelf tekent met wat het krijgt (`web/features/opbouw.js`). `dekt` noemt de blokken van Vandaag die erin zitten,
+`vult: true` geeft het de hoogte die over is. Zet de naam ook in `STUKKEN` (`src/stijlen/pakket.ts`; `test/opbouw.test.ts` vergelijkt ze) en verhoog `BOUWSTENEN` als er al een versie uit is zonder dat stuk. De opmaak
+staat in `web/shared/opbouw.css` en gebruikt alleen tokens; een stijl maakt het af. Bij Instellingen, Weergave en indeling, Indeling kan iemand per scherm de opbouw van een andere stijl kiezen.
+
 ## Een stijl maken
 
 1. Kopieer een map en pas de naam aan. Draai de app met `npm run dev`: een wijziging zie je na verversen.

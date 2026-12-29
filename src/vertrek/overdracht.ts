@@ -106,7 +106,7 @@ const DOE: Record<string, (van: number, naar: number, naam: string) => void> = {
     db.prepare("UPDATE contacts SET user_id=? WHERE user_id=? AND id NOT IN (SELECT contact_id FROM contact_boek)").run(naar, van);
   },
 };
-const MAIL = ["messages", "mail_labels", "mail_rules", "mail_rule_extra", "mail_lijst", "mail_afzender", "mail_snooze", "mail_drafts", "imap_uids", "imap_folders", "bijlage_tekst"];
+const MAIL = ["messages", "mail_labels", "mail_rules", "mail_rule_extra", "mail_lijst", "mail_afzender", "spam_model", "spam_geleerd", "spam_oordeel", "nepmail", "mail_snooze", "mail_drafts", "imap_uids", "imap_folders", "bijlage_tekst"];
 
 /** Voert het uit en sluit het account. Geeft het nummer van het nieuwe postvak terug, als dat er kwam. */
 export function voerUit(p: Pick<Plan, "user_id" | "naar" | "delen" | "adres">): number | null {

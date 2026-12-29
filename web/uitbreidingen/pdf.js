@@ -4,13 +4,15 @@ import { kwart } from "/shared/pdfschrijven.js";
 import { NAAR_PDF, naarBlokken, vanBlokken } from "/shared/pdftekst.js";
 import { bladFoto, maakMeer } from "./pdf/meer.js";
 import { maakSchrijven } from "./pdf/schrijven.js";
+import { maakZoekzwart } from "./pdf/zoekzwart.js";
+import { naamZonder } from "/shared/zwartzoeken.js";
 
 /**
  * Pdf bewerken: bladzijden schuiven, draaien, weghalen en samenvoegen, en erop schrijven (./pdf/schrijven.js). Alles gebeurt op dit
  * toestel; pas bij Opslaan gaat de nieuwe pdf naar je cloud, als nieuwe versie of als nieuw bestand.
  *
  * Het adres is #deel/pdf/<nummer van het bestand>. Een blad is { bron, n, draai, dingen, dicht }: bladzijde n uit bron, met wat je
- * erop zette (shared/pdfschrijven.js) en de vlakken die zwart worden. Een blad verandert nooit; elke stap maakt een nieuwe lijst.
+ * erop zette (shared/pdfschrijven.js) en de vlakken die zwart worden (`weg`: de woorden eronder, uit pdf/zoekzwart.js). Een blad verandert nooit; elke stap maakt een nieuwe lijst.
  */
 const MAX_BLADEN = 500, MAX_FOTO = 3000, MAX_PLAATJES = 100;
 const zonder = (naam) => naam.replace(/\.pdf$/i, ""), kaal = (naam) => naam.replace(/\.[^.]+$/, "") || "Nieuw";
@@ -194,7 +196,7 @@ function maak({ api, esc, root }) {
     const n = gekozen.size, knop = (doe, teken_, naam, uit = false, cls = "") => `<button type="button" class="ghost ${cls}" data-doe="${doe}" ${uit ? "disabled" : ""}>${icoon(teken_)}<span>${naam}</span></button>`;
     const el = $(".pb-balk"); el.hidden = false;
     el.innerHTML = n ? (n === 1 ? knop("schrijf", "schrijf", "Schrijven") : "") + knop("draai", "draai", "Draaien") + knop("voor", "links", "Naar voren", gekozen.has(0)) + knop("na", "rechts", "Naar achteren", gekozen.has(bladen.length - 1)) + knop("weg", "prullenbak", "Weghalen", n === bladen.length) + ([...gekozen].every((i) => bladen[i].foto) ? knop("rand", "vergroot", kaleFotos() ? "Met rand" : "Zonder rand") : "") + knop("apart", "kopieer", "Apart opslaan") + knop("klaar", "sluit", "Klaar")
-      : knop("erbij", "plus", "Pdf of foto erbij") + (bladen.length > 1 ? knop("kies", "lijst", "Bladzijden kiezen") : knop("alles", "schrijf", "Schrijven")) + (f.id && !vuil() ? knop("meer", "puntjes", "Meer") : "") + knop("sluit", "sluit", "Sluiten");
+      : knop("erbij", "plus", "Pdf of foto erbij") + (bladen.length > 1 ? knop("kies", "lijst", "Bladzijden kiezen") : knop("alles", "schrijf", "Schrijven")) + knop("zwart", "verboden", "Zwart maken") + (f.id && !vuil() ? knop("meer", "puntjes", "Meer") : "") + knop("sluit", "sluit", "Sluiten");
   }
   function stap(nieuw) { terug.push(bladen); if (terug.length > 50) terug.shift(); bladen = nieuw; }
   /** Wijzig de gekozen bladen; een blad zelf verandert nooit. */
@@ -204,7 +206,7 @@ function maak({ api, esc, root }) {
     for (const i of volg) { [nieuw[i], nieuw[i + kant]] = [nieuw[i + kant], nieuw[i]]; keus.add(i + kant); }
     stap(nieuw); gekozen = keus;
   }
-  const schrijven = maakSchrijven({ esc, tekenBlad }), meer = maakMeer({ api, esc, laadPdfjs });
+  const schrijven = maakSchrijven({ esc, tekenBlad }), zoekzwart = maakZoekzwart({ esc }), meer = maakMeer({ api, esc, laadPdfjs });
   function openSchrijven(i) {
     schrijven.open(bladen, i, (nieuw) => { stap(bladen.map((b, n) => nieuw.get(n) ?? b)); gekozen = new Set(); teken(); melding("Staat erop. Vergeet niet op te slaan."); });
   }
@@ -216,6 +218,8 @@ function maak({ api, esc, root }) {
     meer: () => meer.kies({ doc: bronnen[0].beeld, bytes: bronnen[0].bytes, id: f.id, naam: zonder(f.naam), map: f.map, open: kijkDoc }),
     klaar() { gekozen = new Set(); teken(); },
     alles: () => openSchrijven(0),
+    // Daarna meteen bladeren langs wat er zwart is: daar sleep je een vlak nog of haal je het weg.
+    zwart: () => zoekzwart.open({ bladen, bronnen, klaar(nieuw, n) { const eerst = nieuw.findIndex((b, i) => b !== bladen[i]); stap(nieuw); teken(); melding(n === 1 ? "1 plek is zwart. Kijk of alles klopt, en sla daarna op." : `${n} plekken zijn zwart. Kijk of alles klopt, en sla daarna op.`); openSchrijven(eerst); } }),
     schrijf: () => openSchrijven([...gekozen][0]),
     draai() { wijzig((b) => ({ ...b, draai: (b.draai + 1) % 4, dingen: b.dingen?.map(kwart), dicht: b.dicht?.map(kwart) })); teken(); },
     voor() { schuif(-1); teken(); }, na() { schuif(1); teken(); },
@@ -249,7 +253,7 @@ function maak({ api, esc, root }) {
       if (b.dicht?.length) { bytes.push(await schrijven.zwart(b)); klaar.push({ bron: bytes.length - 1, n: 0, draai: 0 }); } else klaar.push(b);
       if (b.dingen?.length) werk.push({ blad: i, dingen: b.dingen });
     }
-    const uit = await maakPdf(bytes, klaar); if (!werk.length) return uit;
+    const uit = await maakPdf(bytes, klaar, { kaal: lijst.some((b) => b.dicht?.length) }); if (!werk.length) return uit;
     const { schrijf } = await import("/shared/pdfschrijven.js"); return schrijf(uit, werk);
   }
   async function druk(wat) {
@@ -273,8 +277,8 @@ function maak({ api, esc, root }) {
   }
   function opslaan() {
     if (f.id && bronnen[0].plaatjes) return alsNieuw(bladen, `${zonder(f.naam)} (bewerkt).pdf`, true, "Het wordt een nieuw bestand, zonder wachtwoord. Het origineel blijft zoals het is.");
-    const zwart = bladen.some((b) => b.dicht?.length), handtekening = bronnen.some((b) => b.getekend), kopie = `${zonder(f.naam)} (${zwart ? "zwart gemaakt" : "bewerkt"}).pdf`;
-    if (!f.id || !f.schrijven) return alsNieuw(bladen, f.id ? kopie : f.naam);
+    const zwart = bladen.some((b) => b.dicht?.length), handtekening = bronnen.some((b) => b.getekend), kopie = zwart ? `${naamZonder(zonder(f.naam), bladen.flatMap((b) => b.weg ?? [])) || "Document"} (zwart gemaakt).pdf` : `${zonder(f.naam)} (bewerkt).pdf`;
+    if (!f.id || !f.schrijven) return alsNieuw(bladen, f.id || zwart ? kopie : f.naam);
     if (zwart) return alsNieuw(bladen, kopie, true, "Je hebt iets zwart gemaakt. Daarom wordt het een nieuw bestand: het origineel blijft apart staan, en in het nieuwe is de tekst onder het zwart echt weg.");
     vraag(`<h3>Opslaan</h3>${handtekening ? `<p class="pb-let-op">In deze pdf staat een digitale handtekening. Die is na je wijziging niet meer geldig; bewaar het origineel.</p>` : `<p class="muted">De vorige versie blijft 30 dagen staan bij Oude versies.</p>`}<p class="error" role="alert"></p>
       <div class="row"><span class="grow"></span><button type="button" class="${handtekening ? "primary" : "ghost"}" data-nieuw>Als nieuw bestand</button><button type="button" class="${handtekening ? "ghost" : "primary"}" data-over>Opslaan</button></div>`);
@@ -294,7 +298,7 @@ function maak({ api, esc, root }) {
       if (f && !magWeg()) { history.replaceState(null, "", `#deel/pdf${f.id ?? f.van ? `/${f.id ?? f.van}` : ""}`); return; }
       if (id) await openCloud(id); else { leeg(); await begin(); }
     },
-    leave() { if (dlg.open) dlg.close(); schrijven.dicht(); meer.dicht(); },
+    leave() { if (dlg.open) dlg.close(); schrijven.dicht(); zoekzwart.dicht(); meer.dicht(); },
   };
 }
 

@@ -85,7 +85,7 @@ function renderDayList() {
 /** Eén afspraak in de lijst van een dag. */
 function afspraakRij(e) {
   const c = cal.calendars.find((x) => x.id === e.calendar_id), whose = c?.ownerName ? ` · ${esc(c.name)} van ${esc(c.ownerName)}` : "";
-  return `<div class="item" data-i="${cal.events.indexOf(e)}" style="border-left-color:${c?.color || "#3f6f4a"}">
+  return `<div class="item" data-i="${cal.events.indexOf(e)}" style="--k:${c?.color || "#3f6f4a"};border-left-color:var(--k)">
       ${features.omgevingen.stip("agenda", e.calendar_id)}<b>${esc(e.title)}</b> ${e.recurring ? icoon("herhaal", "klein") : ""}<br><small>${e.all_day ? "Hele dag" : fmtTime(e.occurrence_start) + " – " + fmtTime(e.occurrence_end)}${e.location ? " · " + esc(e.location) : ""}${whose}</small>
     </div>`;
 }
