@@ -32,8 +32,8 @@ test.describe("kiezen", () => {
   });
   test("in de Android-app loopt de foto door achter de statusbalk en onderaan", async ({ page }) => {
     await page.addInitScript(() => { const w = window as any; w.randen = {}; w.EigenPhone = { info: () => "null", thema: () => {}, rand: (k: string) => { w.randen.boven = k; }, randOnder: (k: string) => { w.randen.onder = k; } }; });
-    await openOp(page, "vandaag"); await klaar(page, "matterhorn"); const randen = () => page.evaluate(() => (window as any).randen); await expect.poll(async () => Object.values(await randen()).every((k) => /^#[0-9a-f]{6}$/.test(k as string))).toBe(true);
-    const [boven] = Object.values(await randen()) as string[], blauw = parseInt(boven!.slice(5), 16), rood = parseInt(boven!.slice(1, 3), 16); expect(blauw).toBeGreaterThan(rood + 30); // de lucht boven de berg
+    await openOp(page, "vandaag"); await klaar(page, "matterhorn"); const randen = () => page.evaluate(() => (window as any).randen); await expect.poll(randen).toEqual({ boven: expect.stringMatching(/^#[0-9a-f]{6}$/), onder: expect.stringMatching(/^#[0-9a-f]{6}$/) });
+    const { boven } = await randen() as { boven: string }, blauw = parseInt(boven.slice(5), 16), rood = parseInt(boven.slice(1, 3), 16); expect(blauw).toBeGreaterThan(rood + 30); // de lucht boven de berg
     await naar(page, "#mail"); await expect.poll(randen).toEqual({ boven: expect.stringMatching(/^#/), onder: expect.stringMatching(/^#/) }); await dag.zet("thema", { skin: "strak" }); await page.reload(); await expect(page.locator("html")).not.toHaveAttribute("data-skin", "panorama"); await expect.poll(randen).toEqual({ boven: "", onder: "" });
   });
   test("de foto blijft op het toestel, dus hij is er ook zonder verbinding", async ({ page, context }) => {

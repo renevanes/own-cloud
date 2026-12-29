@@ -39,11 +39,11 @@ test("een app in de balk zetten vanaf zijn pagina, ook als de balk vol is", asyn
   await knop.click(); await expect(knop).not.toBeChecked(); await expect.poll(() => balk(page)).toEqual(["vandaag", "mail", "agenda", "bestanden", "meer"]);
 });
 
-test("Instellingen zit achter het tandwiel, op de computer in de balk, en oude adressen werken nog", async ({ page }) => {
+test("Instellingen zit achter het tandwiel, ook op de computer, en oude adressen werken nog", async ({ page }) => {
   await naar(page, "vandaag"); await page.locator("#kopTandwiel").click(); await expect(page.locator("#schermTitel")).toHaveText("Instellingen"); await expect(page.locator("#beginList")).toContainText("Mijn cloud"); await expect(page.locator('#beginList a[href="#taken"]')).toHaveCount(0);
   for (const [oud, nieuw] of [["instellingen/meer", "instellingen"], ["instellingen/voorkeuren", "instellingen"], ["instellingen/uitbreidingen", "meer"], ["instellingen/apps", "meer/anderen"], ["deel/pdf", "meer/pdf"], ["thuis", "meer/thuis"]]) { await naar(page, oud!); await expect.poll(() => page.evaluate(() => location.hash), oud).toBe(`#${nieuw}`); }
-  await page.setViewportSize({ width: 1280, height: 800 }); await naar(page, "vandaag"); expect((await balk(page)).slice(-2)).toEqual(["meer", "instellingen"]);
-  await page.locator('.tabs [data-tab="instellingen"]').click(); await expect(page.locator(".tabs .active:visible")).toHaveText("Instellingen"); await expect(page.locator("#beginList")).toBeVisible();
+  await page.setViewportSize({ width: 1280, height: 800 }); await naar(page, "vandaag"); expect((await balk(page)).at(-1)).toBe("meer");
+  await page.locator("#kopTandwiel").click(); await expect(page.locator("#kopTandwiel")).toHaveAttribute("aria-current", "page"); await expect(page.locator(".tabs .active:visible")).toHaveCount(0); await expect(page.locator("#beginList")).toBeVisible();
 });
 
 test("iemand anders in de cloud ziet alleen wat de eigenaar aanbiedt", async ({ page, browser, request }) => {

@@ -27,7 +27,7 @@
   & .node-map { background: var(--golf) var(--held); border: 0; } & .eu-land { fill: var(--tek-land); fill-opacity: .7; stroke: var(--tek-lijn); } & .eu-trail { stroke: var(--goud); stroke-width: 1.3; stroke-dasharray: none; } & .eu-node circle { fill: var(--held-inkt); stroke: var(--held); } & .eu-node.leader circle:last-child { fill: var(--goud); } & .eu-home rect { fill: var(--held-zacht); }
 
   @media (max-width: 900px) {
-    & .bovenbalk { --text: #fff; --muted: var(--held-zacht); --accent: #fff; color: #fff; } & #schermTitel:not(.lang) { font-size: 29px; font-weight: 500; }
+    & .bovenbalk { --text: #fff; --muted: var(--held-zacht); --accent: #fff; --accent-ink: var(--held); color: #fff; } & #schermTitel:not(.lang) { font-size: 29px; font-weight: 500; }
     & .dag-kop { --text: #fff; --muted: var(--held-zacht); --accent: #fff; align-items: center; background: var(--golf) var(--held); color: var(--held-zacht); } & .dag-kop .btn { min-height: 36px; margin-block: 0; background: none; } & #dagTitel { margin: 0; font: 500 15px/1.3 var(--font); letter-spacing: 0; }
     & .dag-kop:has(+ #dagHeld[hidden]) { margin: 0 -14px 12px; padding: 4px 18px 10px; } & #tab-vandaag { padding-top: 0; } & #dagHeld { padding: 6px 0 4px; } & #dagHeld .held-beeld { margin-top: -12px; }
     & #postHeld { flex-wrap: wrap; gap: 0 14px; padding: 4px 0 4px; } & #postHeld .held-tekst { padding-inline: 18px; } & #postHeld .bs { width: 100%; max-width: none; }
@@ -36,7 +36,7 @@
     & .tabs button.active .ic { background: none; } & .tabs button.active { color: var(--accent); font-weight: 700; } & .tabs .active .v { fill: var(--goud); } & #app > .topbar { box-shadow: 0 -3px 0 var(--vol-panel), 0 -4px 0 color-mix(in srgb, var(--brons) 45%, var(--vol-panel)); }
   }
   @media (min-width: 901px) {
-    & #app { background: var(--golf) var(--held); } & #app > .topbar { --text: #fff; --muted: var(--held-zacht); --accent: #fff; --bg: var(--held); --sunk: rgb(255 255 255 / .1); --accent-soft: rgb(255 255 255 / .14); --panel: transparent; color: #fff; } & .topbar .merk rect { fill: rgb(255 255 255 / .16); } & .health-banner { box-shadow: none; } & .tabs .active .v { fill: var(--goud); }
+    & #app { background: var(--golf) var(--held); } & #app > :is(.topbar, .bovenbalk) { --text: #fff; --muted: var(--held-zacht); --accent: #fff; --accent-ink: var(--held); --bg: var(--held); --sunk: rgb(255 255 255 / .1); --accent-soft: rgb(255 255 255 / .14); --panel: transparent; color: #fff; } & .topbar .merk rect { fill: rgb(255 255 255 / .16); } & .health-banner { box-shadow: none; } & .tabs .active .v { fill: var(--goud); }
     & .cijfers { border: var(--fijn); border-radius: var(--hoek-vak, 16px); } & .cijfer { grid-template-columns: 1fr; padding: 14px; } & .cijfer .rozet { width: 118px; } & #postHeld { flex-wrap: wrap; gap: 0 14px; padding: 10px 0 4px; } & #postHeld .held-tekst { padding-inline: 16px; } & #postHeld .bs { width: 100%; max-width: none; }
   }
 }

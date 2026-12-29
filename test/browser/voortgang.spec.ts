@@ -1,6 +1,8 @@
 import { test, expect, type Page } from "@playwright/test";
+import { ververs } from "./toestel.js";
 
-const knop = (page: Page) => page.locator(".bovenbalk [data-ververs]"), snel = { timeout: 8_000 };
+/** Verversen staat in het menu achter de naam van het scherm, alleen als hier iets te verversen is. */
+const kan = async (page: Page, wel: boolean) => { await page.locator("#appMenuKnop").click(); await expect(page.locator("#appMenu [data-ververs]")).toBeVisible({ visible: wel }); await page.keyboard.press("Escape"); await expect(page.locator("#appMenu")).toBeHidden(); }, snel = { timeout: 8_000 };
 const foto = async (page: Page, naam: string) => { if (process.env.FOTO) await page.screenshot({ path: `${process.env.FOTO}/${naam}.png` }); };
 test.use({ serviceWorkers: "block" }); // anders gaan verzoeken buiten page.route om
 let fouten: string[] = [];
@@ -25,8 +27,8 @@ test("Gmail ophalen: het getal loopt vanzelf op, en wat je intypt blijft staan",
   n = 500; await expect(stand).toContainText("500 van 1.000", snel);
   await expect(page.locator("#gmailForm [name=address]")).toHaveValue("half-ingetypt");
   // De knop staat erbij en werkt meteen; op een ander scherm stopt het vragen.
-  await expect(knop(page)).toBeVisible(); n = 700; await knop(page).click(); await expect(stand).toContainText("700 van 1.000", { timeout: 1500 }); await expect(page.locator("#melding")).toContainText("bijgewerkt");
-  await page.goto("/#instellingen/weergave"); await expect(knop(page)).toBeHidden(); await page.waitForTimeout(300);
+  n = 700; await ververs(page); await expect(stand).toContainText("700 van 1.000", { timeout: 1500 }); await expect(page.locator("#melding")).toContainText("bijgewerkt");
+  await page.goto("/#instellingen/weergave"); await kan(page, false); await page.waitForTimeout(300);
   const was = keer; await page.waitForTimeout(6500); expect(keer).toBe(was);
 });
 
@@ -35,7 +37,7 @@ test("importeren uit een bestand: loopt mee, en stopt als het klaar is", async (
   await page.route("**/api/import/status", (route) => route.fulfill({ json: { id: "x", status: running ? "running" : "done", running, error: null, progress: { phase: "mail", file: "post.mbox", mail: { added: mails, skipped: 0 }, calendar: { added: 0, updated: 0, calendars: 0 }, photos: { added: 0, duplicates: 0 }, log: [] } } }));
   await page.goto("/#instellingen/importeren"); const stand = page.locator("#importProgress");
   await expect(stand).toContainText("10mails"); mails = 25; await expect(stand).toContainText("25mails", snel);
-  mails = 40; running = false; await expect(stand).toContainText("Klaar met importeren", snel); await expect(stand).toContainText("40mails"); await expect(knop(page)).toBeVisible();
+  mails = 40; running = false; await expect(stand).toContainText("Klaar met importeren", snel); await expect(stand).toContainText("40mails"); await kan(page, true);
 });
 
 test("mail starten en de lege inbox: de stand per postvak loopt mee", async ({ page, request }) => {

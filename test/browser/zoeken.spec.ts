@@ -54,9 +54,9 @@ test("telefoon: één zoekbalk vindt alles, elk resultaat opent op zijn plek en 
   expect(await page.evaluate(() => (window as any).xss)).toBeUndefined(); expect(errors).toEqual([]);
 });
 
-test("computer: zoeken staat in de balk en opent met Ctrl+K", async ({ page }) => {
+test("computer: zoeken staat rechtsboven en opent met Ctrl+K", async ({ page }) => {
   await page.keyboard.press("Control+k"); await expect(page.locator("#zoekQ")).toBeFocused();
-  await expect(page.locator(".tabs [data-tab=zoeken]")).toHaveClass(/active/);
+  await expect(page.locator("#zoekKnop")).toHaveClass(/active/);
   await page.locator("#zoekQ").fill("lissabon"); await expect(regel(page, "mail", "Lissabon plannen")).toBeVisible();
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/pc.png` });
   await regel(page, "bestanden", "Lissabon").first().click(); await expect(page.locator("#filesTitle")).toHaveText("Lissabon");

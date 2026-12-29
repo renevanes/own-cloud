@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { appInstellingen } from "./toestel.js";
 
 /** Agenda zoals jij het kiest: de keuzes achter het tandwiel, en wat er dan verandert. */
 let kop: Record<string, string>;
@@ -16,7 +17,7 @@ test.afterEach(async ({ page }) => { await zet(page, NIETS); });
 
 test("een nieuwe afspraak heeft jouw duur en herinnering", async ({ page }) => {
   await page.locator("#newEvent").click(); expect(await duur(page)).toBe(60); await expect(form(page, "reminder_min")).toHaveValue(""); await page.keyboard.press("Escape"); await expect(page.locator("#eventDlg")).toBeHidden();
-  await page.locator("#kopTandwiel").click(); await page.locator("[data-sec=agendagedrag] summary", { hasText: "Nieuwe afspraak" }).click();
+  await appInstellingen(page); await page.locator("[data-sec=agendagedrag] summary", { hasText: "Nieuwe afspraak" }).click();
   await veld(page, "duur").selectOption("30"); await expect(page.locator("[data-sec=agendagedrag] [role=status]")).toHaveText("Opgeslagen.");
   await veld(page, "herinnering").selectOption("10"); await expect.poll(async () => (await (await page.request.get("/api/me", { headers: kop })).json()).user.agendagedrag).toEqual({ duur: "30", herinnering: "10" });
   await page.goto("/#agenda"); await page.locator("#newEvent").click(); expect(await duur(page)).toBe(30); await expect(form(page, "reminder_min")).toHaveValue("10");

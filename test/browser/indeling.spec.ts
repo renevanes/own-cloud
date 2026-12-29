@@ -40,7 +40,7 @@ test("de balk op de telefoon: weghalen, toevoegen, verschuiven en slepen; wat we
   await page.reload(); await expect(page.locator("#app")).toBeVisible(); expect(await balk(page)).toEqual(nu);
   await page.locator('.tabs [data-tab="meer"]').click(); await page.locator('#meerList a[href="#fotos"]').click(); await expect(page.locator("#tab-fotos")).toBeVisible();
   // De computer heeft een eigen balk.
-  await page.setViewportSize({ width: 1280, height: 900 }); await expect.poll(async () => (await balk(page)).slice(0, 5)).toEqual(["zoeken", "meldingen", "vandaag", "mail", "agenda"]);
+  await page.setViewportSize({ width: 1280, height: 900 }); await expect.poll(async () => (await balk(page)).slice(0, 5)).toEqual(["vandaag", "mail", "agenda", "fotos", "bestanden"]);
 });
 
 test("alle apps kunnen in de balk: een uitbreiding, een app van een ander, een stuk van Gezin en wat alleen in de telefoonapp zit", async ({ page, request }) => {
@@ -104,15 +104,15 @@ test("lukt bewaren niet, dan komt terug wat er stond", async ({ page }) => {
   await expect(page.locator("#melding")).toContainText("Even geen verbinding"); await expect.poll(() => balk(page)).toContain("mail");
 });
 
-test("op de computer: een eigen linkerbalk, met de kluis erbij en zoeken eruit", async ({ page }) => {
+test("op de computer: een eigen linkerbalk, met de kluis erbij en notities eruit", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 }); await page.goto("/#instellingen/indeling");
-  let klaar = bewaard(page); await page.locator('[data-deel="computer"] [data-id="meldingen"] [data-doe="weg"]').click(); await klaar;
+  let klaar = bewaard(page); await page.locator('[data-deel="computer"] [data-id="notities"] [data-doe="weg"]').click(); await klaar;
   klaar = bewaard(page); await page.locator('[data-erbij="kluis"]').click(); await klaar;
-  const nu = await balk(page); expect(nu).not.toContain("meldingen"); expect(nu.slice(-3)).toEqual(["kluis", "meer", "instellingen"]);
+  const nu = await balk(page); expect(nu).not.toContain("notities"); expect(nu.slice(-2)).toEqual(["kluis", "meer"]); for (const vast of ["zoeken", "meldingen", "assistent", "instellingen"]) expect(nu).not.toContain(vast); // die staan rechtsboven
   await foto(page, "indeling-computer");
-  await page.setViewportSize({ width: 1280, height: 600 }); await expect(page.locator('.tabs [data-tab="meer"]')).toBeInViewport({ ratio: 0.95 }); await expect(page.locator('.tabs [data-tab="instellingen"]')).toBeInViewport({ ratio: 0.95 }); // Meer en Instellingen blijven in beeld (op een halve pixel afronding na)
+  await page.setViewportSize({ width: 1280, height: 600 }); await expect(page.locator('.tabs [data-tab="meer"]')).toBeInViewport({ ratio: 0.95 }); // Meer blijft in beeld (op een halve pixel afronding na)
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.locator('.tabs [data-tab="meer"]').click(); await expect(page.locator('#meerList a[href="#meldingen"]')).toBeVisible();
+  await page.locator('.tabs [data-tab="meer"]').click(); await expect(page.locator('#meerList a[href="#notities"]')).toBeVisible();
   await page.locator('.tabs [data-tab="kluis"]').click(); await expect(page).toHaveURL(/\/kluis\/$/);
   await page.setViewportSize({ width: 360, height: 740 }); await page.goto("/"); await expect.poll(() => balk(page)).toEqual(["vandaag", "mail", "agenda", "fotos", "bestanden", "meer"]); // de pagina is er eerder dan de balk
 });

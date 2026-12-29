@@ -1,6 +1,6 @@
 /** Je cloud ligt eruit (de webserver geeft een kale 502, of er komt niets): de app opent dan met wat er op het toestel staat. */
 import { test, expect, type Page } from "@playwright/test";
-import { klaargezet } from "./toestel.js";
+import { klaargezet, uitloggen } from "./toestel.js";
 let auth: Record<string, string>;
 const storing = (page: Page, soort: "" | "fout" | "stil") => page.request.post("/__test/storing", { data: { soort } });
 const vandaag = (uur: number) => new Date(new Date().setHours(uur, 0, 0, 0)).getTime();
@@ -53,5 +53,5 @@ test("uitzetten blijft uit, en uitloggen wist alles", async ({ page }) => {
   await page.evaluate(() => { location.hash = "instellingen/offline"; }); await page.locator("#clearOffline").click(); await expect.poll(bewaard).toBe(0);
   await page.reload(); await expect(page.locator("#app")).toBeVisible(); await expect(page.locator("#offlineForm input[name=mail]")).not.toBeChecked(); expect(await bewaard()).toBe(0);
   await page.locator("#offlineForm input[name=mail]").check(); await page.locator("#offlineForm button.primary").click(); await expect.poll(bewaard).toBeGreaterThan(0);
-  await page.locator("#logout").click(); await expect(page.locator("#login")).toBeVisible(); expect(await bewaard()).toBe(0);
+  await uitloggen(page); await expect(page.locator("#login")).toBeVisible(); expect(await bewaard()).toBe(0);
 });

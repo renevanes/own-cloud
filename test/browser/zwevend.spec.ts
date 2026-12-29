@@ -7,7 +7,9 @@ async function open(page: Page, hash: string) {
 }
 const foto = async (page: Page, naam: string) => { if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${naam}.png` }); };
 const stel = async (page: Page, vraag: string) => { await page.locator("#aiForm textarea").fill(vraag); await page.keyboard.press("Enter"); };
+/** Het zwevende icoon staat uit tot iemand het aanzet; de knop rechtsboven is er altijd (die meet vasteplek.spec.ts). */
 const knop = (page: Page) => page.getByRole("button", { name: "Assistent openen" });
+test.beforeEach(({ page }) => page.addInitScript(() => { if (self !== top) return; if (!sessionStorage.zweeft) { sessionStorage.zweeft = "1"; localStorage.setItem("assistentZwevend", "aan"); } }));
 
 test("telefoon: het icoon staat op elk scherm, vrij van andere knoppen", async ({ page, request }) => {
   await page.setViewportSize({ width: 390, height: 780 });
@@ -50,7 +52,7 @@ test("telefoon: het gesprek opent over het scherm en de terugknop sluit het", as
   await knop(page).click(); await paneel.locator('a[href="#instellingen/assistent"]').click(); await expect(paneel).toBeHidden();
   await page.locator("details.fold summary", { hasText: "Zwevend icoon" }).click(); await page.locator("#aiZwevend").uncheck({ force: true }); await expect(knop(page)).toBeHidden(); await expect(page.locator("#assistentKnop")).toBeVisible();
   await page.reload(); await expect(page.locator("#app")).toBeVisible(); await expect(knop(page)).toBeHidden();
-  await page.locator("#assistentKnop").click(); await expect(page.locator("#tab-assistent .ai-begin")).toBeVisible();
+  await page.locator("#assistentKnop").click(); await expect(paneel.locator(".ai-begin, .ai-ik").first()).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -58,6 +60,6 @@ test("computer: het gesprek staat naast je werk en gaat mee naar een ander scher
   await page.setViewportSize({ width: 1280, height: 800 }); await open(page, "mail");
   await knop(page).click(); const paneel = page.getByRole("dialog", { name: "Assistent" }); await stel(page, "Hallo"); await expect(paneel.locator(".ai-hij .tekst")).toContainText("niet vinden"); await foto(page, "z-computer");
   await page.locator('[data-tab="agenda"]').click(); await expect(paneel).toBeVisible(); await expect(page.locator("#tab-agenda")).toBeVisible();
-  await page.locator('[data-tab="assistent"]').click(); await expect(paneel).toBeHidden(); await expect(page.locator("#tab-assistent .ai-ik")).toHaveCount(1); await expect(knop(page)).toBeHidden();
+  await page.evaluate(() => { location.hash = "assistent"; }); await expect(paneel).toBeHidden(); await expect(page.locator("#tab-assistent .ai-ik")).toHaveCount(1); await expect(knop(page)).toBeHidden();
   await page.locator('[data-tab="vandaag"]').click(); await knop(page).click(); await page.keyboard.press("Escape"); await expect(paneel).toBeHidden(); await expect(knop(page)).toBeFocused();
 });

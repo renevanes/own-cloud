@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { ADRES } from "./adres.js";
 import { volgLaden } from "../helpers/kaders.js";
-import { klaargezet, kiesWeergave as kies, naar, openOp as open, past } from "./toestel.js";
+import { appInstellingen, kiesWeergave as kies, klaargezet, naar, openOp as open, past } from "./toestel.js";
 // Je notities als lijst, compact en als tegels: op een smalle telefoon en op de computer, ook met een afvinklijstje en zonder verbinding.
 let auth: Record<string, string>, errors: string[];
 test.beforeEach(async ({ request, page }) => {
@@ -20,7 +20,7 @@ test("notities: lijst, compact en tegels, op volgorde en met wat er nog open sta
   await kies(page, "#noteWeergave", "Compact"); await expect(lijst).toHaveAttribute("data-aanzicht", "compact"); await past(page, "compact"); expect((await rij(page, "Zomerhuis").boundingBox())!.height).toBeLessThan(50);
   await kies(page, "#noteWeergave", "Tegels"); await expect(rij(page, "Boodschappen").locator(".nt-regel")).toHaveText(["Zaterdag:", "Melk", "Brood", "Kaas"]); await expect(rij(page, "Boodschappen").locator(".nt-regel.klaar")).toHaveText("Melk"); await past(page, "tegels");
   // Dit toestel onthoudt het; de volgorde kies je op de telefoon achter het tandwiel.
-  await page.reload(); await expect(lijst).toHaveAttribute("data-aanzicht", "tegels"); await page.locator("#kopTandwiel").click();
+  await page.reload(); await expect(lijst).toHaveAttribute("data-aanzicht", "tegels"); await appInstellingen(page);
   const scherm = page.locator("[data-sec=notitiegedrag]"), klaar = scherm.locator("[role=status]"); await scherm.locator("summary", { hasText: "Weergave" }).click(); await scherm.locator("[name=begin]").selectOption("nee"); await expect(klaar).toHaveText("Opgeslagen."); await scherm.locator("summary", { hasText: "Volgorde" }).click(); await scherm.locator("[name=sorteer]").selectOption("titel"); await expect(klaar).toHaveText("Opgeslagen."); await past(page, "Instellingen van Notities");
   await naar(page, "notities"); await expect.poll(() => namen(page)).toEqual(["Auto", "Boodschappen", "Zomerhuis", "Aansprakelijkheidsverzekeringsmaatschappijen vergelijken"]); await expect(page.locator(".nt-tekst")).toHaveCount(0); await expect(lijst).not.toContainText("Brood");
 });

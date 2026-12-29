@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import fs from "node:fs";
 import { pdf } from "../helpers/pdf.js";
 import { schermen } from "../helpers/hoogte.js";
+import { uitloggen } from "./toestel.js";
 
 const errors: string[] = [];
 test.beforeEach(async ({ request, page }) => {
@@ -79,7 +80,7 @@ test("offline bewaren: zonder verbinding te openen, en weg zodra het in je cloud
   await more(page, "ticket.txt", "Naar de prullenbak"); await expect(row(page, "ticket.txt")).toHaveCount(0);
   await page.reload(); await expect(row(page, "reis.pdf")).toContainText("offline bewaard");
   await expect.poll(() => page.evaluate(async () => { const n = (await caches.keys()).find((k) => k.endsWith(":bestanden"))!; return (await (await caches.open(n)).keys()).length; })).toBe(1);
-  await page.setViewportSize({ width: 1200, height: 800 }); await page.locator("#logout").click(); await expect(page.locator("#login")).toBeVisible();
+  await page.setViewportSize({ width: 1200, height: 800 }); await uitloggen(page); await expect(page.locator("#login")).toBeVisible();
   expect(await page.evaluate(async () => (await caches.keys()).filter((name) => name.startsWith("eigen-private-")))).toEqual([]);
 });
 

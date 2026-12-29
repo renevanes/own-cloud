@@ -56,7 +56,7 @@ test("op de computer: een eigen kop, het inlogscherm en ook in het donker", asyn
   await page.goto("/"); await expect(page.locator("#loginForm h1")).toHaveText("Heijden <b>Bouw</b>"); await expect(page.locator("#loginForm .werkt-op")).toBeVisible(); await foto(page, "huisstijl-inloggen");
   await inloggen(page);
   const balk = page.locator(".huisbalk"); await expect(balk.locator("b")).toHaveText("Heijden <b>Bouw</b>"); await expect(balk.getByRole("link", { name: "Werkt op Eigen Cloud" })).toBeVisible();
-  await expect(page.locator("#logout")).toBeInViewport({ ratio: 1 }); await foto(page, "huisstijl-computer");
+  await expect(page.locator("#kopTandwiel")).toBeInViewport({ ratio: 1 }); await foto(page, "huisstijl-computer");
   await page.goto("/#mail"); await foto(page, "huisstijl-mail");
   await page.emulateMedia({ colorScheme: "dark" }); expect(await accent(page)).not.toBe("#52c9a0"); await page.waitForTimeout(process.env.SHOTS ? 500 : 0); await foto(page, "huisstijl-donker");
 });

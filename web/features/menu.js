@@ -10,9 +10,9 @@ import { watErIs } from "./gezondheid.js";
 const plekken = new Map(), erbij = (sec, id, r) => { const l = plekken.get(sec) ?? []; plekken.set(sec, r.ook ? [...l, { id, r }] : [{ id, r }, ...l]); };
 for (const [id, m] of Object.entries(MENU)) for (const r of [...m.regels, ...(m.voet ? [m.voet] : [])]) if (r.sec || r.naar === "nodes" && !r.plek) erbij(r.sec ?? r.naar, id, r);
 erbij("gezondheid", "mijncloud", {});
-/** Schermen met een eigen tandwiel op het scherm zelf; twee naast elkaar zou alleen verwarren. */
-const EIGEN = ["deel", "thuis", "werk"];
-const TANDWIEL = Object.fromEntries(Object.entries(MENU).filter(([, m]) => m.tab).map(([id, m]) => [m.tab, id]));
+/** Apps waarvan de instellingen geen eigen lijst zijn. */
+const EIGEN = { vandaag: { naam: "Vandaag inrichten", href: "#instellingen/indeling" }, meldingen: { naam: "Meldingen instellen", href: "#instellingen/meldingen" }, assistent: { naam: "Instellingen van de assistent", href: "#instellingen/assistent" } };
+const VAN_APP = Object.fromEntries(Object.entries(MENU).filter(([, m]) => m.tab).map(([id, m]) => [m.tab, id]));
 
 /**
  * Instellingen en de lijsten daaronder. De indeling staat in shared/menu.js; hier wordt hij getekend, voor wie je bent en waar je de
@@ -130,13 +130,6 @@ function maak({ esc, me, section, gezond, logUit, klapTelefoon }, delen) {
     if (r.plek) setTimeout(() => $(r.plek)?.scrollIntoView({ block: "center" }), 400);
   });
 
-  // Het tandwiel: in de kop op de telefoon, en op de computer bij de knoppen van het scherm zelf.
-  const kop = $("#kopTandwiel");
-  for (const [tab, waar, smal] of [["mail", ".side-tools"], ["agenda", "#calList"], ["fotos", ".photo-filters"], ["bestanden", ".files-tools:has(#filesSearch)"], ["taken", "#tab-taken > .files-head"], ["notities", "#tab-notities .files-head", true]]) {
-    const a = document.createElement("a"); a.className = "btn ghost tandwiel"; a.href = `#instellingen/${TANDWIEL[tab]}`; a.innerHTML = `${icoon("instellingen")}${smal ? "" : "Instellingen"}`; if (smal) { a.classList.add("icoonknop"); a.setAttribute("aria-label", "Instellingen"); }
-    const doel = $(waar); if (tab === "agenda") doel.after(a); else if (tab === "mail") doel.querySelector("small").before(a); else doel.append(a);
-  }
-
   /** De lijst waar een scherm in staat, als adres. */
   const boven = (sec) => { const id = voorMij(sec)?.id ?? "begin"; return MENU[sec]?.tab ?? (id === "begin" ? "instellingen" : `instellingen/${id}`); };
 
@@ -170,12 +163,8 @@ function maak({ esc, me, section, gezond, logUit, klapTelefoon }, delen) {
     },
     isLijst: (sec) => !!MENU[sec],
     naam: (sec) => MENU[sec]?.naam ?? $(`#settingsNav a[data-sec="${sec}"]`)?.textContent ?? "",
-    /** Het tandwiel in de kop op de telefoon: bij een app met eigen instellingen die, en anders alle instellingen. */
-    tandwiel(tab) {
-      const lijst = TANDWIEL[tab], inrichten = tab === "vandaag" && !!delen.opbouw.titel(tab); // dan staat het tandwiel van Vandaag zelf er niet
-      kop.hidden = ["instellingen", ...EIGEN].includes(tab); kop.href = lijst ? `#instellingen/${lijst}` : inrichten ? "#instellingen/indeling" : "#instellingen";
-      kop.title = lijst ? MENU[lijst].naam : inrichten ? "Vandaag inrichten" : MENU.begin.naam; kop.setAttribute("aria-label", kop.title);
-    },
+    /** De instellingen van de app waar je bent, voor het menu achter zijn naam (appmenu.js). null: die app heeft er geen. */
+    vanApp(tab) { const id = VAN_APP[tab]; return EIGEN[tab] ?? (id ? { naam: MENU[id].naam, href: `#instellingen/${id}` } : null); },
     /** Hoeveel nieuwe fouten er in het foutlogboek staan. */
     async tel() { const n = await delen.fouten.count().catch(() => fouten); if (n !== fouten) { fouten = n; bij(); } },
   };

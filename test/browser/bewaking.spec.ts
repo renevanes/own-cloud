@@ -49,7 +49,7 @@ test.describe("bewaking en onderhoud op één scherm", () => {
   test("een vraag van je cloud staat bovenaan, en elk oud adres opent zijn blok", async ({ page }) => {
     const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message)); await drukkeCloud(page); await page.reload();
     const naar = (h: string) => page.evaluate((x) => { location.hash = x; }, `#instellingen/${h}`), blok = (id: string) => page.locator(`[data-blok="${id}"]`), open = page.locator(".menu-binnen > details.fold[open]"), meters = page.locator(".bewaak-meters"), vraag = page.locator("#bewaakVraag a");
-    await naar("loopt"); await expect(page.locator("#schermTitel")).toHaveText("Bewaking en onderhoud"); await expect(vraag).toContainText("UpCloud Frankfurt opnieuw starten?"); await expect(page.locator(".bovenbalk [data-ververs]")).toBeVisible();
+    await naar("loopt"); await expect(page.locator("#schermTitel")).toHaveText("Bewaking en onderhoud"); await expect(vraag).toContainText("UpCloud Frankfurt opnieuw starten?"); await page.locator("#appMenuKnop").click(); await expect(page.locator("#appMenu [data-ververs]")).toBeVisible(); await page.keyboard.press("Escape");
     await expect(blok("voortgang").locator("summary").first()).toContainText("Staat klaar"); await expect(blok("achtergrond").locator("summary").first()).toContainText("Niets"); await expect(blok("vanzelf").locator("summary").first()).toContainText("1 vraag");
     await expect(open).toHaveCount(0); expect(await schermen(page)).toBeLessThanOrEqual(1.15);
 

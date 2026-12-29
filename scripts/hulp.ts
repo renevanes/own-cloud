@@ -61,6 +61,9 @@ export function filmsKort(taal: string, namen: string[], kop: string, alles: str
   return lijst.length ? `<section class="vak filmpjes"><h2>${kop}</h2>${filmtegels(lijst, taal)}<p class="meer"><a href="hulp.html#filmpjes">${alles}</a></p></section>` : "";
 }
 
+/** Op welke pagina een vraag staat. Wat over Instellingen zelf gaat, zoals uitloggen, hoort bij de eerste stappen. */
+export const paginaVan = (h: { naar: string }) => hulpPagina(h.naar) || "beginnen";
+
 export async function hulp(taal: string): Promise<{ paginas: HulpPagina[]; zoek: string }> {
   const { groepen, kopjes, zin: z } = (await gegevens(taal, "site/hulp.js")).default as { groepen: Groep[]; kopjes: Record<string, [string, string[]][]>; zin: Record<string, string> };
   const menu = (await gegevens(taal, "web/shared/menu.js")).MENU as Menu, basis = (await gegevens(taal, "web/shared/basisapps.js")).BASISAPPS as Record<string, Omit<App, "id" | "naam" | "prive">>;
@@ -71,10 +74,10 @@ export async function hulp(taal: string): Promise<{ paginas: HulpPagina[]; zoek:
     if (g.rest) g.paginas.push(...[...erbij.values()].filter((a) => !geplaatst.has(a.id) && a.prive === (g.rest === "prive")).map((a) => ({ id: a.id })));
   }
   const naam = (p: Pagina) => p.naam ?? erbij.get(p.id)?.naam ?? p.id, intro = (p: Pagina) => p.intro ?? basis[p.id]?.uitleg ?? erbij.get(p.id)?.uitleg ?? "";
-  const vragen = Map.groupBy(HULP.filter((h) => !NIET.test(h.nl.join(" "))), (h) => hulpPagina(h.naar));
+  const vragen = Map.groupBy(HULP.filter((h) => !NIET.test(h.nl.join(" "))), paginaVan);
 
   /** De weg naar een lijst: "Instellingen, Mijn cloud, Mensen". */
-  const weg = (id: string): string[] => { const m = menu[id]; return m.tab ? [vul(z.tandwiel, naam(groepen.flatMap((g) => g.paginas).find((p) => p.id === m.tab)!))] : [...(m.onder ? weg(m.onder) : []), m.naam]; };
+  const weg = (id: string): string[] => { const m = menu[id]; return m.tab ? [vul(z.instellingen, naam(groepen.flatMap((g) => g.paginas).find((p) => p.id === m.tab)!))] : [...(m.onder ? weg(m.onder) : []), m.naam]; };
   const voorBeheer = (id: string): boolean => !!menu[id].als?.includes("eigenaar") || (!!menu[id].onder && voorBeheer(menu[id].onder!));
   const instellen = new Map<string, { weg: string; naam: string; sub: string; label: string }[]>();
   for (const [id, m] of Object.entries(menu)) for (const r of m.regels) {

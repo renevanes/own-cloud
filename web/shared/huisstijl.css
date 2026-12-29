@@ -1,7 +1,7 @@
 /* Een eigen naam, logo en kleur voor de cloud (features/huisstijl.js, src/huisstijl). De kleuren zelf staan in /huisstijl.css. */
 img.merk { object-fit: contain; }
 .huisbalk { display: none; }
-.kop-naam { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.kop-naam { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; }
 .kop-naam small, .kop-logo { display: none; }
 .huis-onder { margin: 0; text-align: center; }
 .werkt-op { color: var(--muted); font-size: 12px; }
@@ -18,12 +18,13 @@ img.merk { object-fit: contain; }
 }
 @media (max-width: 900px) {
   html[data-huisstijl] .bovenbalk .kop-logo { display: block; width: 30px; height: 30px; margin-right: 10px; }
-  html[data-huisstijl] .bovenbalk #kopTerug:not([hidden]) ~ .kop-logo { display: none; }
+  /* Een laag dieper, of met de knop voor omgevingen ernaast, gaat de naam van het scherm voor. */
+  html[data-huisstijl] .bovenbalk:has(#kopTerug:not([hidden])) :is(.kop-logo, .kop-naam small) { display: none; } html[data-huisstijl] .bovenbalk:has(.omg-knop:not([hidden])) .kop-logo { display: none; }
   html[data-huisstijl] .kop-naam small { display: flex; gap: 4px; white-space: nowrap; color: var(--muted); font-size: 11px; line-height: 1.25; }
   html[data-huisstijl] .kop-naam small span { flex: none; }
   html[data-huisstijl] .kop-naam small b { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--accent); font-weight: 600; }
-  /* Staat de knop voor omgevingen ernaast, dan gaat de eigen naam voor. */
-  html[data-huisstijl] .bovenbalk:has(.omg-knop:not([hidden])) .kop-naam small b ~ span { display: none; }
+  /* Op een smalle telefoon, of met de knop voor omgevingen ernaast, gaat de eigen naam voor. */
+  html[data-huisstijl] .bovenbalk:has(.omg-knop:not([hidden])) .kop-naam small b ~ span { display: none; } @media (max-width: 480px) { html[data-huisstijl] .kop-naam small b ~ span { display: none; } }
   html[data-huisstijl] #schermTitel { font-size: 18px; line-height: 1.2; }
 }
 

@@ -103,15 +103,18 @@ Lijsten waar iedereen iets aan toevoegt, ontstaan uit de bestanden zelf. Werk er
   `test/thema.test.ts` en `test/browser/skins.spec.ts` meten of alles leesbaar blijft.
 - **Een voorbeeld in een invoerveld** begint met "Bijvoorbeeld " of in een smal veld "Bijv. ": het staat dan vanzelf schuin en lijkt niet op iets dat al is ingevuld
   (`test/voorbeeldtekst.test.ts`). `kaders.ts` meet of het in het veld past.
-- **Cloud of telefoon**: een onderdeel laat altijd zien wat in je cloud staat; zet er nooit een keuze tussen cloud en telefoon boven. Wat op de telefoon zelf staat zit achter het
-  tandwiel, bij "Op je telefoon" (`web/shared/menu.js`), en hoort in het blok van dat onderdeel in `web/schermen/telefoon.js`. Komt het nog niet vanzelf in de cloud, dan zegt
+- **Links de app, rechts je cloud** (keuze van Rene, 29-12-2026): rechtsboven staan op elk scherm en in elke stijl dezelfde vier knoppen op dezelfde plek: zoeken, assistent, meldingen en instellingen. Het
+  tandwiel is altijd de hele cloud. Wat bij één app hoort (zijn instellingen, verversen, uitleg) zit in het menu achter zijn naam linksboven (`web/features/appmenu.js`). Zet dus nergens een eigen tandwiel, bel
+  of vraagteken neer, en laat een stijl alleen kleur en letter van die kop veranderen. `test/browser/vasteplek.spec.ts` meet dit in elke stijl.
+- **Cloud of telefoon**: een onderdeel laat altijd zien wat in je cloud staat; zet er nooit een keuze tussen cloud en telefoon boven. Wat op de telefoon zelf staat zit bij de
+  instellingen van die app, onder "Op je telefoon" (`web/shared/menu.js`), en hoort in het blok van dat onderdeel in `web/schermen/telefoon.js`. Komt het nog niet vanzelf in de cloud, dan zegt
   `web/features/vantelefoon.js` dat met één regel. In teksten: "in je cloud", "op deze telefoon" (alleen in de app) en "op dit apparaat" (overal). `test/cloudoftelefoon.test.ts` bewaakt dit.
 - **Schermen die samenhangen**: verandert een keuze op jouw scherm iets op een ander scherm, zet dat dan als één regel in `web/shared/verband.js`. Onder allebei de schermen komt het vanzelf bij
   "Hangt samen met", met een link ernaartoe. Volgt jouw scherm op een ander (eerst je mensen, dan een groep), dan is het een regel in `VOLGT`. Hoe het daar nu staat ("Goede balans", "3 servers") is een regel in `nuVan` (`src/verband.ts`). Schrijf dus geen losse "zie ook" in een scherm.
 - **Een server, schijf, adres of opslag noemen**: maak er een link van met `onderdeelLink(…)` (`web/shared/onderdeellink.js`; het nummer van de server of de naam van de opslag is genoeg). Daar staat alles
   erover. Alleen voor de eigenaar. Een nieuw gegeven of een andere aanbieder: PROVIDERS.md, "Alle onderdelen".
 - **Een weergave kiezen** die je vaak wisselt (dag of week, lijst of tegels): `maakWeergavekiezer` (`web/shared/weergavekiezer.js`, voorbeeld `web/features/agendakiezer.js`).
-  Vaste keuzes (`web/shared/gedrag.js`) staan meteen achter het tandwiel van die app: een regel met `binnen` in `web/shared/menu.js`. Neem dat ook
+  Vaste keuzes (`web/shared/gedrag.js`) staan meteen bij de instellingen van die app: een regel met `binnen` in `web/shared/menu.js`. Neem dat ook
   voor een scherm met één knop of een paar keuzes, in plaats van een eigen scherm.
 - **Niets buiten zijn kader**: `test/browser/kaders*.spec.ts` meet elk scherm op een smalle telefoon, ook met lange namen en in het Engels. Een nieuw
   scherm doet vanzelf mee; de knop naar een nieuw venster zet je in `VENSTERS` in `kaders.spec.ts`. Herstellen kan vaak in `web/shared/kaders.css`.

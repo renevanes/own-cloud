@@ -1,7 +1,7 @@
 /* Notities: de kop met zoeken en weergave, en de drie weergaven van de lijst (features/notitierijen.js). */
 .notes-pane { container: notities / inline-size; }
 .notes-pane .files-head { flex-wrap: wrap; gap: 8px; }
-#notesTrash { order: 1; } .notes-pane .tandwiel { order: 2; } #notesNew { order: 3; } #noteSearch { order: 4; flex: 1 0 100%; min-width: 0; } #noteWeergave { order: 5; } #noteSort { order: 6; }
+#notesTrash { order: 1; } #notesNew { order: 3; } #noteSearch { order: 4; flex: 1 0 100%; min-width: 0; } #noteWeergave { order: 5; } #noteSort { order: 6; }
 #noteSort { flex: 1; width: auto; min-width: 0; }
 
 .notities .nt-kop { display: flex; align-items: baseline; gap: 6px; min-width: 0; }

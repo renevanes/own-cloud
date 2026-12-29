@@ -34,7 +34,7 @@ export function createLaterLezen(kit) {
     if (ds.blad && !r.items.length) { ds.blad = 0; return overzicht(); }
     if (st.map && lijst === "bladwijzers" && !st.zonder && !r.mappen.includes(st.map)) { st.map = ""; return overzicht(); }
     if (!st.zonder) st.mappen = r.mappen;
-    const niets = st.q ? "Niets gevonden." : { lezen: "Plak hierboven het adres van een pagina. Op je telefoon kies je in een andere app Delen en dan Later lezen.", bladwijzers: "Pagina's die je wilt houden. Neem ze over uit je browser met het tandwiel, of zet bij een pagina een bladwijzer.", gelezen: "Hier komt wat je uit hebt." }[lijst];
+    const niets = st.q ? "Niets gevonden." : { lezen: "Plak hierboven het adres van een pagina. Op je telefoon kies je in een andere app Delen en dan Later lezen.", bladwijzers: "Pagina's die je wilt houden. Neem ze over uit je browser bij Instellingen van Later lezen, of zet bij een pagina een bladwijzer.", gelezen: "Hier komt wat je uit hebt." }[lijst];
     return `<form class="later-veld"><input type="search" name="q" placeholder="Adres bewaren, of zoeken" aria-label="Adres bewaren, of zoeken" autocapitalize="off" autocomplete="off" spellcheck="false" maxlength="4000" value="${esc(st.q)}"><button class="primary" hidden>Bewaren</button></form>
       ${st.zonder ? '<p class="muted ds-uitleg">Geen verbinding. Dit zijn de pagina\'s op dit apparaat.</p>' : ""}${lijst === "bladwijzers" && r.mappen.length && !st.q ? chips("map", [["", "Alles"], ...r.mappen.map((m) => [esc(m), esc(m)])], esc(st.map)) : ""}
       ${r.items.length ? `<ul class="file-list">${r.items.map(regel).join("")}</ul>${ds.bladen([], n, r.totaal).knoppen}` : leeg("bladwijzer", niets)}`;

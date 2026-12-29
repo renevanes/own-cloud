@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { ADRES } from "./adres.js";
-import { antwoord, bewaard } from "./toestel.js";
+import { antwoord, appInstellingen, bewaard } from "./toestel.js";
 
 /** Mail zoals jij het kiest: de keuzes achter het tandwiel, en wat er dan verandert. */
 let kop: Record<string, string>;
@@ -15,7 +15,7 @@ test.beforeEach(async ({ request, page }) => {
 });
 
 test("een geopende mail blijft ongelezen tot je zelf op het vinkje tikt", async ({ page }) => {
-  await page.locator("#kopTandwiel").click();
+  await appInstellingen(page);
   await page.locator("[data-sec=mailgedrag] summary", { hasText: "Lezen" }).click(); await expect(veld(page, "gelezen")).toHaveValue("meteen"); await veld(page, "gelezen").selectOption("zelf"); await expect(page.locator("[data-sec=mailgedrag] [role=status]")).toHaveText("Opgeslagen.");
   // Kort scherm: dicht past alles zonder lang te schuiven.
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);

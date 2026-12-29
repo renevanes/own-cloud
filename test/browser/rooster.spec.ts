@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { meet, volgLaden } from "../helpers/kaders.js";
 import { ADRES } from "./adres.js";
-import { inTaal } from "./toestel.js";
+import { appInstellingen, inTaal } from "./toestel.js";
 
 const fouten: string[] = [];
 async function login(page: Page, user?: string) {
@@ -53,7 +53,7 @@ test("rooster: plannen op de computer, delen, en op de telefoon zien en laten ov
 
   // De volgende week in één keer, de uren van de maand, en de regels.
   await page.bringToFront(); await vak.locator("[data-week='7']").click(); await vak.locator("[data-doe=kopie]").click(); await dlg.locator("button.primary").click(); await expect(raster.locator(".ro-dienst")).toHaveCount(5); await vak.locator("[data-doe=uren]").click(); await expect(vak.locator(".ro-uren li")).toHaveCount(3); await beeld(page, "uren");
-  await page.goto("/#deel/rooster"); await vak.locator(".ds-tandwiel").click(); await dlg.locator("[name=zien]").selectOption("eigen"); await beeld(page, "tandwiel"); await dlg.locator("button.primary").click(); await expect(dlg).toBeHidden(); await s.bringToFront(); await s.goto("/#deel/rooster"); await s.reload(); await expect(haar.locator("[data-mijn]")).toHaveCount(1); await expect(haar.locator(".ds-delen a", { hasText: "Team" })).toBeHidden();
+  await page.goto("/#deel/rooster"); await appInstellingen(page); await dlg.locator("[name=zien]").selectOption("eigen"); await beeld(page, "tandwiel"); await dlg.locator("button.primary").click(); await expect(dlg).toBeHidden(); await s.bringToFront(); await s.goto("/#deel/rooster"); await s.reload(); await expect(haar.locator("[data-mijn]")).toHaveCount(1); await expect(haar.locator(".ds-delen a", { hasText: "Team" })).toBeHidden();
   await s.context().close(); await t.context().close(); expect(fouten).toEqual([]);
 });
 

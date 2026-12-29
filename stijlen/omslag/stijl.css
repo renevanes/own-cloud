@@ -25,16 +25,16 @@
 
   @media (max-width: 900px) {
     & #achterFoto { bottom: auto; height: calc(var(--fotostrook) + env(safe-area-inset-top)); } & body:has(#tab-vandaag:not([hidden])) #achterFoto { height: max(54lvh, 330px); } & body:has(#tab-vandaag:not([hidden])):has(#healthBanner:not([hidden])) #achterFoto { height: calc(max(54lvh, 330px) + 38px); }
-    & #app > .bovenbalk { --op-foto: ja; --text: var(--foto-inkt); --muted: var(--foto-inkt); --accent: var(--foto-inkt); color: var(--foto-inkt); padding-top: calc(4px + env(safe-area-inset-top)); }
+    & #app > .bovenbalk { --op-foto: ja; --text: var(--foto-inkt); --muted: var(--foto-inkt); --accent: var(--foto-inkt); color: var(--foto-inkt); }
     & #schermTitel:not(.lang) { font-size: 33px; line-height: 1.2; } & #app:has(> #tab-vandaag:not([hidden])) #schermTitel#schermTitel { font-family: var(--font); font-size: 15.5px; font-weight: 500; }
     & .tab:not(#tab-vandaag) { background: var(--papier) !important; border-radius: 26px 26px 0 0; margin-top: 14px; padding-top: 14px; }
-    & .opbouw { --op-kier: 18px; --op-rand: 0px; } & [data-stuk=zicht] { height: calc(max(54lvh, 330px) - 98px - env(safe-area-inset-top)); padding: 0 20px 8px; }
+    & .opbouw { --op-kier: 18px; --op-rand: 0px; } & [data-stuk=zicht] { height: calc(max(54lvh, 330px) - 94px - env(safe-area-inset-top)); padding: 0 20px 8px; }
     & .opbouw > .op-rol { margin: 0; padding: 20px 20px 16px; border-radius: 26px 26px 0 0; background: var(--papier); }
   }
   @media (min-width: 901px) {
     /* De foto is de linkerkant van je scherm: smal achter de knoppen, en op Vandaag breed. */
     & #achterFoto { right: auto; width: 96px; } & body:has(#tab-vandaag:not([hidden])) #achterFoto { width: 42vw; }
-    & #app { background: none; --balk-grond: transparent; grid-template-columns: 96px minmax(0, 1fr); } & #app > .topbar { --op-foto: ja; background: none; border: 0; color: var(--foto-inkt); } & :is(.tabs button, .versie-balk, .versie-balk *, .topbar .ghost) { color: var(--foto-inkt); } & .tabs button.active { background: var(--foto-inkt); color: var(--foto-tegen); }
+    & #app { background: none; --balk-grond: transparent; grid-template-columns: 96px minmax(0, 1fr); } & #app > .topbar { --op-foto: ja; background: none; border: 0; color: var(--foto-inkt); } & #app:has(> #tab-vandaag:not([hidden])) .kop-app { --op-foto: ja; color: var(--foto-inkt); } & :is(.tabs button, .versie-balk, .versie-balk *, .topbar .ghost) { color: var(--foto-inkt); } & .tabs button.active { background: var(--foto-inkt); color: var(--foto-tegen); }
     & #balkNieuw { flex: none; width: 50px; min-height: 50px; padding: 0; border-radius: 50%; background: var(--foto-inkt); color: var(--foto-tegen); } & #balkNieuw span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
     & #tab-vandaag#tab-vandaag { border: 0; background: none; box-shadow: none; } & #tab-vandaag > .opbouw { gap: 40px; padding: 28px 36px 0 0; } & .op-kolom:first-child { flex: 0 0 calc(42vw - 96px) !important; padding-bottom: 34px; } & .op-kolom:first-child > .stuk { flex: 1; padding: 0 30px 0 22px; } & .op-kolom:not(:first-child) { --op-kier: 26px; gap: 26px; } & .op-kolom:last-child { padding-bottom: 60px; }
     & [data-stuk=zicht] > .zi-boven { display: flex; flex: 1; flex-direction: column; } & [data-stuk=zicht] .stuk-kopdag { margin-bottom: auto; } & [data-stuk=zicht] .groet-groot { font-size: min(84px, 5.8vw); } & .zi-open b { font-size: 34px; } & .zi-nu { margin-top: 20px; } & .tg-getal { font-size: 60px; } & .stuk-kop h3, & [data-stuk=programma] h3 { font-size: 30px; }

@@ -55,7 +55,7 @@ export default {
     titel: "Hulp bij Eigen Cloud", inleiding: "Uitleg per app en per onderwerp. Zoek op wat je wilt doen, of kies hieronder.",
     zoek: "Waar zoek je hulp bij?", voorbeeld: "Bijvoorbeeld foto terughalen", niets: "Niets gevonden. Probeer een ander woord, of kies hieronder een onderwerp.",
     gevonden: "Gevonden", hoe: "Hoe doe ik dat?", instellen: "Wat je kunt instellen", gegevens: "Waar staan je gegevens?", kan: "Wat je ermee doet", ook: "Ook in dit deel",
-    beheer: "Voor wie de cloud beheert", app: "In de app", hulp: "Hulp", tandwiel: "Het tandwiel bij {0}", filmpjes: "Korte filmpjes", filmpjes_uitleg: "Elk filmpje laat één ding zien, stap voor stap. Ze zijn gemaakt met verzonnen gegevens.",
+    beheer: "Voor wie de cloud beheert", app: "In de app", hulp: "Hulp", instellingen: "Instellingen van {0}", filmpjes: "Korte filmpjes", filmpjes_uitleg: "Elk filmpje laat één ding zien, stap voor stap. Ze zijn gemaakt met verzonnen gegevens.",
     toevoegen: "Staat deze app nog niet in je cloud? Open Meer, zoek hem op en kies Toevoegen.", toevoegen_niet: "Vind je hem niet, vraag het dan aan wie je cloud beheert.",
     niet_gevonden: "Deze pagina is er niet", niet_gevonden_uitleg: "Misschien is hij verhuisd. In de hulp vind je alle onderwerpen.", naar_hulp: "Naar de hulp",
     stappen: "Stap voor stap", overig: "Algemeen",

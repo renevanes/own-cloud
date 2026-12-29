@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { appInstellingen } from "./toestel.js";
 
 // Met een service worker ervoor ziet page.route de vragen van de pagina niet, en die komt er pas na een paar tellen: dan ging het soms mis.
 test.use({ serviceWorkers: "block" });
@@ -68,7 +69,7 @@ test("instellingen, en breed op de computer in het Engels", async ({ page, baseU
   let los = () => {}; const wacht = new Promise<void>((r) => { los = r; }); await page.route("**/api/papieren/nakijken", async (r) => { await wacht; await r.continue(); });
   await vak.locator("[data-doe=nakijken]").click(); await page.goto("/#vandaag"); await expect(page.locator("#tab-vandaag")).toBeVisible(); const klaar = page.waitForResponse("**/api/papieren/nakijken"); los(); await (await klaar).finished(); await page.unroute("**/api/papieren/nakijken");
   await page.waitForTimeout(300); expect(new URL(page.url()).hash).toBe("#vandaag");
-  await page.goto("/#deel/papieren"); await vak.locator("[data-doe=nakijken]").click(); await expect(vak.locator("#papierForm")).toBeVisible(); await beeld(page, "computer-nakijken"); await page.goto("/#deel/papieren"); await expect(vak.locator("#papierForm")).toHaveCount(0); await vak.locator(".ds-tandwiel").click(); await dlg.locator("[name=waar]").selectOption("taken"); await dlg.locator("[name=opbergen]").uncheck(); await expect(dlg.locator("[name=indeling]")).toBeHidden();
-  await dlg.locator("[name=vooraf]").fill("60"); await beeld(page, "instellingen"); await dlg.locator("button.primary").click(); await expect(dlg).toBeHidden(); await vak.locator(".ds-tandwiel").click(); await expect(dlg.locator("[name=vooraf]")).toHaveValue("60"); await expect(dlg.locator("[name=opbergen]")).not.toBeChecked();
+  await page.goto("/#deel/papieren"); await vak.locator("[data-doe=nakijken]").click(); await expect(vak.locator("#papierForm")).toBeVisible(); await beeld(page, "computer-nakijken"); await page.goto("/#deel/papieren"); await expect(vak.locator("#papierForm")).toHaveCount(0); await appInstellingen(page); await dlg.locator("[name=waar]").selectOption("taken"); await dlg.locator("[name=opbergen]").uncheck(); await expect(dlg.locator("[name=indeling]")).toBeHidden();
+  await dlg.locator("[name=vooraf]").fill("60"); await beeld(page, "instellingen"); await dlg.locator("button.primary").click(); await expect(dlg).toBeHidden(); await appInstellingen(page); await expect(dlg.locator("[name=vooraf]")).toHaveValue("60"); await expect(dlg.locator("[name=opbergen]")).not.toBeChecked();
   await dlg.locator("[data-over]").click(); await expect(vak.locator("[data-doe=nakijken]")).toHaveCount(0); expect(fouten).toEqual([]);
 });

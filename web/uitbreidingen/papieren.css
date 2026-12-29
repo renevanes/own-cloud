@@ -1,6 +1,6 @@
 /* Papieren: het archief voor contracten, polissen en brieven (uitbreidingen/papieren.js) */
 [data-deel=papieren] .ds-kop h2 { flex: 1; }
-[data-deel=papieren] .ds-tandwiel { margin-left: 0; } .pa-erbij { margin-left: auto; }
+.pa-erbij { margin-left: auto; }
 #app:has(#papierForm) #aiZweef { display: none; } /* anders ligt de knop van de assistent op Klopt */
 @media (max-width: 900px) { body:has(#papierForm) #melding { translate: 0 -62px; } } /* de knoppen onderaan blijven vrij */
 [data-deel=papieren] .ds-chips { margin-top: 8px; }

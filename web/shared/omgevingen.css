@@ -5,9 +5,7 @@
 .omg-knop[hidden] { display: none; }
 .omg-knop span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Is het krap, dan wordt de naam van de omgeving korter en niet die van het scherm. */
-.bovenbalk .kop-naam { flex: 1 1 auto; }
-.bovenbalk > :not(.kop-naam, .omg-knop) { flex-shrink: 0; }
-.bovenbalk .kop-naam small { width: 0; min-width: 100%; }
+.bovenbalk:has(.omg-knop:not([hidden])) .kop-naam small { width: 0; min-width: 100%; }
 .bovenbalk .omg-knop { flex: 0 1000 auto; min-width: 58px; max-width: 118px; min-height: 34px; margin-right: 2px; padding: 0 11px; }
 /* Bij de instellingen verandert de omgeving niets: daar is de ruimte voor de naam van het scherm. */
 .bovenbalk:has(#kopTerug:not([hidden])) .omg-knop { display: none; }

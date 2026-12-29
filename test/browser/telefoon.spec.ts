@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import crypto from "node:crypto";
 import { ADRES } from "./adres.js";
+import { uitloggen } from "./toestel.js";
 
 const URL = ADRES, PASSWORD = "browser-test-password";
 /** De app: de sleutel zit hier in de test; de pagina krijgt dezelfde gebeurtenis als van het echte toestel. */
@@ -54,7 +55,7 @@ test("telefoon instellen in de app, en daarna op de computer inloggen met een ge
   // Uitloggen in de app haalt deze telefoon uit de lijst; op de computer is de knop dan weg.
   await telefoon.evaluate(() => (document.querySelector("#logout") as any).click()); await expect(telefoon.locator("#login")).toBeVisible();
   await expect(telefoon.locator("#telefoonLogin")).toBeHidden();
-  await pc.locator("#logout").click(); await expect(pc.locator("#login")).toBeVisible(); await expect(pc.locator("#telefoonLogin")).toBeHidden();
+  await uitloggen(pc); await expect(pc.locator("#login")).toBeVisible(); await expect(pc.locator("#telefoonLogin")).toBeHidden();
   expect(fouten).toEqual([]);
   await app.close(); await computer.close();
 });

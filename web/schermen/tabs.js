@@ -49,10 +49,11 @@ export function switchTab(target) {
   if (album) showAlbum(album).then(() => { if (!ph.album) melding("Dit album is er niet meer."); });
   features.opbouw.open(tab); features.verversen.open(tab); features.cijfers.open(tab, sub);
   if (tab === "instellingen") showSettings(sub || "begin"); if (wie) features.rechten.open(wie);
-  features.bovenbalk.open(tab); features.menu.tandwiel(tab); features.uitleg.bij(); features.vantelefoon.open(tab); features.verband.open(tab);
+  features.bovenbalk.open(tab); features.appmenu.open(tab); features.vantelefoon.open(tab); features.verband.open(tab);
   wijs($("#zoekKnop"), tab === "zoeken");
   wijs($("#belKnop"), tab === "meldingen");
   wijs($("#assistentKnop"), tab === "assistent");
+  wijs($("#kopTandwiel"), tab === "instellingen");
   if (tab === "zoeken") features.zoeken.show();
   if (tab === "deel") return features.uitbreidingen.show(sub);
   if (mail.vanZoeken) { mail.vanZoeken = false; $("#tab-mail").classList.remove("reading"); }

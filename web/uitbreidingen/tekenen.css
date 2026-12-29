@@ -1,6 +1,6 @@
 /* Ondertekenen (uitbreidingen/tekenen.js). Het tekenvlak en de bladzijden staan in shared/tekenen.css. */
 @import url("/shared/tekenen.css");
-[data-deel=tekenen] .ds-kop h2 { flex: 1; } [data-deel=tekenen] .ds-tandwiel { margin-left: 0; } .te-erbij { margin-left: auto; }
+[data-deel=tekenen] .ds-kop h2 { flex: 1; } .te-erbij { margin-left: auto; }
 .te-nu { color: var(--accent); font-weight: 500; }
 .te-stuk, .te-contract, .te-plek { max-width: 680px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .te-stuk > h2 { margin: 0; font-size: 20px; line-height: 1.3; overflow-wrap: anywhere; } .te-stuk > h2 + .muted { margin: -6px 0 0; } .te-stuk h3 { margin: 6px 0 -4px; font-size: 14px; color: var(--muted); font-weight: 600; }

@@ -55,7 +55,7 @@ label.check input { width: auto; }
 #loginApp .btn { width: 100%; min-height: 48px; color: inherit; }
 
 /* Indeling: een smalle balk links, de inhoud op een wit vel */
-#app { display: grid; grid-template-columns: 88px minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto; height: 100%; }
+#app { display: grid; grid-template-columns: 88px minmax(0, 1fr); grid-template-rows: auto auto auto minmax(0, 1fr) auto; height: 100%; }
 .topbar { grid-row: 1 / -1; display: flex; flex-direction: column; align-items: center; gap: 22px; padding: 18px 8px 14px; min-height: 0; }
 .topbar .merk { width: 38px; height: 38px; }
 .versie-groot { font-size: 22px; font-weight: 650; letter-spacing: -.02em; }
@@ -64,17 +64,14 @@ label.check input { width: auto; }
 .tabs button .ic { width: 22px; height: 22px; }
 .tabs button:hover { background: var(--sunk); color: var(--text); }
 .tabs button.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
-/* Een laag scherm: de knoppen dichter op elkaar, en anders schuift de lijst; uitloggen blijft altijd in beeld. */
-@media (min-width: 901px) { .tabs { min-height: 0; overflow-y: auto; scrollbar-width: none; } .tabs button, #logout { flex: none; } }
+/* Een laag scherm: de knoppen dichter op elkaar, en anders schuift de lijst. */
+@media (min-width: 901px) { .tabs { min-height: 0; overflow-y: auto; scrollbar-width: none; } .tabs button { flex: none; } }
 @media (min-width: 901px) and (max-height: 1090px) { .topbar { gap: 12px; padding-top: 12px; } .tabs { --knop: 51px; --kier: 2px; } .tabs button { padding: 4px 2px; gap: 2px; } }
 /* Een laptop (768 hoog, in de browser nog minder): alle knoppen passen. Past het toch niet, dan loopt de lijst onderaan weg in de kleur van de balk. */
 @media (min-width: 901px) and (max-height: 890px) { .tabs { --knop: 41px; --kier: 1px; } .tabs button { padding: 1px 2px; gap: 1px; } .tabs button .ic { width: 20px; height: 20px; } }
 @media (min-width: 901px) and (max-height: 750px) { .topbar { gap: 6px; padding: 8px 8px 6px; } .tabs { --knop: 36px; --kier: 0px; } .tabs button { padding: 0 2px; gap: 0; font-size: 11px; } .tabs button .ic { width: 18px; height: 18px; } }
-#logout, .ververs-balk { color: var(--muted); width: 44px; padding: 0; flex: none; }
-.balk-voet { display: flex; flex: none; } .balk-voet > * { width: 36px !important; padding: 0; color: var(--muted); }
 /* Verversen: alleen op schermen met een lijst uit je cloud; tijdens het ophalen draait het pijltje. */
 button.zoek-knop { border: 0; border-radius: 0; background: none; }
-[data-ververs].weg { visibility: hidden; }
 [data-ververs].draait .ic { animation: ververs-rond .8s linear infinite; }
 @keyframes ververs-rond { to { transform: rotate(1turn); } }
 /* Omlaag trekken om te verversen (gebaren.js). De browser zelf herlaadt dan niet ook nog de hele pagina. */
@@ -85,7 +82,7 @@ html, body, .tab, .list-pane { overscroll-behavior-y: contain; }
 #trekVerversen.klaar { background: var(--accent); color: var(--accent-ink); }
 @media (prefers-reduced-motion: reduce) { [data-ververs].draait .ic { animation-duration: 3s; } }
 .health-banner, .tab { grid-column: 2; margin-right: 12px; }
-.tab { grid-row: 3; min-height: 0; margin-top: 12px; margin-bottom: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-l); }
+.tab { grid-row: 4; min-height: 0; margin-top: 12px; margin-bottom: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-l); }
 
 /* Mail */
 #tab-mail { display: grid; grid-template-columns: 224px minmax(300px, 380px) minmax(0, 1fr); overflow: hidden; }
@@ -680,7 +677,6 @@ dialog::backdrop { background: rgb(8 16 13 / .45); }
 /* ───────── Gezondheidsbalk ───────── */
 .health-dot { position: absolute; top: 8px; right: calc(50% - 16px); width: 9px; height: 9px; border-radius: 50%; background: var(--warn); box-shadow: 0 0 0 2px var(--panel); }
 .health-dot.fail { background: var(--danger); }
-#kopTandwiel { position: relative; } #kopTandwiel .health-dot { top: 11px; right: 8px; }
 .health-banner { display: flex; align-items: center; gap: 12px; margin-top: 12px; padding: 10px 16px; background: var(--warn-soft); color: var(--text); font-size: 14px; border-radius: var(--hoek-vak, 12px); }
 .health-banner.fail { background: var(--danger-soft); }
 .health-banner a { color: inherit; font-weight: 600; }
@@ -991,13 +987,12 @@ button.small { padding: 4px 8px; font-size: 13px; }
 .meer-status.warn i { background: var(--warn); }
 .meer-status.fail { background: var(--danger-soft); }
 .meer-status.fail i { background: var(--danger); }
-.sec-back { display: inline-flex; align-items: center; gap: 4px; margin: 0 0 8px -4px; color: var(--accent); text-decoration: none; font-weight: 600; padding: 6px 0; }
-@media (min-width: 901px) { .sec-back { justify-self: start; } .settings { gap: 12px; } .settings { grid-template-columns: minmax(0, 760px); justify-content: center; } }
+@media (min-width: 901px) { .settings { gap: 12px; } .settings { grid-template-columns: minmax(0, 760px); justify-content: center; } }
 
 /* Telefoon: de knoppen onderin, met woorden, binnen bereik van je duim. Contacten en Waar draai ik staan dan onder Meer. */
 @media (max-width: 900px) {
   #app > .topbar { order: 10; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); background: var(--panel); border-top: 1px solid var(--line); }
-  .topbar .merk, .balk-voet, .ververs-balk, .tabs .wide-only, .versie-balk { display: none; }
+  .topbar .merk, .tabs .wide-only, .versie-balk { display: none; }
   .tabs { flex-direction: row; justify-content: space-around; gap: 0; }
   .tabs button, .tabs button:hover { flex: 1 1 0; min-width: 0; min-height: 54px; gap: 3px; padding: 2px; background: none; }
   .tabs button span { max-width: 100%; overflow: hidden; text-overflow: clip; white-space: nowrap; }
@@ -1077,8 +1072,6 @@ details.fold[open] { padding-bottom: 14px; }
 /* Meldingen */
 .bel-aantal { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--accent); color: var(--accent-ink); font-size: 11px; font-weight: 600; line-height: 1; font-style: normal; }
 .tabs .bel-aantal { position: absolute; top: 4px; left: calc(50% + 4px); }
-@media (min-width: 901px) { .bel-knop { display: none; } }
-@media (max-width: 900px) { .bel-knop { position: relative; margin-left: 0; padding: 0 12px 0 8px; } .bel-knop .bel-aantal { position: absolute; top: 3px; right: 3px; min-width: 16px; height: 16px; padding: 0 4px; } }
 #tab-meldingen { padding: 18px 20px; overflow: auto; }
 #tab-meldingen > * { max-width: 760px; }
 .meldingen .nieuw b { font-weight: 700; }

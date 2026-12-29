@@ -16,7 +16,7 @@ export function maakUitbetalen({ ds, zet, esc, melding, ga, teken, regel, dag })
       const over = (label, tekst, kopie) => `<li><span class="grow"><small>${label}</small><b>${esc(tekst)}</b></span><button type="button" class="ghost icoonknop" data-kopie="${esc(kopie)}" aria-label="${label} kopiëren">${icoon("kopieer")}</button></li>`, b = ds.bladen(p.items, ds.past(66, 560, 12));
       return { titel: p.wie.naam, deze: p, html: `<div class="ok-over">${p.qr ? `<figure><img src="/api/onkosten/uitbetalen/${id}/qr.svg?${p.bedrag}" alt="QR-code om te betalen" width="150" height="150"><figcaption>Scan met je bankapp</figcaption></figure>` : ""}
           <ul class="ok-eerder">${over("Bedrag", euro(p.bedrag), euro(p.bedrag, false))}${p.rekening ? over("IBAN", p.rekening.iban.replace(/(.{4})(?=.)/g, "$1 "), p.rekening.iban) + (p.rekening.naam ? over("Op naam van", p.rekening.naam, p.rekening.naam) : "") : ""}${over("Omschrijving", p.kenmerk, p.kenmerk)}</ul></div>
-        ${p.rekening ? "" : `<p class="ok-let">${icoon("let-op")}<span>${esc(p.wie.naam)} heeft nog geen rekeningnummer ingevuld. Dat kan bij Onkosten, achter het tandwiel.</span></p>`}
+        ${p.rekening ? "" : `<p class="ok-let">${icoon("let-op")}<span>${esc(p.wie.naam)} heeft nog geen rekeningnummer ingevuld. Dat kan bij Instellingen van Onkosten.</span></p>`}
         <form class="ok-betaal" id="okBetaal"><label>Overgemaakt op<input type="date" name="dag" required max="${p.vandaag}" value="${p.vandaag}"></label><button class="primary">${icoon("vink")}Op betaald zetten</button><p class="error" role="alert"></p></form>
         <ul class="file-list">${b.deze.map((r) => regel(r)).join("")}</ul>${b.knoppen}` };
     },

@@ -87,7 +87,8 @@ export function renderStep(id) {
  * `dienst`: kluis alleen voor een Dienst (daarna naar "Je dienst").
  */
 export async function stepKey(dienst = false, mode = "show") {
-  const k = await api("/api/key"), klant = alsKlant();
+  const hier = location.hash, k = await api("/api/key"), klant = alsKlant();
+  if (location.hash !== hier) return; // anders schuift de sleutel over het scherm dat je intussen opende
   const wrap = (inner) => { if (klant) return toon(3, inner); root.innerHTML = dienst || state.done ? `<section class="center keypage">${inner}</section>` : wizardShell("sleutel", inner); };
   if (mode === "check") return keyCheck(k, wrap, { dienst });
   wrap(`

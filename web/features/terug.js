@@ -102,18 +102,18 @@ export function createTerug({ naarScherm }, delen) {
       };
       return a;
     }));
-    if (deel === "nodes") $("#tab-nodes").prepend(strook); else $("#secBack").after(strook);
+    if (deel === "nodes") $("#tab-nodes").prepend(strook); else $("#tab-instellingen").prepend(strook);
   }
-  /** De pijl terug bovenaan een scherm van Instellingen doet hetzelfde als de terugveeg; de tekst op de computer zegt waarheen. */
+  /** De pijl terug bovenaan een scherm van Instellingen doet hetzelfde als de terugveeg. */
   function kop(sec) {
     menupad(sec === "begin" ? "instellingen" : `instellingen/${sec}`);
-    pijl($("#secBack"), sec === "begin" ? "" : `instellingen/${sec}`);
+    pijl(sec === "begin" ? "" : `instellingen/${sec}`);
   }
-  /** De pijl terug op een scherm: `link` staat op de computer boven het scherm, op de telefoon staat hij in de kop. Zonder `hier` is dit al het begin. */
-  function pijl(link, hier) {
-    link.hidden = !hier; if (!hier) return;
-    const nu = schoon(location.hash), naar = pad.at(-2) ?? hoger(nu.startsWith(`${hier}/`) ? nu : hier) ?? "instellingen"; link.querySelector("span").textContent = naam(naar);
-    for (const a of [$("#kopTerug"), link]) { a.href = `#${naar}`; a.onclick = (e) => { e.preventDefault(); (vorigScherm() ?? (() => naarScherm(naar)))(); }; }
+  /** De pijl terug in de kop, op een scherm dat onder een ander hangt. Zonder `hier` is dit al het begin (dan verbergt bovenbalk.js hem). */
+  function pijl(hier) {
+    if (!hier) return;
+    const nu = schoon(location.hash), naar = pad.at(-2) ?? hoger(nu.startsWith(`${hier}/`) ? nu : hier) ?? "instellingen", a = $("#kopTerug");
+    a.href = `#${naar}`; a.onclick = (e) => { e.preventDefault(); (vorigScherm() ?? (() => naarScherm(naar)))(); };
   }
   return { open, kop, pijl };
 }

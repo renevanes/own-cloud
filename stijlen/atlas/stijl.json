@@ -1,16 +1,13 @@
 {
   "id": "atlas",
   "naam": "Atlas",
-  "versie": 3,
+  "versie": 4,
   "bouwstenen": 1,
   "over": {
     "nl": "Diep groen met hoogtelijnen en koper. Je dag is een bergrug, elke afspraak een top.",
     "en": "Deep green with contour lines and copper. Your day is a ridge, every appointment a peak."
   },
-  "nieuw": {
-    "nl": "De hoogtelijnen lopen door tot bovenaan het scherm.",
-    "en": "The contour lines now run up to the top of the screen."
-  },
+  "nieuw": { "nl": "Rechtsboven staan in elke stijl dezelfde vier knoppen, nu ook op de computer.", "en": "The same four buttons are at the top right in every style, now on the computer too." },
   "kleur": {
     "h": 165,
     "c": 0.55,

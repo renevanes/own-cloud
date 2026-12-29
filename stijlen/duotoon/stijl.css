@@ -17,7 +17,7 @@
 
   @media (max-width: 900px) {
     & #achterFoto { bottom: auto; height: max(46lvh, 360px); }
-    & #app > .bovenbalk { --text: var(--foto-inkt); --muted: var(--foto-inkt); --accent: var(--foto-inkt); color: var(--foto-inkt); padding-top: calc(4px + env(safe-area-inset-top)); } & .tab:not(#tab-vandaag) { background: var(--vol-panel) !important; } & #schermTitel:not(.lang) { font-size: 30px; font-weight: 760; letter-spacing: -.04em; }
+    & #app > .bovenbalk { --text: var(--foto-inkt); --muted: var(--foto-inkt); --accent: var(--foto-inkt); color: var(--foto-inkt); } & .tab:not(#tab-vandaag) { background: var(--vol-panel) !important; } & #schermTitel:not(.lang) { font-size: 30px; font-weight: 760; letter-spacing: -.04em; }
     & .opbouw { --op-rand: 0px; } & [data-stuk=datum] { display: flex; flex: 1 0 auto; flex-direction: column; justify-content: flex-end; min-height: 236px; padding: 0 16px 22px; } & .dt-getal { font-size: 168px; margin-left: -8px; } & .dt-dag { font-size: min(27px, 5.8vw); } & [data-stuk=straks] { padding: 16px 18px; } & .op-naast { border-bottom: var(--lijn); } & .opbouw > .op-rol { flex: 0 1 34dvh; margin: 0; padding: 12px 18px; } & #balkNieuw { border-radius: 0; }
   }
   @media (min-width: 901px) {

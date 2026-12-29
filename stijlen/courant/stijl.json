@@ -1,8 +1,9 @@
 {
   "id": "courant",
   "naam": "Courant",
-  "versie": 2,
+  "versie": 3,
   "bouwstenen": 2,
+  "nieuw": { "nl": "Rechtsboven staan in elke stijl dezelfde vier knoppen, nu ook op de computer.", "en": "The same four buttons are at the top right in every style, now on the computer too." },
   "over": {
     "nl": "Een financiële krant: zalmkleurig papier, een sterke kopletter en je dag als koersgrafiek.",
     "en": "A financial newspaper: salmon paper, a strong headline typeface and your day as a market chart."

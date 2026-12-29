@@ -1,8 +1,9 @@
 {
   "id": "blokken",
   "naam": "Blokken",
-  "versie": 1,
+  "versie": 2,
   "bouwstenen": 4,
+  "nieuw": { "nl": "Rechtsboven staan in elke stijl dezelfde vier knoppen, nu ook op de computer.", "en": "The same four buttons are at the top right in every style, now on the computer too." },
   "over": {
     "nl": "Je dag in vlakken met grote cijfers: wat er komt, hoeveel er wacht en wanneer je vrij bent. Strak en grafisch.",
     "en": "Your day in tiles with big numbers: what is next, how much is waiting and when you are free. Sharp and graphic."

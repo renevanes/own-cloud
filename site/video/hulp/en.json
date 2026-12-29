@@ -3,7 +3,7 @@
   "naam": "rondleiding",
   "pagina": "beginnen",
   "titel": "The app in half a minute",
-  "duur": 27,
+  "duur": 29,
   "stappen": [
    [
     0,
@@ -14,20 +14,20 @@
     "The apps you use most are at the bottom, one tap away."
    ],
    [
-    8.1,
+    8,
     "More holds all your other apps, and lets you add new ones."
    ],
    [
-    12.3,
+    12.2,
     "Looking for something? The magnifying glass searches your mail, your files and the settings too."
    ],
    [
-    19,
-    "The gear takes you to the settings of the app you are in."
+    18.8,
+    "Tap the name of an app at the top left for its settings and help."
    ],
    [
-    22.6,
-    "And the question mark brings you to this help, right at the topic you need."
+    23.1,
+    "Search, the assistant, notifications and all settings are always at the top right."
    ]
   ]
  },

@@ -9,7 +9,7 @@
  *   doe   een handeling (features/menu.js)
  *   als   voor wie: eigenaar, lid (juist niet de eigenaar), kosten, logboek (eigenaar en controleur), groep (zit in een groep), kinderen (is ouder in een gezin), noodhulp (aangewezen door de eigenaar), vertrek (gevraagd om over te dragen), veiligwerken (de eigenaar zette het aan bij Compliance), gevraagd (om eigenaar te worden), regels (er geldt een regel voor je), bedrijf (eigenaar, met bedrijf als soort gebruik), klant (abonnement bij een aanbieder), cluster (servers in eigen beheer), app, browser, aanbieder, deel-<id> (dat onderdeel staat aan, src/gebruik)
  *   kaart hier begint een nieuw blokje regels
- *   deel  welk uitklapblok bij Telefoon open gaat. Achter elk tandwiel heet die regel "Op je telefoon" (test/cloudoftelefoon.test.ts)
+ *   deel  welk uitklapblok bij Telefoon open gaat. Bij elke app heet die regel "Op je telefoon" (test/cloudoftelefoon.test.ts)
  *   ook   dit scherm heeft zijn vaste plek ergens anders; dit is een tweede weg erheen
  *   binnen  geen regel maar meteen op dit scherm zelf, bovenaan: "koppen" = elk kopje van dat scherm is een blok, "blok" = het hele scherm is één blok met deze naam, "heel" = het staat er gewoon.
  *         Zijn eigen adres blijft werken (shared/binnen.js). Neem dit voor een scherm met een paar keuzes of één knop

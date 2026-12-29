@@ -47,7 +47,7 @@ try {
     await page.evaluate((keuze) => fetch("/api/settings/thema", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(keuze) }), { skin: id, foto: FOTO[id] ?? null });
     await page.goto(`${B}/#vandaag`); await page.reload(); await page.waitForSelector("#app:visible");
     // Wat een lege proefcloud te melden heeft, hoort niet op een voorbeeld.
-    await page.addStyleTag({ content: "#dagInrichten, #dagDoen, #healthBanner, #aiZweef, .health-dot, [data-blok=ochtend] { display: none !important; }" });
+    await page.addStyleTag({ content: "#dagInrichten, #dagDoen, #healthBanner, .health-dot, [data-blok=ochtend] { display: none !important; }" });
     for (const scherm of ["vandaag", "mail", "agenda"]) {
       await page.evaluate((h) => { location.hash = h; }, scherm); await page.waitForTimeout(1200); await page.evaluate(() => document.fonts.ready);
       const uit = map(id, scherm); await sharp(await page.screenshot()).webp({ quality: 64, effort: 6 }).toFile(uit); console.log(uit, fs.statSync(uit).size);

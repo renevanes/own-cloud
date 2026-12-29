@@ -25,7 +25,7 @@
   & .week-kop > button { border-radius: 14px; margin: 4px 2px; } & .week-kop > .today { background: var(--text); } & .week-kop > .today :is(small, .num) { color: var(--wit); background: none; } & .week-kop .num { height: 22px; font-size: 16px; font-weight: 640; }
 
   @media (max-width: 900px) {
-    & #schermTitel:not(.lang) { font-size: 28px; font-weight: 690; letter-spacing: -.038em; } & .bovenbalk { padding-top: calc(4px + env(safe-area-inset-top)); }
+    & #schermTitel:not(.lang) { font-size: 28px; font-weight: 690; letter-spacing: -.038em; }
     & .tabs button.active .ic { background: none; } & .tabs button.active { color: var(--text); font-weight: 650; } & .tabs .active .v { fill: currentColor; fill-opacity: .9; }
     & main.tab:not([hidden]) { animation: helder-op .26s cubic-bezier(.2, .8, .2, 1); }
   }

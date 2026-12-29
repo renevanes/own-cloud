@@ -103,5 +103,5 @@
 }
 [data-skin=klassiek] :is(.seg label, .chips button, .zoek-soorten button, .winkel-soorten button, .winkel .btn, .pill, .photo-filters > *) { border-radius: var(--hoek-knop, 3px); } [data-skin=klassiek] #aiZweef { border-radius: var(--hoek-knop, 3px); }
 [data-skin=klassiek] .dlg:not(.vol) { padding-top: 40px; background: var(--kop-vlak) 0 0 / 100% 24px no-repeat, var(--vol-sunk); }
-[data-skin=klassiek] .bovenbalk { --text: var(--kop-inkt); --muted: var(--kop-inkt); --accent: var(--kop-inkt); color: var(--kop-inkt); }
+@media (max-width: 900px) { [data-skin=klassiek] .bovenbalk { --text: var(--kop-inkt); --muted: var(--kop-inkt); --accent: var(--kop-inkt); --accent-ink: var(--kop); color: var(--kop-inkt); } }
 [data-skin=klassiek] :is(.chips button, .winkel-soorten button, .seg label, .ghost, .keuzes button):not(:has(input:checked), [aria-pressed=true], [aria-selected=true], .icoonknop) { background-color: var(--vol-sunk); }

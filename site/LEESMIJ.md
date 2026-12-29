@@ -24,7 +24,7 @@ online na elke wijziging op `main`. Er komt geen nieuwe versie van de app door.
 - **Een stuk uitleg vooraf** (niet nodig): `hulp/<pagina>.html`. Zet daar alleen in wat een los antwoord niet zegt.
 - **De indeling**: `hulp.js`, met de groepen en de pagina's die geen app zijn.
 
-De app zelf wijst met een vraagteken naar de pagina bij het scherm waar je bent (`web/features/uitleg.js`; welke pagina kiest `web/shared/hulpadres.js`).
+De app zelf wijst in het menu achter de naam van elke app naar de pagina bij het scherm waar je bent (`web/features/appmenu.js`; welke pagina kiest `web/shared/hulpadres.js`).
 Een pagina hernoemen betekent dus dat een oudere app de oude zoekt: laat `hulp-<naam>.html` heten zoals het heet. `test/hulp.test.ts` kijkt of elk scherm een pagina heeft.
 
 De teksten uit de app gaan met een gewone versie mee; elke nacht bouwt `pages.yml` de site opnieuw, dus dan staan ze er.

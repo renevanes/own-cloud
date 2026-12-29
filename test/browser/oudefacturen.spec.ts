@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { appInstellingen } from "./toestel.js";
 
 test("oude facturen: lijst en pdf's samen, eerst kijken, en weer weghalen", async ({ page, request }) => {
   const fouten: string[] = []; page.on("pageerror", (e) => fouten.push(e.message));
@@ -7,7 +8,7 @@ test("oude facturen: lijst en pdf's samen, eerst kijken, en weer weghalen", asyn
   await page.setViewportSize({ width: 390, height: 780 });
   const foto = async (n: string) => { if (process.env.KIJK) { await page.waitForTimeout(300); await page.screenshot({ path: `${process.env.KIJK}/of-${n}.png` }); } };
   await page.goto("/#werk/facturen"); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click();
-  await page.locator("#werkKeuzes").click(); const dlg = page.locator("#werkDlg"), knop = dlg.locator("button.primary"); await dlg.locator('[data-in="oud"]').click(); await expect(dlg.locator("h3")).toHaveText("Oude facturen inlezen"); await foto("begin");
+  await appInstellingen(page); const dlg = page.locator("#werkDlg"), knop = dlg.locator("button.primary"); await dlg.locator('[data-in="oud"]').click(); await expect(dlg.locator("h3")).toHaveText("Oude facturen inlezen"); await foto("begin");
   const lijst = "Factuurnummer;Datum;Klant;Zonder btw;Met btw;Openstaand\n2026-0041;5-10-2026;Café <b>Zoë</b>;1000;1210;0\n2026-0042;2-11-2026;Bakker Bart;100;121;121\n2026-0043;9-11-2026;Bakker Bart;100;199;0\n";
   await dlg.locator("[name=bestanden]").setInputFiles([{ name: "facturen.csv", mimeType: "text/csv", buffer: Buffer.from(lijst) }, { name: "2026-0041.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n") }, { name: "folder.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n") }]); await knop.click();
   await expect(dlg).toContainText("2 facturen erbij"); await expect(dlg).toContainText("Er komen 2 klanten bij"); await expect(dlg).toContainText("De btw past niet bij het totaal"); await foto("bekijk");
