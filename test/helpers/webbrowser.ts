@@ -7,7 +7,7 @@ export function maakHok(map: string): { hok: string; browser: string } | null {
   if (process.platform !== "linux") return null;
   const bron = path.resolve(import.meta.dirname, "../../hulp/hok.c"), hok = path.join(map, "hok"), browser = process.env.EIGEN_BROWSER ?? zoek();
   if (!browser) return null;
-  execFileSync("gcc", ["-O2", "-Wall", "-Wextra", "-Werror", "-o", hok, bron], { stdio: "pipe" }); return { hok, browser };
+  execFileSync("gcc", ["-O2", "-Wall", "-Wextra", "-Werror", `-DPROEF_LEZEN="${path.dirname(browser)}"`, "-o", hok, bron], { stdio: "pipe" }); return { hok, browser };
 }
 function zoek(): string | null {
   for (const top of [process.env.PLAYWRIGHT_BROWSERS_PATH, path.join(process.env.HOME ?? "", ".cache/ms-playwright")]) if (top && fs.existsSync(top))
