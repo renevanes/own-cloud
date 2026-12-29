@@ -1,0 +1,22 @@
+# Tijdelijk: doet de taak "versie" uit ci.yml op een ARM-machine precies hetzelfde? Leest alleen, en gaat weg voor het samenvoegen.
+name: ARM-proef
+on: { push: { branches: [claude/project-thread-xlf2yb] } }
+permissions: { contents: read, statuses: read, pull-requests: read }
+jobs:
+  proef:
+    strategy: { fail-fast: false, matrix: { machine: [ubuntu-24.04, ubuntu-24.04-arm] } }
+    runs-on: ${{ matrix.machine }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { fetch-depth: 0 }
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          uname -m; gh --version | head -1; git --version; python3 --version; bash --version | head -1
+          git checkout -q origin/main
+          echo "== getest"; scripts/getest.sh afdruk; scripts/getest.sh nodig; cat "$GITHUB_OUTPUT"
+          echo "== tag"; source VERSION; git ls-remote --tags origin "refs/tags/v$VERSION_NAME"
+          echo "== versie"; echo "Proef" > wijzigingen/proef.txt
+          RES=$(python3 scripts/release.py apply --message-file "$RUNNER_TEMP/msg"); echo "$RES"; cat "$RUNNER_TEMP/msg"
+          git config user.name proef; git config user.email proef@example.invalid; git add -A && git commit -q -F "$RUNNER_TEMP/msg" && git show --stat --format=%s HEAD | cat; git rev-parse "HEAD^{tree}"
+          gh workflow run ci.yml --help > /dev/null && gh api "repos/$GITHUB_REPOSITORY" --jq .default_branch
