@@ -81,6 +81,7 @@ export const BEPAALT = [
   ["omgevingen", "meldingen", "Per omgeving kies je op welke uren er meldingen mogen komen."],
 
   // Diensten van een ander
+  ["koppelingen", "compliance", "Een AI van buiten die je bij Koppelingen aansluit, kan meeschrijven bij Compliance."],
   ["koppelingen", "blijftbij", "Inloggen bij een andere dienst doe je één keer. Je vindt het terug bij Koppelingen."],
 ];
 export const ERBIJ = [
