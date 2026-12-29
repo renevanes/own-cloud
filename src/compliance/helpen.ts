@@ -40,6 +40,8 @@ const met = (t: T, taal: string): Met => ({ t, taal, nu: Date.now(), bedrijf: be
 export const bekend = async (soort: Lijst, id: string): Promise<Rij | undefined> => (await alles()).lijsten[soort].find((r) => r.id === id);
 
 export const takenVoor = (a: Alles, t: T, taal: string): Taak[] => taken(a, verklaringen(Date.now()), { ...met(t, taal), avg: normen().includes("avg") });
+/** Wanneer de privacyverklaring is vastgelegd, en of er daarna iets veranderde. */
+export const privacyStand = (a: Alles) => { const v = verklaringen(Date.now()).get("doc:privacyverklaring"); return { at: v?.at ?? null, anders: !!v && stukVan("privacyverklaring") !== kenmerk(a, bedrijfVan(OWNER_ID)) }; };
 export const werkStand = (t: T) => WERK.map((w) => ({ id: w.id, naam: t(w.naam), stand: niveau(w.id), keuzes: (Object.keys(NIVEAUS) as Niveau[]).filter((n) => w.zo[n]).map((n) => ({ id: n, naam: t(NIVEAUS[n]), uitleg: t(w.zo[n]!) })) }));
 /** `keuze` is "eigen", "uit" of het nummer van een koppeling die er nog is. */
 export function aiStand() {

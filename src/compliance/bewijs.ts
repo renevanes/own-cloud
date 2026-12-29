@@ -4,7 +4,7 @@
  * Elke maand heeft een controlegetal dat het vorige meetelt. Verandert er later iets in een oude maand, dan klopt vanaf daar geen enkel getal meer.
  */
 import crypto from "node:crypto";
-import { db } from "../db.js";
+import { db, getSetting, setSetting } from "../db.js";
 import { VERSION } from "../version.js";
 import type { Feit } from "./basis.js";
 import { houdTot } from "./gedaan.js";
@@ -24,14 +24,15 @@ export function bewaarMaand(a: Alles, normen: string[], nu: number): boolean {
     lijsten: Object.fromEntries(Object.entries(a.lijsten).map(([id, l]) => [id, { aantal: l.length, open: l.filter((r) => r.open).length }])) };
   const r = { maand: new Date(nu).toISOString().slice(0, 7), at: nu, inhoud: JSON.stringify(inhoud) };
   db.prepare("INSERT INTO compliance_bewijs (maand, at, inhoud, som) VALUES (?,?,?,?)").run(r.maand, r.at, r.inhoud, som(rijen().at(-1)?.som ?? "", r));
-  db.prepare("DELETE FROM compliance_bewijs WHERE at < ?").run(houdTot(nu));
+  // Van wat we opruimen houden we het laatste getal: daar rekent de oudste maand die blijft mee verder.
+  const oud = rijen().filter((x) => x.at < houdTot(nu)).at(-1); if (oud) { setSetting("compliance_bewijs_begin", oud.som); db.prepare("DELETE FROM compliance_bewijs WHERE maand <= ?").run(oud.maand); }
   return true;
 }
-/** Oud naar nieuw. De eerste is niet na te rekenen als er al oudere maanden zijn opgeruimd: dan gaan we van zijn getal uit. */
+/** Oud naar nieuw. */
 export function maanden(): Maand[] {
-  let vorige = "", goed = true;
-  return rijen().map((r, i) => {
-    if (i || som("", r) === r.som) goed &&= som(vorige, r) === r.som;
+  let vorige = getSetting("compliance_bewijs_begin") ?? "", goed = true;
+  return rijen().map((r) => {
+    goed &&= som(vorige, r) === r.som;
     vorige = r.som; return { maand: r.maand, at: r.at, som: r.som, klopt: goed, inhoud: JSON.parse(r.inhoud) as Inhoud };
   });
 }

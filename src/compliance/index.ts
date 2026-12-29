@@ -23,7 +23,7 @@ import { GROEPEN, type Lijst, onderwerpVan, verwijst } from "./onderwerpen.js";
 import { openbaar } from "./privacystand.js";
 import { bewaar, haalWeg, isLijst, REGISTERS, RISICOS, zwaarte } from "./registers.js";
 import { eerder, KEUZES, maatregelen, MAANDEN, normen, verklaar, verloop, zetNormen } from "./stand.js";
-import { aiStand, bekend, hulpRoutes, inTaal, takenVoor, vertaler, werkStand } from "./helpen.js";
+import { aiStand, bekend, hulpRoutes, inTaal, privacyStand, takenVoor, vertaler, werkStand } from "./helpen.js";
 
 logSoorten("mensen", { "compliance-dossier": "Dossier voor een controle opgeslagen" });
 
@@ -33,7 +33,7 @@ export function complianceRoutes(app: FastifyInstance) {
   app.get("/api/compliance", async (req) => {
     const t = vertaler(req), taal = taalVan(req), a = await inTaal(t, taal), gekozen = normen(), m = maatregelen(a.onderwerpen);
     return {
-      taken: takenVoor(a, t, taal), zelf: werkStand(t), ai: aiStand(), openbaar: openbaar(),
+      taken: takenVoor(a, t, taal), privacy: privacyStand(a), zelf: werkStand(t), ai: aiStand(), openbaar: openbaar(),
       dicht: dicht(), beheer: uid(req) === OWNER_ID, nagekeken: NAGEKEKEN, maanden: MAANDEN, groepen: GROEPEN.map(([id, naam]) => ({ id, naam: t(naam) })),
       normen: NORMEN.map((n) => ({ ...n, naam: t(n.naam), kort: t(n.kort), voor: t(n.voor), toets: t(n.toets), versie: t(n.versie), gekozen: gekozen.includes(n.id) })),
       onderwerpen: a.onderwerpen.map(({ iso: _i, hoofdstuk: _h, avg: _a, cbw: _c, soc2: _s, privacy: _p, cloud: _cl, ...o }, i) => ({ ...o, eisen: NORMEN.map((n) => ({ norm: n.id, delen: verwijst(a.onderwerpen[i], n.id).map(t) })).filter((e) => e.delen.length) })),

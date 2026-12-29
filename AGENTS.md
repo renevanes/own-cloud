@@ -194,6 +194,7 @@ en `kern/OVERSTAPPEN.md`.
   in `test/helpers/`. Nooit tegen echte accounts in tests.
 - **Assistent** (`src/assistent`, `web/features/assistent.js`, `Assistent.java`, `motor/`): alleen eigen modellen, nooit een AI-dienst van
   buiten. Het model leest en schrijft tekst, het voert niets uit. Gesprekken worden niet opgeslagen of gelogd. Lees `motor/LEESMIJ.md`.
+  Eén uitzondering (keuze van Rene, 28-12-2026): bij Compliance mag de eigenaar zelf een AI van buiten koppelen (`src/compliance/ai.ts`). Standaard is het eigen model, en hij ziet vooraf precies wat er weggaat.
 - **Geheimen** nooit in code, logs of commits.
 
 ## Testen

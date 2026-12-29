@@ -16,7 +16,7 @@ import { datumIn } from "./voorstellen.js";
 export interface Met { t: T; taal: string; nu: number; bedrijf: Bedrijf }
 const w = (r: Rij, id: string) => String(r.waarden[id] ?? "").trim();
 const keuze = (soort: "verwerkingen" | "verzoeken", r: Rij, id: string) => REGISTERS[soort].velden.find((v) => v.id === id)?.keuzes?.find(([k]) => k === r.waarden[id])?.[1] ?? "";
-const contact = ({ t, bedrijf: b }: Met) => [b.naam, [b.straat, [b.postcode, b.plaats].filter(Boolean).join(" ")].filter(Boolean).join(", "), b.kvk && t(`KVK-nummer ${b.kvk}`), b.mail].filter(Boolean).join("\n");
+const contact = ({ t, bedrijf: b }: Met) => [b.naam || t("[vul hier de naam van je bedrijf in]"), [b.straat, [b.postcode, b.plaats].filter(Boolean).join(" ")].filter(Boolean).join(", "), b.kvk && t(`KVK-nummer ${b.kvk}`), b.mail || t("[vul hier je mailadres in]")].filter(Boolean).join("\n");
 /** Alinea's onder elkaar, met een lege regel ertussen. */
 const stuk = (...l: (string | false | null | undefined)[]) => l.filter(Boolean).join("\n\n");
 
@@ -27,7 +27,7 @@ export function privacyverklaring(a: Alles, m: Met): string {
   return stuk(t("Privacyverklaring"), t("Hier lees je welke gegevens wij van je hebben, waarom, en wat je daarover te zeggen hebt."), t("Wie wij zijn"), contact(m),
     ...rijen.flatMap((r) => [w(r, "naam"), [regel("Waarvoor:", w(r, "doel")), regel("Van wie:", w(r, "wie")), regel("Welke gegevens:", w(r, "gegevens")), regel("Waarom het mag:", t(keuze("verwerkingen", r, "grondslag"))), regel("Wie ze ook krijgt:", w(r, "ontvangers")), regel("Hoe lang we ze houden:", w(r, "bewaren"))].filter(Boolean).join("\n")]),
     t("Wie ons helpt"), bedrijven.length ? [t("Deze bedrijven bewaren of verwerken gegevens voor ons. Ze mogen er niets anders mee doen."), ...bedrijven.map((r) => [w(r, "naam"), w(r, "land") && `(${w(r, "land")})`, w(r, "doet") && `: ${w(r, "doet")}`].filter(Boolean).join(" ").replace(" :", ":"))].join("\n") : t("Wij bewaren alles zelf."),
-    t(rijen.some((r) => r.waarden.buiten === "ja") || !a.europa ? "Sommige gegevens gaan naar een land buiten Europa. Vraag ons gerust welke afspraken we daarover hebben." : "Je gegevens blijven in Europa."), t("Wat jij mag"),
+    t(rijen.some((r) => r.waarden.buiten === "zoek") ? "[Zoek uit of er gegevens naar een land buiten Europa gaan, en schrijf dat hier op]" : rijen.some((r) => r.waarden.buiten === "ja") || !a.europa ? "Sommige gegevens gaan naar een land buiten Europa. Vraag ons gerust welke afspraken we daarover hebben." : "Je gegevens blijven in Europa."), t("Wat jij mag"),
     t("Je mag vragen welke gegevens we van je hebben. Je mag ze laten verbeteren of verwijderen, meenemen, en vragen om er minder mee te doen of ermee te stoppen. Gaf je toestemming, dan mag je die altijd intrekken."),
     t(mail ? `Mail daarvoor naar ${mail}. Je krijgt binnen een maand antwoord, en het kost niets.` : "Neem daarvoor contact met ons op. Je krijgt binnen een maand antwoord, en het kost niets."),
     t("Ben je het niet met ons eens, dan kun je een klacht indienen bij de Autoriteit Persoonsgegevens."), t("Beslissingen"), t("Wij laten geen computer alleen beslissen over iets wat voor jou belangrijk is."),
