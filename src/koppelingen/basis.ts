@@ -38,6 +38,8 @@ export interface Dienst {
   toegang?: (id: string, v: Velden) => Promise<void>;
   /** Zo'n koppeling maak je op een eigen scherm, niet bij Koppelingen. */
   elders?: boolean;
+  /** De eigenaar legt deze koppeling voor iemand aan. Dan maakt het niet uit of die zelf diensten mag koppelen (src/rechten/doen.ts). */
+  doorEigenaar?: boolean;
   /** Hoort bij een ander onderdeel, dat hem maakt en weghaalt: nergens bij Koppelingen te zien. */
   verborgen?: boolean;
   /** Diensten met dezelfde familie gebruiken dezelfde app: wie er al een koppelde, hoeft voor de volgende alleen nog toestemming te geven. */

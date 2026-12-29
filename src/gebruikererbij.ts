@@ -5,7 +5,7 @@ import { hashPassword } from "./auth.js";
 import { db, setSetting } from "./db.js";
 import { zetGroepsleden } from "./groepen/delen.js";
 import { ledenVan } from "./groepen/index.js";
-import { zetRol, type Rol } from "./rollen/index.js";
+import { zetRol } from "./rollen/index.js";
 import { INVITE_DAYS, OWNER_ID, adresFout, defaultCalendar, mailDomain, newInviteCode, sha256 } from "./users.js";
 
 /** Controleert naam en adres, en geeft het deel vóór de @. */
@@ -22,7 +22,7 @@ export const keur = (naam: unknown, adres: unknown) => {
   return wrong ? { fout: wrong } : { name, localpart };
 };
 /** Zonder wachtwoord komt er een uitnodigingslink, die diegene zelf een wachtwoord laat kiezen. */
-export const maak = (req: FastifyRequest, name: string, localpart: string, password: string, { rol = "lid", groepen = [], ruimte }: { rol?: Rol; groepen?: number[]; ruimte?: number | null } = {}) => {
+export const maak = (req: FastifyRequest, name: string, localpart: string, password: string, { rol = "lid", groepen = [], ruimte }: { rol?: string; groepen?: number[]; ruimte?: number | null } = {}) => {
   const code = password ? null : newInviteCode(), now = Date.now();
   const id = db.transaction(() => {
     const next = Math.max(OWNER_ID, (db.prepare("SELECT MAX(id) AS m FROM users").get() as { m: number | null }).m ?? 0) + 1;

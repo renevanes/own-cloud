@@ -5,7 +5,7 @@
 import { icoon } from "/shared/iconen.js";
 import { oneOpen, phoneScreen } from "./fold.js";
 
-const LAAG = { dienst: "je aanbieder", cloud: "de eigenaar van de cloud", groep: "een groep waar je in zit" };
+const LAAG = { dienst: "je aanbieder", cloud: "de eigenaar van de cloud", groep: "een groep waar je in zit", recht: "de eigenaar van de cloud" };
 /** Een app (bij Meer) staat aan of uit; iets anders mag of mag niet, of is ja of nee. */
 const WOORD = [["Mag", "Mag niet"], ["Aan", "Uit"], ["Ja", "Nee"]], JA_NEE = ["tweede-stap", "vrij-bezet"];
 const heet = (i, w) => (i.keuzes ? i.keuzes.find(([k]) => k === w)?.[1] ?? String(w) : i.soort === "aan" ? WOORD[i.elders ? 1 : JA_NEE.includes(i.id) ? 2 : 0][w ? 0 : 1] : String(w));

@@ -1,4 +1,5 @@
 /** Van het ene onderdeel naar het andere. */
+import { magNiet } from "/shared/mag.js";
 import { melding } from "../features/melding.js";
 import { initAgenda, loadCalendar } from "./agenda.js";
 import { $, $$ } from "./basis.js";
@@ -25,6 +26,8 @@ export function switchTab(target) {
   if (me && ["thuis", "werk"].includes(tab) && $(`.tabs [data-tab="${tab}"]`).hidden) [tab, sub] = ["meer", tab];
   if (tab === "nodes" && me && !me.owner) [tab, sub] = ["instellingen", ""]; // servers zijn van de eigenaar
   if (["meldingen", "thuis", "werk", "deel", "bestanden"].includes(tab)) sub = String(target).slice(tab.length + 1); // kan zelf een pad zijn, zoals agenda/12/1766…
+  if (me && magNiet(me, `app-${tab}`)) { [tab, sub] = ["meer", ""]; melding("Deze app staat voor jou uit. De eigenaar van de cloud kan dat veranderen."); }
+  const wie = tab === "instellingen" && sub === "rechten" ? String(target).split("/")[2] : ""; // #instellingen/rechten/12: het venster van die persoon of groep
   const album = tab === "fotos" && sub === "album" ? albumNr(String(target).split("/")[2] ?? "") : 0; if (tab === "fotos") sub = ""; // #fotos/album/12, vanuit zoeken of een melding
   if (tab !== "deel") features.uitbreidingen.leave();
   if (tab !== "taken" && loaded.taken) features.taken.leave();
@@ -43,7 +46,7 @@ export function switchTab(target) {
   }
   if (album) showAlbum(album).then(() => { if (!ph.album) melding("Dit album is er niet meer."); });
   features.verversen.open(tab); features.cijfers.open(tab, sub);
-  if (tab === "instellingen") showSettings(sub || "begin");
+  if (tab === "instellingen") showSettings(sub || "begin"); if (wie) features.rechten.open(wie);
   features.bovenbalk.open(tab); features.menu.tandwiel(tab); features.uitleg.bij(); features.vantelefoon.open(tab); features.verband.open(tab);
   wijs($("#zoekKnop"), tab === "zoeken");
   wijs($("#belKnop"), tab === "meldingen");

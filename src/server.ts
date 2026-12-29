@@ -37,6 +37,7 @@ import { groepRoutes } from "./groepen/routes.js";
 import { gebruikRoutes } from "./gebruik/index.js";
 import { uitbreidingRoutes } from "./gebruik/uitbreidingen.js";
 import { toegangRoutes } from "./rollen/toegang.js";
+import { installRechtgrens, rechtRoutes } from "./rechten/index.js";
 import { meekijkRoutes } from "./meekijken/index.js";
 import { installCloudlog } from "./rollen/logboek.js";
 import { achtergrondRoutes } from "./achtergrond.js";
@@ -202,7 +203,7 @@ export async function buildApp() {
   for (const method of ["PROPFIND", "PROPPATCH", "REPORT", "MKCALENDAR", "MKCOL", "LOCK", "UNLOCK", "COPY", "MOVE"]) app.addHttpMethod(method, { hasBody: true });
   await app.register(cookie);
   await app.register(multipart, { limits: { fileSize: 8 * 1024 * 1024 * 1024, files: 50 } });
-  installOperations(app); installKindgrens(app);
+  installOperations(app); installKindgrens(app); installRechtgrens(app);
   installBewaking(app);
   installCloudlog(app);
   taalBerichten(app); await installProblemen(app);
@@ -310,6 +311,7 @@ export async function buildApp() {
   await app.register(async (s) => usersRoutes(s));
   await app.register(async (s) => kostenRoutes(s));
   await app.register(async (s) => toegangRoutes(s));
+  await app.register(async (s) => rechtRoutes(s));
   await app.register(async (s) => gebruikRoutes(s));
   await app.register(async (s) => gebruikscijferRoutes(s));
   await app.register(async (s) => groepRoutes(s));

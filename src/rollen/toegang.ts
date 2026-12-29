@@ -5,7 +5,7 @@
  */
 import type { FastifyInstance } from "fastify";
 import { persoon, requireAuth, requireOwner, uid } from "../auth.js";
-import { integer, object } from "../apiContract.js";
+import { integer, object, string } from "../apiContract.js";
 import { db } from "../db.js";
 import { lopend, stopId } from "../meekijken/kern.js";
 import { meld } from "../meldingen/index.js";
@@ -25,7 +25,9 @@ import { bijSchaduw, mens } from "../verbonden/schaduw.js";
 import { vertaalBericht } from "../taal/berichten.js";
 import { taalVan } from "../taal/index.js";
 import { gast } from "../groepen/index.js";
-import { ROLLEN, requireRecht, rolVan, rollenDicht, zetRol, type Rol } from "./index.js";
+import { rolMet, requireRecht, rolVan, zetRol } from "./index.js";
+import { rolDicht } from "../rechten/index.js";
+import { totFout } from "../rechten/stand.js";
 import { csv } from "../werk/basis.js";
 import { HEET, MAX_REGELS, lees, schrijf, type Groep } from "./logboek.js";
 import { linksOn } from "../bestanden/linksaan.js";
@@ -57,7 +59,7 @@ export function overzicht(nu = Date.now()) {
       .map(({ door, ...g }) => ({ ...g, door: naam(door), verlopen: !!g.tot && g.tot <= nu })),
     // Mensen in andere clouds die iemand hier kent (src/verbonden). Wat ze delen staat gewoon bij `delen`.
     clouds: (db.prepare("SELECT id, user_id, naam, host, gestopt FROM verbonden_mensen ORDER BY naam COLLATE NOCASE, id").all() as { id: string; user_id: number; naam: string; host: string; gestopt: number }[]).map((m) => ({ id: m.id, naam: m.naam, host: m.host, van: naam(m.user_id), gestopt: !!m.gestopt })),
-    mensen: listUsers().map((u) => ({ id: u.id, naam: u.name, adres: u.address, status: u.status, eigenaar: u.owner, ...rolVan(u.id, nu), ...(nood?.user_id === u.id ? { noodhulp: stand(nood, nu) } : {}), postvakken: postvakkenVan(u.id).map((p) => p.name), groepen: groepenVan(u.id).map((g) => g.naam) })),
+    mensen: listUsers().map((u) => ({ id: u.id, naam: u.name, adres: u.address, status: u.status, eigenaar: u.owner, ...rolVan(u.id, nu), rolNaam: rolMet(rolVan(u.id, nu).rol)!.naam, ...(nood?.user_id === u.id ? { noodhulp: stand(nood, nu) } : {}), postvakken: postvakkenVan(u.id).map((p) => p.name), groepen: groepenVan(u.id).map((g) => g.naam) })),
     groepen: alleGroepen().map((g) => ({ id: g.id, naam: g.naam, adres: !!g.adres, leden: ledenVan(g.id).map((l) => naam(l.id)), heeft: delingenVan({ groep: g.id }).filter((d) => d.owner_id === g.id).map((d) => d.kind) })),
     delen: [...delingenVan().filter((d) => d.owner_id !== d.groep_id).map((d) => ({ id: delingId(d), soort: d.kind as string, van: naam(d.owner_id), met: naam(d.groep_id), wijzigen: d.role === "write", open: false, tot: tot.get(delingId(d)) ?? null })),
       ...(db.prepare("SELECT id, kind, owner_id, member_id, role, status FROM resource_shares WHERE status != 'declined' ORDER BY owner_id, created DESC").all() as { id: string; kind: string; owner_id: number; member_id: number; role: string; status: string }[])
@@ -82,7 +84,7 @@ export function toegangRoutes(app: FastifyInstance) {
     preHandler: requireRecht("logboek"), schema: { querystring: object({ groep: { type: "string", enum: ["mensen", "delen", "inloggen", "weg"] }, aantal: { ...integer(1), maximum: 1000 } }) },
   }, async (req) => {
     const r = lees({ groep: req.query.groep, aantal: req.query.aantal ?? 20 }), taal = taalVan(req);
-    return { ...r, regels: r.regels.map((x) => (x.soort.startsWith("veilig-") ? { ...x, detail: vertaalBericht(taal, x.detail, { los: true }) } : x)) }; // "Chrome op Windows"
+    return { ...r, regels: r.regels.map((x) => (/^(veilig|recht)-|^rol$/.test(x.soort) ? { ...x, detail: vertaalBericht(taal, x.detail, { los: true }) } : x)) }; // "Chrome op Windows"
   });
 
   /** Wat anderen over jou regelden: je rol, groepen, postvakken en wat er met je gedeeld of ingetrokken is. */
@@ -95,14 +97,15 @@ export function toegangRoutes(app: FastifyInstance) {
       .send(csv([["Wanneer (UTC)", "Wie", "Wat", "Over wie", "Bijzonderheid", "Aantal"].map(zeg), ...regels.map((r) => [new Date(r.at).toISOString().slice(0, 16).replace("T", " "), r.wie, zeg(HEET[r.soort] ?? r.soort), r.over ?? "", r.detail, r.aantal])]));
   });
 
-  app.put<{ Params: { id: string }; Body: { rol: Rol; tot?: number | null } }>("/api/users/:id/rol", {
-    preHandler: requireOwner, schema: { body: object({ rol: { type: "string", enum: ROLLEN }, tot: { type: ["integer", "null"], minimum: 1, maximum: Number.MAX_SAFE_INTEGER } }, ["rol"]) },
+  app.put<{ Params: { id: string }; Body: { rol: string; tot?: number | null } }>("/api/users/:id/rol", {
+    preHandler: requireOwner, schema: { body: object({ rol: string(40), tot: { type: ["integer", "null"], minimum: 1, maximum: Number.MAX_SAFE_INTEGER } }, ["rol"]) },
   }, async (req, reply) => {
-    const id = Number(req.params.id), row = userRow(id), dicht = rollenDicht();
+    const id = Number(req.params.id), row = userRow(id), dicht = rolDicht(req.body.rol), rol = rolMet(req.body.rol);
+    if (!rol) return reply.code(400).send({ error: "Deze rol bestaat niet" });
     if (id === OWNER_ID || !row || row.status === "removed" || postvak(id) || gast(id)) return reply.code(400).send({ error: "Deze persoon kan geen rol krijgen" });
     if (dicht) return reply.code(409).send({ error: dicht });
-    const tot = req.body.rol === "lid" ? null : req.body.tot ?? null;
-    if (tot !== null && tot <= Date.now()) return reply.code(400).send({ error: "Kies een einddatum die nog komt" });
+    const tot = req.body.rol === "lid" ? null : req.body.tot ?? null, mis = totFout(rol, tot);
+    if (mis) return reply.code(400).send({ error: mis });
     zetRol(id, req.body.rol, tot);
     return { ok: true, ...rolVan(id) };
   });

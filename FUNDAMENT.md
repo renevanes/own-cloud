@@ -5,7 +5,8 @@ staat en maak geen eigen versie. Mist er iets, breid het hier uit.
 
 | Wat | Waar | Hoe je het gebruikt |
 |---|---|---|
-| Rollen | `src/rollen/index.ts`, tabel `rollen` | `heeftRecht(userId, "kosten")`, `requireRecht("logboek")` als `preHandler`. Nieuw recht of nieuwe rol: één regel bij `RECHTEN`. |
+| Rollen | `src/rollen/index.ts`, tabel `rollen` | `heeftRecht(userId, "kosten")`, `requireRecht("logboek")` als `preHandler`. Nieuw recht voor meekijken of meebeheren: één regel bij `RECHTEN` en een in `BEHEER` (`src/rechten/lijst.ts`). |
+| Wat iemand mag | `src/rechten` (`stand.ts` leest, `lijst.ts` geeft de hele lijst, `poort.ts` bewaakt), `web/features/rechten.js`, tabellen `rechten` en `eigen_rollen` | Per persoon, rol en groep welke apps en rechten er zijn. Een app uit `src/gebruik` doet vanzelf mee, en een instelling uit `src/beleid` met `recht: true` ook. Een nieuwe groep adressen (`/api/…`) voor een app die elke cloud heeft: een woord in `VAN` (`poort.ts`). Laat je iets van zo'n app zien buiten zijn eigen adressen: `magApp(userId, "fotos")` op de server, `magNiet(me(), "app-fotos")` in de webapp (`web/shared/mag.js`). Hoe het voor iemand staat en waardoor: `rechtenVan(userId)`. Een kant-en-klare rol erbij: `KLAAR` (`rollen.ts`). |
 | Logboek van de cloud | `src/rollen/logboek.ts`, tabel `cloud_log` | Een route: één regel bij `HANDELINGEN`. Iets zonder route: `schrijf(wie, { soort, over, detail })`; `wie` is een gebruiker of de naam van iemand van buiten. Iemands eigen regels: `lees({ over: userId, aantal })`. Zet de soort ook in `GROEPEN` en de zin in `web/features/toegang.js`. |
 | Wie heeft toegang | `src/rollen/toegang.ts` | Nieuwe manier van delen of een sleutel voor een ander: erbij in `overzicht()`, met intrekken. |
 | Groepen | `src/groepen/index.ts` (lezen), `src/groepen/delen.ts` (delen), `src/groepen/routes.ts` | `groepenVan(person)`, `ledenVan(id)`, `isGroepslid(id, person)`, `beheertGroep(id, person)`. Iets met een groep delen: `deelMetGroep({ groep_id, kind, resource_id, owner_id, role })`; is het van de groep zelf, dan is `owner_id` de groep. Verdwijnt een ding: `stopDelen(kind, id)`. In de webapp: `me().groepen`, menu `als: ["groep"]`. |
@@ -33,7 +34,9 @@ staat en maak geen eigen versie. Mist er iets, breid het hier uit.
 
 ## Regels
 
-- **De eigenaar is gebruiker 1** en mag alles. Verder is iedereen lid, met hooguit één rol. Een rol kan een einddatum hebben.
+- **De eigenaar is gebruiker 1** en mag alles. Verder is iedereen lid, met hooguit één rol, kant-en-klaar of zelf gemaakt. Een rol die iets extra's geeft kan een einddatum hebben.
+- **Wie zegt iets over een recht, het meest precieze eerst**: de persoon, zijn rol, zijn groepen, iedereen. Zeggen groepen iets anders, dan wint "mag niet". De aanbieder en
+  een afspraak met een ouder gaan daarboven. Alleen de eigenaar deelt rechten uit, en bepaalt wie er in een groep met rechten zit. Geen recht geeft ooit een ander wachtwoord of een rol aan iemand.
 - **Een rol opent nooit wat een ander bewaart.** Ook de eigenaar ziet geen mail, foto's of bestanden van een ander. Wil je dat
   iemand ergens bij kan, dan deelt degene van wie het is dat zelf, of het is van een groep.
 - **Een groep is een rij in `users` zonder wachtwoord**, met een rij in `postvakken` (net als een extra postvak) en een in `groepen`.

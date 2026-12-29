@@ -26,7 +26,7 @@ import { geldig, machtigingen, regel, type Machtiging, type Mailrecht } from "./
 export const MACHTIGEN_FEATURE = "machtigen-v1";
 FEATURES.push(MACHTIGEN_FEATURE);
 const REGEL = "machtigen", LINK = "instellingen/namens", GEDAAN = ["namens-mail", "namens-agenda", "namens-lezen"];
-registreerInstelling({ id: REGEL, soort: "aan", standaard: true, strengst: (a, b) => a && b, alleenBeheer: true, vak: "mail", naam: "Namens een ander mailen en de agenda bijhouden",
+registreerInstelling({ id: REGEL, soort: "aan", standaard: true, strengst: (a, b) => a && b, alleenBeheer: true, recht: true, vak: "mail", naam: "Namens een ander mailen en de agenda bijhouden",
   uitleg: "Iemand mag een ander namens zich laten mailen of zijn agenda laten bijhouden. Zet je dit uit, dan stopt het ook voor wie het al deed." });
 registreerSoort({ id: "delen.namens", onderdeel: "delen", naam: "Namens een ander", uitleg: "Iemand laat jou namens zich mailen of zijn agenda bijhouden, of dat stopt.", standaard: { telefoon: false, computer: false },
   doen: ["Je hoeft niets te doen. Bij Namens jou zie je wat er nu mag, en tot wanneer."], knop: "Bekijken", naar: LINK });

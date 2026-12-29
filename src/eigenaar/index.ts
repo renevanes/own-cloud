@@ -62,7 +62,7 @@ export function draagCloudOver(naar: number) {
       .run(oud.id, oud.localpart, oud.name, getSetting("password_hash") ?? null, oud.sessionGen, begin - 1, nu);
     setSetting("owner_name", rij.name); setSetting("password_hash", rij.password_hash!); setSetting("owner_session_gen", String(rij.session_gen)); setSetting("mail_from", adres);
     // Een rol, een grens aan de ruimte en de afspraken van een lid gelden niet voor de eigenaar.
-    db.prepare("DELETE FROM rollen WHERE user_id=?").run(naar);
+    for (const t of ["rollen", "rechten"]) db.prepare(`DELETE FROM ${t} WHERE user_id=?`).run(naar);
     db.prepare("DELETE FROM settings WHERE key=?").run(`storage_limit:${naar}`);
     // Inlogsleutels van de vorige eigenaar bij Google of Microsoft, het adres voor waarschuwingen en de kopie thuis blijven niet achter.
     db.prepare("DELETE FROM settings WHERE key='alert_email' OR substr(key,1,6)='gmail_' OR substr(key,1,10)='mailkopie_'").run();

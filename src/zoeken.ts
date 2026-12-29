@@ -19,6 +19,7 @@ import { parseDay } from "./taken/store.js";
 import { ftsQuery } from "./mail/routes.js";
 import { expand, type EventRow } from "./calendar/recurrence.js";
 import { IN_BIJLAGE } from "./documenttekst.js";
+import { magApp } from "./rechten/stand.js";
 import { taalVan } from "./taal/index.js";
 import { plat } from "./plat.js";
 import { kijker, wijzersMee, zetKlaar, zoekWijzer, type Kijker } from "./wegwijzer/index.js";
@@ -67,6 +68,9 @@ export function bijlageBij(bericht: number, woorden: string[]): { naam: string; 
 /** De regel waar een van de woorden in staat. */
 const regelMet = (tekst: string, woorden: string[]) => tekst.split("\n").find((r) => woorden.some((w) => plat(r).includes(w)))?.trim();
 
+/** Een app die voor iemand uit staat (src/rechten), doorzoekt hij ook niet. Wat hier niet staat, bewaakt zichzelf. */
+const VAN_APP: Record<string, string> = { contacten: "contacten", mail: "mail", agenda: "agenda", taken: "taken", notities: "notities", bestanden: "bestanden", elders: "bestanden", albums: "fotos", fotos: "fotos" };
+const magZoeken = (me: number, soort: string) => !VAN_APP[soort] || magApp(me, VAN_APP[soort]);
 const bronnen: Zoekbron[] = [], EIGEN_TITEL = new Set(["(geen onderwerp)", "Notitie zonder titel"]);
 export function zoekbron(bron: Zoekbron) {
   const at = bronnen.findIndex((b) => b.soort === bron.soort);
@@ -75,6 +79,7 @@ export function zoekbron(bron: Zoekbron) {
 
 /** Eén onderdeel doorzoeken (voor de assistent). Een onderdeel dat hapert geeft niets terug. */
 export async function zoekIn(soort: string, me: number, woorden: string[], aantal: number, omgeving?: number): Promise<Gevonden> {
+  if (!magZoeken(me, soort)) return { totaal: 0, items: [] };
   try { return await inZaak(me, omgeving, () => bronnen.find((b) => b.soort === soort)?.zoek(me, woorden, aantal, 0, kijker(me, { omgeving }))) ?? { totaal: 0, items: [] }; }
   catch (e) { console.error(`zoeken in ${soort}:`, (e as Error).message); return { totaal: 0, items: [] }; }
 }
@@ -231,14 +236,14 @@ export function zoekRoutes(app: FastifyInstance) {
     await zetKlaar(); // net gestart: de lijst met schermen in stappen maken, dan staat de rest niet stil
     // Het zoekmodel voor foto's moet soms eerst laden. In de lijst met alles wachten we daar niet op: het scherm vraagt de foto's dan apart.
     let fotosVolgen = false;
-    if (!alleen || alleen === "fotos") {
+    if ((!alleen || alleen === "fotos") && magZoeken(me, "fotos")) {
       const raak = fotosVoor(me, req.query.q);
       k.fotos = alleen ? await raak : await Promise.race([raak, new Promise<undefined>((klaar) => { setTimeout(klaar, 600, undefined).unref(); })]);
       fotosVolgen = !k.fotos;
     }
-    if (!alleen || alleen === "notities") k.notities = await notitiesOverBinnen(me, req.query.q, alleen ? 4000 : 600);
+    if ((!alleen || alleen === "notities") && magZoeken(me, "notities")) k.notities = await notitiesOverBinnen(me, req.query.q, alleen ? 4000 : 600);
     const groepen: (Gevonden & { soort: string; titel: string; icoon: string; fout?: boolean })[] = [];
-    for (const { soort, titel, icoon, zoek } of bronnen.filter((b) => (!alleen || b.soort === alleen) && !(b.zakelijk && hier && hier.soort !== "bedrijf"))) {
+    for (const { soort, titel, icoon, zoek } of bronnen.filter((b) => magZoeken(me, b.soort) && (!alleen || b.soort === alleen) && !(b.zakelijk && hier && hier.soort !== "bedrijf"))) {
       if (groepen.length) await new Promise((r) => setImmediate(r)); // tussen twee onderdelen mag een ander even voor
       try { groepen.push({ soort, titel: zeg(titel), icoon, ...inTaal(await inZaak(me, hier?.id, () => zoek(me, woorden, aantal, alleen ? vanaf : 0, k))) }); }
       // Eén onderdeel dat hapert mag de rest niet tegenhouden, maar het moet wel te zien zijn.

@@ -4,6 +4,7 @@
  "Nieuwe uitnodigingslink voor {0}?\n\nHet huidige wachtwoord werkt dan niet meer en {1} wordt overal uitgelogd. Met de link kiest {2} een nieuw wachtwoord.": "New invitation link for {0}?\n\nThe current password then stops working and {1} is signed out everywhere. With the link, {2} chooses a new password.",
  "Nieuw wachtwoord voor {0} (minstens 10 tekens).\n\n{1} wordt overal uitgelogd en logt daarna in met dit wachtwoord.": "New password for {0} (at least 10 characters).\n\n{1} is signed out everywhere and then signs in with this password.",
  "{0} uitschakelen?\n\n{1} kan niet meer inloggen en mail naar {2} wordt geweigerd. Alle gegevens blijven bewaard; je kunt dit later weer aanzetten. Wat er nog op een telefoon of computer staat, wis je bij Ieders toestellen.": "Disable {0}?\n\n{1} can no longer sign in and mail to {2} is refused. All data is kept; you can turn this back on later. To erase what is still on a phone or computer, go to Everyone's devices.",
+ "Rol en rechten": "Role and permissions",
  "Het wachtwoord van {0} is gewijzigd. Geef het persoonlijk door.": "The password of {0} has been changed. Pass it on in person.",
  "Uitnodiging voor {0}.": "Invitation for {0}.",
  "{0} van {1} gebruikers in je abonnement.": "{0} of {1} users in your subscription.",

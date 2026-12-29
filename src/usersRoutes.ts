@@ -10,7 +10,9 @@ import {
   newInviteCode, sha256, storageLimit, storageUsage, userRow, usersBlocked,
 } from "./users.js";
 import { postvak } from "./postvakken/toegang.js";
-import { ROLLEN, rolVan, rollenDicht, type Rol } from "./rollen/index.js";
+import { rolMet, rolVan } from "./rollen/index.js";
+import { alleRollen, logRol } from "./rechten/stand.js";
+import { rolDicht } from "./rechten/index.js";
 import { alleGroepen, gast, groep } from "./groepen/index.js";
 import { adresMis, zetAdres } from "./inloggen/bedrijf.js";
 import { schrijf } from "./rollen/logboek.js";
@@ -19,21 +21,22 @@ import { publicBase } from "./adres.js";
 import { keur, maak } from "./gebruikererbij.js";
 
 interface VeelRegel { name: string; localpart: string; bedrijf?: string; groepen?: string; rol?: string; ruimte?: string }
-const ROLNAAM: Record<string, Rol> = { "": "lid", lid: "lid", member: "lid", betaler: "betaler", payer: "betaler", controleur: "controleur", auditor: "controleur", administratie: "administratie", administration: "administratie" };
+/** Hoe een rol in het Engels heet; in het Nederlands, en een rol die je zelf maakte, met de naam die op het scherm staat. */
+const ROLNAAM: Record<string, string> = { "": "lid", member: "lid", payer: "betaler", auditor: "controleur", administration: "administratie" };
 /** De laatste kolommen van een regel, zoals iemand ze typt: groepen bij hun naam (met een komma ertussen), de rol, en de ruimte in GB. */
-function leesExtra(m: VeelRegel, alle: { id: number; naam: string }[]): { rol: Rol; groepen: number[]; ruimte: number | null; fout?: string } {
-  const uit = { rol: "lid" as Rol, groepen: [] as number[], ruimte: null as number | null }, gelijk = (a: string, b: string) => a.localeCompare(b, "nl", { sensitivity: "base" }) === 0;
+function leesExtra(m: VeelRegel, alle: { id: number; naam: string }[]): { rol: string; groepen: number[]; ruimte: number | null; fout?: string } {
+  const uit = { rol: "lid", groepen: [] as number[], ruimte: null as number | null }, gelijk = (a: string, b: string) => a.localeCompare(b, "nl", { sensitivity: "base" }) === 0;
   const vak = m.groepen?.trim() ?? "", namen = alle.some((g) => gelijk(g.naam, vak)) ? [vak] : vak.split(/[,|+]/).map((n) => n.trim()).filter(Boolean);
   for (const n of namen) {
     const zo = alle.filter((g) => gelijk(g.naam, n));
     if (zo.length !== 1) return { ...uit, fout: zo.length ? `Er zijn meer groepen met de naam ${n}` : `Er is geen groep met de naam ${n}` };
     if (!uit.groepen.includes(zo[0].id)) uit.groepen.push(zo[0].id);
   }
-  const rol = m.rol?.trim().toLowerCase() ?? "";
-  if (!Object.hasOwn(ROLNAAM, rol)) return { ...uit, fout: "Kies als rol lid, betaler, controleur of administratie" };
+  const heet = m.rol?.trim() ?? "", rol = rolMet(ROLNAAM[heet.toLowerCase()] ?? "") ?? alleRollen().find((r) => gelijk(r.naam, heet));
+  if (!rol) return { ...uit, fout: `Er is geen rol met de naam ${heet}. Kies er een die bij Rechten staat, zoals Lid of Betaler.` };
   const gb = m.ruimte?.trim().replace(/gb$/i, "").trim().replace(",", ".") ?? "";
   if (gb && !(/^\d+(\.\d+)?$/.test(gb) && Number(gb) >= 1 && Number(gb) <= 100_000)) return { ...uit, fout: "Vul de ruimte in als een aantal GB, zoals 50" };
-  return { ...uit, rol: ROLNAAM[rol], ruimte: gb ? Math.round(Number(gb) * 1e9) : null };
+  return { ...uit, rol: rol.id, ruimte: gb ? Math.round(Number(gb) * 1e9) : null };
 }
 
 export function usersRoutes(app: FastifyInstance) {
@@ -54,7 +57,7 @@ export function usersRoutes(app: FastifyInstance) {
       users: listUsers().map((u) => ({
         id: u.id, name: u.name, address: u.address, owner: u.owner, status: u.status,
         inviteExpires: u.status === "invited" ? rows.get(u.id)?.invite_expires ?? null : null,
-        created: rows.get(u.id)?.created ?? null, ...rolVan(u.id),
+        created: rows.get(u.id)?.created ?? null, ...((r) => ({ ...r, rolNaam: rolMet(r.rol)!.naam }))(rolVan(u.id)),
         storage: usage.get(u.id) ?? { mail: 0, photos: 0, files: 0, total: 0 },
         limit: storageLimit(u.id), ownLimit: getSetting(`storage_limit:${u.id}`) !== undefined,
       })),
@@ -66,7 +69,7 @@ export function usersRoutes(app: FastifyInstance) {
 
   app.get("/api/users", { preHandler: requireOwner }, async () => view());
 
-  app.post<{ Body: { name?: string; localpart?: string; password?: string; invite?: boolean; rol?: Rol; groepen?: number[]; ruimte?: number | null } }>("/api/users", { preHandler: requireOwner }, async (req, reply) => {
+  app.post<{ Body: { name?: string; localpart?: string; password?: string; invite?: boolean; rol?: string; groepen?: number[]; ruimte?: number | null } }>("/api/users", { preHandler: requireOwner }, async (req, reply) => {
     const bad = (error: string, code = 400) => reply.code(code).send({ error });
     const k = keur(req.body?.name, req.body?.localpart);
     if (k.fout !== undefined) return bad(k.fout);
@@ -77,8 +80,8 @@ export function usersRoutes(app: FastifyInstance) {
     const password = req.body?.password ? String(req.body.password) : "";
     if (!password && !req.body?.invite) return bad("Kies een eerste wachtwoord of maak een uitnodigingslink");
     if (password) { try { checkPasswordRules(password); } catch (e) { return bad((e as Error).message); } }
-    const { rol = "lid", ruimte } = req.body, groepen = [...new Set(req.body.groepen ?? [])], dicht = rol === "lid" ? null : rollenDicht();
-    if (!ROLLEN.includes(rol)) return bad("Deze rol bestaat niet");
+    const { rol = "lid", ruimte } = req.body, groepen = [...new Set(req.body.groepen ?? [])], dicht = rolDicht(rol);
+    if (!rolMet(rol)) return bad("Deze rol bestaat niet");
     if (dicht) return bad(dicht, 409);
     if (groepen.some((g) => !groep(g))) return bad("Deze groep bestaat niet meer");
     const { id, inviteUrl } = maak(req, k.name, k.localpart, password, { rol, groepen, ruimte }), u = getUser(id)!;
@@ -92,10 +95,10 @@ export function usersRoutes(app: FastifyInstance) {
   app.post<{ Body: { mensen: VeelRegel[]; proef?: boolean } }>("/api/users/veel", {
     preHandler: requireOwner, schema: { body: object({ mensen: { type: "array", minItems: 1, maxItems: 200, items: object({ name: string(200), localpart: string(254), bedrijf: string(254), groepen: string(500), rol: string(40), ruimte: string(20) }, ["name", "localpart"]) }, proef: { type: "boolean" } }, ["mensen"]) },
   }, async (req, reply) => {
-    const gezien = new Set<string>(), bedrijven = new Set<string>(), alle = alleGroepen(), geenRol = rollenDicht();
+    const gezien = new Set<string>(), bedrijven = new Set<string>(), alle = alleGroepen();
     const rijen = req.body.mensen.map((m) => {
       const k = keur(m.name, m.localpart), bedrijf = m.bedrijf?.trim().toLowerCase() ?? "", extra = leesExtra(m, alle);
-      const fout = k.fout ?? (gezien.has(k.localpart) ? "Dit adres staat twee keer in de lijst" : bedrijf && bedrijven.has(bedrijf) ? "Dit bedrijfsadres staat twee keer in de lijst" : adresMis(bedrijf)) ?? extra.fout ?? (extra.rol !== "lid" ? geenRol : null);
+      const fout = k.fout ?? (gezien.has(k.localpart) ? "Dit adres staat twee keer in de lijst" : bedrijf && bedrijven.has(bedrijf) ? "Dit bedrijfsadres staat twee keer in de lijst" : adresMis(bedrijf)) ?? extra.fout ?? rolDicht(extra.rol);
       if (k.localpart) gezien.add(k.localpart); if (bedrijf) bedrijven.add(bedrijf);
       return { regel: { name: k.name ?? m.name, localpart: k.localpart ?? m.localpart, bedrijf, groepen: m.groepen?.trim() ?? "", rol: m.rol?.trim() ?? "", ruimte: m.ruimte?.trim() ?? "", fout: fout ?? null }, extra };
     });
@@ -104,7 +107,7 @@ export function usersRoutes(app: FastifyInstance) {
     const klaar = db.transaction(() => rijen.map(({ regel: r, extra }) => {
       const { id, inviteUrl } = maak(req, r.name, r.localpart, "", extra); if (r.bedrijf) zetAdres(id, r.bedrijf);
       schrijf(uid(req), { soort: "persoon-bij", over: id });
-      if (extra.rol !== "lid") schrijf(uid(req), { soort: "rol", over: id, detail: extra.rol });
+      if (extra.rol !== "lid") schrijf(uid(req), { soort: "rol", over: id, detail: logRol(extra.rol) });
       return { id, name: r.name, address: getUser(id)!.address, inviteUrl };
     }))();
     return { mensen: klaar };

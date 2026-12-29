@@ -34,7 +34,8 @@ const TABELLEN: [tabel: string, onderdeel: string, ...wie: string[]][] = [
   ["tasks", "'taken'", EIGENAAR], ["taak_team", "'taken'", TAAK], ["taak_reacties", "'taken'", TAAK], ["task_lists", "'taken'", EIGENAAR],
   ["klanten", "'werk'", EIGENAAR], ["klant_projecten", "'werk'", EIGENAAR], ["klant_contact", "'werk'", EIGENAAR], ["klant_koppelingen", "'werk'", EIGENAAR], ["uren", "'werk'", EIGENAAR], ["uren_klok", "'werk'", EIGENAAR], ["ritten", "'werk'", EIGENAAR], ["project_team", "'werk'", EIGENAAR], ["uren_samen", "'werk'", EIGENAAR, "user_id FROM klant_projecten WHERE id = {rij}.project_id"], ["facturen", "'werk'", EIGENAAR], ["factuur_betalingen", "'werk'", EIGENAAR], ["inkoop", "'werk'", EIGENAAR], ["inkoop_websites", "'werk'", EIGENAAR], ["inkoop_overzet", "'werk'", EIGENAAR], ["boekhoud_over", "'werk'", EIGENAAR], ["bank_regels", "'werk'", EIGENAAR], ["offertes", "'werk'", EIGENAAR], ["factuur_herhalen", "'werk'", EIGENAAR], ["klant_afspraken", "'werk'", EIGENAAR], ["urenbriefjes", "'werk'", EIGENAAR], ["klant_paginas", "'werk'", EIGENAAR], ["klant_pagina_dingen", "'werk'", EIGENAAR], ["klant_vragen", "'werk'", EIGENAAR],
   ["bestellingen", "'werk'", EIGENAAR], ["bestelformulieren", "'werk'", EIGENAAR],
-  ["onkosten", "'onkosten'", EIGENAAR, "1", BEHEER, "user_id FROM rollen WHERE rol = 'administratie'"], ["onkosten_rekening", "'onkosten'", EIGENAAR, "1", "user_id FROM rollen WHERE rol = 'administratie'"],
+  ["onkosten", "'onkosten'", "1", "id FROM users"], ["onkosten_rekening", "'onkosten'", "1", "id FROM users"], // wie ze uitbetaalt, kan met een rol of via een groep
+  ["rechten", "'rechten'", "1", "id FROM users"], ["rollen", "'rechten'", "1", "id FROM users"], ["eigen_rollen", "'rechten'", "1", "id FROM users"],
   ["diensten", "'rooster'", EIGENAAR, "1", "user_id FROM groep_leden WHERE groep_id = {rij}.rooster", "id FROM users WHERE {rij}.rooster = 0"], ["rooster_plan", "'rooster'", "1", "user_id FROM groep_leden WHERE groep_id = {rij}.rooster AND beheer = 1"],
   ["rooster_verzoek", "'rooster'", "1", "id FROM users"], ["rooster_niet", "'rooster'", EIGENAAR, "1", BEHEER], ["rooster_mens", "'rooster'", "1", BEHEER], ["afwezig", "'rooster'", "1", "id FROM users"],
   ["chat_leden", "'chat'", EIGENAAR], ["chat_gesprekken", "'chat'", PRAAT.replace("{gesprek}", "id")], ["chat_berichten", "'chat'", PRAAT.replace("{gesprek}", "gesprek_id")],
@@ -47,7 +48,7 @@ const TABELLEN: [tabel: string, onderdeel: string, ...wie: string[]][] = [
   ["verbonden_delingen", "(SELECT CASE {rij}.soort WHEN 'calendar' THEN 'agenda' WHEN 'file' THEN 'bestanden' WHEN 'album' THEN 'fotos' ELSE 'taken' END)", EIGENAAR], // een uitnodiging uit een andere cloud
   ["resource_shares", DELEN, "{rij}.owner_id", "{rij}.member_id"],
 ];
-const ONDERDELEN = ["ereader", "spotify", "later-lezen", "papieren", "tekenen", "mail", "agenda", "fotos", "bestanden", "taken", "notities", "contacten", "meldingen", "persoonlijk", "chat", "onkosten", "rooster", "vragenlijsten", "thuis", "werk", "omgevingen"] as const;
+const ONDERDELEN = ["ereader", "spotify", "later-lezen", "papieren", "tekenen", "mail", "agenda", "fotos", "bestanden", "taken", "notities", "contacten", "meldingen", "persoonlijk", "chat", "onkosten", "rooster", "vragenlijsten", "thuis", "werk", "omgevingen", "rechten"] as const;
 type Onderdeel = (typeof ONDERDELEN)[number];
 const GEDEELD: Partial<Record<Onderdeel, string>> = { agenda: "calendar", fotos: "album", bestanden: "file", taken: "tasklist", notities: "note", contacten: "addressbook" };
 

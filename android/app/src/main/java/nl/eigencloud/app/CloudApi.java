@@ -32,18 +32,22 @@ final class CloudApi {
     /**
      * De cloud antwoordde, maar deed het niet. {@link #definitief}: nog eens proberen helpt niet (bijvoorbeeld een agenda
      * die je alleen mag lezen). Al het andere (geen verbinding, de cloud werkt zich net bij) gaat later vanzelf goed: dan
-     * mag er op de telefoon niets weg.
+     * mag er op de telefoon niets weg. Dat geldt ook als de eigenaar van de cloud de app voor je uit zette ({@link #appUit}): die kan weer aan.
      */
     static final class Refused extends IOException {
         private static final long serialVersionUID = 1L;
         final int status;
+        final boolean appUit;
 
-        Refused(int status, String message) {
+        Refused(int status, String message) { this(status, message, false); }
+
+        Refused(int status, String message, boolean appUit) {
             super(message);
             this.status = status;
+            this.appUit = appUit;
         }
 
-        boolean definitief() { return status >= 400 && status < 500 && status != 408 && status != 429; }
+        boolean definitief() { return !appUit && status >= 400 && status < 500 && status != 408 && status != 429; }
     }
 
     /** Het bestand op de telefoon was niet te lezen (dus geen probleem met de cloud of de verbinding). */
@@ -185,7 +189,7 @@ final class CloudApi {
             if (r.ok()) throw new IOException("Onverwacht antwoord van " + path);
             res = null;
         }
-        if (!r.ok()) { String e = Json.str(res, "error"); throw new Refused(r.status, e != null ? e : path + " → " + r.status); }
+        if (!r.ok()) { String e = Json.str(res, "error"); throw new Refused(r.status, e != null ? e : path + " → " + r.status, Json.str(res, "appUit") != null); }
         return res;
     }
 
@@ -239,6 +243,7 @@ final class CloudApi {
             String text = rin == null ? "" : Bytes.utf8(Bytes.readAll(rin));
             // Groot bestand: staat in je cloud, alleen loopt de tweede kopie nog. Opnieuw sturen is niet nodig.
             if (status == 503 && text.contains("\"uncertain\":true")) return Json.obj();
+            if (status == 403 && text.contains("\"appUit\":")) throw new Refused(status, "Deze app staat voor jou uit. De eigenaar van de cloud kan dat veranderen.", true);
             if (status >= 300) throw new Refused(status, status == 507 ? "Je cloud heeft geen ruimte meer" : "Uploaden mislukt (" + status + ")");
             Object res = Json.parse(text);
             java.util.List<Object> l = Json.asList(res);

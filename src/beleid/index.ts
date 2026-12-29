@@ -6,7 +6,8 @@
  *   registreerInstelling({ id: "delen-buiten", naam: "Delen met een link", uitleg: "…", soort: "aan", standaard: true, strengst: (a, b) => a && b });
  *   geldt("delen-buiten", userId).waarde
  *
- * Verplicht: de hoogste laag wint. Anders telt je eigen keuze, dan de dichtstbijzijnde laag die iets invulde, dan de standaard.
+ * Verplicht: de hoogste laag wint. Wat de eigenaar voor iemand apart vastlegde (src/rechten) is preciezer dan een regel van de cloud: "mag niet" staat
+ * vast, "mag" haalt een verbod van de cloud weg. Alleen je aanbieder gaat daarboven. Anders telt je eigen keuze, dan de dichtstbijzijnde laag die iets invulde, dan de standaard.
  * Zit je in meer groepen die iets anders verplichten, dan kiest `strengst`.
  */
 import { alleInstellingen, instellingen, past, type Instelling, type Waarde } from "./lijst.js";
@@ -18,9 +19,11 @@ import { vertaalBericht } from "../taal/berichten.js";
 import { taalVan } from "../taal/index.js";
 import { beheertGroep, groep, groepenVan } from "../groepen/index.js";
 import { eenmaal } from "../momentopname.js";
+import { rechtVoor } from "../rechten/stand.js";
 
 export { alleInstellingen, registreerInstelling, type Instelling, type Waarde } from "./lijst.js";
-export type Laag = "dienst" | "cloud" | "groep" | "persoon" | "standaard";
+/** "recht" = de eigenaar legde het voor deze persoon vast: apart, met een rol of via een groep (src/rechten). */
+export type Laag = "dienst" | "recht" | "cloud" | "groep" | "persoon" | "standaard";
 export type Stand = "vrij" | "voor" | "verplicht";
 export interface Regel { stand: "voor" | "verplicht"; waarde: Waarde }
 export interface Geldt { waarde: Waarde; stand: Stand; laag: Laag }
@@ -59,8 +62,15 @@ export function geldt(id: string, userId: number): Geldt {
   if (!i) throw new Error(`Instelling ${id} is niet aangemeld`);
   const dienst = regel("dienst", i), cloud = regel("cloud", i), groepen = eenmaal(`groepen:${userId}`, () => (groep(userId) ? [{ id: userId }] : groepenVan(userId))).flatMap((g) => regel(`groep:${g.id}`, i) ?? []);
   const samen = (l: Regel[]) => l.map((r) => r.waarde).reduce((a, b) => (i.strengst ? i.strengst(a, b) : a));
-  const eis = groepen.filter((r) => r.stand === "verplicht");
+  const eis = groepen.filter((r) => r.stand === "verplicht"), recht = i.recht ? rechtVoor(userId, id) : undefined;
   if (dienst?.stand === "verplicht") return { waarde: dienst.waarde, stand: "verplicht", laag: "dienst" };
+  if (recht) {
+    if (!recht.mag) return { waarde: false, stand: "verplicht", laag: "recht" };
+    // Een beheerder van een groep mag strenger zijn dan wat de eigenaar aan de groep gaf, niet dan wat hij aan deze persoon gaf.
+    if (eis.length && (recht.door === "groep" || groep(userId)) && samen(eis) === false) return { waarde: false, stand: "verplicht", laag: "groep" };
+    const zelf = i.alleenBeheer ? undefined : lees<Waarde>(`mij:${userId}`)[id];
+    return i.alleenBeheer ? { waarde: true, stand: "verplicht", laag: "recht" } : { waarde: zelf ?? true, stand: "voor", laag: zelf === undefined ? "recht" : "persoon" };
+  }
   if (cloud?.stand === "verplicht") return { waarde: cloud.waarde, stand: "verplicht", laag: "cloud" };
   if (eis.length) return { waarde: samen(eis), stand: "verplicht", laag: "groep" };
   const mijn = i.alleenBeheer ? undefined : lees<Waarde>(`mij:${userId}`)[id], stand: Stand = groepen.length || cloud || dienst ? "voor" : "vrij";
