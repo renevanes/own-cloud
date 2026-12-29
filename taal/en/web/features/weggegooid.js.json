@@ -1,0 +1,20 @@
+{
+ "Je cloud mag hier zelf niets wissen. Zo kan een inbreker je back-up niet weggooien. Wissen gaat hier met jouw eigen sleutel, via GitHub.": "Your cloud is not allowed to erase anything here. That way an intruder cannot throw away your backup. Erasing here is done with your own key, through GitHub.",
+ "Wat je weggooide": "What you threw away",
+ "Is iets uit de prullenbak, dan staat het nog in je back-ups. Daar gaat nu nooit iets van weg.": "Once something has left the trash, it is still in your backups. Right now nothing is ever removed there.",
+ "Blijft zolang je een losse back-up bewaart die ze nodig heeft: {0}, samen {1}.": "Stays as long as you keep a separate backup that needs them: {0}, {1} in total.",
+ "Kijk wat er weg zou gaan na": "See what would go after",
+ "Een kopie op je eigen NAS ruim je zelf op.": "You clean up a copy on your own NAS yourself.",
+ "Kluis, voorbeelden en overig": "Vault, previews and other",
+ "{0} bestanden, samen {1}. {2}": "{0} files, {1} in total. {2}",
+ "Lang genoeg weg: {0}, samen {1}.": "Gone long enough: {0}, {1} in total.",
+ "Hier staat niets meer van wat je weggooide.": "Nothing you threw away is left here.",
+ "Foto's, mail en bestanden die uit de prullenbak zijn, blijven nog {0} in je back-ups. Daarna gaan ze ook daar voorgoed weg.": "Photos, mail and files that have left the trash stay in your backups for another {0}. After that they are gone there for good too.",
+ "Deze machine ruimt zelf op. Wat weg mag ligt daar eerst nog 30 dagen apart.": "This machine cleans up by itself. What may go is set aside there for another 30 days first.",
+ "{0} <a>Kiezen doe je bij Regels</a>": "{0} <a>Choose this under Rules</a>",
+ "Zet je een back-up terug van langer geleden, dan ontbreken daarin de foto's, mail en bestanden die gewist zijn.": "If you restore a backup from longer ago, the photos, mail and files that were erased are missing from it.",
+ "Namen, onderwerpen, afspraken en contacten staan in de back-ups van je gegevens zelf. Hoe lang die blijven, kies je bij Hoe lang ze blijven.": "Names, subjects, appointments and contacts are in the backups of your data itself. You choose how long those are kept under How long they are kept.",
+ "Er is nog niets lang genoeg weg. De eerste gaat rond {0}.": "Nothing has been gone long enough yet. The first will go around {0}.",
+ "De tijd telt vanaf de dag dat je cloud zag dat niets het bestand meer gebruikt. Welke naam het had, weet hij dan niet meer.": "The time counts from the day your cloud saw that nothing uses the file any more. By then it no longer knows what the file was called.",
+ "Een jaar": "A year"
+}

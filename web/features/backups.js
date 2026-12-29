@@ -8,6 +8,7 @@ import { TAG, backupVenster, losStand, losVenster } from "./backuplos.js";
 import { LAAG, PROFIEL, geldPer, kiesSchema, laagZin, schemaZin } from "./backupschema.js";
 import { foldSections, phoneScreen } from "./fold.js";
 import { melding } from "./melding.js";
+import { kiesProef, weggegooid } from "./weggegooid.js";
 
 /**
  * Back-ups (src/backups): hoe lang ze blijven en in welke soort opslag, losse back-ups, en alles wat er staat. Of terughalen lukt staat bij Back-uptests.
@@ -57,12 +58,13 @@ function maak({ api, esc, section, me, houdBij }) {
     <li>Snel en Goedkoop zijn allebei meteen te lezen. Goedkoop staat bij Scaleway in één datacenter in plaats van drie. Archief is het goedkoopst, maar moet je eerst laten klaarzetten.</li></ul>`;
 
   function teken() {
-    if (!d.enabled) { root.innerHTML = `<h2>Back-ups</h2><p class="muted">${d.beheerd ? "Je aanbieder regelt de back-ups van deze cloud." : "Deze cloud draait op één losse server en bewaart nog geen back-ups op een andere plek. Dat regel je bij Aanbieders."}</p>`; return; }
+    if (!d.enabled) { root.innerHTML = `<h2>Back-ups</h2><p class="muted">${d.beheerd ? "Je aanbieder regelt de back-ups van deze cloud." : "Deze cloud draait op één losse server en bewaart nog geen back-ups op een andere plek. Dat regel je bij Aanbieders."}</p>${weggegooid(d.weggegooid, esc)}`; return void foldSections(root, fold); }
     root.innerHTML = `<h2>Back-ups</h2>${kop()}
       <h3 data-teken="klok" data-state="${PROFIEL[d.profiel][0]}">Hoe lang ze blijven</h3>${schema()}
       <h3 data-teken="bewaar" data-state="${d.los.length}">Losse back-ups</h3>${los()}
       <h3 data-teken="plek" data-state="${d.plekken.length}">Waar ze staan</h3>${plekken()}
       <h3 data-teken="lijst"${lijst && !alleen ? ` data-state="${nf(lijst.aantal)}"` : ""}>Alle back-ups</h3>${alles()}
+      ${weggegooid(d.weggegooid, esc)}
       <h3>Hoe het werkt</h3>${hoe}`;
     foldSections(root, fold);
   }
@@ -84,6 +86,7 @@ function maak({ api, esc, section, me, houdBij }) {
   });
   root.addEventListener("change", async (e) => {
     const v = e.target;
+    if ("wegna" in v.dataset) { kiesProef(Number(v.value)); teken(); return root.querySelector("[data-wegna]").focus(); }
     try {
       if ("alleen" in v.dataset) { alleen = v.value; toon = perKeer(); lijst = null; lijst = await vraag(); teken(); root.querySelector("[data-alleen]")?.focus(); }
       if ("uren" in v.dataset) { await api("/api/backups/uren", { method: "PUT", body: { uren: Number(v.value) } }); await haal(); teken(); root.querySelector("[data-uren]")?.focus(); melding("Opgeslagen."); }

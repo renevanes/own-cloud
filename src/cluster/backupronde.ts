@@ -15,6 +15,7 @@ import { createJob } from "./jobs.js";
 import { beginOefening, volgendeKeer } from "./oefening/regie.js";
 import type { ClusterService } from "./service.js";
 import { dunRonde } from "./uitdunronde.js";
+import { wisRonde } from "./weggegooidronde.js";
 
 export type LichtDoel = "compleet" | "heel";
 /** De test die nu loopt; `at` is de laatste keer dat we iets hoorden. */
@@ -78,6 +79,7 @@ export async function doe(svc: ClusterService, doel: LichtDoel, vanzelf: boolean
       svc.event(SOORT[doel], melding(doel, rijen), niveau(rijen), rijen.map((r) => ({ ...r, toen: t })));
       svc.timers.drillCheck = 0; // meteen kijken of er nog iets aan de beurt is
       if (doel === "compleet") await dunRonde(svc, rijen).catch((e) => { if (!isNotLeader(e)) console.error("oude back-ups uitdunnen:", (e as Error).message); });
+      if (doel === "compleet") await wisRonde(svc, rijen).catch((e) => { if (!isNotLeader(e)) console.error("weggegooide bestanden wissen:", (e as Error).message); });
       return rijen;
     }) ?? null;
   } catch (e) {

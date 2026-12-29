@@ -35,6 +35,8 @@ registreerInstelling({ id: "elders-kopie", naam: "Hoe lang een tijdelijke kopie 
   soort: "getal", vak: "bewaren", standaard: 1, alleenCloud: true, keuzes: [[1, "Een uur"], [24, "Een dag"], [168, "Een week"]] });
 registreerInstelling({ id: "oude-databases", naam: "Oude databases zelf opruimen", icoon: "prullenbak", uitleg: "Neemt een andere server het over, dan blijft de database van daarvoor staan. Je cloud bewaart dan alleen wat er nog niet in de nieuwe staat, en wist de rest.",
   soort: "aan", vak: "bewaren", standaard: true, alleenCloud: true });
+registreerInstelling({ id: "weg-uit-back-ups", naam: "Hoe lang blijft wat je weggooit in je back-ups", icoon: "prullenbak", uitleg: "Foto's, mail en bestanden die uit de prullenbak zijn. Zo lang haal je ze nog terug met de tijdmachine, daarna gaan ze ook daar voorgoed weg. Bij Back-ups zie je eerst wat dat is.",
+  soort: "getal", vak: "bewaren", standaard: 0, alleenCloud: true, keuzes: [[0, "Altijd"], [730, "Twee jaar"], [365, "Een jaar"], [183, "Een half jaar"]] });
 registreerInstelling({ id: "nepmail-bewaren", naam: "Hoe lang gemelde nepmail in de lijst blijft", icoon: "spam", uitleg: "Zo lang waarschuwt je cloud ook anderen voor dezelfde links. Het gaat om de melding, niet om de mail zelf.",
   soort: "getal", vak: "bewaren", standaard: 365, alleenCloud: true, keuzes: [[90, "90 dagen"], [180, "Een half jaar"], [365, "Een jaar"], [730, "Twee jaar"]] });
 registreerInstelling({ id: "link-duur", naam: "Hoe lang een nieuwe link werkt", icoon: "link", uitleg: "Dit staat klaar als je iets met een link deelt. Per link kun je iets anders kiezen.",
@@ -60,6 +62,8 @@ export const roosterDagen = () => cloudGeldt("rooster-bewaren") as number;
 export const logboekDagen = () => cloudGeldt("cloudlogboek") as number;
 export const centraallogDagen = () => cloudGeldt("centraallog") as number;
 export const oudeDatabasesWeg = () => cloudGeldt("oude-databases") as boolean;
+/** Hoe lang wat je weggooide in je back-ups blijft; 0 = altijd. */
+export const wegDagen = () => cloudGeldt("weg-uit-back-ups") as number;
 export const prijzenDagen = () => cloudGeldt("prijzen-bewaren") as number;
 export const onderdelenDagen = () => cloudGeldt("onderdelen-bewaren") as number;
 export const mailGrens = () => ({ uur: cloudGeldt("mail-per-uur") as number, dag: cloudGeldt("mail-per-dag") as number });

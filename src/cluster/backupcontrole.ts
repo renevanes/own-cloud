@@ -16,6 +16,8 @@ import { heeftInhoud } from "./testuitslag.js";
 import { onthoudInhoud } from "./backupkaart.js";
 import { kennis } from "./verdelen.js";
 import { verwijzingen, type Verwijzing } from "./verwijzingen.js";
+import type { Los, LosPer } from "./weggegooid.js";
+import { bijhouden } from "./weggegooidronde.js";
 
 /** Zoveel keer vragen we bij twijfel nog eens naar één bestand. Is het meer, dan klopt de rest vast ook niet. */
 const NAKIJKEN = 500, OPHALEN = 100, TEGELIJK = 10;
@@ -32,10 +34,10 @@ export async function tegelijk<T>(lijst: T[], n: number, fn: (x: T) => Promise<v
 }
 
 export async function controleer(svc: ClusterService, ronde: Ronde): Promise<DoelRij[]> {
-  const db = svc.db!, wil = lastSeq(db), refs = await verwijzingen(db, ronde.tussendoor), klein = kennis(svc).klein, leeg = !heeftInhoud(db), uit: DoelRij[] = [];
+  const db = svc.db!, wil = lastSeq(db), refs = await verwijzingen(db, ronde.tussendoor), klein = kennis(svc).klein, leeg = !heeftInhoud(db), uit: DoelRij[] = [], los: LosPer = new Map();
   for (const s of [...svc.stores]) {
     const begin = Date.now(), rij: DoelRij = { store: s.name, kenmerk: kenmerk(s.config), ok: false, stand: "stil", durationMs: 0, totaal: refs.size, mist: 0, stuk: 0 };
-    try { await bekijk(svc, s, rij, { refs, klein, wil }, ronde); if (leeg && rij.stand === "goed") rij.stand = "leeg"; } catch (e) {
+    try { await bekijk(svc, s, rij, { refs, klein, wil, los }, ronde); if (leeg && rij.stand === "goed") rij.stand = "leeg"; } catch (e) {
       await ronde.tussendoor(); // moest de test stoppen, dan is dit geen uitslag
       rij.melding = (e as Error).message.slice(0, 300);
     }
@@ -43,15 +45,18 @@ export async function controleer(svc: ClusterService, ronde: Ronde): Promise<Doe
     uit.push(rij);
   }
   if (uit.some((r) => r.mist)) svc.timers.reconcile = 0;
+  // Lukt dit niet, dan is de uitslag van de controle er nog wel; morgen telt hij verder.
+  try { await bijhouden(svc, los, refs, uit, ronde.tussendoor); } catch (e) { await ronde.tussendoor(); console.error("weggegooide bestanden tellen:", (e as Error).message); }
   return uit;
 }
 
-async function bekijk(svc: ClusterService, s: ObjectStore, rij: DoelRij, { refs, klein, wil }: { refs: Map<string, Verwijzing>; klein: Map<string, number>; wil: number }, { tussendoor, ver }: Ronde) {
+async function bekijk(svc: ClusterService, s: ObjectStore, rij: DoelRij, { refs, klein, wil, los }: { refs: Map<string, Verwijzing>; klein: Map<string, number>; wil: number; los: LosPer }, { tussendoor, ver }: Ronde) {
   const db = svc.db!, vullen = svc.toCheck.has(s.name);
   await tussendoor(); ver(s.name, 0, refs.size);
-  const er = new Map((await s.list("blobs/")).map((o) => [o.key.slice(6), o.size]));
+  const alles = await s.list("blobs/"), er = new Map(alles.map((o) => [o.key.slice(6), o.size]));
   // Pas na de lijst: wat er toen nog niet stond, staat nu nog in de rij of is er intussen.
   const rijtje = new Set(db.prepare("SELECT rel FROM blob_queue").pluck().all() as string[]);
+  los.set(s.name, new Map(alles.map((o): [string, Los] => [o.key.slice(6), o]).filter(([rel]) => !refs.has(rel) && !rijtje.has(rel)))); // weggegooid.ts
   const weg: Verwijzing[] = [], raar: Verwijzing[] = []; let n = 0;
   for (const r of refs.values()) {
     if (++n % 2000 === 0) { await tussendoor(); ver(s.name, n, refs.size); }

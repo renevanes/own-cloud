@@ -156,6 +156,8 @@ export const isLijst = (s: string): s is Lijst => Object.hasOwn(REGISTERS, s);
 /** `als`: hoort bij dit onderdeel. `mits`: alleen als deze keuze bij Regels zo staat. */
 interface Voorstel { id: string; als?: string; mits?: () => boolean; waarden: () => Waarden }
 const TOT = "Tot iemand het weggooit", dagen = (id: string) => { const n = cloudGeldt(id) as number; return n ? `${n} dagen` : TOT; };
+/** Wat een ander bij je invult (bewaartermijn/buiten.ts). */
+const ingevuld = () => { const n = cloudGeldt("buiten-bewaren") as number; return n ? `${n} dagen na afloop` : TOT; };
 export const VERWERKINGEN: Voorstel[] = [
   { id: "mail", waarden: () => ({ naam: "Mail", doel: "Berichten sturen en ontvangen", wie: "Klanten, leveranciers en andere contacten", gegevens: "Naam, mailadres en alles wat iemand schrijft of meestuurt", grondslag: "belang", ontvangers: "De mailserver van wie je mailt", bewaren: TOT, buiten: "nee" }) },
   { id: "agenda", waarden: () => ({ naam: "Agenda en contacten", doel: "Afspraken maken en mensen kunnen bereiken", wie: "Klanten, leveranciers en andere contacten", gegevens: "Naam, adres, telefoonnummer, mailadres, verjaardag en afspraken", grondslag: "belang", ontvangers: "Wie je voor een afspraak uitnodigt", bewaren: TOT, buiten: "nee" }) },
@@ -171,7 +173,7 @@ export const VERWERKINGEN: Voorstel[] = [
   { id: "chat", als: "chat", waarden: () => ({ naam: "Chat", doel: "Overleggen met collega's en gasten", wie: "Medewerkers en gasten", gegevens: "Naam en alles wat iemand schrijft", grondslag: "belang", ontvangers: "Wie in het gesprek zit", bewaren: dagen("chat-bewaren"), buiten: "nee" }) },
   { id: "tekenen", als: "tekenen", waarden: () => ({ naam: "Ondertekenen", doel: "Contracten laten tekenen en kunnen bewijzen wie dat deed", wie: "Wie tekent", gegevens: "Naam, mailadres, handtekening, netwerkadres en tijd", grondslag: "overeenkomst", ontvangers: "De andere ondertekenaars", bewaren: TOT, buiten: "nee" }) },
   { id: "papieren", als: "papieren", waarden: () => ({ naam: "Contracten en polissen", doel: "Contracten bewaren en op tijd opzeggen", wie: "Contactpersonen", gegevens: "Naam en wat er in het contract staat", grondslag: "overeenkomst", ontvangers: "Niemand", bewaren: TOT, buiten: "nee" }) },
-  { id: "vragenlijsten", als: "vragenlijsten", waarden: () => ({ naam: "Vragenlijsten", doel: "Vragen wat mensen vinden of nodig hebben", wie: "Wie de vragen invult", gegevens: "De antwoorden, en de naam als je daarom vraagt", grondslag: "toestemming", ontvangers: "Niemand", bewaren: dagen("buiten-bewaren"), buiten: "nee" }) },
+  { id: "vragenlijsten", als: "vragenlijsten", waarden: () => ({ naam: "Vragenlijsten", doel: "Vragen wat mensen vinden of nodig hebben", wie: "Wie de vragen invult", gegevens: "De antwoorden, en de naam als je daarom vraagt", grondslag: "toestemming", ontvangers: "Niemand", bewaren: ingevuld(), buiten: "nee" }) },
 ];
 /** Onderdelen die iemand voor zichzelf gebruikt, die geen gegevens van anderen bewaren of die alleen iets tonen of wijzigen wat elders al staat. */
 export const GEEN_VERWERKING = ["pdf", "thuis", "stamgegevens", "formulieren", "id-kopie", "wachtwoorden", "authenticator", "ereader", "spotify", "later-lezen", "toiletten", "mijn-auto", "mijn-routes", "klembord", "reisverzoek", "checkin", "signalen", "muziek", "uitschrijven", "veilig-openen", "pakketten", "geheimlink"];
