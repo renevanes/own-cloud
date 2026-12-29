@@ -13,6 +13,7 @@
  "Je profiel bepaalt hoe vaak je back-up getest wordt, tot je dat zelf kiest.": "Your profile decides how often your backup is tested, until you choose that yourself.",
  "Alles meenemen doe je één keer, een kopie thuis blijft vanzelf bij.": "Taking everything with you is a one-off, a home copy keeps itself up to date.",
  "Regels bepalen hoeveel mail iemand per uur en per dag naar buiten mag sturen.": "Rules decide how much mail someone may send outside per hour and per day.",
+ "Limieten en spamcontrole geldt voor iedereen, het filter bij Spam en nepmail leert per persoon.": "Limits and spam check applies to everyone, the filter under Spam and fake email learns per person.",
  "Een sleutel voor een ander programma trek je ook in bij Wie heeft toegang.": "You can also revoke a key for another program at Who has access.",
  "Oude bestanden goedkoper bewaren verlaagt wat je voor opslag betaalt.": "Storing old files more cheaply lowers what you pay for storage.",
  "Zet je domein over, dan komt nieuwe mail op je oude adressen voortaan in je eigen cloud.": "Move your domain, and new mail to your old addresses will arrive in your own cloud from then on.",
@@ -30,6 +31,7 @@
  "Een regel bepaalt of anderen zien wanneer je bezet bent.": "A rule decides whether others see when you are busy.",
  "Wanneer je cloud bijwerkt kies je bij Servers. Daarna zie je per server hoe ver hij is.": "You choose when your cloud updates at Servers. After that you see how far each server is.",
  "Een regel bepaalt hoe lang het logboek van de cloud blijft.": "A rule decides how long the cloud log is kept.",
+ "Sleep je in een mailprogramma iets naar Spam, dan leert het filter daar ook van.": "If you drag something to Spam in a mail program, the filter learns from that too.",
  "Elke server telt mee in wat je per maand betaalt.": "Every server counts towards what you pay per month.",
  "Inloggen bij een andere dienst doe je één keer. Je vindt het terug bij Koppelingen.": "You sign in to another service once. You will find it at Connections.",
  "Per omgeving kies je op welke uren er meldingen mogen komen.": "For each space you choose the hours in which notifications may arrive.",
@@ -59,6 +61,7 @@
  "Elk mailprogramma heeft een eigen wachtwoord. Dat trek je ook in bij Beveiliging.": "Every mail program has its own password. You can also revoke it at Security.",
  "Een regel bepaalt wat je cloud doet als een eigen server niet meer reageert.": "A rule decides what your cloud does when an own server no longer responds.",
  "Te veel opgeruimd? Met de tijdmachine haal je het nog een tijd terug.": "Cleaned up too much? With the time machine you can still get it back for a while.",
+ "Gemelde nepmail kan een voorval zijn dat je bij Compliance opschrijft.": "Reported fake email can be an incident that you record under Compliance.",
  "Je soort gebruik bepaalt welke apps er aanstaan.": "Your type of use decides which apps are on.",
  "Met de ondertekening van het bedrijf komt je eigen handtekening er niet meer onder.": "With the company signature, your own signature is no longer added.",
  "Wat je offline bewaart, staat op je apparaat op slot.": "What you keep offline is locked on your device.",
@@ -77,5 +80,6 @@
  "Een regel bepaalt of de eigenaar toestellen van anderen ziet en kan afsluiten.": "A rule decides whether the owner sees other people's devices and can close them.",
  "Het logboek van de cloud zegt wat mensen deden, het centrale logboek wat servers en taken meldden.": "The cloud log says what people did, the central log what servers and tasks reported.",
  "Een regel bepaalt of er met andere clouds gedeeld mag worden.": "A rule decides whether sharing with other clouds is allowed.",
+ "Een regel bepaalt hoe lang gemelde nepmail in de lijst blijft.": "A rule sets how long reported fake email stays in the list.",
  "Je profiel bepaalt hoeveel servers en back-ups je hebt, en in welke steden.": "Your profile decides how many servers and backups you have, and in which cities."
 }

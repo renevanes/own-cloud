@@ -9,8 +9,9 @@ import { hostLevel, HOST_LEVEL } from "../cluster/hostlevel.js";
 import { clusterService } from "../cluster/routes.js";
 import { nodeInfos } from "../cluster/updates.js";
 import type { Doel } from "../cluster/backupdoelen.js";
-import { db, getSetting } from "../db.js";
+import { db } from "../db.js";
 import { previousHealth, type Status } from "../health.js";
+import { zonderFilter } from "../mail/spam/stand.js";
 import { mailStreng } from "../mail/streng.js";
 import { inEenKeer } from "../momentopname.js";
 import { noodhulp } from "../noodhulp/stand.js";
@@ -26,7 +27,7 @@ import { DAG, type Feit } from "./basis.js";
 export interface Meting {
   mensen: number; zonderStap: number; eigenaarStap: boolean; eis: boolean; ingelogd: number; stil: number; gasten: number; noodhulp: boolean;
   toestellenOud: number; linksAan: boolean; links: number; linkDagen: number; prullenbak: number; chat: number; logDagen: number; logRegels: number;
-  gezond: Record<string, Status>; niveau: number | null; spamfilter: boolean; mailStreng: boolean; versie: string;
+  gezond: Record<string, Status>; niveau: number | null; spamfilter: number; mailStreng: boolean; versie: string;
   /** null = één losse server, zonder back-ups die je cloud zelf maakt. */
   cluster: { schijven: Schijf[]; doelen: Partial<Record<Doel, Stand>>; plekken: number; werkt: Oordeel } | null;
 }
@@ -42,7 +43,7 @@ export const meet = (nu = Date.now()): Meting => inEenKeer(() => {
     toestellenOud: mensen.reduce((n, u) => n + (oud.get(u.id, getUser(u.id)!.sessionGen, nu, nu - 60 * DAG) as number), 0),
     linksAan: linksOn(), links: tel("SELECT (SELECT COUNT(*) FROM file_links WHERE expires > ?) + (SELECT COUNT(*) FROM album_links WHERE expires > ?) + (SELECT COUNT(*) FROM ontvang_links WHERE expires > ?)", nu, nu, nu), linkDagen: geldt("link-einddatum", OWNER_ID).waarde as number,
     prullenbak: geldt("prullenbak", OWNER_ID).waarde as number, chat: cloudGeldt("chat-bewaren") as number, logDagen: logboekDagen(), logRegels: tel("SELECT COUNT(*) FROM cloud_log WHERE at > ?", nu - 30 * DAG),
-    gezond: previousHealth(), niveau: hostLevel(), spamfilter: !!(getSetting("rspamd_url") ?? process.env.RSPAMD_URL), mailStreng: mailStreng(), versie: VERSION(),
+    gezond: previousHealth(), niveau: hostLevel(), spamfilter: zonderFilter(), mailStreng: mailStreng(), versie: VERSION(),
     cluster: !svc?.db ? null : {
       schijven: nodes.map((n, i) => ({ p: plekken[i], n })).filter(({ p }) => p.soort !== "getuige").map(({ p, n }) => schijfVan(p.cloud, infos[n.id]?.dicht, infos[n.id]?.slot)),
       doelen: Object.fromEntries(doelenNu(svc, nu).map((d) => [d.id, d.stand])), plekken: metGegevens(plekken).length, werkt: blijftWerken(gevolgenVan(plekken)),
@@ -107,6 +108,6 @@ export function feitenVan(m: Meting): Record<string, Feit[]> {
   zet("bijwerken", gezond("software", "Je cloud heeft de nieuwste versie.", "Je cloud loopt achter met bijwerken."), gezond("echtheid", "Al je servers draaien een echte versie.", "Je cloud hield een versie tegen die niet echt was."), { stand: "info", tekst: `Nu draait versie ${m.versie}.`, naar: "onderhoud" });
   zet("netwerk", gezond("firewall", "De firewall bij je aanbieder staat aan.", "De firewall bij je aanbieder klopt niet."),
     m.niveau === null ? { stand: "info", tekst: "Deze server heb je zelf ingericht. Voor de beveiliging ervan zorg je dan ook zelf." } : m.niveau >= HOST_LEVEL ? { stand: "goed", tekst: "Niemand kan op afstand inloggen op de server zelf." } : { stand: "let", tekst: "De server heeft nog een oudere inrichting.", naar: "veiligheid" });
-  zet("malware", m.spamfilter ? { stand: "goed", tekst: "Nieuwe mail gaat langs een spamfilter." } : { stand: "let", tekst: "Er is nog geen spamfilter ingesteld." });
+  zet("malware", !m.spamfilter ? { stand: "goed", tekst: "Nieuwe mail gaat bij iedereen langs een spamfilter, en verdachte links gaan uit." } : { stand: "let", tekst: m.spamfilter === 1 ? "Bij één postvak staat het spamfilter uit." : `Bij ${m.spamfilter} postvakken staat het spamfilter uit.`, naar: "spam" });
   return uit;
 }

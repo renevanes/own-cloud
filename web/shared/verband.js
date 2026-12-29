@@ -53,6 +53,7 @@ export const BEPAALT = [
   ["afspraken", "thema", "Een regel kan een thema voor iedereen vooraf invullen of vastzetten."],
   ["afspraken", "indeling", "Een regel kan bepalen met welk scherm de app opent."],
   ["afspraken", "samenplannen", "Een regel bepaalt of anderen zien wanneer je bezet bent."],
+  ["afspraken", "spam", "Een regel bepaalt hoe lang gemelde nepmail in de lijst blijft."],
   ["afspraken", "namens", "Een regel bepaalt of iemand mail of agenda voor een ander mag doen."],
   ["afspraken", "meekijken", "Een regel bepaalt of iemand een ander mag laten meekijken."],
 
@@ -94,6 +95,9 @@ export const ERBIJ = [
   ["noodhulp", "eigenaar", "Noodhulp is voor even. De cloud echt overdragen doe je met een nieuwe eigenaar."],
   ["logboek", "centraallog", "Het logboek van de cloud zegt wat mensen deden, het centrale logboek wat servers en taken meldden."],
   ["versleuteling", "offline", "Wat je offline bewaart, staat op je apparaat op slot."],
+  ["spam", "opslag", "Limieten en spamcontrole geldt voor iedereen, het filter bij Spam en nepmail leert per persoon."],
+  ["spam", "compliance", "Gemelde nepmail kan een voorval zijn dat je bij Compliance opschrijft."],
+  ["spam", "mailprogramma", "Sleep je in een mailprogramma iets naar Spam, dan leert het filter daar ook van."],
   ["mailprogramma", "beveiliging", "Elk mailprogramma heeft een eigen wachtwoord. Dat trek je ook in bij Beveiliging."],
   ["mailprogramma", "postvakken", "Ook een extra postvak open je in Outlook of Thunderbird."],
   ["adressen", "postvakken", "Mail naar een extra adres komt in je gewone postvak. Wil je het apart, dan maak je een postvak."],

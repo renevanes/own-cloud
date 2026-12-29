@@ -3,6 +3,7 @@ import { db } from "../db.js";
 import { requireAuth, uid } from "../auth.js";
 import { integer, list, object, string } from "../apiContract.js";
 import { forgetSnooze } from "./snooze.js";
+import { verplaatst } from "./spam/leren.js";
 import { assertRegels } from "./regelsKlaar.js";
 
 /** Labels staan als lijstje bij elk bericht. mail_labels onthoudt daarnaast welke je zelf maakte, ook als er nog geen mail in zit. */
@@ -72,7 +73,7 @@ export function labelRoutes(app: FastifyInstance) {
       const rows = [...new Set(b.ids)].map((id) => find.get(id, me) as { id: number; folder: string; until: number | null } | undefined).filter((r) => !!r);
       for (const r of rows) {
         if (b.folder !== undefined || b.is_read !== undefined || b.is_starred !== undefined) change.run(b.folder ?? null, flag(b.is_read), flag(b.is_starred), r.id);
-        if (b.folder && b.folder !== r.folder) forgetSnooze(r.id);
+        if (b.folder && b.folder !== r.folder) { forgetSnooze(r.id); verplaatst(me, r.id, r.folder, b.folder); }
         if (add) addLabel(r.id, add);
         if (b.removeLabel) setLabels(r.id, (l) => l.filter((x) => x !== b.removeLabel));
       }

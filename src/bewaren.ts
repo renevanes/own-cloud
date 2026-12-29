@@ -31,6 +31,8 @@ registreerInstelling({ id: "oude-databases", naam: "Oude databases zelf opruimen
   soort: "aan", vak: "bewaren", standaard: true, alleenCloud: true });
 registreerInstelling({ id: "back-ups-bewaren", naam: "Hoe lang elke back-up blijft", uitleg: "Zo lang kun je naar elk moment terug. Van daarvoor blijft er één back-up per maand, de rest gaat voorgoed weg. Bij Back-uptests zie je eerst wat dat is.",
   soort: "getal", vak: "bewaren", standaard: 0, alleenCloud: true, keuzes: [[0, "Altijd"], [365, "Een jaar"], [183, "Een half jaar"], [92, "Drie maanden"]] });
+registreerInstelling({ id: "nepmail-bewaren", naam: "Hoe lang gemelde nepmail in de lijst blijft", uitleg: "Zo lang waarschuwt je cloud ook anderen voor dezelfde links. Het gaat om de melding, niet om de mail zelf.",
+  soort: "getal", vak: "bewaren", standaard: 365, alleenCloud: true, keuzes: [[90, "90 dagen"], [180, "Een half jaar"], [365, "Een jaar"], [730, "Twee jaar"]] });
 registreerInstelling({ id: "link-duur", naam: "Hoe lang een nieuwe link werkt", uitleg: "Dit staat klaar als je iets met een link deelt. Per link kun je iets anders kiezen.",
   soort: "getal", vak: "delen", standaard: 7, strengst: kortst, keuzes: [[1, "1 dag"], [7, "7 dagen"], [30, "30 dagen"], [90, "90 dagen"]] });
 registreerInstelling({ id: "mail-per-uur", naam: "Mail naar buiten per uur", uitleg: "Zoveel ontvangers buiten je cloud mag iemand hooguit per uur mailen. Lager beperkt de schade als een account gestolen wordt.",

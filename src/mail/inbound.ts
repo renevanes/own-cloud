@@ -8,6 +8,8 @@ import { nieuweMail } from "../meldingen/mail.js";
 import { replyAway, genuine } from "./away.js";
 import { noteReply } from "../calendar/gasten.js";
 import { mailEvents } from "./events.js";
+import { bewaarOordeel } from "./spam/nieuw.js";
+import { dicht } from "./spam/stand.js";
 import { houdTegen } from "../gezin/kinderen.js";
 import { bijWie } from "../groepen/post.js";
 import crypto from "node:crypto";
@@ -70,6 +72,7 @@ export async function deliverInbound(input: Buffer, direct: Verbinding & { recip
   const canonical = raw.subarray(0, Math.max(0, firstLine)).toString("utf8").startsWith("Received: from ") ? raw.subarray(firstLine + 1) : raw;
   const dedupKey = crypto.createHash("sha256").update(canonical).digest("hex");
   const notify: { userId: number; id: number }[] = [];
+  const echt = (van: string) => (sender.status !== "ok" ? null : genuine(van, { sender, envelopeSender: connection.sender }));
   // Eén postvak dat vol is of hapert houdt de mail van de anderen niet tegen. Daarna hoort de afzender het wel: die probeert het opnieuw, en wie hem al heeft krijgt hem niet dubbel.
   let fout: unknown;
   for (const userId of mailboxesFor(recipients, direct.door)) try { await bewaarBij(userId); } catch (e) { fout ??= e; }
@@ -79,12 +82,14 @@ export async function deliverInbound(input: Buffer, direct: Verbinding & { recip
   return out;
 
   async function bewaarBij(userId: number) {
-    const place = await placeMail(raw, userId, scan, sender), { folder } = place;
+    // Van iemand in deze cloud: daar hoeft geen filter tussen.
+    const { oordeel, ...place } = await placeMail(raw, userId, scan, sender, connection.local ? undefined : { echt }), { folder } = place;
     if (await houdTegen(raw, userId, place, dedupKey)) return; // een kind, en een ouder moet nog ja zeggen
     const id = await storeRawMessage(raw, { ...place, userId, dedupKey, inbound: true });
     if (!id) return;
     if (folder === "inbox" && !place.isRead) notify.push({ userId, id });
     if (!runtime.featuresBlocked()) db.prepare("INSERT OR REPLACE INTO mail_security VALUES (?,?,?,?,?)").run(id, scan.status, scan.score, scan.action, JSON.stringify(details));
+    if (oordeel && !dicht()) bewaarOordeel(id, userId, oordeel);
     out.push(id);
     // Het antwoord van een gast telt alleen als de afzender bewezen echt is; anders zou een ander namens hem kunnen antwoorden.
     if (folder !== "spam") await noteReply(raw, userId, (from) => genuine(from, { sender, envelopeSender: connection.sender, local: connection.local })).catch((e) => console.error("antwoord van gast:", (e as Error).message));

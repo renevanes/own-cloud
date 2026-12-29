@@ -179,13 +179,14 @@ export async function openMessage(id, opmaak = false) {
     </div>
     ${(() => { const d = (() => { try { return JSON.parse(m.security?.details || "[]"); } catch { return []; } })().filter((t) => /^Afzender/.test(t)); return d.length ? `<p class="muted"><small>${esc(d[0])}</small></p>` : ""; })()}
     ${m.snoozed_until ? `<p class="note">Komt terug: ${esc(features.gemak.comesBack(m.snoozed_until))}. <button type="button" class="link" data-act="nu">Nu terug in inbox</button></p>` : ""}
+    ${features.spam.regel(m, features.mailgedrag.alsTekst(m))}
     ${features.nieuwsbrieven.regel(m)}
     <h2>${esc(m.subject)}</h2>
     ${features.postteam.plek(m)}
     ${features.mailideeen.plek()}
     <div class="chips labels">${JSON.parse(m.labels || "[]").map((l) => `<button type="button" data-weg="${esc(l)}" aria-label="Label ${esc(l)} weghalen">${icoon("label", "klein")} ${esc(l)} ×</button>`).join("")}<button type="button" data-act="label">+ Label</button>${features.verplaatsen.chip(m)}${features.voorstel.knop(m)}${features.samenvatten.knop()}</div>
     ${features.lezen.kort(m, avatar(m.from_name || m.from_addr), fmtDate(m.date), features.voorstel.klein(m))}
-    <div class="meta">${avatar(m.from_name || m.from_addr)}<div><b>${esc(m.from_name || "")}</b> &lt;${esc(m.from_addr)}&gt;<br>Aan: ${to}<br>${fmtFull(m.date)}${features.postvakken.meer() && m.postvak !== features.postvakken.eigen() ? ` in ${esc(features.postvakken.naam(m.postvak))}` : ""}${features.wegwerp.regel(m)}${features.nieuwsbrieven.knop(m)}${features.afdrukken.knop()}</div></div>
+    <div class="meta">${avatar(m.from_name || m.from_addr)}<div><b>${esc(m.from_name || "")}</b> &lt;${esc(m.from_addr)}&gt;<br>Aan: ${to}<br>${fmtFull(m.date)}${features.postvakken.meer() && m.postvak !== features.postvakken.eigen() ? ` in ${esc(features.postvakken.naam(m.postvak))}` : ""}${features.wegwerp.regel(m)}${features.nieuwsbrieven.knop(m)}${features.spam.knop(m)}${features.afdrukken.knop()}</div></div>
     ${m.thread.length > 1 ? `<div class="thread">${m.thread.map((t) => `<div data-id="${t.id}" ${t.id === m.id ? 'class="cur" aria-current="true"' : ""}>${fmtDate(t.date)} · ${esc(t.from_name || t.from_addr)}${t.sent_by ? ` (verstuurd door ${esc(t.sent_by)})` : ""}</div>`).join("")}</div>` : ""}
     ${features.bijlagen.rij(m)}
     <div id="inviteCard">${features.gemak.card(m.invite)}</div>
@@ -200,7 +201,7 @@ export async function openMessage(id, opmaak = false) {
     const frame = $("iframe", r);
     const render = (allowImgs) => {
       const csp = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data: ${allowImgs ? "https: http:" : ""}; font-src data:">`;
-      frame.srcdoc = `<!doctype html><html><head>${csp}<base target="_blank"><style>body{font-family:system-ui,sans-serif;margin:12px;color:#111}</style></head><body>${m.body_html}</body></html>`;
+      frame.srcdoc = `<!doctype html><html><head>${csp}<base target="_blank"><style>body{font-family:system-ui,sans-serif;margin:12px;color:#111}</style></head><body>${features.spam.inhoud(m)}</body></html>`;
       frame.onload = () => { frame.style.height = Math.max(phoneScreen() ? 120 : 400, frame.contentDocument?.body?.scrollHeight + 40 || 600) + "px"; };
     };
     const meteen = features.mailgedrag.toonAfbeeldingen(m); render(meteen); if (meteen) $("#imgNote")?.remove();
@@ -220,7 +221,7 @@ export async function openMessage(id, opmaak = false) {
   };
   r.onclick = async (e) => {
     if (features.bijlagen.tik(e, m) || features.voorstel.tik(e, m) || features.samenvatten.tik(e, m) || features.afdrukken.tik(e, m, fmtFull)) return;
-    if (await features.nieuwsbrieven.tik(e, m, () => sluitBericht(), () => openMessage(m.id)) || await features.wegwerp.tik(e, () => openMessage(m.id))) return;
+    if (await features.spam.tik(e, m, () => sluitBericht(), () => openMessage(m.id)) || await features.nieuwsbrieven.tik(e, m, () => sluitBericht(), () => openMessage(m.id)) || await features.wegwerp.tik(e, () => openMessage(m.id))) return;
     const weg = e.target.closest("[data-weg]")?.dataset.weg;
     if (weg !== undefined) { await features.postvakken.bulk([m.id], { removeLabel: weg }); loadFolders(); return openMessage(m.id); }
     const act = e.target.closest("[data-act]")?.dataset.act;
