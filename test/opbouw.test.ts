@@ -33,6 +33,7 @@ test("wat op de lucht staat is te lezen, elk half uur van het jaar, licht en don
   for (let dag = 0; dag < 365; dag += 13) for (let half = 0; half < 48; half++) for (const donker of [false, true]) {
     const ms = Date.UTC(2026, 0, 1 + dag, 0, half * 30), k = lucht.luchtkleuren(ms, { donker }), wat = `${new Date(ms).toISOString()} ${donker ? "donker" : "licht"} ${JSON.stringify(k)}`;
     assert.ok(contrast(k.inkt, k.boven) >= 4.95 && contrast(k.inkt, k.midden) >= 4.95 && contrast(k.inkt, k.onder) >= 4.55, wat); assert.ok(contrast(k.papier, k.inkt) >= 12, wat);
+    for (const n of ["boven", "midden"]) assert.ok(contrast(k.inkt, lucht.opKnop(k[n], k.inkt)) >= 4.55, `knop op ${n}: ${wat}`); // "2 te doen" boven in de lucht
     for (const n of ["boven", "midden", "onder", "zon"]) assert.match(k[n], /^#[0-9a-f]{6}$/, wat); // de balk van de telefoon neemt alleen zo'n kleur
   }
 });

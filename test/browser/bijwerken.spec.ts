@@ -178,7 +178,8 @@ test.describe("de telefoon weigert de nieuwe app", () => {
     if (process.env.BEELD) await page.screenshot({ path: `${process.env.BEELD}/geweigerd-strook.png` });
     await strook(page).getByRole("button", { name: "Wat nu?" }).click(); await expect(venster(page)).toBeVisible(); await page.keyboard.press("Escape"); await expect(venster(page)).toHaveCount(0);
     await strook(page).getByRole("button", { name: "Later" }).click(); await expect(strook(page)).toBeHidden();
-    // Ook na opnieuw openen, en bij de volgende versie. Je cloud werkt zichzelf wel bij: die ververst de pagina gewoon.
+    expect(await page.evaluate(() => Number(localStorage.getItem("bijwerken.tegengehouden")) - Date.now())).toBeGreaterThan(6 * 864e5);
+    // Ook bij de volgende versie. Je cloud werkt zichzelf wel bij: die ververst de pagina gewoon.
     await page.evaluate(() => { const w = window as any; w.stand.available = "99.1"; w.meld({ type: "update", available: "99.1" }); }); await expect(strook(page)).toBeHidden();
     await cloudIs(page, "99.1"); await kijk(page); await expect(strook(page)).toContainText("Versie 99.1 staat klaar"); await expect(strook(page).getByRole("button", { name: "Bijwerken" })).toBeVisible();
   });

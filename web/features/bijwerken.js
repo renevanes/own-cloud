@@ -7,7 +7,6 @@
  * Weigert de telefoon de nieuwe versie, dan zegt de strook dat, met wat je kunt doen (shared/updateweigering.js).
  */
 import { icoon } from "/shared/iconen.js";
-import { haal, zet } from "/shared/lade.js";
 import { houdtTegen, toonWeigering, weigering, weigerZin } from "/shared/updateweigering.js";
 import { tijd } from "/shared/weergave.js";
 import { melding } from "./melding.js";
@@ -16,8 +15,10 @@ import { duurt } from "./voortgang.js";
 const MINUUT = 60_000, NOG_EENS = 10 * MINUUT;
 /** Zo lang mag een server wegblijven voordat we zeggen dat het te lang duurt, en daarna kijken we minder vaak. */
 const WEG_LANG = 3 * MINUUT, RUSTIG_AAN = 15 * MINUUT;
-/** Dat Google de app tegenhoudt kan weken duren. Heb je het weggetikt, dan zegt de strook het pas na een week weer. */
+/** Dat Google de app tegenhoudt kan weken duren. Heb je het weggetikt, dan zegt de strook het pas na een week weer. Dit gaat over de app zelf en staat dus
+ *  gewoon in localStorage: shared/lade.js zou bij het inloggen, vóór er iets van je cloud is, al een sleutel op de telefoon maken. */
 const TEGEN = "bijwerken.tegengehouden", WEEK = 7 * 24 * 60 * MINUUT;
+const lees = () => { try { return Number(localStorage.getItem(TEGEN)) || 0; } catch { return 0; } };
 const minuten = (ms) => { const m = Math.max(1, Math.round(ms / MINUUT)); return m === 1 ? "1 minuut" : `${m} minuten`; };
 
 /** Is versie a nieuwer dan b? "1.120" is nieuwer dan "1.99"; wat na het nummer staat (-dev) telt niet. */
@@ -37,7 +38,7 @@ function maak({ esc }) {
   /** app: versie van de app; appKlaar: de nieuwere die klaarstaat; voortgang: hoe ver het ophalen is. */
   let app = null, appKlaar = null, voortgang = null, magInstalleren = true, zelfKijken = false;
   /** geweigerd: waarom de telefoon die nieuwere niet aannam, of null. stilTot: zo lang zegt de strook daar niets over. zelf: jij tikte op bijwerken, dus je hoort hoe het afliep. */
-  let geweigerd = null, stilTot = 0, zelf = false;
+  let geweigerd = null, stilTot = lees(), zelf = false;
   /** Van de cloud: geladen hoort bij deze pagina, nu is wat hij draait. */
   let geladen = null, nu = null;
   /**
@@ -146,7 +147,8 @@ function maak({ esc }) {
     if (e.target.closest("[data-verberg]")) { verborgen = cloudSoort(); open = false; return teken(); }
     if (e.target.closest("[data-watnu]")) return watNu();
     if (e.target.closest("[data-later]")) {
-      if (klaar()?.app && houdtTegen(geweigerd)) void zet(TEGEN, stilTot = Date.now() + WEEK); else later = klaar()?.versie;
+      if (!klaar()?.app || !houdtTegen(geweigerd)) later = klaar()?.versie;
+      else { stilTot = Date.now() + WEEK; try { localStorage.setItem(TEGEN, String(stilTot)); } catch { /* geen opslag: dan tot je de app sluit */ } }
       return teken();
     }
     if (!e.target.closest("[data-bijwerken]")) return;
@@ -168,7 +170,6 @@ function maak({ esc }) {
 
   addEventListener("hashchange", teken);
   leesApp(); teken();
-  if (telefoon) void haal(TEGEN, 0).then((t) => { stilTot = t; teken(); });
 
   return {
     /** De versie van de cloud, zoals de server die net noemde. */

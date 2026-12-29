@@ -25,6 +25,9 @@ const LUCHT = {
 /** Tussen twee kleuren door, langs de korte weg en niet over de regenboog: van zand naar blauw komt er dan geen groen tussen. */
 const tussen = ([l1, c1, h1], [l2, c2, h2], t) => { const mix = (a, b) => a + (b - a) * t, x = mix(c1 * Math.cos(h1 * RAD), c2 * Math.cos(h2 * RAD)), y = mix(c1 * Math.sin(h1 * RAD), c2 * Math.sin(h2 * RAD)); return [mix(l1, l2), Math.hypot(x, y), (Math.atan2(y, x) / RAD + 360) % 360]; };
 
+/** De kleur van een knop op de lucht: 12% van de kleur van de letters eroverheen (`--op-lucht` in opbouw.css). Dat scheelt contrast, dus de lucht zelf houdt daar ruimte voor. */
+export const opKnop = (lucht, inkt) => "#" + [1, 3, 5].map((i) => Math.round(parseInt(lucht.slice(i, i + 2), 16) * 0.88 + parseInt(inkt.slice(i, i + 2), 16) * 0.12).toString(16).padStart(2, "0")).join("");
+
 /** De kleuren van een moment en hoe `hoog` de zon staat: `boven`, `midden`, `onder`, `zon`, `inkt` (de letters) en `papier` (de letters op een knop in de kleur van de inkt). `donker`: het scherm staat op donker. */
 export function luchtkleuren(ms, { zone = 60, donker = false } = {}) {
   const hoog = zonnestand(ms, zone), rij = LUCHT[zonnestand(ms + 6e5, zone) >= hoog ? "ochtend" : "avond"], n = rij.findIndex(([h]) => h > hoog);
@@ -32,8 +35,8 @@ export function luchtkleuren(ms, { zone = 60, donker = false } = {}) {
   const [boven, midden, onder, zon] = [1, 2, 3, 4].map((i) => { const [l, c, h] = tussen(a[i], b[i], t); return donker && i < 4 ? [0.13 + l * (i === 3 ? 0.42 : 0.3), c * 0.8, h] : [l, c, h]; });
   // Donkere of witte letters: wat op de lucht zelf het beste te lezen is, en zo nodig wordt de lucht iets lichter of donkerder. De tint blijft, anders wordt een avondrood bruin.
   const inkt = [boven, midden].reduce((s, k) => s + Math.log(contrast(oklch(...k), "#0d1626") / contrast(oklch(...k), "#ffffff")), 0) > 0 ? "#0d1626" : "#ffffff", stap = inkt === "#ffffff" ? -0.01 : 0.01;
-  const goed = ([l, c, h], eis) => { while (l > 0 && l < 1 && contrast(oklch(l, c, h), inkt) < eis) l += stap; return oklch(l, c, h); };
-  return { hoog, boven: goed(boven, 5), midden: goed(midden, 5.6), onder: goed(onder, inkt === "#ffffff" ? 4.6 : 5), zon: oklch(...zon), inkt, papier: inkt === "#ffffff" ? "#0d1626" : "#ffffff" };
+  const goed = ([l, c, h], eis, knop) => { for (;; l += stap) { const kleur = oklch(l, c, h); if (l <= 0 || l >= 1 || contrast(kleur, inkt) >= eis && (!knop || contrast(opKnop(kleur, inkt), inkt) >= 4.6)) return kleur; } };
+  return { hoog, boven: goed(boven, 5, true), midden: goed(midden, 5.6, true), onder: goed(onder, inkt === "#ffffff" ? 4.6 : 5), zon: oklch(...zon), inkt, papier: inkt === "#ffffff" ? "#0d1626" : "#ffffff" };
 }
 
 /** Staat het scherm op donker? */
