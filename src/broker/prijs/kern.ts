@@ -12,6 +12,7 @@ import { getBrand, hostedDoc } from "../brand.js";
 import { currentDoc } from "../juridisch.js";
 import { naVerzenden, stuurPost, uitDeRij, voorKlant } from "../post.js";
 import { type Plek, kostenVan, zetTonen } from "./kosten.js";
+import { viaOns } from "./domeinnaam.js";
 import { UserError } from "../fout.js";
 import { todayNl } from "../dag.js";
 import { dateNl, euro, fromCents, toCents } from "../bedrag.js";
@@ -36,7 +37,7 @@ export function zetBasis(ctx: Ctx, orderId: string) {
   const o = getOrder(ctx.db, orderId)!, b = metRuimte(ctx, o.id, bundleOf(ctx, o.bundle)), kosten = kostenVan(ctx, b);
   ctx.db.prepare("DELETE FROM prijs_basis WHERE order_id = ?").run(o.id);
   if (b && kosten !== null) ctx.db.prepare("INSERT INTO prijs_basis (order_id, bundel, plek, kosten, at) VALUES (?, ?, ?, ?, ?)")
-    .run(o.id, o.bundle, JSON.stringify({ placement: b.placement, storage: b.storage, includes: b.includes }), kosten, Date.now());
+    .run(o.id, o.bundle, JSON.stringify({ placement: b.placement, storage: b.storage, includes: b.includes, domein: b.domein }), kosten, Date.now());
 }
 /** De aanbieder geeft opslag weg of neemt die terug: de kosten schuiven mee, zonder dat een herziening dat aan de klant rekent. */
 export function ruimteErbij(ctx: Ctx, orderId: string, gb: number) {
@@ -47,6 +48,14 @@ export function ruimteErbij(ctx: Ctx, orderId: string, gb: number) {
 }
 const LOPEND = "o.paid_at IS NOT NULL AND o.status IN ('ready','payment_problem','paid','provisioning','suspended')";
 const lopend = (ctx: Ctx) => ctx.db.prepare(`SELECT o.* FROM orders o WHERE ${LOPEND} ORDER BY o.domain`).all() as OrderRow[];
+/** Vlak voordat we domeinnamen apart gaan rekenen: wie er een via ons heeft, betaalt hem al in zijn bedrag, dus bij hem blijft hij meetellen. */
+export function onthoudDomeinen(ctx: Ctx) {
+  legVast(ctx);
+  for (const o of lopend(ctx)) {
+    const b = viaOns(o.domain_mode) ? lees(ctx, o) : null;
+    if (b && !b.plek.domein) ctx.db.prepare("UPDATE prijs_basis SET plek = ? WHERE order_id = ?").run(JSON.stringify({ ...b.plek, domein: true }), o.id);
+  }
+}
 /** Voor elke cloud die nog niets heeft. Draait ook vlak voordat de kosten of een bundel wijzigen, zodat dat verschil meetelt. */
 export function legVast(ctx: Ctx) { for (const o of lopend(ctx)) if (!lees(ctx, o)) zetBasis(ctx, o.id); }
 /** De servers en opslag waar deze klant voor betaalt; ook als de bundel intussen anders is samengesteld. */

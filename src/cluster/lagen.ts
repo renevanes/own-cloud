@@ -92,7 +92,7 @@ const KLASSEN: Record<string, Partial<Record<Exclude<Laag, "gewoon">, Klasse>>> 
 const TERUG: Record<string, number> = { scaleway: 0.009 };
 export const terugPrijs = (s: Plek) => TERUG[aanbieder(s) ?? ""] ?? null;
 
-export type Plek = Pick<StoreConfig, "name" | "purpose" | "region" | "endpoint">;
+export type Plek = Pick<StoreConfig, "name" | "purpose" | "region" | "endpoint" | "zuinig">;
 /** Bij welke aanbieder een opslag hoort. Het adres telt mee: 'tweede-opslag' zegt zelf niet waar hij staat. */
 export function aanbieder(s: Plek): string | null {
   const host = (() => { try { return new URL(s.endpoint ?? "").host; } catch { return ""; } })();
@@ -125,10 +125,11 @@ export function laagVan(naam: string | undefined): Laag {
  * geven: hooguit één back-up staat in het archief, en er is altijd nog een opslag naast.
  */
 export function laagBijSchrijven(t: Tempo | null, s: Plek, alle: Plek[], rel: string, grootte: number): Laag {
-  if (!t || s.purpose !== "backup" || t.backup === "gewoon" || alle.length < 2 || grootte < KLASSE_MIN || !doetMee(rel)) return "gewoon";
-  if (t.diep && klasse(s, "archief")) return "archief";
+  const doel = t && t.backup !== "gewoon" ? t.backup : s.zuinig ? "zuinig" : "gewoon";
+  if (s.purpose !== "backup" || doel === "gewoon" || alle.length < 2 || grootte < KLASSE_MIN || !doetMee(rel)) return "gewoon";
+  if (t?.diep && klasse(s, "archief")) return "archief";
   const eerste = alle.find((x) => x.purpose === "backup" && klasse(x, "archief"));
-  if (t.backup === "archief" && eerste?.name === s.name) return "archief";
+  if (doel === "archief" && eerste?.name === s.name) return "archief";
   return klasse(s, "zuinig") ? "zuinig" : "gewoon";
 }
 

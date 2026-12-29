@@ -15,8 +15,9 @@ export async function prijs(g) {
   /** Een pakket per kolom, zodat het ook op een telefoon past. */
   function opbouw(bundels) {
     const met = bundels.filter((b) => b.verdeling), zonder = bundels.filter((b) => !b.verdeling);
+    const geenDomein = met.length && met.every((b) => b.verdeling.zonderDomein);
     return `${met.length ? `<div class="table-wrap"><table class="data"><thead><tr><th><span class="sr">Per maand</span></th>${met.map((b) => `<th class="num">${esc(b.titel)}</th>`).join("")}</tr></thead><tbody>
-        ${DELEN.map(([k, naam]) => `<tr><td>${naam}</td>${met.map((b) => `<td class="num">${euro(b.verdeling[k])}</td>`).join("")}</tr>`).join("")}</tbody></table></div>` : ""}
+        ${DELEN.map(([k, naam]) => `<tr><td>${k === "betaling" && geenDomein ? "Betaling" : naam}</td>${met.map((b) => `<td class="num">${euro(b.verdeling[k])}</td>`).join("")}</tr>`).join("")}</tbody></table></div>` : ""}
       ${zonder.map((b) => `<p class="note warn">${esc(b.titel)}: ${b.onbekend.length ? `vul bij Kosten eerst de prijs in van ${b.onbekend.map(esc).join(", ")}.` : "de kosten zijn hoger dan de prijs. Klanten zien hier geen verdeling."}</p>`).join("")}`;
   }
   const stand = (h) => (h.ingetrokken ? "Ingetrokken" : [h.gepland ? `${klanten(h.gepland)} gepland` : "", h.klaar ? `${klanten(h.klaar)} ingesteld` : "", h.vervallen ? `${klanten(h.vervallen)} zelf gewijzigd` : ""].filter(Boolean).join(", "));

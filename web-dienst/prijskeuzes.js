@@ -1,4 +1,4 @@
-// Twee keuzes bij de prijs: de prijs die bij gelijke vergoeding hoort (src/broker/prijs/vast.ts) en een jaar vast (src/broker/prijs/jaar.ts).
+// Drie keuzes bij de prijs: de prijs die bij gelijke vergoeding hoort (src/broker/prijs/vast.ts), een jaar vast (jaar.ts) en de domeinnaam apart (domeinnaam.ts).
 const komma = (v) => String(v ?? "").replace(".", ",");
 
 export function prijskeuzes(g) {
@@ -26,8 +26,18 @@ export function prijskeuzes(g) {
       ${r.eigenaar ? `<div class="row"><button class="btn primary">Opslaan</button></div>` : `<p class="hint">Alleen een eigenaar kan dit wijzigen.</p>`}</form>`;
   }
 
+  /** De domeinnaam apart: alleen wie er een via ons heeft, betaalt hem. */
+  function domein(r) {
+    const d = r.domein, uit = r.eigenaar ? "" : "disabled";
+    return `<p>${d.aan ? "Een domeinnaam zit niet in de prijs van je pakketten. Alleen wie er een via jou registreert of naar jou verhuist, betaalt hem." : "In de prijs van elk pakket zit nu een domeinnaam. Wie een gratis adres of een eigen domeinnaam gebruikt, betaalt daar dus ook aan mee. Reken je hem apart, dan kan de prijs van je pakketten omlaag."}</p>
+      <form class="panel fields" id="domeinnaam"><label class="check"><input type="checkbox" name="aan" ${d.aan ? "checked" : ""} ${uit}> Domeinnaam apart rekenen</label>
+      <label>Prijs per maand, met btw (€)<input name="prijs" inputmode="decimal" value="${esc(komma(d.prijs))}" placeholder="Bijv. ${esc(komma(d.kostprijs))}" ${uit} style="max-width:9em">
+        <small class="muted">Laat je dit leeg, dan betaalt een klant wat hij jou kost: ${euro(d.kostprijs)}. Dat bedrag pas je aan bij <a class="link" href="#/kosten">Kosten</a>.</small></label>
+      ${r.eigenaar ? `<div class="row"><button class="btn primary">Opslaan</button></div>` : `<p class="hint">Alleen een eigenaar kan dit wijzigen.</p>`}</form>`;
+  }
+
   return {
-    html: (r) => `<h2>Prijs bij gelijke vergoeding</h2>${gelijk(r)}<h2>Een jaar vast</h2>${jaar(r)}`,
+    html: (r) => `<h2>Prijs bij gelijke vergoeding</h2>${gelijk(r)}<h2>Een jaar vast</h2>${jaar(r)}<h2>Domeinnaam apart</h2>${domein(r)}`,
     koppel(r, doe) {
       $$("[data-over]").forEach((b) => b.onclick = async () => {
         const p = r.bundels.find((x) => x.id === b.dataset.over);
@@ -39,6 +49,11 @@ export function prijskeuzes(g) {
         e.preventDefault();
         const prijzen = Object.fromEntries($$("[data-pakket]", f).map((x) => [x.dataset.pakket, x.value.trim()]));
         return doe($("button.primary", f), "/v1/admin/prijs/jaar", "PUT", { aan: f.aan.checked, prijzen }, "Opgeslagen");
+      };
+      const d = $("#domeinnaam");
+      d.onsubmit = (e) => {
+        e.preventDefault();
+        return doe($("button.primary", d), "/v1/admin/prijs/domein", "PUT", { aan: d.aan.checked, prijs: d.prijs.value.trim() }, d.aan.checked && !r.domein.aan ? "Opgeslagen. Bovenaan zie je welke prijzen nu passen." : "Opgeslagen");
       };
     },
   };

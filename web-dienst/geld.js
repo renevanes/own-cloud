@@ -57,9 +57,11 @@ export async function kosten() {
       <tr><td><input name="newSize" placeholder="Ander formaat, bijv. PRO2-XXS" style="max-width:14em"></td><td class="num"><input name="newPrice" inputmode="decimal" style="max-width:5.6em"></td><td></td></tr>
       </tbody></table></div>
       <label>Opslag (€ per GB per maand, per kopie)<input name="gb" value="${esc(r.table.storageGbMonthly)}" inputmode="decimal" style="max-width:8em"></label>
+      <label>Goedkope opslag voor back-ups (€ per GB per maand)<input name="gbz" value="${esc(r.table.storageZuinigGbMonthly ?? "")}" inputmode="decimal" style="max-width:8em"></label>
       <label>Per server bij Scaleway: IP-adres en schijf (€ per maand)<input name="scw" value="${esc(r.table.scalewayServerMonthly)}" inputmode="decimal" style="max-width:8em"></label>
       <label>Per klant: betalingen en domeinnaam (€ per maand)<input name="klant" value="${esc(r.table.customerMonthly)}" inputmode="decimal" style="max-width:8em"></label>
       <label>Daarvan per betaling bij Mollie (€)<input name="keer" value="${esc(r.table.perBetaling ?? "")}" inputmode="decimal" style="max-width:8em"></label>
+      <label>Daarvan voor de domeinnaam (€ per maand)<input name="dom" value="${esc(r.table.domeinMonthly ?? "")}" inputmode="decimal" style="max-width:8em"></label>
       <p class="hint">Een prijs per maand leegmaken haalt het formaat weg. Een prijs bij een jaar vooruit vul je alleen in als de aanbieder dan korting geeft. Die telt mee als een klant <a class="link" href="#/prijs">een jaar vastlegt</a>.</p>
       <div class="row"><button class="btn primary">Opslaan</button></div><p class="msg"></p></form>`
     : `<dl class="facts">${Object.entries(r.table.servers).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${euro(v)} per maand</dd>`).join("")}<dt>Opslag</dt><dd>€ ${esc(Number(r.table.storageGbMonthly).toLocaleString("nl-NL", { maximumFractionDigits: 6 }))} per GB per maand (per kopie)</dd></dl>`}
@@ -73,7 +75,7 @@ export async function kosten() {
     const servers = lijst("s:"), serversJaar = lijst("j:");
     if (v.newSize.trim()) servers[v.newSize.trim()] = v.newPrice.trim().replace(",", ".");
     await busy(cf.querySelector("button.primary"), async () => {
-      try { await api("/v1/admin/costs", { method: "PUT", body: { servers, serversJaar, perBetaling: v.keer.trim().replace(",", ".") || "0", storageGbMonthly: v.gb.trim().replace(",", "."), scalewayServerMonthly: v.scw.trim().replace(",", "."), customerMonthly: v.klant.trim().replace(",", ".") } }); toast("Opgeslagen"); rerender(); }
+      try { await api("/v1/admin/costs", { method: "PUT", body: { servers, serversJaar, perBetaling: v.keer.trim().replace(",", ".") || "0", storageGbMonthly: v.gb.trim().replace(",", "."), ...(v.gbz.trim() ? { storageZuinigGbMonthly: v.gbz.trim().replace(",", ".") } : {}), domeinMonthly: v.dom.trim().replace(",", ".") || "0", scalewayServerMonthly: v.scw.trim().replace(",", "."), customerMonthly: v.klant.trim().replace(",", ".") } }); toast("Opgeslagen"); rerender(); }
       catch (err) { setMsg(cf.querySelector(".msg"), err.message); }
     });
   };

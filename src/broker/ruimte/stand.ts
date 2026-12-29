@@ -3,7 +3,9 @@ import { type Ctx, bundleOf } from "../context.js";
 import type { Bundle } from "../config.js";
 import { fromCents, toCents } from "../bedrag.js";
 import { amountFor } from "../abonnement.js";
-import { getSetting, type OrderRow, getCustomer } from "../db.js";
+import { perGb } from "../prijs/tarief.js";
+import { getSetting, type OrderRow, getCustomer, getOrder } from "../db.js";
+import { domeinCents, viaOns } from "../prijs/domeinnaam.js";
 import { createAnnouncement } from "../mededeling.js";
 import { mailKlant } from "../mail.js";
 
@@ -17,20 +19,20 @@ export function zet(ctx: Ctx, orderId: string, v: Partial<Rij>) {
     ON CONFLICT(order_id) DO UPDATE SET stappen = excluded.stappen, cents = excluded.cents, gratis_gb = excluded.gratis_gb, gratis_gebruikers = excluded.gratis_gebruikers, gemeld = excluded.gemeld`)
     .run(orderId, n.stappen, n.cents, n.gratis_gb, n.gratis_gebruikers, n.gemeld);
 }
-/** De bundel zoals deze klant hem heeft: met de opslag en gebruikers die er voor hem bij zitten. */
+/** De bundel zoals deze klant hem heeft: met de opslag en gebruikers die er voor hem bij zitten, en of zijn domeinnaam via ons loopt. */
 export function metRuimte(ctx: Ctx, orderId: string, b: Bundle): Bundle;
 export function metRuimte(ctx: Ctx, orderId: string, b: Bundle | undefined): Bundle | undefined;
 export function metRuimte(ctx: Ctx, orderId: string, b: Bundle | undefined) {
   if (!b) return b;
-  const r = ruimteVan(ctx, orderId);
-  return { ...b, includes: { ...b.includes, storageGb: b.includes.storageGb + r.stappen * STAP + r.gratis_gb, users: b.includes.users + r.gratis_gebruikers } };
+  const r = ruimteVan(ctx, orderId), o = getOrder(ctx.db, orderId);
+  return { ...b, ...(o && viaOns(o.domain_mode) ? { domein: true as const } : {}), includes: { ...b.includes, storageGb: b.includes.storageGb + r.stappen * STAP + r.gratis_gb, users: b.includes.users + r.gratis_gebruikers } };
 }
-/** Maandbedrag van deze klant bij een bundel: de bundel, extra gebruikers en de opslag die hij bijkocht. */
-export const bedragVoor = (ctx: Ctx, orderId: string, b: Bundle, extraGebruikers: number, opslagCents = ruimteVan(ctx, orderId).cents) => fromCents(toCents(amountFor(b, extraGebruikers)) + opslagCents);
+/** Maandbedrag van deze klant bij een bundel: de bundel, extra gebruikers, de opslag die hij bijkocht en zijn domeinnaam als die apart telt. */
+export const bedragVoor = (ctx: Ctx, orderId: string, b: Bundle, extraGebruikers: number, opslagCents = ruimteVan(ctx, orderId).cents) => fromCents(toCents(amountFor(b, extraGebruikers)) + opslagCents + domeinCents(ctx, getOrder(ctx.db, orderId)?.domain_mode ?? "own"));
 /** `prijs`: per 100 GB per maand, met btw; null = de geschatte kosten met btw. Staat uit tot de aanbieder het aanzet. */
 export interface OpslagAanbod { aan: boolean; prijs: string | null }
 export const aanbod = (ctx: Ctx): OpslagAanbod => ({ aan: false, prijs: null, ...getSetting<Partial<OpslagAanbod>>(ctx.db, "extra_opslag") });
-export const kostprijs = (ctx: Ctx, b: Bundle) => Math.ceil(Number((STAP * Number(ctx.cfg.costs.storageGbMonthly) * b.storage.length * (100 + ctx.cfg.vatPercent)).toFixed(6)));
+export const kostprijs = (ctx: Ctx, b: Bundle) => Math.ceil(Number((STAP * perGb(ctx.cfg.costs, b.storage) * (100 + ctx.cfg.vatPercent)).toFixed(6)));
 export const stapPrijs = (ctx: Ctx, b: Bundle) => { const p = aanbod(ctx).prijs; return p === null ? kostprijs(ctx, b) : toCents(p); };
 export function ruimteView(ctx: Ctx, o: OrderRow) {
   const b = bundleOf(ctx, o.bundle), r = ruimteVan(ctx, o.id);

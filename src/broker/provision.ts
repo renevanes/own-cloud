@@ -23,7 +23,7 @@ export interface Kit {
    * Ontbreekt bij oudere diensten (dan alleen `provider`).
    */
   providers: { id: string; fields: Record<string, string> }[];
-  storage: { offer: "scaleway"; region: string; accessKey: string; secretKey: string; purpose: "replica" | "backup" }[];
+  storage: { offer: "scaleway"; region: string; accessKey: string; secretKey: string; purpose: "replica" | "backup"; zuinig?: boolean }[];
   placement: { provider: string; region: string; size: string; country: string; kind: "data" | "witness" }[];
   policy: { minDataNodes: number; witnesses: number };
   dns: {
@@ -348,7 +348,7 @@ export function saveKit(ctx: Ctx, orderId: string): Kit {
       ...(b.placement.some((p) => p.provider === "scaleway") ? [{ id: "scaleway", fields: scwFields }] : []),
       ...proxied.map((p) => ({ id: p, fields: { token: serverToken!, api: proxyUrl(ctx, p) } })),
     ],
-    storage: b.storage.map((x) => ({ offer: "scaleway" as const, region: x.region, accessKey: s.apiKey!.accessKey, secretKey: s.apiKey!.secretKey, purpose: x.purpose })),
+    storage: b.storage.map((x) => ({ offer: "scaleway" as const, region: x.region, accessKey: s.apiKey!.accessKey, secretKey: s.apiKey!.secretKey, purpose: x.purpose, ...(x.zuinig ? { zuinig: true } : {}) })),
     placement: b.placement.map((p) => ({ provider: p.provider, region: p.region, size: p.size, country: p.country, kind: p.kind })),
     policy: { minDataNodes: b.includes.dataServers, witnesses: b.includes.witnesses },
     dns: {

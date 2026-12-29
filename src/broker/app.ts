@@ -55,12 +55,14 @@ import { samenDoen, samenView } from "./samen/index.js";
 import { startPrijs, voerDoor } from "./prijs/kern.js";
 import { getoond } from "./prijs/kosten.js";
 import { ovhRonde } from "./ovh/werk.js";
-import { jaarAanbod, jaarHerinnering, jaarVoorApp } from "./prijs/jaar.js";
+import { jaarAanbod, jaarErbij, jaarHerinnering, jaarVoorApp, metDomein } from "./prijs/jaar.js";
+import { domeinApart, domeinCents, domeinPrijs } from "./prijs/domeinnaam.js";
 import { legJaarVast } from "./prijs/jaarstand.js";
 import { onthoudVergoeding } from "./prijs/vast.js";
 import { VERSION } from "../version.js";
 import { ApiError } from "./aanroep.js";
 import { UserError } from "./fout.js";
+import { euro, fromCents, toCents } from "./bedrag.js";
 import { APART, isApart } from "./apart/soort.js";
 import { beheerAan, bijBestellen, klantKiestBeheer } from "./beheerd/kern.js";
 import { readSecrets, type Registrant } from "./invoer.js";
@@ -283,10 +285,10 @@ export async function createBroker(cfg: BrokerConfig, deps: { apis?: Apis; mail?
     const brand = getBrand(ctx);
     return {
       name: brand.name,
-      bundles: cfg.bundles.map((b) => ({ ...publicBundle(b), nietErbij: nietErbij(ctx, b.id), verdeling: getoond(ctx, b.monthly.value, b), ...jaarVoorApp(ctx, b) })),
+      bundles: cfg.bundles.map((b) => ({ ...publicBundle(b), nietErbij: nietErbij(ctx, b.id), verdeling: getoond(ctx, b.monthly.value, b), ...jaarVoorApp(ctx, b), ...metDomein(ctx, b) })),
       termsUrl: brand.termsUrl,
       privacyUrl: brand.privacyUrl,
-      freeZone: await freeZone(), domeinen: domeinenKan(ctx),
+      freeZone: await freeZone(), domeinen: domeinenKan(ctx), domeinPrijs: domeinenKan(ctx) && domeinApart(ctx) ? fromCents(domeinPrijs(ctx)) : null,
       bestellen: bestellenOpen(ctx), wie: wieMagBestellen(ctx), wachtlijst: wachtlijstUrl(ctx),
       alleenHulp: apartInfo(ctx), beheer: beheerAan(ctx),
       brand,
@@ -367,6 +369,9 @@ export async function createBroker(cfg: BrokerConfig, deps: { apis?: Apis; mail?
     const mode = b.domain?.mode as DomainMode;
     if (!["register", "transfer", "own", "sub"].includes(mode)) return httpError(reply, 400, "Kies of je een nieuwe domeinnaam wilt, er een verhuist of je eigen domeinnaam houdt");
     if ((mode === "register" || mode === "transfer") && !domeinenKan(ctx)) return httpError(reply, 409, GEEN_DOMEINEN);
+    // De klant moet gezien hebben wat zijn domeinnaam kost: een oudere app toont dat niet.
+    const erbij = domeinCents(ctx, mode);
+    if (erbij && b.domeinPrijs !== fromCents(erbij)) return httpError(reply, 409, `Een domeinnaam kost ${euro(fromCents(erbij))} per maand extra. Werk de app bij en kies je pakket opnieuw.`);
     let domain: string;
     const z = await freeZone();
     // Overstappen met een gratis adres: de overdrachtscode van de klant (uit het pakket bij de vorige aanbieder).
@@ -439,13 +444,13 @@ export async function createBroker(cfg: BrokerConfig, deps: { apis?: Apis; mail?
     // Gratis adres via de adressendienst: vastleggen bij de bestelling, ook als de instelling later verandert.
     const state = { ...(mode === "sub" && ctx.apis.adres ? { adres: "centraal" } : {}), ...bijBestellen(ctx, c.email, b.beheerd) };
     db.prepare("INSERT INTO orders (id, customer_id, bundle, domain, domain_mode, status, amount, input_enc, state, created_at, invite_code) VALUES (?, ?, ?, ?, ?, 'awaiting_payment', ?, ?, ?, ?, ?)")
-      .run(id, c.id, bundle.id, domain, mode, bundle.monthly.value, ctx.secrets.seal({ registrant, authCode: authCode || undefined, transferCode: transferCode || undefined }, `input:${id}`), JSON.stringify(state), Date.now(), inviteCode);
-    if (jaar) legJaarVast(ctx, id, jaar);
+      .run(id, c.id, bundle.id, domain, mode, fromCents(toCents(bundle.monthly.value) + erbij), ctx.secrets.seal({ registrant, authCode: authCode || undefined, transferCode: transferCode || undefined }, `input:${id}`), JSON.stringify(state), Date.now(), inviteCode);
+    if (jaar) legJaarVast(ctx, id, jaarErbij(jaar, erbij));
     koppelViaCode(db, id, inviteCode);
     initSteps(db, id, mode);
     try {
       const checkoutUrl = await eersteBetaling(ctx, id, registrant ? `${registrant.firstName} ${registrant.lastName}` : undefined);
-      event(db, id, "order-created", { bundle: bundle.id, mode, ...(jaar ? { jaar: jaar.totaal } : {}), ...(inviteCode ? { invite: inviteCode } : {}), ...(transferCode ? { adres: "overnemen" } : {}) });
+      event(db, id, "order-created", { bundle: bundle.id, mode, ...(jaar ? { jaar: jaarErbij(jaar, erbij).totaal } : {}), ...(erbij ? { domein: fromCents(erbij) } : {}), ...(inviteCode ? { invite: inviteCode } : {}), ...(transferCode ? { adres: "overnemen" } : {}) });
       return { orderId: id, checkoutUrl };
     } catch (e) {
       console.error(`[dienst] betaling aanmaken: ${(e as Error).message}`);

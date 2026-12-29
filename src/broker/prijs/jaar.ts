@@ -12,7 +12,9 @@ import { createAnnouncement } from "../mededeling.js";
 import { stuurPost, voorKlant } from "../post.js";
 import { JAAR, jaarInstelling, lopendJaar, zetJaarInstelling } from "./jaarstand.js";
 import { plusDagen, voorwaarden } from "./kern.js";
-import { kostenJaar, kostenVan, type Plek } from "./kosten.js";
+import { domeinApart, domeinPrijs } from "./domeinnaam.js";
+import { domeinenKan } from "../eigendom.js";
+import { getoond, kostenJaar, kostenVan, type Plek } from "./kosten.js";
 
 /** De laagste prijs per maand (centen, incl. btw) bij een jaar vooruit. Null als een jaar ons niets scheelt, of als we de kosten niet kennen. */
 export function laagste(ctx: Ctx, b: Plek, maandprijs: string): number | null {
@@ -42,8 +44,17 @@ export function jaarAanbod(ctx: Ctx, b: Bundle): { perMaand: number; totaal: num
   const j = jaarprijs(ctx, b);
   return j?.perMaand ? { perMaand: j.perMaand, totaal: j.totaal } : null;
 }
+/** Hetzelfde aanbod, met per maand iets erbij (centen): een domeinnaam die apart telt. */
+export const jaarErbij = (j: { perMaand: number; totaal: number }, cents: number) => ({ perMaand: j.perMaand + cents, totaal: j.totaal + cents * JAAR });
 /** Zoals de app het krijgt. */
 export function jaarVoorApp(ctx: Ctx, b: Bundle) { const j = jaarAanbod(ctx, b); return j ? { jaar: { value: fromCents(j.perMaand), totaal: fromCents(j.totaal) } } : {}; }
+
+/** Wat dit pakket kost voor wie zijn domeinnaam via ons neemt, als we die apart rekenen. Zo rekent de app zelf niets uit. */
+export function metDomein(ctx: Ctx, b: Bundle) {
+  if (!domeinenKan(ctx) || !domeinApart(ctx)) return {};
+  const cents = domeinPrijs(ctx), value = fromCents(toCents(b.monthly.value) + cents), j = jaarAanbod(ctx, b), met = j && jaarErbij(j, cents);
+  return { metDomein: { monthly: { ...b.monthly, value }, verdeling: getoond(ctx, value, { ...b, domein: true }), ...(met ? { jaar: { value: fromCents(met.perMaand), totaal: fromCents(met.totaal) } } : {}) } };
+}
 
 // ───────── Beheer ─────────
 

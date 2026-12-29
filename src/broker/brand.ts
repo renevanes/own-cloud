@@ -171,8 +171,9 @@ export function normalizeCosts(raw: any, base: CostTable): CostTable {
   };
   const servers = lijst(raw.servers, base.servers), serversJaar = lijst(raw.serversJaar, base.serversJaar ?? {});
   const gb = raw.storageGbMonthly === undefined ? base.storageGbMonthly : money(raw.storageGbMonthly, "Opslag per GB");
-  const of = (k: "scalewayServerMonthly" | "customerMonthly" | "perBetaling", what: string) => (raw[k] === undefined ? base[k] ?? "0.00" : money(raw[k], what));
-  return { servers, serversJaar, storageGbMonthly: gb, scalewayServerMonthly: of("scalewayServerMonthly", "Per server bij Scaleway"), customerMonthly: of("customerMonthly", "Per klant"), perBetaling: of("perBetaling", "Per betaling") };
+  const zuinig = raw.storageZuinigGbMonthly === undefined ? base.storageZuinigGbMonthly ?? gb : money(raw.storageZuinigGbMonthly, "Goedkope opslag per GB");
+  const of = (k: "scalewayServerMonthly" | "customerMonthly" | "perBetaling" | "domeinMonthly", what: string) => (raw[k] === undefined ? base[k] ?? "0.00" : money(raw[k], what));
+  return { servers, serversJaar, storageGbMonthly: gb, storageZuinigGbMonthly: zuinig, domeinMonthly: of("domeinMonthly", "Per domeinnaam"), scalewayServerMonthly: of("scalewayServerMonthly", "Per server bij Scaleway"), customerMonthly: of("customerMonthly", "Per klant"), perBetaling: of("perBetaling", "Per betaling") };
 }
 
 export function saveCosts(ctx: Ctx, raw: unknown) {

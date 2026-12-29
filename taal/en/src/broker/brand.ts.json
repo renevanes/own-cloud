@@ -1,5 +1,6 @@
 {
  "Kies de accentkleur als #rrggbb, bijvoorbeeld #0c6b4e": "Choose the accent colour as #rrggbb, for example #0c6b4e",
+ "Per domeinnaam": "Per domain name",
  "Een link begint met https://": "A link starts with https://",
  "Het e-mailadres voor contact klopt niet": "The contact email address is not correct",
  "Het telefoonnummer klopt niet": "The phone number is not correct",
@@ -7,6 +8,7 @@
  "Het bestand is leeg": "The file is empty",
  "Het logo is te groot (hooguit 200 KB)": "The logo is too large (at most 200 KB)",
  "Dit is geen PNG-bestand": "This is not a PNG file",
+ "Goedkope opslag per GB": "Cheap storage per GB",
  "Dit is geen SVG-bestand": "This is not an SVG file",
  "Dit SVG-bestand bevat scripts of verwijzingen naar buiten; sla het op als eenvoudige SVG of PNG": "This SVG file contains scripts or external references; save it as a plain SVG or PNG",
  "Kies een PNG- of SVG-bestand": "Choose a PNG or SVG file",

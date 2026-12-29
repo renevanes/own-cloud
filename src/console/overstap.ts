@@ -264,7 +264,7 @@ export async function verify(c: AdminConfig, code: string) {
 }
 
 /** Bestellen bij de nieuwe aanbieder, met je adres zoals het nu is (of de overdrachtscode/verhuiscode). */
-export async function order(c: AdminConfig, b: { bundle?: string; acceptTerms?: boolean; registrant?: Record<string, string> }) {
+export async function order(c: AdminConfig, b: { bundle?: string; acceptTerms?: boolean; registrant?: Record<string, string>; domeinPrijs?: string }) {
   const o = st(c);
   if (!dienstNaar(o)) throw new Error("Bij zelf beheren bestel je niets");
   if (!o.token) throw new Error(`Log eerst in bij ${o.naarNaam}`);
@@ -280,7 +280,7 @@ export async function order(c: AdminConfig, b: { bundle?: string; acceptTerms?: 
     Object.assign(domain, { mode: "transfer", authCode: a.authCode });
     registrant = b.registrant;
   }
-  const r = await extras.dienstCall("/v1/orders", { token: o.token, base: o.naar, body: { bundle: b.bundle, domain, ...(registrant ? { registrant } : {}), acceptTerms: true } });
+  const r = await extras.dienstCall("/v1/orders", { token: o.token, base: o.naar, body: { bundle: b.bundle, domain, ...(registrant ? { registrant } : {}), ...(domain.mode === "transfer" && b.domeinPrijs ? { domeinPrijs: b.domeinPrijs } : {}), acceptTerms: true } });
   o.orderId = r.orderId;
   o.bundle = b.bundle;
   o.checkoutUrl = r.checkoutUrl;

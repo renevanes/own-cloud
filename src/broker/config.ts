@@ -30,16 +30,23 @@ export interface Bundle {
   extraUserMonthly: Money | null;
   placement: BundlePlacement[];
   /** Plekken van Scaleway Object Storage (nl-ams, fr-par, pl-waw): één werkkopie en één back-up. */
-  storage: { region: string; purpose: "replica" | "backup" }[];
+  /** `zuinig`: de back-up in een goedkopere soort opslag, die ook meteen leest maar in één gebouw staat (src/cluster/lagen.ts). */
+  storage: { region: string; purpose: "replica" | "backup"; zuinig?: boolean }[];
+  /** Alleen bij een bestelling: deze klant krijgt zijn domeinnaam via ons, dus die kosten tellen altijd mee (prijs/domeinnaam.ts). */
+  domein?: true;
 }
 
 /** Geschatte kosten bij Scaleway per maand (excl. btw), om naast de prijs van de klant te zetten. */
 export interface CostTable {
   servers: Record<string, string>; storageGbMonthly: string;
+  /** Hetzelfde voor een back-up in de goedkopere soort opslag. */
+  storageZuinigGbMonthly?: string;
   /** Per server bij Scaleway, bovenop de prijs van het formaat: het IP-adres en de schijf. */
   scalewayServerMonthly: string;
   /** Per klant: betalingen via Mollie en de domeinnaam. */
   customerMonthly: string;
+  /** Wat een domeinnaam kost; dit zit in `customerMonthly`. Telt alleen mee voor wie er een van ons krijgt, als je die apart rekent (prijs/domeinnaam.ts). */
+  domeinMonthly?: string;
   /** Per serverformaat de prijs per maand als je een heel jaar vooruit betaalt. Zonder prijs hier kost een jaar twaalf gewone maanden. */
   serversJaar?: Record<string, string>;
   /** Wat één betaling bij Mollie kost; dit zit in `customerMonthly`. Wie een jaar in één keer betaalt, kost ons er elf minder. */
@@ -186,7 +193,7 @@ export function normalizeBundle(b: any, where = "bundel"): Bundle {
     includes,
     extraUserMonthly: extra ? { currency: "EUR", value: String(extra) } : null,
     placement: b.placement.map((p: any) => ({ provider: SERVER_PROVIDERS.includes(p.provider) ? p.provider : "scaleway", region: String(p.region), size: String(p.size), country: String(p.country ?? ""), kind: p.kind })),
-    storage: b.storage.map((x: any) => ({ region: x.region, purpose: x.purpose })),
+    storage: b.storage.map((x: any) => ({ region: x.region, purpose: x.purpose, ...(x.zuinig === true && x.purpose === "backup" ? { zuinig: true } : {}) })),
   };
 }
 
@@ -227,15 +234,18 @@ export const HETZNER_BUNDLES: Bundle[] = [
 /**
  * Kosten per maand (excl. btw, 730 uur), nagekeken op 24-12-2026. Scaleway: de prijzen vanaf 1-1-2027 (blog "Navigating the
  * hardware supercycle"), opslag € 0,000023 per GB per uur (Multi-AZ), IP-adres € 0,005 per uur en een schijf van 20 GB
- * (€ 0,000143 per GB per uur). Hetzner: sinds 15-6-2026, met € 0,50 voor het IPv4-adres (aanname). Per klant: Mollie rekent
+ * (€ 0,000143 per GB per uur). Een back-up in One Zone: € 0,0088 per GB per maand vanaf 1-1-2027 (aanname:
+ * de zuinige variant kost net als in 2026 hetzelfde). Hetzner: sinds 15-6-2026, met € 0,50 voor het IPv4-adres (aanname). Per klant: Mollie rekent
  * € 0,35 per incasso, een .nl-domein kost ongeveer € 12 per jaar. Vergelijk met je eigen facturen; aanpassen kan in het beheer.
  */
 export const DEFAULT_COSTS: CostTable = {
   servers: { "DEV1-S": "7.31", "DEV1-M": "16.44", "DEV1-L": "34.87", "PLAY2-PICO": "10.89", "PLAY2-NANO": "21.01", "PLAY2-MICRO": "42.02", "cx23": "5.99", "cx33": "8.99" },
   storageGbMonthly: "0.0168",
+  storageZuinigGbMonthly: "0.0088",
   scalewayServerMonthly: "5.74",
   customerMonthly: "1.35",
   perBetaling: "0.35",
+  domeinMonthly: "1.00",
 };
 
 function readBundlesFile(dataDir: string): any {
@@ -261,19 +271,22 @@ function loadCosts(dataDir: string): CostTable {
     if (!MONEY.test(String(v))) throw new Error(`${file.f}: costs.servers.${k} als "4.50"`);
     servers[k] = String(v);
   }
-  const gb = c.storageGbMonthly === undefined ? DEFAULT_COSTS.storageGbMonthly : String(c.storageGbMonthly);
-  if (!/^\d+(\.\d+)?$/.test(gb)) throw new Error(`${file.f}: costs.storageGbMonthly als "0.015"`);
+  const perGb = (k: "storageGbMonthly" | "storageZuinigGbMonthly") => {
+    const v = c[k] === undefined ? DEFAULT_COSTS[k]! : String(c[k]);
+    if (!/^\d+(\.\d+)?$/.test(v)) throw new Error(`${file.f}: costs.${k} als "0.015"`);
+    return v;
+  };
   const serversJaar: Record<string, string> = {};
   for (const [k, v] of Object.entries((c.serversJaar ?? {}) as Record<string, unknown>)) {
     if (!MONEY.test(String(v))) throw new Error(`${file.f}: costs.serversJaar["${k}"] als "3.81"`);
     serversJaar[k] = String(v);
   }
-  const extra = (k: "scalewayServerMonthly" | "customerMonthly" | "perBetaling") => {
+  const extra = (k: "scalewayServerMonthly" | "customerMonthly" | "perBetaling" | "domeinMonthly") => {
     const v = c[k] === undefined ? DEFAULT_COSTS[k]! : String(c[k]);
     if (!MONEY.test(v)) throw new Error(`${file.f}: costs.${k} als "4.50"`);
     return v;
   };
-  return { servers, storageGbMonthly: gb, scalewayServerMonthly: extra("scalewayServerMonthly"), customerMonthly: extra("customerMonthly"), serversJaar, perBetaling: extra("perBetaling") };
+  return { servers, storageGbMonthly: perGb("storageGbMonthly"), storageZuinigGbMonthly: perGb("storageZuinigGbMonthly"), domeinMonthly: extra("domeinMonthly"), scalewayServerMonthly: extra("scalewayServerMonthly"), customerMonthly: extra("customerMonthly"), serversJaar, perBetaling: extra("perBetaling") };
 }
 
 /** Leest BROKER_SECRET, of maakt eenmalig een sleutel in de datamap (alleen leesbaar voor de eigenaar). */
