@@ -12,6 +12,7 @@ Er is geen poort en geen netwerk.
 | `test.sh` | test de motor met kleine nepmodellen (`mk-testmodel.py`) |
 | `proef.mjs` | vragen aan een echt model, met snelheid en geheugen; draait in de CI (`.github/workflows/ai-proef.yml`) |
 | `proef-klaarzet.mjs` | een voorstel voor een antwoord op een mail, met de opdracht en de controle van de app; draait mee in `proef.mjs` |
+| `proef-webtaken.mjs` | herkent hij een knop op een veranderde website onder een andere naam? 43 verzonnen voorbeelden met de vraag van de app; draait mee in `proef.mjs`, onderaan staat `WEBTAKEN:` met de telling |
 | `modellen.json` | welke modellen we aanbieden (naam, uitleg, geheugen), voor server en app samen; `model` is de sleutel in `kern/ai-modellen.json` |
 | `licenties/` | llama.cpp en musl; gaan mee in de app |
 

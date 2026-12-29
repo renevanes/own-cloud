@@ -17,3 +17,6 @@
 .wt-onder { padding: 10px 14px max(10px, env(safe-area-inset-bottom)); background: var(--panel); border-top: 1px solid var(--line); max-height: 45dvh; overflow-y: auto; } .wt-onder > *, .wt-typ { max-width: 680px; margin-inline: auto; } .wt-onder p { margin: 0 0 8px; overflow-wrap: anywhere; } .wt-onder .error:empty { display: none; }
 .wt-onder .wt-let { margin: 0 auto 8px; } .wt-onder .wt-knoppen { margin-block: 0; justify-content: flex-end; gap: 6px; } .wt-onder .wt-knoppen button { padding-inline: 12px; } .wt-onder .wt-knoppen .ghost { padding-inline: 9px; } .wt-typ { display: grid; gap: 8px; } .wt-typ label { display: grid; gap: 4px; min-width: 0; } .wt-typ :is(input, select) { width: 100%; min-width: 0; font-size: 16px; }
 @media (prefers-reduced-motion: reduce) { .wt-stip.aan { animation: none; } }
+/* De website is veranderd: aanwijzen wat het nu is. */
+:is(.wt-nu, .wt-keuzes) .file-row { width: 100%; text-align: left; } :is(.wt-nu, .wt-keuzes) :is(b, small) { white-space: normal; overflow-wrap: anywhere; } .wt-keuzes .tegel { flex: none; }
+.wt-nu { margin: 0 0 6px; } .wt-nu h3 { margin: 6px 0; overflow-wrap: anywhere; } .wt-nu > p { margin: 0 0 6px; } .wt-nu > p:empty { display: none; } .wt-keuzes { max-height: 56vh; overflow-y: auto; }

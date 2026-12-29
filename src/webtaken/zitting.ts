@@ -15,6 +15,7 @@ import { listUsers } from "../users.js";
 import { fail } from "../werk/basis.js";
 import { storageFull } from "../work.js";
 import { Browser, kanNiet, krap, Mis, ruimResten } from "./browser.js";
+import { ANDERS, onthoud, vergeet } from "./herstel.js";
 import { aanDeBeurt, bewaarSessie, DEEL, dicht, klaar, legNeer, REDENEN, rij, sessieVan, stappenVan, vandaag, vraagtJa, wisSessie, type Reden, type Rij, type Uitkomst } from "./opslag.js";
 import { speel } from "./spelen.js";
 import { MAX_STAPPEN, siteVan, zonderSleutel, type Doel, type Stap } from "./stappen.js";
@@ -141,7 +142,7 @@ export async function rondAf(z: Zitting): Promise<void> {
   if (z.soort === "voordoen" && z.stappen.length < 2) throw fail(400, "Doe eerst iets voor, zoals tikken op een knop of een bestand ophalen.");
   await Promise.race([z.rij, slaap(8_000)]); kijkBestand(z); const s = await z.b.sessie(), hosts = z.b.hosts(), t = Date.now();
   bewaarSessie(z.wie, r.adres, s);
-  if (z.soort === "voordoen") db.prepare("UPDATE webtaken SET stappen = ?, domeinen = ?, gewijzigd = ?, reden = '', stap = 0, mis = 0 WHERE id = ?").run(JSON.stringify(z.stappen), JSON.stringify(hosts), t, r.id);
+  if (z.soort === "voordoen") { db.prepare("UPDATE webtaken SET stappen = ?, domeinen = ?, gewijzigd = ?, reden = '', stap = 0, mis = 0 WHERE id = ?").run(JSON.stringify(z.stappen), JSON.stringify(hosts), t, r.id); vergeet(r.id); }
   else db.prepare("UPDATE webtaken SET domeinen = ?, reden = CASE WHEN reden IN ('inloggen','mens','website') THEN '' ELSE reden END, mis = 0 WHERE id = ?").run(JSON.stringify([...new Set([...JSON.parse(r.domeinen) as string[], ...hosts])]), r.id);
   await sluit(z, met(""));
 }
@@ -149,7 +150,7 @@ export async function rondAf(z: Zitting): Promise<void> {
 // ───────── Een taak laten lopen ─────────
 
 async function loop(z: Zitting, r: Rij, door: Uitkomst["door"]): Promise<Uitkomst> {
-  const aan = { stap: 0 }, gelezen: Record<string, string> = {}, domeinen = JSON.parse(r.domeinen) as string[]; let nieuwe = 0, reden: Reden = "";
+  const aan = { stap: 0 }, gelezen: Record<string, string> = {}, domeinen = JSON.parse(r.domeinen) as string[]; let nieuwe = 0, reden: Reden = "", lijst: unknown = [];
   z.klok = setInterval(() => { if (Date.now() - z.begon > tijden.taak && z.b) { z.b.reden ||= "tijd"; void z.b.stop(); } }, SEC); z.klok.unref();
   const kijktMee = () => Date.now() - z.gezien < 20 * SEC;
   try {
@@ -160,9 +161,11 @@ async function loop(z: Zitting, r: Rij, door: Uitkomst["door"]): Promise<Uitkoms
       bestand: async (f) => { if (await legNeer(r, f)) { nieuwe++; anders(z); } },
     }, aan);
     bewaarSessie(r.user_id, r.adres, await b.sessie());
-  } catch (e) { reden = z.b?.reden ? woord(new Mis(z.b.reden)) : woord(e); if (!(e instanceof Mis)) console.warn("webtaken: een taak stopte:", (e as Error).message.slice(0, 200)); if (reden === "inloggen") wisSessie(r.user_id, r.adres); }
+  } catch (e) { reden = z.b?.reden ? woord(new Mis(z.b.reden)) : woord(e); if (!(e instanceof Mis)) console.warn("webtaken: een taak stopte:", (e as Error).message.slice(0, 200)); if (reden === "inloggen") wisSessie(r.user_id, r.adres);
+    // Staat er iets anders dan bij het voordoen, kijk dan nog even wat er wel staat. Lukt dat niet, dan doet iemand de taak gewoon opnieuw voor.
+    const s = ANDERS.has(reden) && z.b ? stappenVan(r)[aan.stap - 1] : null; if (s && "wat" in s) lijst = await z.b!.robot<{ lijst: unknown }>("kandidaten", s.wat, s.doe === "download" ? s.welke : "deze").then((x) => x.lijst, () => []); }
   // Tussendoor weggehaald, dan is er niets te bewaren.
-  const u: Uitkomst = { reden, stap: reden ? aan.stap : 0, nieuw: nieuwe, gelezen, begon: z.begon, duur: Date.now() - z.begon, waar: "server", door }; if (rij(r.id)) { klaar(r, u); schrijf(r.user_id, { soort: "webtaak-liep", detail: siteVan(r.adres) }); }
+  const u: Uitkomst = { reden, stap: reden ? aan.stap : 0, nieuw: nieuwe, gelezen, begon: z.begon, duur: Date.now() - z.begon, waar: "server", door }; if (rij(r.id)) { klaar(r, u); onthoud(r, u, lijst); schrijf(r.user_id, { soort: "webtaak-liep", detail: siteVan(r.adres) }); }
   await sluit(z, { reden, stap: u.stap, nieuw: nieuwe, gelezen }); return u;
 }
 /** Nu, terwijl iemand meekijkt. */

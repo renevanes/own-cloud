@@ -76,12 +76,13 @@
 
   const isVeld = el => el.matches(VELD), isKeuze = el => el.tagName === 'SELECT', isVink = el => /^(checkbox|radio)$/.test(el.type || '') || /^(checkbox|radio|switch)$/.test(el.getAttribute('role') || '');
   const rolVan = el => isKeuze(el) ? 'keuze' : isVink(el) ? 'vink' : isVeld(el) ? 'veld' : el.tagName === 'A' || el.getAttribute('role') === 'link' ? 'link' : 'knop';
+  const geheim = el => el.type === 'password' || /current-password|new-password|one-time-code|cc-/.test(el.autocomplete || '');
   const LIJST = { keuze: 'select', veld: VELD, vink: 'input[type="checkbox"], input[type="radio"], [role="checkbox"], [role="radio"], [role="switch"]', knop: KLIK, link: KLIK };
   function groep(rol, plek) { return alle(rol === 'tekst' ? plek.split('<')[0].split(':')[0] : LIJST[rol]).filter(e => teZien(e) && plekVan(e) === plek); }
 
-  function beschrijf(el, rol) {
+  function beschrijf(el, rol, nr) {
     rol = rol || rolVan(el);
-    const plek = plekVan(el), d = { rol, plek, nr: groep(rol, plek).indexOf(el) }, zet = (k, v) => { if (v) d[k] = v; };
+    const plek = plekVan(el), d = { rol, plek, nr: nr === undefined ? groep(rol, plek).indexOf(el) : nr }, zet = (k, v) => { if (v) d[k] = v; };
     zet('naam', naamVan(el));
     if (rol === 'knop' || rol === 'link') zet('tekst', tekstVan(el));
     else if (rol === 'tekst') zet('label', naast(el));
@@ -114,6 +115,31 @@
     if (welke === 'deze' || !welke) { const z = zoek(d); return z.el ? { els: [z.el] } : z; }
     const past = e => !d.tekst || vorm(tekstVan(e)) === vorm(d.tekst) || (d.naam && naamVan(e) === d.naam);
     const els = groep(d.rol, d.plek).filter(past); return els.length ? { els: welke === 'eerste' ? els.slice(0, 1) : els } : { waarom: 'geen' };
+  }
+
+  /**
+   * Is wat iemand voordeed er niet meer, dan staat hier wat het nu zou kunnen zijn: alles van dezelfde soort, met zijn naam. Een veld voor een wachtwoord nooit.
+   * Wat het moet worden kiest iemand zelf (src/webtaken/herstel.ts). Is het er wel, dan is de lijst leeg: dan ging er iets anders mis.
+   */
+  function kandidaten(d, welke) {
+    if (doelen(d, welke).els) return [];
+    const uit = [], per = {}, tik = d.rol === 'knop' || d.rol === 'link';
+    if (d.rol === 'tekst') {
+      for (const e of alle('td, dd, span, b, strong, p, div, output, li, h1, h2, h3').filter(e => !e.children.length).slice(0, 1500)) {
+        const t = kort(e.innerText, 81), l = t && t.length <= 80 && teZien(e) ? naast(e) : ''; if (l && l !== t) uit.push({ wat: beschrijf(e, 'tekst'), tekst: l, bij: t }); if (uit.length >= 120) break;
+      }
+      return uit;
+    }
+    for (const e of alle(LIJST[d.rol] || KLIK).filter(teZien).slice(0, 800)) {
+      const plek = plekVan(e), nr = per[plek] = (per[plek] === undefined ? -1 : per[plek]) + 1, rol = rolVan(e);
+      if (e.disabled || geheim(e) || (tik ? rol !== 'knop' && rol !== 'link' : rol !== d.rol)) continue;
+      const tekst = tik ? tekstVan(e) : labelVan(e), wat = beschrijf(e, rol, nr); if (!tekst) continue;
+      // Een lijst waar hij het bovenste of alles uit haalt, telt als één.
+      const zelfde = welke && welke !== 'deze' && uit.find(x => x.wat.plek === plek && vorm(x.tekst) === vorm(tekst)); if (zelfde) { zelfde.n = (zelfde.n || 1) + 1; continue; }
+      uit.push({ wat, tekst, ...(tik && doetIets(e) ? { vraag: true } : {}), el: e }); if (uit.length >= 300) break;
+    }
+    // Zegt de naam zelf te weinig, dan helpt wat ernaast staat: "Download" bij "Factuur december".
+    return uit.map(({ el, ...x }) => { const bij = x.tekst.length < 4 || uit.some(y => y.el !== el && plat(y.tekst) === plat(x.tekst)) ? naast(el) : ''; return bij && bij !== x.tekst ? { ...x, bij } : x; });
   }
 
   // ───────── Mag dit zomaar? ─────────
@@ -185,7 +211,7 @@
     if (!d || d.disabled) return { doe: 'niets' };
     const wat = beschrijf(d);
     if (isKeuze(d)) return { doe: 'kies', wat, waarde: kort((d.selectedOptions[0] || {}).text), opties: [...d.options].slice(0, 200).map(o => kort(o.text)) };
-    if (isVeld(d)) return { doe: 'vul', wat, soort: d.type || 'text', waarde: d.type === 'password' ? '' : kort(d.value || (d.isContentEditable ? d.innerText : ''), 500), geheim: d.type === 'password' || /current-password|new-password|one-time-code|cc-/.test(d.autocomplete || '') };
+    if (isVeld(d)) return { doe: 'vul', wat, soort: d.type || 'text', waarde: d.type === 'password' ? '' : kort(d.value || (d.isContentEditable ? d.innerText : ''), 500), geheim: geheim(d) };
     return { doe: 'klik', wat, vraag: doetIets(d), wissel: isWissel(wat.tekst || ''), rij: groep(wat.rol, wat.plek).length };
   }
 
@@ -201,6 +227,8 @@
     vanEl: (el, lezen) => uit(vanEl(el, lezen)),
     /** Is het er, en hoeveel? `vraag`: dit doet iets waar je eerst ja op moet zeggen. */
     zoek(d, welke) { const z = doelen(d, welke); return uit(z.els ? { n: z.els.length, tekst: tekstVan(z.els[0]) || labelVan(z.els[0]), vraag: z.els.some(doetIets) } : { n: 0, waarom: z.waarom }); },
+    /** Het is er niet meer: wat zou het nu kunnen zijn? */
+    kandidaten: (d, welke) => uit({ lijst: kandidaten(d, welke) }),
     klik(d, welke, i) { const z = doelen(d, welke), el = z.els && z.els[i || 0]; if (!el) return uit({ ok: false, waarom: z.waarom || 'geen' }); klik(el); return uit({ ok: true, tekst: tekstVan(el) }); },
     vul(d, waarde, metEnter) { const z = zoek(d); if (!z.el) return uit({ ok: false, waarom: z.waarom }); z.el.scrollIntoView({ block: 'center', behavior: 'instant' }); zet(z.el, waarde); if (metEnter) enter(z.el); return uit({ ok: true }); },
     /** Zou Enter in dit veld iets versturen waar je ja op moet zeggen? */

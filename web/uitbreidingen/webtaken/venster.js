@@ -1,5 +1,5 @@
 import { icoon } from "/shared/iconen.js";
-import { TIP, waarom, zin } from "./zinnen.js";
+import { ANDERS, TIP, waarom, zin } from "./zinnen.js";
 
 /**
  * Het venster met de website, zoals je eigen server hem ziet (src/webtaken/zitting.ts). Je tikt op het beeld; wat je typt gaat naar het veld op de website. Hier
@@ -33,7 +33,7 @@ export function maakVenster({ api, esc, melding, klaar }) {
     return { html: `${p(s.aanmelden ? "Log eerst in, zoals je altijd doet. Je wachtwoord wordt niet bewaard." : "Ben je waar je wilt beginnen? Vanaf nu onthoudt hij wat je doet.")}${mis}${rij(knop("opnemen", "Begin met voordoen", "hand", s.aanmelden ? "ghost" : "primary"))}` };
   }
   function einde(s) {
-    const e = s.einde; if (e.reden) return `${s.soort === "spelen" && e.stap ? `Hij stopte bij stap ${e.stap}. ` : ""}${waarom(e.reden)}`;
+    const e = s.einde; if (e.reden) return `${s.soort === "spelen" && e.stap ? `Hij stopte bij stap ${e.stap}. ` : ""}${waarom(e.reden)}${ANDERS.includes(e.reden) ? ` ${"Sluit dit om te zien wat je kunt doen."}` : ""}`;
     const lees = Object.entries(e.gelezen).map(([k, w]) => `${esc(k)}: <b>${esc(w)}</b>`).join("<br>");
     return `${e.nieuw === 1 ? "Klaar, met 1 nieuw bestand." : e.nieuw ? `Klaar, met ${e.nieuw} nieuwe bestanden.` : nu.haalt && !lees ? "Klaar. Er was niets nieuws." : "Klaar."}${lees ? `<br>${lees}` : ""}`;
   }

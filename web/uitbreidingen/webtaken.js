@@ -1,7 +1,7 @@
 import { icoon } from "/shared/iconen.js";
 import { deelScherm, keus, leeg, vink } from "/shared/deelscherm.js";
 import { maakVenster } from "./webtaken/venster.js";
-import { DATUMS, ELKE, moment, NEE, TEKEN, uitkomst, waarom, wanneer, WEEK, WELKE, zin } from "./webtaken/zinnen.js";
+import { aiKeuze, ANDERS, DATUMS, ELKE, moment, naamVan, NEE, TE_KLEIN, TEKEN, uitkomst, waarom, wanneer, WEEK, WELKE, zin } from "./webtaken/zinnen.js";
 
 export const onderdeel = { maak: createWebtaken, stijl: true };
 const ID = /^[0-9a-f-]{36}$/;
@@ -37,15 +37,34 @@ export function createWebtaken(kit) {
   // ───────── Eén taak ─────────
   const waarheen = (t) => (t.map === "@inkoop" ? "Je administratie, bij Binnen" : t.map || `Webtaken/${t.naam}`);
   const rij = (doe, ic, naam, sub) => `<li><button type="button" class="file-row" data-doe="${doe}"><span class="tegel">${icoon(ic)}</span><span class="grow"><b>${naam}</b><small>${sub}</small></span>${icoon("rechts", "chev")}</button></li>`;
+  /** De website is veranderd (src/webtaken/herstel.ts): wat er nu staat, met bovenaan wat je eigen AI denkt. Er verandert pas iets als je er zelf een aanwijst. */
+  const keuzes = (t) => { const i = st.ai?.op === t.herstel.op ? st.ai.i : -1, l = t.herstel.lijst.map((k, nr) => ({ ...k, nr, ai: nr === i })); return [...l.filter((k) => k.ai), ...l.filter((k) => !k.ai)]; };
+  const keuze = (k) => `<li><button type="button" class="file-row" data-doe="kies" data-nr="${k.nr}"><span class="tegel">${icoon(k.ai ? "assistent" : "hand")}</span><span class="grow"><b>${esc(k.tekst)}</b>${k.ai || k.bij || k.n > 1 || k.vraag ? `<small>${[k.ai ? "Lijkt er volgens je AI het meest op" : "", k.bij ? esc(k.bij) : "", k.n > 1 ? `${k.n} in een lijst` : "", k.vraag ? "Verstuurt of wijzigt iets" : ""].filter(Boolean).join(". ")}</small>` : ""}</span>${icoon("rechts", "chev")}</button></li>`;
+  const nuKop = (t) => { const n = naamVan(t.stappen[t.stap - 1]); return n ? `Wat is “${esc(n)}” nu?` : "Welke is het nu?"; };
+  function wijsAan(t) {
+    const l = keuzes(t), ai = st.ai?.op === t.herstel.op ? st.ai.zegt : "";
+    return `<section class="wt-nu"><h3 data-teken="oog">${nuKop(t)}</h3><p class="muted" role="status">${ai}</p><ul class="file-list">${l.slice(0, 3).map(keuze).join("")}</ul>${l.length > 3 ? `<button type="button" class="link" data-doe="kiezen">${`Alles wat er staat (${l.length})`}</button>` : ""}</section>`;
+  }
+  /** Je eigen AI kijkt mee, op deze telefoon of in je cloud. Hij krijgt alleen de namen uit de lijst. Heeft hij het druk, is er geen of is hij te klein, dan kies je zonder hem. */
+  async function vraagAi(t) {
+    const op = t.herstel?.lijst.length ? t.herstel.op : 0, a = delen.assistent; if (!op || st.ai?.op === op || !a?.schrijf) return; st.rem?.abort();
+    const mij = (st.ai = { op, i: -1, zegt: "" }), rem = (st.rem = new AbortController()), teller = () => st.ai === mij && st.open && st.r?.id === t.id;
+    try {
+      const model = await a.model(); if (!model || model === TE_KLEIN || a.druk() || !teller()) return; mij.zegt = "Je eigen AI kijkt mee…"; vak.innerHTML = taak(st.r);
+      const o = await a.schrijf({ id: t.id, op }, { rem, bij: () => {} }, "webtaak"); mij.i = o ? aiKeuze(o.tekst, t.herstel.lijst) : -1;
+      mij.zegt = o && mij.i < 0 ? "Je eigen AI ziet niets wat erop lijkt." : "";
+    } catch { mij.zegt = ""; }
+    if (teller() && !st.r.bezig) vak.innerHTML = taak(st.r);
+  }
   function taak(t) {
-    const klaar = t.aantal > 1, inlog = t.reden === "inloggen" || t.reden === "mens", over = !inlog && ["knop", "veld", "tekst", "twijfel", "domein"].includes(t.reden), laatst = t.keren[0], lees = t.stappen.some((s) => s.doe === "lees");
+    const klaar = t.aantal > 1, inlog = t.reden === "inloggen" || t.reden === "mens", anders = ANDERS.includes(t.reden), over = !inlog && (anders || t.reden === "domein"), laatst = t.keren[0], lees = t.stappen.some((s) => s.doe === "lees");
     // Op een telefoon loopt een taak alleen als hij op die telefoon is voorgedaan: daar ben je ingelogd.
-    const tel = t.waar === "telefoon", h = telefoon(), hier = !tel || h.hier.includes(t.id), zelf = h.inlog.includes(t.id), kan = tel ? !!app : t.server.kan, bezig = loopt(t);
+    const tel = t.waar === "telefoon", h = telefoon(), hier = !tel || h.hier.includes(t.id), nu = !!t.herstel?.lijst.length && !t.bezig, zelf = h.inlog.includes(t.id), kan = tel ? !!app : t.server.kan, bezig = loopt(t);
     const nee = !kan ? let_(tel ? "Deze taak doet je telefoon. Open Webtaken in de app om hem voor te doen of nu te laten lopen." : NEE[t.server.waarom]) : klaar && !hier ? let_("Deze taak is nog niet op deze telefoon voorgedaan. Doe hem hier één keer voor, dan doet deze telefoon hem.", "telefoon") : "";
-    const stil = t.reden && !bezig ? let_(`${t.stap ? `Hij stopte bij stap ${t.stap}. ` : ""}${waarom(t.reden)}`) : t.vraagtJa ? let_("Deze taak verstuurt of wijzigt iets. Hij loopt alleen als jij erbij bent en ja zegt.", "hand") : "";
-    const eerst = !klaar || over || !hier ? "voordoen" : inlog ? "inloggen" : "nu", k = (id, ic, tekst) => knop(id, ic, tekst, id === eerst ? "primary" : "ghost");
-    return `${nee}${stil}<div class="wt-knoppen">${t.bezig ? knop("kijk", "oog", "Meekijken", "primary") : kan && !bezig ? `${k("voordoen", "hand", klaar ? "Opnieuw voordoen" : "Voordoen")}${inlog && hier ? k("inloggen", "inloggen", "Inloggen") : ""}${klaar && hier && !(tel && inlog) ? k("nu", "speel", "Nu doen") : ""}` : ""}</div>
-      <ul class="file-list">${klaar ? `${t.vraagtJa ? "" : rij("planning", "klok", "Wanneer", wanneer(t.schema))}${rij("stappen", "lijst", "Stappen", esc(t.aantal === 2 ? "1 stap" : `${t.aantal - 1} stappen`))}` : ""}
+    const stil = t.reden && !bezig ? let_(`${t.stap ? `Hij stopte bij stap ${t.stap}. ` : ""}${waarom(t.reden)}${anders && !nu ? ` ${"Doe de taak opnieuw voor."}` : ""}`) : t.vraagtJa ? let_("Deze taak verstuurt of wijzigt iets. Hij loopt alleen als jij erbij bent en ja zegt.", "hand") : "";
+    const eerst = nu && hier ? "" : !klaar || over || !hier ? "voordoen" : inlog ? "inloggen" : "nu", k = (id, ic, tekst) => knop(id, ic, tekst, id === eerst ? "primary" : "ghost");
+    return `${nu ? "" : nee}${stil}${nu ? wijsAan(t) : ""}<div class="wt-knoppen">${t.bezig ? knop("kijk", "oog", "Meekijken", "primary") : kan && !bezig ? `${k("voordoen", "hand", klaar ? "Opnieuw voordoen" : "Voordoen")}${inlog && hier ? k("inloggen", "inloggen", "Inloggen") : ""}${klaar && hier && !(tel && inlog) ? k("nu", "speel", "Nu doen") : ""}` : ""}${t.herstel?.terug && !bezig ? knop("terug", "terug", "Laatste keuze terugdraaien") : ""}</div>
+      <ul class="file-list">${klaar ? `${t.vraagtJa ? "" : rij("planning", "klok", "Wanneer", wanneer(t.schema))}${rij("stappen", "lijst", "Stappen", `${t.aantal} stappen`)}` : ""}
         ${klaar && t.stappen.some((s) => s.doe === "download") ? rij("map", "map", "Waar het heen gaat", esc(waarheen(t))) : ""}
         ${lees ? rij("gelezen", "tabel", "Wat hij bijhoudt", laatst && Object.keys(laatst.gelezen).length ? Object.entries(laatst.gelezen).map(([n, w]) => `${esc(n)}: ${esc(w)}`).join(", ") : "Nog niets") : ""}
         ${laatst ? rij("keren", "logboek", "Vorige keren", `${moment(laatst.begon)}. ${laatst.reden ? "Niet gelukt" : uitkomst(laatst)}`) : ""}
@@ -86,11 +105,18 @@ export function createWebtaken(kit) {
     const { venster: id } = soort === "spelen" ? await zet(`/${t.id}/start`, "POST", {}) : await zet(`/${t.id}/venster`, "POST", { soort }); venster(id, t, soort);
   };
   const doe = {
-    hoe: () => ds.venster(`<h3>Zo werken webtaken</h3><ol class="wt-hoe"><li>${"Je opent de website, logt in en doet één keer voor wat er moet gebeuren."}</li><li>${"Je kiest wanneer. Daarna doet je telefoon of je server precies die stappen. Er komt geen AI aan te pas."}</li><li>${"Wat hij ophaalt staat in Bestanden. Past er iets niet meer, dan stopt hij en zegt hij waarom."}</li></ol>
+    hoe: () => ds.venster(`<h3>Zo werken webtaken</h3><ol class="wt-hoe"><li>${"Je opent de website, logt in en doet één keer voor wat er moet gebeuren."}</li><li>${"Je kiest wanneer. Daarna doet je telefoon of je server precies die stappen. Er komt geen AI aan te pas."}</li><li>${"Is de website veranderd, dan zoekt je eigen AI mee wat het nu is. Het kleinste model kan dat niet goed genoeg. Er verandert pas iets als jij ja zegt."}</li><li>${"Wat hij ophaalt staat in Bestanden. Past er iets niet meer, dan stopt hij en zegt hij waarom."}</li></ol>
       <p>${"Iets versturen, bestellen of wijzigen doet hij alleen als jij erbij bent en ja zegt."}</p><p class="muted">${"Je wachtwoord komt nooit in je cloud. Je server onthoudt alleen dat je bent ingelogd, op slot. Op websites van banken, voor betalen en met DigiD werkt dit niet."}</p>`),
     nieuw: () => ds.venster(`<h3>Webtaak maken</h3>${velden(null)}<p class="muted">${"Hierna opent de website en doe je het één keer voor."}</p>`, async (f) => { const t = await zet("", "POST", { waar: app ? "telefoon" : "server", ...uitVelden(f) }); st.r = { ...t, stappen: [] }; ga(t.id); await open("voordoen"); }, { knop: "Verder" }),
     wijzig: () => ds.venster(`<h3>Webtaak wijzigen</h3>${velden(st.r)}`, (f) => bewaar(uitVelden(f))),
     weg: async () => { const t = st.r; if (!confirm(`${t.naam} weghalen? Wat hij ophaalde blijft in Bestanden staan.`)) return; await zet(`/${t.id}`, "DELETE"); app?.webtaakVergeet(t.id, true); melding("Weggehaald."); history.replaceState(history.state, "", "#deel/webtaken/"); await show(""); },
+    kiezen: () => { const t = st.r; ds.venster(`<h3>${nuKop(t)}</h3><ul class="file-list wt-keuzes">${keuzes(t).map(keuze).join("")}</ul>`); $(".wt-keuzes", dlg).onclick = (e) => { const b = e.target.closest("[data-nr]"); if (b) { dlg.close(); doe.kies(b); } }; },
+    kies: (b) => {
+      const t = st.r, k = t.herstel.lijst[Number(b.dataset.nr)], n = naamVan(t.stappen[t.stap - 1]), kan = t.waar === "telefoon" ? app && telefoon().hier.includes(t.id) : t.server.kan;
+      ds.venster(`<h3>Is dit het?</h3><p>${n ? `${`Eerst: “${esc(n)}”`}<br>` : ""}${`Nu: “${esc(k.tekst)}”`}</p>${k.vraag ? `<p>${"Dit verstuurt of wijzigt iets. Hij loopt dan alleen als jij erbij bent en ja zegt."}</p>` : ""}<p class="muted">${"Kijk of het klopt, want ook een AI vergist zich. Is het toch niet de goede, dan draai je dit weer terug."}</p>`,
+        async () => { await zet(`/${t.id}/herstel`, "POST", { op: t.herstel.op, kies: Number(b.dataset.nr) }); await teken(); if (kan) setTimeout(() => void probeer(() => open("spelen"))); else melding("Onthouden. De volgende keer gebruikt hij dit."); }, { knop: kan ? "Ja, probeer het nu" : "Ja, dit is het" });
+    },
+    terug: async () => { await zet(`/${st.r.id}/herstel`, "DELETE"); melding("Teruggedraaid."); await teken(); },
     voordoen: () => open("voordoen"), inloggen: () => open("inloggen"), nu: () => open("spelen"), kijk: () => venster(st.r.bezig, st.r, "spelen"), planning, stappen,
     map: async () => {
       const inkoop = (await zet("", "GET")).inkoop, l = [["cloud", "map", "Een map in Bestanden", ""], ["zelf", "hand", "Een eigen map", `Webtaken/${st.r.naam}`], ...(inkoop ? [["@inkoop", "bon", "Je administratie", "Leest facturen en zet ze klaar bij Werk"]] : [])];
@@ -110,12 +136,12 @@ export function createWebtaken(kit) {
     const mij = ++beurt, id = ID.test(st.sub) ? st.sub : null; let html, r = null;
     try { r = await zet(id ? `/${id}` : "", "GET"); if (mij !== beurt) return; st.r = id ? r : null; st.server = r.server; html = id ? taak(r) : lijst(r); }
     catch (e) { html = leeg("fout", esc(navigator.onLine ? e.message : "Geen verbinding. Probeer het straks opnieuw.")); }
-    if (mij !== beurt) return; st.loopt = id ? !!r && loopt(r) : !!r?.items?.some(loopt); ds.kop("", id && r?.naam ? r.naam : "Webtaken", !!id); vak.innerHTML = html;
+    if (mij !== beurt) return; st.loopt = id ? !!r && loopt(r) : !!r?.items?.some(loopt); ds.kop("", id && r?.naam ? r.naam : "Webtaken", !!id); vak.innerHTML = html; if (id && r) void vraagAi(r);
   }
   delen.verversen.houdBij(() => st.open && st.loopt, async () => { await teken(); return st.loopt; });
   vak.addEventListener("click", async (e) => {
     const b = e.target.closest("[data-doe],[data-blad]"); if (!b) return; if (b.dataset.blad) { ds.blad += Number(b.dataset.blad); return teken(); }
-    b.disabled = true; await probeer(() => doe[b.dataset.doe]()); b.disabled = false;
+    b.disabled = true; await probeer(() => doe[b.dataset.doe](b)); b.disabled = false;
   });
   if (app) {
     // Terug van de website op je telefoon. Net voorgedaan: meteen vragen wanneer het moet, want daar ging het om.
@@ -128,5 +154,5 @@ export function createWebtaken(kit) {
     });
   }
   async function show(sub = "") { if (sub !== st.sub) { ds.blad = 0; st.r = null; vak.innerHTML = ""; } st.sub = sub; await teken(); }
-  return { show: (sub) => { st.open = true; return show(sub); }, leave: () => { st.open = false; }, ververs: () => teken() };
+  return { show: (sub) => { st.open = true; return show(sub); }, leave: () => { st.open = false; st.rem?.abort(); }, ververs: () => teken() };
 }

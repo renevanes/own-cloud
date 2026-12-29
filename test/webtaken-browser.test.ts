@@ -42,7 +42,7 @@ async function logIn(v: string) {
 }
 
 before(async () => { open.test = true; tempo.tussen = () => 20; tempo.zoek = 4_000; tempo.haal = 6_000; site = await nepWebsite(); nagebootst.poort = site.poort; app = await buildApp(); setPassword("een-lang-wachtwoord"); token = createToken(); await app.inject({ method: "PUT", url: "/api/uitbreidingen/webtaken", payload: { aan: true }, headers: { authorization: `Bearer ${token}` } }); });
-beforeEach(() => { for (const t of ["webtaken", "webtaak_keren", "webtaak_bestanden", "webtaak_sessies", "files", "meldingen"]) db.prepare(`DELETE FROM ${t}`).run(); Object.assign(site.stand, { maand: 11, mens: false, ander: false }); site.log.length = 0; site.besteld = 0; });
+beforeEach(() => { for (const t of ["webtaken", "webtaak_keren", "webtaak_bestanden", "webtaak_sessies", "webtaak_herstel", "files", "meldingen"]) db.prepare(`DELETE FROM ${t}`).run(); Object.assign(site.stand, { maand: 11, mens: false, ander: false, menu: "" }); site.log.length = 0; site.besteld = 0; });
 after(async () => { await app.close(); await site.sluit(); fs.rmSync(tmp, { recursive: true, force: true }); });
 
 test("het hok: niet bij bestanden, andere poorten, andere programma's of UDP", { skip }, async () => {
@@ -81,6 +81,24 @@ test("past er iets niet meer, dan stopt hij met een reden en gokt hij niet", { s
   const id = await klaarTaak([OPEN, FACTUREN, { doe: "download", wat: { rol: "link", plek: "a<li<ul", nr: 0, tekst: "Factuur december 2026" }, welke: "deze" }]); site.stand.ander = true; assert.equal(await loop(id), "knop 3");
   site.stand.mens = true; assert.equal(await loop(id), "mens 1"); site.stand.mens = false; db.prepare("DELETE FROM webtaak_sessies").run(); assert.equal(await loop(id), "inloggen 1");
   db.prepare("UPDATE webtaken SET domeinen = '[\"anders.nl\"]'").run(); assert.equal(await loop(id), "domein 1");
+});
+
+test("heet een knop anders, dan wijs jij aan wat het nu is en werkt de taak weer; zonder jou verandert er niets", { skip }, async () => {
+  const id = await klaarTaak([OPEN, FACTUREN, { doe: "download", wat: { rol: "link", plek: "a<li<ul", nr: 0, tekst: "Factuur december 2026" }, welke: "eerste" }]), van = () => doe("GET", `/${id}`), wijs = async (naam: string) => { const { herstel: h } = await van(); return call("POST", `/${id}/herstel`, { op: h.op, kies: h.lijst.findIndex((k: { tekst: string }) => k.tekst === naam) }); };
+  site.stand.menu = "Nota's en betalingen"; assert.equal(await loop(id), "knop 2"); let t = await van(); const namen = t.herstel.lijst.map((k: { tekst: string }) => k.tekst); assert.equal(namen[0], "Nota's en betalingen"); assert.equal(t.herstel.terug, false);
+  assert.deepEqual([...namen].sort(), ["Bestelling plaatsen", "Klantenservice", "Klein venster", "Mijn gegevens", "Nota's en betalingen", "Verbruik", "Zoeken"]); assert.deepEqual(t.herstel.lijst.filter((k: { vraag: boolean }) => k.vraag).map((k: { tekst: string }) => k.tekst), ["Bestelling plaatsen"]);
+  // De verkeerde: dat merk je aan de volgende stap, en dan draai je het terug.
+  assert.equal((await wijs("Klantenservice")).statusCode, 200); assert.equal(await loop(id), "knop 3"); t = await van(); assert.equal(t.herstel.terug, true); await doe("DELETE", `/${id}/herstel`); t = await van(); assert.equal(`${t.reden} ${t.stap}`, "knop 2"); assert.equal(t.stappen[1].wat.tekst, "Mijn facturen"); assert.equal(t.herstel.lijst.length, 7);
+  // De goede: hij is meteen weer aan de beurt.
+  assert.equal((await wijs("Nota's en betalingen")).statusCode, 200); await webtaakRonde(); t = await van(); assert.equal(t.reden, "", JSON.stringify(t.keren[0])); assert.equal(t.keren[0].nieuw, 1); assert.equal(t.herstel, null); assert.equal(db.prepare("SELECT COUNT(*) FROM webtaak_herstel").pluck().get(), 0);
+});
+
+test("wijs je een knop aan die iets verstuurt, dan loopt de taak voortaan alleen met jouw ja; een veld en een getal kunnen ook anders heten", { skip }, async () => {
+  let id = await klaarTaak([OPEN, { doe: "klik", wat: { rol: "knop", plek: "button<main", nr: 9, tekst: "Kopen" } }]); assert.equal(await loop(id), "knop 2"); let t = await doe("GET", `/${id}`); const i = t.herstel.lijst.findIndex((k: { tekst: string }) => k.tekst === "Bestelling plaatsen");
+  await doe("POST", `/${id}/herstel`, { op: t.herstel.op, kies: i }); t = await doe("GET", `/${id}`); assert.equal(t.vraagtJa, true); await webtaakRonde(); assert.equal(site.besteld, 0); await doe("DELETE", `/${id}`);
+  id = await klaarTaak([OPEN, { doe: "vul", wat: { rol: "veld", plek: "input<div", nr: 7, naam: "zoekterm", label: "Trefwoord" }, tekst: "gas" }]); assert.equal(await loop(id), "veld 2"); t = await doe("GET", `/${id}`); assert.deepEqual(t.herstel.lijst.map((k: { tekst: string }) => k.tekst).sort(), ["Vanaf", "Zoekwoord"]); await doe("DELETE", `/${id}`);
+  id = await klaarTaak([OPEN, { doe: "lees", wat: { rol: "tekst", plek: "b<div", nr: 7, label: "Gebruik deze maand" }, naam: "Stroom" }]); assert.equal(await loop(id), "tekst 2"); t = await doe("GET", `/${id}`); const k = t.herstel.lijst.findIndex((x: { tekst: string }) => x.tekst === "Verbruik"); assert.equal(k, 0); assert.equal(t.herstel.lijst[k].bij, "111 kWh");
+  await doe("POST", `/${id}/herstel`, { op: t.herstel.op, kies: k }); await webtaakRonde(); t = await doe("GET", `/${id}`); assert.equal(t.reden, ""); assert.deepEqual(t.keren[0].gelezen, { Stroom: "111 kWh" });
 });
 
 test("iets bestellen gebeurt nooit vanzelf, ook niet als het voordoen dat niet zei; met een ja van jou wel", { skip }, async () => {

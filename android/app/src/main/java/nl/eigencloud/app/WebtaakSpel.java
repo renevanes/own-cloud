@@ -90,6 +90,19 @@ final class WebtaakSpel {
         }
     }
 
+    /** Staat er iets anders dan bij het voordoen, dan wat er nu wel op de pagina staat. Je cloud laat je daaruit kiezen (src/webtaken/herstel.ts). Lukt dat niet, dan niets. */
+    List<Object> kandidaten(List<Object> stappen, String reden) throws InterruptedException {
+        Object s = stap > 0 && stap <= stappen.size() ? stappen.get(stap - 1) : null;
+        Object wat = Json.path(s, "wat");
+        if (wat == null || !List.of("knop", "veld", "tekst", "twijfel").contains(reden)) return List.of();
+        String welke = Json.str(s, "welke");
+        try {
+            return Json.listAt(p.robot(roep("kandidaten", wat, welke == null ? "deze" : welke)), "lijst");
+        } catch (Mis e) {
+            return List.of();
+        }
+    }
+
     private Map<String, Object> kijk() throws Mis, InterruptedException {
         Map<String, Object> s = p.rust();
         if (Json.truthy(s.get("mens"))) throw new Mis("mens");

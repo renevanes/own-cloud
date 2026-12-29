@@ -38,8 +38,10 @@ public final class WebtaakSpelTest {
         @Override public void gelezen(String naam, String waarde) { gelezen.put(naam, waarde); }
 
         /** Geeft de reden, met de stap erachter; "" is gelukt. */
+        WebtaakSpel s;
+
         String speel(String stappen) throws Exception {
-            WebtaakSpel s = new WebtaakSpel(this, this);
+            s = new WebtaakSpel(this, this);
             s.tussen = 1; s.zoek = 30; s.haal = 30; s.tel = 5;
             log.clear();
             try { s.speel(Json.listAt(Json.parse("{\"s\":" + stappen.replace("DOEL", "{\"rol\":\"knop\",\"plek\":\"button<main\",\"nr\":0,\"tekst\":\"Een knop met een heel lange tekst erop\"}") + "}"), "s")); return ""; } catch (WebtaakSpel.Mis e) { return e.reden + " " + s.stap; }
@@ -71,6 +73,14 @@ public final class WebtaakSpelTest {
         // Iets is anders dan bij het voordoen.
         p.antwoord.put("zoek", "{\"n\":0,\"waarom\":\"geen\"}");
         is("knop 2", p.speel("[" + open + klik + "]"));
+        // Wat er dan wel staat, gaat mee naar je cloud: daar wijst iemand aan wat het nu is.
+        List<Object> stap = Json.listAt(Json.parse("{\"s\":[{\"doe\":\"open\"},{\"doe\":\"download\",\"welke\":\"alle\",\"wat\":{\"rol\":\"link\"}}]}"), "s");
+        p.antwoord.put("kandidaten", "{\"lijst\":[{\"tekst\":\"Nota's\"}]}");
+        p.log.clear();
+        is("[{tekst=Nota's}]", p.s.kandidaten(stap, "knop"));
+        is("[kandidaten({\"rol\":\"link\"},\"alle\")]", p.log);
+        is("[]", p.s.kandidaten(stap, "website"));
+        is("[]", p.s.kandidaten(List.of(), "knop"));
         is("veld 2", p.speel("[" + open + "{\"doe\":\"vul\",\"wat\":DOEL,\"tekst\":\"x\"}]"));
         p.antwoord.put("zoek", "{\"n\":0,\"waarom\":\"twijfel\"}");
         is("twijfel 2", p.speel("[" + open + klik + "]"));
