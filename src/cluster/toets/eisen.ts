@@ -21,6 +21,7 @@ export const KIESBAAR = CRITERIA.filter((c) => c.id !== "prijs").map((c) => c.id
 const PROFIEL: Record<string, Eisen> = {
   goedkoopst: { security: 1 },
   zuinig: { security: 1, vertrek: 1 },
+  telefoon: { security: 1, betrouwbaar: 1, privacy: 1 },
   voordelig: { security: 1, betrouwbaar: 1, privacy: 1 },
   gewoon: { security: 2, betrouwbaar: 1, privacy: 1, vertrek: 1 },
   veilig: { security: 3, betrouwbaar: 2, privacy: 2, vertrek: 1 },

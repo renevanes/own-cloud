@@ -33,7 +33,7 @@ test("profiel op de telefoon: kiezen na een voorbeeld, bijstellen en doorvoeren"
   const root = page.locator('.settings-sec[data-sec="profiel"]'), dlg = page.locator("dialog[open]");
   const shot = async (naam: string) => { if (process.env.SCHERM) await page.waitForTimeout(500), await page.screenshot({ path: `${process.env.SCHERM}/${naam}.png` }); };
   const hoog = () => page.evaluate(() => document.querySelector("#tab-instellingen")!.scrollHeight / innerHeight);
-  await expect(root.locator("[data-profiel]")).toHaveCount(8); await expect(root).toContainText("Aanrader"); await expect(page.getByRole("navigation", { name: "Plek in het menu" })).toBeVisible(); // de regel met waar je bent hoort bij de hoogte
+  await expect(root.locator("[data-profiel]")).toHaveCount(9); await expect(root).toContainText("Aanrader"); await expect(page.getByRole("navigation", { name: "Plek in het menu" })).toBeVisible(); // de regel met waar je bent hoort bij de hoogte
   expect(await hoog()).toBeLessThan(1.3); await shot("kiezen");
 
   // Het goedkoopste: van alles één, met het risico er open bij. Bekijken verandert niets.
@@ -60,6 +60,9 @@ test("profiel op de telefoon: kiezen na een voorbeeld, bijstellen en doorvoeren"
   await dlg.locator("summary", { hasText: "Wat dit betekent" }).click(); await expect(dlg).toContainText("Even offline");
   await dlg.locator("[data-standaard]").click(); await expect(schuif("uitval")).toHaveValue("2"); await expect(dlg).toContainText("2 met al je gegevens"); await expect(dlg.locator("[data-standaard]")).toBeHidden();
   await dlg.locator("summary", { hasText: "Wat dit betekent" }).click();
+  // Je telefoon in plaats van een derde server: een server minder, met het risico er meteen bij.
+  await schuif("beslist").fill("1"); await expect(tekst("beslist")).toContainText("Je telefoon"); await expect(prijs).toContainText("2 servers"); await expect(dlg).toContainText("Koppel daarna je telefoon bij Meebeslissen"); await shot("bijstellen-telefoon");
+  await schuif("beslist").fill("0"); await expect(prijs).toContainText("3 servers");
   // Slepen, en met de pijltjes.
   await schuif("uitval").scrollIntoViewIfNeeded(); const vlak = (await schuif("uitval").boundingBox())!, y = vlak.y + vlak.height / 2;
   await page.mouse.move(vlak.x + vlak.width / 2, y); await page.mouse.down(); await page.mouse.move(vlak.x + 4, y, { steps: 5 }); await page.mouse.up(); await expect(schuif("uitval")).toHaveValue("0");
@@ -72,7 +75,7 @@ test("profiel op de telefoon: kiezen na een voorbeeld, bijstellen en doorvoeren"
   await shot("bijstellen-servers"); await dlg.locator(".primary").click(); await expect(dlg).toHaveCount(0);
   await expect(root).toContainText("door jou bijgesteld"); expect([v.rust, v.max]).toEqual([2, 45.5]);
   // Vanuit een ander profiel beginnen: de schuiven staan dan zoals dat profiel, en er is nog niets gekozen.
-  await root.locator("summary", { hasText: "Kies een profiel" }).click(); await root.locator('[data-profiel="ruim"]').click(); await dlg.locator("[data-schuif]").click();
+  await root.locator("summary", { hasText: "Kies een profiel" }).click(); await root.locator("summary", { hasText: "Sneller, of meer ruimte" }).click(); await root.locator('[data-profiel="ruim"]').click(); await dlg.locator("[data-schuif]").click();
   await expect(schuif("ruimte")).toHaveValue("2"); await expect(prijs).toContainText("per maand"); await dlg.locator("[data-dicht]").click(); await expect(dlg).toHaveCount(0); expect(v.profiel).toBe("gewoon");
   await root.locator("summary", { hasText: "Advies" }).click();
 

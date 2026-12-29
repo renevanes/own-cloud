@@ -100,40 +100,76 @@ public final class Http {
     /** Minimal HTTP/1.1 client (Connection: close; Content-Length or chunked responses). */
     static Response rawRequest(String method, String url, Map<String, String> headers, byte[] body, int timeoutMs) throws IOException {
         URL u = new URL(url);
-        boolean tls = "https".equalsIgnoreCase(u.getProtocol());
-        int port = u.getPort() != -1 ? u.getPort() : (tls ? 443 : 80);
-        Socket s = new Socket();
+        Vast v = new Vast(url, null, timeoutMs);
         try {
-            s.connect(new InetSocketAddress(u.getHost(), port), timeoutMs);
-            s.setSoTimeout(timeoutMs);
-            if (tls) {
-                // Hostnaam controleren: een kale SSLSocket doet dat niet vanzelf (wel nodig: hier gaan API-tokens over).
-                javax.net.ssl.SSLSocket ssl = (javax.net.ssl.SSLSocket) ((SSLSocketFactory) SSLSocketFactory.getDefault()).createSocket(s, u.getHost(), port, true);
-                javax.net.ssl.SSLParameters p = ssl.getSSLParameters();
-                p.setEndpointIdentificationAlgorithm("HTTPS");
-                ssl.setSSLParameters(p);
-                ssl.startHandshake();
-                s = ssl;
+            Map<String, String> h = new LinkedHashMap<>();
+            if (headers != null) h.putAll(headers);
+            h.put("Connection", "close");
+            v.stuur(method, u.getFile().isEmpty() ? "/" : u.getFile(), h, body);
+            return v.lees(timeoutMs);
+        } finally {
+            v.dicht();
+        }
+    }
+
+    /**
+     * Een verbinding die openblijft voor meer verzoeken na elkaar (HTTP/1.1). Met {@code naam} gaat hij naar het adres in de url, maar vraagt en
+     * controleert hij het certificaat van die naam: zo bereik je één bepaalde server van je cloud.
+     */
+    static final class Vast {
+        private final Socket s;
+        private final String host;
+        private String method = "GET";
+
+        Vast(String url, String naam, int timeoutMs) throws IOException {
+            URL u = new URL(url);
+            boolean tls = "https".equalsIgnoreCase(u.getProtocol()), gewoon = u.getPort() == -1 || u.getPort() == u.getDefaultPort();
+            int port = u.getPort() != -1 ? u.getPort() : (tls ? 443 : 80);
+            String wie = naam == null ? u.getHost() : naam;
+            host = wie + (gewoon ? "" : ":" + u.getPort());
+            Socket kaal = new Socket(), klaar = null;
+            try {
+                kaal.connect(new InetSocketAddress(u.getHost(), port), timeoutMs);
+                kaal.setSoTimeout(timeoutMs);
+                klaar = kaal;
+                if (tls) {
+                    // Hostnaam controleren: een kale SSLSocket doet dat niet vanzelf (wel nodig: hier gaan API-tokens over).
+                    javax.net.ssl.SSLSocket ssl = (javax.net.ssl.SSLSocket) ((SSLSocketFactory) SSLSocketFactory.getDefault()).createSocket(kaal, wie, port, true);
+                    klaar = null;
+                    javax.net.ssl.SSLParameters p = ssl.getSSLParameters();
+                    p.setEndpointIdentificationAlgorithm("HTTPS");
+                    ssl.setSSLParameters(p);
+                    ssl.startHandshake();
+                    klaar = ssl;
+                }
+            } finally {
+                if (klaar == null) kaal.close();
             }
-            String path = u.getFile().isEmpty() ? "/" : u.getFile();
+            s = klaar;
+        }
+
+        void stuur(String method, String path, Map<String, String> headers, byte[] body) throws IOException {
+            this.method = method;
             StringBuilder h = new StringBuilder();
             h.append(method).append(' ').append(path).append(" HTTP/1.1\r\n");
-            boolean defaultPort = u.getPort() == -1 || u.getPort() == u.getDefaultPort();
-            h.append("Host: ").append(u.getHost()).append(defaultPort ? "" : ":" + u.getPort()).append("\r\n");
-            if (headers != null) {
-                for (Map.Entry<String, String> e : headers.entrySet()) {
-                    String k = e.getKey().toLowerCase(Locale.ROOT);
-                    if (k.equals("host") || k.equals("content-length") || k.equals("connection")) continue;
-                    h.append(e.getKey()).append(": ").append(e.getValue()).append("\r\n");
-                }
+            h.append("Host: ").append(host).append("\r\n");
+            for (Map.Entry<String, String> e : headers.entrySet()) {
+                String k = e.getKey().toLowerCase(Locale.ROOT);
+                if (k.equals("host") || k.equals("content-length")) continue;
+                h.append(e.getKey()).append(": ").append(e.getValue()).append("\r\n");
             }
-            h.append("Content-Length: ").append(body == null ? 0 : body.length).append("\r\n");
-            h.append("Connection: close\r\n\r\n");
+            h.append("Content-Length: ").append(body == null ? 0 : body.length).append("\r\n\r\n");
+            // In één keer: twee stukjes zijn op een telefoon ook twee keer zendtijd.
+            ByteArrayOutputStream uit = new ByteArrayOutputStream();
+            uit.write(Bytes.utf8(h.toString()));
+            if (body != null) uit.write(body);
             OutputStream os = s.getOutputStream();
-            os.write(Bytes.utf8(h.toString()));
-            if (body != null) os.write(body);
+            os.write(uit.toByteArray());
             os.flush();
+        }
 
+        Response lees(int maxMs) throws IOException {
+            s.setSoTimeout(maxMs);
             InputStream in = s.getInputStream();
             String statusLine = readLine(in);
             String[] parts = statusLine.split(" ", 3);
@@ -152,17 +188,18 @@ public final class Http {
                     String sz = readLine(in);
                     int semi = sz.indexOf(';');
                     int n = Integer.parseInt((semi >= 0 ? sz.substring(0, semi) : sz).trim(), 16);
-                    if (n == 0) break;
-                    out.write(readN(in, n));
+                    if (n > 0) out.write(readN(in, n));
                     readLine(in);
+                    if (n == 0) break;
                 }
                 data = out.toByteArray();
             } else if (hs.containsKey("content-length")) data = readN(in, Integer.parseInt(hs.get("content-length")));
             else data = Bytes.readAll(in);
             return new Response(status, data, hs);
-        } finally {
-            s.close();
         }
+
+        /** Mag vanaf een andere draad: wie nog zat te lezen krijgt een fout. */
+        void dicht() { try { s.close(); } catch (IOException e) { /* was al dicht */ } }
     }
 
     private static String readLine(InputStream in) throws IOException {

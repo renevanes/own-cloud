@@ -135,6 +135,7 @@ final class Clouds {
         KluisWekker.forget(hier);
         FactuurSites.vergeetAlles(hier);
         Goedkeuren.vergeet(hier);
+        ScheidsDienst.vergeet(hier);
         CloudLogin.forget(hier);
         OfflineSleutel.vergeet(hier);
         Push.forgetLocal(hier);

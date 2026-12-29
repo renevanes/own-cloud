@@ -92,6 +92,8 @@ function vanVraag(req: FastifyRequest, sessie: Sessie | null): Rij | undefined {
   const v = getal(req);
   return (sessie && vanSessie(sessie.id)) ?? (v ? bijSleutel(hash(v)).find((r) => !sessie || r.user_id === 0 || r.user_id === sessie.user) : undefined);
 }
+/** Het toestel van deze sessie, voor een onderdeel dat iets aan een toestel hangt (src/cluster/telefoon). */
+export const toestelVan = (req: FastifyRequest): string | undefined => (req.sessionId ? vanSessie(req.sessionId)?.id : undefined);
 const zeg = (r: Rij | undefined): Afgesloten => (r?.dicht_op ? { afgesloten: { door: r.dicht_door === null ? "" : getUser(r.dicht_door)?.name ?? "", op: r.dicht_op } } : {});
 export function stand(req: FastifyRequest, sessie: Sessie | null): Afgesloten {
   try { return zeg(vanVraag(req, sessie)); } catch { return {}; } // een server die de tabel nog niet heeft

@@ -47,7 +47,7 @@ const zelfdePlek = (n: { provider: string; region: string | null }, o: { aanbied
 
 /** Op elke server, elke minuut: tel wat er naar je opslag en je andere servers gaat. Er kan een server of opslag bij zijn gekomen. */
 export const volgAlles = (svc: ClusterService) =>
-  volg([...svc.cfg.stores.map((s) => (s.eigen ? null : adresVan(s))), ...svc.raft.members.filter((m) => m.id !== svc.self.id).flatMap((m) => [herkomst(m.clusterUrl), herkomst(m.apiUrl)])]);
+  volg([...svc.cfg.stores.map((s) => (s.eigen ? null : adresVan(s))), ...svc.raft.servers.filter((m) => m.id !== svc.self.id).flatMap((m) => [herkomst(m.clusterUrl), herkomst(m.apiUrl)])]);
 
 const min = (a: Tel, b: Tel | undefined): Tel => (b ? [a[0] - b[0], a[1] - b[1]] : a);
 /**

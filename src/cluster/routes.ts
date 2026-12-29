@@ -18,6 +18,7 @@ import { wieVraagt } from "../security/onderhoud.js";
 import { keuze, klaar, stand, standaard } from "../onderhoud/keuze.js";
 import { onderhoudMet } from "../security/onderhoud.js";
 import { eigenServerRoutes } from "./eigenroutes.js";
+import { telefoonRoutes } from "./telefoon/routes.js";
 import { cloudRoutes } from "./clouds.js";
 import { aanbiederRoutes } from "./aanbiederroutes.js";
 import { zelfLijst } from "./aanbiedereigen.js";
@@ -67,7 +68,7 @@ export function clusterRoutes(app: FastifyInstance) {
   onderdelenRoutes(app, () => svc);
   prijzenRoutes(app, () => svc);
   toetsRoutes(app, () => svc);
-  eigenServerRoutes(app, () => svc);
+  eigenServerRoutes(app, () => svc); telefoonRoutes(app, () => svc);
 
   /** Status van déze node (wordt niet doorgestuurd naar de leider). */
   app.get("/api/cluster/local", async () => (svc ? { enabled: true, ...svc.raft.status() } : { enabled: false }));
@@ -99,6 +100,8 @@ export function clusterRoutes(app: FastifyInstance) {
       lastSeq: lastSeq(db),
       durableSeq: st.durableSeq,
       sleeping: svc.getSetting("cluster_mode") === "sleeping",
+      /** Beslist er nu een telefoon mee? Dan telt die als scheidsrechter. */
+      telefoon: !!svc.raft.stemtTelefoon,
       policy: svc.policy(),
       providers: Object.keys(svc.cfg.providers),
       stores: svc.stores.map((s) => ({ name: s.name, purpose: s.purpose, country: s.config.country ?? null, uploadedSeq: svc!.storeProgress.get(s.name) ?? null })),

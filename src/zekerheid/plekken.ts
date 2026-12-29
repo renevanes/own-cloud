@@ -21,18 +21,23 @@ export interface Plek {
   kaart?: string;
   /** Doet deze plek het nu? */
   werkt: boolean;
+  /** Een scheidsrechter die een telefoon is (cluster/telefoon). */
+  telefoon?: boolean;
 }
 /** door = werkt verder; stil = alles staat er nog, maar de cloud wacht; terug = opnieuw opbouwen uit een back-up; thuis = alleen de kopie thuis is over. */
 export type Uitslag = "door" | "stil" | "terug" | "thuis" | "weg";
 export const ERNST: Uitslag[] = ["door", "stil", "terug", "thuis", "weg"];
 
+/** De telefoon van de eigenaar, als die meebeslist. Waar hij is weten we niet, en hoeft ook niet: hij reist met iemand mee. */
+export const telefoonPlek = (werkt: boolean): Plek => ({ soort: "getuige", telefoon: true, stad: null, land: null, cloud: null, naam: "je telefoon", werkt });
 const STEMT = new Set<Soort>(["hoofd", "reserve", "getuige"]);
 /** Plekken met een volledige kopie. De derde server beslist alleen mee en heeft geen gegevens. */
 export const metGegevens = (p: Plek[]) => p.filter((x) => x.soort !== "getuige");
 
 /** Wat er over is als alles waarvoor `weg` geldt tegelijk wegvalt. Wat het nu al niet doet, telt nergens mee. */
 export function uitval(plekken: Plek[], weg: (p: Plek) => boolean): Uitslag {
-  const alle = plekken.filter((p) => STEMT.has(p.soort)), over = plekken.filter((p) => p.werkt && !weg(p));
+  // Een telefoon die er niet is, stemt ook niet mee: dan beslist de hoofdserver alleen.
+  const alle = plekken.filter((p) => STEMT.has(p.soort) && !(p.telefoon && !p.werkt)), over = plekken.filter((p) => p.werkt && !weg(p));
   const servers = over.filter((p) => STEMT.has(p.soort)), data = servers.some((p) => p.soort !== "getuige");
   if (data && !neemtOver(alle.map((p) => ({ kind: p.soort === "getuige" ? "witness" : "data" })))) return servers.some((p) => p.soort === "hoofd") ? "door" : "stil";
   if (data) return servers.length > alle.length / 2 ? "door" : "stil";

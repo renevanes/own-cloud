@@ -63,6 +63,7 @@ stopt). Code, schermen en taken nemen dus nooit een vaste indeling aan.
 |---|---|---|
 | 1 dataserver, met of zonder scheidsrechters | Stil tot hij terug is, of `wake` uit de opslag | Werkt door |
 | 2 dataservers zonder scheidsrechter | Stil tot hij terug is; de reserve heeft alles | Werkt door |
+| 2 dataservers en een telefoon die meebeslist | De reserve neemt het over als de telefoon bereikbaar is; anders stil tot een van de twee terug is | Werkt door |
 | 2 of meer dataservers, samen 3 of meer servers | Een ander neemt het over | Werkt door zolang meer dan de helft er is |
 
 - **Wie meestemt** (`src/cluster/stemmers.ts`): kan geen ander het vanzelf overnemen (minder dan drie servers, of maar één met gegevens), dan stemt alleen de
@@ -77,6 +78,28 @@ stopt). Code, schermen en taken nemen dus nooit een vaste indeling aan.
 - **Wat het scherm zegt** volgt uit de indeling: `web/shared/serverindeling.js` in de webapp, `uitval` in `src/zekerheid/plekken.ts` op de server.
 - **Tests**: `test/indeling-regels.test.ts` (alle combinaties, zonder servers), `test/stemmers.test.ts` (echte verkiezingen met toeval) en
   `test/indelingen.test.ts` (vier indelingen met echte servers: alle schermen, de taken, opslaan, en wat er onderweg wegvalt).
+
+## Je telefoon beslist mee
+
+Een scheidsrechter hoeft geen gegevens te hebben, alleen te onthouden op wie hij stemde. Dat kan een telefoon ook, en dan is er geen derde server nodig (`src/cluster/telefoon`).
+Het staat uit tot de eigenaar een telefoon koppelt bij Meebeslissen.
+
+- **Wanneer hij telt.** Alleen met precies twee dataservers en zonder scheidsrechter, en alleen zolang de telefoon én de reserve er zijn. Valt een van beide weg, dan stemt alleen de
+  hoofdserver nog, net als zonder telefoon. Een telefoon die uit staat houdt dus niets op. Er telt er nooit meer dan één tegelijk, ook als er drie gekoppeld zijn.
+- **Het risico.** Staat de telefoon uit op het moment dat de hoofdserver uitvalt, dan ligt de cloud stil tot een van de twee terug is. Er gaat niets verloren. Is de telefoon stil
+  weggevallen, dan merkt de cloud dat na hooguit zo'n vijf minuten; valt de hoofdserver juist in die tijd uit, dan geldt hetzelfde.
+- **Nooit twee leiders.** De regels zijn die van `raft.ts`. De telefoon bewaart zijn stem op schijf voordat het antwoord vertrekt, en geeft een ander pas een stem als hij de leider lang
+  genoeg niet hoorde. Na opnieuw opstarten begint dat wachten opnieuw. Hij stemt nooit op een server die minder ver is dan wat hij al bevestigde.
+- **De lijn.** De telefoon belt zelf elke dataserver op diens eigen adres en laat één vraag openstaan (`POST /scheids/lijn`, tussen 1 en 4 minuten). Wil een server iets weten, dan komt het
+  antwoord daar meteen uit. Zo werkt het ook achter elke router, en hoeft de telefoon niet wakker te blijven.
+- **Wat hij mag.** Hij krijgt een eigen sleutel die alleen voor deze lijn werkt; de servers bewaren er een hash van. De clustersleutel krijgt hij nooit. Weghalen bij Meebeslissen, of het
+  toestel afsluiten bij Toestellen, maakt de sleutel meteen waardeloos.
+- **In Profiel** is het de trede `beslist`, en het profiel "Reserve met je telefoon". Staat er al een scheidsrechter, dan blijft die tot de telefoon 24 uur gemeten is en minstens 90% van de
+  tijd bereikbaar was. Hem weghalen gebeurt nooit vanzelf. Met drie clouds (de zwaarste trede bij uitval) beslist altijd een server mee.
+- **De app** (`ScheidsDienst.java`, regels in `android/core`: `Scheidsrechter` en `ScheidsLijn`) draait als dienst op de voorgrond met een stille regel in de meldingen. Voor de slaapstand is de
+  uitzondering op het batterijbeheer nodig; de app vraagt die na het koppelen. Een server in huis vraagt vanaf Android 17 ook toestemming voor je thuisnetwerk.
+- **Tests**: `test/telefoon-stem.test.ts` (toeval, met telefoons die wegvallen, opnieuw starten en traag zijn), `test/telefoon-cloud.test.ts` (echte servers), `ScheidsTest.java`,
+  `scripts/android-scheids.ts` (de Java-code tegen echte servers), en "Meebeslissen" in `test/toestel/telefoon.ts` (een slapende telefoon).
 
 ## Afhankelijkheden: wat kan wegvallen?
 
@@ -449,7 +472,7 @@ weggehaald als geen enkele rij het meer gebruikt.
 - **De DNS bijhouden**: de hoofdserver kijkt elke tien minuten of de adressen kloppen, en stuurt alleen wat anders is (`src/cluster/dnsgezet.ts`). Alles gaat opnieuw na
   een wissel van hoofdserver, één keer per dag, en met de knop DNS-records bijwerken bij Gezondheid. Gaat het mis, dan wacht hij steeds langer, of zo lang als de aanbieder vraagt.
 - **deSEC** hanteert standaard een minimale TTL van 1 uur. Dat is geen probleem voor failover (die hangt niet van DNS af), alleen voor het toevoegen van nieuwe IP-adressen.
-- **Scheidsrechter**: elke server die stemt maar geen gegevens heeft volstaat, dus ook een kleine machine thuis, zoals een Raspberry Pi (zie Eigen servers).
+- **Scheidsrechter**: je telefoon kan het zijn (zie [Je telefoon beslist mee](#je-telefoon-beslist-mee)), en elke server die stemt maar geen gegevens heeft volstaat, dus ook een kleine machine thuis, zoals een Raspberry Pi (zie Eigen servers).
 - **De aanbieder van een draaiende server** kan in theorie altijd bij het geheugen. Versleuteling beschermt je opslag, je back-ups en de perioden waarin alles slaapt.
 - **Tijd**: de nodes vergelijken tijdstempels (±60 s), dus NTP moet aan staan. Cloud-init installeert chrony.
 

@@ -143,3 +143,14 @@ test("kopie thuis: wachtwoord maken, stappen per merk en weer stoppen", async ({
   page.on("dialog", (d) => d.accept()); await root.locator("summary", { hasText: "Stoppen" }).click(); await root.getByRole("button", { name: "Stoppen met de kopie thuis" }).click();
   await expect(root).not.toContainText("Je NAS is hier nog niet geweest");
 });
+
+test("beslist je telefoon mee, dan staat hij in de tekening, ook als hij even weg is", async ({ page, request }) => {
+  const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
+  await request.post("/__test/reset"); let werkt = true; const tel = () => ({ soort: "getuige", telefoon: true, stad: null, land: null, cloud: null, naam: "je telefoon", werkt });
+  await page.route("**/api/zekerheid", (r) => r.fulfill({ json: met(AMS, FRA, tel(), ...KOPIE) }));
+  const root = await open(page, "zekerheid"), ding = root.locator("#zk-tekening .ct-ding", { hasText: "telefoon" });
+  await expect(ding).toBeVisible(); await expect(root.locator(".zk-stand")).toContainText("Alles werkt"); await shot(page, "zekerheid-telefoon");
+  await root.locator('#zk-tekening .ct-ding[data-plek="2"]').click(); await expect(page.locator("dialog[open]")).toContainText("kan niemand je gegevens lezen"); await page.locator("dialog[open]").getByRole("link", { name: "Hoe het ermee gaat" }).click(); await expect(page).toHaveURL(/#instellingen\/meebeslissen$/);
+  werkt = false; await page.goto("/#instellingen/zekerheid"); await expect(root.locator(".zk-stand")).toContainText("Je telefoon is niet bereikbaar", { timeout: 40_000 }); await expect(root.locator("#zk-tekening")).toContainText("Niet bereikbaar"); await shot(page, "zekerheid-telefoon-weg");
+  expect(errors).toEqual([]);
+});
