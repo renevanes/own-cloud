@@ -248,6 +248,7 @@ export const BLOB_COLUMNS: Record<string, string[]> = {
   mail_wacht: ["raw_path"],
   files: ["path"],
   file_versions: ["path"],
+  archief_beeld: ["path"],
   import_chunks: ["path"],
   kluis_delen: ["path"],
   appbackup_delen: ["path"],

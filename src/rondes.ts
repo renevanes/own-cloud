@@ -50,6 +50,7 @@ import { drainSnoozed } from "./mail/snooze.js";
 import { meldRonde } from "./meldingen/rondes.js";
 import { nabestaandenRonde } from "./nabestaanden/index.js";
 import { ruimVerplaatst } from "./omgevingen/breng.js";
+import { beeldRonde, terugRonde } from "./opslag/archief/terug.js";
 import { startInpakken } from "./opslag/inpakken.js";
 import { drainFaces } from "./photos/faces/index.js";
 import { drainFototijd, fototijdKlaar } from "./photos/fototijd.js";
@@ -92,6 +93,7 @@ export function vasteRondes(app: FastifyInstance) {
   elke(app, 30 * SEC, "bijhouden", () => bijhoudenRonde());
   elke(app, MIN, "ondertekende pdf's", () => tekenRonde());
   elke(app, MIN, "geheimen met een link", () => geheimRonde());
+  elke(app, MIN, "archief", async () => { await terugRonde(); await zwaarRonde("kleinefotos", () => beeldRonde()); });
   elke(app, MIN, "agenda volgen", () => volgRonde());
   elke(app, 5 * MIN, "boekhouden", () => drainBoekhouden());
   elke(app, 5 * MIN, "centraal logboek", () => werkRonde());

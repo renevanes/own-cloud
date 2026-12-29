@@ -276,6 +276,7 @@ export class S3Store implements ObjectStore {
     const bron = `/${this.config.bucket}/${encKey(this.voor + key)}`;
     const r = await this.req("PUT", key, {}, Buffer.alloc(0), undefined, { "x-amz-copy-source": bron, "x-amz-storage-class": klasse, "x-amz-metadata-directive": "COPY" });
     const text = await r.body.text();
+    if (/InvalidObjectState|ObjectNotInActiveTier/.test(text)) throw new InArchief(`${this.name}: ${key} staat in het archief`);
     // S3 kan halverwege een kopie nog een fout geven, met status 200.
     if (r.statusCode >= 300 || /<Error>/.test(text)) throw new Error(`${this.name}: klasse ${klasse} → ${r.statusCode} ${/<Code>([^<]+)/.exec(text)?.[1] ?? ""}`);
   }

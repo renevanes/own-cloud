@@ -663,7 +663,10 @@ export class ClusterService {
   fetchPause = 0;
 
   /** Haalt een bestand op bij een andere server of uit de opslag, ontsleutelt en controleert de hash. */
-  fetchBlob(rel: string, van?: string): Promise<boolean> { return bestanden.fetchBlob(this, rel, van); }
+  fetchBlob(rel: string, van?: string, vraag = true): Promise<boolean> { return bestanden.fetchBlob(this, rel, van, vraag); }
+  /** Bestanden die alleen in het archief te vinden waren, en wanneer we dat zagen (service/bestanden.ts). */
+  readonly inArchief = new Map<string, number>();
+  zetBlob(s: ObjectStore, rel: string, abs: string, size: number) { return bestanden.zetBlob(this, s, rel, abs, size); }
 
   // ───────── Volger ─────────
 

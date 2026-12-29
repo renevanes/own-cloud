@@ -4,7 +4,7 @@ import fs from "node:fs";
 import type { StoreConfig } from "../stores.js";
 import { geenLeider } from "../fence.js";
 import { entriesAfter, lastSeq } from "../changelog.js";
-import { lijsten } from "../verdelen.js";
+import { lijsten, tempo } from "../verdelen.js";
 import { laagVan } from "../lagen.js";
 import { SEGMENT_MAX } from "../inhalen.js";
 import { perPlek } from "../backupdoelen.js";
@@ -47,9 +47,9 @@ export async function unlinkStore(cluster: ClusterService, name: string, over: 1
   const vol = cluster.cfg.stores.filter((s) => s.name !== name && !cluster.toCheck.has(s.name) && (cluster.storeProgress.get(s.name) ?? 0) >= lastSeq(cluster.db!));
   const bestanden = cluster.blobQueueLength() ? await blobsElders(cluster, name) : true;
   if (vol.length < over || (over === 1 && cluster.elders.lijst.length > 0) || !bestanden || cluster.fetchQueue.size) return { ok: false };
-  // Er moet een opslag overblijven die alles meteen kan geven.
-  const lijst = await lijsten(cluster);
-  if (!vol.some((s) => { const l = lijst.get(s.name); return l && ![...l.values()].some((o) => laagVan(o.klasse) === "archief"); })) return { ok: false };
+  // Er moet een opslag overblijven die alles meteen kan geven, op wat iemand zelf in het diepe archief zette na.
+  const lijst = await lijsten(cluster), keus = tempo(cluster);
+  if (!vol.some((s) => { const l = lijst.get(s.name); return l && ![...l].some(([rel, o]) => laagVan(o.klasse) === "archief" && !keus(rel)?.diep); })) return { ok: false };
   // En eentje waaruit echt alles een keer terugkwam. Is dat nog niet zo, dan is die test nu aan de beurt.
   if (heeftInhoud(cluster.db)) {
     const proef = perPlek(cluster, "terug").filter((p) => vol.some((s) => s.name === p.store));
