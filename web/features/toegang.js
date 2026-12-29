@@ -121,6 +121,9 @@ export function createToegang({ api, esc, me, section }) {
       case "noodhulp-stop": return `${a} stopte de noodhulp`;
       case "noodhulp-doet": return `${a} liet als noodhulp ${NOOD_DOET[r.detail] ?? "iets herstellen"}`;
       case "onderhoud": return `${a} ${ONDERHOUD[r.detail] ?? ONDERHOUD.keuze}`;
+      case "webtaak-bij": return `${a} maakte een webtaak op ${r.detail}`;
+      case "webtaak-weg": return `${a} haalde een webtaak op ${r.detail} weg`;
+      case "webtaak-liep": return `De webtaak van ${a} op ${r.detail} liep`;
       case "koppeling-bij": return `${a} koppelde ${r.detail}`;
       case "koppeling-weg": return `${a} haalde de koppeling met ${r.detail} weg`;
       case "ingetrokken": return r.wie === r.over ? `${a} stopte met delen: ${w}` : `${a} trok in wat ${b} deelde: ${w}`;

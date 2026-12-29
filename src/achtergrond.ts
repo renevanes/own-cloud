@@ -53,7 +53,7 @@ const NOG: Record<Taak, () => number | null | undefined> = {
   fototijd: fototijdTeDoen,
   notities: notitiesTeLezen,
   uitschrijven: opnamesInRij,
-  virusscan: nogNaTeKijken,
+  virusscan: nogNaTeKijken, webtaken: () => (db.prepare("SELECT 1 FROM webtaken WHERE waar = 'server' LIMIT 1").get() ? 0 : null),
   inpakken: () => undefined,
   backup: () => (runtime.enabled ? undefined : null),
   backuptest: () => (runtime.enabled ? tel("SELECT COUNT(*) FROM cluster_jobs WHERE type = 'drill' AND status IN ('pending','running')") : null),

@@ -45,6 +45,7 @@ export const TAKEN = {
   fototijd: { titel: "Het nakijken van de tijd van je foto's wacht even" },
   notities: { titel: "Het doorzoekbaar maken van notities wacht even" },
   uitschrijven: { titel: "Het uitschrijven van opnames wacht even" },
+  webtaken: { titel: "Je taken op websites wachten even", kort: true },
   virusscan: { titel: "Het nakijken op virussen wacht even", kort: true },
   inpakken: { titel: "Het opruimen van je opslag wacht even" },
   backup: { titel: "Het maken van een volledige back-up wacht even" },
