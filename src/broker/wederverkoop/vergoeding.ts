@@ -3,20 +3,21 @@
  * van betalen, zodat een andere kostprijs van later het aandeel van een wederverkoper over oude maanden niet verandert.
  */
 import type { Ctx } from "../context.js";
-import { getOrder } from "../db.js";
+import { type PaymentRow, getOrder } from "../db.js";
+import { overJaar } from "../prijs/jaarstand.js";
 import { plekVan } from "../prijs/kern.js";
-import { kostenVan } from "../prijs/kosten.js";
+import { kostenJaar, kostenVan } from "../prijs/kosten.js";
 import { fromCents, toCents, vatSplit } from "../bedrag.js";
 
 /** In centen, excl. btw; onder nul als er geld bij moet. Null zolang de prijs van een server niet is ingevuld. */
 export function overVan(ctx: Ctx, paymentId: string): number | null {
   const al = ctx.db.prepare("SELECT cents FROM betaling_vergoeding WHERE payment_id = ?").get(paymentId) as { cents: number } | undefined;
   if (al) return al.cents;
-  const p = ctx.db.prepare("SELECT order_id, amount, covers FROM payments WHERE id = ? AND paid_at IS NOT NULL AND COALESCE(kind, 'first') IN ('first','recurring','settle')").get(paymentId) as { order_id: string; amount: string | null; covers: string | null } | undefined;
-  const kosten = p ? kostenVan(ctx, plekVan(ctx, getOrder(ctx.db, p.order_id)!)) : null;
+  const p = ctx.db.prepare("SELECT order_id, kind, amount, covers FROM payments WHERE id = ? AND paid_at IS NOT NULL AND COALESCE(kind, 'first') IN ('first','recurring','settle')").get(paymentId) as Pick<PaymentRow, "order_id" | "kind" | "amount" | "covers"> | undefined;
+  const plek = p && plekVan(ctx, getOrder(ctx.db, p.order_id)!), jaar = !!p && overJaar(ctx, p), kosten = jaar ? kostenJaar(ctx, plek) : kostenVan(ctx, plek);
   if (!p || kosten === null) return null;
   // Een achterstand die in een keer is betaald, gaat over meer maanden.
-  const maanden = Math.max(1, (JSON.parse(p.covers ?? "[]") as string[]).length);
+  const maanden = jaar ? 1 : Math.max(1, (JSON.parse(p.covers ?? "[]") as string[]).length);
   const cents = vatSplit(toCents(p.amount ?? "0"), ctx.cfg.vatPercent).excl - kosten * maanden;
   ctx.db.prepare("INSERT OR IGNORE INTO betaling_vergoeding (payment_id, cents) VALUES (?, ?)").run(paymentId, cents);
   return cents;

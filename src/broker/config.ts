@@ -38,6 +38,10 @@ export interface CostTable {
   scalewayServerMonthly: string;
   /** Per klant: betalingen via Mollie en de domeinnaam. */
   customerMonthly: string;
+  /** Per serverformaat de prijs per maand als je een heel jaar vooruit betaalt. Zonder prijs hier kost een jaar twaalf gewone maanden. */
+  serversJaar?: Record<string, string>;
+  /** Wat één betaling bij Mollie kost; dit zit in `customerMonthly`. Wie een jaar in één keer betaalt, kost ons er elf minder. */
+  perBetaling?: string;
 }
 
 export interface BrokerConfig {
@@ -227,6 +231,7 @@ export const DEFAULT_COSTS: CostTable = {
   storageGbMonthly: "0.0168",
   scalewayServerMonthly: "5.74",
   customerMonthly: "1.35",
+  perBetaling: "0.35",
 };
 
 function readBundlesFile(dataDir: string): any {
@@ -254,12 +259,17 @@ function loadCosts(dataDir: string): CostTable {
   }
   const gb = c.storageGbMonthly === undefined ? DEFAULT_COSTS.storageGbMonthly : String(c.storageGbMonthly);
   if (!/^\d+(\.\d+)?$/.test(gb)) throw new Error(`${file.f}: costs.storageGbMonthly als "0.015"`);
-  const extra = (k: "scalewayServerMonthly" | "customerMonthly") => {
-    const v = c[k] === undefined ? DEFAULT_COSTS[k] : String(c[k]);
+  const serversJaar: Record<string, string> = {};
+  for (const [k, v] of Object.entries((c.serversJaar ?? {}) as Record<string, unknown>)) {
+    if (!MONEY.test(String(v))) throw new Error(`${file.f}: costs.serversJaar["${k}"] als "3.81"`);
+    serversJaar[k] = String(v);
+  }
+  const extra = (k: "scalewayServerMonthly" | "customerMonthly" | "perBetaling") => {
+    const v = c[k] === undefined ? DEFAULT_COSTS[k]! : String(c[k]);
     if (!MONEY.test(v)) throw new Error(`${file.f}: costs.${k} als "4.50"`);
     return v;
   };
-  return { servers, storageGbMonthly: gb, scalewayServerMonthly: extra("scalewayServerMonthly"), customerMonthly: extra("customerMonthly") };
+  return { servers, storageGbMonthly: gb, scalewayServerMonthly: extra("scalewayServerMonthly"), customerMonthly: extra("customerMonthly"), serversJaar, perBetaling: extra("perBetaling") };
 }
 
 /** Leest BROKER_SECRET, of maakt eenmalig een sleutel in de datamap (alleen leesbaar voor de eigenaar). */

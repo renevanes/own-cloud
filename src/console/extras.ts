@@ -173,6 +173,8 @@ export interface OrderInput {
   acceptTerms: boolean;
   /** De aanbieder beheert de cloud; weggelaten: wat er op de wachtlijst is gekozen. */
   beheerd?: boolean;
+  /** Een jaar vast: twaalf maanden in één keer betalen. Weggelaten: per maand. */
+  termijn?: "maand" | "jaar";
 }
 
 export async function dienstOrder(c: AdminConfig, b: OrderInput) {
@@ -183,7 +185,7 @@ export async function dienstOrder(c: AdminConfig, b: OrderInput) {
   const mode = c.console.domainMode === "sub" ? "sub" : b.mode;
   const r = await dienst("/v1/orders", {
     token, base: baseOf(c),
-    body: { bundle: b.bundle, domain: { mode, name: c.domain, authCode: b.authCode || undefined }, registrant: mode === "register" || mode === "transfer" ? b.registrant : undefined, acceptTerms: true, ...(typeof b.beheerd === "boolean" ? { beheerd: b.beheerd } : {}), ...(c.console.dienst?.invite ? { invite: c.console.dienst.invite } : {}) },
+    body: { bundle: b.bundle, domain: { mode, name: c.domain, authCode: b.authCode || undefined }, registrant: mode === "register" || mode === "transfer" ? b.registrant : undefined, acceptTerms: true, ...(b.termijn === "jaar" ? { termijn: "jaar" } : {}), ...(typeof b.beheerd === "boolean" ? { beheerd: b.beheerd } : {}), ...(c.console.dienst?.invite ? { invite: c.console.dienst.invite } : {}) },
   });
   c.console.dienst = { ...(c.console.dienst ?? {}), orderId: r.orderId, bundle: b.bundle, mode, applied: false };
   return { ok: true, orderId: r.orderId, checkoutUrl: r.checkoutUrl };

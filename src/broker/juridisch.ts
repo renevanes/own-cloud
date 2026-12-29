@@ -21,6 +21,7 @@ import { microsoftAangemeld } from "./microsoft.js";
 import { adapters, getAdapter } from "../cluster/adapters.js";
 import { UserError } from "./fout.js";
 import { getInstelling } from "./wachtlijst/stand.js";
+import { jaarInstelling } from "./prijs/jaarstand.js";
 import { beheerAan } from "./beheerd/kern.js";
 import { type StaffRow, audit, getStaff } from "./verslag.js";
 import { getAfspraken } from "./afspraken.js";
@@ -314,7 +315,7 @@ export function voorbeeld(ctx: Ctx, kind: Soort): string {
   const g = gegevens(ctx), af = getAfspraken(ctx);
   const subs = subverwerkers(ctx).map((s) => `- **${s.naam}**: ${opsomming(s.doel)}.`);
   const landen = cloudLanden(ctx);
-  const vat = String(ctx.cfg.vatPercent).replace(".", ",");
+  const vat = String(ctx.cfg.vatPercent).replace(".", ","), jaar = jaarInstelling(ctx).aan;
   if (kind === "voorwaarden") {
     const bundels = ctx.cfg.bundles.map((b) => {
       const u = b.includes.users;
@@ -349,10 +350,14 @@ Van bundel wisselen en gebruikers bijkopen doe je in de app. Het nieuwe bedrag g
 Je betaalt de eerste maand bij het bestellen, via Mollie (bijvoorbeeld met iDEAL). Daarna schrijven we elke maand automatisch af met de machtiging die je daarbij geeft. Bij elke betaling krijg je een factuur per mail; je vindt ze ook in de app.
 
 Lukt een maandelijkse afschrijving niet, dan krijg je een mail en zie je het openstaande bedrag in de app. Daar betaal je het in één keer. Vaak proberen we het de dagen erna ook nog een paar keer vanzelf. Blijft het misgaan, dan stopt de automatische afschrijving tot je hebt betaald of een andere betaalmethode kiest. Betaal je iets dubbel, dan storten we het dubbele terug. Je cloud blijft intussen gewoon werken. Is het na 14 dagen nog niet betaald, dan mogen we je abonnement opschorten: de servers gaan uit en de toegang wordt ingetrokken, maar je gegevens blijven bewaard. Na betaling zetten we alles weer aan.
-
+${jaar ? `
+Leg je een jaar vast, dan betaal je bij het bestellen twaalf maanden in één keer, voor het lagere bedrag dat bij je pakket staat. Daarna wordt er dat jaar niets afgeschreven.
+` : ""}
 ## 5. Looptijd en opzeggen
 Je abonnement loopt per maand en is elke maand opzegbaar. Je zegt op in de app. Er wordt daarna niets meer afgeschreven en alles blijft werken tot het einde van de maand waarvoor je betaald hebt.
-
+${jaar ? `
+**Een jaar vast.** Koos je bij het bestellen voor een jaar vast, dan loopt je abonnement twaalf maanden. Je kunt dat jaar niet tussentijds stoppen en je krijgt geen geld terug voor de maanden die nog komen. Je pakket, het aantal gebruikers en de opslag blijven dat jaar gelijk. Ontbind je binnen de bedenktijd, stoppen wij met de dienst, of komen wij onze afspraken niet na, dan krijg je wel geld terug. Minstens 30 dagen voor het einde van het jaar krijg je bericht. Doe je niets, dan loopt je abonnement daarna per maand door voor het maandbedrag, en kun je het elke maand opzeggen. Zeg je tijdens het jaar op, dan stopt het aan het einde van het jaar.
+` : ""}
 Na die datum bewaren we je cloud nog 30 dagen, zodat je alles kunt meenemen. Zolang we hem bewaren, kun je de opzegging in de app terugdraaien; dan betaal je ook weer per maand. Daarna verwijderen we de toegang, de servers en de opslag. Back-ups staan 30 dagen vast en verdwijnen daarna.
 
 Wil je overstappen naar een andere aanbieder of naar eigen servers, dan rekenen we daar niets voor. Je mail, agenda, contacten, foto's en bestanden neem je mee in gewone bestanden, die je in de app downloadt. Tijdens het overstappen blijft je cloud werken, tot het einde van de maand waarvoor je betaald hebt. Kom je er niet uit, dan helpen we je op ${g.email}.
