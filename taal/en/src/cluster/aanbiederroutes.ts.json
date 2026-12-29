@@ -1,10 +1,12 @@
 {
+ "Deze opslag is niet in de app gekoppeld. Haal hem weg bij Beheer.": "This storage was not linked in the app. Remove it in the management console.",
  "Je aanbieder regelt dit voor je. Hier valt niets aan te passen.": "Your provider takes care of this for you. There is nothing to adjust here.",
  "Deze aanbieder is er niet meer.": "This provider no longer exists.",
  "Vul eerst een sleutel in. Dan kan je cloud bij de aanbieder kijken.": "Enter a key first. Then your cloud can look at the provider.",
  "Deze locatie is er niet meer.": "This location no longer exists.",
  "De types zijn nu niet op te halen: {0}": "The types can't be fetched right now: {0}",
  "De locaties zijn nu niet op te halen: {0}": "The locations can't be fetched right now: {0}",
+ "Deze opslag heeft geen goedkopere soort. Kies een andere locatie of een extra back-up.": "This storage has no cheaper type. Choose another location or an extra backup.",
  "Dit kan niet bij deze aanbieder.": "This is not possible with this provider.",
  "De naam van de locatie klopt niet. Neem hem precies over van de aanbieder.": "The location name is not valid. Copy it exactly from the provider.",
  "Vul de stad en het land in.": "Enter the city and the country.",
@@ -25,13 +27,11 @@
  "{0} is weggehaald als aanbieder": "{0} was removed as a provider",
  "Kies eerst een locatie.": "Choose a location first.",
  "Je koos bij Profiel om hier geen opslag te gebruiken. Pas dat eerst aan.": "In Profile you chose not to use storage here. Change that first.",
- "{0}-{1}-backup": "{0}-{1}-backup",
  "Deze opslag is al gekoppeld bij Beheer. Wijzig hem daar.": "This storage is already linked in Management. Change it there.",
  "Vul de toegangssleutel en de geheime sleutel in.": "Enter the access key and the secret key.",
  "De naam van de bucket kan niet. Gebruik kleine letters, cijfers en streepjes.": "This bucket name is not possible. Use lowercase letters, digits and hyphens.",
  "Deze bucket is al gekoppeld.": "This bucket is already linked.",
  "Dit lukt nog niet: {0}{1}. Er is niets gekoppeld.": "This does not work yet: {0}{1}. Nothing was linked.",
- "Deze back-up is niet in de app gekoppeld. Haal hem weg bij Beheer.": "This backup was not linked in the app. Remove it in Management.",
  "Vul alleen het adres in, zonder iets achter de naam. De bucket kies je apart.": "Enter only the address, with nothing after the name. You choose the bucket separately.",
  "Je cloud kan de sleutels niet zelf maken. {0}": "Your cloud can't create the keys itself. {0}"
 }

@@ -14,7 +14,7 @@ test("aanbieder aanpassen, zelf toevoegen en opslag koppelen op de telefoon", as
     if (m !== "GET" && !rest.endsWith("controle")) gestuurd.push([m, `${rest}${u.search}`, body]);
     if (!rest && m === "GET") {
       const j = await (await r.fetch()).json(), c = j.clouds.find((x: { id: string }) => x.id === "scaleway");
-      Object.assign(c, { sleutel: true, rollen: [{ soort: "hoofd", plek: "Amsterdam" }], opslagPrijs: 0.016, opslagen: [{ naam: "scaleway-fr-par-backup", plek: "Parijs", uitApp: true, bij: true }] });
+      Object.assign(c, { sleutel: true, rollen: [{ soort: "hoofd", plek: "Amsterdam" }], opslagPrijs: 0.016, opslagPlekken: [...c.opslagPlekken, { id: "zonder", naam: "Zonder goedkope soort", land: "PL", adres: "https://s3.zonder.test", zuinig: false }], opslagen: [{ naam: "scaleway-fr-par-backup", plek: "Parijs", uitApp: true, bij: true }] });
       Object.assign(j.clouds.find((x: { id: string }) => x.id === "infomaniak"), { sleutel: true, opslagVanzelf: true });
       if (nieuw) j.clouds.push(ZELF);
       return r.fulfill({ json: { ...j, enabled: true, wijzigen: true, gb: 12, eigen: nieuw ? [{ id: ZELF.id, naam: ZELF.naam, land: "BE" }] : [] } });
@@ -58,6 +58,12 @@ test("aanbieder aanpassen, zelf toevoegen en opslag koppelen op de telefoon", as
   await dlg.locator("[name=plek]").selectOption("pl-waw"); await dlg.locator("[name=toegang]").fill("SCW1"); await dlg.locator("[name=geheim]").fill("geheim"); await dlg.locator("[name=wachtwoord]").fill("browser-test-password"); await dlg.locator("button.primary").click();
   await expect(page.locator("dialog[open]")).toHaveCount(0);
   expect(gestuurd.at(-1)).toEqual(["PUT", "scaleway/opslag", { plek: "pl-waw", adres: "https://s3.pl-waw.scw.cloud", toegang: "SCW1", geheim: "geheim", bucket: "", password: "browser-test-password", code: "" }]);
+
+  // Als werkopslag voor het archief: alleen locaties met een goedkopere soort.
+  await root.locator('[data-cloud="scaleway"]').click(); await dlg.locator("[data-opslag]").click(); await expect(dlg.locator("[name=plek] option[value=zonder]")).toHaveCount(1);
+  await dlg.getByText("Werkopslag voor je archief").click(); await expect(dlg.locator("[name=plek] option[value=zonder]")).toHaveCount(0); await dlg.locator("[name=plek]").selectOption("nl-ams"); await past(); await shot("werkopslag");
+  await dlg.locator("[name=toegang]").fill("SCW1"); await dlg.locator("[name=geheim]").fill("geheim"); await dlg.locator("[name=wachtwoord]").fill("browser-test-password"); await dlg.locator("button.primary").click();
+  await expect(page.locator("dialog[open]")).toHaveCount(0); expect(gestuurd.at(-1)![2]).toMatchObject({ plek: "nl-ams", doel: "werk" }); await expect(page.locator("#melding")).toContainText("vanzelf goedkoper");
 
   // Een aanbieder waar je cloud de sleutels zelf maakt: alleen je wachtwoord.
   await root.locator("summary", { hasText: "Klaar om te gebruiken" }).click(); await root.locator('[data-cloud="infomaniak"]').click(); await dlg.locator("[data-opslag]").click();

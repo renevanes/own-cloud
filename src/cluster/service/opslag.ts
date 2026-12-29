@@ -16,18 +16,18 @@ import { eisPlaatsVoorBackup } from "../schijfwacht.js";
 import type { ClusterService } from "../service.js";
 
 /**
- * Een extra back-up koppelen (of de sleutel ervan vernieuwen), met behoud van alle andere opslag. Nog eens met dezelfde
+ * Een extra back-up of werkopslag koppelen (of de sleutel ervan vernieuwen), met behoud van alle andere opslag. Nog eens met dezelfde
  * gegevens: dan verandert er niets en zie je alleen hoe ver de back-up is.
  */
 export async function linkBackup(cluster: ClusterService, store: StoreConfig) {
   if (!cluster.raft.isLeader() || !cluster.db) throw geenLeider();
   const cur = cluster.cfg.stores.find((s) => s.name === store.name);
-  if (cur && cur.purpose !== "backup") throw new Error("Er is al een andere opslag met deze naam");
+  if (cur && cur.purpose !== store.purpose) throw new Error("Er is al een andere opslag met deze naam");
   if (!cur || JSON.stringify(Object.entries(cur).sort()) !== JSON.stringify(Object.entries(store).sort())) {
     const stores = [...cluster.cfg.stores.filter((s) => s.name !== store.name), store];
     await cluster.zetBeheer({ stores });
     cluster.manifestDirty = true;
-    cluster.event("config", cur ? "Extra back-up bijgewerkt" : "Extra back-up gekoppeld");
+    cluster.event("config", store.purpose === "replica" ? (cur ? "Werkopslag bijgewerkt" : "Werkopslag gekoppeld") : cur ? "Extra back-up bijgewerkt" : "Extra back-up gekoppeld");
   }
   const lag = Math.max(0, lastSeq(cluster.db) - (cluster.storeProgress.get(store.name) ?? 0));
   // Wacht een bestand alleen nog op een andere opslag, dan is deze back-up wel compleet.

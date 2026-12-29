@@ -132,7 +132,7 @@ export function createArchief({ api, esc, me, section, melding, houdBij }, delen
         <li>Wat je opent of terughaalt staat daarna een week op je server.</li>
         <li>Wat je deelt of offline bewaart gaat alleen mee als je dat erbij kiest.</li>
         ${d.regels ? "<li>Wat je lang niet opent stellen we voor. Jij keurt het goed, of je kiest zelf wat er vanzelf mag.</li>" : ""}
-        ${d.kan.archief && !d.kan.werk ? "<li>Je cloud heeft nu alleen back-ups buiten de server. Daarin wordt wat er al staat niet goedkoper. Je server krijgt wel ruimte.</li>" : ""}</ul>`;
+        ${d.kan.archief && !d.kan.werk ? "<li>Je cloud heeft nu alleen back-ups buiten de server. Daarin wordt wat er al staat niet goedkoper. Je server krijgt wel ruimte.</li>" : ""}${d.kan.archief && !d.kan.werk && me()?.owner ? `<li><a href="#instellingen/clouds">Opslag erbij waar het wel goedkoper wordt</a>. Kies bij je aanbieder Opslag koppelen, en dan Werkopslag voor je archief.</li>` : ""}</ul>`;
     foldSections(root, fold);
   }
   async function laad(opnieuw = false) {
