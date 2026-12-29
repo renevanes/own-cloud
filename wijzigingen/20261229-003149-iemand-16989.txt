@@ -1,4 +1,0 @@
-In Bestanden maak je een bestand of map vertrouwelijk. Een link werkt dan alleen met een wachtwoord en niet te lang, en mail je het naar buiten, dan vraagt je cloud eerst of dat klopt
-Verstuur je een vertrouwelijk bestand met Geheim versturen, dan hoort er ook een wachtwoord bij en werkt de link hooguit een week
-Maak je een link zonder wachtwoord naar een bestand met bijvoorbeeld een burgerservicenummer of een kopie van een paspoort, dan vraagt je cloud eerst of dat de bedoeling is
-Zoek in Bestanden op vertrouwelijk en je ziet alles waar dat label op zit

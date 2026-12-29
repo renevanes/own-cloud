@@ -1,5 +1,20 @@
 [
   {
+    "version": "1.316",
+    "date": "2026-12-29",
+    "changes": [
+      "Voordat je een mail naar buiten stuurt, kijkt je cloud of er per ongeluk iets gevoeligs in staat: een burgerservicenummer, bankpas, pincode, wachtwoord of paspoortnummer, ook in een bijlage. Je ziet wat er is en kiest zelf of het weg mag",
+      "Je krijgt een vraag bij een tikfout in een adres, bij veel zichtbare adressen en bij verborgen bladen of opmerkingen in een Word- of Excelbestand. Vaak zet je het met één tik goed",
+      "Bij Regels, Datalekken voorkomen, kies je of je cloud hierop let, het eerst vraagt of het bericht tegenhoudt",
+      "Vergeet je een bijlage, dan vraagt Mail dat nu vanzelf. Uitzetten kan bij Hoe Mail werkt",
+      "In Bestanden maak je een bestand of map vertrouwelijk. Een link werkt dan alleen met een wachtwoord en niet te lang, en mail je het naar buiten, dan vraagt je cloud eerst of dat klopt",
+      "Verstuur je een vertrouwelijk bestand met Geheim versturen, dan hoort er ook een wachtwoord bij en werkt de link hooguit een week",
+      "Maak je een link zonder wachtwoord naar een bestand met bijvoorbeeld een burgerservicenummer of een kopie van een paspoort, dan vraagt je cloud eerst of dat de bedoeling is",
+      "Zoek in Bestanden op vertrouwelijk en je ziet alles waar dat label op zit",
+      "Huisstijl: een logo dat je kiest vlak na het typen van een naam, komt nu altijd aan"
+    ]
+  },
+  {
     "version": "1.315",
     "date": "2026-12-29",
     "changes": [
