@@ -3,6 +3,7 @@ import { codesVan, inhoudVan, isNotitie, siteAdres, siteNaam, streepCode, VELDEN
 import { logins } from "./gedeeld.js";
 import { score, STERKTE } from "./sterkte.js";
 import { toonQr } from "./qr.js";
+import { verstuur } from "../versturen.js";
 
 const NAMEN = { naam: "Naam", gebruiker: "Gebruikersnaam", wachtwoord: "Wachtwoord", sites: "Websites", notitie: "Notitie", totp: "Inlogcode", codes: "Herstelcodes" }, DICHT = "••••••••••";
 /** Wat er anders was dan daarna. */
@@ -68,11 +69,16 @@ export function maakItem(k, s) {
     $("#terugzet", d).onclick = async () => { k.sluitVenster(); tab = "login"; await zet(i, wijzig(i, inhoudVan(v), { max: max() }), "Teruggezet. Hoe het net was staat bij Eerder."); };
   }
 
+  /** Een inlogcode gaat nooit mee: wie het geheim daarvan heeft, kan voor altijd codes maken. */
+  function stuur(i) {
+    const alles = [["naam", "Naam", i.naam, true], ["gebruiker", "Gebruikersnaam", i.gebruiker, true], ["wachtwoord", "Wachtwoord", i.wachtwoord, true], ["site", "Website", (i.sites ?? []).filter(siteAdres).join(", "), true], ["notitie", "Notitie", i.notitie, isNotitie(i)]];
+    return verstuur(k, { titel: i.naam, stukken: alles.filter(([, , tekst]) => tekst).map(([id, label, tekst, aan]) => ({ id, label, tekst, aan })) });
+  }
   function meer(i) {
     const actie = (id, icon, label, cls = "") => `<button type="button" class="keuze ${cls}" data-doe="${id}">${icoon(icon)}${label}</button>`;
-    k.venster(`<h2>${esc(i.naam)}</h2>${actie("ster", "ster", i.favoriet ? "Uit je favorieten halen" : "Bij je favorieten zetten")}${i.totp ? actie("qr", "scan", "Inlogcode naar een ander toestel") : ""}${actie("dubbel", "kopieer", "Nog zo een maken")}${actie("weg", "prullenbak", "Naar de prullenbak", "danger")}<p class="fout" role="alert"></p><div class="rij"><span class="grow"></span><button type="button" data-dicht>Sluiten</button></div>`);
+    k.venster(`<h2>${esc(i.naam)}</h2>${actie("ster", "ster", i.favoriet ? "Uit je favorieten halen" : "Bij je favorieten zetten")}${i.totp ? actie("qr", "scan", "Inlogcode naar een ander toestel") : ""}${k.kanVersturen() ? actie("stuur", "verzonden", "Versturen met een tijdelijke link") : ""}${actie("dubbel", "kopieer", "Nog zo een maken")}${actie("weg", "prullenbak", "Naar de prullenbak", "danger")}<p class="fout" role="alert"></p><div class="rij"><span class="grow"></span><button type="button" data-dicht>Sluiten</button></div>`);
     k.dialoog.querySelectorAll("[data-doe]").forEach((b) => (b.onclick = async () => {
-      const doe = b.dataset.doe; if (doe === "qr") return toonQr(k, i); if (doe === "ster") { const inhoud = kaal(i); if (i.favoriet) delete inhoud.favoriet; else inhoud.favoriet = true; k.sluitVenster(); return zet(i, inhoud, i.favoriet ? "Uit je favorieten gehaald" : "Bij je favorieten gezet"); } b.disabled = true;
+      const doe = b.dataset.doe; if (doe === "qr") return toonQr(k, i); if (doe === "stuur") return stuur(i); if (doe === "ster") { const inhoud = kaal(i); if (i.favoriet) delete inhoud.favoriet; else inhoud.favoriet = true; k.sluitVenster(); return zet(i, inhoud, i.favoriet ? "Uit je favorieten gehaald" : "Bij je favorieten gezet"); } b.disabled = true;
       try {
         if (doe === "weg") { await k.wis(i); k.sluitVenster(); naar(); zeg("Naar de prullenbak"); return; }
         const { versies, bron, herkomst, gemaakt, ...inhoud } = kaal(i), er = new Set(logins(k).map((x) => x.naam)); let n = 2; while (er.has(`${i.naam} ${n}`)) n++;

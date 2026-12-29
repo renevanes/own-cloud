@@ -140,11 +140,11 @@ export function createAssistent({ api, esc, section, vandaag, openers, gedrag })
     const bij = stukje(b); bij(v); b.stop = new AbortController(); await opToestel(app, v, b.stop.signal, bij);
   }
 
-  /** Een antwoord op een mail laten schrijven, buiten het gesprek om (voorstel.js). Geeft { tekst, bron, voor, na, vast }, of null als je stopte. */
+  /** Iets laten schrijven, buiten het gesprek om: een antwoord op een mail (voorstel.js) of een tekst van Compliance (`soort`). Geeft { tekst, bron, voor, na, vast }, of null als je stopte. */
   let schrijft = null;
-  async function schrijf(klaar, { bij, rem }) {
+  async function schrijf(klaar, { bij, rem }, soort = "klaar") {
     if (!st.cloud) await laad();
-    const waar = plek(), uit = { tekst: "" }, vraag = { vraag: "antwoord", klaar }, stuk = ({ t, ...rest }) => { Object.assign(uit, rest); if (t) uit.tekst += t; bij(uit); };
+    const waar = plek(), uit = { tekst: "" }, vraag = { vraag: "antwoord", [soort]: klaar }, stuk = ({ t, ...rest }) => { Object.assign(uit, rest); if (t) uit.tekst += t; bij(uit); };
     // Een antwoord met één tik is meestal een vaste zin (`vast`): die is er meteen, en daar hoeft geen model voor te draaien.
     const v = waar === "cloud" && (klaar.eigen || klaar.sjabloon) ? null : await api("/api/assistent/vraag", { method: "POST", body: vraag }); if (rem.signal.aborted) return null;
     if (v?.vast) { stuk(v); stuk({ t: v.vast }); return uit; }

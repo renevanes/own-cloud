@@ -14,12 +14,29 @@ van de maatregelen voor zijn rekening, en laat zien welk deel. Dit is geen jurid
 - **27 onderwerpen in gewone taal.** Samen dekken ze de 93 maatregelen van ISO 27001 en de hoofdstukken 4 tot en met 10. Bij elk staat
   wat je cloud op dit moment ziet, wat Eigen Cloud altijd doet, en wat je zelf vastlegt. Voor dat laatste staat een voorstel klaar.
 - **Je kiest welke normen voor jou gelden.** Dan zie je alleen wat daarvoor nodig is, met het nummer uit de norm erbij.
-- **Vier lijsten**: risico's, verwerkingen van persoonsgegevens (artikel 30 van de AVG), voorvallen met de 72 uur van een datalek, en
-  leveranciers. Wat je cloud al weet, staat klaar. Een voorstel telt pas mee als iemand het nakeek.
+- **Vijf lijsten**: risico's, verwerkingen van persoonsgegevens (artikel 30 van de AVG), voorvallen met de 72 uur van een datalek, vragen van
+  mensen over hun gegevens met de maand om te antwoorden, en leveranciers. Wat je cloud al weet, staat klaar. Een voorstel telt pas mee als iemand het nakeek.
 - **Een dossier** in één zipbestand voor de auditor: een leesbaar overzicht, alle maatregelen met hun stand (verklaring van
-  toepasselijkheid), de lijsten, het verloop, de back-uptests, de onderdelen van anderen en een controlesom per bestand. Namen en het logboek alleen als je
+  toepasselijkheid), de lijsten, de privacyverklaring, het verloop, het bewijs per maand, wat er vanzelf gebeurde, de back-uptests, de onderdelen van anderen en een controlesom per bestand. Namen en het logboek alleen als je
   ze aanvinkt. Er gaat standaard een slot op, en in het logboek van de cloud komt wie het dossier maakte.
 - **Wie mag wat**: de eigenaar legt vast. Iemand met de rol *controleur* leest mee en maakt het dossier.
+
+## Wat de app uit handen neemt
+
+Bovenaan het scherm staat wat er nu te doen is (`takenlijst.ts`): eerst waar een termijn op zit, dan wat beter kan, dan de AVG en dan ISO 27001. Een taak wordt
+nergens bewaard. Is het geregeld, dan is hij weg.
+
+- **Hoe zelfstandig** kiest de eigenaar per soort werk (`zelf.ts`): het gaat vanzelf, het staat klaar tot hij ja zegt, of hij doet het zelf. In het begin gaan
+  alleen meten en bewijs bewaren vanzelf. Een tekst legt je cloud nooit zelf vast, want alleen een mens weet of jullie echt zo werken.
+- **Lijsten die blijven kloppen**: van elke regel bewaart je cloud wat hij voorstelde toen iemand hem opsloeg. Verandert dat voorstel, dan staat erbij wat er anders
+  moet. Wat iemand zelf invulde wijzigt hij niet zonder ja.
+- **Stukken** (`documenten.ts`): de privacyverklaring, het onderzoek naar risico's (DPIA, artikel 35), het antwoord op een vraag van iemand, en de melding en het bericht
+  bij een datalek. Wat je cloud niet weet staat tussen blokhaken, en zo kun je het niet vastleggen.
+- **Een openbare pagina** (`pagina.ts`, `/d/privacy`): de privacyverklaring, met een formulier voor vragen. Allebei uit tot de eigenaar ze aanzet. Er gaat geen mail uit.
+- **Bewijs per maand** (`bewijs.ts`): wat je cloud toen zag, met een controlegetal dat de maand ervoor meetelt.
+- **AI die meeschrijft** (`ai.ts`): standaard het eigen model. Alleen hier mag de eigenaar ook een AI van buiten koppelen (`src/koppelingen/ai.ts`). Die krijgt alleen de tekst
+  in het veld en de naam van het onderwerp, en pas nadat de eigenaar dat woord voor woord zag. Een AI legt niets vast en keurt niets goed.
+- **Wat er gebeurde** (`gedaan.ts`): alles wat je cloud en de AI deden, en wat iemand in één keer goedkeurde.
 
 Een stand komt altijd ergens vandaan (`meten.ts`, `stand.ts`):
 

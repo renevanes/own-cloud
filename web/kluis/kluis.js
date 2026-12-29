@@ -18,6 +18,7 @@ import { maakNaast } from "./naast.js";
 import { maakRest } from "./rest.js";
 import { kanFysiek, nieuweSleutel, vraagSleutel } from "./fysiek.js";
 import { schermHoogte } from "/shared/schermhoogte.js";
+import { kanVersturen, verstuur as verstuurLink } from "./versturen.js";
 
 volgKnoppen();
 const SLOT_NA = 5 * 60_000, WEG_NA = 60_000, MAX_BESTAND = 250e6, MAX_TEKST = 20_000;
@@ -272,7 +273,7 @@ const k = {
   zeg: (t) => zeg(t), bericht: () => bericht, meld: (t) => { bericht = t; berichtOp = null; }, ververs: () => { if (kluis && opLijst() && !dialoog.open && !kijker.open && document.activeElement?.id !== "zoek") toon(); }, vervang: (h) => { history.replaceState(null, "", h ? `#${h}` : location.pathname + location.search); toon(); },
   opSlot: () => opSlot(), async sluit() { await opSlot(); weg(); }, plek: () => naast.plek(), onthoudPlek: (...a) => naast.onthoud(...a),
   /** Lang rekenwerk telt als bezig zijn: de kluis gaat dan niet op slot. */
-  actief: () => { laatst = Date.now(); }, isOpen: () => !!kluis,
+  actief: () => { laatst = Date.now(); }, isOpen: () => !!kluis, kanVersturen: () => kanVersturen(slot),
 };
 const naast = maakNaast(k);
 const rest = maakRest(k, () => items, (soort) => eigenSoort.has(soort));
@@ -445,10 +446,10 @@ function venster(html) {
 function acties(i) {
   const actie = (id, icon, label, cls = "") => `<button type="button" class="keuze ${cls}" data-doe="${id}">${icoon(icon)}${label}</button>`;
   venster(`<h2>${esc(titel(i))}</h2>${i.weg ? `<p class="muted">Gaat na ${bewaarDagen} dagen vanzelf definitief weg.</p>` + actie("terug", "herhaal", "Terugzetten") + actie("weg", "prullenbak", "Definitief verwijderen", "danger")
-    : (i.soort === "bestand" ? actie("bewaar", "download", "Buiten de kluis bewaren") : "") + (i.soort === "bestand" || isMap(i) ? actie("naam", "schrijf", "Naam wijzigen") : "") + (i.soort !== "kapot" && !vanDeel(i) && doelen(items, i).length + !!mapVan(items, i) ? actie("plek", "map", "Verplaatsen") : "") + (naast.isDeur(i) ? actie("uit", "map", "Weer een gewone map van maken") : kanUit(i) ? actie("uit", "extern", "Naar Bestanden") + (isMap(i) ? actie("toon", "slot", "Ook in Bestanden tonen, met een slotje") : "") : "") + actie("weg", "prullenbak", "Naar de prullenbak", "danger")}<p class="fout" role="status"></p><div class="rij"><span class="grow"></span><button type="button" data-dicht>Sluiten</button></div>`);
+    : (i.soort === "bestand" ? actie("bewaar", "download", "Buiten de kluis bewaren") : "") + (["bestand", "notitie"].includes(i.soort) && kanVersturen(slot) ? actie("stuur", "verzonden", "Versturen met een tijdelijke link") : "") + (i.soort === "bestand" || isMap(i) ? actie("naam", "schrijf", "Naam wijzigen") : "") + (i.soort !== "kapot" && !vanDeel(i) && doelen(items, i).length + !!mapVan(items, i) ? actie("plek", "map", "Verplaatsen") : "") + (naast.isDeur(i) ? actie("uit", "map", "Weer een gewone map van maken") : kanUit(i) ? actie("uit", "extern", "Naar Bestanden") + (isMap(i) ? actie("toon", "slot", "Ook in Bestanden tonen, met een slotje") : "") : "") + actie("weg", "prullenbak", "Naar de prullenbak", "danger")}<p class="fout" role="status"></p><div class="rij"><span class="grow"></span><button type="button" data-dicht>Sluiten</button></div>`);
   const zeg = (t) => { $(".fout", dialoog).textContent = t; };
   dialoog.querySelectorAll("[data-doe]").forEach((b) => (b.onclick = async () => {
-    const doe = b.dataset.doe; if (doe === "naam") return naam(i); if (doe === "plek") return verplaats(i); if (doe === "uit") { dialoog.close(); if (kijker.open) kijker.close(); return naar(`uit/${i.id}`); }
+    const doe = b.dataset.doe; if (doe === "naam") return naam(i); if (doe === "plek") return verplaats(i); if (doe === "stuur") return verstuurLink(k, { titel: titel(i), ...(i.soort === "notitie" ? { stukken: [{ id: "n", tekst: [i.naam, i.tekst].filter(Boolean).join("\n\n") }] } : { bestand: { naam: i.naam, haal: (p) => haal(i, p) } }) }); if (doe === "uit") { dialoog.close(); if (kijker.open) kijker.close(); return naar(`uit/${i.id}`); }
     b.disabled = true;
     try {
       if (doe === "toon") { await naast.toonInBestanden(i); dialoog.close(); return toon(); }

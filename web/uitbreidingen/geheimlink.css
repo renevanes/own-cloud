@@ -1,0 +1,12 @@
+/* Geheim versturen (uitbreidingen/geheimlink.js). */
+[data-deel=geheimlink] .ds-kop h2 { flex: 1; } [data-deel=geheimlink] .ds-tandwiel { margin-left: 0; }
+/* Op de telefoon staat de naam al in de balk: dan hoort het tandwiel op de regel van Tekst en Bestand. */
+@media (max-width: 900px) { [data-deel=geheimlink] .ds-kop { justify-content: flex-end; height: 40px; margin-bottom: -40px; pointer-events: none; position: relative; z-index: 1; } [data-deel=geheimlink] .ds-tandwiel { pointer-events: auto; } }
+.gl-nieuw { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; max-width: 680px; margin-bottom: 14px; } .gl-nieuw .ds-chips { margin: 0; } .gl-nieuw textarea { width: 100%; resize: vertical; } .gl-nieuw .error:empty { display: none; }
+.gl-knoppen { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; } .gl-klein { margin: 0; font-size: 14px; }
+.gl-opties { justify-content: flex-start; text-align: left; background: var(--sunk); } .gl-opties .grow { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+.gl-bestand, .gl-let { display: flex; align-items: center; gap: 10px; margin: 0; padding: 10px 12px; border-radius: var(--hoek-knop, 10px); background: var(--sunk); overflow-wrap: anywhere; } :is(.gl-bestand, .gl-let) > .ic { flex: none; color: var(--accent); }
+:is(.gl-bestand, .gl-let) > span { min-width: 0; } .gl-bestand b, .gl-bestand small { display: block; } .gl-bestand small { color: var(--muted); }
+.gl-lijst { max-width: 680px; } .gl-lijst h3 { margin: 6px 0 2px; font-size: 14px; color: var(--muted); font-weight: 600; } .gl-lijst .file-row { width: 100%; text-align: left; } .gl-lijst small { white-space: normal; }
+#geheimlinkDlg form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; } #geheimlinkDlg p { margin: 0; } #geheimlinkDlg label:not(.check) { display: grid; gap: 4px; min-width: 0; } #geheimlinkDlg :is(input:not([type=checkbox]), select, textarea) { width: 100%; min-width: 0; }
+#geheimlinkDlg progress { width: 100%; accent-color: var(--accent); } .gl-link { font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }

@@ -22,7 +22,7 @@ const PRAAT = "user_id FROM chat_leden WHERE gesprek_id = {rij}.{gesprek}"; // i
 const BEHEER = "b.user_id FROM groep_leden l JOIN groep_leden b ON b.groep_id = l.groep_id AND b.beheer = 1 WHERE l.user_id = {rij}.user_id"; // wie over deze persoon beslist
 /** Tabel, onderdeel, en bij wie er iets verandert (soms meer mensen). Het onderdeel staat tussen aanhalingstekens of is een uitdrukking. */
 const TABELLEN: [tabel: string, onderdeel: string, ...wie: string[]][] = [
-  ["ereader_boeken", "'ereader'", EIGENAAR], ["ereader_merken", "'ereader'", EIGENAAR], ["later_lezen", "'later-lezen'", EIGENAAR], ["papieren", "'papieren'", EIGENAAR], ["teken_stukken", "'tekenen'", EIGENAAR], ["teken_mensen", "'tekenen'", EIGENAAR], ["spotify_koppeling", "'spotify'", EIGENAAR],
+  ["ereader_boeken", "'ereader'", EIGENAAR], ["ereader_merken", "'ereader'", EIGENAAR], ["later_lezen", "'later-lezen'", EIGENAAR], ["papieren", "'papieren'", EIGENAAR], ["teken_stukken", "'tekenen'", EIGENAAR], ["teken_mensen", "'tekenen'", EIGENAAR], ["geheimlinks", "'geheimlink'", EIGENAAR], ["spotify_koppeling", "'spotify'", EIGENAAR],
   ["messages", "'mail'", EIGENAAR], ["mail_labels", "'mail'", EIGENAAR], ["mail_snooze", "'mail'", EIGENAAR], ["mail_afzender", "'mail'", EIGENAAR], ["wegwerpadressen", "'mail'", EIGENAAR],
   ["postvak_leden", "'mail'", EIGENAAR], ["groep_post", "'mail'", EIGENAAR], ["machtigingen", "'mail'", EIGENAAR, "{rij}.wie"], ["gesprek_team", "'mail'", "{rij}.postvak_id"], ["gesprek_notities", "'mail'", "{rij}.postvak_id"],
   ["calendars", "'agenda'", EIGENAAR], ["events", "'agenda'", EIGENAAR], ["event_guests", "'agenda'", EIGENAAR], ["event_ruimtes", "'agenda'", "user_id FROM events WHERE id = {rij}.event_id"], ["agenda_volgen", "'agenda'", EIGENAAR],
@@ -48,7 +48,7 @@ const TABELLEN: [tabel: string, onderdeel: string, ...wie: string[]][] = [
   ["verbonden_delingen", "(SELECT CASE {rij}.soort WHEN 'calendar' THEN 'agenda' WHEN 'file' THEN 'bestanden' WHEN 'album' THEN 'fotos' ELSE 'taken' END)", EIGENAAR], // een uitnodiging uit een andere cloud
   ["resource_shares", DELEN, "{rij}.owner_id", "{rij}.member_id"],
 ];
-const ONDERDELEN = ["ereader", "spotify", "later-lezen", "papieren", "tekenen", "mail", "agenda", "fotos", "bestanden", "taken", "notities", "contacten", "meldingen", "persoonlijk", "chat", "onkosten", "rooster", "vragenlijsten", "thuis", "werk", "omgevingen", "rechten"] as const;
+const ONDERDELEN = ["ereader", "spotify", "later-lezen", "papieren", "tekenen", "geheimlink", "mail", "agenda", "fotos", "bestanden", "taken", "notities", "contacten", "meldingen", "persoonlijk", "chat", "onkosten", "rooster", "vragenlijsten", "thuis", "werk", "omgevingen", "rechten"] as const;
 type Onderdeel = (typeof ONDERDELEN)[number];
 const GEDEELD: Partial<Record<Onderdeel, string>> = { agenda: "calendar", fotos: "album", bestanden: "file", taken: "tasklist", notities: "note", contacten: "addressbook" };
 

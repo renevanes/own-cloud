@@ -1,5 +1,27 @@
 [
   {
+    "version": "1.311",
+    "date": "2026-12-29",
+    "changes": [
+      "Nieuwe stijl Helder, met een eigen indeling. Bovenaan Vandaag staat een lucht die meeloopt met de zon, met je dag als boog erin en groot wat er nu telt. Daaronder je dag per uur, en in een la die je omhoog trekt alles wat op jou wacht, elk met één knop. Je vindt hem bij Meer, Stijlen.",
+      "Een stijl kan nu ook bepalen hoe een scherm is ingedeeld. Bij Instellingen, Weergave en indeling, Indeling kies je dat per scherm: zoals je stijl het doet, gewoon, of van een andere stijl.",
+      "In Helder staat er in de balk een knop Nieuw voor een bericht, afspraak, taak of notitie, en onder een geopende mail een paar korte antwoorden.",
+      "Op een breed scherm staan in Helder de namen naast de iconen in de balk, en je dag naast je mail.",
+      "Compliance zet bovenaan wat je nu het beste kunt doen voor de AVG en ISO 27001. Wat je cloud al kon voorbereiden staat klaar, en jij zegt alleen nog ja",
+      "Je kiest per soort werk hoe zelfstandig je cloud is: vanzelf, klaarzetten tot jij ja zegt, of niets doen. Alles wat hij deed lees je terug",
+      "Je privacyverklaring wordt gemaakt uit je lijsten. Je kunt hem op een openbare pagina zetten, waar mensen ook kunnen vragen welke gegevens je van ze hebt",
+      "Vraagt iemand naar eigen gegevens, dan houdt je cloud de termijn bij, zoekt hij op wat je hebt en zet hij een antwoord klaar. Ook de melding van een datalek staat klaar",
+      "Je eigen AI helpt mee met de teksten. Een AI van een ander bedrijf kan ook, als je die zelf koppelt, en je ziet eerst precies wat erheen gaat",
+      "Nieuw bij Instellingen, Opslag en gegevens: Bewaartermijnen. Kies per map, maillabel of mailmap hoe lang iets blijft. Wat eroverheen is komt op een lijst, en gaat pas weg als jij ja zegt.",
+      "Zet een bestand of map vast tot een datum, bijvoorbeeld je administratie zeven jaar. Tot die dag kan niemand het weggooien of veranderen.",
+      "Je cloud doet voorstellen voor mappen die hij herkent, zoals sollicitaties en administratie, met de termijn van de Belastingdienst of de Autoriteit Persoonsgegevens.",
+      "Bij Regels kies je of de prullenbak en de spam van je mail na een tijd vanzelf leeg gaan. Standaard gebeurt dat niet.",
+      "Nieuw bij Meer: Geheim versturen. Je zet een wachtwoord, tekst of bestand in een link die vanzelf verdwijnt. Je kiest hoe lang hij werkt, hoe vaak hij open kan en of er een wachtwoord op zit",
+      "Alles gaat op je eigen toestel op slot. De sleutel staat alleen in de link, dus ook je cloud kan niet lezen wat je verstuurt",
+      "Uit je Kluis verstuur je een login, notitie of bestand met zo'n tijdelijke link. Een inlogcode gaat nooit mee"
+    ]
+  },
+  {
     "version": "1.310",
     "date": "2026-12-29",
     "changes": [

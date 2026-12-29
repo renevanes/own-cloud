@@ -8,7 +8,7 @@ import { db } from "./db.js";
 import { requireAuth, uid } from "./auth.js";
 import { linksVan } from "./bestanden/linkslot.js";
 
-export interface Deellink { soort: "bestand" | "album" | "ontvangen" | "boeken" | "offerte" | "uren" | "vragen" | "klant" | "bestellen" | "tekenen"; naam: string; tot: number | null; aantal: number; slot: boolean; weg: string }
+export interface Deellink { soort: "bestand" | "album" | "ontvangen" | "boeken" | "offerte" | "uren" | "vragen" | "klant" | "bestellen" | "tekenen" | "geheim"; naam: string; tot: number | null; aantal: number; slot: boolean; weg: string }
 
 export function mijnDeellinks(me: number, nu = Date.now()): Deellink[] {
   type Rij = { id: string; van: number; naam: string; tot: number; aantal: number; slot: number };
@@ -34,6 +34,7 @@ export function mijnDeellinks(me: number, nu = Date.now()): Deellink[] {
       (r) => `/api/klanten/${r.id}/pagina/link`),
     ...links("tekenen", "SELECT m.id, s.id AS van, s.titel || ' · ' || m.naam AS naam, m.expires AS tot, m.opened AS aantal, m.password_hash IS NOT NULL AS slot FROM teken_mensen m JOIN teken_stukken s ON s.id=m.stuk_id WHERE m.user_id=? AND m.token_hash IS NOT NULL AND m.expires>? ORDER BY m.expires",
       (r) => `/api/tekenen/${r.van}/mensen/${r.id}/link`),
+    ...links("geheim", "SELECT id, 0 AS van, naam, expires AS tot, opened AS aantal, slot FROM geheimlinks WHERE user_id=? AND klaar=1 AND expires>? AND (max IS NULL OR opened<max) ORDER BY expires", (r) => `/api/kluis/geheimlinks/${r.id}`),
   ];
 }
 

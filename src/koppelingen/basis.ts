@@ -8,7 +8,7 @@ import { db } from "../db.js";
 import { meld } from "../meldingen/index.js";
 import type { App } from "./apps.js";
 
-export const SOORTEN = ["boekhouden", "betalen", "videobellen", "bestanden", "agenda"] as const;
+export const SOORTEN = ["boekhouden", "betalen", "videobellen", "bestanden", "agenda", "ai"] as const;
 export type Soort = (typeof SOORTEN)[number];
 export type Velden = Record<string, string>;
 /** Iets wat iemand invult. `geheim` komt nooit terug op het scherm; `adres` moet een https-adres zijn. */
@@ -60,6 +60,10 @@ export interface Dienst {
   vergaderlink?: (v: Velden) => string;
   /** Betalen: een link voor één factuur. */
   betalen?: Betalen;
+  /** AI: laat een model een tekst schrijven. Alleen waar iemand het zelf koos en vooraf ziet wat erheen gaat (src/compliance/ai.ts). */
+  schrijf?: (k: Koppeling, berichten: { role: "system" | "user" | "assistant"; content: string }[], max: number) => Promise<string>;
+  /** Wat de lijst met leveranciers over dit bedrijf moet weten, met de bron (src/compliance/leveranciers.ts). */
+  weetjes?: { tekst: string; bron?: string }[];
 }
 /** Iemand logt ergens anders in, en wij vragen steeds of het gelukt is. `elke` in seconden. */
 export interface Wachtend { adres: string; code?: string; elke: number; tot: number; kijk: () => Promise<Velden | "langzamer" | null> }

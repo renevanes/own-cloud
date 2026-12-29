@@ -159,3 +159,5 @@ progress { width: 100%; accent-color: var(--accent); }
 .chips.wrap { flex-wrap: wrap; }
 .telling li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 7px 4px; border-bottom: 1px solid var(--line); }
 .telling small { display: block; color: var(--muted); }
+/* Versturen met een tijdelijke link (versturen.js) */
+.vs p { margin: 0; } .vs .vink { min-height: 40px; } .vs summary { padding: 12px 14px; border-radius: var(--hoek-knop, 10px); background: var(--sunk); cursor: pointer; } .vs-rij { flex-wrap: wrap; } .vs-rij > button { flex: 1 1 auto; } .vs-velden { display: grid; gap: 10px; padding-top: 10px; }

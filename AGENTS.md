@@ -97,7 +97,7 @@ Lijsten waar iedereen iets aan toevoegt, ontstaan uit de bestanden zelf. Werk er
 - **Kleuren, hoeken en letters** komen altijd uit de tokens (`web/shared/tokens.css`: `var(--accent)`, `var(--panel)`, `var(--radius)`, en voor een knop of kaart met een eigen maat
   `var(--hoek-knop, 10px)` of `var(--hoek-vak, 16px)`), nooit een vaste kleur: iedereen kiest zelf een thema. Tekst in de kleur van een vlak (licht op donker) is `var(--vol-bg)` of `var(--vol-panel)`: bij de skin Glas is `--bg` doorzichtig. Een thema erbij: een regel in `web/shared/stijl.js`, met zijn naam in `web/features/thema.js` en
   `src/thema.ts`. Een stijl (in de code `skin`: de vorm van vlakken, knoppen en balken) is een los pakket in `stijlen/`
-  zonder code, met een eigen versie, en komt zonder nieuwe versie van de cloud bij mensen (`stijlen/LEESMIJ.md`): een voorstel met alleen `stijlen/` krijgt geen `wijzigingen/`. Een paar zitten in de app zelf (`web/shared/skins.css`). Geef een nieuwe soort kaart of knop een plek in de lijst bovenaan `skins.css`, dan klopt hij in elke stijl. Veranderde Vandaag, Mail of Agenda zichtbaar, maak dan de plaatjes opnieuw (`node scripts/stijlbeelden.mjs`) en zet `versie` van die stijlen hoger.
+  zonder code, met een eigen versie, en komt zonder nieuwe versie van de cloud bij mensen (`stijlen/LEESMIJ.md`): een voorstel met alleen `stijlen/` krijgt geen `wijzigingen/`. Een paar zitten in de app zelf (`web/shared/skins.css`). Een stijl kan ook de indeling van een scherm bepalen (`opbouw` in `stijl.json`): een nieuw stuk daarvoor is één bestand in `web/stukken/` (stijlen/LEESMIJ.md, "Opbouw"). Geef een nieuwe soort kaart of knop een plek in de lijst bovenaan `skins.css`, dan klopt hij in elke stijl. Veranderde Vandaag, Mail of Agenda zichtbaar, maak dan de plaatjes opnieuw (`node scripts/stijlbeelden.mjs`) en zet `versie` van die stijlen hoger.
   `test/thema.test.ts` en `test/browser/skins.spec.ts` meten of alles leesbaar blijft.
 - **Een voorbeeld in een invoerveld** begint met "Bijvoorbeeld " of in een smal veld "Bijv. ": het staat dan vanzelf schuin en lijkt niet op iets dat al is ingevuld
   (`test/voorbeeldtekst.test.ts`). `kaders.ts` meet of het in het veld past.
@@ -194,6 +194,7 @@ en `kern/OVERSTAPPEN.md`.
   in `test/helpers/`. Nooit tegen echte accounts in tests.
 - **Assistent** (`src/assistent`, `web/features/assistent.js`, `Assistent.java`, `motor/`): alleen eigen modellen, nooit een AI-dienst van
   buiten. Het model leest en schrijft tekst, het voert niets uit. Gesprekken worden niet opgeslagen of gelogd. Lees `motor/LEESMIJ.md`.
+  Eén uitzondering (keuze van Rene, 28-12-2026): bij Compliance mag de eigenaar zelf een AI van buiten koppelen (`src/compliance/ai.ts`). Standaard is het eigen model, en hij ziet vooraf precies wat er weggaat.
 - **Geheimen** nooit in code, logs of commits.
 
 ## Testen

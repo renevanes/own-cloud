@@ -33,9 +33,9 @@ const HOEK = { recht: { s: 2, m: 3, l: 4, knop: 3, vak: 4 }, rond: { s: 14, m: 1
 
 // ───────── Kleuren ─────────
 
-const lees = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-const schrijf = (c) => `#${c.map((n) => Math.round(Math.min(255, Math.max(0, n))).toString(16).padStart(2, "0")).join("")}`;
-const meng = (a, b, deel) => a.map((n, i) => n + (b[i] - n) * deel);
+export const lees = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+export const schrijf = (c) => `#${c.map((n) => Math.round(Math.min(255, Math.max(0, n))).toString(16).padStart(2, "0")).join("")}`;
+export const meng = (a, b, deel) => a.map((n, i) => n + (b[i] - n) * deel);
 const lineair = (n) => { const s = n / 255; return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; };
 const licht = (hex) => { const [r, g, b] = lees(hex).map(lineair); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
 /** Hoe sterk twee kleuren van elkaar afsteken, zoals WCAG het rekent. */

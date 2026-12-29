@@ -49,7 +49,7 @@ export const koppelingenVan = (userId: number, soort?: Soort) => rijenVan(userId
 });
 
 /** Voor "Wie heeft toegang": alles in deze cloud, ook van diensten die deze versie niet meer kent. */
-export const alleKoppelingen = () => (db.prepare("SELECT * FROM koppelingen ORDER BY gemaakt, id").all() as Rij[]).filter((r) => !dienst(r.dienst)?.verborgen).map((r) => ({ id: r.id, user_id: r.user_id, naam: r.naam, soort: dienst(r.dienst)?.soort ?? null, gedeeld: !!r.gedeeld, werkt: !r.fout }));
+export const alleKoppelingen = () => (db.prepare("SELECT * FROM koppelingen ORDER BY gemaakt, id").all() as Rij[]).filter((r) => !dienst(r.dienst)?.verborgen).map((r) => ({ id: r.id, user_id: r.user_id, naam: r.naam, dienst: r.dienst, soort: dienst(r.dienst)?.soort ?? null, gedeeld: !!r.gedeeld, werkt: !r.fout }));
 
 // ───────── Gebruiken ─────────
 
