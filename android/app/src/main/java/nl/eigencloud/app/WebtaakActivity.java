@@ -37,6 +37,9 @@ public final class WebtaakActivity extends Scherm implements WebtaakBlad.Baas, W
     private final WebtaakLijst lijst = new WebtaakLijst();
     private Context hier;
     private CloudApi api;
+    /** Bij welke taak je net was, voor het scherm van de cloud als je terugkomt. */
+    private static volatile Map<String, Object> terug;
+
     private String id;
     private TextView zin;
     private LinearLayout knoppen;
@@ -48,6 +51,9 @@ public final class WebtaakActivity extends Scherm implements WebtaakBlad.Baas, W
     private boolean opnemen, lezen, aanmelden, vraagt, bewaart;
     private String tip = "", getekend;
 
+    /** Eén keer: wat het scherm van de cloud moet weten nu je terug bent, of null. */
+    static Map<String, Object> terug() { Map<String, Object> t = terug; terug = null; return t; }
+
     static Intent intent(Context c, String id, boolean doen) { return new Intent(c, WebtaakActivity.class).putExtra(EXTRA_ID, id).putExtra(EXTRA_DOEN, doen); }
 
     @Override
@@ -58,6 +64,7 @@ public final class WebtaakActivity extends Scherm implements WebtaakBlad.Baas, W
         api = CloudApi.fromApp(hier);
         if (id == null || api == null) { finish(); return; }
         boolean doen = getIntent().getBooleanExtra(EXTRA_DOEN, false);
+        terug = Json.obj("type", "webtaak", "id", id, "voorgedaan", false);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE | WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         LinearLayout vak = new LinearLayout(this);
         vak.setOrientation(LinearLayout.VERTICAL);
@@ -263,7 +270,7 @@ public final class WebtaakActivity extends Scherm implements WebtaakBlad.Baas, W
             String f = fout;
             main.post(() -> {
                 if (isDestroyed()) return;
-                if (f == null) { finish(); return; }
+                if (f == null) { terug = Json.obj("type", "webtaak", "id", id, "voorgedaan", true); finish(); return; }
                 bewaart = false;
                 getekend = null;
                 tip = f;

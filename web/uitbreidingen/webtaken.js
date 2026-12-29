@@ -13,7 +13,7 @@ const WIE = [["telefoon", "Deze telefoon"], ["server", "Je server"]];
 /** Webtaken (src/webtaken). Adressen: #deel/webtaken en #deel/webtaken/<id>. Het venster met de website zelf staat in webtaken/venster.js. */
 export function createWebtaken(kit) {
   const { root, api, esc, melding, delen } = kit, ds = deelScherm(kit, { id: "webtaken", titel: "Webtaken", delen: [] }), { $, vak, dlg, ga } = ds;
-  const st = { sub: "", r: null, open: false, server: null, na: "" }; let beurt = 0;
+  const st = { sub: "", r: null, open: false, server: null }; let beurt = 0;
   const zet = (url, method, body) => api(`/api/webtaken${url}`, { method, body });
   const probeer = async (f) => { try { return await f(); } catch (e) { melding(e.message); } };
   const knop = (doe, ic, tekst, klas = "ghost") => `<button type="button" class="${klas}" data-doe="${doe}">${icoon(ic)}${tekst}</button>`;
@@ -82,7 +82,7 @@ export function createWebtaken(kit) {
     const bij = () => { const d = !!form.elements.dag.value; $("[data-tekst]", form).hidden = d; $("[data-vorm]", form).hidden = !d; }; form.elements.dag.onchange = bij; bij();
   }
   const open = async (soort) => {
-    const t = st.r; if (t.waar === "telefoon") { st.na = soort === "voordoen" ? t.id : ""; app.webtaakOpen(t.id, soort !== "voordoen"); return; }
+    const t = st.r; if (t.waar === "telefoon") { app.webtaakOpen(t.id, soort !== "voordoen"); return; }
     const { venster: id } = soort === "spelen" ? await zet(`/${t.id}/start`, "POST", {}) : await zet(`/${t.id}/venster`, "POST", { soort }); venster(id, t, soort);
   };
   const doe = {
@@ -118,12 +118,11 @@ export function createWebtaken(kit) {
     b.disabled = true; await probeer(() => doe[b.dataset.doe]()); b.disabled = false;
   });
   if (app) {
-    window.addEventListener("eigenphone", (e) => { if (e.detail?.type === "webtaak" && st.open && st.r?.id === e.detail.id) void teken(); });
     // Terug van de website op je telefoon. Net voorgedaan: meteen vragen wanneer het moet, want daar ging het om.
-    document.addEventListener("visibilitychange", async () => {
-      if (document.hidden || !st.open) return; const na = st.na; st.na = ""; void teken();
-      if (na) await probeer(async () => {
-        const r = await zet(`/${na}`, "GET"); if (st.sub !== na || r.aantal < 2 || !telefoon().hier.includes(na)) return;
+    window.addEventListener("eigenphone", async ({ detail: d }) => {
+      if (d?.type !== "webtaak" || !st.open || st.sub !== d.id) return; void teken();
+      if (d.voorgedaan) await probeer(async () => {
+        const r = await zet(`/${d.id}`, "GET"); if (st.sub !== d.id) return;
         st.r = r; melding("Onthouden. Je kunt hem nu zelf laten lopen."); if (!r.schema && !r.vraagtJa && !dlg.open) planning();
       });
     });
