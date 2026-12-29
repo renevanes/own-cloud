@@ -134,6 +134,8 @@ public final class MainActivity extends Scherm {
         // Bij openen meteen bijwerken (mail, agenda, nieuwe foto's), niet pas na een kwartier.
         for (int nr : Clouds.alle(this)) if (CloudApi.fromApp(Clouds.in(this, nr)) != null) { SyncJob.runNow(this); break; }
         event(Json.obj("type", "changed")); // bijv. terug uit de instelling "onbekende apps installeren"
+        Map<String, Object> webtaak = WebtaakActivity.terug();
+        if (webtaak != null) event(webtaak);
         UpdateCheck.resumed(this);
         ScheidsDienst.luister(this::event);
         ScheidsDienst.start(this);
