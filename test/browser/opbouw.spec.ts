@@ -34,7 +34,7 @@ test("Vandaag: wat er nu telt staat groot, je dag eronder, en een andere dag kie
 
 test("de la: omhoog en omlaag met een tik of je vinger, een taak afvinken, en terug sluit hem", async ({ page }) => {
   await openOp(page, "vandaag"); const la = page.locator(".op-la"), greep = la.locator(".la-greep"), hoog = async () => (await la.boundingBox())!.height, rijen = la.locator(".wacht-rij > li"); await expect(rijen.first()).toContainText("Te laat"); const dicht = await hoog();
-  await greep.click(); await expect(la).toHaveClass(/open/); await expect.poll(hoog).toBeGreaterThan(dicht + 150); await expect(greep).toHaveAttribute("aria-expanded", "true");
+  await expect(rijen).toHaveCount(3); await greep.click(); await expect(la).toHaveClass(/open/); await expect.poll(hoog).toBeGreaterThan(dicht + 150); await expect(greep).toHaveAttribute("aria-expanded", "true");
   const n = await rijen.count(); await rijen.filter({ hasText: "Declaraties" }).getByRole("button", { name: /^Klaar/ }).click(); await expect(rijen).toHaveCount(n - 1); await expect(rijen.filter({ hasText: "Declaraties" })).toHaveCount(0);
   await page.goBack(); await expect(la).not.toHaveClass(/open/); await expect.poll(hoog).toBeLessThan(dicht + 2); await expect(page).toHaveURL(/#vandaag$/);
   // Met een echte vinger omhoog.
