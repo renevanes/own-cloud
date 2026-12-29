@@ -76,6 +76,11 @@ export const BEPAALT = [
   ["afspraken", "meer", "Een regel bepaalt welke apps van anderen er in je cloud mogen."],
 
   // Mensen, en wie ergens bij mag
+  ["rechten", "gebruikers", "Bij Rechten kies je wat iemand mag. De rol staat ook achter de naam bij Gebruikers."],
+  ["rechten", "groepen", "Wat een groep mag geldt voor iedereen die erin zit."],
+  ["rechten", "meer", "Rechten bepalen welke apps iemand kan gebruiken."],
+  ["rechten", "logboek", "Wie het logboek mag lezen kies je bij Rechten. Elke wijziging van een recht staat erin."],
+  ["rechten", "kosten", "Wie alle kosten mag zien kies je bij Rechten."],
   ["gebruikers", "toegang", "Wie je toevoegt en welke rol iemand krijgt, zie je terug bij Wie heeft toegang."],
   ["gasten", "toegang", "Gasten staan met hun einddatum ook bij Wie heeft toegang."],
   ["verbonden", "toegang", "Mensen uit andere clouds staan ook bij Wie heeft toegang."],
@@ -198,6 +203,9 @@ export const VOLGT = [
 export const ERBIJ = [
   ["archief", "bewaartermijnen", "Een bewaartermijn telt gewoon door voor wat in het archief staat."],
   ["opslagsoorten", "archief", "Bij Soorten opslag staat wat elke soort kost, ook het diepe archief."],
+  ["rechten", "afspraken", "Wat je bij Rechten voor iemand kiest, gaat voor op een regel voor iedereen."],
+  ["watmag", "mijnlog", "Wat jij mag laat zien hoe het nu is, Voor jou geregeld wat er veranderde."],
+  ["watmag", "meer", "Mis je een app bij Meer, dan zie je bij Wat jij mag of hij voor jou uit staat."],
   ["versleuteling", "zekerheid", "Je back-ups staan op slot, waar ze ook staan. Versleuteling laat zien wie de sleutel heeft."],
   ["bewaking", "zekerheid", "Bewaking laat zien wat er uitviel, Waar alles staat wat er dan met je gegevens gebeurt."],
   ["voortgang", "nodes", "Wanneer je cloud bijwerkt kies je bij Servers. Daarna zie je per server hoe ver hij is."],

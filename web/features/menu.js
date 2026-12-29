@@ -1,6 +1,7 @@
 import { icoon } from "/shared/iconen.js";
 import { BINNEN } from "/shared/binnen.js";
 import { hulpAdres } from "/shared/hulpadres.js";
+import { magNiet } from "/shared/mag.js";
 import { MENU } from "/shared/menu.js";
 import { oneOpen, phoneScreen } from "./fold.js";
 import { watErIs } from "./gezondheid.js";
@@ -69,9 +70,9 @@ function maak({ esc, me, section, gezond, logUit, klapTelefoon }, delen) {
   };
   /** "deel-klanten": alleen als dat onderdeel aan staat in deze cloud (src/gebruik). */
   const geldt = (a) => (a.startsWith("deel-") ? !!me()?.onderdelen?.includes(a.slice(5)) : ALS[a]());
-  const mag = (r) => (r.als ?? []).every(geldt) && (!NODIG[r.doe] || typeof phone?.[NODIG[r.doe]] === "function")
+  const mag = (r) => (r.als ?? []).every(geldt) && !(r.recht && magNiet(me(), r.recht)) && !magNiet(me(), `app-${r.naar}`) && (!NODIG[r.doe] || typeof phone?.[NODIG[r.doe]] === "function")
     && (!r.sec || (MENU[r.sec] ? magLijst(r.sec) : !!$(`[data-sec="${r.sec}"]:is(.settings-sec, .binnen)`)));
-  const magLijst = (id) => (MENU[id].als ?? []).every(geldt) && MENU[id].regels.some(mag);
+  const magLijst = (id) => !magNiet(me(), `app-${MENU[id].tab}`) && (MENU[id].als ?? []).every(geldt) && MENU[id].regels.some(mag);
 
   /** De eerste plek waar jij langs kunt komen: een gezinslid niet langs iets van de eigenaar. */
   const open = (x) => me()?.owner || !(x.als ?? []).includes("eigenaar");

@@ -37,6 +37,7 @@ export function createVerversen({ api, ververs }, delen) {
     const vorige = stand; stand = nieuw;
     if (vorige && vorige.meldingen !== stand.meldingen) delen.meldingen.aantal();
     if (vorige && vorige.chat !== stand.chat) delen.chat.tel();
+    if (vorige && vorige.rechten !== stand.rechten) await delen.rechten.opnieuw();
     // Op een ander toestel anders ingedeeld: opnieuw tekenen met de nieuwe indeling.
     if (vorige && vorige.omgevingen !== stand.omgevingen) { await delen.omgevingen.laad(); delen.postvakken.teken(); for (const k of Object.keys(gezien)) gezien[k] = null; }
   }

@@ -1,0 +1,10 @@
+{
+ "Andere diensten koppelen staat voor jou uit. De eigenaar van de cloud kan dat veranderen.": "Connecting other services is turned off for you. The owner of the cloud can change that.",
+ "Mail, agenda en bestanden in een ander programma, zoals Outlook, de agenda van je telefoon of een map op je computer. Staat dit uit, dan kan het alleen in Eigen Cloud zelf.": "Mail, calendar and files in another program, such as Outlook, your phone's calendar or a folder on your computer. When this is off, it only works in Eigen Cloud itself.",
+ "Je kunt alleen mailen met mensen in deze cloud. De eigenaar van de cloud kan dat veranderen.": "You can only send mail to people in this cloud. The owner of the cloud can change that.",
+ "Eigen programma's gebruiken": "Using your own programs",
+ "Sleutels voor programma's, koppelingen met diensten zoals Google en Microsoft, apps van anderen en seintjes. Staat dit uit, dan werken ook de koppelingen die er al zijn niet meer.": "Keys for programs, connections with services such as Google and Microsoft, apps by others and signals. When this is off, connections that already exist stop working too.",
+ "Mailen met mensen buiten je cloud": "Sending mail to people outside your cloud",
+ "Staat dit uit, dan kan iemand alleen mail sturen aan mensen in je cloud. Mail van buiten komt gewoon binnen.": "When this is off, someone can only send mail to people in your cloud. Mail from outside still arrives.",
+ "Andere diensten koppelen": "Connecting other services"
+}

@@ -13,6 +13,7 @@ import { config } from "../config.js";
 import { lees as huisstijl } from "../huisstijl/stand.js";
 import { esc } from "../ondertekening/opmaak.js";
 import { HEET, lees, MAX_REGELS } from "../rollen/logboek.js";
+import { rolEnMeer } from "../rechten/lijst.js";
 import { overzicht } from "../rollen/toegang.js";
 import { VERSION } from "../version.js";
 import { csv } from "../werk/basis.js";
@@ -101,10 +102,10 @@ function backuptests(t: Zeg): Tabel | null {
 }
 
 function mensen(t: Zeg, nu: number): [string, Tabel][] {
-  const o = overzicht(nu), ja = (b: unknown) => (b ? t("Ja") : ""), ROL: Record<string, string> = { lid: "Lid", betaler: "Betaler", controleur: "Controleur", administratie: "Administratie" };
+  const o = overzicht(nu), ja = (b: unknown) => (b ? t("Ja") : "");
   const { regels } = lees({ aantal: MAX_REGELS });
   return [
-    ["Mensen", [["Naam", "Adres", "Rol", "Eigenaar", "Staat aan"].map(t), ...o.mensen.map((m) => [m.naam, m.adres ?? "", t(ROL[m.rol] ?? m.rol), ja(m.eigenaar), ja(m.status === "active")]), ...o.gasten.map((g) => [g.naam, g.email ?? "", t("Gast"), "", ja(!g.verlopen)])]],
+    ["Mensen", [["Naam", "Adres", "Rol", "Mag ook", "Eigenaar", "Staat aan"].map(t), ...o.mensen.map((m) => { const mag = rolEnMeer(m.id, t, nu); return [m.naam, m.adres ?? "", mag.rol, mag.ook.join(", "), ja(m.eigenaar), ja(m.status === "active")]; }), ...o.gasten.map((g) => [g.naam, g.email ?? "", t("Gast"), "", "", ja(!g.verlopen)])]],
     ["Logboek", [["Wanneer (UTC)", "Wie", "Wat", "Over wie", "Bijzonderheid", "Aantal"].map(t), ...regels.map((r) => [moment(r.at), r.wie, t(HEET[r.soort] ?? r.soort), r.over ?? "", r.detail, r.aantal])]],
   ];
 }

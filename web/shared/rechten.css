@@ -1,0 +1,15 @@
+/* Rechten (web/features/rechten.js): het venster van een persoon, groep of rol. Alles staat er onder elkaar met overal evenveel ruimte. */
+#rechtenDlg[open] { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-content: start; }
+#rechtenDlg > :is(p, h3, ul, form, details, .row), #rechtenDlg form > * { margin: 0; }
+#rechtenDlg form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+#rechtenDlg :is(.error, .form-msg):empty { display: none; }
+#rechtenDlg .meer-group, [data-sec="rechten"] .meer-group { margin: 0; max-width: 900px; }
+#rechtenDlg .fold > .meer-group { margin-top: 8px; }
+.recht { display: flex; align-items: center; min-height: 52px; padding: 7px 12px; }
+.recht .switch { flex: 1; min-width: 0; }
+.recht .switch > span { min-width: 0; overflow-wrap: anywhere; }
+.recht .switch:has(:disabled) { cursor: default; }
+.recht .switch input:disabled { opacity: .55; cursor: default; }
+.recht .door { color: var(--accent); }
+[data-sec="rechten"] .rechten-zoek { max-width: 420px; margin-bottom: 8px; }
+[data-sec="rechten"] .files-pager { margin: 0; }

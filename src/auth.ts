@@ -162,6 +162,8 @@ export async function requireAuth(req: FastifyRequest, reply: FastifyReply) {
   if (id === null) return reply.code(401).send({ error: "Niet ingelogd", ...regels.toestellen.stand(req, sessieVan(tokenFrom(req))) });
   if (regels.gasten.is(id) && !regels.gasten.mag(req)) return reply.code(403).send({ error: "Daar kun je als gast niet bij" });
   if (regels.eisen.dicht(id, req.method, req.url)) return reply.code(403).send({ error: "Stel eerst de tweede inlogstap in. Dat staat bij Beveiliging.", tweedeStap: true });
+  const appUit = regels.rechten.dicht(id, req.method, req.routeOptions.url ?? req.url);
+  if (appUit) return reply.code(403).send({ error: "Deze app staat voor jou uit. De eigenaar van de cloud kan dat veranderen.", appUit });
   const box = kiesPostvak(id, req.url, tokenFrom(req)?.startsWith(BINNEN) ? null : req.method);
   if (box === null) return reply.code(404).send({ error: "Dit postvak bestaat niet meer, of je hebt er geen toegang meer toe" });
   req.userId = box;

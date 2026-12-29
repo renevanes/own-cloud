@@ -14,6 +14,15 @@ async function samen(dingen, doe) {
 /** Voor het scherm: is alles klaargezet, en wanneer? */
 async function voorraadStand() { const v = await table("meta", "get", "voorraad"); return { bezig: !!vullen, klaar: v?.klaar ?? null }; }
 
+/** De eigenaar zette een app voor je uit (src/rechten): wat ervan op dit toestel staat gaat weg. Wijzigingen die nog wachten niet, daar kies je zelf over. */
+const VAN_APP = { mail: /^\/api\/mail\//, agenda: /^\/api\/(calendars|events)/, contacten: /^\/api\/(contacts|adresboeken)/, fotos: /^\/api\/photos/, bestanden: /^\/api\/bestanden/, taken: /^\/api\/taken/, notities: /^\/api\/notities/ };
+async function appDicht(apps) {
+  const c = await config(); if (!c?.enabled) return; const cache = await kast(c);
+  for (const k of await cache.keys()) if (apps.some((a) => VAN_APP[a]?.test(new URL(k.url).pathname))) await cache.delete(k);
+  if (apps.includes("bestanden")) for (const f of await kept()) await drop(f.id);
+  vergeetZoeklijst();
+}
+
 function vul(mail = {}) {
   return vullen ??= (async () => {
     const c = await config(); if (!c?.enabled) return;

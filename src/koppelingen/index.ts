@@ -15,6 +15,7 @@ import { db } from "../db.js";
 import { runtime } from "../cluster/runtime.js";
 import { isNotLeader } from "../cluster/fence.js";
 import { registreerSoort } from "../meldingen/soorten.js";
+import { eisKoppelen, magKoppelen } from "../rechten/doen.js";
 import { registreerVertrek } from "../vertrek/index.js";
 import { stuur, stuurIn, stuurStroom, veiligAdres } from "../veiligophalen.js";
 import { zorgToegang } from "./aanmelden.js";
@@ -36,13 +37,15 @@ export const blocked = () => runtime.featuresBlocked()
 
 // ───────── Bewaren ─────────
 
+/** Mag wie deze koppeling maakte geen diensten (meer) koppelen, dan staat hij stil: ook voor wie hem deelde. */
+const magNiet = (r: Rij, d: Dienst) => !d.verborgen && !d.doorEigenaar && !magKoppelen(r.user_id);
 /** Van jezelf, en wat de eigenaar van de cloud met iedereen deelt. */
 export const rijenVan = (userId: number) => db.prepare("SELECT * FROM koppelingen WHERE user_id = ? OR gedeeld = 1 ORDER BY user_id != ?, gemaakt, id").all(userId, userId) as Rij[];
 
 /** Wat deze persoon heeft ingesteld, eigen koppelingen eerst. Zonder geheimen. */
 export const koppelingenVan = (userId: number, soort?: Soort) => rijenVan(userId).flatMap((r) => {
   const d = dienst(r.dienst);
-  return d && !d.verborgen && (!soort || d.soort === soort) ? [{ id: r.id, dienst: d.id, soort: d.soort, naam: r.naam, fout: r.fout, vanMij: r.user_id === userId }] : [];
+  return d && !d.verborgen && !magNiet(r, d) && (!soort || d.soort === soort) ? [{ id: r.id, dienst: d.id, soort: d.soort, naam: r.naam, fout: r.fout, vanMij: r.user_id === userId }] : [];
 });
 
 /** Voor "Wie heeft toegang": alles in deze cloud, ook van diensten die deze versie niet meer kent. */
@@ -88,6 +91,7 @@ function onthoud(r: Rij, d: Dienst, status: number) {
 export function koppeling(userId: number, id: string): Koppeling {
   const r = rijenVan(userId).find((x) => x.id === id), d = r && dienst(r.dienst);
   if (!r || !d) throw fout("Deze koppeling bestaat niet meer", 404);
+  if (magNiet(r, d)) eisKoppelen(r.user_id);
   return maak(r.id, d, veldenVan(r), (status) => onthoud(r, d, status));
 }
 

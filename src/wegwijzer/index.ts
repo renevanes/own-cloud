@@ -14,6 +14,7 @@ import { GROEPEN, ONDERWERPEN } from "../compliance/onderwerpen.js";
 import { ONDERDELEN, soorten } from "../meldingen/soorten.js";
 import { vertaalBericht } from "../taal/berichten.js";
 import { BASIS, TALEN, vertaalBestand } from "../taal/index.js";
+import { magNiet } from "../rechten/index.js";
 import { heeftRecht } from "../rollen/index.js";
 import { getUser } from "../users.js";
 import { GAT, Lezer, OF, regels, type Als, type Ruw } from "./lezen.js";
@@ -32,12 +33,14 @@ export interface Wijzer {
   uitleg: string; als: Als[];
   /** Alleen voor wie dit onderdeel aan heeft (src/gebruik), of juist alleen zolang iemand het nog niet heeft. */
   deel?: string; zonder?: string;
+  /** De app of het recht (src/rechten) dat je hiervoor moet mogen. */
+  recht?: string;
 }
 interface Woorden { titel: Set<string>; /** Andere woorden ervoor, die niet op het scherm staan. */ extra: Set<string>; plek: Set<string>; uitleg: Set<string>; /** De titel in elke taal, in losse woorden. */ titels: string[][] }
-export interface Kijker { eigenaar: boolean; kosten: boolean; logboek: boolean; app: boolean; taal: string; /** Foto's die laten zien wat er gezocht wordt (photos/inhoud). */ fotos?: number[]; /** Notities die over hetzelfde gaan (betekenis). */ notities?: number[]; /** Alleen wat in deze omgeving hoort (src/omgevingen). */ omgeving?: number; delen?: string[]; /** De apps die iemand bij Meer kan toevoegen. */ kiesbaar?: string[] }
+export interface Kijker { eigenaar: boolean; kosten: boolean; logboek: boolean; app: boolean; taal: string; /** Foto's die laten zien wat er gezocht wordt (photos/inhoud). */ fotos?: number[]; /** Notities die over hetzelfde gaan (betekenis). */ notities?: number[]; /** Alleen wat in deze omgeving hoort (src/omgevingen). */ omgeving?: number; delen?: string[]; /** De apps die iemand bij Meer kan toevoegen. */ kiesbaar?: string[]; /** Wat iemand niet mag: apps die elke cloud heeft, en rechten. */ magNiet?: string[] }
 export const kijker = (me: number, o: { taal?: string; app?: boolean; omgeving?: number } = {}): Kijker => {
   const eigenaar = !!getUser(me)?.owner;
-  return { eigenaar, kosten: heeftRecht(me, "kosten") || getSetting("cost_show_users") === "1", logboek: heeftRecht(me, "logboek"), app: !!o.app, omgeving: o.omgeving || undefined, delen: onderdelenAan(me), kiesbaar: keuzeVoor(me).map((o) => o.id), taal: o.taal && TALEN.includes(o.taal) ? o.taal : BASIS };
+  return { eigenaar, kosten: heeftRecht(me, "kosten") || getSetting("cost_show_users") === "1", logboek: heeftRecht(me, "logboek"), app: !!o.app, omgeving: o.omgeving || undefined, delen: onderdelenAan(me), kiesbaar: keuzeVoor(me).map((o) => o.id), magNiet: magNiet(me), taal: o.taal && TALEN.includes(o.taal) ? o.taal : BASIS };
 };
 
 /** Losse woorden; "back-up" telt als "backup", en in de lijst ook als "back" en "up". */
@@ -48,7 +51,7 @@ const woordenVan = (...s: string[]) => new Set([...splits(s.join(" ")), ...split
 
 interface Taalversie { rauw: Ruw[]; tabs: Map<string, string>; nav: Map<string, string>; navEigenaar: Set<string>; menu: Menu }
 /** De indeling van het menu: web/shared/menu.js. */
-interface Regel { sec?: string; naar?: string; doe?: string; plek?: string; klik?: string; naam: string; sub?: string; als?: string[]; ook?: boolean; binnen?: "koppen" | "blok" | "heel" }
+interface Regel { recht?: string; sec?: string; naar?: string; doe?: string; plek?: string; klik?: string; naam: string; sub?: string; als?: string[]; ook?: boolean; binnen?: "koppen" | "blok" | "heel" }
 type Menu = Record<string, { naam: string; onder?: string; tab?: string; als?: string[]; regels: Regel[] }>;
 /** De pagina's onder Meer (web/features/meer.js) gaan over één app: die komen uit src/gebruik. Apps van anderen en Stijlen staan in hulp.ts. */
 const APPS = ["meerApp", "meerAnderen", "meerStijlen"];
@@ -113,12 +116,18 @@ function* maak(): Generator<void, Alles> {
     return scherm === "nodes" || (sec && nl.navEigenaar.has(sec)) ? ["eigenaar"] : sec && nl.menu[sec] ? lijstAls(sec) : p ? [...lijstAls(p[0]), ...eigen(nl.menu[p[0]].regels[p[1]].als)] : [];
   };
 
+  /** Welke app of welk recht hierbij hoort: het scherm zelf, of een scherm achter het tandwiel van een app. */
+  const rechtVan = (naar: string) => {
+    const [, tab, sec] = /^#(\w+)(?:\/(\w+))?/.exec(naar) ?? [], p = sec ? rij.get(sec) : undefined;
+    if (tab !== "instellingen") return tab && `app-${tab}`;
+    return sec && (p && nl.menu[p[0]].regels[p[1]].recht || `app-${nl.menu[sec]?.tab ?? (p && nl.menu[p[0]].tab) ?? sec}`);
+  };
   /** Zelfde plek in elke taal; `extra` telt mee bij het zoeken maar staat niet op het scherm. */
   const zet = (per: (taal: string, v: Taalversie) => Omit<Wijzer, "als" | "soort" | "naar"> & { anders?: string[] }, vast: Pick<Wijzer, "soort" | "naar" | "als">, extra = "") => {
     const w = { titel: "", plek: "", uitleg: "" }, titels: string[][] = [];
     for (const t of talen) {
       const { anders = [], ...r } = per(t, versies.get(t)!);
-      lijst.get(t)!.push({ ...r, ...vast, als: [...new Set(vast.als)], uitleg: zonderGat(r.uitleg).slice(0, 500) });
+      lijst.get(t)!.push({ ...r, ...vast, als: [...new Set(vast.als)], uitleg: zonderGat(r.uitleg).slice(0, 500), recht: rechtVan(vast.naar) });
       titels.push([...new Set(splits(r.titel))].map(stam));
       w.titel += ` ${r.titel} ${anders.join(" ")}`; w.plek += ` ${r.pad.join(" ")}`; w.uitleg += ` ${r.uitleg}`;
     }
@@ -192,7 +201,7 @@ export const wijzers = (k: Kijker) => (alles().lijst.get(k.taal) ?? alles().lijs
 // ───────── Zoeken ─────────
 
 /** Veilig werken kan de eigenaar vast bekijken voordat het aanstaat; de uitleg voor iedereen hoort er dan nog niet bij. */
-const mag = (w: Wijzer, k: Kijker) => !(w.deel && !k.delen?.includes(w.deel)) && !(w.zonder && k.delen?.includes(w.zonder)) && magApp(/^#meer\/([a-z-]+)$/.exec(w.naar)?.[1], k) && !(w.als.includes("eigenaar") && !k.eigenaar) && !(w.als.includes("kosten") && !k.kosten) && !(w.als.includes("logboek") && !k.logboek) && !(w.als.includes("browser") && k.app) && !(w.als.includes("veiligwerken") && !samenAan() && !(k.eigenaar && w.soort !== "hulp")) && !staatUit(/^#([a-z-]+)/.exec(w.naar)?.[1] ?? "");
+const mag = (w: Wijzer, k: Kijker) => !(w.recht && k.magNiet?.includes(w.recht)) && !(w.deel && !k.delen?.includes(w.deel)) && !(w.zonder && k.delen?.includes(w.zonder)) && magApp(/^#meer\/([a-z-]+)$/.exec(w.naar)?.[1], k) && !(w.als.includes("eigenaar") && !k.eigenaar) && !(w.als.includes("kosten") && !k.kosten) && !(w.als.includes("logboek") && !k.logboek) && !(w.als.includes("browser") && k.app) && !(w.als.includes("veiligwerken") && !samenAan() && !(k.eigenaar && w.soort !== "hulp")) && !staatUit(/^#([a-z-]+)/.exec(w.naar)?.[1] ?? "");
 /** Een app die er in deze cloud niet is, of die een ander voor je dichthoudt, komt niet in beeld. */
 function magApp(id: string | undefined, k: Kijker) { return !id || id === "anderen" || !!k.kiesbaar?.includes(id); }
 /** Woorden die in elke vraag kunnen staan en niets zeggen over welke instelling iemand zoekt. */

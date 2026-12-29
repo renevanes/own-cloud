@@ -34,8 +34,8 @@ function noteer(p) {
   return nieuw;
 }
 /** Een vraag aan de cloud die niet lukte. `naast`: bij welke zin de knop hoort, als dat niet `message` is. `altijd`: ook een gewone weigering krijgt meteen de knop (Beheer). */
-export function misluktVerzoek(methode, pad, { message, naast, status = 0, kenmerk, stappen }, altijd = false) {
-  if (status === 401 || !message || plek(pad) === "/api/probleem") return;
+export function misluktVerzoek(methode, pad, { message, naast, status = 0, kenmerk, stappen, appUit }, altijd = false) {
+  if (status === 401 || appUit || !message || plek(pad) === "/api/probleem") return; // een app die voor jou uit staat (src/rechten) is geen storing
   const p = noteer({ wat: `${methode} ${plek(pad)}`, status, tekst: String(message), naast: naast || undefined, kenmerk, stappen });
   if (navigator.onLine !== false && (altijd || status >= 500 || !status || p.keer > 1)) wijs(p);
 }
