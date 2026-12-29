@@ -1,0 +1,18 @@
+{
+ "Een geheim voor jou": "A secret for you",
+ "Deze link is niet compleet. Kopieer de hele link, ook het stuk achter het #.": "This link is not complete. Copy the whole link, including the part after the #.",
+ "Je geheim is geopend": "Your secret was opened",
+ "Je kunt het nog {0} keer openen.": "You can open it {0} more times.",
+ "Dit is niet gelukt. Probeer het over een minuut opnieuw.": "That didn't work. Try again in a minute.",
+ "Was jij dat niet? Laat het dan weten aan degene die je de link stuurde. Misschien heeft iemand anders het gelezen.": "Wasn't that you? Then tell the person who sent you the link. Someone else may have read it.",
+ "Als iemand een tekst of bestand opent dat jij met een tijdelijke link verstuurde.": "When someone opens a text or file you sent with a temporary link.",
+ "Iemand stuurt je iets dat alleen voor jou bedoeld is.": "Someone is sending you something meant only for you.",
+ "Je kunt het één keer openen.": "You can open it once.",
+ "Dit is je eigen link. Kijken telt voor jou niet mee.": "This is your own link. Looking doesn't count for you.",
+ "de link werkt nu niet meer": "the link no longer works",
+ "Al geopend": "Already opened",
+ "stuurt je iets dat alleen voor jou bedoeld is.": "is sending you something meant only for you.",
+ "Zet JavaScript aan om dit te openen. Het wordt pas in je browser leesbaar gemaakt.": "Turn on JavaScript to open this. It is only made readable in your browser.",
+ "De link werkt tot {0}.": "The link works until {0}.",
+ "Iemand opende je geheim": "Someone opened your secret"
+}

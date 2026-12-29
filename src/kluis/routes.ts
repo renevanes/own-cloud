@@ -12,28 +12,25 @@ import "./onderdelen.js";
 import { bronRoutes } from "./bron.js";
 import { uitRoutes } from "./uit.js";
 import { plekRoutes } from "./plekRoutes.js";
+import { deelPad, MAX_PART, MAX_PARTS, wisDelen, zetDeel } from "./deel.js";
 import { toolsBackupRoutes } from "./toolsbackup.js";
 import { bewaarPlekken } from "./plek.js";
 import crypto from "node:crypto";
 import fs from "node:fs";
-import path from "node:path";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { db } from "../db.js";
-import { config, paths } from "../config.js";
 import { passwordHashOf, requireAuth, uid, verifyPassword } from "../auth.js";
 import { integer, object, string } from "../apiContract.js";
-import { blobWritten, ensureLocal, relData } from "../blobs.js";
 import { onderdelenAan } from "../gebruik/index.js";
 import { runtime } from "../cluster/runtime.js";
 import { secondFactor } from "../security/account.js";
 import { checkRateLimit } from "../security/rateLimit.js";
-import { getUser, removeUnreferencedFiles } from "../users.js";
+import { removeUnreferencedFiles } from "../users.js";
 import { bewaarDagen, eersteGrens, verlopen } from "../prullenbak.js";
-import { fsyncFile, reserveSpace } from "../work.js";
+import { reserveSpace } from "../work.js";
 
 export const KLUIS_FEATURE = "kluis-v1";
-/** 2 MB plus het echtheidskenmerk van 16 bytes (web/kluis/geheim.js: DEEL). */
-const MAX_PART = 2 * 1024 ** 2 + 16, MAX_PARTS = 500, MAX_HEAD = 200_000, MAX_ITEMS = 5000, PAGE_BYTES = 2_000_000, MAX_VEEL = 4_000_000, DAY = 864e5;
+const MAX_HEAD = 200_000, MAX_ITEMS = 5000, PAGE_BYTES = 2_000_000, MAX_VEEL = 4_000_000, DAY = 864e5;
 const fail = (statusCode: number, message: string) => Object.assign(new Error(message), { statusCode });
 const blocked = () => runtime.featuresBlocked() ?? (runtime.featureMissing(KLUIS_FEATURE) ? "Je servers worden nog bijgewerkt. De kluis kan zodra alle dataservers de nieuwste versie draaien." : null);
 
@@ -58,10 +55,7 @@ function destroy(ids: string[]) {
   const gone: string[] = [];
   db.transaction(() => {
     for (const id of ids) {
-      for (const p of db.prepare("SELECT n, path FROM kluis_delen WHERE item_id = ?").all(id) as { n: number; path: string }[]) {
-        gone.push(p.path); db.prepare("DELETE FROM kluis_delen WHERE item_id = ? AND n = ?").run(id, p.n);
-      }
-      db.prepare("DELETE FROM kluis_items WHERE id = ?").run(id);
+      gone.push(...wisDelen(id)); db.prepare("DELETE FROM kluis_items WHERE id = ?").run(id);
     }
   })();
   removeUnreferencedFiles(gone);
@@ -185,34 +179,12 @@ export function kluisRoutes(app: FastifyInstance) {
 
   /** Eén versleuteld deel. Met het laatste deel erbij is het bestand klaar; daarna verandert de inhoud nooit meer. */
   app.put<{ Params: { id: string; n: number }; Body: Buffer }>("/api/kluis/items/:id/delen/:n", { bodyLimit: MAX_PART, schema: { params: partParams } }, async (req) => {
-    const i = own(req, req.params.id), n = req.params.n, data = req.body;
-    if (!Buffer.isBuffer(data) || data.length < 16) throw fail(400, "Dit deel is leeg of beschadigd");
-    if (n >= i.delen) throw fail(400, "Dit deel hoort niet bij het bestand");
-    const sha256 = sha(data), there = db.prepare("SELECT sha256, path FROM kluis_delen WHERE item_id = ? AND n = ?").get(i.id, n) as { sha256: string; path: string } | undefined;
-    if (there?.sha256 === sha256) return stamp(i);
-    if (i.klaar) throw fail(409, "Dit bestand is al klaar");
-    const dest = path.join(paths.files, sha256.slice(0, 2), sha256), rel = relData(dest), release = reserveSpace(i.user_id, data.length);
-    try {
-      fs.mkdirSync(path.dirname(dest), { recursive: true });
-      // Deze naam wordt na een stroomstoring vanzelf opgeruimd (cleanUploads van Bestanden).
-      const tmp = path.join(config.dataDir, "tmp", `bestand-kluis-${crypto.randomBytes(8).toString("hex")}`);
-      fs.mkdirSync(path.dirname(tmp), { recursive: true });
-      fs.writeFileSync(tmp, data); fs.renameSync(tmp, dest); fsyncFile(dest);
-      if (getUser(i.user_id)?.status !== "active") throw fail(401, "Dit account is niet meer actief");
-      db.transaction(() => {
-        blobWritten(rel);
-        db.prepare("INSERT INTO kluis_delen (item_id, n, user_id, path, size, sha256) VALUES (?,?,?,?,?,?) ON CONFLICT(item_id, n) DO UPDATE SET path = excluded.path, size = excluded.size, sha256 = excluded.sha256")
-          .run(i.id, n, i.user_id, rel, data.length, sha256);
-        const got = db.prepare("SELECT COUNT(*) FROM kluis_delen WHERE item_id = ?").pluck().get(i.id) as number;
-        db.prepare("UPDATE kluis_items SET klaar = ?, updated = ? WHERE id = ?").run(got === i.delen ? 1 : 0, Date.now(), i.id);
-      })();
-    } finally { release(); }
-    if (there) removeUnreferencedFiles([there.path]);
+    const i = own(req, req.params.id);
+    zetDeel({ item: i.id, user: i.user_id, n: req.params.n, delen: i.delen, klaar: !!i.klaar }, req.body, (aantal) => db.prepare("UPDATE kluis_items SET klaar = ?, updated = ? WHERE id = ?").run(aantal === i.delen ? 1 : 0, Date.now(), i.id));
     return stamp(find(i.id)!);
   });
   app.get<{ Params: { id: string; n: number } }>("/api/kluis/items/:id/delen/:n", { schema: { params: partParams } }, async (req, reply) => {
-    const i = own(req, req.params.id), part = db.prepare("SELECT path FROM kluis_delen WHERE item_id = ? AND n = ?").get(i.id, req.params.n) as { path: string } | undefined;
-    const local = part ? await ensureLocal(part.path) : null;
+    const local = await deelPad(own(req, req.params.id).id, req.params.n);
     if (!local) throw fail(404, "De inhoud van dit bestand is nu niet beschikbaar");
     return reply.type("application/octet-stream").send(await fs.promises.readFile(local));
   });
