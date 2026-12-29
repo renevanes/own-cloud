@@ -847,8 +847,10 @@ await step("Zelfcontrole: een foto die mist valt op, en daarna is alles echt gel
   // Deze foto van "twee maanden geleden" ging nooit mee (het onderdeel over ruimte vrijmaken zette hem neer).
   const oud = /_id=(\d+)/.exec(rows("content://media/external/images/media", "_id", "_display_name='oud_niet.jpg'")[0] ?? "")?.[1]; need(oud, "de foto die mist staat niet op de telefoon");
   const eerst = (await loop())("fotos"); shot("zelfcontrole-mis"); need(eerst.stand === "mis" && eerst.n?.mis === 1 && eerst.n.er > 2, "de foto die mist valt niet op: " + JSON.stringify(eerst));
-  sh(`content delete --uri content://media/external/images/media/${oud}`);
-  const d = await loop(); shot("zelfcontrole"); for (const id of ["verbinding", "fotos", "agenda", "contacten"]) need(d(id).stand === "goed", `${id}: ${JSON.stringify(d(id))}`);
+  // Als shell, want de galerij weigert een opdracht van root; daarna opnieuw laten kijken, zodat de rij ook echt weg is.
+  sh(`su 2000 content delete --uri content://media/external/images/media/${oud}; rm -f /sdcard/DCIM/Proefmap/oud_niet.jpg; content call --uri content://media --method scan_file --arg /sdcard/DCIM/Proefmap/oud_niet.jpg`);
+  await until("de foto is van de telefoon af", () => !rows("content://media/external/images/media", "_id", "_display_name='oud_niet.jpg'").length, 20_000);
+  const d = await loop(), fout = ["verbinding", "fotos", "agenda", "contacten"].filter((id) => d(id).stand !== "goed"); shot("zelfcontrole"); need(!fout.length, "niet goed: " + JSON.stringify(fout.map(d)));
   need(d("agenda").n.n > 2 && d("contacten").n.n > 1, "er is te weinig vergeleken: " + JSON.stringify([d("agenda"), d("contacten")]));
   for (const id of ["achtergrond", "mail", "bijwerken"]) need(["goed", "later", "uit", "let"].includes(d(id).stand), `${id}: ${JSON.stringify(d(id))}`);
 });
