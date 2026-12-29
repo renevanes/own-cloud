@@ -1,2 +1,0 @@
-Extra opslag maak je nu helemaal in de app, bij Aanbieders. Bij Scaleway en UpCloud zet je cloud de opslag zelf klaar. Bij Scaleway vul je daar één keer een sterke sleutel voor in, die je cloud niet bewaart.
-Opslag loskoppelen kan nu ook als die niet in de app is gekoppeld, zolang alles nog op genoeg andere plekken staat. Bij de aanbieder wordt niets gewist.
