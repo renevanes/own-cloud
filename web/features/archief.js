@@ -1,5 +1,6 @@
 import { icoon } from "/shared/iconen.js";
 import { bytes } from "/shared/weergave.js";
+import { createArchiefregels } from "./archiefregels.js";
 import { knopRij } from "./compliancelijsten.js";
 import { foldSections, phoneScreen } from "./fold.js";
 import { eur } from "./profielschuiven.js";
@@ -26,15 +27,16 @@ export function createArchief({ api, esc, me, section, melding, houdBij }, delen
   const mis = (err) => { const p = $(".error"); if (dialog.open && p) p.textContent = err.message; else melding(err.message); };
   const post = (weg, body) => api(pad + weg, { method: "POST", body });
   let d = null, blad = 0, /** Het bestand waarvan het venster laat zien hoe ver het terughalen is. */ volgt = null;
+  /** Wat op dit toestel offline staat. */
+  const houd = async () => { const files = delen.offline.files; return files.can() ? [...await files.kept().catch(() => [])].filter((id) => id > 0).slice(0, 5000) : []; };
   /** Na een wijziging: het scherm hier en de lijst in Bestanden. */
-  const bij = () => { if (d) void laad(); if (!document.querySelector("#tab-bestanden").hidden) void delen.bestanden.ververs(); };
+  const bij = () => { if (d) void laad(true); if (!document.querySelector("#tab-bestanden").hidden) void delen.bestanden.ververs(); };
 
   // ───────── Archiveren ─────────
 
   /** `dingen`: { id, naam }. `klaar` krijgt te horen dat het gebeurd is. */
   async function kies(dingen, klaar = () => {}) {
-    const ids = dingen.map((f) => f.id), files = delen.offline.files, houd = files.can() ? [...await files.kept().catch(() => [])].filter((id) => id > 0).slice(0, 5000) : [];
-    const r = await post("/vooraf", { ids, houd }), k = r.kan, wat = dingen.length === 1 ? esc(dingen[0].naam) : `${getal(dingen.length)} gekozen`;
+    const ids = dingen.map((f) => f.id), hier = await houd(), r = await post("/vooraf", { ids, houd: hier }), k = r.kan, wat = dingen.length === 1 ? esc(dingen[0].naam) : `${getal(dingen.length)} gekozen`;
     if (!k.archief) return open(`${kop("Archiveren")}<p>${esc(k.waarom)}</p><div class="row"><span class="grow"></span>${me()?.owner ? `<a class="btn ghost" href="#instellingen/clouds" data-close>Een tweede plek regelen</a>` : ""}<button type="button" class="primary" data-close>Sluiten</button></div>`);
     const keuze = (waarde, naam, uitleg) => `<label class="check os-wijze"><input type="radio" name="wijze" value="${waarde}" ${waarde === "archief" ? "checked" : ""}><span>${naam}<small>${uitleg}</small></span></label>`;
     open(`<form>${kop("Archiveren")}<p><b>${wat}</b></p>
@@ -60,7 +62,7 @@ export function createArchief({ api, esc, me, section, melding, houdBij }, delen
     form.onsubmit = async (e) => {
       e.preventDefault(); const knop = $(".primary"); knop.disabled = true;
       try {
-        const u = await post("", { ids, wijze: wijze(), ook: ook(), houd }); dialog.close(); klaar(); bij();
+        const u = await post("", { ids, wijze: wijze(), ook: ook(), houd: hier }); dialog.close(); klaar(); bij();
         melding([u.aantal === 1 ? "1 bestand staat in het archief." : `${getal(u.aantal)} bestanden staan in het archief.`, u.overgeslagen ? "Wat je deelt of offline bewaart bleef staan." : ""].filter(Boolean).join(" "), async () => { await post("/terug", { ids, blijvend: true }); bij(); });
       } catch (err) { knop.disabled = false; mis(err); }
     };
@@ -109,6 +111,7 @@ export function createArchief({ api, esc, me, section, melding, houdBij }, delen
 
   // ───────── Het scherm ─────────
 
+  const regels = createArchiefregels({ api, esc, melding, me }, { pad, post, open, kop, $, sluit: () => dialog.close(), mis, getal, bestanden, bedrag, houd, bij, kan: () => d.kan, regels: () => d.regels, teken: () => { if (d) teken(); } }, delen);
   const onderweg = (t) => `<li><span class="grow"><b>${t.aantal === 1 ? esc(t.naam) : bestanden(t.aantal)}</b><small>${t.klaar < t.aantal ? [t.aantal > 1 ? `${getal(t.klaar)} van ${getal(t.aantal)} zijn er.` : "", `Hooguit tot ${moment(t.uiterlijk)}.`].filter(Boolean).join(" ") : "Staat klaar."}</small>${t.aantal > 1 && t.klaar < t.aantal ? `<progress max="${t.aantal}" value="${t.klaar}" aria-label="Hoe ver het terughalen is"></progress>` : ""}</span></li>`;
   const ding = (i, n) => knopRij(`data-ding="${n}"`, esc(i.naam), [WIJZE[i.wijze], i.isMap ? `${bestanden(i.aantal)}, ${bytes(i.bytes)}` : bytes(i.bytes)].join(". "));
   function teken() {
@@ -117,21 +120,24 @@ export function createArchief({ api, esc, me, section, melding, houdBij }, delen
     root.innerHTML = `<h2>Archief</h2><p class="muted">Wat je zelden opent, bewaard waar het weinig kost. De naam en het voorbeeld blijf je gewoon zien in Bestanden.</p>
       ${d.kan.archief ? "" : `<p class="note">${esc(d.kan.waarom)}${me()?.owner ? ` <a href="#instellingen/clouds">Een tweede plek regelen</a>` : ""}</p>`}
       ${d.terug.length ? `<h3 data-state="${komt.length ? "Bezig" : "Klaar"}">Teruggehaald</h3><ul class="feature-list archief-terug">${d.terug.slice(0, phoneScreen() ? 4 : 10).map(onderweg).join("")}</ul>` : ""}
+      ${d.regels ? regels.blokVoorstel() : ""}
       <h3 data-state="${d.items.length ? bytes(som) : "Leeg"}">In het archief</h3>
       ${d.items.length ? `<ul class="meer-group">${d.items.slice(blad * per, (blad + 1) * per).map((i, n) => ding(i, blad * per + n)).join("")}</ul>${bladen > 1 ? `<div class="row archief-blad"><button type="button" class="ghost icoonknop" data-blad="${blad - 1}" aria-label="Vorige bladzijde" ${blad ? "" : "disabled"}>${icoon("links")}</button><span>${blad + 1} van ${bladen}</span><button type="button" class="ghost icoonknop" data-blad="${blad + 1}" aria-label="Volgende bladzijde" ${blad + 1 < bladen ? "" : "disabled"}>${icoon("rechts")}</button></div>` : ""}`
         : `<p class="muted">Er staat nog niets in. Archiveren doe je in Bestanden, in het menu bij een bestand of map. Houd je een bestand even ingedrukt, dan kun je er meer tegelijk kiezen.</p>`}
+      ${d.regels ? regels.blokRegels(d.regels) : ""}
       <h3>Hoe het werkt</h3><ul class="os-hoe">
         <li>Wat je archiveert gaat van je server af en blijft in je opslag. Openen kan gewoon, en duurt hooguit iets langer.</li>
         ${d.kan.diep ? `<li>Het diepe archief is het goedkoopst. Terughalen duurt een paar minuten tot een dag.${d.terugKost ? ` Dat kost ongeveer ${eur(d.terugKost * 100)} per 100 GB.` : ""}</li>` : ""}
         <li>Van elk bestand blijven altijd minstens twee kopieën. Lukt dat even niet, dan blijft het gewoon staan.</li>
         <li>Wat je opent of terughaalt staat daarna een week op je server.</li>
         <li>Wat je deelt of offline bewaart gaat alleen mee als je dat erbij kiest.</li>
+        ${d.regels ? "<li>Wat je lang niet opent stellen we voor. Jij keurt het goed, of je kiest zelf wat er vanzelf mag.</li>" : ""}
         ${d.kan.archief && !d.kan.werk ? "<li>Je cloud heeft nu alleen back-ups buiten de server. Daarin wordt wat er al staat niet goedkoper. Je server krijgt wel ruimte.</li>" : ""}</ul>`;
     foldSections(root, fold);
   }
-  async function laad() {
+  async function laad(opnieuw = false) {
     if (!d) root.innerHTML = `<h2>Archief</h2><p class="muted">Bezig met laden…</p>`;
-    try { d = await api(pad); teken(); return d.terug.some((t) => t.klaar < t.aantal); } catch (err) { if (!d) root.innerHTML = `<h2>Archief</h2><p class="error" role="alert">${esc(err.message)}</p>`; else melding(err.message); return false; }
+    try { const eerst = !d; d = await api(pad); if (eerst && d.klaar) fold.open = "Voorstel"; teken(); if (d.regels && (opnieuw || !regels.klaar())) void regels.laad(); return d.terug.some((t) => t.klaar < t.aantal); } catch (err) { if (!d) root.innerHTML = `<h2>Archief</h2><p class="error" role="alert">${esc(err.message)}</p>`; else melding(err.message); return false; }
   }
   /** Eén ding uit de lijst: erheen, terughalen of eruit. */
   function bekijk(i) {
@@ -140,14 +146,16 @@ export function createArchief({ api, esc, me, section, melding, houdBij }, delen
       <ul class="files-acts"><li><a class="meer-row" href="#bestanden${i.isMap ? `/${i.id}` : i.map ? `/${i.map}` : ""}" data-close>${icoon("map")}<span class="grow">${i.isMap ? "Naar deze map" : "Naar de map waar het in staat"}</span></a></li>${i.wijze === "diep" ? act("haal", "ophalen", "Terughalen om te openen") : ""}${act("eruit", "terugdraai", "Uit het archief halen")}</ul><p class="error" role="alert"></p>`);
     $("ul").onclick = (e) => { const a = e.target.closest("[data-act]")?.dataset.act; if (a) (a === "haal" ? haal(i) : eruit(i)).catch(mis); };
   }
+  root.addEventListener("change", (e) => regels.vink(e, root));
   root.addEventListener("click", (e) => {
+    if (regels.klik(e)) return;
     const b = e.target.closest("[data-ding], [data-blad]"); if (!b) return;
     if (b.dataset.blad) { blad = Number(b.dataset.blad); return teken(); }
     bekijk(d.items[b.dataset.ding]);
   });
-  houdBij("archief", (knop) => (knop || d?.terug.some((t) => t.klaar < t.aantal) ? laad() : false));
+  houdBij("archief", (knop) => (knop || d?.terug.some((t) => t.klaar < t.aantal) ? laad(!!knop) : false));
 
-  return { show: (naam) => { if (naam === "archief") return laad(); }, kies, haal, eruit, opent };
+  return { show: (naam) => { if (naam === "archief") return laad(true); }, kies, haal, eruit, opent };
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */

@@ -64,6 +64,7 @@
 #fileList .file-row.gekozen { background: var(--accent-soft); } #fileList .file-row.gekozen .tegel { outline: 3px solid var(--accent); outline-offset: -3px; }
 .archief-uitkomst { margin-top: 12px; padding: 10px 14px; border-radius: var(--hoek-knop, 10px); background: var(--sunk); font-size: 14px; } .archief-uitkomst p { margin: 4px 0; }
 .archief-terug progress { width: 100%; height: 6px; margin-top: 6px; accent-color: var(--accent); }
+.archief-voorstel li { padding: 2px 0; } .archief-voorstel label { flex: 1; } .archief-voorstel input { width: 20px; height: 20px; }
 .archief-blad { justify-content: center; align-items: center; margin-top: 8px; } .archief-blad span { margin: 0; }
 
 /* Kluismappen bij Bestanden en Kluis (features/kluisgedrag.js) */

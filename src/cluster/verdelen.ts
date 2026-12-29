@@ -230,7 +230,8 @@ function ruimKennis(svc: ClusterService, weet: ReturnType<typeof kennis>, refs: 
   if (weet.gebruik.size) weg("bestand_gebruik", weet.gebruik.keys());
   if (weet.klein.size) weg("opslag_klein", weet.klein.keys());
   if (vasteVan(svc).size || heeft(db, "opslag_vast")) db.prepare("DELETE FROM opslag_vast WHERE file_id NOT IN (SELECT id FROM files)").run();
-  for (const tabel of ["opslag_archief", "opslag_terug"]) if (heeft(db, tabel)) db.prepare(`DELETE FROM ${tabel} WHERE file_id NOT IN (SELECT id FROM files)`).run();
+  for (const tabel of ["opslag_archief", "opslag_terug", "archief_nee", "offline_houd"]) if (heeft(db, tabel)) db.prepare(`DELETE FROM ${tabel} WHERE file_id NOT IN (SELECT id FROM files)`).run();
+  if (heeft(db, "archief_regels")) db.prepare("DELETE FROM archief_regels WHERE soort = 'map' AND CAST(ding AS INTEGER) NOT IN (SELECT id FROM files)").run();
 }
 
 /** Staat dit bestand nergens meer waar het meteen te lezen is? Dan laten we het uit het archief halen; dat duurt een paar uur. */

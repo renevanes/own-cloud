@@ -1,0 +1,2 @@
+De app stelt nu zelf voor wat naar het archief kan: bestanden en mappen die je een jaar niet opende. Je ziet wat het oplevert en keurt het in één keer goed. Zonder jouw ja gebeurt er niets.
+Maak in Archief je eigen regels, voor een map of een soort zoals filmpjes: na een maand, een jaar of vijf jaar, eerst voorstellen, vanzelf of nooit. Je ziet erbij wat wij kozen en wat jij kiest.

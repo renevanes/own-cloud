@@ -192,6 +192,7 @@ export const VOLGT = [
   ["probleem", "meekijken", "Kom je er samen niet uit, dan laat je iemand even meekijken."],
 ];
 export const ERBIJ = [
+  ["archief", "bewaartermijnen", "Een bewaartermijn telt gewoon door voor wat in het archief staat."],
   ["opslagsoorten", "archief", "Bij Soorten opslag staat wat elke soort kost, ook het diepe archief."],
   ["versleuteling", "zekerheid", "Je back-ups staan op slot, waar ze ook staan. Versleuteling laat zien wie de sleutel heeft."],
   ["bewaking", "zekerheid", "Bewaking laat zien wat er uitviel, Waar alles staat wat er dan met je gegevens gebeurt."],

@@ -29,7 +29,7 @@ const MAX = 200_000;
 
 export interface Blad { id: number; ouder: number | null; map: number; bytes: number; pad: string | null; /** Wordt gedeeld, of zit in iets wat gedeeld wordt. */ gedeeld: boolean }
 /** Wat een ander kan zien: iedereen met wie iets gedeeld is, een link, een klantpagina of een gesprek. */
-const gedeeldVan = (user: number) => new Set((db.prepare(`SELECT resource_id FROM resource_shares WHERE kind='file' AND owner_id=? AND status!='declined' UNION SELECT file_id FROM file_links WHERE user_id=?
+export const gedeeldVan = (user: number) => new Set((db.prepare(`SELECT resource_id FROM resource_shares WHERE kind='file' AND owner_id=? AND status!='declined' UNION SELECT file_id FROM file_links WHERE user_id=?
   UNION SELECT CAST(d.ding AS INTEGER) FROM klant_pagina_dingen d JOIN files f ON f.id=CAST(d.ding AS INTEGER) WHERE d.soort='bestand' AND f.user_id=? UNION SELECT b.ding FROM chat_bijlagen b JOIN files f ON f.id=b.ding WHERE b.soort='bestand' AND f.user_id=?`)
   .pluck().all(user, user, user, user) as number[]).filter((id) => kijktMee(id)));
 
@@ -54,16 +54,18 @@ export async function alles(user: number, dingen: FileRow[], extra: number[] = [
   return [...per.values()];
 }
 
-/** Wat het per maand scheelt als dit in deze klasse staat. Alleen in een werkopslag: in een back-up blijft wat er al staat zoals het is. Null: een prijs is onbekend. */
-function scheelt(bladen: Blad[], diep: boolean): number | null {
-  const svc = clusterService(); if (!svc) return 0;
-  const gb = bladen.reduce((a, b) => a + (!b.map && b.bytes >= KLASSE_MIN && b.bytes <= KLASSE_MAX ? b.bytes : 0), 0) / 1e9; let som = 0;
-  for (const s of svc.cfg.stores) {
+/** Wat een GB per maand scheelt in deze klasse. Alleen in een werkopslag: in een back-up blijft wat er al staat zoals het is. Null: een prijs is onbekend. */
+export function scheeltPerGb(diep: boolean): number | null {
+  const svc = clusterService(); let som = 0;
+  for (const s of svc?.cfg.stores ?? []) {
     const laag: Laag | null = s.purpose !== "replica" ? null : diep && klasse(s, "archief") ? "archief" : klasse(s, "zuinig") ? "zuinig" : null; if (!laag) continue;
-    const van = prijsVan(svc, s, "gewoon"), naar = prijsVan(svc, s, laag); if (van === null || naar === null) return null;
-    som += Math.max(0, van - naar) * gb;
+    const van = prijsVan(svc!, s, "gewoon"), naar = prijsVan(svc!, s, laag); if (van === null || naar === null) return null;
+    som += Math.max(0, van - naar);
   }
   return som;
+}
+function scheelt(bladen: Blad[], diep: boolean): number | null {
+  const per = scheeltPerGb(diep); return per === null ? null : (per * bladen.reduce((a, b) => a + (!b.map && b.bytes >= KLASSE_MIN && b.bytes <= KLASSE_MAX ? b.bytes : 0), 0)) / 1e9;
 }
 /** `houd`: wat op het toestel van wie dit vraagt offline bewaard wordt. */
 export async function vooraf(user: number, ids: number[], houd: number[] = []) {
