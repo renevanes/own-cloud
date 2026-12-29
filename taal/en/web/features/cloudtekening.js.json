@@ -2,6 +2,7 @@
  "Nog geen reserve": "No standby yet",
  "Nog geen back-up": "No backup yet",
  "Niet bij": "Behind",
+ "van de eigenaar": "of the owner",
  "Nog één back-up": "One more backup",
  "Nog {0} back-ups": "{0} more backups",
  "Tekening van je cloud": "Drawing of your cloud",
@@ -9,5 +10,6 @@
  "Nog geen scheidsrechter": "No referee yet",
  "Nog geen": "No",
  "scheidsrechter": "referee",
+ "Telefoon van de eigenaar": "Owner's phone",
  "Uitleg over de rol {0}": "About the role {0}"
 }

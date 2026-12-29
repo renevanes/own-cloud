@@ -11,7 +11,8 @@ import type { ClusterService } from "../service.js";
 import { alles, logVan, ruw, type Bewaard } from "./bewaard.js";
 import { aanpasRoutes, kan } from "./aanpassen.js";
 import { kost, kostErbij } from "./prijs.js";
-import { LEVEND } from "./eigen.js";
+import { apparaatNu, LEVEND } from "./eigen.js";
+import { eigenApparaten } from "../../zekerheid/apparaten.js";
 import { naamVan } from "./namen.js";
 import { bezig, stand, vraagOpnieuw, werkBij } from "./ronde.js";
 import { plat } from "./schoon.js";
@@ -27,7 +28,7 @@ const plekVan = (r: Bewaard) => {
 const kosten = (svc: ClusterService, r: Bewaard) => { const maand = kost(svc, r); return { maand: maand === null ? null : r2(maand), bij: r2(kostErbij(svc, r)) }; };
 const kort = (svc: ClusterService, r: Bewaard) => ({
   id: r.id, soort: r.soort, naam: naamVan(svc, r), aanbieder: r.aanbieder, van: bedrijf(r.aanbieder), plek: plekVan(r), stand: r.stand, type: r.type, gb: r.gb, maand: kosten(svc, r).maand, hoort: r.hoort, los: r.los, anders: r.anders.length,
-  ip: teksten(r.daar?.feiten?.ipv4, r.hier?.feiten.ipv4)[0] ?? null, rol: r.hier?.feiten.rol ?? null, wie: r.hier?.wie ?? null, weg: r.weg,
+  ip: teksten(r.daar?.feiten?.ipv4, r.hier?.feiten.ipv4)[0] ?? null, rol: r.hier?.feiten.rol ?? null, draait: r.soort === "apparaat" ? r.hier?.feiten.taken ?? [] : undefined, wie: r.hier?.wie ?? null, weg: r.weg,
 });
 
 /** Taken die over deze server gingen, ook van voor dit scherm er was. */
@@ -68,14 +69,15 @@ export function onderdelenRoutes(app: FastifyInstance, kern: () => ClusterServic
   app.get<{ Params: { id: string }; Querystring: { voor?: number } }>(`${pad}/:id`, { schema: { params: object({ id: string(200) }, ["id"]), querystring: object({ voor: { type: "integer", minimum: 1 } }, []) } }, async (req) => {
     const svc = nodig(), l = alles(svc, true), zoek = req.params.id;
     let r = l.find((x) => x.id === zoek) ?? l.find((x) => !x.weg && x.hier?.wie === zoek) ?? l.find((x) => x.hier?.wie === zoek);
-    // Een server die net is gemaakt, staat er na de volgende ronde in.
-    if (!r && svc.raft.isLeader() && svc.nodes(LEVEND).some((n) => n.id === zoek)) { werkBij(svc, Date.now()); r = alles(svc).find((x) => x.hier?.wie === zoek); }
+    // Een server die net is gemaakt of een telefoon die net meedoet, staat er na de volgende ronde in.
+    const apparaat = eigenApparaten(svc).find((a) => a.id === (r?.hier?.wie ?? zoek));
+    if (!r && svc.raft.isLeader() && (apparaat || svc.nodes(LEVEND).some((n) => n.id === zoek))) { werkBij(svc, Date.now()); r = alles(svc).find((x) => x.hier?.wie === zoek); }
     if (!r) throw fout(404, "Dit onderdeel staat niet meer in je cloud of in je account.");
     const log = logVan(svc, r.id, req.query.voor ?? Number.MAX_SAFE_INTEGER, LOG + 1), per = new Map(l.map((x) => [x.id, x]));
     const bron = stand(svc).bij[r.aanbieder] ?? null;
     return {
       ...kort(svc, r), nummer: r.nummer, regio: r.regio, kosten: kosten(svc, r), eerst: r.eerst, gemaakt: r.daar?.gemaakt ?? null,
-      daar: r.daar && { cpus: r.daar.cpus ?? null, ram: r.daar.ramGb ?? null, feiten: r.daar.feiten ?? {}, labels: r.daar.labels ?? {} }, hier: r.hier && { feiten: r.hier.feiten, type: r.hier.type }, verschil: r.anders,
+      daar: r.daar && { cpus: r.daar.cpus ?? null, ram: r.daar.ramGb ?? null, feiten: r.daar.feiten ?? {}, labels: r.daar.labels ?? {} }, hier: r.hier && { feiten: { ...r.hier.feiten, ...(apparaat && r.soort === "apparaat" ? apparaatNu(apparaat) : {}) }, type: r.hier.type }, verschil: r.anders,
       gelezen: bron && { at: bron.at, dicht: bron.dicht ?? null, mis: bron.gemist.find((m) => m.soort === r!.soort)?.waarom ?? null },
       aan: r.aan.map((id) => per.get(id)).filter((x): x is Bewaard => !!x && !x.weg).map((x) => kort(svc, x)),
       log: log.slice(0, LOG), meer: log.length > LOG, taken: r.hier && r.soort === "server" ? taken(svc, r.hier.wie) : [],

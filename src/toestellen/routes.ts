@@ -9,6 +9,8 @@ import { seintje } from "../push.js";
 import { noteer } from "../security/logboek.js";
 import { checkRateLimit } from "../security/rateLimit.js";
 import { getUser, OWNER_ID } from "../users.js";
+import { clusterService } from "../cluster/routes.js";
+import { eigenApparaten } from "../zekerheid/apparaten.js";
 import { vertel } from "./vertel.js";
 import { appsVan, beheerdersVan, beheert, dicht, gewist, mensenVoor, programmasVan, sluit, stand, toestellenVan, voorAnder } from "./index.js";
 
@@ -28,9 +30,11 @@ export function toestelRoutes(app: FastifyInstance) {
     const alles = (wie: number, req?: FastifyRequest) => ({ toestellen: req ? toestellenVan(wie, req.sessionId) : voorAnder(toestellenVan(wie)), programmas: programmasVan(wie) });
 
     s.get("/api/toestellen", async (req) => {
-      const ik = persoon(req), keuze = geldt("toestellen-beheer", ik);
+      const ik = persoon(req), keuze = geldt("toestellen-beheer", ik), svc = ik === OWNER_ID ? clusterService() : null;
       return {
         ...alles(ik, req), blocked: dicht(), wachtwoord: !!passwordHashOf(ik), beheerders: beheerdersVan(ik), mensen: mensenVoor(ik),
+        /** Telefoons die ook iets voor je cloud doen: meebeslissen of een kopie bewaren. */
+        helpt: svc?.db ? eigenApparaten(svc).filter((a) => a.soort === "telefoon") : [],
         /** Alleen wie er zelf over gaat, krijgt de keuze. Bij een kind gaan de ouders erover. */
         keuze: ik === OWNER_ID || regelsVan(ik) ? null : { aan: keuze.waarde === true, vast: keuze.stand === "verplicht" },
       };

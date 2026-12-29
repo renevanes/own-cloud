@@ -239,6 +239,8 @@ kopieën, adressen, netwerken, firewalls, opslag, SSH-sleutels, domeinen en cert
 - **Geheimen**: alles wat de aanbieder teruggeeft gaat eerst langs `schoon.ts`. Van een sleutel of wachtwoord blijft alleen over dat hij er is.
 - **Bij elkaar leggen** (`samen.ts`): wat je cloud zelf weet naast wat de aanbieder zegt, waar het aan vastzit, van wie het is, en wat er anders staat. "Kost
   misschien onnodig geld" staat er alleen bij iets wat nergens aan hangt, of wat van je cloud was en niet meer gebruikt wordt.
+- **Eigen apparaten** (soort `apparaat`, `eigen.ts`): je telefoon of NAS staat er ook bij, zonder wat alleen bij een server hoort. Wat vast is (welke taken) wordt
+  bewaard; wat steeds verandert (laatst gezien, tot wanneer de kopie loopt) komt er pas bij het openen bij, anders zou de lijst met wijzigingen volstromen.
 - **Wanneer**: de leider kijkt elk uur, na werk aan je servers, en als iemand op verversen tikt (hooguit eens per minuut). Alleen een echte
   wijziging gaat naar de tabellen. Hoe lang de wijzigingen blijven staat bij Regels.
 - **Prijzen** (`prijs.ts`): wat de aanbieder bij het onderdeel zelf zegt, en anders de prijslijst (`src/cluster/onderdeelprijs.ts`). Van een schijf of adres dat

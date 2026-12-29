@@ -661,6 +661,10 @@ dialog::backdrop { background: rgb(8 16 13 / .45); }
 .node .acts button { padding: 4px 8px; font-size: 13px; }
 .uitnodiging .warn-text { color: var(--warn); }
 .node .warn-text { margin: 0; color: var(--warn); line-height: 1.4; }
+.eigen-apparaten { display: grid; gap: 8px; } .eigen-apparaten[hidden] { display: none; } .eigen-apparaten h4 { margin: 6px 0 0; font-size: 15px; } .eigen-apparaten p { margin: 0; } .eigen-apparaten p a { color: var(--accent); }
+.eigen-apparaten .flag .ic { display: block; width: 22px; height: 22px; }
+.node-taak { display: flex; align-items: flex-start; gap: 8px; min-height: 40px; padding: 4px 0; color: inherit; text-decoration: none; font-size: 14px; } .node-taak .ic { flex: none; width: 18px; height: 18px; margin-top: 1px; color: var(--accent); } .node-taak.let .ic { color: var(--warn); }
+.node-taak b { display: block; font-weight: 500; } .node-taak small { color: var(--muted); font-size: 13px; } .node-taak.let small { color: var(--warn); }
 .nodes-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
 .nodes-cols h3 { margin: 6px 0 8px; font-size: 15px; }
 .store-list { display: grid; gap: 6px; }

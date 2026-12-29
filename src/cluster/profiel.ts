@@ -54,6 +54,7 @@ import { fetchNodeInfo, maat, nodeInfos, type Maat } from "./updates.js";
 import { plekkenStraks } from "../zekerheid/straks.js";
 import { runtime } from "./runtime.js";
 import { TELEFOON_FEATURE, telefoonstand } from "./telefoon/leden.js";
+import { telefoonKopieVers, thuisGeldt } from "../zekerheid/kopiestand.js";
 
 registreerSoort({ id: "cloud.plaats", onderdeel: "cloud", naam: "Advies over waar je cloud draait", uitleg: "Er is een betere plek voor je servers, of je cloud gaat verhuizen of is verhuisd.", eigenaar: true,
   doen: (m) => (m.sleutel?.startsWith("plaats:advies") ? ["Bekijk het voorstel bij Profiel. Daar staat wat er verandert en wat het kost.", "Voer het door, of laat het zoals het is. Er verandert niets zonder jou."]
@@ -293,8 +294,8 @@ function regels(svc: ClusterService, v: Voorkeur | null, plan?: Pick<Plan, "los"
     opslag: oud?.kopie === 0 ? 0 : oud?.opslag ?? 0, kopieen: [...svc.cfg.stores.filter((s) => !plan?.los.some((l) => l.naam === s.name)).map(bedrijf), ...(plan?.weer ?? []).map((s) => s.bedrijf)], ...eigen, telefoon: v ? !!v.beslist : !!svc.raft.stemtTelefoon };
 }
 
-/** Haalt een NAS een kopie op, en staat er een op een telefoon? Pas hier geladen: thuiskopie.ts gebruikt zelf de routes van het cluster. */
-const eigenKopie = async () => { const t = (await import("../zekerheid/thuiskopie.js")).thuisStand(), { telefoonKopieVers } = await import("../zekerheid/telefoonkopie.js"); return { thuis: t.aan && !t.verlopen, opTelefoon: telefoonKopieVers() }; };
+/** Haalt een NAS een kopie op, en staat er een op een telefoon? */
+const eigenKopie = () => { const t = thuisGeldt(); return { thuis: t.aan && !t.verlopen, opTelefoon: telefoonKopieVers() }; };
 
 const aantalKopieen = (svc: ClusterService, p: Plan) => svc.cfg.stores.length - p.los.length + p.weer.length;
 
@@ -593,7 +594,7 @@ export function profielRoutes(app: FastifyInstance, kern: () => ClusterService |
     if (!svc?.db) return { enabled: false };
     if (Object.values(svc.cfg.providers).some((p) => p.api)) return { enabled: false, beheerd: true };
     const b = await beeld(svc, TOON), v = voorkeur(svc), w = werk(svc), vooraf = lees<{ wat: string; op: number }>(svc, "plaats_vooraf");
-    const plan = v ? await maakPlan(svc, v, b) : null, eigen = await eigenKopie();
+    const plan = v ? await maakPlan(svc, v, b) : null, eigen = eigenKopie();
     return {
       enabled: true, voorkeur: v, treden: TREDEN, wegingen: WEGINGEN, criteria: KIESBAAR.map((id) => ({ id, naam: CRITERIUM[id].naam, waarom: CRITERIUM[id].waarom })), eisen: v ? eisenVan(v) : null, max: v ? v.max : totaalBudget(),
       profielen: PROFIELEN.map((p) => { const x = weegAlles(svc, ingevuld(svc, p), b); return { id: p.id, naam: p.naam, uitleg: p.uitleg, aanrader: !!p.aanrader, v: p.v, eisen: standaardEisen(p.id, p.v.eigendom), bedrag: x?.bedrag ?? null, gehaald: !!x?.gehaald, kort: x ? inHetKort(x.servers, aantalKopieen(svc, x), !!p.v.beslist) : null }; }),
@@ -611,7 +612,7 @@ export function profielRoutes(app: FastifyInstance, kern: () => ClusterService |
   app.post<{ Body: Voorkeur & { aanbieders?: Keuzes } }>(`${pad}/voorbeeld`, { schema: { body: { ...KEUZE, properties: { ...KEUZE.properties, aanbieders: WELKE } } } }, async (req) => {
     const svc = nodig(), { aanbieders: mag, ...keuze } = req.body;
     const v = schoon({ ...keuze, beslist: req.body.beslist ?? 0, kopie: req.body.kopie ?? 2, opslag: req.body.opslag ?? 0, kracht: req.body.kracht ?? 0, ruimte: req.body.ruimte ?? 0, kleiner: req.body.kleiner ?? 0 }), b = await beeld(svc, TOON, mag), plan = await maakPlan(svc, v, b);
-    const eigen = await eigenKopie();
+    const eigen = eigenKopie();
     return { plan, straks: straks(svc, plan, eigen.thuis, !!v.beslist), kort: plan && inHetKort(plan.servers, aantalKopieen(svc, plan), !!v.beslist), gevolgen: plan && gevolgen(v, plan.servers, regels(svc, v, plan, eigen), { servers: b.staat, regels: regels(svc, null, undefined, eigen) }) };
   });
 

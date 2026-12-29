@@ -24,7 +24,7 @@ import { heeftTweedeStap } from "./security/eisen.js";
 import { countUsers, OWNER_ID } from "./users.js";
 import { ECHTE_GAST } from "./verbonden/schaduw.js";
 import { plekkenVan } from "./zekerheid/routes.js";
-import { telefoonKopieen } from "./zekerheid/telefoonkopie.js";
+import { telefoonKopieen } from "./zekerheid/kopiestand.js";
 import { thuisStand } from "./zekerheid/thuiskopie.js";
 
 const DAG = 864e5;

@@ -17,7 +17,7 @@ const PER_PAGINA = () => (phoneScreen() ? 5 : 12), RUW = 40;
 /** Soort: één, meer, en het icoon. */
 const SOORT = {
   server: ["Server", "Servers", "server"], schijf: ["Schijf", "Schijven", "opslag"], kopie: ["Kopie van een schijf", "Kopieën van schijven", "kopieer"], adres: ["IP-adres", "IP-adressen", "wereld"], netwerk: ["Netwerk", "Netwerken", "stekker"],
-  firewall: ["Firewall", "Firewalls", "beveiligd"], opslag: ["Opslag", "Opslag", "archief"], sleutel: ["SSH-sleutel", "SSH-sleutels", "sleutel"], dns: ["Domein", "Domeinen", "wereld"], certificaat: ["Certificaat", "Certificaten", "slot"], overig: ["Andere dienst", "Andere diensten", "pakket"],
+  firewall: ["Firewall", "Firewalls", "beveiligd"], opslag: ["Opslag", "Opslag", "archief"], sleutel: ["SSH-sleutel", "SSH-sleutels", "sleutel"], dns: ["Domein", "Domeinen", "wereld"], certificaat: ["Certificaat", "Certificaten", "slot"], apparaat: ["Eigen apparaat", "Eigen apparaten", "telefoon"], overig: ["Andere dienst", "Andere diensten", "pakket"],
 };
 const STAND = { aan: "Aan", uit: "Uit", vast: "In gebruik", los: "Hangt nergens aan", goed: "In orde", bezig: "Bezig", fout: "Er is iets mis" };
 const BOL = { uit: "warn", los: "warn", fout: "error" };
@@ -28,16 +28,18 @@ const FEIT = {
   naamservers: "Naamservers", vingerafdruk: "Vingerafdruk", omschrijving: "Omschrijving", "verkeer-inbegrepen": "Verkeer dat erbij hoort", "stand-daar": "Status bij de aanbieder",
   rol: "Rol", versie: "Versie van Eigen Cloud", status: "Status in je cloud", "mail-open": "Mail van buiten", "fw-stand": "Firewall bij de aanbieder", "eigen-machine": "Eigen machine", cloudadres: "Adres voor de app", doel: "Waarvoor", adres: "Adres", map: "Map", bezet: "In gebruik door je cloud",
   uitgever: "Uitgegeven door", "geldig-van": "Geldig vanaf", "geldig-tot": "Geldig tot", namen: "Geldt voor",
+  taken: "Wat erop draait", gezien: "Laatst gezien", bereikbaar: "Bereikbaar", "kopie-tot": "Kopie bijgewerkt tot",
 };
 const WAARDE = {
   status: { ready: "Werkt", syncing: "Haalt alles op", provisioning: "Wordt gemaakt" }, rol: ROL, doel: { replica: "Je bestanden en de laatste wijzigingen", backup: "Back-up" }, "mail-open": { open: "Bereikbaar", dicht: "Niet bereikbaar", twijfel: "Niet zeker", onbekend: "Niet bekend" },
   "fw-stand": { dicht: "Dicht, behalve wat nodig is", open: "Staat met opzet open", proef: "Wordt uitgeprobeerd", fout: "Kon niet worden ingesteld" },
+  taken: { beslist: "Beslist mee", kopie: "Kopie van je cloud" },
 };
 const LANG = new Set(["regels", "records"]);
 const WAT = { naam: "Naam", stand: "Status", formaat: "Formaat", regio: "Plek", gb: "Schijf in GB", maand: "Prijs per maand", cpus: "Aantal vCPU", ram: "Geheugen in GB", label: "Label", aan: "Zit vast aan" };
 /** Waardoor iets veranderde. */
 const DOOR = {
-  update: "Door een update van je cloud", prijs: "De aanbieder rekent een andere prijs", wissel: "Een andere server nam de leiding", cloud: "Door je cloud zelf", misschien: "Door je cloud, of met de hand bij de aanbieder", buiten: "Niet door je cloud gedaan", account: "Hoort niet bij je cloud",
+  update: "Door een update van je cloud", app: "De app werkte zichzelf bij", prijs: "De aanbieder rekent een andere prijs", wissel: "Een andere server nam de leiding", cloud: "Door je cloud zelf", misschien: "Door je cloud, of met de hand bij de aanbieder", buiten: "Niet door je cloud gedaan", account: "Hoort niet bij je cloud",
   "taak:spawn": "Je cloud zette er een server bij", "taak:move": "Je cloud verhuisde een server", "taak:remove": "Je cloud haalde een server weg", "taak:sleep": "Je cloud ging slapen", "taak:drill": "Je cloud testte een back-up", "taak:herstart": "De server startte opnieuw", jij: "Door jou",
 };
 const TAAK = { spawn: "Server gemaakt", move: "Server verhuisd", remove: "Server weggehaald", sleep: "Gaan slapen", herstart: "Opnieuw gestart" };
@@ -57,9 +59,11 @@ function waarde(feit, v) {
   if (v === true || v === "ja") return "Ja";
   if (v === false || v === "nee") return "Nee";
   if (feit === "geldig-van" || feit === "geldig-tot") return dag(Number(v));
+  if (feit === "gezien" || feit === "kopie-tot") return moment(Number(v));
+  if (feit === "bereikbaar") return `${v}% van de tijd`;
   if (feit === "bezet") return `${nf(v)} GB`;
   if (feit === "stand") return STAND[v] ?? v;
-  if (WAARDE[feit]) return WAARDE[feit][v] ?? String(v);
+  if (WAARDE[feit]) return [v].flat().map((x) => WAARDE[feit][x] ?? String(x)).join(", ");
   return Array.isArray(v) ? v.join(", ") : String(v);
 }
 
@@ -71,8 +75,9 @@ function maak({ api, esc, section, me, houdBij }) {
   const kop = "<h2>Alle onderdelen</h2>", bol = (stand) => `<i class="ond-bol ${BOL[stand] ?? ""}" ${BOL[stand] ? `role="img" aria-label="${STAND[stand]}"` : `aria-hidden="true"`}></i>`;
   const naamAanbieder = (r) => (r.aanbieder === "cloud" ? "Je cloud" : r.aanbieder === "manual" ? "Eigen machine" : r.van);
   const plek = (r) => (r.plek ? `${naamAanbieder(r)}, ${r.plek}` : naamAanbieder(r));
-  const sub = (r) => [SOORT[r.soort][0], plek(r), r.rol ? ROL[r.rol] : "", r.type, r.gb && r.soort !== "server" ? `${nf(r.gb)} GB` : "", r.soort === "server" ? r.ip : ""].filter(Boolean).join(" · ");
-  const rij = (r) => `<li><a class="meer-row ond-rij" href="${esc(onderdeelLink(r.id))}">${icoon(SOORT[r.soort][2])}<span class="grow"><b>${esc(r.naam)}</b><small>${esc(sub(r))}</small>${r.anders ? `<small class="ond-let">Staat bij de aanbieder anders</small>` : r.los ? `<small class="ond-let">Kost misschien onnodig geld</small>` : ""}</span>${bol(r.stand)}</a></li>`;
+  const sub = (r) => [SOORT[r.soort][0], ...(r.soort === "apparaat" ? [waarde("taken", r.draait ?? [])] : [plek(r)]), r.rol ? ROL[r.rol] : "", r.type, r.gb && r.soort !== "server" ? `${nf(r.gb)} GB` : "", r.soort === "server" ? r.ip : ""].filter(Boolean).join(" · ");
+  const beeld = (r) => (r.wie === "thuiskopie" ? "huis" : SOORT[r.soort][2]);
+  const rij = (r) => `<li><a class="meer-row ond-rij" href="${esc(onderdeelLink(r.id))}">${icoon(beeld(r))}<span class="grow"><b>${esc(r.naam)}</b><small>${esc(sub(r))}</small>${r.anders ? `<small class="ond-let">Staat bij de aanbieder anders</small>` : r.los ? `<small class="ond-let">Kost misschien onnodig geld</small>` : ""}</span>${bol(r.stand)}</a></li>`;
 
   // ───────── De lijst ─────────
   const past = (r) => (keuze.hoort === "alles" || (keuze.hoort === "kwijt" ? r.los : keuze.hoort === "cloud" ? r.hoort === "cloud" : r.hoort !== "cloud")) && (!keuze.soort || r.soort === keuze.soort) && (!keuze.van || r.aanbieder === keuze.van)
@@ -128,27 +133,27 @@ function maak({ api, esc, section, me, houdBij }) {
   const regel = (naam, inhoud, bron) => [bron, `<li><span class="grow">${esc(naam)}</span><b class="ond-waarde">${inhoud}</b></li>`];
   const lijst = (regels) => [...new Set(regels.map(([b]) => b))].map((b) => `<p class="ond-bron">${esc(b)}</p><ul class="feature-list ond-feiten">${regels.filter((r) => r[0] === b).map((r) => r[1]).join("")}</ul>`).join("");
   function tekenEen() {
-    const van = naamAanbieder(o), hier = "Volgens je cloud", daar = o.daar && o.aanbieder !== "cloud" ? `Volgens ${van}` : hier, f = { ...o.daar?.feiten }, h = { ...o.hier?.feiten }, gebruikt = new Set();
+    const apparaat = o.soort === "apparaat", van = naamAanbieder(o), hier = "Volgens je cloud", daar = o.daar && o.aanbieder !== "cloud" ? `Volgens ${van}` : hier, f = { ...o.daar?.feiten }, h = { ...o.hier?.feiten }, gebruikt = new Set();
     const bron = (k) => (k in f ? daar : hier), alle = { ...h, ...f }, pak = (k) => { if (!(k in alle)) return null; gebruikt.add(k); return regel(FEIT[k], k === "ipv4" ? kopie(alle[k].join(", ")) : esc(waarde(k, alle[k])), bron(k)); };
     const kopie = (t) => `<button type="button" class="link" data-tekst="${esc(t)}" title="Kopiëren">${esc(t)}</button>`;
     const formaat = [o.type, o.daar?.cpus ? `${nf(o.daar.cpus)} vCPU` : "", o.daar?.ram ? `${nf(o.daar.ram)} GB geheugen` : "", o.gb && o.soort === "server" ? `${nf(o.gb)} GB schijf` : ""].filter(Boolean).join(", ");
     const prijs = o.kosten.maand === null ? "Onbekend" : o.kosten.bij ? `${eur(o.kosten.maand)} en ${eur(o.kosten.bij)} voor adres en schijf` : eur(o.kosten.maand), kost = ["server", "schijf", "kopie", "adres", "overig"].includes(o.soort) && o.aanbieder !== "manual";
     const wie = o.daar ? daar : hier, vol = (l) => l.filter(Boolean);
-    const boven = vol([o.stand && !o.weg && regel("Status", esc(STAND[o.stand]), wie), pak("ipv4"), formaat && regel(o.soort === "server" ? "Formaat" : "Soort", esc(formaat), wie), o.gb && o.soort !== "server" && regel("Grootte", `${nf(o.gb)} GB`, wie), pak("rol"), pak("doel"), pak("geldig-tot"), pak("bezet"), kost && regel("Per maand", esc(prijs), hier), pak("versie")]);
+    const boven = vol([o.stand && !o.weg && regel("Status", esc(STAND[o.stand]), wie), pak("ipv4"), formaat && regel(o.soort === "server" ? "Formaat" : "Soort", esc(formaat), wie), o.gb && o.soort !== "server" && regel("Grootte", `${nf(o.gb)} GB`, wie), pak("rol"), pak("doel"), pak("taken"), pak("gezien"), pak("bereikbaar"), pak("kopie-tot"), pak("geldig-tot"), pak("bezet"), kost && regel("Per maand", esc(prijs), hier), pak("versie")]);
     const lang = Object.keys(alle).filter((k) => LANG.has(k)), rest = Object.keys(FEIT).filter((k) => k in alle && !gebruikt.has(k) && !LANG.has(k)).map(pak);
-    const meer = vol([o.regio && regel("Plek", esc(o.plek === o.regio ? o.regio : `${o.plek} (${o.regio})`), wie), ...rest, o.gemaakt && regel("Gemaakt op", esc(dag(o.gemaakt)), daar), regel("Nummer bij de aanbieder", kopie(o.nummer), wie), ...Object.entries(o.daar?.labels ?? {}).map(([k, v]) => regel("Label", esc(v ? `${k}: ${v}` : k), daar))]);
+    const meer = vol([o.regio && regel("Plek", esc(o.plek === o.regio ? o.regio : `${o.plek} (${o.regio})`), wie), ...rest, o.gemaakt && regel("Gemaakt op", esc(dag(o.gemaakt)), daar), !apparaat && regel("Nummer bij de aanbieder", kopie(o.nummer), wie), ...Object.entries(o.daar?.labels ?? {}).map(([k, v]) => regel("Label", esc(v ? `${k}: ${v}` : k), daar))]);
     const VERSCHIL = { type: (v) => `Je cloud denkt dat dit formaat ${v.hier} is, bij de aanbieder staat ${v.daar}.`, ipv4: (v) => `Je cloud gebruikt adres ${v.hier}, bij de aanbieder staat ${v.daar}.`, regio: (v) => `Je cloud denkt dat dit in ${v.hier} staat, bij de aanbieder staat ${v.daar}.`, uit: () => "De aanbieder zegt dat deze server uit staat.", weg: () => "De aanbieder kent deze server niet meer." };
-    const zin = o.weg ? `Dit is er niet meer sinds ${moment(o.weg)}.` : o.hoort === "rest" ? "Dit is van je cloud geweest, maar niets gebruikt het meer. Het kan geld kosten." : o.hoort === "account" ? (o.los ? "Dit hoort niet bij je cloud en hangt nergens aan. Het kan geld kosten." : "Dit staat in je account, maar je cloud gebruikt het niet.") : "";
+    const zin = apparaat && !o.weg ? "Dit is geen server. Staat hij uit, dan werkt je cloud gewoon door." : o.weg ? `Dit is er niet meer sinds ${moment(o.weg)}.` : o.hoort === "rest" ? "Dit is van je cloud geweest, maar niets gebruikt het meer. Het kan geld kosten." : o.hoort === "account" ? (o.los ? "Dit hoort niet bij je cloud en hangt nergens aan. Het kan geld kosten." : "Dit staat in je account, maar je cloud gebruikt het niet.") : "";
     const gelezen = o.gelezen?.dicht || o.gelezen?.mis ? "Je cloud kon dit de laatste keer niet nakijken. Je ziet wat er eerder bekend was." : o.gelezen && o.daar ? `Nagekeken bij ${van}, ${moment(o.gelezen.at)}.` : o.gelezen || o.aanbieder === "cloud" ? "" : "Dit weet je cloud zelf. De aanbieder vertelt er niets over.";
     const log = [...o.log.map((w) => ({ at: w.at, tekst: watTekst(w), door: DOOR[w.door] ?? "" })), ...(o.meer ? [] : o.taken.map((t) => ({ at: t.tot, tekst: TAAK[t.type], door: t.status === "failed" ? "Dit lukte niet" : t.status === "done" ? "" : "Loopt nog" })))].sort((a, b) => b.at - a.at);
     const bezig = o.taken.find((t) => ["pending", "running"].includes(t.status)), loopt = { herstart: "Deze server start opnieuw. Dat duurt een paar minuten.", spawn: "Deze server wordt gemaakt.", remove: "Deze server wordt weggehaald.", move: "Deze server wordt vervangen." }[bezig?.type] ?? "", knoppen = aanpassen.knoppen(o);
-    root.innerHTML = `<h2>${esc(o.naam)}</h2><p class="muted" data-nofold>${esc(`${SOORT[o.soort][0]} · ${plek(o)}`)}</p>
-      ${o.verschil.map((v) => `<p class="note" data-nofold>${esc(VERSCHIL[v.wat](v))}</p>`).join("")}${zin ? `<p class="note" data-nofold>${esc(zin)}</p>` : ""}${loopt ? `<p class="note" data-nofold>${loopt}</p>` : ""}${aanpassen.wegknop(o) ? `<div class="row-actions" data-nofold>${aanpassen.wegknop(o)}</div>` : ""}
-      <div data-nofold>${lijst(boven)}</div>
+    root.innerHTML = `<h2>${esc(o.naam)}</h2><p class="muted" data-nofold>${esc(apparaat ? SOORT.apparaat[0] : `${SOORT[o.soort][0]} · ${plek(o)}`)}</p>
+      ${o.verschil.map((v) => `<p class="note" data-nofold>${esc(VERSCHIL[v.wat](v))}</p>`).join("")}${zin ? `<p class="${apparaat && !o.weg ? "muted" : "note"}" data-nofold>${esc(zin)}</p>` : ""}${loopt ? `<p class="note" data-nofold>${loopt}</p>` : ""}${aanpassen.wegknop(o) ? `<div class="row-actions" data-nofold>${aanpassen.wegknop(o)}</div>` : ""}
+      <div data-nofold>${lijst(boven)}${apparaat && !o.weg ? `<div class="row-actions">${[alle.taken?.includes("beslist") && ["meebeslissen", "Meebeslissen"], alle.taken?.includes("kopie") && ["thuiskopie", "Kopie thuis"], o.wie !== "thuiskopie" && ["toestellen", "Toestellen"]].filter(Boolean).map(([naar, tekst]) => `<a class="btn ghost" href="#instellingen/${naar}">${tekst}</a>`).join("")}</div>` : ""}</div>
       ${knoppen ? `<h3>Onderdeel aanpassen</h3><div class="row-actions">${knoppen}</div>` : ""}
-      <h3 data-state="${o.aan.length || ""}">Zit vast aan</h3>${o.aan.length ? `<ul class="meer-group">${o.aan.sort(volgorde).map(rij).join("")}</ul>` : `<p class="muted">Dit zit nergens aan vast.</p>`}
+      ${apparaat ? "" : `<h3 data-state="${o.aan.length || ""}">Zit vast aan</h3>${o.aan.length ? `<ul class="meer-group">${o.aan.sort(volgorde).map(rij).join("")}</ul>` : `<p class="muted">Dit zit nergens aan vast.</p>`}`}
       ${lang.map((k) => `<h3 data-state="${[alle[k]].flat().length}">${FEIT[k]}</h3><ul class="ond-lang">${[alle[k]].flat().map((r) => `<li>${esc(k === "regels" ? regelZin(r) : r)}</li>`).join("")}</ul>`).join("")}
-      <h3>Meer gegevens</h3><div>${lijst(meer)}</div>
+      ${meer.length ? `<h3>Meer gegevens</h3><div>${lijst(meer)}</div>` : ""}
       <h3 data-state="${log.length || ""}">Wat er veranderde</h3>${log.length ? `<ul class="feature-list ond-log">${log.map((w) => `<li><span class="grow">${esc(w.tekst)}<small>${esc(w.door ? `${moment(w.at)}. ${w.door}.` : moment(w.at))}</small></span></li>`).join("")}</ul>${o.meer ? `<button type="button" class="ghost" data-ouder>Ouder laten zien</button>` : ""}` : `<p class="muted">Er is niets veranderd sinds ${esc(dag(o.eerst))}. Vanaf toen houdt je cloud dit bij.</p>`}
       ${o.ruw.length ? `<h3 data-state="${o.ruw.length}">Alle technische gegevens</h3><div><p class="muted">Precies wat ${esc(van)} erover zegt. Sleutels en wachtwoorden staan er niet bij.</p><dl class="ond-ruw">${o.ruw.slice(0, ruwTot).map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>
         <div class="row-actions">${o.ruw.length > ruwTot ? `<button type="button" class="ghost" data-ruw>Meer laten zien</button>` : ""}<button type="button" class="ghost" data-kopie>Alles kopiëren</button></div></div>` : ""}

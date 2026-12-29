@@ -80,7 +80,8 @@ export function createZekerheid({ api, esc, section, me, houdBij }) {
   /** Hoeveel servers met je gegevens, en hoeveel scheidsrechters. */
   const aantallen = () => [nu.plekken.filter((p) => p.soort === "hoofd" || p.soort === "reserve").length, nu.plekken.filter((p) => p.soort === "getuige" && !(p.telefoon && !p.werkt)).length], vanzelf = () => neemtOver(...aantallen());
   /** Wat een plek doet, zoals je cloud nu is ingedeeld. */
-  const uitleg = ({ soort, telefoon }) => (telefoon ? "Je telefoon beslist mee als er iets uitvalt. Met de sleutel die hij daarvoor heeft, kan niemand je gegevens lezen." : soort === "reserve" && !vanzelf() ? "Deze server houdt alles bij. Zonder scheidsrechter neemt hij het niet vanzelf over."
+  const uitleg = ({ soort, telefoon, ander }) => (telefoon && soort === "thuis" ? "Op deze telefoon staat een versleutelde kopie, als extra naast de back-ups. Hij gaat ook open als er geen internet of geen cloud is."
+    : telefoon ? (ander ? "De telefoon van de eigenaar beslist mee als er iets uitvalt. Met de sleutel die hij daarvoor heeft, kan niemand je gegevens lezen." : "Je telefoon beslist mee als er iets uitvalt. Met de sleutel die hij daarvoor heeft, kan niemand je gegevens lezen.") : soort === "reserve" && !vanzelf() ? "Deze server houdt alles bij. Zonder scheidsrechter neemt hij het niet vanzelf over."
     : soort === "getuige" && aantallen()[0] < 2 ? "Deze kleine server beslist mee als er iets uitvalt. Er is nu geen reserve, dus hij doet nog niets." : UITLEG[soort]);
   /** Uitleg bij een of meer plekken. */
   function vertel(html) { const d = venster(html); koppelSoev(d); d.addEventListener("click", rolTik); for (const a of d.querySelectorAll("a")) a.addEventListener("click", () => d.close()); }
@@ -94,8 +95,8 @@ export function createZekerheid({ api, esc, section, me, houdBij }) {
   function rolTik(e) { const b = e.target.closest("[data-rol]"); if (b) toonRol(b.dataset.rol); return !!b; }
   function toonPlek(p, kop) {
     const bedrijf = AANBIEDERS[p.cloud], [plaats, naam] = p.soort === "thuis" ? ["", ""] : waar(p), [t1, t2] = [`${esc(rolNaam(p))}`, [plaats, naam].filter(Boolean).map(esc).join(" · ")];
-    return `<div class="zk-plek"><${kop}>${t1}</${kop}>${t2 ? `<p class="muted">${vlag(p.land)} ${t2}</p>` : ""}${p.werkt ? "" : `<p>${chip(p.soort === "thuis" ? ["Nog niet bij", "matig"] : p.telefoon ? ["Niet bereikbaar", "matig"] : ["Reageert niet", "slecht"])}</p>`}<p>${uitleg(p)} <button type="button" class="zk-link" data-rol="${p.soort}">Meer over deze rol</button></p>
-      ${bedrijf?.bedrijf ? `<p>${esc(bedrijf.naam)} is een bedrijf uit ${esc(land(bedrijf.bedrijf.land))}. ${merkKnop(p.cloud)}</p>` : ""}${p.telefoon && me()?.owner ? `<p class="zk-verder"><a href="#instellingen/meebeslissen">Hoe het ermee gaat</a></p>` : p.onderdeel ? `<p class="zk-verder"><a href="${esc(onderdeelLink(p.onderdeel))}">Alle gegevens hiervan</a></p>` : ""}</div>`;
+    return `<div class="zk-plek"><${kop}>${t1}</${kop}>${t2 ? `<p class="muted">${vlag(p.land)} ${t2}</p>` : ""}${p.werkt ? "" : `<p>${chip(p.soort === "thuis" ? ["Nog niet bij", "matig"] : p.telefoon ? ["Niet bereikbaar", "matig"] : ["Reageert niet", "slecht"])}</p>`}<p>${uitleg(p)}${p.telefoon && p.soort === "thuis" ? "" : ` <button type="button" class="zk-link" data-rol="${p.soort}">Meer over deze rol</button>`}</p>
+      ${bedrijf?.bedrijf ? `<p>${esc(bedrijf.naam)} is een bedrijf uit ${esc(land(bedrijf.bedrijf.land))}. ${merkKnop(p.cloud)}</p>` : ""}${p.telefoon && me()?.owner ? `<p class="zk-verder"><a href="#instellingen/${p.soort === "thuis" ? "thuiskopie" : "meebeslissen"}">Hoe het ermee gaat</a></p>` : p.onderdeel ? `<p class="zk-verder"><a href="${esc(onderdeelLink(p.onderdeel))}">Alle gegevens hiervan</a></p>` : ""}</div>`;
   }
   function tik(el) {
     const eigenaar = me()?.owner;
@@ -149,15 +150,17 @@ export function createZekerheid({ api, esc, section, me, houdBij }) {
       ["Hetzelfde programma", "Een fout in Eigen Cloud kan overal tegelijk optreden. Daarvoor zijn er de back-ups van eerder.", "pakket"],
     ].filter(Boolean);
 
-    nu = z;
+    // De kopie op een telefoon staat wel in de tekening, maar telt nergens mee als volledige back-up. Staat er al een telefoon of NAS in, dan staat hij alleen in de lijst.
+    const beeld = [...z.plekken.map((p) => (p.telefoon ? { ...p, ander: !me()?.owner } : p)), ...(z.opTelefoon && !thuis && !z.plekken.some((p) => p.telefoon) ? [{ soort: "thuis", telefoon: true, ander: !me()?.owner, stad: null, land: null, cloud: null, naam: "telefoon", werkt: z.opTelefoon.vers }] : [])];
+    nu = { ...z, plekken: beeld };
     const stuk = z.plekken.filter((p) => !p.werkt && p.soort !== "thuis" && !p.telefoon), servers = z.plekken.filter((p) => p.soort === "hoofd" || p.soort === "reserve").length, kopieen = data.length - servers;
     const wissel = z.wissel ? `${esc(z.wissel.nu)} doet nu het werk in plaats van ${esc(z.wissel.anders)}. Alles werkt gewoon. Het gaat later vanzelf terug.` : "";
-    const weg = stuk.length ? `${esc(uniek(stuk.map(plek)).join(", "))} reageert nu niet. ${data.some((p) => p.werkt && p.soort !== "hoofd") ? "De andere plekken vangen het op." : "Je cloud werkt door, maar er is nu geen tweede kopie die bijblijft."}` : z.plekken.some((p) => p.telefoon && !p.werkt) ? "Je telefoon is niet bereikbaar. Alles werkt, maar valt je hoofdserver nu uit, dan ligt je cloud stil tot hij terug is." : "";
+    const weg = stuk.length ? `${esc(uniek(stuk.map(plek)).join(", "))} reageert nu niet. ${data.some((p) => p.werkt && p.soort !== "hoofd") ? "De andere plekken vangen het op." : "Je cloud werkt door, maar er is nu geen tweede kopie die bijblijft."}` : z.plekken.some((p) => p.telefoon && !p.werkt) ? (me()?.owner ? "Je telefoon is niet bereikbaar. Alles werkt, maar valt je hoofdserver nu uit, dan ligt je cloud stil tot hij terug is." : "De telefoon van de eigenaar is niet bereikbaar. Alles werkt, maar valt de hoofdserver nu uit, dan ligt de cloud stil tot hij terug is.") : "";
     const kaart = opKaart(z.plekken), buiten = uniek(z.plekken.filter((p) => !CITIES[p.kaart]).map((p) => (p.soort === "thuis" ? "je kopie thuis" : waar(p).filter(Boolean).join(" · "))));
     const aantal = [servers === 1 ? "1 server" : `${servers} servers`, kopieen === 0 ? "" : kopieen === 1 ? "1 back-up" : `${kopieen} back-ups`].filter(Boolean);
     root.innerHTML = `<h2>Waar alles staat</h2>
       <div class="zk-keuze" role="tablist" aria-label="Weergave" data-geen-icoon>${WEERGAVEN.map(([w, naam]) => `<button type="button" role="tab" id="zk-knop-${w}" aria-controls="zk-${w}" data-weergave="${w}">${naam}</button>`).join("")}</div>
-      <div id="zk-tekening" role="tabpanel" aria-labelledby="zk-knop-tekening"><div class="ct-toneel">${tekening(z.plekken, { waar, esc })}</div></div>
+      <div id="zk-tekening" role="tabpanel" aria-labelledby="zk-knop-tekening"><div class="ct-toneel">${tekening(beeld, { waar, esc })}</div></div>
       <div id="zk-kaart" role="tabpanel" aria-labelledby="zk-knop-kaart" hidden>${kaart ? `<div data-kaart></div>` : `<p>Van geen enkele plek weten we waar hij op de kaart ligt.</p>`}${kaart && buiten.length ? `<p class="muted">Niet op de kaart: ${esc(buiten.join(", "))}.</p>` : ""}</div>
       <p class="zk-nu zk-stand${stuk.length ? " let" : ""}">${weg || wissel || `<b>Alles werkt</b><small>${aantal.length > 1 ? `Al je gegevens op ${aantal[0]} en in ${aantal[1]}.` : `Al je gegevens op ${aantal[0]}.`}</small>`}</p>
       ${me()?.owner ? `<a class="meer-row zk-profiel" href="#instellingen/profiel"><span class="tegel">${icoon("weergave")}</span><span class="grow">Profiel<small>Hoe je cloud het liefst draait</small></span>${icoon("rechts", "chev")}</a>` : ""}

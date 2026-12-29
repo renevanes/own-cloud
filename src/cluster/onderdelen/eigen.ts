@@ -8,6 +8,7 @@ import { waar } from "../places.js";
 import type { ClusterService, NodeRow } from "../service.js";
 import type { StoreConfig } from "../stores.js";
 import { nodeInfos } from "../updates.js";
+import { eigenApparaten, type Apparaat } from "../../zekerheid/apparaten.js";
 import { bekend, serverNummer, teksten, type Feiten, type Soort, type Stand } from "./soorten.js";
 
 export const LEVEND = "status IN ('provisioning','syncing','ready')";
@@ -28,6 +29,10 @@ export function eigenServer(svc: ClusterService, n: NodeRow): Eigen {
   };
 }
 
+/** Wat er op een eigen apparaat draait. Hoe het er nu mee gaat (`apparaatNu`) verandert steeds, dus dat bewaren we niet. */
+const taken = (a: Apparaat) => [a.beslist && "beslist", a.kopie && "kopie"].filter((t): t is string => !!t);
+export const apparaatNu = (a: Apparaat): Feiten => bekend({ gezien: a.laatst, bereikbaar: a.beslist?.procent, "kopie-tot": a.kopie?.heel, bezet: a.kopie?.bytes ? Math.round(a.kopie.bytes / 1e8) / 10 : null });
+
 export function eigenOnderdelen(svc: ClusterService, cert: Certificaat | null): Eigen[] {
   const uit = svc.nodes(LEVEND).map((n) => eigenServer(svc, n)), domein = svc.cfg.domain ?? "";
   for (const s of svc.cfg.stores) {
@@ -40,6 +45,7 @@ export function eigenOnderdelen(svc: ClusterService, cert: Certificaat | null): 
     const zone = d.zone ?? domein; if (!zone || zones.has(`${d.type} ${zone}`)) continue;
     zones.add(`${d.type} ${zone}`); uit.push({ aanbieder: d.type, soort: "dns", nummer: zone, wie: zone, naam: zone, regio: null, type: null, stand: "goed", feiten: {} });
   }
+  for (const a of eigenApparaten(svc)) uit.push({ aanbieder: "cloud", soort: "apparaat", nummer: a.id, wie: a.id, naam: a.naam, regio: null, type: null, feiten: bekend({ taken: taken(a), versie: a.versie }) });
   if (cert) uit.push({ aanbieder: "cloud", soort: "certificaat", nummer: cert.namen[0] ?? "", wie: "certificaat", naam: cert.namen[0] ?? "", regio: null, type: "TLS", stand: cert.tot < Date.now() ? "fout" : "goed",
     feiten: bekend({ namen: cert.namen, uitgever: cert.uitgever, "geldig-van": cert.van, "geldig-tot": cert.tot, vingerafdruk: cert.nummer }) });
   return uit;

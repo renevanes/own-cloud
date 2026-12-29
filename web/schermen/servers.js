@@ -1,4 +1,5 @@
 /** Servers: je servers, de kaart en de software. */
+import { takenVan } from "/shared/apparaat.js";
 import { europeMap } from "/shared/europe.js";
 import { icoon } from "/shared/iconen.js";
 import { rolZin } from "/shared/serverindeling.js";
@@ -20,7 +21,7 @@ function foldNodes() {
   const box = document.createElement("div");
   box.className = "nodes-fold";
   const part = (title, ...els) => { const h = document.createElement("h3"); h.textContent = title; box.append(h, ...els); };
-  part("Servers", $("#nodeCards"));
+  part("Servers", $("#nodeCards"), $("#eigenApparaten"));
   part("Stand en kosten", $("#clusterSummary"));
   part("Acties", $(".nodes-head .row-actions"));
   $$(".nodes-cols > section").forEach((s) => box.append(...s.childNodes));
@@ -64,6 +65,14 @@ async function loadCluster() {
       ${n.status === "ready" ? `<div class="acts"><a class="btn ghost" href="${esc(onderdeelLink(n.id))}" aria-label="Alle gegevens: ${esc(n.place || n.id)}">${icoon("info")}<span>Gegevens</span></a>${n.mailPortsClosed ? `<button class="ghost" data-renew="${n.id}">${icoon("ververs")}Vernieuwen</button>` : ""}${n.kind === "data" && !n.isLeader && !stale ? `<button class="ghost" data-hoofd="${n.id}">${icoon("server")}Hoofdcloud maken</button>` : ""}<button class="ghost" data-move="${n.id}" aria-label="Verhuizen: ${esc(n.place || n.id)}">${icoon("verhuis")}Verhuizen</button><button class="ghost danger" data-remove="${n.id}" aria-label="Opheffen: ${esc(n.place || n.id)}">Opheffen</button></div>` : ""}
     </div>`;
   }).join("");
+
+  // Je telefoon of NAS: geen server, wel iets wat voor je cloud draait. Een oudere server stuurt ze nog niet mee.
+  const eigen = c.eigen ?? [], vak = $("#eigenApparaten"); vak.hidden = !c.eigen;
+  vak.innerHTML = `<h4>Je eigen apparaten</h4>${eigen.length ? `<p class="muted"><small>Geen servers: staat er een uit, dan werkt je cloud gewoon door.</small></p>
+    <div class="node-cards">${eigen.map((a) => `<div class="node"><div class="top"><span class="flag">${icoon(a.soort === "nas" ? "huis" : "telefoon")}</span><a class="name" href="${esc(onderdeelLink(a.id))}">${esc(a.naam)}</a></div>
+      ${takenVan(a).map((t) => `<a class="node-taak${t.let ? " let" : ""}" href="#instellingen/${t.naar}">${icoon(t.icoon)}<span><b>${t.wat}</b>${t.hoe ? `<small>${esc(t.hoe)}</small>` : ""}</span></a>`).join("")}
+      <div class="tech">${a.laatst ? `Laatst gezien: ${fmtDate(a.laatst)}` : "Nog niet gezien"}${a.versie ? ` · versie ${esc(a.versie)}` : ""}</div></div>`).join("")}</div>`
+    : `<p class="muted">Je telefoon kan ook iets voor je cloud doen: <a href="#instellingen/meebeslissen">meebeslissen bij een storing</a> of <a href="#instellingen/thuiskopie">een kopie bewaren</a>.</p>`}`;
 
   $("#storeList").innerHTML = c.stores.map((s) => `<div class="store"><span>${FLAGS[s.country] || icoon("opslag")} <a href="${esc(onderdeelLink(s.name))}"><b>${esc(s.name)}</b></a> · ${s.purpose === "backup" ? "back-up (onveranderbaar)" : "werkkopie"}</span>
     <span class="${s.uploadedSeq != null && c.lastSeq - s.uploadedSeq > 50 ? "error" : "muted"}">${s.uploadedSeq == null ? "?" : c.lastSeq - s.uploadedSeq === 0 ? "bij" : `${c.lastSeq - s.uploadedSeq} achter`}</span></div>`).join("");

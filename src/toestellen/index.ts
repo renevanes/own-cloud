@@ -181,6 +181,13 @@ export function appsVan(userId: number, sessie?: string): AppVersie[] {
   const versies = new Map((db.prepare("SELECT toestel, versie FROM toestel_apps").all() as { toestel: string; versie: string }[]).map((r) => [r.toestel, r.versie]));
   return toestellenVan(userId, sessie).filter((t) => t.soort === "app" && t.ingelogd).map((t) => ({ naam: t.naam, versie: versies.get(t.id) ?? null, laatst: t.laatst, dit: t.dit }));
 }
+/** Naam, versie van de app en wanneer het laatst gebruikt, voor een onderdeel dat iets aan een toestel hangt (src/zekerheid/apparaten.ts). */
+export function toestelKort(id: string): { naam: string; versie: string | null; laatst: number | null } | null {
+  try {
+    return db.prepare(`SELECT COALESCE(NULLIF(t.naam, ''), t.model) AS naam, (SELECT versie FROM toestel_apps WHERE toestel = t.id) AS versie,
+      (SELECT MAX(a.last_used) FROM toestel_sessies s JOIN auth_sessions a ON a.id = s.session_id WHERE s.toestel = t.id) AS laatst FROM toestellen t WHERE t.id = ? AND t.dicht_op IS NULL`).get(id) as { naam: string; versie: string | null; laatst: number | null } | undefined ?? null;
+  } catch { return null; } // een server die de tabellen nog niet heeft
+}
 /** Een app-wachtwoord zit in een programma op een toestel: de agenda van een iPhone, een mailprogramma, een map op je computer. */
 export const programmasVan = (userId: number): Programma[] => (db.prepare("SELECT id, label, scopes, created FROM app_credentials WHERE user_id = ? AND generation = ? AND expires > ? ORDER BY created DESC").all(userId, geldig(userId).gen, Date.now()) as { id: string; label: string; scopes: string; created: number }[])
   .map((c) => ({ id: c.id, naam: c.label, wat: JSON.parse(c.scopes), sinds: c.created }));
