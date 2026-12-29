@@ -137,6 +137,7 @@ export const BEPAALT = [
   ["achtergrond", "betekenis", "Zet je bij Op de achtergrond je notities stil, dan vind je nieuwe niet op betekenis."],
 
   // Diensten van een ander
+  ["koppelingen", "compliance", "Een AI van buiten die je bij Koppelingen aansluit, kan meeschrijven bij Compliance."],
   ["koppelingen", "blijftbij", "Inloggen bij een andere dienst doe je één keer. Je vindt het terug bij Koppelingen."],
   ["gmail", "mail", "Verstuur je via Gmail, dan gelden de instellingen voor uitgaande mail even niet."],
   ["mailkopie", "postvakken", "Mail die je van een ander adres kopieert, kan in een eigen postvak komen."],

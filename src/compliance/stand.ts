@@ -6,13 +6,13 @@ import crypto from "node:crypto";
 import { logboekDagen } from "../bewaren.js";
 import { db, getSetting, setSetting } from "../db.js";
 import { getUser } from "../users.js";
-import { DAG, type Feit, fout, magSchrijven } from "./basis.js";
+import { DAG, type Feit, fout } from "./basis.js";
 import { MAATREGELEN } from "./iso.js";
 import { laadFeiten, leveranciersNu } from "./leveranciers.js";
-import { feitenVan, meet } from "./meten.js";
+import { feitenVan, meet, type Meting } from "./meten.js";
 import { KIESBAAR, type NormId, STANDAARD } from "./normen.js";
 import { isoVan, type Lijst, ONDERWERPEN, type Onderwerp, onderwerpVan, verwijst } from "./onderwerpen.js";
-import { begonnen, lijst, type Rij, zwaarte } from "./registers.js";
+import { begonnen, lijst, REGISTERS, type Rij, zwaarte } from "./registers.js";
 
 /** goed = geregeld; let = je cloud ziet iets wat beter kan; jij = nog in te vullen of opnieuw na te kijken; aanvaard = bewust zo gelaten; nvt = geldt hier niet. */
 export type Stand = "goed" | "let" | "jij" | "aanvaard" | "nvt";
@@ -25,21 +25,24 @@ export interface Verklaring { stand: Keuze | "leeg"; tekst: string; naam: string
 
 interface VRij { onderwerp: string; stand: Keuze | "leeg"; tekst: string; naam: string; at: number; maanden: number }
 const lees = (r: VRij, nu: number): Verklaring => { const d = new Date(r.at); d.setUTCMonth(d.getUTCMonth() + r.maanden); return { stand: r.stand, tekst: r.tekst, naam: r.naam, at: r.at, maanden: r.maanden, tot: d.getTime(), oud: d.getTime() < nu }; };
-/** De nieuwste verklaring per onderwerp en per maatregel. */
-function verklaringen(nu: number): Map<string, Verklaring> {
+/** De nieuwste verklaring per onderwerp, per maatregel en per stuk (`doc:`, zie documenten.ts). */
+export function verklaringen(nu: number): Map<string, Verklaring> {
   const r = db.prepare("SELECT onderwerp, stand, tekst, naam, at, maanden FROM compliance_verklaringen v WHERE NOT EXISTS (SELECT 1 FROM compliance_verklaringen n WHERE n.onderwerp = v.onderwerp AND (n.at > v.at OR (n.at = v.at AND n.id > v.id)))").all() as VRij[];
   return new Map(r.filter((x) => x.stand !== "leeg").map((x) => [x.onderwerp, lees(x, nu)]));
 }
 export const eerder = (onderwerp: string, nu = Date.now()) => (db.prepare("SELECT onderwerp, stand, tekst, naam, at, maanden FROM compliance_verklaringen WHERE onderwerp = ? ORDER BY at DESC, id DESC LIMIT 50").all(onderwerp) as VRij[]).map((r) => lees(r, nu));
 
+/** Een stuk dat iemand nalas en vastlegde, zoals de privacyverklaring. Het telt niet als onderwerp, maar blijft net zo bewaard. */
+export const STUK = /^doc:(privacyverklaring|dpia:[a-z0-9-]{1,60})$/;
 /** `stand` leeg = haal weg wat er stond. */
 export function verklaar(onderwerp: string, v: { stand: Keuze | "leeg"; tekst: string; maanden: number }, door: number, nu = Date.now()) {
   const tekst = v.tekst.trim();
-  if (!onderwerpVan(onderwerp)) {
+  if (!onderwerpVan(onderwerp) && !STUK.test(onderwerp)) {
     if (!MAATREGELEN.some((m) => m.nr === onderwerp)) throw fout(404, "Dit onderwerp bestaat niet");
     if (v.stand !== "nvt" && v.stand !== "leeg") throw fout(400, "Een maatregel volgt zijn onderwerpen. Je kunt alleen vastleggen dat hij niet van toepassing is.");
   }
   if (v.stand !== "leeg" && tekst.length < 3) throw fout(400, v.stand === "gedaan" ? "Schrijf op hoe jullie het doen" : "Schrijf op waarom");
+  if (v.stand === "gedaan" && /\[[^\]]{3,}\]/.test(tekst)) throw fout(400, "Er staat nog iets tussen blokhaken. Vul dat eerst in of haal het weg.");
   db.prepare("INSERT INTO compliance_verklaringen (id, onderwerp, stand, tekst, maanden, door, naam, at) VALUES (?,?,?,?,?,?,?,?)").run(crypto.randomUUID(), onderwerp, v.stand, tekst, v.maanden, door, getUser(door)?.name ?? "", nu);
 }
 
@@ -51,10 +54,15 @@ export const zetNormen = (l: string[]) => setSetting("compliance_normen", JSON.s
 // ───────── De stand ─────────
 
 export interface OnderwerpNu extends Onderwerp { stand: Stand; feiten: Feit[]; verklaring: Verklaring | null; /** Vraagt een norm die je koos hierom? */ telt: boolean }
-export interface Alles { onderwerpen: OnderwerpNu[]; lijsten: Record<Lijst, Rij[]> }
+export interface Alles { onderwerpen: OnderwerpNu[]; lijsten: Record<Lijst, Rij[]>; meting: Meting; /** Staat alles bij bedrijven in Europa, voor zover je cloud dat weet? */ europa: boolean }
 
-function lijstFeiten(soort: Lijst, rijen: Rij[]): Feit[] {
+const lijstFeiten = (soort: Lijst, rijen: Rij[]) => watErSpeelt(soort, rijen).map((f): Feit => ({ ...f, lijst: true }));
+function watErSpeelt(soort: Lijst, rijen: Rij[]): Feit[] {
   const uit: Feit[] = [], open = rijen.filter((r) => r.open).length;
+  if (soort === "verzoeken") {
+    const laat = rijen.filter((r) => r.let).length;
+    return [laat ? { stand: "let", tekst: laat === 1 ? "Eén vraag moet snel beantwoord worden." : `${laat} vragen moeten snel beantwoord worden.` } : open ? { stand: "jij", tekst: open === 1 ? "Er staat nog één vraag open." : `Er staan nog ${open} vragen open.` } : { stand: "goed", tekst: rijen.length ? "Alle vragen zijn beantwoord." : "Niemand heeft een vraag open staan." }];
+  }
   if (soort === "voorvallen") {
     if (rijen.some((r) => r.let)) uit.push({ stand: "let", tekst: "Er staat een datalek open dat je misschien moet melden." });
     uit.push(open ? { stand: "let", tekst: open === 1 ? "Er is nog één voorval niet afgerond." : `Er zijn nog ${open} voorvallen niet afgerond.` } : { stand: "goed", tekst: rijen.length ? "Alle voorvallen zijn afgerond." : "Er zijn geen voorvallen opgeschreven." });
@@ -63,6 +71,7 @@ function lijstFeiten(soort: Lijst, rijen: Rij[]): Feit[] {
   uit.push(open ? { stand: "jij", tekst: open === 1 ? "Nog één regel om na te kijken." : `Nog ${open} regels om na te kijken.` } : rijen.length ? { stand: "goed", tekst: "Alle regels zijn dit jaar nagekeken." } : { stand: "jij", tekst: "Er staat nog niets in deze lijst." });
   const nagekeken = rijen.filter((r) => !r.open);
   if (soort === "risicos") { const hoog = nagekeken.filter((r) => zwaarte(r.waarden) === "hoog" && r.waarden.doen !== "aanvaard").length; if (hoog) uit.push({ stand: "let", tekst: hoog === 1 ? "Eén risico is nog te groot." : `${hoog} risico's zijn nog te groot.` }); }
+  const anders = rijen.filter((r) => r.anders.length).length; if (anders) uit.push({ stand: "let", tekst: anders === 1 ? "Eén regel klopt niet meer met je cloud." : `${anders} regels kloppen niet meer met je cloud.` });
   if (soort === "leveranciers") { const zonder = nagekeken.filter((r) => r.waarden.contract === "nee" || r.waarden.contract === "zoek").length; if (zonder) uit.push({ stand: "let", tekst: zonder === 1 ? "Met één leverancier is er nog geen verwerkersovereenkomst." : `Met ${zonder} leveranciers is er nog geen verwerkersovereenkomst.` }); }
   if (soort === "verwerkingen") { const zoek = nagekeken.filter((r) => ["grondslag", "buiten", "hoog"].some((v) => r.waarden[v] === "zoek")).length; if (zoek) uit.push({ stand: "let", tekst: zoek === 1 ? "Bij één verwerking moet je nog iets uitzoeken." : `Bij ${zoek} verwerkingen moet je nog iets uitzoeken.` }); }
   return uit;
@@ -76,13 +85,13 @@ export function standVan(o: Pick<Onderwerp, "vraag">, feiten: Feit[], v: Verklar
 }
 
 /** `t` vertaalt wat van ons is, zie registers.ts. */
-export async function alles(t = (s: string) => s, nu = Date.now()): Promise<Alles> {
+export async function alles(t = (s: string) => s, nu = Date.now(), taal = "nl"): Promise<Alles> {
   await laadFeiten();
-  const leveranciers = leveranciersNu(), v = verklaringen(nu), gekozen = normen(), feiten = feitenVan(meet(nu));
-  const lijsten = Object.fromEntries((["verwerkingen", "risicos", "voorvallen", "leveranciers"] as const).map((l) => [l, lijst(l, leveranciers, t, nu)])) as Record<Lijst, Rij[]>;
+  const leveranciers = leveranciersNu(), v = verklaringen(nu), gekozen = normen(), meting = meet(nu), feiten = feitenVan(meting), europa = leveranciers.every((l) => l.europa !== false);
+  const lijsten = Object.fromEntries((Object.keys(REGISTERS) as Lijst[]).map((l) => [l, lijst(l, leveranciers, t, nu, taal)])) as Record<Lijst, Rij[]>;
   if (leveranciers.length) feiten.leveranciers = [leveranciers.every((l) => l.europa) ? { stand: "goed", tekst: "Je cloud staat bij bedrijven in Europa." } : { stand: "info", tekst: "Niet elk bedrijf waar je cloud staat, zit in Europa.", naar: "soevereiniteit" }];
   if (leveranciers.some((l) => l.weetjes.length)) (feiten.gebouw ??= []).push({ stand: "info", tekst: "Bij Leveranciers staat welke keurmerken je aanbieders hebben." });
-  return { lijsten, onderwerpen: ONDERWERPEN.map((o) => {
+  return { lijsten, meting, europa, onderwerpen: ONDERWERPEN.map((o) => {
     const f = [...(feiten[o.id] ?? []), ...(o.lijst ? lijstFeiten(o.lijst, lijsten[o.lijst]) : [])], verklaring = v.get(o.id) ?? null;
     return { ...o, feiten: f, verklaring, stand: standVan(o, f, verklaring), telt: gekozen.some((n) => verwijst(o, n).length > 0) };
   }) };
@@ -100,15 +109,11 @@ export function maatregelen(l: OnderwerpNu[], nu = Date.now()): MaatregelNu[] {
 
 // ───────── Het verloop ─────────
 
-/** Eens per dag (hij kijkt elk uur of het al gebeurd is): wat veranderde er sinds de vorige keer? Alleen dat komt erbij, dus de lijst blijft klein. */
-export async function verloopRonde(nu = Date.now()) {
-  const dag = new Date(nu).toISOString().slice(0, 10);
-  if (!magSchrijven() || getSetting("compliance_ronde") === dag) return;
-  const { onderwerpen } = await alles(undefined, nu);
+/** Wat veranderde er sinds de vorige keer? Alleen dat komt erbij, dus de lijst blijft klein. ronde.ts roept dit eens per dag aan. */
+export function bewaarVerloop({ onderwerpen }: Alles, nu: number) {
   const was = new Map(db.prepare("SELECT onderwerp, stand FROM compliance_verloop v WHERE at = (SELECT MAX(at) FROM compliance_verloop WHERE onderwerp = v.onderwerp)").raw().all() as [string, string][]);
   const nieuw = onderwerpen.filter((o) => was.get(o.id) !== o.stand);
   db.transaction(() => {
-    setSetting("compliance_ronde", dag);
     for (const o of nieuw) db.prepare("INSERT INTO compliance_verloop (id, onderwerp, stand, at) VALUES (?,?,?,?)").run(crypto.randomUUID(), o.id, o.stand, nu);
     // Net zo lang als het logboek van de cloud, maar minstens drie jaar: zo lang geldt een certificaat. De laatste stand blijft altijd.
     db.prepare("DELETE FROM compliance_verloop WHERE at < ? AND at < (SELECT MAX(at) FROM compliance_verloop n WHERE n.onderwerp = compliance_verloop.onderwerp)").run(nu - Math.max(logboekDagen(), 3 * 365) * DAG);
@@ -117,8 +122,8 @@ export async function verloopRonde(nu = Date.now()) {
 export const verloop = (onderwerp?: string) => db.prepare(`SELECT onderwerp, stand, at FROM compliance_verloop ${onderwerp ? "WHERE onderwerp = ?" : ""} ORDER BY at DESC, onderwerp LIMIT ?`).all(...(onderwerp ? [onderwerp, 20] : [5000])) as { onderwerp: string; stand: Stand; at: number }[];
 
 /** Voor "Wat moet er nog": alleen als de eigenaar hier al mee begon, en alleen wat over zijn datum is. */
-export function teDoen(nu = Date.now()): { lek: boolean; opnieuw: number } | null {
-  if (!begonnen()) return null;
+export function teDoen(nu = Date.now()): { lek: boolean; vraag: boolean; opnieuw: number } | null {
+  if (!begonnen()) return null; // een vraag van buiten is er pas als de eigenaar zijn verklaring vastlegde
   const oud = [...verklaringen(nu)].filter(([, v]) => v.oud).length;
-  return { lek: lijst("voorvallen", [], undefined, nu).some((r) => r.let), opnieuw: oud };
+  return { lek: lijst("voorvallen", [], undefined, nu).some((r) => r.let), vraag: lijst("verzoeken", [], undefined, nu).some((r) => r.let || (r.open && !r.door)), opnieuw: oud };
 }

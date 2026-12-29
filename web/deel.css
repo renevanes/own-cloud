@@ -42,7 +42,7 @@ input[type="file"] { padding: 9px; width: 100%; }
 .dagen a::first-letter { text-transform: uppercase; }
 .tijden { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
 .tijden .knop { padding: 12px 0; text-align: center; }
-textarea { padding: 11px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); color: var(--text); font: 16px var(--font); resize: vertical; }
+:is(textarea, .vraag select) { padding: 11px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); color: var(--text); font: 16px var(--font); resize: vertical; }
 button.licht { background: var(--sunk); color: var(--text); }
 .vang { position: absolute; left: -9999px; }
 /* Meekijken met toestemming (src/meekijken/paginas.ts). */

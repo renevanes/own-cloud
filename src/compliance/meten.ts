@@ -15,7 +15,8 @@ import { mailStreng } from "../mail/streng.js";
 import { inEenKeer } from "../momentopname.js";
 import { noodhulp } from "../noodhulp/stand.js";
 import { heeftTweedeStap } from "../security/eisen.js";
-import { getUser, listUsers, OWNER_ID } from "../users.js";
+import { vergeten, vergetenSinds } from "../toestellen/vergeten.js";
+import { listUsers, OWNER_ID } from "../users.js";
 import { VERSION } from "../version.js";
 import { doelenNu, type Stand } from "../zekerheid/backupdoelen.js";
 import { blijftWerken, gevolgenVan, metGegevens, type Oordeel } from "../zekerheid/plekken.js";
@@ -25,7 +26,7 @@ import { DAG, type Feit } from "./basis.js";
 
 export interface Meting {
   mensen: number; zonderStap: number; eigenaarStap: boolean; eis: boolean; ingelogd: number; stil: number; gasten: number; noodhulp: boolean;
-  toestellenOud: number; linksAan: boolean; links: number; linkDagen: number; prullenbak: number; chat: number; logDagen: number; logRegels: number;
+  toestellenOud: number; /** Hoeveel daarvan de eigenaar zelf kan afsluiten, en wie het zelf moet doen. */ toestellenMag: number; toestellenAnderen: string[]; linksAan: boolean; links: number; linkDagen: number; prullenbak: number; chat: number; logDagen: number; logRegels: number;
   gezond: Record<string, Status>; niveau: number | null; spamfilter: boolean; mailStreng: boolean; versie: string;
   /** null = één losse server, zonder back-ups die je cloud zelf maakt. */
   cluster: { schijven: Schijf[]; doelen: Partial<Record<Doel, Stand>>; plekken: number; werkt: Oordeel } | null;
@@ -34,12 +35,11 @@ export interface Meting {
 export const meet = (nu = Date.now()): Meting => inEenKeer(() => {
   const tel = (sql: string, ...p: unknown[]) => db.prepare(sql).pluck().get(...p) as number, svc = clusterService(), mensen = listUsers().filter((u) => u.status === "active");
   const laatst = new Map(db.prepare("SELECT user_id, MAX(last_used) FROM auth_sessions GROUP BY user_id").raw().all() as [number, number][]);
-  const oud = db.prepare("SELECT COUNT(*) FROM auth_sessions WHERE user_id = ? AND revoked = 0 AND generation = ? AND expires > ? AND last_used < ?").pluck();
-  const eis = geldt("tweede-stap", OWNER_ID), infos = svc?.db ? nodeInfos(svc) : {}, plekken = svc?.db ? plekkenVan(svc, nu) : [], nodes = svc?.db ? svc.nodes("status = 'ready'") : [];
+  const oud = vergeten(OWNER_ID, vergetenSinds(nu)), eis = geldt("tweede-stap", OWNER_ID), infos = svc?.db ? nodeInfos(svc) : {}, plekken = svc?.db ? plekkenVan(svc, nu) : [], nodes = svc?.db ? svc.nodes("status = 'ready'") : [];
   return {
     mensen: mensen.length, zonderStap: mensen.filter((u) => !heeftTweedeStap(u.id)).length, eigenaarStap: heeftTweedeStap(OWNER_ID), eis: eis.stand === "verplicht" && eis.waarde === true, ingelogd: geldt("ingelogd-blijven", OWNER_ID).waarde as number,
     stil: mensen.filter((u) => (laatst.get(u.id) ?? 0) < nu - 90 * DAG).length, gasten: tel("SELECT COUNT(*) FROM gasten g JOIN users u ON u.id = g.user_id AND u.status != 'removed' WHERE (g.tot IS NULL OR g.tot > ?) AND g.user_id NOT IN (SELECT schaduw FROM verbonden_mensen)", nu), noodhulp: !!noodhulp(),
-    toestellenOud: mensen.reduce((n, u) => n + (oud.get(u.id, getUser(u.id)!.sessionGen, nu, nu - 60 * DAG) as number), 0),
+    toestellenOud: oud.mag.length + oud.anderen.length, toestellenMag: oud.mag.length, toestellenAnderen: oud.anderen,
     linksAan: linksOn(), links: tel("SELECT (SELECT COUNT(*) FROM file_links WHERE expires > ?) + (SELECT COUNT(*) FROM album_links WHERE expires > ?) + (SELECT COUNT(*) FROM ontvang_links WHERE expires > ?)", nu, nu, nu), linkDagen: geldt("link-einddatum", OWNER_ID).waarde as number,
     prullenbak: geldt("prullenbak", OWNER_ID).waarde as number, chat: cloudGeldt("chat-bewaren") as number, logDagen: logboekDagen(), logRegels: tel("SELECT COUNT(*) FROM cloud_log WHERE at > ?", nu - 30 * DAG),
     gezond: previousHealth(), niveau: hostLevel(), spamfilter: !!(getSetting("rspamd_url") ?? process.env.RSPAMD_URL), mailStreng: mailStreng(), versie: VERSION(),

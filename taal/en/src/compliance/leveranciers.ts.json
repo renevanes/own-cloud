@@ -1,4 +1,12 @@
 {
+ "Boekhouding": "Accounting",
+ "AI die meeschrijft": "AI that helps write",
+ "Videobellen": "Video calls",
+ "Betalingen": "Payments",
+ "{0} op {1}: {2}": "{0} on {1}: {2}",
+ "Opslag van bestanden": "File storage",
+ "Iemand koppelde deze dienst aan je cloud. Daar gaan dan gegevens heen of vandaan.": "Someone linked this service to your cloud. Data then goes there or comes from there.",
  "Het adres van je cloud (DNS)": "The address of your cloud (DNS)",
+ "Verwerkersovereenkomst: {0}": "Data processing agreement: {0}",
  "Opslag en back-ups": "Storage and backups"
 }
