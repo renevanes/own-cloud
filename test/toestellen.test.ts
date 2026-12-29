@@ -194,3 +194,18 @@ test("wat lang geleden is afgesloten gaat vanzelf weg", async () => {
   await new Browser().inloggen("sanne"); assert.equal(db.prepare("SELECT COUNT(*) FROM toestellen WHERE dicht_op IS NOT NULL").pluck().get(), 0);
   assert.equal(db.prepare("SELECT COUNT(*) FROM toestel_sessies WHERE toestel NOT IN (SELECT id FROM toestellen)").pluck().get(), 0);
 });
+
+test("de cloud weet welke versie van de app op je telefoon staat zodra je hem opent, en alleen jij ziet dat", async () => {
+  const eva = (await eigenaar.doe("POST", "/api/users", { name: "Eva", localpart: "eva", password: "eva-wachtwoord-1" })).user.id as number;
+  const pagina = (v: string) => `${WEBVIEW} EigenCloudApp/${v} (${APP})`, apps = async (b: Browser) => (await b.doe("GET", "/api/toestellen/apps")).apps.map((a: any) => [a.naam, a.versie, a.dit]);
+  const tel = await new Browser(APP).inloggen("eva"), laptop = await new Browser().inloggen("eva"); // de app logt zelf in, en zegt dan nog geen versie
+  assert.deepEqual(await apps(laptop), [["Samsung SM-S911B", null, false]]);
+  tel.ua = pagina("1.328"); await tel.doe("GET", "/api/me"); await laptop.doe("GET", "/api/me");
+  assert.deepEqual(await apps(tel), [["Samsung SM-S911B", "1.328", true]]); assert.deepEqual(await apps(laptop), [["Samsung SM-S911B", "1.328", false]]);
+  tel.ua = pagina("1.330"); await tel.doe("GET", "/api/me"); assert.deepEqual(await apps(laptop), [["Samsung SM-S911B", "1.330", false]]); // bijgewerkt
+  tel.ua = pagina("<b>1</b>"); await tel.doe("GET", "/api/me"); assert.deepEqual(await apps(laptop), [["Samsung SM-S911B", "1.330", false]]); // onzin telt niet
+  assert.deepEqual((await eigenaar.doe("GET", "/api/toestellen/apps")).apps.filter((a: any) => a.versie), []);
+  assert.ok(!JSON.stringify(await eigenaar.vraag("GET", `/api/toestellen/${eva}`).then((r) => r.json())).includes("1.330"));
+  // Afgesloten: dan staat hij er niet meer bij.
+  const id = (await laptop.mijn()).toestellen.find((t: any) => t.soort === "app").id; await laptop.doe("POST", "/api/toestellen/dicht", { id }); assert.deepEqual(await apps(laptop), []);
+});

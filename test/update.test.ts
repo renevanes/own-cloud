@@ -120,6 +120,9 @@ test("servers bijwerken: rollend, leider als laatste, en terugzetten bij een kap
     assert.ok(new Set(gezien.map((v) => v.stappen.findIndex((x: any) => x.stand === "bezig"))).size > 1, "onderweg zie je hem verder komen");
     const voortgang = (await anyApi("/api/cluster/voortgang")).json, klaar = voortgang.eerder[0], stappen = klaar.stappen.map((x: any) => x.soort);
     assert.deepEqual([voortgang.loopt, voortgang.versie, klaar.versie, klaar.van, klaar.ok], [null, "1.0.0.2", "1.0.0.2", "1.0.0.1", true]);
+    // Wat elke server nu draait, ook de getuige: dat staat bij Updates in één lijst.
+    assert.deepEqual(voortgang.nodes.map((n: any) => [n.kind, voortgang.update.nodes[n.id].version, n.isLeader && n.kind === "witness"]).sort(), [["data", "1.0.0.2", false], ["data", "1.0.0.2", false], ["witness", "1.0.0.2", false]]);
+    assert.equal(voortgang.nodes.filter((n: any) => n.isLeader).length, 1);
     assert.deepEqual([stappen[0], stappen.filter((x: string) => x === "server").length], ["begin", 3], JSON.stringify(klaar.stappen));
     assert.ok(stappen.indexOf("wissel") > 0 && stappen.lastIndexOf("terug") > stappen.indexOf("wissel"), stappen.join(", "));
   });
