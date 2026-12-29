@@ -26,7 +26,7 @@ test("de lijst: van je cloud, wat misschien onnodig geld kost, en zoeken", async
   await root.locator("[data-kwijt]").click(); await expect(rijen).toHaveCount(2); await expect(root.locator('[data-ond="hoort"]')).toHaveValue("kwijt"); await expect(rijen.first()).toContainText("Kost misschien onnodig geld"); await shot(page, "kwijt");
   await root.locator('[data-ond="hoort"]').selectOption("alles"); await root.locator('[data-ond="zoek"]').fill("5.75 server"); await expect(rijen).toHaveCount(1); await expect(rijen).toContainText("webshop");
   await root.locator('[data-ond="zoek"]').fill(""); await root.locator('[data-ond="van"]').selectOption("upcloud"); await expect(rijen).toHaveCount(2);
-  await root.getByText("Waar dit vandaan komt").click(); await expect(root.locator("[data-bron]")).toContainText("Je sleutel mag dit niet zien: Netwerken."); await expect(root.locator("[data-bron]")).toContainText("Gaf de laatste keer geen antwoord");
+  await root.getByText("Nagekeken per aanbieder").click(); await expect(root.locator("[data-bron]")).toContainText("Je sleutel mag dit niet zien: Netwerken."); await expect(root.locator("[data-bron]")).toContainText("Gaf de laatste keer geen antwoord");
   await root.getByText("Laatst veranderd").click(); await expect(root.locator("[data-laatst]")).toContainText("Formaat: eerst cx23, nu cx33"); await shot(page, "laatst");
   expect(errors).toEqual([]);
 });

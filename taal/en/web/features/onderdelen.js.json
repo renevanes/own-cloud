@@ -94,7 +94,7 @@
  "Firewalls": "Firewalls",
  "De sleutel wordt geweigerd. Vul bij Aanbieders een nieuwe in.": "The key is refused. Enter a new one under Providers.",
  "Wat de firewall doorlaat": "What the firewall lets through",
- "Waar dit vandaan komt": "Where this comes from",
+ "Nagekeken per aanbieder": "Checked per provider",
  "Al het andere blijft buiten": "Everything else stays out",
  "Gemaakt op": "Created on",
  "Niet door je cloud gedaan": "Not done by your cloud",

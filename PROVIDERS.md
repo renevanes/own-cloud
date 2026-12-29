@@ -212,7 +212,7 @@ kopieën, adressen, netwerken, firewalls, opslag, SSH-sleutels, domeinen en cert
 
 - **Lezen**: `servers.onderdelen(fields, lees)` en `dns.onderdelen(fields, lees, zone)` in de adapter. Die geeft alleen een lezend verzoek (`haal`, altijd
   GET) aan `src/cluster/onderdelen/bij/<aanbieder>.ts`, en dat bestand maakt er `RuwOnderdeel` van. Per soort één `lees("schijf", …)`: weigert de
-  aanbieder er een (401 of 403), dan gaat de rest door en staat er bij *Waar dit vandaan komt* wat de sleutel niet mag zien.
+  aanbieder er een (401 of 403), dan gaat de rest door en staat er bij *Nagekeken per aanbieder* wat de sleutel niet mag zien.
 - **Geheimen**: alles wat de aanbieder teruggeeft gaat eerst langs `schoon.ts`. Van een sleutel of wachtwoord blijft alleen over dat hij er is.
 - **Bij elkaar leggen** (`samen.ts`): wat je cloud zelf weet naast wat de aanbieder zegt, waar het aan vastzit, van wie het is, en wat er anders staat. "Kost
   misschien onnodig geld" staat er alleen bij iets wat nergens aan hangt, of wat van je cloud was en niet meer gebruikt wordt.
