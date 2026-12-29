@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { appInstellingen } from "./toestel.js";
 
 const phone = { width: 390, height: 780 };
 let hoofd: Record<string, string>;
@@ -50,7 +51,7 @@ test("vragen aan de assistent in je cloud: antwoord met bron, geen opmaak uit ee
 
 test("aanzetten en instellen: model kiezen, wat hij mag lezen en hoe hij antwoordt", async ({ page }) => {
   await open(page); await expect(page.locator("#aiGesprek")).toContainText("Je eigen assistent"); await expect(page.locator("#aiForm")).toBeHidden(); await foto(page, "ai-uit");
-  await page.locator('#tab-assistent a[href="#instellingen/assistent"]').click();
+  await appInstellingen(page);
   const blok = (naam: string) => page.locator("details.fold summary", { hasText: naam });
   await blok("In je cloud").click(); await expect(page.locator(".ai-model").first()).toContainText("580 MB"); await foto(page, "ai-instellingen");
   await blok("Wat hij mag lezen").click(); await page.locator("[data-soort=mail]").uncheck();
@@ -88,7 +89,7 @@ test("een nieuwer model: je ziet het, en het oude blijft werken tot het nieuwe k
   await open(page); await expect(page.locator("#aiGesprek")).toContainText("Nieuwer model voor je cloud"); await foto(page, "ai-nieuwer");
   await page.locator("[data-haal=cloud]").click(); await expect(page.locator("#aiGesprek")).not.toContainText("Nieuwer model"); await expect(page.locator("#aiForm")).toBeVisible();
   expect(puts).toEqual([{ model: "mini2" }]);
-  await page.locator('#tab-assistent a[href="#instellingen/assistent"]').click(); await page.locator("details.fold summary", { hasText: "In je cloud" }).click();
+  await appInstellingen(page); await page.locator("details.fold summary", { hasText: "In je cloud" }).click();
   await expect(page.locator(".ai-model").first()).toContainText("in gebruik tot het nieuwe klaarstaat"); await expect(page.locator("details.fold", { hasText: "In je cloud" }).first().locator(".ai-model").last()).toContainText("40%"); await foto(page, "ai-nieuwer-instellingen");
   // Stoppen met ophalen zet de assistent niet uit, maar gaat terug naar het oude model.
   await page.locator("[data-weg='cloud:mini2']").click(); await expect(page.locator(".ai-model").first()).toContainText(", in gebruik"); expect(puts.at(-1)).toEqual({ model: "mini" });
