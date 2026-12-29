@@ -1,5 +1,18 @@
 [
   {
+    "version": "1.332",
+    "date": "2026-12-29",
+    "changes": [
+      "Je draaiende cloud zet je met een code in Beheer op je telefoon of computer. Je vindt het bij Mijn cloud, Onderhoud en back-ups, Beheer in de app",
+      "Wat je in je cloud verandert aan opslag en aanbieders, staat daarna vanzelf ook in Beheer, en andersom",
+      "Is je hele cloud weg, dan komt hij terug met de instellingen die je het laatst koos",
+      "Een cloud die zijn back-up in een map of op een schijf bewaart, kan niet meer vastlopen bij het wegbrengen van een bestand",
+      "In Beheer kun je opslag laten maken bij Scaleway of UpCloud. Je sterke sleutel gaat daarbij nooit naar je cloud",
+      "Je kunt die sterke sleutel in je kluis bewaren. Hij staat dan op je telefoon, en op slot in je opslag",
+      "Het tandwiel bij Rooster reageert nu ook als je erop tikt voordat het rooster er staat"
+    ]
+  },
+  {
     "version": "1.331",
     "date": "2026-12-29",
     "changes": [
