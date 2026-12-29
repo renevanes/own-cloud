@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.333",
+    "date": "2026-12-29",
+    "changes": [
+      "Is je hele cloud weg, dan kies je in Beheer op je telefoon waar hij verdergaat. Dat kan ook bij een aanbieder waar je nog niets had",
+      "Je ziet vooraf wat een server daar per maand kost, en er gebeurt niets zonder jouw ja",
+      "Komt je oude cloud daarna terug, dan gaat die vanzelf op slot. Er kunnen dus nooit twee clouds door elkaar lopen",
+      "Je oude servers gaan uit en blijven staan. Weghalen doe je zelf, met je wachtwoord, bij Alle onderdelen",
+      "Een extra back-up die je net koppelde is meteen bruikbaar om je cloud terug te halen. Soms kon dat pas na een uur",
+      "Wordt je cloud wakker of gaat hij ergens anders verder, dan is de schijf van de nieuwe server groot genoeg voor alles wat erin staat"
+    ]
+  },
+  {
     "version": "1.332",
     "date": "2026-12-29",
     "changes": [
