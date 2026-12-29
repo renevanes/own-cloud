@@ -1,2 +1,0 @@
-Webtaken: is een website veranderd, dan zie je bij de taak wat er nu op die pagina staat en wijs je aan welke knop het nu is. Opnieuw voordoen hoeft dan niet, en is het toch niet de goede, dan draai je het terug.
-Je eigen AI zoekt daarbij mee en zet bovenaan wat er volgens hem het meest op lijkt, op je telefoon of in je cloud. Daarvoor heb je het middelste of het grootste model nodig. Er gaat niets naar buiten, en er verandert pas iets als jij ja zegt.
