@@ -6,7 +6,7 @@ const STRENG = ["niet", "vragen", "tegenhouden"];
 export const strengste = (a: string, b: string) => (STRENG.indexOf(b) > STRENG.indexOf(a) ? b : a);
 const KEUZE = [["niet", "Niet op letten"], ["vragen", "Eerst vragen"], ["tegenhouden", "Tegenhouden"]] as const;
 
-registreerInstelling({ id: "lek-gevoelig", naam: "Gevoelige gegevens in mail", uitleg: "Een burgerservicenummer, bankpas, pincode, wachtwoord, geheime sleutel of paspoortnummer in een mail naar buiten, ook in een bijlage. Je cloud kijkt dit zelf na, op je eigen server. Bij twijfel vraagt hij het eerst, ook als je Tegenhouden kiest.",
+registreerInstelling({ id: "lek-gevoelig", naam: "Gevoelige gegevens naar buiten", uitleg: "Een burgerservicenummer, bankpas, pincode, wachtwoord, geheime sleutel of paspoortnummer in een mail of bijlage, of in een bestand dat je deelt met een link zonder wachtwoord. Je cloud kijkt dit zelf na, op je eigen server. Bij twijfel vraagt hij het eerst, ook als je Tegenhouden kiest.",
   soort: "keuze", vak: "lekken", standaard: "vragen", strengst: strengste, keuzes: KEUZE });
 registreerInstelling({ id: "lek-verborgen", naam: "Verborgen gegevens in een bijlage", uitleg: "Een verborgen werkblad of rij in Excel, opmerkingen of oude tekst in Word, een notitie in PowerPoint. De ontvanger kan ze gewoon openen.",
   soort: "keuze", vak: "lekken", standaard: "vragen", strengst: strengste, keuzes: KEUZE });
