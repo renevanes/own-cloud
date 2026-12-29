@@ -10,7 +10,7 @@ import { db } from "../db.js";
 import { runtime } from "../cluster/runtime.js";
 import { removeUnreferencedFiles, storageLimit, storageUsage } from "../users.js";
 import { versieAantal, versieDagen } from "../bewaren.js";
-import { magWeg } from "./bewaard.js";
+import { magAnders } from "./bewaard.js";
 import { blocked, type FileRow } from "./basis.js";
 
 export const VERSIES_FEATURE = "versies-v1";
@@ -48,7 +48,7 @@ function maakPlaats(user: number): string[] {
  * Geeft wat er daarna misschien van de schijf kan (removeUnreferencedFiles kijkt zelf of iets nog in gebruik is).
  */
 export function vervang(file: FileRow, werk: () => void, bewaar = true): string[] {
-  if (bewaar) magWeg(file);
+  if (bewaar) magAnders(file);
   return db.transaction(() => {
     const weg = file.path ? [file.path] : [];
     // Een leeg bestand is er alleen omdat een programma het klaarzette voordat het de inhoud stuurde.

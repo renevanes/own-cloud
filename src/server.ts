@@ -90,6 +90,7 @@ import { boekenRoutes } from "./calendar/boeken.js";
 import { samenRoutes } from "./calendar/samen.js";
 import { teamRoutes } from "./team/index.js";
 import { onkostenRoutes } from "./onkosten/index.js";
+import { bewaartermijnRoutes } from "./bewaartermijn/index.js";
 import { roosterRoutes } from "./rooster/index.js";
 import { vragenlijstRoutes } from "./vragenlijsten/index.js";
 import { papierRoutes } from "./papieren/index.js";
@@ -357,7 +358,7 @@ export async function buildApp() {
   await app.register(async (s) => inhoudRoutes(s));
   await app.register(async (s) => betekenisRoutes(s));
   await app.register(async (s) => resourceRoutes(s));
-  await app.register(async (s) => opslagRoutes(s));
+  await app.register(async (s) => opslagRoutes(s)); await app.register(async (s) => bewaartermijnRoutes(s));
   await app.register(async (s) => zoekRoutes(s));
   await app.register(async (s) => assistentRoutes(s));
   await app.register(async (s) => bestandenRoutes(s));
