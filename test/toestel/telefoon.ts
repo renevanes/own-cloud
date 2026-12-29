@@ -907,31 +907,6 @@ await step("Telefoon op Engels: de cloud, de schermen van de app en de meldingen
 });
 
 voor(3);
-await step("Terugvegen: een veeg vanaf de rand gaat één stap terug, en pas vanaf Vandaag de app uit", async () => {
-  // De echte veeg van Android 10 en hoger; de terugknop loopt daarna langs dezelfde weg.
-  sh("cmd overlay enable com.android.internal.systemui.navbar.gestural"); await sleep(3000);
-  // Android bouwt open schermen opnieuw op als de bediening wisselt: begin met een verse app.
-  sh(`am force-stop ${PKG}`); open(); await sleep(1000); await attach(); await page.locator("#app").waitFor({ timeout: 40_000 });
-  const [b, h] = /(\d+)x(\d+)/.exec(sh("wm size"))!.slice(1).map(Number);
-  const terug = async () => { sh(`input swipe 2 ${Math.round(h / 2)} ${Math.round(b * 0.6)} ${Math.round(h / 2)} 200`); await sleep(1200); };
-  const hash = () => page.evaluate(() => location.hash), voorop = () => /ResumedActivity.*/.exec(sh("dumpsys activity activities"))?.[0] ?? "";
-  await page.locator('.tabs [data-tab="agenda"]').click(); await page.locator("#newEvent").click(); await page.locator("#eventDlg[open]").waitFor();
-  await until("toetsenbord en venster weg", async () => { if (await page.locator("#eventDlg[open]").count()) { await terug(); return false; } return true; }, 15_000);
-  need(await hash() === "#agenda", "na het venster: " + await hash());
-  await page.evaluate(() => { location.hash = "#instellingen"; }); await sleep(500); await page.evaluate(() => { location.hash = "#instellingen/weergave"; }); await sleep(500);
-  // Eén veeg per stap; op een druk toestel duurt het soms langer dan een seconde voor de app hem verwerkt.
-  // Raakt een veeg op zo'n toestel helemaal kwijt (na 5 seconden nog hetzelfde scherm), dan nog één keer. Een stap te veel blijft een fout.
-  const stap = async (wat: string, van: string, naar: string) => {
-    await terug(); for (let i = 0; i < 10 && await hash() === van; i++) await sleep(400);
-    if (await hash() === van) { console.log(`  ${wat}: veeg kwijt, nog een keer`); await terug(); }
-    await until(wat, async () => await hash() === naar, 10_000);
-  };
-  await stap("na Weergave terug op Instellingen", "#instellingen/weergave", "#instellingen"); await stap("na Instellingen terug op Agenda", "#instellingen", "#agenda"); await stap("na Agenda terug op Vandaag", "#agenda", "#vandaag");
-  need(voorop().includes(PKG), "de app ging te vroeg weg");
-  await terug(); await until("app op de achtergrond", () => !voorop().includes(PKG), 10_000);
-});
-
-voor(3);
 await step("Webtaken: iets voordoen op een website, en daarna doet de telefoon het zelf", async () => {
   const { nepWebsite } = await import("../helpers/nep-website.js"), site = await nepWebsite(), adres = `http://localhost:${site.poort}`, dlg = page.locator("#webtakenDlg");
   const website = () => until("de website in de app", async () => { for (const w of device.webViews()) for (const p of (await w.page()).context().pages()) if (!p.isClosed() && p.url().startsWith(adres)) return p; return null; });
@@ -957,6 +932,31 @@ await step("Webtaken: iets voordoen op een website, en daarna doet de telefoon h
     await until("de bestelling als stap", async () => (await taak()).vraagtJa); need(site.besteld === 0, "er is al besteld bij het voordoen");
     await page.locator("[data-doe=nu]").click(); await tap(/^Ja, doe het$/i, 40_000); await keer(3, "bestellen na een ja"); need(site.besteld === 1, `besteld: ${site.besteld}`); await tap(/^Sluiten$/i);
   } finally { await site.sluit(); await api("PUT", "/api/uitbreidingen/webtaken", { aan: false }).catch(() => {}); }
+});
+
+voor(3);
+await step("Terugvegen: een veeg vanaf de rand gaat één stap terug, en pas vanaf Vandaag de app uit", async () => {
+  // De echte veeg van Android 10 en hoger; de terugknop loopt daarna langs dezelfde weg.
+  sh("cmd overlay enable com.android.internal.systemui.navbar.gestural"); await sleep(3000);
+  // Android bouwt open schermen opnieuw op als de bediening wisselt: begin met een verse app.
+  sh(`am force-stop ${PKG}`); open(); await sleep(1000); await attach(); await page.locator("#app").waitFor({ timeout: 40_000 });
+  const [b, h] = /(\d+)x(\d+)/.exec(sh("wm size"))!.slice(1).map(Number);
+  const terug = async () => { sh(`input swipe 2 ${Math.round(h / 2)} ${Math.round(b * 0.6)} ${Math.round(h / 2)} 200`); await sleep(1200); };
+  const hash = () => page.evaluate(() => location.hash), voorop = () => /ResumedActivity.*/.exec(sh("dumpsys activity activities"))?.[0] ?? "";
+  await page.locator('.tabs [data-tab="agenda"]').click(); await page.locator("#newEvent").click(); await page.locator("#eventDlg[open]").waitFor();
+  await until("toetsenbord en venster weg", async () => { if (await page.locator("#eventDlg[open]").count()) { await terug(); return false; } return true; }, 15_000);
+  need(await hash() === "#agenda", "na het venster: " + await hash());
+  await page.evaluate(() => { location.hash = "#instellingen"; }); await sleep(500); await page.evaluate(() => { location.hash = "#instellingen/weergave"; }); await sleep(500);
+  // Eén veeg per stap; op een druk toestel duurt het soms langer dan een seconde voor de app hem verwerkt.
+  // Raakt een veeg op zo'n toestel helemaal kwijt (na 5 seconden nog hetzelfde scherm), dan nog één keer. Een stap te veel blijft een fout.
+  const stap = async (wat: string, van: string, naar: string) => {
+    await terug(); for (let i = 0; i < 10 && await hash() === van; i++) await sleep(400);
+    if (await hash() === van) { console.log(`  ${wat}: veeg kwijt, nog een keer`); await terug(); }
+    await until(wat, async () => await hash() === naar, 10_000);
+  };
+  await stap("na Weergave terug op Instellingen", "#instellingen/weergave", "#instellingen"); await stap("na Instellingen terug op Agenda", "#instellingen", "#agenda"); await stap("na Agenda terug op Vandaag", "#agenda", "#vandaag");
+  need(voorop().includes(PKG), "de app ging te vroeg weg");
+  await terug(); await until("app op de achtergrond", () => !voorop().includes(PKG), 10_000);
 });
 
 voor(2);
