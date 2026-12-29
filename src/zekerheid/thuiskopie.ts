@@ -165,9 +165,10 @@ export async function bestandenIn(svc: ClusterService): Promise<Item[]> {
   return uit;
 }
 /** Eén bestand uit die lijst. null: het staat er niet (meer) in; "later": het is nu nergens op te halen. */
-export async function bestandUit(svc: ClusterService, sleutel: string): Promise<{ size: number; inhoud: Readable | Buffer } | "later" | null> {
-  const knip = sleutel.lastIndexOf("/"), item = (await boomVan(svc)).get(knip < 0 ? "" : sleutel.slice(0, knip))?.get(sleutel.slice(knip + 1));
-  if (!item?.sleutel) return null;
+export async function bestandUit(svc: ClusterService, gevraagd: string): Promise<{ size: number; inhoud: Readable | Buffer } | "later" | null> {
+  const knip = gevraagd.lastIndexOf("/"), item = (await boomVan(svc)).get(knip < 0 ? "" : gevraagd.slice(0, knip))?.get(gevraagd.slice(knip + 1)), sleutel = item?.sleutel;
+  // Verder met de naam uit onze eigen lijst, nooit met wat er gevraagd werd: die naam wordt ook een plek op de schijf.
+  if (!item || !sleutel) return null;
   if (sleutel === "LEESMIJ.txt") return { size: Buffer.byteLength(LEESMIJ), inhoud: Buffer.from(LEESMIJ) };
   const bron = await haal(svc, sleutel);
   if (!bron) return "later";
