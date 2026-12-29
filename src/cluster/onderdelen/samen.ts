@@ -6,6 +6,7 @@
  * in hetzelfde account en je cloud weet er niets van. Bij twijfel is het "account": dan noemen we het nooit een overblijfsel dat weg kan.
  */
 import crypto from "node:crypto";
+import { isOefening } from "../oefening/groep.js";
 import type { Eigen } from "./eigen.js";
 import { teksten, type RuwOnderdeel, type Soort, type Stand } from "./soorten.js";
 
@@ -67,7 +68,7 @@ export function leg(o: Omgeving): Rij[] {
   // ───── Van wie is het ─────
   const metNaam = (r: Rij) => {
     const l = r.daar?.labels ?? {}, wie = l.cluster ?? "";
-    if (wie === o.cluster || wie === `oefening-${o.cluster}`) return true;
+    if (wie === o.cluster || isOefening(wie, o.cluster)) return true;
     return r.naam === `${o.cluster} oude schijf` || r.naam.startsWith("eigen-cloud-oude-schijf-");
   };
   const buren = (r: Rij) => r.aan.map((id) => rijen.get(id)!).filter(Boolean);

@@ -47,6 +47,10 @@ test("bij UpCloud: een eigen instantie op de plek die je koos, met een eigen sle
   const n = await a.storage!.maken!.maak({ token: "up-tok" }, w); assert.equal(n.region, "europe-2"); assert.match(n.endpoint, /^https:\/\//); assert.ok(n.accessKey && n.secretKey && !n.beheer); assert.doesNotMatch(JSON.stringify(n), /up-tok/);
   assert.equal((await a.storage!.maken!.maak({ token: "up-tok" }, w)).endpoint, n.endpoint, "nog eens gebruikt wat er al staat");
   await assert.rejects(a.storage!.maken!.maak({ token: "fout" }, w), /weigert deze sleutel voor opslag/);
+  // De opslag van een oefening gaat ook weer weg, met alles erin. Alleen die met precies deze naam.
+  const oefen = { ...w, bucket: "eigen-cloud-werk-2", naam: "eigen-cloud-werk-2" }, weg = () => a.storage!.maken!.weg!({ token: "up-tok" }, oefen), namen = () => upc.calls.filter((c) => c.method === "DELETE" && /object-storage-2\/[^/]+$/.test(c.path)).length;
+  await a.storage!.maken!.maak({ token: "up-tok" }, oefen); assert.equal(await weg(), false, "nog niet zeker weg: de volgende ronde kijkt hij het na"); assert.equal(await weg(), true); assert.equal(namen(), 1);
+  assert.equal((await a.storage!.maken!.maak({ token: "up-tok" }, w)).endpoint, n.endpoint); assert.equal(upc.calls.filter((c) => c.method === "POST" && /object-storage-2$/.test(c.path)).length, 2, "de andere opslag stond er nog");
 });
 
 test("in een nieuwe werkopslag gaat ook wat er al stond naar het archief", { timeout: 240_000 }, async (t) => {

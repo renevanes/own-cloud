@@ -27,7 +27,8 @@ import type { ClusterService } from "../service.js";
 import { makeStore, type ObjectStore } from "../stores.js";
 import { telInhoud } from "../testuitslag.js";
 import { alleVerwijzingen } from "../verwijzingen.js";
-import { pakUit, VAK, verpak, type Lid, type Melding } from "./soort.js";
+import { alsProefcloud } from "./proefcloud.js";
+import { pakUit, PLEKVAK, VAK, verpak, type Lid, type Melding } from "./soort.js";
 
 const snel = () => process.env.CLUSTER_FAST === "1";
 const slaap = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -41,7 +42,7 @@ const TEL = "oefening_tel", MIST = "oefening_mist";
 class Melder {
   private m: Melding = { at: 0, stap: "database" };
   private bezig = false;
-  constructor(private store: ObjectStore, private masterKey: string, private vak: "eerste" | "reserve") { setInterval(() => void this.nu(), snel() ? 300 : 5000).unref(); }
+  constructor(private store: ObjectStore, private masterKey: string, private vak: Exclude<keyof typeof VAK, "leden">) { setInterval(() => void this.nu(), snel() ? 300 : 5000).unref(); }
   zet(w: Partial<Melding>) { Object.assign(this.m, w); }
   /** Hoe lang dit deel duurde, naast wat er al stond. */
   duurde(w: NonNullable<Melding["duur"]>) { this.m.duur = { ...this.m.duur, ...w }; }
@@ -132,7 +133,12 @@ export async function begin(cfg: ClusterConfig, cfgFile: string, dataDir: string
   Object.assign(process.env, { DISABLE_SMTP: "1", DISABLE_IMAP: "1" });
   if (o.rol === "getuige") { sluitNetwerk(anderen); return NIETS; }
 
-  const store = makeStore(cfg.stores[0]), melder = new Melder(store, cfg.masterKey!, o.rol);
+  const store = makeStore(cfg.stores[0]), melder = new Melder(store, cfg.masterKey!, o.rol === "overstap" ? PLEKVAK[o.nr] : o.rol);
+  if (o.rol === "overstap") {
+    sluitNetwerk([host(store.presignGet("x", 60))], undefined, host(cfg.advertise.clusterUrl));
+    melder.zet({ stap: "starten" });
+    return (svc, poort) => void alsProefcloud(svc, melder, poort, o.nr, () => open(svc, poort)).catch((e) => melder.mis(e));
+  }
   if (o.rol === "eerste" && o.haal) {
     try { await haalTerug(cfg, cfgFile, dataDir, melder, o.haal); } catch (e) { melder.mis(e); setInterval(() => {}, 60_000); await new Promise(() => {}); }
   }

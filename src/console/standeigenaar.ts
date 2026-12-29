@@ -23,7 +23,7 @@ export async function standVoorEigenaar(vraag: Vraag, ip: string, host: string, 
   try {
     const lees = async (pad: string) => (await vraag(ip, host, pad, undefined, token).catch(() => null))?.json;
     const s = await lees("/api/cluster/status"), h = await lees("/api/health?fresh=1"), b = await lees("/api/bewaking"), o = await lees("/api/opslag"), l = await lees("/api/centraallog?aantal=150");
-    return regelsVanStand(s, h, b, o, l?.meelezen ? l : null, { ...(await lees("/api/backuptests")), ramp: await lees("/api/backuptests/oefening") }, nu);
+    return regelsVanStand(s, h, b, o, l?.meelezen ? l : null, { ...(await lees("/api/backuptests")), ramp: await lees("/api/backuptests/oefening"), overstap: await lees("/api/backuptests/overstap") }, nu);
   } finally { await vraag(ip, host, "/api/logout", {}, token).catch(() => {}); }
 }
 
@@ -46,6 +46,9 @@ export function regelsVanStand(s: any, h: any, b: any, o: any, l: any = null, t:
       // De oefening op tijdelijke servers: waar hij is, of waarom hij niet kan beginnen (cluster/oefening/regie.ts).
       ...(t?.ramp ? [`oefening: ${t.ramp.bezig ? `bezig met ${t.ramp.bezig.fase} ${t.ramp.bezig.stap ?? ""}, sinds ${tijd(t.ramp.bezig.begin)} in ${t.ramp.bezig.plek}` : t.ramp.waarom ? `kan nu niet: ${t.ramp.waarom}` : `kan beginnen in ${t.ramp.plek}`}, prijs ${t.ramp.prijs ?? "?"}, grens ${t.ramp.grens} euro`] : []),
       ...(t?.tests ?? []).filter((x: any) => x.oefening).slice(0, 2).map((x: any) => `oefening ${tijd(x.at)}: ${x.uit} ${JSON.stringify(x.oefening)} ${x.plekken?.map((p: any) => [p.naam, p.reden, p.melding, p.reden === "bestanden" && JSON.stringify({ totaal: p.totaal, mist: p.mist, stuk: p.stuk, stil: p.stil, nagekeken: p.nagekeken, fouten: p.fouten })].filter(Boolean).join(" ")).join(", ")}`),
+      // De oefening met een proefcloud die van aanbieder wisselt (cluster/oefening/overstap.ts).
+      ...(t?.overstap ? [`overstap: ${t.overstap.bezig ? `bezig met ${t.overstap.bezig.fase} ${t.overstap.bezig.nr}, sinds ${tijd(t.overstap.bezig.begin)}` : t.overstap.waarom ? `kan nu niet: ${t.overstap.waarom}` : `kan beginnen`}, langs ${(t.overstap.plekken ?? []).join(", ")}, prijs ${t.overstap.prijs ?? "?"}, volgende ${t.overstap.volgende ? tijd(t.overstap.volgende) : t.overstap.volgende === 0 ? "zo meteen" : "?"}`] : []),
+      ...(t?.overstap?.laatst ? [`overstap ${tijd(t.overstap.laatst.at)}: ${JSON.stringify({ ...t.overstap.laatst, at: undefined })}`] : []),
       // Het centrale logboek (src/centraallog), of zonder dat alleen wat de cloud zelf meldde.
       ...(l?.regels?.length ? l.regels.map(logregel)
         : (s?.events ?? []).map((e: any) => `${tijd(e.ts)} ${e.level === "info" ? "" : `${e.level} `}${e.message}${e.traag ? ` ${e.traag}` : ""}`)),
