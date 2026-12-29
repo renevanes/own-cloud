@@ -10,7 +10,7 @@ import { knopRij } from "./compliancelijsten.js";
 const WIE = { cloud: "Je cloud", ai: "AI" };
 const vinkRij = (attr, kop, klein) => `<li><label class="check"><input type="checkbox" checked ${attr}><span class="grow"><b>${kop}</b>${klein ? `<small>${klein}</small>` : ""}</span></label></li>`;
 
-export function maakHulp({ api, esc, toon, mis, dialog, knoppen, ververs, lijsten, onderwerp, delen, stand, samen }) {
+export function maakHulp({ api, esc, toon, mis, dialog, knoppen, ververs, lijsten, onderwerp, delen, stand, samen, bewaken }) {
   const $ = (s) => dialog.querySelector(s), aan = () => [...dialog.querySelectorAll("[data-vink]:checked")].map((x) => x.dataset.vink);
   const stuur = (url, body, method = "POST") => api(url, { method, body }), nette = (id) => encodeURIComponent(id);
   /** Doet iets, laadt het scherm opnieuw en gaat dan verder. Bij een fout blijft het venster staan. */
@@ -34,6 +34,7 @@ export function maakHulp({ api, esc, toon, mis, dialog, knoppen, ververs, lijste
     if (d.hoe === "stuk") return stuk(d.id);
     if (d.hoe === "toestellen") return toestellen();
     if (d.hoe === "samen" || d.hoe === "toegang") return samen()[d.hoe]();
+    if (d.hoe === "lekken") return bewaken().lekken(); if (d.hoe === "signaal") return bewaken().signaal(d.id);
     if (d.hoe === "scherm") { dialog.close(); location.hash = `#instellingen/${d.naar}`; return; }
     return onderwerp(d.hoe === "regel" ? d.onderwerp : d.id);
   }

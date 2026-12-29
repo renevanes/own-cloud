@@ -14,6 +14,7 @@ import { laadFeiten, leveranciersNu } from "./leveranciers.js";
 import { feitenVan, meet, type Meting } from "./meten.js";
 import { KIESBAAR, type NormId, STANDAARD } from "./normen.js";
 import { isoVan, type Lijst, ONDERWERPEN, type Onderwerp, onderwerpVan, verwijst } from "./onderwerpen.js";
+import { lekFeiten } from "./lekken.js";
 import { antwoordVoor, begonnen, lijst, REGISTERS, type Rij, RISICOS, zwaarte } from "./registers.js";
 
 /** goed = geregeld; let = je cloud ziet iets wat beter kan; jij = nog in te vullen of opnieuw na te kijken; aanvaard = bewust zo gelaten; nvt = geldt hier niet. */
@@ -105,6 +106,7 @@ export async function alles(t = (s: string) => s, nu = Date.now(), taal = "nl"):
   const bij = { leveranciers, bezittingen: bezittingenNu(!!meting.cluster?.schijven.length && meting.cluster.schijven.every((s) => s !== "nee" && s !== "onbekend"), nu), kansen: kansenVan(feiten) };
   const lijsten = Object.fromEntries((Object.keys(REGISTERS) as Lijst[]).map((l) => [l, lijst(l, bij, t, nu, taal)])) as Record<Lijst, Rij[]>;
   for (const r of lijsten.doelen) { const g = gemeten(r.id, meting, lijsten.voorvallen, lijsten.verzoeken, (v) => { const uiterlijk = antwoordVoor({ ...v.waarden, klaar: "nee", beantwoord: null }); return !uiterlijk || (Date.parse(String(v.waarden.beantwoord ?? "")) || (v.open ? nu : 0)) <= uiterlijk + DAG; }, nu); if (g) r.gemeten = { goed: g.goed, tekst: t(g.tekst) }; }
+  if (metIso()) (feiten.risico ??= []).push(...lekFeiten(nu));
   if (leveranciers.length) feiten.leveranciers = [leveranciers.every((l) => l.europa) ? { stand: "goed", tekst: "Je cloud staat bij bedrijven in Europa." } : { stand: "info", tekst: "Niet elk bedrijf waar je cloud staat, zit in Europa.", naar: "soevereiniteit" }];
   if (leveranciers.some((l) => l.weetjes.length)) (feiten.gebouw ??= []).push({ stand: "info", tekst: "Bij Leveranciers staat welke keurmerken je aanbieders hebben." });
   return { lijsten, meting, europa, onderwerpen: ONDERWERPEN.map((o) => {

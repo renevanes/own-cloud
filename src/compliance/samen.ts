@@ -15,6 +15,7 @@ import { checkRateLimit } from "../security/rateLimit.js";
 import { vertaalBericht } from "../taal/berichten.js";
 import { taalVan } from "../taal/index.js";
 import { getUser, OWNER_ID } from "../users.js";
+import { bijNieuw } from "./vastzetten.js";
 import { afspraken, leden, type Keuze, meldingenVan, samenAan, samenKeuze, somVan, zeg, zetSamen } from "./akkoord.js";
 import { DAG, dicht, eis, fout, JAAR, magSchrijven, type T } from "./basis.js";
 import { schrijfOp } from "./gedaan.js";
@@ -75,7 +76,7 @@ export function veiligwerkenRoutes(app: FastifyInstance) {
     eis(); const wie = persoon(req), naam = req.body.naam.trim(), wat = req.body.wat?.trim() ?? ""; if (naam.length < 3) throw fout(400, "Schrijf in een paar woorden wat er is");
     checkRateLimit(`veiligmelden:${wie}`, 20, 36e5);
     const id = bewaar("voorvallen", null, { naam, soort: SOORTEN[req.body.soort][1], ontdekt: Date.now(), wat, risico: "zoek", melder: getUser(wie)?.name ?? "" }, wie, false);
-    zeg(wie, "melding", id, "");
+    zeg(wie, "melding", id, ""); bijNieuw(id, Date.now());
     if (wie !== OWNER_ID) meld(OWNER_ID, "veilig.gemeld", { titel: `${getUser(wie)?.name ?? ""} meldt iets verdachts`, tekst: "Lees wat er is, en of je het binnen 72 uur moet melden.", link: "instellingen/compliance", sleutel: id });
     return stand(wie, taal(req), taalVan(req));
   });

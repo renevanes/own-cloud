@@ -40,6 +40,12 @@ nergens bewaard. Is het geregeld, dan is hij weg.
 - **Apparaten, doelen en verbeterpunten** (`bezittingen.ts`, `doelen.ts`): servers en toestellen vult je cloud zelf in, en zes doelen meet hij zelf. Een verbeterpunt gaat nooit weg,
   want een auditor kijkt of je ze afmaakt. Een controleur mag er een opschrijven.
 - **Bewijs per maand** (`bewijs.ts`): wat je cloud toen zag, met een controlegetal dat de maand ervoor meetelt.
+- **Nieuws over lekken** (`lekken.ts`, 5.7 en 8.8): één keer per dag de openbare adviezen van het NCSC, zonder account en zonder iets over jullie mee te sturen. Bewaard wordt alleen wat gaat over een
+  systeem op jullie toestellen, een programma uit de lijst of een eigen woord. Begint pas als de eigenaar iets bij Compliance vastlegde.
+- **Bewijs bij een voorval** (`vastzetten.ts`, 5.28): wat er vanaf drie dagen ervoor in de logboeken stond, met een controlegetal. Alleen de eigenaar kan het openen, want er staan namen in.
+- **Iets opvallends** (`signalen.ts`, 5.25): veel mislukte pogingen om in te loggen bij één persoon. Je cloud beslist niet of het een voorval is, dat doet de eigenaar.
+- **Verwerkersovereenkomst voor een klant** (`verwerker.ts`, artikel 28): een soort contract bij Ondertekenen (`src/tekenen/contract.ts`). Een zin over beveiliging komt er alleen in als je cloud
+  ziet dat hij klopt.
 - **AI die meeschrijft** (`ai.ts`): standaard het eigen model. Alleen hier mag de eigenaar ook een AI van buiten koppelen (`src/koppelingen/ai.ts`). Die krijgt alleen de tekst
   in het veld en de naam van het onderwerp, en pas nadat de eigenaar dat woord voor woord zag. Een AI legt niets vast en keurt niets goed.
 - **Wat er gebeurde** (`gedaan.ts`): alles wat je cloud en de AI deden, en wat iemand in één keer goedkeurde.

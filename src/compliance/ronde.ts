@@ -9,11 +9,14 @@ import { OWNER_ID } from "../users.js";
 import { magSchrijven } from "./basis.js";
 import { bewaarMaand } from "./bewijs.js";
 import { ruimGedaanOp, schrijfOp } from "./gedaan.js";
+import { haalLekken, leesStand, volgt } from "./lekken.js";
 import { ruimRondesOp } from "./nalopen.js";
 import type { Lijst } from "./onderwerpen.js";
 import { REGISTERS, werkBij } from "./registers.js";
 import { herinnerVanzelf } from "./samen.js";
 import { type Alles, alles, bewaarVerloop, normen } from "./stand.js";
+import { ruimSignalenOp } from "./signalen.js";
+import { ruimVastOp } from "./vastzetten.js";
 import { niveau } from "./zelf.js";
 
 /** Doet het werk dat vanzelf mag. Geeft terug of er iets veranderde. */
@@ -34,11 +37,18 @@ export function vanzelf(a: Alles, nu = Date.now()): boolean {
 /** Hij kijkt elk uur of het vandaag al gebeurd is. */
 export async function complianceRonde(nu = Date.now()) {
   const dag = new Date(nu).toISOString().slice(0, 10);
-  if (!magSchrijven() || getSetting("compliance_ronde") === dag) return;
+  if (!magSchrijven()) return;
+  if (getSetting("compliance_ronde") === dag) {
+    // Net begonnen, of de woorden net aangepast: dan niet tot morgen wachten op het eerste nieuws.
+    if (volgt() && !leesStand().gelukt && !leesStand().fout) await haalLekken((await alles(undefined, nu)).lijsten.bezittingen, nu);
+    return;
+  }
   let a = await alles(undefined, nu);
   if (vanzelf(a, nu)) a = await alles(undefined, nu);
   db.transaction(() => {
-    setSetting("compliance_ronde", dag); bewaarVerloop(a, nu); ruimGedaanOp(nu); ruimRondesOp(nu);
+    setSetting("compliance_ronde", dag); bewaarVerloop(a, nu); ruimGedaanOp(nu); ruimRondesOp(nu); ruimVastOp(nu); ruimSignalenOp(nu);
     if (niveau("bewijs") === "zelf") bewaarMaand(a, normen(), nu);
   })();
+  // Als laatste: is het NCSC niet te bereiken, dan is de rest al gedaan.
+  await haalLekken(a.lijsten.bezittingen, nu);
 }

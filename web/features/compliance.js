@@ -1,5 +1,6 @@
 import { koppelSlot, SLOT_UITLEG, slotVelden } from "/shared/slotvelden.js";
 import { dag, nf } from "./backupdoelen.js";
+import { maakBewaken } from "./compliancebewaken.js";
 import { maakHulp } from "./compliancehulp.js";
 import { knopRij, maakLijsten, merk } from "./compliancelijsten.js";
 import { maakSamen } from "./compliancesamen.js";
@@ -31,7 +32,7 @@ function maak({ api, esc, section }, delen) {
       <p class="form-msg ${fout ? "error" : "ok"}" role="status">${esc(melding)}</p>
       ${d.dicht ? `<p class="muted">${esc(d.dicht)}</p>` : ""}
       <h3 data-state="${nf(klaar)} van ${nf(l.length)}">Onderwerpen</h3>${d.groepen.map((g) => { const in_ = l.filter((o) => o.groep === g.id); return in_.length ? `<h4 data-state="${in_.filter((o) => KLAAR.includes(o.stand)).length} van ${in_.length}">${esc(g.naam)}</h4><ul class="meer-group">${in_.map((o) => knopRij(`data-onderwerp="${o.id}"`, esc(o.naam), esc(kort(o)), merk(o.stand))).join("")}</ul>` : ""; }).join("")}
-      <h3 data-state="${open ? `Nog ${nf(open)}` : "Klaar"}">Lijsten en stukken</h3><ul class="meer-group">${knopRij(`data-stuk="privacyverklaring"`, "Privacyverklaring", !d.privacy.at ? "Er staat een tekst klaar" : d.privacy.anders ? "Loopt achter op je lijsten" : `Vastgelegd op ${dag(d.privacy.at)}`)}${knopRij("data-samen", "Veilig werken voor iedereen", d.samen.aan ? (d.samen.klaar === d.samen.mensen ? "Iedereen is klaar" : `${nf(d.samen.klaar)} van ${nf(d.samen.mensen)} mensen klaar`) : d.afspraken ? "Staat nog uit" : "Afspraken, korte lessen en een meldknop")}${knopRij("data-toegang", "Nalopen wie erbij kan", (() => { const v = zoek("rechten").verklaring; return v ? `Laatst gedaan op ${dag(v.at)}` : "Nog niet gedaan"; })())}${d.lijsten.map((x) => knopRij(`data-lijst="${x.id}"`, esc(x.naam), x.open ? (x.open === 1 ? "Nog één om na te kijken" : `Nog ${nf(x.open)} om na te kijken`) : x.aantal === 1 ? "1 regel" : `${nf(x.aantal)} regels`)).join("")}
+      <h3 data-state="${open ? `Nog ${nf(open)}` : "Klaar"}">Lijsten en stukken</h3><ul class="meer-group">${knopRij(`data-stuk="privacyverklaring"`, "Privacyverklaring", !d.privacy.at ? "Er staat een tekst klaar" : d.privacy.anders ? "Loopt achter op je lijsten" : `Vastgelegd op ${dag(d.privacy.at)}`)}${knopRij("data-samen", "Veilig werken voor iedereen", d.samen.aan ? (d.samen.klaar === d.samen.mensen ? "Iedereen is klaar" : `${nf(d.samen.klaar)} van ${nf(d.samen.mensen)} mensen klaar`) : d.afspraken ? "Staat nog uit" : "Afspraken, korte lessen en een meldknop")}${knopRij("data-toegang", "Nalopen wie erbij kan", (() => { const v = zoek("rechten").verklaring; return v ? `Laatst gedaan op ${dag(v.at)}` : "Nog niet gedaan"; })())}${d.beheer ? knopRij("data-verwerker", "Verwerkersovereenkomst voor een klant", d.verwerker.getekend ? (d.verwerker.getekend === 1 ? "1 klant tekende" : `${nf(d.verwerker.getekend)} klanten tekenden`) : "Er staat een tekst klaar") : ""}${knopRij("data-lekken", "Nieuws over lekken", d.lekken.open ? (d.lekken.open === 1 ? "Eén bericht om na te kijken" : `${nf(d.lekken.open)} berichten om na te kijken`) : d.lekken.volgt ? "Je cloud leest het elke dag" : "Staat uit")}${d.lijsten.map((x) => knopRij(`data-lijst="${x.id}"`, esc(x.naam), x.open ? (x.open === 1 ? "Nog één om na te kijken" : `Nog ${nf(x.open)} om na te kijken`) : x.aantal === 1 ? "1 regel" : `${nf(x.aantal)} regels`)).join("")}
         ${knopRij("data-iso", "Maatregelen van ISO 27001", `${nf(d.maatregelen.klaar)} van ${nf(d.maatregelen.aantal)} geregeld`)}</ul>
       <h3>Wat je cloud zelf doet</h3><p class="muted">Kies per soort werk hoe zelfstandig je cloud is. Vastleggen doe jij altijd zelf.</p><ul class="meer-group">${hulp.zelfRijen()}</ul>
       <h3 data-state="${gekozen.length ? esc(gekozen.map((n) => n.naam).join(", ")) : "Geen"}">Normen en wetten</h3>
@@ -52,9 +53,11 @@ function maak({ api, esc, section }, delen) {
   const knoppen = (midden = "") => `<div class="row">${midden}<span class="grow"></span><button type="button" class="ghost" data-close>Sluiten</button></div>`;
   const toon = (html) => { dialog.innerHTML = html; if (!dialog.open) dialog.showModal(); dialog.scrollTop = 0; };
   const mis = (err) => { const p = dialog.querySelector("[role=alert]"); if (p) p.textContent = err.message; else toon(`<p class="error" role="alert">${esc(err.message)}</p>${knoppen()}`); };
-  const lijsten = maakLijsten({ api, esc, toon, mis, dialog, knoppen, ververs: async () => { await haal(); teken(); }, naarOnderwerp: (id) => onderwerp(id), hulp: () => hulp });
-  const hulp = maakHulp({ api, esc, toon, mis, dialog, knoppen, ververs: async () => { await haal(); teken(); }, lijsten, onderwerp: (id) => onderwerp(id), delen, stand: () => d, samen: () => samen });
+  const lijsten = maakLijsten({ api, esc, toon, mis, dialog, knoppen, ververs: async () => { await haal(); teken(); }, naarOnderwerp: (id) => onderwerp(id), hulp: () => hulp, bewaken: () => bewaken });
+  const hulp = maakHulp({ api, esc, toon, mis, dialog, knoppen, ververs: async () => { await haal(); teken(); }, lijsten, onderwerp: (id) => onderwerp(id), delen, stand: () => d, samen: () => samen, bewaken: () => bewaken });
   const samen = maakSamen({ api, esc, toon, mis, dialog, knoppen, ververs: async () => { await haal(); teken(); }, stuk: (id) => hulp.stuk(id) });
+
+  const bewaken = maakBewaken({ api, esc, toon, mis, dialog, knoppen, ververs: async () => { await haal(); teken(); }, lijsten, stand: () => d });
 
   function feit(f) {
     const [klas, tekst] = FEIT[f.stand];
@@ -124,8 +127,8 @@ function maak({ api, esc, section }, delen) {
     try { await api("/api/beleid", { method: "PUT", body: { id, stand: "verplicht", waarde } }); await haal(); teken(); onderwerp(o.id, "Opgeslagen. Terugdraaien kan bij Regels."); } catch (err) { b.disabled = false; mis(err); }
   });
   root.addEventListener("click", (e) => {
-    const b = e.target.closest("[data-onderwerp], [data-lijst], [data-iso], [data-norm], [data-dossier], [data-taak], [data-taken], [data-zelf], [data-ai], [data-gedaan], [data-stuk], [data-samen], [data-toegang]"); if (!b) return;
-    if ("toegang" in b.dataset) return samen.toegang(); if ("samen" in b.dataset) return samen.samen();
+    const b = e.target.closest("[data-onderwerp], [data-lijst], [data-iso], [data-norm], [data-dossier], [data-taak], [data-taken], [data-zelf], [data-ai], [data-gedaan], [data-stuk], [data-samen], [data-toegang], [data-lekken], [data-verwerker]"); if (!b) return;
+    if ("toegang" in b.dataset) return samen.toegang(); if ("samen" in b.dataset) return samen.samen(); if ("lekken" in b.dataset) return bewaken.lekken(); if ("verwerker" in b.dataset) return bewaken.verwerker();
     if (b.dataset.taak) return hulp.doe(b.dataset.taak); if (b.dataset.zelf) return hulp.zelf(b.dataset.zelf); if (b.dataset.stuk) return hulp.stuk(b.dataset.stuk);
     if ("taken" in b.dataset) return hulp.alles(); if ("ai" in b.dataset) return hulp.aiKeuze(); if ("gedaan" in b.dataset) return hulp.log();
     if (b.dataset.onderwerp) onderwerp(b.dataset.onderwerp); else if (b.dataset.lijst) lijsten.open(b.dataset.lijst); else if (b.dataset.norm) norm(b.dataset.norm); else if ("iso" in b.dataset) lijsten.iso(d); else dossier();

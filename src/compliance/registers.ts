@@ -67,6 +67,7 @@ export const REGISTERS: Record<Lijst, Register> = {
       { id: "soort", naam: "Wat voor voorval is het?", soort: "keuze", keuzes: [["datalek", "Datalek"], ["storing", "Storing"], ["anders", "Iets anders"], ["oefening", "Oefening"]] },
       { id: "ontdekt", naam: "Wanneer ontdekte je het?", soort: "moment", nodig: true },
       { id: "melder", naam: "Wie meldde het?", soort: "regel" },
+      { id: "bij", naam: "Bij wie gebeurde het?", soort: "regel" },
       { id: "wat", naam: "Hoe ging het?", soort: "tekst" },
       { id: "gegevens", naam: "Om welke gegevens gaat het?", soort: "regel" },
       { id: "aantal", naam: "Van hoeveel mensen?", soort: "getal" },

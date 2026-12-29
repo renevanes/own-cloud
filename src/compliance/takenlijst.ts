@@ -11,13 +11,15 @@ import type { T } from "./basis.js";
 import { kenmerk } from "./documenten.js";
 import type { Lijst } from "./onderwerpen.js";
 import { AFSPRAKEN } from "./akkoord.js";
+import { openLekken } from "./lekken.js";
 import { nogWeg } from "./nalopen.js";
 import { REGISTERS, type Rij, zwaarte } from "./registers.js";
+import { signalen } from "./signalen.js";
 import type { Alles, OnderwerpNu, Verklaring } from "./stand.js";
 import { datumIn } from "./voorstellen.js";
 import { niveau } from "./zelf.js";
 
-export type Doe = { hoe: "rij"; lijst: Lijst; id: string } | { hoe: "akkoord" | "bijwerken" | "lijst"; lijst: Lijst } | { hoe: "onderwerp" | "stuk"; id: string } | { hoe: "toestellen" | "samen" | "toegang" } | { hoe: "regel"; onderwerp: string; id: string; waarde: boolean | number } | { hoe: "scherm"; naar: string };
+export type Doe = { hoe: "rij"; lijst: Lijst; id: string } | { hoe: "akkoord" | "bijwerken" | "lijst"; lijst: Lijst } | { hoe: "onderwerp" | "stuk"; id: string } | { hoe: "toestellen" | "samen" | "toegang" | "lekken" } | { hoe: "signaal"; id: string } | { hoe: "regel"; onderwerp: string; id: string; waarde: boolean | number } | { hoe: "scherm"; naar: string };
 /** `rang` bepaalt de volgorde: 0 en 1 kunnen niet wachten. */
 export interface Taak { id: string; wie: "klaar" | "jij"; titel: string; uitleg: string; knop: string; rang: number; tot: number | null; doe: Doe }
 
@@ -40,6 +42,12 @@ export function taken(a: Alles, verklaard: Map<string, Verklaring>, o: { t: T; t
   }
   for (const r of a.lijsten.verzoeken.filter((x) => x.open))
     zet(`verzoek:${r.id}`, "klaar", r.let ? 0 : 1, r.waarden.beantwoord ? `Rond de vraag van ${naam(r)} af` : `Beantwoord de vraag van ${naam(r)}`, r.let ?? (r.tot ? `Antwoord uiterlijk op ${datumIn(taal, r.tot)}. Je cloud zoekt op wat je hebt.` : "Het antwoord is verstuurd. Zet hem op afgerond."), "Openen", { hoe: "rij", lijst: "verzoeken", id: r.id }, r.tot);
+
+  for (const s of signalen(t, nu)) uit.push({ id: `signaal:${s.id}`, wie: "jij", rang: s.erg ? 1 : 2, titel: s.titel, uitleg: s.uitleg, knop: t("Bekijken"), doe: { hoe: "signaal", id: s.id }, tot: null });
+  if (o.iso && van.has("risico")) {
+    const l = openLekken(nu), wat = [...new Set(l.flatMap((x) => x.raakt))].join(", ");
+    if (l.length) zet("lekken", "jij", 2, l.length === 1 ? `Kijk een lek na: ${l[0].titel}` : `Kijk ${l.length} berichten over lekken na`, `Het gaat over ${wat}. Zet de laatste updates erop.`, "Bekijken", { hoe: "lekken" });
+  }
 
   for (const x of telt) {
     // Bewust zo gelaten: dan is er niets te doen tot het weer tijd is.

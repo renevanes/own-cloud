@@ -13,7 +13,7 @@ export const knopRij = (attr, naam, klein, rechts = "") => `<li><button type="bu
 const ZWAARTE = { laag: ["goed", "Laag"], middel: ["matig", "Middel"], hoog: ["slecht", "Hoog"] };
 const HOOFDSTUK = { 5: "Organisatie", 6: "Mensen", 7: "Gebouw en apparaten", 8: "Techniek" };
 
-export function maakLijsten({ api, esc, toon, mis, dialog, knoppen, ververs, naarOnderwerp, hulp }) {
+export function maakLijsten({ api, esc, toon, mis, dialog, knoppen, ververs, naarOnderwerp, hulp, bewaken }) {
   let soort = null, l = null, beheer = true; const perKeer = () => ["voorvallen", "verzoeken", "verbeteringen"].includes(soort);
 
   function chip(r) {
@@ -63,10 +63,10 @@ export function maakLijsten({ api, esc, toon, mis, dialog, knoppen, ververs, naa
       ${r?.bij?.length ? `<h4>Wat je er al tegen doet</h4><ul class="meer-group">${r.bij.map((o) => knopRij(`data-naar="${esc(o.id)}"`, esc(o.naam), "", merk(o.stand))).join("")}</ul>` : ""}
       ${r?.anders.length ? `<h4>Dit veranderde in je cloud</h4><ul>${r.anders.map((v) => `<li>${esc(v.naam)} ${esc(v.wordt)}</li>`).join("")}</ul>` : ""}
       ${r && !r.nagekeken && beheer ? `<p class="muted">Dit is een voorstel van je cloud. Kijk het na en sla het op, dan telt het mee.</p>` : r?.nagekeken ? `<p class="muted">${!r.door ? `Binnengekomen via je openbare pagina op ${esc(dag(r.nagekeken))}.` : `${perKeer() ? "Bijgewerkt" : "Nagekeken"} door ${esc(r.door)} op ${esc(dag(r.nagekeken))}.`}</p>` : ""}
-      <form class="form"><fieldset class="cp-velden" ${beheer ? "" : "disabled"}>${l.velden.map((v) => veld(v, w[v.id])).join("")}</fieldset><p class="error" role="alert"></p>
+      ${r && soort === "voorvallen" ? `<div data-bewijs></div>` : ""}<form class="form"><fieldset class="cp-velden" ${beheer ? "" : "disabled"}>${l.velden.map((v) => veld(v, w[v.id])).join("")}</fieldset><p class="error" role="alert"></p>
         <div class="row">${r && beheer && !["voorvallen", "verbeteringen"].includes(soort) ? `<button type="button" class="ghost danger" data-weg>Weghalen</button>` : ""}<span class="grow"></span><button type="button" class="ghost" data-terug>Terug</button>${beheer ? `<button class="primary">Opslaan</button>` : ""}</div></form>`);
     const form = dialog.querySelector("form"), klaar = async (vraag) => { try { await vraag(); await ververs(); await open(soort, "Opgeslagen."); } catch (err) { mis(err); } };
-    dialog.querySelector("[data-terug]").onclick = () => tekenLijst(); if (r && beheer) hulp().koppelRij(soort, r, () => rij(r));
+    dialog.querySelector("[data-terug]").onclick = () => tekenLijst(); if (r && beheer) hulp().koppelRij(soort, r, () => rij(r)); if (r && soort === "voorvallen") void bewaken().bewijs(r);
     for (const b of dialog.querySelectorAll("[data-naar]")) b.onclick = () => naarOnderwerp(b.dataset.naar);
     form.onsubmit = (e) => { e.preventDefault(); const waarden = Object.fromEntries(l.velden.map((v) => [v.id, waarde(v, form.elements[v.id].value)])); void klaar(() => api(`/api/compliance/register/${soort}${r ? `/${encodeURIComponent(r.id)}` : ""}`, { method: r ? "PUT" : "POST", body: { waarden } })); };
     dialog.querySelector("[data-weg]")?.addEventListener("click", () => { if (confirm("Deze regel uit de lijst halen?")) void klaar(() => api(`/api/compliance/register/${soort}/${encodeURIComponent(r.id)}`, { method: "DELETE" })); });

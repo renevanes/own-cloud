@@ -20,12 +20,15 @@ import { leesUitslag } from "../zekerheid/backuptests.js";
 import { plekNaam } from "../zekerheid/opslagplek.js";
 import { leden, samenAan, samenKeuze } from "./akkoord.js";
 import { maanden } from "./bewijs.js";
+import { inhoudVan, vastgezet } from "./vastzetten.js";
 import { gedaan, WIE } from "./gedaan.js";
+import { lekken } from "./lekken.js";
 import { LESSEN } from "./lessen.js";
 import { rondes } from "./nalopen.js";
 import { NORMEN } from "./normen.js";
 import { GROEPEN, type Lijst, verwijst } from "./onderwerpen.js";
 import { REGISTERS, type Rij, type Veld, zwaarte } from "./registers.js";
+import { beslist } from "./signalen.js";
 import { type Alles, maatregelen, normen, type Stand, verloop, type Verklaring, verklaringen } from "./stand.js";
 
 export const HEET_STAND: Record<Stand, string> = { goed: "Geregeld", let: "Let op", jij: "Nog invullen", aanvaard: "Aanvaard", nvt: "Niet van toepassing" };
@@ -50,7 +53,7 @@ const waarde = (v: Veld, r: Rij, t: Zeg): string | number => {
   return v.soort === "keuze" ? t(v.keuzes!.find(([k]) => k === w)?.[1] ?? "") : v.soort === "moment" ? moment(w as number) : w;
 };
 /** Velden waar de naam van iemand in je cloud in staat. */
-const VAN_WIE: Partial<Record<Lijst, string[]>> = { voorvallen: ["melder"], bezittingen: ["naam", "wie"], doelen: ["wie"], verbeteringen: ["wie"], risicos: ["wie"] };
+const VAN_WIE: Partial<Record<Lijst, string[]>> = { voorvallen: ["melder", "bij"], bezittingen: ["naam", "wie"], doelen: ["wie"], verbeteringen: ["wie"], risicos: ["wie"] };
 function register(soort: Lijst, rijen: Rij[], t: Zeg, namen: boolean): Tabel {
   const velden = REGISTERS[soort].velden.filter((v) => namen || !VAN_WIE[soort]?.includes(v.id)), r = soort === "risicos";
   return [[...velden.map((v) => (v.soort === "moment" ? `${t(v.naam)} (UTC)` : t(v.naam))), ...(r ? [t("Hoe groot is het risico?")] : []), t("Nagekeken op"), t("Nagekeken door"), t("Goed om te weten")],
@@ -81,6 +84,13 @@ const nagelopen = (t: Zeg, namen: boolean): Tabel => (namen ? [["Wanneer (UTC)",
 /** Wat je cloud elke maand zag. Het controlegetal telt de maand ervoor mee, dus een regel die later is aangepast valt op. */
 const bewijs = (naamVan: Map<string, string>, t: Zeg): Tabel => [["Maand", "Onderwerp", "Stand", "Wat je cloud zag", "Versie", "Klopt het controlegetal?", "Controlegetal"].map(t),
   ...maanden().flatMap((m) => m.inhoud.onderwerpen.map((o) => [m.maand, naamVan.get(o.id) ?? o.id, t(HEET_STAND[o.stand]), o.feiten.map((f) => `${t(FEIT[f.stand])}: ${t(f.tekst)}`).join(" "), m.inhoud.versie, t(m.klopt ? "Ja" : "Nee"), m.som]))];
+
+/** Nieuws over lekken in wat hier gebruikt wordt, en wat ermee is gedaan. */
+const lekkenlijst = (t: Zeg, namen: boolean): Tabel => [["Wanneer (UTC)", "Bericht", "Gaat over", "Wat er is gedaan", "Door wie", "Op", "Bron"].map(t), ...lekken(1000).map((l) => [dag(l.at), l.titel, l.raakt.join(", "), t(l.besluit === "gedaan" ? "Bijgewerkt" : l.besluit === "niet" ? "Raakt ons niet" : "Nog niet nagekeken"), namen ? l.naam : "", l.besloten ? dag(l.besloten) : "", l.link])];
+/** Wat er opviel in het logboek en wat iemand daarvan zei. Om wie het ging staat er niet bij. */
+const opgevallen = (t: Zeg, namen: boolean): Tabel => [["Van welke dag", "Wat viel op", "Uitkomst", "Door wie", "Op"].map(t), ...beslist().map((s) => [s.id.split(":").at(-1) ?? "", t("Veel mislukte pogingen om in te loggen"), t(s.besluit === "klopt" ? "Nagekeken, het klopte" : "Opgeschreven als voorval"), namen ? s.naam : "", dag(s.at)])];
+/** Bij welk voorval er logboeken zijn bewaard. De logboeken zelf staan er niet in, want daar staan namen in. */
+const bewaard = (a: Alles, t: Zeg, namen: boolean): Tabel => [["Voorval", "Bewaard op (UTC)", "Vanaf (UTC)", "Regels", "Door wie", "Klopt het controlegetal?", "Controlegetal"].map(t), ...vastgezet().map((v) => [String(a.lijsten.voorvallen.find((r) => r.id === v.voorval)?.waarden.naam ?? ""), moment(v.at), moment(v.van), v.aantal, namen ? v.naam || t("Je cloud") : "", t(inhoudVan(v.id)?.klopt ? "Ja" : "Nee"), v.som])];
 
 function backuptests(t: Zeg): Tabel | null {
   const svc = clusterService(); if (!svc?.db) return null;
@@ -113,6 +123,7 @@ export function dossier(a: Alles, o: { t: Zeg; taal: string; mensen: boolean }, 
       ...m.map((x) => [x.nr, t(x.naam), t(x.stand === "nvt" ? "Nee" : "Ja"), t(HEET_STAND[x.stand]), x.verklaring?.tekst ?? "", x.verklaring?.naam ?? "", x.verklaring ? dag(x.verklaring.at) : "", x.onderwerpen.map((id) => naamVan.get(id)).join(", ")])]],
     ...(["verwerkingen", "risicos", "voorvallen", "leveranciers", "bezittingen", "verbeteringen"] as const).map((l): [string, Tabel] => [REGISTERS[l].naam, register(l, a.lijsten[l], t, o.mensen)]),
     ["Doelen", doelen(a.lijsten.doelen, t, o.mensen)], ["Veilig werken", samen(t, o.mensen, nu)], ["Nagelopen wie erbij kan", nagelopen(t, o.mensen)],
+    ["Bewijs bij voorvallen", bewaard(a, t, o.mensen)], ["Opgevallen in het logboek", opgevallen(t, o.mensen)], ["Nieuws over lekken", lekkenlijst(t, o.mensen)],
     ["Vragen van mensen", verzoeken(a.lijsten.verzoeken, t, o.mensen)],
     ["Verloop", [["Wanneer (UTC)", "Onderwerp", "Stand"].map(t), ...verloop().map((v) => [dag(v.at), naamVan.get(v.onderwerp) ?? v.onderwerp, t(HEET_STAND[v.stand])])]],
     ["Bewijs per maand", bewijs(naamVan, t)], ["Wat er vanzelf gebeurde", [["Wanneer (UTC)", "Wie", "Wat", "Bijzonderheid"].map(t), ...gedaan(5000).map((g) => [moment(g.at), g.wie === "jij" ? g.naam : t(WIE[g.wie]), t(g.wat), o.mensen ? t(g.detail) : ""])]],
