@@ -16,7 +16,7 @@ export function fakeS3() {
   /** `hangt`: geen antwoord geven, zoals bij een storing. `ingetrokken`: toegangssleutels die niet meer werken.
    *  `bestandMs`: zo lang duurt het voordat een bestand (mail, foto) is aangenomen. Wijzigingen in de database gaan gewoon door.
    *  `traag`: waar hij met dit verzoek op wacht. */
-  const st = { /** Wie wat deed: "PUT bucket sleutel". */ wie: new Set<string>(), hangt: false, /** Buckets die een slot per bestand weigeren, zoals een aanbieder zonder object-lock. */ geenSlot: new Set<string>(), /** Buckets waar de sleutel mag lezen en toevoegen, maar niets wissen. */ nietWissen: new Set<string>(), /** Zoveel oude versies per antwoord op ListObjectVersions. */ versiesPerBlad: 1000, bestandMs: 0, /** Zo lang duurt het voordat iets uit het archief te lezen is. */ terugMs: 0, ingetrokken: new Set<string>(), traag: (_methode: string, _bucket: string, _key: string): Promise<void> | null => null };
+  const st = { /** Wie wat deed: "PUT bucket sleutel". */ wie: new Set<string>(), hangt: false, /** Buckets die een slot per bestand weigeren, zoals een aanbieder zonder object-lock. */ geenSlot: new Set<string>(), /** Buckets waar de sleutel mag lezen en toevoegen, maar niets wissen. */ nietWissen: new Set<string>(), /** Wie daar toch mag wissen: de sleutel van de eigenaar. */ eigenaar: new Set<string>(), /** Zoveel oude versies per antwoord op ListObjectVersions. */ versiesPerBlad: 1000, bestandMs: 0, /** Zo lang duurt het voordat iets uit het archief te lezen is. */ terugMs: 0, ingetrokken: new Set<string>(), traag: (_methode: string, _bucket: string, _key: string): Promise<void> | null => null };
   const server = http.createServer((req, res) => {
     const chunks: Buffer[] = [];
     req.on("data", (d) => chunks.push(d));
@@ -100,7 +100,7 @@ export function fakeS3() {
       if (req.method === "GET" && cur?.body && dicht(cur)) return err(403, "InvalidObjectState");
       if (req.method === "GET" || req.method === "HEAD") return cur?.body ? (res.writeHead(200, cur.lockedUntil ? { "x-amz-object-lock-mode": "GOVERNANCE", "x-amz-object-lock-retain-until-date": new Date(cur.lockedUntil).toISOString() } : {}), res.end(req.method === "GET" ? cur.body : undefined)) : err(404, "NoSuchKey");
       if (req.method === "DELETE") {
-        if (st.nietWissen.has(bucketName)) return err(403, "AccessDenied");
+        if (st.nietWissen.has(bucketName) && !(wie && st.eigenaar.has(wie))) return err(403, "AccessDenied");
         const vid = u.searchParams.get("versionId");
         if (vid) {
           const v = vs.find((x) => x.id === vid);

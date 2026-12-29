@@ -47,4 +47,10 @@ export const scalewayMaakt: OpslagMaken = {
       throw e;
     }
   },
+  async eigenaar(velden, sleutel) {
+    const eigen = scwKeys(velden), [kort, vast] = sleutel.split("@");
+    // De back-up staat in het project van de sleutel van je cloud. Kent Scaleway die niet meer, dan staat hij waarschijnlijk in dat van jezelf.
+    const project = vast ?? await scw("GET", `/iam/v1alpha1/api-keys/${q(kort)}`, eigen.secretKey).then((k) => k?.default_project_id as string | undefined, (e: { status?: number }) => { if (e.status === 403 || e.status === 404) return undefined; throw e; });
+    return { accessKey: project ? `${eigen.accessKey}@${project}` : eigen.accessKey, secretKey: eigen.secretKey };
+  },
 };

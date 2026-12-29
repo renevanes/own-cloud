@@ -8,6 +8,7 @@ import { renderHub } from "./hub.js";
 import { alsKlant, neemUitnodiging, renderKlant, renderKlantStart, uitnodiging } from "./klant.js";
 import { renderAanbiederCreate, renderLock, renderStart } from "./kluis.js";
 import { renderOphalen } from "./ophalen.js";
+import { renderOpruimen } from "./opruimen.js";
 import { renderOpslagMaken } from "./opslagmaken.js";
 import { aanbiederTimer, config, dienstTimer, LATER_STEPS, overstapTimer, state, STEPS, stepsFor, timer, zetConfig, zetState, zetSTEPS } from "./stand.js";
 import { renderStep, stepKey } from "./stappen.js";
@@ -56,6 +57,7 @@ export async function render() {
   if (hash === "sleutelcontrole" || hash === "herstelsleutel") return stepKey(!!config.alleenDienst, hash === "sleutelcontrole" ? "check" : "show");
   if (hash === "nieuwblad") return renderNieuwBlad();
   if (hash === "opslagmaken") return renderOpslagMaken();
+  if (hash === "opruimen") return renderOpruimen();
   if (hash === "verder") return renderVerder();
   if (isOphalen(hash)) return renderOphalen(...hash.split("/").slice(1));
   if (alsKlant()) return renderKlant();

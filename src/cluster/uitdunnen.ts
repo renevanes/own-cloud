@@ -10,7 +10,7 @@
  *
  * Hier staat wat er weg mag en hoe; wanneer je cloud het doet staat in uitdunronde.ts. Zonder database, want de console gebruikt dit ook.
  */
-import { ketenStand, listChain, type Keten, type SegmentRef } from "./backup.js";
+import { ketenStand, listChain, type Keten, type SegmentRef } from "./keten.js";
 import { MAP, kanRuilen, kies, naamVan, soortNaam, stuk, telWijzigingen, type Schema, type Stuk } from "./bewaarschema.js";
 import { InArchief, type ObjectStore } from "./stores.js";
 

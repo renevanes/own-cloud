@@ -96,7 +96,8 @@ dag komt er een volledige kopie van de database bij (foto's en bijlagen staan er
 
 **back-ups-uitdunnen** haalt oude back-ups van de database weg bij Scaleway, waar je cloud dat zelf bewust niet mag. Kies eerst in de app bij Mijn cloud,
 Onderhoud en back-ups, Back-ups hoe lang ze blijven; bewaar je daar alles, dan doet deze actie niets. Je ziet er ook vooraf wat er weg zou gaan. Losse back-ups
-gaan pas weg na hun einddatum, of als je ze zelf weghaalde. GitHub vraagt je elke keer om goedkeuring. Eens per kwartaal is genoeg. Code:
+gaan pas weg na hun einddatum, of als je ze zelf weghaalde. GitHub vraagt je elke keer om goedkeuring. Eens per kwartaal is genoeg.
+Zonder GitHub kan hetzelfde in Beheer, bij Instellingen, Back-ups opruimen (PROVIDERS.md, "Oude back-ups opruimen"). Code:
 `src/console/backupsuitdunnen.ts` en `src/cluster/uitdunnen.ts`, test: `test/uitdunnen.test.ts`.
 
 **hersteltest** bewijst dat terughalen werkt, met alleen `CLOUD_WACHTWOORD` en wat er bij Scaleway staat: de database wordt teruggezet,

@@ -22,7 +22,7 @@ export function losStand(r) {
 const FOUT = { archief: "Deze back-up staat in het archief. Haal hem daar eerst uit.", weg: "De back-up die je wilde vasthouden is er niet meer.", stil: "Dit lukte nog niet. Je cloud probeert het later opnieuw." };
 function plekZin(r, p) {
   if (p.stand === "klaar") return `Staat hier, in opslag: ${LAAG[p.laag].toLowerCase()}.${r.slot ? (p.slotTot ? ` Op slot tot ${dag(p.slotTot)}.` : " Niet op slot: deze opslagplaats kan dat niet of bevestigt het niet.") : ""}`;
-  if (p.stand === "dicht") return p.slotTot > Date.now() ? `Staat hier nog op slot tot ${dag(p.slotTot)}.` : "Hier mag je cloud niets weghalen. Dat doe jij, met een knop op GitHub.";
+  if (p.stand === "dicht") return p.slotTot > Date.now() ? `Staat hier nog op slot tot ${dag(p.slotTot)}.` : "Hier mag je cloud niets weghalen. Dat doe jij in Beheer, bij Back-ups opruimen.";
   return p.fout ? FOUT[p.fout] : "Wordt gemaakt.";
 }
 

@@ -42,7 +42,7 @@ function maak({ api, esc, section, me, houdBij }) {
     return `${wat}.${p.anders ? ` Eigen keuze: ${PROFIEL[p.profiel][0]}.` : ""}${weg}`;
   }
   const plekken = () => `<ul class="meer-group">${d.plekken.map((p) => { const binnen = `<span class="grow">${vlag(p.land)} ${esc(p.naam)}<small>${plekSub(p)}</small></span>`; return `<li>${p.doel === "backup" ? `<button type="button" class="meer-row" data-plek="${p.id}">${binnen}${icoon("rechts", "chev")}</button>` : `<a class="meer-row" href="${esc(onderdeelLink(p.opslag))}">${binnen}${icoon("rechts", "chev")}</a>`}</li>`; }).join("")}</ul>
-    ${d.plekken.some((p) => p.dicht && p.weg?.bytes) ? `<p class="muted">Waar je cloud niets mag weghalen, doe jij dat: op GitHub bij Mijn cloud, met de keuze back-ups-uitdunnen. Dat is expres. Zo kan ook iemand die in je cloud inbreekt je back-ups niet wissen.</p>` : ""}`;
+    ${d.plekken.some((p) => p.dicht && p.weg?.bytes) ? `<p class="muted">Waar je cloud niets mag weghalen, doe jij dat in Beheer, bij Back-ups opruimen. Zo kan een inbreker je back-ups niet wissen. <a href="#instellingen/naarapp">Je cloud in Beheer zetten</a></p>${window.EigenPhone?.openConsoleAt ? `<button type="button" class="ghost" data-beheer>Opruimen in Beheer</button>` : ""}` : ""}`;
   const los = () => (d.los.length ? `<ul class="meer-group">${d.los.map((r) => `<li><button type="button" class="meer-row" data-r="${r.id}">${icoon(r.slot ? "beveiligd" : "archief")}<span class="grow">${esc(r.naam)}<small>${losStand(r)}${r.reden ? `. ${esc(r.reden)}` : ""}</small></span>${icoon("rechts", "chev")}</button></li>`).join("")}</ul>`
     : `<p class="muted">Een losse back-up blijft zolang jij wilt, met een reden erbij. Handig voor je administratie, of voordat je iets groots verandert.</p>`);
   function rij(b) {
@@ -76,6 +76,7 @@ function maak({ api, esc, section, me, houdBij }) {
     if ("schema" in w) return kiesSchema(delen());
     if (w.plek) return kiesSchema({ ...delen(), plek: d.plekken.find((p) => p.id === w.plek) });
     if ("los" in w) return losVenster(delen());
+    if ("beheer" in w) return window.EigenPhone.openConsoleAt("#opruimen");
     if (w.r) return losVenster({ ...delen(), r: d.los.find((r) => r.id === w.r) });
     if (w.b) return backupVenster({ ...delen(), b: lijst.lijst.find((x) => x.naam === w.b), vast: (bron) => losVenster({ ...delen(), bron }) });
     b.disabled = true;

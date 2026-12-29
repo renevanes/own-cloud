@@ -7,6 +7,7 @@ import type { ProviderAdapter } from "../cluster/adapters/types.js";
 import { maakOpslag, wensVoor } from "../cluster/opslagmaken.js";
 import type { StoreConfig } from "../cluster/stores.js";
 import { doorgaan } from "./bezig.js";
+import { zonderSleutel } from "./sterk.js";
 import type { AdminConfig } from "./vault.js";
 
 export interface Bezig { aanbieder: string; naam: string; plek: string; sinds: number; fout?: string; klaar?: boolean }
@@ -24,7 +25,6 @@ export function begin(c: AdminConfig, a: ProviderAdapter, plek: string, werk: bo
     try { erbij(store); } catch (e) { throw new Error(`De opslag is gemaakt, maar staat nog niet in Beheer (${(e as Error).message}). Begin opnieuw, dan gaat het verder met wat er al staat.`); }
     b.klaar = true;
   }).catch((e: Error) => {
-    // Wat de aanbieder terugzegt mag de sleutel niet meenemen.
-    b.fout = Object.values(velden).filter((v) => v.length > 5).reduce((t, v) => t.replaceAll(v, "…"), e.message);
+    b.fout = zonderSleutel(velden, e.message);
   });
 }

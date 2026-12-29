@@ -1,10 +1,9 @@
 /** Beheer maakt zelf opslag bij je aanbieder, met een sterke sleutel die niet naar je cloud gaat (src/console/opslaglaten.ts en sterk.ts). */
-import { STERKE_SLEUTEL } from "/shared/cloudstappen.js";
-import { $, api, busy, DEVICE, esc, eur, fieldInputs, formMsg, root } from "./basis.js";
+import { $, api, busy, esc, eur, formMsg, root } from "./basis.js";
 import { zetTimer } from "./stand.js";
+import { koppelSleutel, sleutelUit, sleutelVak } from "./sterkesleutel.js";
 import { goHash } from "./terug.js";
 
-const dag = (t) => new Date(t).toLocaleDateString("nl-NL", { day: "numeric", month: "long", year: "numeric" });
 /** Wat je koos, ook als het scherm opnieuw getekend wordt. */
 const keuze = { id: "", plek: "", doel: "backup", anders: false };
 
@@ -13,7 +12,6 @@ export async function renderOpslagMaken() {
   if (r.bezig) return loopt(r);
   const a = r.aanbod.find((x) => x.id === keuze.id) ?? r.aanbod[0], plek = a.plekken.find((p) => p.id === keuze.plek) ?? a.plekken[0];
   Object.assign(keuze, { id: a.id, plek: plek.id });
-  const kluis = a.bewaard && !keuze.anders, servers = !a.bewaard && a.servers && !keuze.anders;
   const kies = (naam, lijst, nu) => `<select name="${naam}">${lijst.map((x) => `<option value="${esc(x.id)}" ${x.id === nu ? "selected" : ""}>${esc(x.naam)}</option>`).join("")}</select>`;
   root.innerHTML = `<section class="center" style="max-width:620px">
     <h1>Opslag laten maken</h1>
@@ -24,12 +22,7 @@ export async function renderOpslagMaken() {
       <fieldset class="radios"><label class="check"><input type="radio" name="doel" value="backup" ${keuze.doel === "backup" ? "checked" : ""}> Back-up, die kan niemand wissen</label>
         <label class="check"><input type="radio" name="doel" value="werk" ${keuze.doel === "werk" ? "checked" : ""}> Werkkopie</label></fieldset>
       ${a.prijs ? `<p class="muted" style="margin:0">${a.btw ? `Ongeveer ${eur(a.prijs.euro)} per ${a.prijs.gb} GB per maand, zonder btw.` : `Ongeveer ${eur(a.prijs.euro)} per ${a.prijs.gb} GB per maand.`}</p>` : ""}
-      ${kluis ? `<p style="margin:0">Beheer gebruikt je sleutel van ${dag(a.bewaard)}. <button type="button" class="link" id="anders">Andere sleutel</button> <button type="button" class="link" id="wis">Sleutel wissen</button></p>`
-        : servers ? `<p style="margin:0">De sleutel voor je servers kan dit ook. <button type="button" class="link" id="anders">Andere sleutel</button></p>`
-        : `<details class="adv"><summary>Zo maak je de sterke sleutel</summary><ol class="guide">${(STERKE_SLEUTEL[a.id] ?? []).map((s) => `<li>${esc(r.kan ? s.bewaren ?? s.tekst : s.tekst)}${s.url ? ` <a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.naam)}</a>` : ""}</li>`).join("")}</ol></details>
-          ${fieldInputs(a.velden)}
-          ${r.kan ? `<label class="check"><input type="checkbox" name="bewaren" checked> Bewaar deze sleutel in mijn kluis</label><p class="muted" style="margin:0"><small>Dan kan Beheer ook opslag maken als je cloud weg is. Hij staat op ${DEVICE}, en op slot in je opslag. Alleen je herstelblad opent hem daar.</small></p>`
-            : `<p class="muted" style="margin:0"><small>Deze sleutel wordt één keer gebruikt. Bewaren kan met een nieuw herstelblad.</small> <a href="#nieuwblad">Nieuw blad</a></p>`}`}
+      ${sleutelVak(a, r.kan, keuze.anders)}
       <p class="msg" role="status"></p>
       <div class="actions" style="margin:0"><button class="btn primary">Opslag maken</button><button type="button" class="btn quiet" id="back">Terug</button></div>
     </form></section>`;
@@ -38,15 +31,10 @@ export async function renderOpslagMaken() {
   f.id.onchange = () => { Object.assign(keuze, { id: f.id.value, plek: "", anders: false }); opnieuw(); };
   f.plek.onchange = () => { keuze.plek = f.plek.value; };
   f.querySelectorAll("[name=doel]").forEach((x) => { x.onchange = () => { keuze.doel = f.doel.value; }; });
-  if ($("#anders")) $("#anders").onclick = () => { keuze.anders = true; opnieuw(); };
-  if ($("#wis")) $("#wis").onclick = async () => {
-    if (!confirm(`De sleutel van ${a.naam} uit je kluis wissen? Je opslag blijft gewoon werken. Trek de sleutel ook bij ${a.naam} in.`)) return;
-    try { await api(`/api/sterk/${a.id}`, { method: "DELETE" }); opnieuw(); } catch (e) { formMsg(f, e.message); }
-  };
+  koppelSleutel(f, a, () => { keuze.anders = true; opnieuw(); }, opnieuw);
   f.onsubmit = async (e) => {
     e.preventDefault(); formMsg(f, "", true);
-    const velden = kluis || servers ? {} : Object.fromEntries(a.velden.map((v) => [v.key, f[v.key].value]));
-    try { await busy($("button.primary", f), () => api("/api/sterk/opslag", { method: "POST", body: { id: a.id, plek: f.plek.value, doel: f.doel.value, velden, bewaren: !!f.bewaren?.checked } })); keuze.anders = false; opnieuw(); }
+    try { await busy($("button.primary", f), () => api("/api/sterk/opslag", { method: "POST", body: { id: a.id, plek: f.plek.value, doel: f.doel.value, ...sleutelUit(f, a, keuze.anders) } })); keuze.anders = false; opnieuw(); }
     catch (err) { formMsg(f, err.message); }
   };
 }

@@ -67,7 +67,7 @@ export function kiesSchema({ api, esc, d, plek, klaar }) {
     return [p.slot && `Alles staat hier na het maken op slot. Het blijft daarom ${duur(p.slot).toLowerCase()}.`,
       p.telt ? "Je cloud telt nog wat er staat." : p.gat ? "Deze back-up is niet aaneengesloten. Zolang dat zo is, gaat er niets weg." : w.aantal || w.wijzigingen ? `Er gaat ${bytes(w.bytes)} weg, waaronder ${back(w.aantal)}.` : schema().alles ? "Er gaat nu nog niets weg." : "Er gaat niets weg.",
       p.naarLang && `Naar ${LAAG[schema().lang].toLowerCase()}: ${back(p.naarLang)}.`,
-      p.dicht && w.bytes > 0 && "Hier mag je cloud niets weghalen. Dat doe jij, met een knop op GitHub.",
+      p.dicht && w.bytes > 0 && "Hier mag je cloud niets weghalen. Dat doe jij in Beheer, bij Back-ups opruimen.",
       j && `Na een jaar: ${back(j.recent + j.ouder)}, samen ${bytes(j.bytes)}, ${geldPer(j.kost)}.`, v && `Na ${Math.round(v.dagen / 365)} jaar: ${back(v.recent + v.ouder)}, ${bytes(v.bytes)}, ${geldPer(v.kost)}.`].filter(Boolean).join(" ");
   }
   async function reken() {
