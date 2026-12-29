@@ -10,7 +10,9 @@
  "Kan niet worden getoond": "Can't be shown",
  "Naar voren": "Forward",
  "Naar achteren": "Back",
+ "{0} (zwart gemaakt).pdf": "{0} (blacked out).pdf",
  "Apart opslaan": "Save separately",
+ "{0} plekken zijn zwart. Kijk of alles klopt, en sla daarna op.": "{0} spots are blacked out. Check that everything is right, then save.",
  "Pdf of foto erbij": "Add pdf or photo",
  "Bladzijden kiezen": "Choose pages",
  "Staat erop. Vergeet niet op te slaan.": "It's on there. Don't forget to save.",
@@ -37,6 +39,7 @@
  "Zonder het wachtwoord gaat deze pdf niet open.": "This pdf won't open without the password.",
  "Dit wachtwoord klopt niet.": "This password is not correct.",
  "Deze pdf heeft een wachtwoord": "This pdf has a password",
+ "1 plek is zwart. Kijk of alles klopt, en sla daarna op.": "1 spot is blacked out. Check that it is right, then save.",
  "Een beveiligde pdf kan hier hooguit {0} bladzijden hebben.": "A protected pdf can have at most {0} pages here.",
  "Bladzijde {0} van {1} klaarmaken…": "Preparing page {0} of {1}…",
  "Het wordt een nieuw bestand, zonder wachtwoord. Het origineel blijft zoals het is.": "It becomes a new file, without a password. The original stays as it is."
