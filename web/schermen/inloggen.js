@@ -69,7 +69,7 @@ export async function boot() {
   let r;
   try { r = await api("/api/me"); me = r.user; features.bijwerken.versie(r.version); kijkVersie(); } catch (err) { return err.status === undefined || err.status >= 502 ? cloudWeg() : showLogin(); }
   if (await taalVanAccount(r.taal)) return;
-  features.indeling.zet(r.indeling); features.thema.zet(me.thema); features.agendagedrag.start(); features.opbouw.bij();
+  features.indeling.zet(r.indeling); features.achterfoto.zet(me.achterfoto); features.thema.zet(me.thema); features.agendagedrag.start(); features.opbouw.bij();
   // Het beginscherm staat in het adres voordat de app zichtbaar is; ga je meteen ergens heen, dan loopt dat niet door elkaar.
   if (!location.hash && !r.tweedeStap?.nu && !me.gast) history.replaceState(null, "", "#" + (linking && canOpenApp ? "instellingen/telefoon" : features.indeling.start()));
   $("#login").hidden = true; $("#invite").hidden = true; $("#app").hidden = false; weerIngelogd();

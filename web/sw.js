@@ -138,7 +138,7 @@ async function session(c) {
 }
 function allowed(path, c) {
   if (!c?.enabled) return false;
-  if (/^\/api\/(me|postvakken|omgevingen|zoeken\/wijzer)$/.test(path)) return true; // nodig om de app te openen, en om er iets in te vinden
+  if (/^\/api\/(me|postvakken|omgevingen|zoeken\/wijzer|achterfoto\/(?:pc|tel))$/.test(path)) return true; // nodig om de app te openen (ook je eigen foto erachter), en om er iets in te vinden
   if (c.mail && /^\/api\/mail\/(folders|drafts|outbox|messages(?:\/\d+)?)$/.test(path)) return true;
   if (c.calendar && /^\/api\/(calendars|events(?:\/\d+)?)$/.test(path)) return true;
   if (c.contacts && /^\/api\/(contacts|adresboeken)$/.test(path)) return true;
@@ -353,6 +353,10 @@ async function achterfoto(request, event) {
   const r = await fetch(request); if (r.ok) { const kopie = r.clone(); event.waitUntil((async () => { await c.put(request.url, kopie); for (const k of (await c.keys()).slice(0, -5)) await c.delete(k); })().catch(() => {})); }
   return r;
 }
+/** Je eigen foto achter de app (src/eigenfoto.ts) staat op slot bij de rest van wat je cloud antwoordde. Het nummer in het adres hoort bij deze ene foto, dus staat hij hier, dan hoeft hij niet nog eens over de lijn. */
+async function eigenfoto(request, event) {
+  const c = await config(), hier = c?.enabled && !await table("meta", "get", "signedOut") ? await (await kast(c)).match(request) : null; return hier ?? read(request, event);
+}
 const json = (value, status = 200) => new Response(JSON.stringify(value), { status, headers: { "content-type": "application/json" } });
 async function write(request) {
   const path = new URL(request.url).pathname;
@@ -424,7 +428,8 @@ self.addEventListener("activate", (event) => event.waitUntil((async () => { for 
 self.addEventListener("fetch", (event) => {
   const request = event.request, url = new URL(request.url); if (url.origin !== self.location.origin) return;
   if (/^\/api\/(lijn$|samen\/)/.test(url.pathname)) return; // de open lijn en samen typen: niets om te bewaren of klaar te zetten
-  if (request.method === "GET" && url.pathname.startsWith("/api/")) event.respondWith(read(request, event));
+  if (request.method === "GET" && /^\/api\/achterfoto\/(pc|tel)$/.test(url.pathname)) event.respondWith(eigenfoto(request, event));
+  else if (request.method === "GET" && url.pathname.startsWith("/api/")) event.respondWith(read(request, event));
   else if (url.pathname.endsWith("/upload")) return; // grote bestanden rechtstreeks: hier zou het hele bestand in het geheugen komen
   else if (request.method !== "GET" && url.pathname.startsWith("/api/")) event.respondWith(write(request));
   else if (request.method === "GET" && url.pathname.startsWith("/kaart/")) event.respondWith(kaart(request, event));

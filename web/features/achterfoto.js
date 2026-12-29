@@ -1,5 +1,6 @@
 import { FOTOS } from "/shared/achterfotos.js";
 import { icoon } from "/shared/iconen.js";
+import { melding } from "./melding.js";
 
 /**
  * De foto achter de hele app, voor een stijl die daarom vraagt (`achter` in stijl.json). Hij staat in een eigen vlak achter alles en schuift nooit mee.
@@ -10,7 +11,8 @@ import { icoon } from "/shared/iconen.js";
  * Op de foto staan letters. Elke foto heeft een kleur die daarbij past (wit of inkt, `letters` in achterfotos.js). Is hij achter een regel te licht of te donker, dan komt daar
  * een zachte schaduw onder: net genoeg om de regel te lezen, en alleen op die plek. De rest van de foto blijft zoals hij is.
  *
- * Kiezen doe je op #meer/foto. Wie niets kiest krijgt een foto die met de dag meeloopt.
+ * Kiezen doe je op #meer/foto. Wie niets kiest krijgt een foto die met de dag meeloopt. Een foto van jezelf kan ook (src/eigenfoto.ts): van dit apparaat, of met "Achter de app" bij een foto
+ * in Foto's. Die is alleen van jou en komt dus van een ander adres; de cloud zoekt er de kleuren bij, en de rest gaat hetzelfde.
  */
 const lineair = (n) => { const s = n / 255; return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; }, licht = ([r, g, b]) => 0.2126 * lineair(r) + 0.7152 * lineair(g) + 0.0722 * lineair(b);
 const WIT = [255, 255, 255];
@@ -26,16 +28,18 @@ function nodig(k, [letter, dicht], tint, eis) { let a = 0; for (; a < 0.94; a +=
 const NAMEN = { matterhorn: "Matterhorn", sherburne: "Lake Sherburne", stenenmeer: "Stil meer", nevelberg: "Nevel", avondrood: "Half Dome", duin: "Duin", quiraing: "Quiraing", pastelzee: "Pastelzee", zonnester: "Eerste licht", sterrennacht: "Sterrennacht", aarde: "De aarde" };
 /** De vier van de dag, op volgorde: samen zijn ze het plaatje van "Met de dag mee". */
 const DAG = ["ochtend", "dag", "avond", "nacht"].map((d) => FOTOS.find((f) => f.deel === d));
-const LICENTIE = "https://creativecommons.org/licenses/by-sa/4.0/deed.nl", beeld = (f, maat) => `/beelden/achterfotos/${f.id}${maat}.webp`;
+const LICENTIE = "https://creativecommons.org/licenses/by-sa/4.0/deed.nl", beeld = (f, maat) => (f.versie ? `/api/achterfoto/${maat.slice(1) || "pc"}?v=${f.versie}` : `/beelden/achterfotos/${f.id}${maat}.webp`);
+/** Zo groot mag een foto zijn die je hier rechtstreeks kiest; via Foto's kan elke foto. */
+const MAX = 20 * 1024 ** 2;
 
-function maak({ esc }, delen) {
+function maak({ api, esc }, delen) {
   const app = document.querySelector("#app"), vlak = document.createElement("div"), smal = matchMedia("(max-width: 900px)"); vlak.id = "achterFoto"; vlak.hidden = true; vlak.setAttribute("aria-hidden", "true"); vlak.innerHTML = `<img class="af-klein" alt=""><img class="af-foto" alt="" decoding="async"><i class="af-licht"></i><i class="af-diep"></i>`; document.body.prepend(vlak);
-  const [klein, groot] = vlak.children, schaduw = document.createElement("canvas"); vlak.append(schaduw); let staat = "", hoe = null, straks = 0, randen = null;
+  const [klein, groot] = vlak.children, schaduw = document.createElement("canvas"); vlak.append(schaduw); let staat = "", hoe = null, straks = 0, randen = null, eigen = null;
   groot.onload = () => { vlak.classList.add("klaar"); letters(); };
   /** Welk deel van de dag het is, voor een foto die met de dag meeloopt. */
   const deel = (uur = new Date().getHours()) => (uur < 5 || uur >= 21 ? "nacht" : uur < 9 ? "ochtend" : uur < 17 ? "dag" : "avond");
   /** De foto bij een keuze; zonder keuze een die bij dit deel van de dag past. */
-  const van = (id) => FOTOS.find((f) => f.id === id) ?? FOTOS.find((f) => f.deel === deel());
+  const van = (id) => (id === "eigen" ? eigen : null) ?? FOTOS.find((f) => f.id === id) ?? FOTOS.find((f) => f.deel === deel());
   const donker = () => getComputedStyle(document.documentElement).colorScheme.includes("dark"), /** Hoe de stijl de foto wil: vol, donker, tint, vak, of null als hij er geen heeft. */ soort = () => { const a = delen.thema.pakket()?.opbouw?.achter; return a?.startsWith("foto") ? a.slice(5) || "vol" : null; };
   /** In het vak van `zicht`, of achter alles. Dat vak wordt opnieuw gemaakt als de opbouw verandert. */
   function plaats() { const thuis = soort() === "vak" ? document.querySelector("#tab-vandaag [data-stuk=zicht]") : document.body; if (thuis ? vlak.parentElement !== thuis : vlak.isConnected) if (thuis) thuis.prepend(vlak); else vlak.remove(); }
@@ -88,7 +92,7 @@ function maak({ esc }, delen) {
   function bij() {
     const wil = soort(), aan = !!wil; app.toggleAttribute("data-foto", aan); vlak.hidden = !aan; if (!aan) { staat = ""; randen = null; return; } vlak.dataset.soort = wil; plaats();
     // Op een telefoon past de hoge foto, behalve als hij maar een deel van het scherm krijgt.
-    const f = van(delen.thema.foto()), r = vlak.getBoundingClientRect(), tel = smal.matches && wil !== "vak" && r.width < r.height * 0.8, wit = f.letters === "wit" || ["donker", "tint"].includes(wil), wie = `${f.id} ${tel} ${donker()} ${wil}`;
+    const f = van(delen.thema.foto()), r = vlak.getBoundingClientRect(), tel = smal.matches && wil !== "vak" && r.width < r.height * 0.8, wit = (tel && f.lettersTel || f.letters) === "wit" || ["donker", "tint"].includes(wil), wie = `${f.id} ${f.versie ?? ""} ${tel} ${donker()} ${wil}`;
     app.dataset.foto = wit ? "wit" : "inkt"; if (wie === staat) return letters(); staat = wie; randen = null; hoe = { wit, tint: wil === "tint", dim: wil === "donker" ? 0.9 : donker() ? 0.62 : 1 };
     const bron = `data:image/webp;base64,${tel ? f.tel : f.pc}`, adres = beeld(f, tel ? "-tel" : ""), s = document.body.style; if (!groot.src.endsWith(adres)) { vlak.classList.remove("klaar"); klein.onload = letters; klein.src = bron; groot.src = adres; } else letters();
     s.setProperty("--foto-inkt", hoe.wit ? "#ffffff" : "#0b1622"); s.setProperty("--foto-dim", String(hoe.dim)); s.setProperty("--foto-klein", `url("${bron}")`);
@@ -100,19 +104,45 @@ function maak({ esc }, delen) {
   // ───────── Kiezen ─────────
 
   const plek = document.querySelector("#meerFoto");
+  const zet = (f) => { eigen = f ? { id: "eigen", ...f } : null; };
+  /** De foto van jezelf op de plank: om te kiezen als hij er is, en anders om er een te zoeken. */
+  const eigenTegel = (aan) => (eigen ? `<li><button type="button" data-foto="eigen" data-geen-icoon aria-pressed="${aan}"><span class="foto-beeld"><img src="${beeld(eigen, "-klein")}" alt="">${icoon("vink")}</span>Je eigen foto</button></li>`
+    : `<li><button type="button" data-zoek data-geen-icoon><span class="foto-beeld foto-leeg">${icoon("upload")}</span>Een eigen foto</button></li>`);
   function teken() {
-    const kan = delen.stijlen.metFoto(), keuze = delen.thema.foto(), eigen = FOTOS.find((f) => f.id === keuze), nu = van(keuze);
+    const kan = delen.stijlen.metFoto(), keuze = delen.thema.foto(), nu = van(keuze), gekozen = nu.id === keuze ? keuze : "";
     if (!kan) { plek.innerHTML = `<h2>Foto kiezen</h2><p>De stijl die je nu gebruikt heeft geen foto. Kies er een die dat wel heeft, zoals Panorama.</p><p><a class="btn primary" href="#meer/stijl-panorama">Panorama bekijken</a></p>`; return; }
-    const tegel = (id, naam, plaatje) => `<li><button type="button" data-foto="${id}" data-geen-icoon aria-pressed="${id === (eigen?.id ?? "")}"><span class="foto-beeld">${plaatje}${icoon("vink")}</span>${esc(naam)}</button></li>`;
+    const tegel = (id, naam, plaatje) => `<li><button type="button" data-foto="${id}" data-geen-icoon aria-pressed="${id === gekozen}"><span class="foto-beeld">${plaatje}${icoon("vink")}</span>${esc(naam)}</button></li>`;
+    const eigenRij = gekozen === "eigen" ? `<div class="row foto-eigen"><button type="button" class="ghost" data-zoek>Andere foto</button><button type="button" class="ghost danger" data-weg>Weghalen</button></div>` : "";
+    const over = gekozen === "eigen" ? "Alleen jij ziet deze foto." : `${gekozen ? "" : "Wisselt in de ochtend, overdag, 's avonds en 's nachts. "}<span>Foto: ${esc(nu.maker)}.</span>${nu.gelijkDelen ? ` <span>Bijgesneden, <a href="${LICENTIE}" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>.</span>` : ""}`;
     plek.innerHTML = `<h2>Foto kiezen</h2>
-      <ul class="foto-plank">${tegel("", "Met de dag mee", DAG.map((f) => `<img src="${beeld(f, "-klein")}" alt="" loading="lazy">`).join(""))}${FOTOS.map((f) => tegel(f.id, NAMEN[f.id], `<img src="${beeld(f, "-klein")}" alt="" loading="lazy">`)).join("")}</ul>
-      <p class="muted">${eigen ? "" : "Wisselt in de ochtend, overdag, 's avonds en 's nachts. "}<span>Foto: ${esc(nu.maker)}.</span>${nu.gelijkDelen ? ` <span>Bijgesneden, <a href="${LICENTIE}" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>.</span>` : ""}${delen.thema.alleenHier() ? " Je keuze geldt alleen op dit apparaat." : ""}</p>`;
+      <ul class="foto-plank foto-breed">${tegel("", "Met de dag mee", DAG.map((f) => `<img src="${beeld(f, "-klein")}" alt="" loading="lazy">`).join(""))}${eigenTegel(gekozen === "eigen")}</ul>${eigenRij}
+      <ul class="foto-plank">${FOTOS.map((f) => tegel(f.id, NAMEN[f.id], `<img src="${beeld(f, "-klein")}" alt="" loading="lazy">`)).join("")}</ul>
+      <p class="muted">${over}${delen.thema.alleenHier() ? " Je keuze geldt alleen op dit apparaat." : ""}</p><input type="file" accept="image/*" hidden aria-label="Een eigen foto">`;
+  }
+  /** Je eigen foto van dit apparaat. De cloud maakt er drie maten van en zoekt de kleuren erbij; dat duurt een paar tellen. */
+  async function breng(bestand) {
+    const knop = plek.querySelector(".foto-plank [data-zoek], [data-foto=eigen]"); knop?.setAttribute("aria-busy", "true");
+    try {
+      if (bestand.size > MAX) throw new Error("Deze foto is groter dan 20 MB. Zet hem in Foto's, open hem daar en kies Achter de app.");
+      const r = await fetch("/api/achterfoto", { method: "PUT", headers: { "Content-Type": "application/octet-stream" }, body: bestand }).catch(() => { throw new Error("Er is nu geen verbinding met je cloud. Probeer het straks opnieuw."); }), uit = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(uit.error ?? "Deze foto kon niet worden bewaard."); zet(uit.achterfoto); await delen.thema.kiesFoto("eigen"); teken(); plek.querySelector("[data-foto=eigen]")?.focus({ preventScroll: true });
+    } catch (err) { knop?.removeAttribute("aria-busy"); melding(err.message); }
+  }
+  /** Een foto uit Foto's achter de app. Heeft de stijl die je gebruikt geen foto, dan staat hij klaar voor als je er zo een kiest. */
+  async function neem(id) {
+    const oud = delen.thema.foto() ?? null; zet((await api(`/api/achterfoto/van/${id}`, { method: "POST" })).achterfoto); await delen.thema.kiesFoto("eigen");
+    document.querySelector("#photoDlg").close(); // dan zie je hem, en de melding ligt niet onder het venster
+    if (delen.stijlen.metFoto()) melding("Deze foto staat nu achter de app.", oud === "eigen" ? undefined : () => delen.thema.kiesFoto(oud));
+    else melding("Je foto staat klaar. Kies nu een stijl met een foto, zoals Panorama.", () => { location.hash = "#meer/stijlen"; }, 12_000, "Stijl kiezen");
   }
   plek.addEventListener("click", async (e) => {
-    const b = e.target.closest("[data-foto]"); if (!b) return; const id = b.dataset.foto;
-    await delen.thema.kiesFoto(id || null); teken(); plek.querySelector(`[data-foto="${id}"]`)?.focus({ preventScroll: true });
+    const b = e.target.closest("button"); if (!b) return;
+    if ("zoek" in b.dataset) return plek.querySelector("input[type=file]").click();
+    if ("weg" in b.dataset) { b.disabled = true; try { await api("/api/achterfoto", { method: "DELETE" }); await delen.thema.kiesFoto(null); zet(null); teken(); plek.querySelector("[data-foto]").focus({ preventScroll: true }); } catch (err) { b.disabled = false; melding(err.message); } return; }
+    const id = b.dataset.foto; await delen.thema.kiesFoto(id || null); teken(); plek.querySelector(`[data-foto="${id}"]`)?.focus({ preventScroll: true });
   });
-  return { bij, van, randen: () => randen, show: teken };
+  plek.addEventListener("change", (e) => { const [f] = e.target.files ?? []; e.target.value = ""; if (f) void breng(f); });
+  return { bij, van, zet, neem, randen: () => randen, show: teken };
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */
