@@ -11,7 +11,7 @@ export const heeftOvh = (ctx: Ctx) => !!(ctx.cfg.ovh.appKey && ctx.cfg.ovh.appSe
 export const ovhApi = (ctx: Ctx) => new OvhApi(ctx.cfg.ovh);
 
 /** Onze plekken heten zoals bij hun Public Cloud (GRA11); een VPS bestel je in het datacenter (GRA). */
-export const datacenter = (plek: string) => plek.replace(/\d+$/, "").toUpperCase();
+export const datacenter = (plek: string) => /^[a-z-]*/i.exec(plek)![0].toUpperCase();
 export const SYSTEEM = "Ubuntu 24.04";
 
 /** Een VPS uit hun prijslijst: per maand in centen zonder btw, los en met een jaar vooruit betaald. */
@@ -23,7 +23,7 @@ function maten(p: any): { cpus: number; ramGb: number; schijfGb: number } | null
   const t = p.blobs?.technical, g = (x: unknown) => (Number.isFinite(Number(x)) && Number(x) > 0 ? Number(x) : 0);
   const uit = { cpus: g(t?.cpu?.cores), ramGb: g(t?.memory?.size), schijfGb: g(t?.storage?.disks?.[0]?.capacity) };
   if (uit.cpus && uit.ramGb) return uit;
-  const m = /(\d+)-(\d+)-(\d+)$/.exec(String(p.invoiceName ?? "").trim()) ?? /-(\d+)-(\d+)-(\d+)$/.exec(String(p.planCode ?? ""));
+  const m = /(\d{1,4})-(\d{1,4})-(\d{1,4})$/.exec(String(p.invoiceName ?? "").trim()) ?? /-(\d{1,4})-(\d{1,4})-(\d{1,4})$/.exec(String(p.planCode ?? ""));
   return m ? { cpus: Number(m[1]), ramGb: Number(m[2]), schijfGb: Number(m[3]) } : null;
 }
 /** Bedragen in de catalogus staan in honderdmiljoensten van een euro. */

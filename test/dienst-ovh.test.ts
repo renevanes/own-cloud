@@ -7,7 +7,7 @@ import { extraStap } from "../src/broker/context.js";
 import { cleanupOrder, projectServers } from "../src/broker/ops.js";
 import { vergeetKlok } from "../src/broker/ovh/api.js";
 import { alle, zet, zetKopen } from "../src/broker/ovh/stand.js";
-import { leesCatalogus, vergeetCatalogus } from "../src/broker/ovh/winkel.js";
+import { datacenter, leesCatalogus, vergeetCatalogus } from "../src/broker/ovh/winkel.js";
 import { geefVrij, ovhRonde, reserveer } from "../src/broker/ovh/werk.js";
 import { checkPlacement, fillCosts, placementOptions, placementSizes } from "../src/broker/placement.js";
 import { ensureServerToken, proxyUrl } from "../src/broker/servers.js";
@@ -222,4 +222,9 @@ test("de sleutels nakijken: het zegt welke rechten ontbreken, en bestelt niets",
   const r = await ovhVpsCheck(f); assert.equal(r.ok, false); assert.match(r.detail, /ontbreken: DELETE \/order\/\*|POST \/order\/\*/);
   assert.equal((await ovhVpsCheck({ ...f, appSecret: "fout" })).ok, false);
   assert.ok(ovh.calls.every((c) => c.method === "GET"));
+});
+
+test("een plek die iemand zelf intypt, houdt de Dienst niet op", () => {
+  assert.deepEqual(["GRA11", "sbg5", "EU-WEST-PAR", ""].map(datacenter), ["GRA", "SBG", "EU-WEST-PAR", ""]);
+  const start = Date.now(); assert.equal(datacenter(`${"0".repeat(200_000)}x`), ""); assert.ok(Date.now() - start < 1000);
 });
