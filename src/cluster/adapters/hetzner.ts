@@ -11,6 +11,10 @@ import { leesHetzner, leesHetznerDns } from "../onderdelen/bij/hetzner.js";
 /** Basisadres: `api` (de serverproxy van een Eigen Cloud Dienst), EIGEN_HETZNER_API (tests) of de echte API. */
 export const hzBase = (f: { api?: string } = {}) => (f.api || process.env.EIGEN_HETZNER_API || "https://api.hetzner.cloud/v1").replace(/\/+$/, "");
 
+type Prijs = { net?: string; gross?: string };
+/** Hetzner geeft elke prijs met en zonder btw. Wij rekenen overal zonder. */
+const zonderBtw = (p: Prijs | undefined) => Number(p?.net ?? p?.gross);
+
 export class HetznerProvider implements Provider {
   readonly name = "hetzner";
   private base: string;
@@ -35,12 +39,12 @@ export class HetznerProvider implements Provider {
     const { json } = await api(`${this.base}/servers`, { method: "POST", headers: this.h(), body: JSON.stringify(body) });
     const srv = json.server;
     const v6net: string | undefined = srv.public_net?.ipv6?.ip;
-    const price = (srv.server_type?.prices as { location: string; price_monthly: { gross: string } }[] | undefined)?.find((p) => p.location === s.region);
+    const price = (srv.server_type?.prices as { location: string; price_monthly: Prijs }[] | undefined)?.find((p) => p.location === s.region);
     return {
       serverId: String(srv.id),
       ipv4: srv.public_net?.ipv4?.ip,
       ipv6: v6net ? v6net.replace(/\/\d+$/, "").replace(/::$/, "::1") : undefined,
-      monthlyCost: price ? Number(price.price_monthly.gross) : undefined,
+      monthlyCost: price ? zonderBtw(price.price_monthly) : undefined,
       country: this.country(s.region),
     };
   }
@@ -154,7 +158,7 @@ export const hetzner: ProviderAdapter = {
       const j = await getJson(`${hzBase(cfg)}/server_types?per_page=50`, { authorization: `Bearer ${cfg.token}` });
       return (j.server_types as any[])
         .filter((t) => teBestellen(t, region) && t.architecture === "x86" && t.prices?.some((p: any) => p.location === region))
-        .map((t) => ({ size: t.name, label: `${t.cores} vCPU, ${t.memory} GB`, ramGb: t.memory, cpus: t.cores, monthly: Number(t.prices.find((p: any) => p.location === region).price_monthly.gross) }))
+        .map((t) => ({ size: t.name, label: `${t.cores} vCPU, ${t.memory} GB`, ramGb: t.memory, cpus: t.cores, monthly: zonderBtw(t.prices.find((p: any) => p.location === region).price_monthly) }))
         .sort((a, b) => (a.monthly ?? 0) - (b.monthly ?? 0));
     },
     schijf: { inbegrepen: async (cfg) => Object.fromEntries(((await getJson(`${hzBase(cfg)}/server_types?per_page=50`, { authorization: `Bearer ${cfg.token}` })).server_types as { name: string; disk: number }[]).map((t) => [t.name, t.disk])) },
@@ -163,8 +167,18 @@ export const hetzner: ProviderAdapter = {
     // Het vaste adres staat apart in de prijslijst (docs.hetzner.cloud, GET /pricing); een IPv6-adres is gratis.
     async fetchBij(cfg, region) {
       const j = await getJson(`${hzBase(cfg)}/pricing`, { authorization: `Bearer ${cfg.token}` });
-      const p = Number((j.pricing?.primary_ips as any[] | undefined)?.find((x) => x.type === "ipv4")?.prices?.find((x: any) => x.location === region)?.price_monthly?.gross);
+      const p = zonderBtw((j.pricing?.primary_ips as any[] | undefined)?.find((x) => x.type === "ipv4")?.prices?.find((x: any) => x.location === region)?.price_monthly);
       return p > 0 ? p : null;
+    },
+    // Elk formaat heeft een eigen hoeveelheid verkeer naar buiten die erbij hoort (`included_traffic`, in bytes); daarboven geldt een prijs per TB van 2^40 bytes.
+    async fetchVerkeer(cfg, region) {
+      const j = await getJson(`${hzBase(cfg)}/pricing`, { authorization: `Bearer ${cfg.token}` }), vrij: Record<string, number> = {};
+      let gb = 0;
+      for (const t of (j.pricing?.server_types ?? []) as { name: string; prices?: { location: string; included_traffic?: number; price_per_tb_traffic?: Prijs }[] }[]) {
+        const p = t.prices?.find((x) => x.location === region), per = zonderBtw(p?.price_per_tb_traffic);
+        if (p?.included_traffic && per > 0) { vrij[t.name] = p.included_traffic / 1e9; gb = Math.max(gb, per / (2 ** 40 / 1e9)); }
+      }
+      return gb ? { gb, vrij } : null;
     },
   },
   storage: {
@@ -175,10 +189,10 @@ export const hetzner: ProviderAdapter = {
       { id: "hel1", label: "Helsinki", country: "FI", endpoint: "https://hel1.your-objectstorage.com" },
     ],
     keyHelp: "Cloud Console → je project → Object Storage → S3-sleutels aanmaken.",
-    // Hetzner rekent een vast basisbedrag per account (met 1 TB opslag en 1 TB verkeer) en daarboven per TB-uur.
-    // Het bedrag stond op 12-10-2026 niet leesbaar op de prijslijst (wordt met JavaScript geladen); daarom onbekend.
+    // Een vast bedrag per account met 1 TB opslag en 1 TB verkeer. Daarboven rekent Hetzner per TB-uur, iets minder dan nog een heel blok.
     pricePerGbMonth: null,
-    priceInfo: { vat: "excl", checked: "2026-10-12", source: "https://www.hetzner.com/storage/object-storage/", note: "Vast basisbedrag per maand met 1 TB opslag en 1 TB verkeer, daarboven per TB-uur; bedrag niet nagekeken" },
+    priceStep: { gb: 1000, price: 6.49 },
+    priceInfo: { stepGb: 1000, vat: "excl", checked: "2026-12-29", source: "https://www.hetzner.com/storage/object-storage/", note: "€ 6,49 per maand met 1 TB opslag en 1 TB verkeer, daarboven per TB-uur" },
   },
   dns: {
     name: "Hetzner DNS",

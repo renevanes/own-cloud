@@ -12,3 +12,20 @@
 [data-sec="compliance"] > .meer-status { margin-top: 12px; }
 [data-sec="compliance"] .form-msg:empty { display: none; }
 [data-sec="compliance"] :is(.meer-group, .meer-status) { max-width: 900px; }
+[data-sec="compliance"] .cp-taken { margin: 12px 0; }
+[data-sec="compliance"] details.fold details.fold > summary { padding-left: 8px; }
+#complianceDlg .cp-doen { flex-wrap: wrap; }
+#complianceDlg .cp-ai > :not(summary) { margin: 0 0 10px; }
+#complianceDlg .cp-ai [data-uit]:empty { display: none; }
+#complianceDlg .cp-ai [data-uit] > * { margin: 0 0 8px; }
+#complianceDlg .cp-ai summary svg { flex: none; margin-right: 8px; }
+#complianceDlg .cp-vinken > li > label.check { flex: none; margin-top: 8px; } #complianceDlg .cp-vinken > li > label.check:has(span) { flex: 1; margin-top: 0; }
+#complianceDlg .cp-vooraf { max-height: 200px; overflow: auto; font-size: var(--fs-small); }
+#complianceDlg :is(.cp-keuzes, .cp-vinken) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+#complianceDlg :is(.cp-keuzes, .cp-vinken) small { display: block; color: var(--muted); overflow-wrap: anywhere; }
+#complianceDlg .cp-vinken li { align-items: flex-start; }
+#complianceDlg .cp-vinken summary { padding: 6px 0; overflow-wrap: anywhere; cursor: pointer; }
+#complianceDlg .cp-vinken dl { margin: 0 0 8px; font-size: var(--fs-small); overflow-wrap: anywhere; }
+#complianceDlg .cp-vinken dt { color: var(--muted); }
+#complianceDlg .cp-vinken dd { margin: 0 0 6px; }
+#complianceDlg .cp-vinken ul { margin: 0; padding-left: 18px; font-size: var(--fs-small); overflow-wrap: anywhere; }

@@ -96,7 +96,7 @@ export function createProfiel({ api, esc, section, me, houdBij }) {
         <p class="muted">Je hoort het een dag van tevoren en kunt het tegenhouden. Er gaat pas een server weg als alles over is en herstellen uit de back-up is getest.</p>
         ${p.adresVanzelf ? "" : `<p class="note">Je houdt je DNS zelf bij. Een server met je gegevens gaat daarom nooit vanzelf weg. Dat doe je met Nu doorvoeren: je cloud zegt dan wat je in je DNS aanpast. De scheidsrechter verhuist wel vanzelf.</p>`}
         <p class="error" role="alert"></p><button class="primary" ${bezig ? "disabled" : ""}>Opslaan</button></form>` : ""}
-      <p class="muted" data-nofold>${!p.sleutels ? "Je cloud heeft nog geen sleutel om zelf servers te maken." : p.prijzen?.nagekeken ? `Prijzen nagekeken op ${moment(p.prijzen.nagekeken)}, bij de meeste zonder btw.` : "Prijzen komen van de aanbieder zelf, bij de meeste zonder btw."} <a href="#instellingen/${p.sleutels ? "prijzen" : "clouds"}">${p.sleutels ? "Alle prijzen" : "Aanbieders"}</a></p>`;
+      <p class="muted" data-nofold>${!p.sleutels ? "Je cloud heeft nog geen sleutel om zelf servers te maken." : p.prijzen?.nagekeken ? `Prijzen nagekeken op ${moment(p.prijzen.nagekeken)}, zonder btw.` : "Prijzen komen van de aanbieder zelf, zonder btw."} <a href="#instellingen/${p.sleutels ? "prijzen" : "clouds"}">${p.sleutels ? "Alle prijzen" : "Aanbieders"}</a></p>`;
     if (!v) fold.open = "Kies een profiel";
     foldSections(root, fold);
 

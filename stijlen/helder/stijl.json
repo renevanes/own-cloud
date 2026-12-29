@@ -1,0 +1,23 @@
+{
+  "id": "helder",
+  "naam": "Helder",
+  "versie": 1,
+  "bouwstenen": 3,
+  "over": {
+    "nl": "Je dag onder een lucht die meeloopt met de tijd, met wat er op je wacht eronder. Wit, rustig en gemaakt om mee te werken.",
+    "en": "Your day under a sky that moves with the time, with what is waiting for you below. White, calm and made for work."
+  },
+  "kleur": { "h": 80, "c": 0.12, "kleur": "#17181b", "tweede": "#ee431d" },
+  "hoeken": "rond",
+  "letter": "Inter",
+  "vormen": {},
+  "opbouw": {
+    "vandaag": {
+      "telefoon": ["lucht", ["week", "tijdlijn"], { "la": ["wacht", "rest"] }],
+      "computer": [{ "breed": 6, "stukken": ["lucht", ["wacht"], "rest"] }, { "breed": 5, "stukken": [["week", "tijdlijn"]] }]
+    },
+    "mail": { "naast": ["tijdlijn"] },
+    "bericht": { "onder": ["antwoord"] },
+    "balk": { "telefoon": "plus", "computer": "breed" }
+  }
+}

@@ -9,6 +9,7 @@
 import type { FastifyInstance } from "fastify";
 import { requireAuth, requireOwner, uid } from "../auth.js";
 import { integer, list, object, string } from "../apiContract.js";
+import { termijnenMee } from "../bewaartermijn/vast.js";
 import { createFolder, freeName } from "../bestanden/store.js";
 import { runtime } from "../cluster/runtime.js";
 import { db } from "../db.js";
@@ -75,7 +76,7 @@ const DOE: Record<string, (van: number, naar: number, naam: string) => void> = {
     const map = createFolder(naar, null, freeName(naar, null, `Van ${naam.replace(/[/\\]/g, "-")}`, true));
     deelVerder("file", van, naar);
     for (const t of ["file_versions", "file_text", "opslag_vast"]) db.prepare(`UPDATE ${t} SET user_id=? WHERE file_id IN (${levend})`).run(naar, van);
-    db.prepare("UPDATE files SET parent_id=CASE WHEN parent_id IS NULL THEN ? ELSE parent_id END, user_id=? WHERE user_id=? AND deleted_at IS NULL").run(map.id, naar, van);
+    db.prepare("UPDATE files SET parent_id=CASE WHEN parent_id IS NULL THEN ? ELSE parent_id END, user_id=? WHERE user_id=? AND deleted_at IS NULL").run(map.id, naar, van); termijnenMee("bestanden", van, naar);
   },
   fotos(van, naar, naam) {
     // Dezelfde foto bij allebei: die van de ander blijft, en komt in de albums waar deze in zat.
@@ -105,7 +106,7 @@ const DOE: Record<string, (van: number, naar: number, naam: string) => void> = {
     db.prepare("UPDATE contacts SET user_id=? WHERE user_id=? AND id NOT IN (SELECT contact_id FROM contact_boek)").run(naar, van);
   },
 };
-const MAIL = ["messages", "mail_labels", "mail_rules", "mail_rule_extra", "mail_lijst", "mail_afzender", "mail_snooze", "mail_drafts", "imap_uids", "imap_folders", "bijlage_tekst"];
+const MAIL = ["messages", "mail_labels", "mail_rules", "mail_rule_extra", "mail_lijst", "mail_afzender", "spam_model", "spam_geleerd", "spam_oordeel", "nepmail", "mail_snooze", "mail_drafts", "imap_uids", "imap_folders", "bijlage_tekst"];
 
 /** Voert het uit en sluit het account. Geeft het nummer van het nieuwe postvak terug, als dat er kwam. */
 export function voerUit(p: Pick<Plan, "user_id" | "naar" | "delen" | "adres">): number | null {
@@ -116,7 +117,7 @@ export function voerUit(p: Pick<Plan, "user_id" | "naar" | "delen" | "adres">): 
     if (u.localpart && (p.adres || delen.has("mail"))) {
       vak = maakPostvak({ name: `Mail van ${u.name}`.slice(0, 60), localpart: u.localpart, kind: "adres", members: [naar] });
       if (p.adres) zet(["adressen"], van, vak);
-      if (delen.has("mail")) zet(MAIL, van, vak);
+      if (delen.has("mail")) { zet(MAIL, van, vak); termijnenMee("mail", van, vak); }
     }
     for (const [deel, doe] of Object.entries(DOE)) if (delen.has(deel)) doe(van, naar, u.name);
     if (delen.has("adresboeken")) deelVerder("addressbook", van, naar);

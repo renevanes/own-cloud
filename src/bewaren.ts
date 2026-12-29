@@ -7,6 +7,8 @@ import { registreerInstelling } from "./beleid/lijst.js";
 
 const langst = (a: number, b: number) => Math.max(a, b), kortst = (a: number, b: number) => Math.min(a, b), DAG = 864e5;
 
+registreerInstelling({ id: "mail-weg-bewaren", naam: "Hoe lang weggegooide mail en spam blijven", uitleg: "Daarna wist je cloud ze voorgoed. De tijd begint te lopen als je dit kiest, dus er is nooit meteen iets weg.",
+  soort: "getal", vak: "bewaren", standaard: 0, strengst: (a: number, b: number) => (a && b ? Math.max(a, b) : 0), keuzes: [[0, "Tot iemand het leegt"], [365, "Een jaar"], [90, "90 dagen"], [60, "60 dagen"], [30, "30 dagen"]] });
 registreerInstelling({ id: "oude-versies", naam: "Hoe lang oude versies blijven", uitleg: "Zo haal je terug wat er eerst in een bestand of notitie stond. Is je ruimte bijna op, dan gaan de oudste eerder weg.",
   soort: "getal", vak: "bewaren", standaard: 30, strengst: langst, keuzes: [[30, "30 dagen"], [60, "60 dagen"], [90, "90 dagen"], [180, "Een half jaar"], [365, "Een jaar"]] });
 registreerInstelling({ id: "oude-versies-aantal", naam: "Hoeveel oude versies per bestand of notitie", uitleg: "Meer dan dit, dan gaat de oudste weg.",
@@ -33,6 +35,8 @@ registreerInstelling({ id: "oude-databases", naam: "Oude databases zelf opruimen
   soort: "aan", vak: "bewaren", standaard: true, alleenCloud: true });
 registreerInstelling({ id: "back-ups-bewaren", naam: "Hoe lang elke back-up blijft", uitleg: "Zo lang kun je naar elk moment terug. Van daarvoor blijft er één back-up per maand, de rest gaat voorgoed weg. Bij Back-uptests zie je eerst wat dat is.",
   soort: "getal", vak: "bewaren", standaard: 0, alleenCloud: true, keuzes: [[0, "Altijd"], [365, "Een jaar"], [183, "Een half jaar"], [92, "Drie maanden"]] });
+registreerInstelling({ id: "nepmail-bewaren", naam: "Hoe lang gemelde nepmail in de lijst blijft", uitleg: "Zo lang waarschuwt je cloud ook anderen voor dezelfde links. Het gaat om de melding, niet om de mail zelf.",
+  soort: "getal", vak: "bewaren", standaard: 365, alleenCloud: true, keuzes: [[90, "90 dagen"], [180, "Een half jaar"], [365, "Een jaar"], [730, "Twee jaar"]] });
 registreerInstelling({ id: "link-duur", naam: "Hoe lang een nieuwe link werkt", uitleg: "Dit staat klaar als je iets met een link deelt. Per link kun je iets anders kiezen.",
   soort: "getal", vak: "delen", standaard: 7, strengst: kortst, keuzes: [[1, "1 dag"], [7, "7 dagen"], [30, "30 dagen"], [90, "90 dagen"]] });
 registreerInstelling({ id: "mail-per-uur", naam: "Mail naar buiten per uur", uitleg: "Zoveel ontvangers buiten je cloud mag iemand hooguit per uur mailen. Lager beperkt de schade als een account gestolen wordt.",
@@ -40,6 +44,8 @@ registreerInstelling({ id: "mail-per-uur", naam: "Mail naar buiten per uur", uit
 registreerInstelling({ id: "mail-per-dag", naam: "Mail naar buiten per dag", uitleg: "Zoveel ontvangers buiten je cloud mag iemand hooguit per dag mailen.",
   soort: "getal", vak: "server", standaard: 300, alleenCloud: true, keuzes: [[25, "25 ontvangers"], [50, "50 ontvangers"], [100, "100 ontvangers"], [200, "200 ontvangers"], [300, "300 ontvangers"]] });
 
+/** 0 = tot iemand de prullenbak zelf leegt. */
+export const mailWegDagen = (userId: number) => geldt("mail-weg-bewaren", userId).waarde as number;
 export const versieDagen = (userId: number) => geldt("oude-versies", userId).waarde as number;
 export const versieAantal = (userId: number) => geldt("oude-versies-aantal", userId).waarde as number;
 export const meldingenGrens = (userId: number, nu: number) => nu - (geldt("meldingen-bewaren", userId).waarde as number) * DAG;

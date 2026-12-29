@@ -19,6 +19,7 @@ import { euro, r2, serverPrice, storeOfferId } from "./costs.js";
 import { isNotLeader } from "./fence.js";
 import { aanbieder, vastePrijs, wisOpslagPrijzen, zetOpslagPrijzen } from "./lagen.js";
 import type { ClusterService } from "./service.js";
+import { SCALEWAY_ADRES, scalewaySchijf, vastOphalen, vastVerkeer, type Verkeer } from "./tarieven.js";
 
 registreerSoort({ id: "kosten.prijs", onderdeel: "cloud", naam: "Een prijs is veranderd", uitleg: "Een aanbieder vraagt voortaan meer of minder voor iets wat je cloud gebruikt.", standaard: { telefoon: false, computer: false, belang: "stil" }, eigenaar: true,
   doen: ["Je hoeft niets te doen. Je cloud rekent al met de nieuwe prijs.", "Wil je iets anders? Bij Profiel zie je of er een voordeligere plek is."], knop: "Naar Prijzen" });
@@ -32,12 +33,13 @@ const NA_FOUT = UUR;
 
 /**
  * Wat een server kost bovenop de prijs van het formaat, in euro per maand: vast adres en schijf van 25 GB. Alleen waar de aanbieder
- * dat apart rekent en de adapter het niet zelf opzoekt (fetchBij). Nagekeken 24-12-2026: Scaleway € 0,004 per uur voor het adres en
- * € 0,000118 per GB per uur; Hetzner € 0,50; OVHcloud € 0,0027 per uur voor het adres.
+ * dat apart rekent en de adapter het niet zelf opzoekt (fetchBij). Scaleway: tarieven.ts, nagekeken 29-12-2026. De rest 24-12-2026:
+ * Hetzner € 0,50; OVHcloud € 0,0027 per uur voor het adres.
  */
-const ERBIJ: Record<string, number> = { scaleway: 0.004 * 730 + 25 * 0.000118 * 730, hetzner: 0.5, ovh: 0.0027 * 730 };
+const erBij = (id: string, nu = Date.now()) => ({ scaleway: SCALEWAY_ADRES + 25 * scalewaySchijf(nu), hetzner: 0.5, ovh: 0.0027 * 730 })[id] ?? 0;
 
-export interface Lijst { at: number; sizes: SizeOption[]; schijf: Record<string, number>; bij: number }
+/** `verkeer`: wat verkeer naar buiten kost, als de aanbieder dat doorgeeft. `netto`: Hetzner zonder btw; een lijst van vóór 29-12-2026 was met. */
+export interface Lijst { at: number; sizes: SizeOption[]; schijf: Record<string, number>; bij: number; verkeer?: { gb: number; vrij: Record<string, number> } | null; netto?: true }
 type Inhoud = Omit<Lijst, "at"> | OpslagPrijzen;
 type Soort = "servers" | "opslag";
 interface Rij { aanbieder: string; regio: string; soort: Soort; nagekeken: number; gevraagd: number; fout: "sleutel" | "weg" | null; inhoud: string }
@@ -69,20 +71,20 @@ function bronnen(svc: ClusterService): Bron[] {
 /** Zo ver mag een gevonden prijs voor opslag van de vaste prijs af liggen. Verder weg betekent dat we de prijslijst verkeerd lezen. */
 const KLOPT = 4;
 async function haalOpslag(b: Bron): Promise<OpslagPrijzen> {
-  const s = getAdapter(b.id)!.storage!, p = await s.fetchPrijzen!(b.regio), vast = { gewoon: s.pricePerGbMonth ?? null, zuinig: vastePrijs(b.id, "zuinig"), archief: vastePrijs(b.id, "archief") };
-  const goed = Object.fromEntries((["gewoon", "zuinig", "archief"] as const).filter((l) => p[l] && (vast[l] === null || (p[l]! < vast[l]! * KLOPT && p[l]! > vast[l]! / KLOPT))).map((l) => [l, p[l]!]));
+  const s = getAdapter(b.id)!.storage!, p = await s.fetchPrijzen!(b.regio), vast = { gewoon: s.pricePerGbMonth ?? null, zuinig: vastePrijs(b.id, "zuinig"), archief: vastePrijs(b.id, "archief"), verkeer: vastVerkeer("opslag", b.id)?.gb ?? null, ophalen: vastOphalen(b.id) };
+  const goed = Object.fromEntries((["gewoon", "zuinig", "archief", "verkeer", "ophalen"] as const).filter((l) => p[l] && (vast[l] === null || (p[l]! < vast[l]! * KLOPT && p[l]! > vast[l]! / KLOPT))).map((l) => [l, p[l]!]));
   if (!Object.keys(goed).length) throw new Error("leeg");
   return goed;
 }
 /** `stil`: de eigenaar veranderde zelf iets, dus een prijs die weg is hoort weg te zijn. */
 async function haalServers(svc: ClusterService, b: Bron, oud: Rij | undefined, stil: boolean): Promise<Omit<Lijst, "at">> {
   const s = getAdapter(b.id)!.servers!, velden = svc.cfg.providers[b.id] as Record<string, string>;
-  const [sizes, schijf, bij] = await Promise.all([s.fetchSizes(velden, b.regio), s.schijf?.inbegrepen?.(velden, b.regio).catch(() => null), s.fetchBij?.(velden, b.regio).catch(() => null)]);
+  const [sizes, schijf, bij, verkeer] = await Promise.all([s.fetchSizes(velden, b.regio), s.schijf?.inbegrepen?.(velden, b.regio).catch(() => null), s.fetchBij?.(velden, b.regio).catch(() => null), s.fetchVerkeer?.(velden, b.regio).catch(() => null)]);
   // Een prijslijst die even weg is geeft formaten zonder prijs. Dan is wat we al hadden beter.
   if (!stil && oud?.nagekeken && sizes.every((x) => x.monthly === null) && uit(oud).sizes.some((x) => x.monthly !== null)) throw new Error("leeg");
-  const los = bij ?? ERBIJ[b.id] ?? 0;
+  const los = bij ?? erBij(b.id);
   // In een eigen prijs zit alles al; `los` komt er overal weer bij.
-  return { sizes: sizes.map(({ alles, ...x }) => (alles ? { ...x, monthly: Math.max(0, x.monthly! - los) } : x)), schijf: schijf ?? {}, bij: los };
+  return { sizes: sizes.map(({ alles, ...x }) => (alles ? { ...x, monthly: Math.max(0, x.monthly! - los) } : x)), schijf: schijf ?? {}, bij: los, netto: true, ...(verkeer ? { verkeer } : {}) };
 }
 
 /** Prijzen naast elkaar om te vergelijken: per formaat, of per 100 GB opslag (per GB is het een fractie van een cent). */
@@ -95,6 +97,8 @@ interface Verschil { wat: string; oud: number; nieuw: number }
 function bewaar(svc: ClusterService, b: Bron, nu: number, r: { inhoud: Inhoud } | { fout: "sleutel" | "weg" }, stil = false): Verschil[] {
   if (!svc.db) return [];
   const oud = rij(svc, b), anders: Verschil[] = [];
+  // Een lijst van Hetzner van voor de overstap naar bedragen zonder btw: dat verschil is geen andere prijs.
+  if (oud && b.id === "hetzner" && b.soort === "servers" && !(JSON.parse(oud.inhoud) as Partial<Lijst>).netto) stil = true;
   if (!stil && "inhoud" in r && oud?.nagekeken) {
     const was = vergelijkbaar(b.soort, JSON.parse(oud.inhoud) as Inhoud);
     for (const [wat, nieuw] of vergelijkbaar(b.soort, r.inhoud)) if (was.has(wat) && was.get(wat) !== nieuw) anders.push({ wat, oud: was.get(wat)!, nieuw });
@@ -114,6 +118,8 @@ const ZIN: Record<string, (plek: string, nu: string, was: string) => string> = {
   gewoon: (plek, nu, was) => `100 GB gewone opslag in ${plek} kost nu ${nu} per maand. Dat was ${was}.`,
   zuinig: (plek, nu, was) => `100 GB goedkope opslag in ${plek} kost nu ${nu} per maand. Dat was ${was}.`,
   archief: (plek, nu, was) => `100 GB in het archief in ${plek} kost nu ${nu} per maand. Dat was ${was}.`,
+  verkeer: (plek, nu, was) => `100 GB verkeer uit je opslag in ${plek} kost nu ${nu}. Dat was ${was}.`,
+  ophalen: (plek, nu, was) => `100 GB uit het archief halen in ${plek} kost nu ${nu}. Dat was ${was}.`,
 };
 /** Alleen wat je gebruikt is een bericht waard. De rest staat op het scherm Prijzen. */
 function vertel(svc: ClusterService, b: Bron, anders: Verschil[], nu: number) {
@@ -215,7 +221,20 @@ export function serverPrijs(svc: ClusterService, n: { provider: string; region: 
 /** Wat er bij een server op deze plek los bij komt: vast adres en schijf. */
 export function prijsBij(svc: ClusterService, id: string, regio: string | null): number {
   const r = regio ? rij(svc, { id, regio, soort: "servers" }) : undefined;
-  return r?.nagekeken ? uit(r).bij : ERBIJ[id] ?? 0;
+  return r?.nagekeken ? uit(r).bij : erBij(id);
+}
+/** Wat verkeer naar buiten kost bij deze aanbieder: uit de eigen lijst, anders de vaste prijs. undefined = onbekend. `size`: het formaat van de server. */
+export function verkeerPrijs(svc: ClusterService, soort: Soort, id: string, regio: string, size?: string | null): Verkeer | undefined {
+  const vast = vastVerkeer(soort, id), r = rij(svc, { id, regio, soort });
+  if (!vast || !r?.nagekeken) return vast;
+  if (soort === "opslag") return { ...vast, gb: (JSON.parse(r.inhoud) as OpslagPrijzen).verkeer ?? vast.gb };
+  const v = uit(r).verkeer;
+  return v ? { ...vast, gb: v.gb, vrij: v.vrij[size ?? ""] ?? vast.vrij } : vast;
+}
+/** Wat een GB uit het archief halen hier kost. null = deze aanbieder heeft geen archief, of de prijs is onbekend. */
+export function ophaalPrijs(svc: ClusterService, id: string, regio: string): number | null {
+  const r = rij(svc, { id, regio, soort: "opslag" });
+  return (r?.nagekeken ? (JSON.parse(r.inhoud) as OpslagPrijzen).ophalen : undefined) ?? vastOphalen(id);
 }
 
 /** Voor onder een scherm: sinds wanneer de prijzen kloppen (de oudste telt), en bij wie nakijken nu niet lukt. */
@@ -243,7 +262,7 @@ function scherm(svc: ClusterService) {
         return plek ? [{ id: r.regio, plek: plek.label, aantal: l.sizes.length, vanaf: g ? r2(g.monthly! + l.bij) : null, nagekeken: r.nagekeken }] : [];
       }).sort((x, y) => (x.vanaf ?? Infinity) - (y.vanaf ?? Infinity));
       return {
-        id, naam: a.name, btw: id === "hetzner", nagekeken: hier.length ? Math.min(...hier.map((r) => r.nagekeken)) : null, fout: mis[0]?.fout ?? null, plekken,
+        id, naam: a.name, nagekeken: hier.length ? Math.min(...hier.map((r) => r.nagekeken)) : null, fout: mis[0]?.fout ?? null, plekken,
         servers: nodes.filter((n) => n.provider === id).map((n) => { const p = serverPrijs(svc, n); return { plek: a.servers?.regions.find((r) => r.id === n.region)?.label ?? n.region ?? "", size: n.size ?? "", bedrag: p === null ? null : r2(p + prijsBij(svc, id, n.region)) }; }),
         opslag: opslagVan(svc, id),
       };

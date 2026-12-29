@@ -16,6 +16,7 @@ import { lastSeq } from "./changelog.js";
 import type { Placement } from "./config.js";
 import { place } from "./places.js";
 import type { ClusterService, NodeRow } from "./service.js";
+import { noteerTijdelijk } from "./tijdelijk.js";
 import { magNieuw } from "./toets/eisen.js";
 
 export type ExtraKeuze = "" | "zelfde" | "ander";
@@ -74,6 +75,17 @@ export async function bereikbaar(svc: ClusterService, n: NodeRow): Promise<boole
   } catch { return false; } finally { void agent.close().catch(() => {}); }
 }
 
+const nodeVan = (svc: ClusterService, taak: string) => { try { return (JSON.parse((svc.db!.prepare("SELECT state FROM cluster_jobs WHERE id = ?").get(taak) as { state: string } | undefined)?.state ?? "{}") as { nodeId?: string }).nodeId ?? ""; } catch { return ""; } };
+/** De extra servers die er nu staan of in aanbouw zijn. Ze horen niet bij wat je cloud elke maand kost. */
+export const extraServers = (svc: ClusterService) => new Set((lees<{ taken: string[] }>(svc, INST)?.taken ?? []).map((t) => nodeVan(svc, t)).filter(Boolean));
+/** Alle extra servers zijn weg: schrijf op wat ze kostten. Een aanbieder rekent elk begonnen uur. */
+function noteerKosten(svc: ClusterService, ids: string[]) {
+  for (const id of ids) {
+    const n = svc.nodes("status IN ('removed','failed')").find((x) => x.id === id), prijs = n?.server_id ? svc.serverKost(n) : null;
+    if (n && prijs !== null) noteerTijdelijk(svc, { at: n.updated, aanbieder: n.provider, wat: "update", bedrag: (Math.max(1, Math.ceil((n.updated - n.created) / 3600e3)) * prijs) / 730 });
+  }
+}
+
 /**
  * Elke halve minuut op de leider: is de update voorbij (of duurt hij veel te lang), dan gaan de extra servers weg. Een dataserver alleen als
  * een andere dataserver alles heeft.
@@ -85,9 +97,8 @@ export async function ruimExtraOp(svc: ClusterService, nu = Date.now()) {
   const open = (s?: string) => s === "pending" || s === "running";
   if (open(taak(e.job)?.status) && nu - e.sinds < MAX) return;
   if (e.taken.some((id) => open(taak(id)?.status))) return; // een server in aanbouw wordt klaar, of ruimt zichzelf op
-  const over = e.taken.map((id) => { try { return JSON.parse(taak(id)?.state ?? "{}").nodeId as string; } catch { return ""; } })
-    .flatMap((id) => svc.nodes().filter((n) => n.id === id));
-  if (!over.length) { svc.setSettingRaw(INST, ""); return; }
+  const ids = e.taken.map((id) => nodeVan(svc, id)), over = ids.flatMap((id) => svc.nodes().filter((n) => n.id === id));
+  if (!over.length) { noteerKosten(svc, ids); svc.setSettingRaw(INST, ""); return; }
   if (svc.db!.prepare("SELECT 1 FROM cluster_jobs WHERE status IN ('pending','running') AND type IN ('remove','move','update')").get()) return;
   // Eerst de dataserver: zolang de scheidsrechter er is, blijft er een meerderheid.
   const n = over.sort((a, b) => a.kind.localeCompare(b.kind))[0], extra = new Set(over.map((x) => x.id)), last = lastSeq(svc.db!);

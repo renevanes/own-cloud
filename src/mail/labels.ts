@@ -3,7 +3,9 @@ import { db } from "../db.js";
 import { requireAuth, uid } from "../auth.js";
 import { integer, list, object, string } from "../apiContract.js";
 import { forgetSnooze } from "./snooze.js";
+import { verplaatst } from "./spam/leren.js";
 import { assertRegels } from "./regelsKlaar.js";
+import { labelAnders, magLabelAf, magMailNaar } from "../bewaartermijn/vast.js";
 
 /** Labels staan als lijstje bij elk bericht. mail_labels onthoudt daarnaast welke je zelf maakte, ook als er nog geen mail in zit. */
 export function cleanLabel(name: string): string {
@@ -47,6 +49,7 @@ export function labelRoutes(app: FastifyInstance) {
     if (to && to.toLowerCase() !== from.toLowerCase()) to = existing(me, to);
     if (to === from) return { ok: true, name: to };
     db.transaction(() => {
+      labelAnders(me, from, to);
       for (const id of db.prepare("SELECT id FROM messages WHERE user_id=? AND labels <> '[]' AND EXISTS (SELECT 1 FROM json_each(messages.labels) WHERE value=?)").pluck().all(me, from) as number[])
         setLabels(id, (l) => l.flatMap((x) => (x === from ? (to ? [to] : []) : [x])));
       db.prepare("DELETE FROM mail_labels WHERE user_id=? AND name=?").run(me, from);
@@ -65,6 +68,8 @@ export function labelRoutes(app: FastifyInstance) {
   }, async (req) => {
     const me = uid(req), b = req.body, add = b.addLabel ? existing(me, cleanLabel(b.addLabel)) : null;
     if (add) assertRegels();
+    if (b.folder) magMailNaar(me, b.ids, b.folder);
+    if (b.removeLabel) magLabelAf(me, b.ids, b.removeLabel);
     const find = db.prepare("SELECT id, folder, (SELECT until FROM mail_snooze s WHERE s.message_id=messages.id AND s.returned IS NULL) AS until FROM messages WHERE id=? AND user_id=?");
     const change = db.prepare("UPDATE messages SET folder=COALESCE(?,folder), is_read=COALESCE(?,is_read), is_starred=COALESCE(?,is_starred) WHERE id=?");
     const flag = (v?: boolean) => (v === undefined ? null : Number(v));
@@ -72,7 +77,7 @@ export function labelRoutes(app: FastifyInstance) {
       const rows = [...new Set(b.ids)].map((id) => find.get(id, me) as { id: number; folder: string; until: number | null } | undefined).filter((r) => !!r);
       for (const r of rows) {
         if (b.folder !== undefined || b.is_read !== undefined || b.is_starred !== undefined) change.run(b.folder ?? null, flag(b.is_read), flag(b.is_starred), r.id);
-        if (b.folder && b.folder !== r.folder) forgetSnooze(r.id);
+        if (b.folder && b.folder !== r.folder) { forgetSnooze(r.id); verplaatst(me, r.id, r.folder, b.folder); }
         if (add) addLabel(r.id, add);
         if (b.removeLabel) setLabels(r.id, (l) => l.filter((x) => x !== b.removeLabel));
       }

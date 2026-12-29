@@ -68,6 +68,23 @@ test("zwart maken haalt de tekst echt weg en laat het origineel staan", async ({
   expect(await lees(page, nieuw.id)).toEqual(["0:EEN", "0:", "0:DRIE"]); expect(await lees(page, f.id)).toEqual(["0:EEN", "0:TWEE", "0:DRIE"]);
 });
 
+test("zoeken en zwart maken: eerst de lijst, dan de vlakken, en in het nieuwe bestand is het nergens meer te vinden", async ({ page, request }) => {
+  const { PDFDocument, StandardFonts } = await lib(), doc = await PDFDocument.create(), letter = await doc.embedFont(StandardFonts.Helvetica), zet = (regels: string[]) => { const p = doc.addPage([420, 595]); regels.forEach((r, i) => p.drawText(r, { x: 30, y: 540 - i * 24, size: 13, font: letter })); return p; };
+  doc.setTitle("Contract Willemijn Iljitsj"); zet(["Geachte mevrouw Willemijn Iljitsj,", "Uw nummer is 111222333 en u woont op", "Dorpsstraat 12, 1234 AB Utrecht."]); zet(["Alleen algemene voorwaarden."]); const p = zet(["Willemijn Iljitsj betaalt op NL91 ABNA 0417 1643 00.", "Project Zilvermeeuw begint in mei."]);
+  const veld = doc.getForm().createTextField("mail"); veld.setText("willemijn@voorbeeld.nl"); veld.addToPage(p, { x: 30, y: 300, width: 200, height: 20 }); zet([]);
+  await request.post("/api/bestanden/upload", { headers: kop, multipart: { file: { name: "Contract Willemijn Iljitsj.pdf", mimeType: "application/pdf", buffer: Buffer.from(await doc.save()) } } });
+  const f = (await items(page)).find((x) => x.naam.startsWith("Contract"))!; await page.goto(`/#deel/pdf/${f.id}`); await expect(deel(page).locator(".pb-blad canvas")).toHaveCount(4);
+  await knop(page, "Zwart maken").click(); const venster = page.locator("#pdfZwartDlg"); await venster.locator("textarea").fill("zilvermeeuw"); await foto(page, "zoekzwart"); await venster.getByRole("button", { name: "Zoeken" }).click();
+  await expect(venster.locator(".pb-gevonden label")).toHaveCount(6); await expect(venster).toContainText("2 keer, op bladzijden 1, 3"); await expect(venster).toContainText("Op bladzijde 4 staat geen tekst"); await expect(venster).toContainText("willemijn@voorbeeld.nl"); await foto(page, "gevonden");
+  await venster.getByRole("button", { name: "Maak 7 plekken zwart" }).click(); const dlg = page.locator("#pdfSchrijfDlg"); await expect(dlg.locator(".pb-ding.zwart")).toHaveCount(3); await foto(page, "gevonden-zwart");
+  await dlg.getByRole("button", { name: "Annuleren" }).click(); await expect(dlg).toBeHidden(); await expect(deel(page).locator(".pb-stand")).toContainText("7 plekken zijn zwart");
+  // Nog eens zoeken vindt niets meer: wat al zwart is telt niet mee.
+  await knop(page, "Zwart maken").click(); await venster.getByRole("button", { name: "Zoeken" }).click(); await expect(venster).toContainText("Er is niets gevonden"); await venster.getByRole("button", { name: "Sluiten" }).last().click();
+  await knop(page, "Opslaan").click(); await expect(page.locator("dialog[open] [name=v]")).toHaveValue("Contract (zwart gemaakt).pdf"); await page.locator("dialog[open] .primary").click(); await expect(page.locator("#schermTitel")).toHaveText("Contract (zwart gemaakt).pdf");
+  const nieuw = (await items(page)).find((x) => x.naam.includes("zwart"))!; expect(await lees(page, nieuw.id)).toEqual(["0:", "0:Alleen algemene voorwaarden.", "0:", "0:"]);
+  const bytes = Buffer.from(await (await request.get(`/api/bestanden/${nieuw.id}/bewerken`, { headers: kop })).body()), na = await PDFDocument.load(bytes); expect(na.getTitle() ?? "").toBe(""); expect(na.getForm().getFields()).toHaveLength(0);
+});
+
 test("zelf beginnen met bestanden van dit toestel, een reeks kiezen en apart opslaan", async ({ page }) => {
   await page.goto("/#deel/pdf"); await expect(deel(page).locator(".file-row")).toContainText("Stukken.pdf"); await foto(page, "begin");
   await deel(page).locator(".pb-bestand").setInputFiles([{ name: "A.pdf", mimeType: "application/pdf", buffer: stukken }, { name: "kapot.pdf", mimeType: "application/pdf", buffer: Buffer.from("niets") }]);

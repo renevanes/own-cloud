@@ -1,7 +1,7 @@
 import { googleKnop } from "/shared/googleknop.js";
 import { icoon } from "/shared/iconen.js";
 
-const SOORT = { boekhouden: ["Boekhouden", "bon"], betalen: ["Betalen", "betaal"], videobellen: ["Videobellen", "film"], bestanden: ["Bestanden", "map"], agenda: ["Agenda's en contacten", "agenda"] };
+const SOORT = { boekhouden: ["Boekhouden", "bon"], betalen: ["Betalen", "betaal"], videobellen: ["Videobellen", "film"], bestanden: ["Bestanden", "map"], agenda: ["Agenda's en contacten", "agenda"], ai: ["AI van buiten", "assistent"] };
 
 /** Google vraagt om elk recht apart (src/koppelingen/googlerechten.ts). Hier staat waar het voor is. */
 const RECHTEN = `<details class="fold"><summary>Waar Google toestemming voor vraagt</summary><ul class="feature-list">

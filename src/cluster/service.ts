@@ -60,6 +60,8 @@ import { prijsRonde } from "./prijzen.js";
 import { profielRonde } from "./profiel.js";
 import { toetsRonde } from "./toets/ronde.js";
 import { verbruikRonde } from "./verbruik.js";
+import { meterstand } from "./verkeermeter.js";
+import { verkeerRonde, volgAlles } from "./verkeerstand.js";
 import { aanbieder, opslagPrijs } from "./lagen.js";
 import { Elders, type VerdeelStand } from "./verdelen.js";
 import { door } from "../stroom.js";
@@ -130,11 +132,11 @@ export class ClusterService {
   private healthRunning = false;
   private firewallRunning = false;
   /** Bytes per opslag (voor de kostenschatting), hooguit eens per 6 uur gemeten. */
-  storeBytes = new Map<string, { at: number; bytes: number | null; /** Gemiddeld per GB, als er ook goedkopere klassen in gebruik zijn. */ prijs: number | null; archief: boolean }>();
+  storeBytes = new Map<string, { at: number; bytes: number | null; /** Gemiddeld per GB, als er ook goedkopere klassen in gebruik zijn. */ prijs: number | null; archief: boolean; /** Oude versies, eens per dag. bytes null: de sleutel mag het niet zien. */ oud?: { at: number; bytes: number | null; kosten: number | null } }>();
   /** Laatste stand van de kosten (null: nog niet berekend). */
   costs: Stand | null = null;
   /** Per opslag wat erin staat en wat dat kost, van dezelfde meting als `costs`. */
-  opslagMaten: { name: string; provider: string | null; bytes: number | null; pricePerGbMonth: number | null; step: { gb: number; price: number } | null; archief: boolean }[] = [];
+  opslagMaten: { name: string; provider: string | null; bytes: number | null; pricePerGbMonth: number | null; step: { gb: number; price: number } | null; archief: boolean; oud?: { bytes: number; kosten: number | null } | null }[] = [];
   costsBusy: Promise<Stand> | null = null;
 
   constructor(public cfg: ClusterConfig, private cfgFile: string, readonly dataDir: string) {
@@ -185,6 +187,8 @@ export class ClusterService {
     this.raft.start({ seeds: this.cfg.seeds, bootstrapLeader: this.cfg.bootstrapLeader, bootstrapTerm: this.cfg.bootstrapTerm });
     this.wireRuntime();
     setInterval(() => void this.loop(), 1000);
+    volgAlles(this);
+    setInterval(() => volgAlles(this), 60_000);
     if (this.db) startDelen({ self: this.self, members: () => this.raft.members, vraag: (m, bericht) => rpc(this.keys.cluster, m.clusterUrl, bericht, 8000) });
     if (this.db) setInterval(() => this.brengWeg(), 1000);
     if (this.db) setInterval(() => void vastRonde(this), 30_000);
@@ -466,6 +470,7 @@ export class ClusterService {
     if (this.due("onderdelen", 60_000)) void onderdelenRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("onderdelen:", (e as Error).message); });
     if (this.due("prijzen", 60_000)) void prijsRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("prijzen:", (e as Error).message); });
     if (this.due("verbruik", 3600e3)) void verbruikRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("verbruik:", (e as Error).message); });
+    if (this.due("verkeer", 3600e3)) void verkeerRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("netwerkverkeer:", (e as Error).message); });
     if (this.due("toets", 3600e3)) try { toetsRonde(this); } catch (e) { if (isNotLeader(e)) throw e; console.error("beoordeling van aanbieders:", (e as Error).message); }
     if (this.due("profiel", 5_000)) await stap("profiel", "Je profiel uitvoeren", () => profielRonde(this)).catch((e) => { if (isNotLeader(e)) throw e; console.error("profiel:", (e as Error).message); });
     // Valt er een server uit of komt er een terug, dan meteen; lukte het bij een aanbieder niet, dan na een minuut opnieuw.
@@ -762,6 +767,8 @@ export class ClusterService {
       }
       case "nodeInfo":
         return { ...updates.localNodeInfo(), mist: this.ontbreekt(), kwijt: this.kwijt().length, alleenHier: this.db ? this.kopie.aantal() : 0 };
+      case "verkeer":
+        return meterstand();
       case "logboek":
         return logboekVoor(m.heeft);
       case "backuptest":
@@ -870,6 +877,8 @@ export class ClusterService {
    * aanbieder zelf als verbruik en tegoed opgeeft als hij dat laat zien. src/kosten.ts maakt er budgetten en meldingen van.
    */
   refreshCosts(vers = false) { return kosten.refreshCosts(this, vers); }
+  /** Wat een server per maand kost, met zijn vaste adres en schijf. null = onbekend. */
+  serverKost(n: Parameters<typeof kosten.metBij>[1]) { return kosten.metBij(this, n); }
 
   /** Voor het scherm Kosten: de laatste stand, of nu opnieuw (hooguit eens per minuut). */
   kostenStand(vers: boolean): Promise<Stand | null> { return kosten.kostenStand(this, vers); }

@@ -66,6 +66,7 @@ const selections = {
   disposableAddresses: "SELECT localpart,doel,aan,gemaakt FROM wegwerpadressen WHERE user_id=?",
   senders: "SELECT adres,naam,geblokkeerd,afgemeld FROM mail_afzender WHERE user_id=?",
   papers: "SELECT id,status,bron,file_id,naam,afzender,soort,titel,datum,begin,eind,opzeg,verlengt,bedrag,per,valuta,kenmerk,notitie,vooraf,opgezegd,vervangen,gemaakt FROM papieren WHERE user_id=? ORDER BY gemaakt",
+  secretLinks: "SELECT id,soort,naam,slot,max,opened,last_opened,created,expires FROM geheimlinks WHERE user_id=? ORDER BY created",
   signing: "SELECT id,titel,bericht,status,taal,file_id,sha256,klaar_id,klaar_sha,klaar_op,contract,gemaakt FROM teken_stukken WHERE user_id=? ORDER BY gemaakt",
   signers: "SELECT id,stuk_id,naam,mail,ik,status,op,tekende,reden,ip,toestel,code FROM teken_mensen WHERE user_id=? ORDER BY stuk_id,nr",
   signingLog: "SELECT stuk_id,op,wat,wie FROM teken_log WHERE user_id=? ORDER BY op",
