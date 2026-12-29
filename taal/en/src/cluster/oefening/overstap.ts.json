@@ -1,0 +1,21 @@
+{
+ "deze opslag is van je eigen cloud": "this storage belongs to your own cloud",
+ "De oefening met overstappen mislukte: {0}": "The exercise with moving failed: {0}",
+ "De oefening met overstappen is gelukt: de proefcloud ging verder in {0}, en de oude ging steeds op slot": "The exercise with moving passed: the trial cloud continued in {0}, and the old one locked itself every time",
+ "de server in {0} liet niets meer horen": "the server in {0} went silent",
+ "Een tijdelijke server of opslag van de oefening bij {0} is nog niet weg. Je cloud blijft het proberen. Kijk bij je aanbieder of er nog iets staat, want dan kost het geld": "A temporary server or storage of the exercise at {0} is not gone yet. Your cloud keeps trying. Check with your provider whether anything is still there, because then it costs money",
+ "bij {0} en de andere plekken van die aanbieder is nu geen server over": "no server is available now at {0} and the provider's other locations",
+ "de oude in {0} ging niet op slot": "the old one in {0} did not lock itself",
+ "de server in {0} kwam niet op gang": "the server in {0} did not get going",
+ "de stand van de proefcloud is nu niet te lezen": "the state of the trial cloud can't be read now",
+ "Bij de oefening met overstappen lukte het maken van opslag niet: {0}. De rest lukte wel": "In the exercise with moving, creating storage failed: {0}. The rest did work",
+ "De oefening met overstappen is gestopt. De tijdelijke servers gaan weg": "The exercise with moving was stopped. The temporary servers are being removed",
+ "na het slot in {0} ging de nieuwe in {1} niet goed verder": "after the lock in {0}, the new one in {1} did not continue properly",
+ "in {0} ontbraken {1} bevestigde wijzigingen": "in {0}, {1} confirmed changes were missing",
+ "De tijdelijke servers en de opslag van de oefening met overstappen zijn weg": "The temporary servers and the storage of the exercise with moving are gone",
+ "het duurde te lang": "it took too long",
+ "De koppeling met {0} is weg terwijl er een oefening liep. Kijk daar of er nog een tijdelijke server of opslag staat, want dan kost die geld": "The connection with {0} was removed while an exercise was running. Check there whether a temporary server or storage is still there, because then it costs money",
+ "de server in {0} bleef antwoorden terwijl hij uit staat": "the server in {0} kept answering although it is switched off",
+ "in {0} waren {1} van de {2} dingen meegekomen": "in {0}, {1} of the {2} items had come along",
+ "De oefening met overstappen begint: een kleine proefcloud met verzonnen gegevens gaat langs {0}": "The exercise with moving starts: a small trial cloud with made-up data visits {0}"
+}

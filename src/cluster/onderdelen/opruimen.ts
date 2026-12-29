@@ -9,6 +9,7 @@
 import { getAdapter } from "../adapters.js";
 import { fout } from "../clouds.js";
 import type { ClusterService } from "../service.js";
+import { isOefening } from "../oefening/groep.js";
 import { haalWeg, oudeVan } from "../oudeservers.js";
 import { alles, merkWeg, type Bewaard } from "./bewaard.js";
 import { leesNu, stand } from "./ronde.js";
@@ -24,7 +25,7 @@ export const isRest = (svc: ClusterService, r: Bewaard) => !r.weg && !r.hier && 
 export function waaromBlijft(svc: ClusterService, r: Bewaard): string | null {
   const cluster = r.daar?.labels?.cluster;
   if (!isRest(svc, r)) return "Dit is in gebruik. Je cloud haalt het niet weg.";
-  if (cluster && cluster !== svc.cfg.cluster && cluster !== `oefening-${svc.cfg.cluster}`) return "Dit is van een andere Eigen Cloud in dit account.";
+  if (cluster && cluster !== svc.cfg.cluster && !isOefening(cluster, svc.cfg.cluster)) return "Dit is van een andere Eigen Cloud in dit account.";
   if (r.daar?.feiten?.beveiligd === true) return `Dit is bij ${wie(r)} beschermd tegen weghalen. Haal die bescherming daar eerst weg.`;
   if (!svc.cfg.providers[r.aanbieder] || svc.cfg.providers[r.aanbieder].api || !opdracht(r) && !oudeVan(svc, r)) return `Je cloud kan dit niet weghalen. Doe het in je account bij ${wie(r)}.`;
   if (svc.db!.prepare("SELECT 1 FROM cluster_jobs WHERE status IN ('pending','running') AND type != 'drill'").get()) return "Je servers zijn nog ergens mee bezig. Probeer het over een paar minuten opnieuw.";

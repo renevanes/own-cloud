@@ -12,6 +12,7 @@ import { kijkDeelNa } from "./backupheel.js";
 import { lopendeTest } from "./backuptest.js";
 import { isNotLeader } from "./fence.js";
 import { createJob } from "./jobs.js";
+import { beginOverstap, volgendeOverstap } from "./oefening/overstap.js";
 import { beginOefening, volgendeKeer } from "./oefening/regie.js";
 import type { ClusterService } from "./service.js";
 import { dunRonde } from "./uitdunronde.js";
@@ -39,8 +40,16 @@ export function backupRonde(svc: ClusterService, nu = Date.now()) {
   for (const doel of ["compleet", "heel"] as const) if (volgende(svc, doel) <= nu) return void doe(svc, doel, true);
   const b = beurt(svc);
   if (b && b.at <= nu) return void createJob(svc, "drill", { stores: [b.store] });
-  const o = volgendeKeer(svc);
-  if (o !== null && o <= nu) void beginOefening(svc, true).catch((e) => { if (!isNotLeader(e)) console.error("oefening:", (e as Error).message); });
+  void oefenBeurt(svc, nu).catch((e) => { if (!isNotLeader(e)) console.error("oefening:", (e as Error).message); });
+}
+/**
+ * De twee oefeningen op tijdelijke servers, nooit tegelijk. Die zonder je servers gaat voor: staat hij binnen een dag gepland, dan wacht de andere daarop.
+ * Kan hij nu niet beginnen, dan houdt dat de andere niet op.
+ */
+export async function oefenBeurt(svc: ClusterService, nu: number) {
+  const ramp = volgendeKeer(svc), overstap = volgendeOverstap(svc);
+  if (ramp !== null && ramp <= nu && !(await beginOefening(svc, true))) return;
+  if (overstap !== null && overstap <= nu && !(ramp !== null && ramp > nu && ramp - nu < 864e5)) await beginOverstap(svc, true);
 }
 
 /** De knop "Nu testen". Geeft terug of er iets begon; loopt er al een lichte test, dan niet. */

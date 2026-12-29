@@ -71,11 +71,11 @@ export function toen(svc: Pick<ClusterService, "nodes" | "stores" | "getSetting"
 }
 
 interface Rij { oefening?: unknown; store?: string; kenmerk?: string; ok?: unknown; stand?: Uit; durationMs?: number; leeg?: unknown; detail?: unknown; blobs?: { total?: number } | null }
-interface Gebeurd { ts: number; level: string; rijen: Rij[] }
 /** De laatste uitslagen van een doel, de nieuwste eerst. */
-function gebeurd(db: Database.Database, doel: Doel, hooguit = 200): Gebeurd[] {
-  return (db.prepare("SELECT ts, level, data FROM cluster_events WHERE kind = ? ORDER BY id DESC LIMIT ?").all(SOORT[doel], hooguit) as { ts: number; level: string; data: string | null }[]).map(({ ts, level, data }) => {
-    let rijen: Rij[] = []; try { const l = JSON.parse(data ?? "[]"); if (Array.isArray(l)) rijen = l; } catch { /* alleen of hij lukte is bewaard */ }
+const gebeurd = (db: Database.Database, doel: Doel, hooguit = 200) => uitslagen<Rij>(db, SOORT[doel], hooguit);
+export function uitslagen<R>(db: Database.Database, soort: string, hooguit: number): { ts: number; level: string; rijen: R[] }[] {
+  return (db.prepare("SELECT ts, level, data FROM cluster_events WHERE kind = ? ORDER BY id DESC LIMIT ?").all(soort, hooguit) as { ts: number; level: string; data: string | null }[]).map(({ ts, level, data }) => {
+    let rijen: R[] = []; try { const l = JSON.parse(data ?? "[]"); if (Array.isArray(l)) rijen = l; } catch { /* alleen of hij lukte is bewaard */ }
     return { ts, level, rijen };
   });
 }
@@ -132,7 +132,11 @@ export function beurt(svc: Bron & Parameters<typeof perPlek>[0]): { store: strin
  * van buiten. Ging het mis, dan een dag en drie dagen later opnieuw: elke keer kost geld. `gestopt`: toen zette de eigenaar er een stop op.
  */
 export function volgendeOefening(svc: Bron & Pick<ClusterService, "db">, gestopt = 0): number | null {
-  const dagen = ritme(svc, "ramp"), l = gebeurd(svc.db!, "ramp").filter((g) => g.rijen[0]?.oefening), goed = l.findIndex((g) => g.level === "info");
+  return naOefening(ritme(svc, "ramp"), gebeurd(svc.db!, "ramp").filter((g) => g.rijen[0]?.oefening), gestopt);
+}
+/** Hetzelfde voor elke oefening die geld kost: `l` zijn de uitslagen, de nieuwste eerst. */
+export function naOefening(dagen: number, l: { ts: number; level: string }[], gestopt = 0): number | null {
+  const goed = l.findIndex((g) => g.level === "info");
   if (!dagen) return null;
   const na = goed === 0 ? dagen * DAG : Math.min([DAG, 3 * DAG][(goed < 0 ? l.length : goed) - 1] ?? Infinity, dagen * DAG);
   return Math.max(l.length ? l[0].ts + na : 0, gestopt && gestopt + dagen * DAG);

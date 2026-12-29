@@ -42,6 +42,7 @@ import { testHier } from "./backuptestreserve.js";
 import { runJobs, autoHeal, createJob, choosePlacement, type JobType } from "./jobs.js";
 import { backupRonde } from "./backupronde.js";
 import { programmaRonde } from "./programmaronde.js";
+import { overstapRonde } from "./oefening/overstap.js";
 import { oefenRonde } from "./oefening/regie.js";
 import { laatsteTest, laatsteTestKort, laatstGelukt } from "./testuitslag.js";
 import { verifyAdminProof } from "./admin.js";
@@ -474,7 +475,11 @@ export class ClusterService {
     this.promoteSyncing();
     if (this.due("trim", 60_000)) this.trimLog();
     // Een oefening (oefening/server.ts) doet alleen wat hierboven staat: je gegevens hebben en doorgeven. De rest gaat over je echte servers.
-    if (this.cfg.oefening) return;
+    if (this.cfg.oefening) {
+      // Alleen de proefcloud die van aanbieder wisselt legt zijn stand vast: daar begint hij op de volgende plek mee (oefening/overstap.ts).
+      if (this.cfg.oefening.rol === "overstap" && this.due("manifest", process.env.CLUSTER_FAST === "1" ? 1000 : 30_000)) { this.manifestDirty = true; await stap("manifest", "De stand van je cloud opslaan", () => this.writeManifest()); }
+      return;
+    }
     await runJobs(this);
     if (this.due("heal", 5_000)) await stap("herstel", "Kapotte servers vervangen", () => autoHeal(this));
     if (this.due("terug", 5_000)) await stap("terug", "De leiding teruggeven", () => terugRonde(this));
@@ -527,7 +532,7 @@ export class ClusterService {
     if (this.due("drillCheck", 10 * 60_000)) backupRonde(this);
     if (process.uptime() > 600 && this.due("programma", 15 * 60_000)) void programmaRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("programma bewaren:", (e as Error).message); });
     if (this.due("beheerkopie", fast ? 2000 : 60_000)) void beheerRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("kopie van je instellingen:", (e as Error).message); });
-    if (this.due("oefening", fast ? 1000 : 10_000)) void oefenRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("oefening:", (e as Error).message); });
+    if (this.due("oefening", fast ? 1000 : 10_000)) for (const ronde of [oefenRonde, overstapRonde]) void ronde(this).catch((e) => { if (!isNotLeader(e)) console.error("oefening:", (e as Error).message); });
   }
 
   /** Wat het inhalen opleverde; komt in de gebeurtenissen zodra deze leider mag schrijven. */

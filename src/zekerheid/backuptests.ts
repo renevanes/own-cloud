@@ -15,6 +15,7 @@ import type { ClusterService } from "../cluster/service.js";
 import { heeftInhoud, oordeel, plekLeeg, type Inhoud, type Oordeel } from "../cluster/testuitslag.js";
 import { taakStand } from "../druk.js";
 import { doelenNu, doelRoutes } from "./backupdoelen.js";
+import { overstapKort, overstapRoutes } from "./overstap.js";
 import { plekNaam, type PlekNaam } from "./opslagplek.js";
 
 const PER_KEER = 20;
@@ -89,6 +90,7 @@ function loopt(svc: ClusterService, plek: PlekNaam): Loopt | null {
 export function backuptestRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireOwner);
   doelRoutes(app);
+  overstapRoutes(app);
 
   /** `voor`: de tests van vóór deze, voor het volgende stuk van de lijst. */
   app.get<{ Querystring: { voor?: number } }>("/api/backuptests", { schema: { querystring: object({ voor: integer(1) }) } }, async (req) => {
@@ -101,7 +103,7 @@ export function backuptestRoutes(app: FastifyInstance) {
     for (const r of db.prepare(`SELECT level, data FROM cluster_events WHERE ${soort}`).iterate() as IterableIterator<Rij>) aantal[oordeel(r.level, r.data)]++;
     const plek = plekNaam(svc);
     return {
-      cluster: true, doelen: doelenNu(svc), aantal: aantal.goed + aantal.leeg + aantal.mis, mislukt: aantal.mis, leeg: aantal.leeg, bezig: loopt(svc, plek),
+      cluster: true, doelen: doelenNu(svc), overstap: overstapKort(svc), aantal: aantal.goed + aantal.leeg + aantal.mis, mislukt: aantal.mis, leeg: aantal.leeg, bezig: loopt(svc, plek),
       gevuld: heeftInhoud(db),
       tests: rijen.map((r) => leesUitslag(r, plek)),
     };

@@ -78,6 +78,16 @@ export class UpCloudOpslag {
     if (await this.heeftBucket(uuid, naam)) await this.call("DELETE", `/${uuid}/buckets/${encodeURIComponent(naam)}`, undefined, [404]);
   }
 
+  /**
+   * De hele instantie met deze naam weg, met de buckets, de gebruikers en de sleutels erin. UpCloud doet dat na `force` op zijn eigen moment; zolang hij er
+   * mee bezig is telt hij niet meer mee. true = er staat er geen meer.
+   */
+  async dienstWeg(naam: string): Promise<boolean> {
+    const { json } = await this.call("GET", "?limit=100"), er = (json as Dienst[]).filter((d) => d.name === naam && !/^delete/.test(d.operational_state));
+    for (const d of er) await this.call("DELETE", `/${d.uuid}?force=true`, undefined, [404]);
+    return !er.length;
+  }
+
   /** Gebruiker met toegang tot deze instantie (volledig, tenzij `recht` minder zegt) en één verse sleutel; eerdere sleutels van die gebruiker vervallen. */
   async nieuweSleutel(uuid: string, gebruiker: string, recht = BELEID): Promise<{ accessKey: string; secretKey: string }> {
     const pad = `/${uuid}/users/${gebruiker}`;
@@ -113,4 +123,5 @@ export const upcloudMaakt: OpslagMaken = {
       throw e;
     }
   },
+  weg: (velden, w) => new UpCloudOpslag(velden).dienstWeg(w.naam),
 };
