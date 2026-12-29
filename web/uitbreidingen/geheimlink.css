@@ -1,7 +1,5 @@
 /* Geheim versturen (uitbreidingen/geheimlink.js). */
-[data-deel=geheimlink] .ds-kop h2 { flex: 1; } [data-deel=geheimlink] .ds-tandwiel { margin-left: 0; }
-/* Op de telefoon staat de naam al in de balk: dan hoort het tandwiel op de regel van Tekst en Bestand. */
-@media (max-width: 900px) { [data-deel=geheimlink] .ds-kop { justify-content: flex-end; height: 40px; margin-bottom: -40px; pointer-events: none; position: relative; z-index: 1; } [data-deel=geheimlink] .ds-tandwiel { pointer-events: auto; } }
+[data-deel=geheimlink] .ds-kop h2 { flex: 1; }
 .gl-nieuw { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; max-width: 680px; margin-bottom: 14px; } .gl-nieuw .ds-chips { margin: 0; } .gl-nieuw textarea { width: 100%; resize: vertical; } .gl-nieuw .error:empty { display: none; }
 .gl-knoppen { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; } .gl-klein { margin: 0; font-size: 14px; }
 .gl-opties { justify-content: flex-start; text-align: left; background: var(--sunk); } .gl-opties .grow { min-width: 0; white-space: normal; overflow-wrap: anywhere; }

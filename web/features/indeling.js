@@ -7,18 +7,19 @@ import { melding } from "./melding.js";
 
 /**
  * Alles wat in de balk kan. Een nieuw scherm erbij: hier een regel, en een knop met data-tab in index.html. Met `adres` of `doe` (een
- * functie van de telefoonapp) komt de knop vanzelf. `onder`: een stuk van een ander scherm of menu, dus geen eigen app bij Meer.
+ * functie van de telefoonapp) komt de knop vanzelf. `onder`: een stuk van een ander scherm of menu, dus geen eigen app bij Meer. `smal`: staat altijd al
+ * rechtsboven, dus alleen voor wie hem op de telefoon ook onder zijn duim wil.
  */
 const KNOPPEN = [
-  { id: "zoeken", naam: "Zoeken", icoon: "zoek" }, { id: "meldingen", naam: "Meldingen", icoon: "bel" }, { id: "vandaag", naam: "Vandaag", icoon: "zon" },
+  { id: "zoeken", naam: "Zoeken", icoon: "zoek", smal: true }, { id: "meldingen", naam: "Meldingen", icoon: "bel", smal: true }, { id: "vandaag", naam: "Vandaag", icoon: "zon" },
   { id: "mail", naam: "Mail", icoon: "mail" }, { id: "agenda", naam: "Agenda", icoon: "agenda" }, { id: "fotos", naam: "Foto's", icoon: "foto" },
   { id: "bestanden", naam: "Bestanden", icoon: "map" }, { id: "taken", naam: "Taken", icoon: "taken" }, { id: "notities", naam: "Notities", icoon: "notitie" },
-  { id: "assistent", naam: "Assistent", icoon: "assistent" }, { id: "contacten", naam: "Contacten", icoon: "contacten" }, { id: "thuis", naam: "Gezin", icoon: "huis", deel: "thuis" }, { id: "werk", naam: "Werk", icoon: "bedrijf", deel: "werk" },
+  { id: "assistent", naam: "Assistent", icoon: "assistent", smal: true }, { id: "contacten", naam: "Contacten", icoon: "contacten" }, { id: "thuis", naam: "Gezin", icoon: "huis", deel: "thuis" }, { id: "werk", naam: "Werk", icoon: "bedrijf", deel: "werk" },
   { id: "nodes", naam: "Servers", icoon: "server" }, { id: "kluis", naam: "Kluis", icoon: "slot", adres: "/kluis/" },
   ...[["boodschappen", "Boodschappen", "koop"], ["eten", "Eten", "lijst"], ["klusjes", "Klusjes", "vink"], ["prikbord", "Prikbord", "vast"]].map(([id, naam, icoon]) => ({ id: `thuis-${id}`, naam, icoon, adres: `#thuis/${id}`, deel: "thuis", onder: true })),
   ...[["klanten", "Klanten", "personen"], ["uren", "Uren", "klok"], ["ritten", "Ritten", "kaart"], ["facturen", "Facturen", "bon"]].map(([id, naam, icoon]) => ({ id: `werk-${id}`, naam, icoon, adres: `#werk/${id}`, deel: "werk", onder: true })),
   { id: "beheer", naam: "Beheer", icoon: "wolk", doe: "openConsole", eigenaar: true, onder: true }, { id: "gmail", naam: "Gmail", icoon: "mail", doe: "openGmail", onder: true },
-  { id: "instellingen", naam: "Instellingen", icoon: "instellingen", onder: true, smal: true }, // op de computer staat die altijd onderaan, onder Meer
+  { id: "instellingen", naam: "Instellingen", icoon: "instellingen", onder: true, smal: true },
 ];
 /** Wat er op Vandaag kan staan. Snel toevoegen blijft altijd: de plusknop van de widgets komt daar uit. */
 const BLOKKEN = [
@@ -74,7 +75,7 @@ export function createIndeling({ api, esc, me, section }, vandaag, apps, chat, o
       const k = document.createElement("button"); k.dataset.tab = x.id; k.innerHTML = `${icoon(x.icoon)}<span>${esc(x.naam)}</span>`;
       k.onclick = () => open(x); balk.append(k);
     }
-    const aan = [...lijst(welke()), "meer", ...(phoneScreen() ? [] : ["instellingen"])];
+    const aan = [...lijst(welke()), "meer"];
     for (const { id } of knoppen()) {
       const k = knop(id), lang = k.querySelector("span").textContent.length;
       k.classList.remove("wide-only"); k.classList.toggle("uit-balk", !aan.includes(id));
@@ -205,10 +206,10 @@ export function createIndeling({ api, esc, me, section }, vandaag, apps, chat, o
     /** Van welke stijl elk scherm zijn opbouw heeft, als iemand dat zelf koos (features/opbouw.js). */
     keuze: () => bewaard, open: (id) => open(knoppen().find((x) => x.id === id)),
     blokken: () => lijst("vandaag").filter((id) => kan(BLOKKEN.find((x) => x.id === id))),
-    /** Al je apps, voor Meer. Servers staat bij Mijn cloud, en zoeken en meldingen staan er alleen als ze op de computer uit de balk zijn. */
+    /** Al je apps, voor Meer. Servers staat bij Mijn cloud, en zoeken en meldingen staan altijd rechtsboven. `past`: kan hij hier in de balk? */
     apps() {
-      const aan = lijst(welke()), los = (id) => !phoneScreen() && !aan.includes(id);
-      return knoppen().filter((k) => k.id !== "nodes" && !k.onder && kan(k) && (!["zoeken", "meldingen"].includes(k.id) || los(k.id))).map((k) => ({ ...k, inBalk: aan.includes(k.id) }));
+      const deel = welke(), aan = lijst(deel), past = new Set(soort(deel).map((k) => k.id));
+      return knoppen().filter((k) => !["nodes", "zoeken", "meldingen"].includes(k.id) && !k.onder && kan(k)).map((k) => ({ ...k, inBalk: aan.includes(k.id), past: past.has(k.id) }));
     },
     /** Een app in de balk zetten of eruit halen; is de balk vol, dan kies je eerst wat ervoor weggaat. */
     async inBalk(id, erin, klaar) {

@@ -92,7 +92,7 @@ function* maak(): Generator<void, Alles> {
   for (const [id, m] of Object.entries(nl.menu)) m.regels.forEach((r, i) => { if (r.sec && !r.ook) rij.set(r.sec, [id, i]); });
   const eigen = (als: string[] = []) => als.filter((a): a is Als => ["eigenaar", "kosten", "logboek", "app", "browser", "veiligwerken"].includes(a));
   const alsKop = (v: Taalversie, scherm: string, kop: string) => [kop, ...(v.rauw.find((r) => r.scherm === scherm && r.soort === "kop" && r.titel === kop)?.anders ?? [])].join("\n");
-  /** De weg naar een lijst: "Instellingen", "Mijn cloud", "Mensen". Achter een tandwiel begint hij bij het onderdeel zelf. */
+  /** De weg naar een lijst: "Instellingen", "Mijn cloud", "Mensen". Bij de instellingen van een app begint hij bij die app zelf. */
   const lijstPad = (v: Taalversie, id: string): string[] => {
     const m = v.menu[id];
     return id === "begin" ? [m.naam] : m.tab ? [v.tabs.get(m.tab) ?? m.tab, m.naam] : [...lijstPad(v, m.onder ?? "begin"), m.naam];
@@ -116,7 +116,7 @@ function* maak(): Generator<void, Alles> {
     return scherm === "nodes" || (sec && nl.navEigenaar.has(sec)) ? ["eigenaar"] : sec && nl.menu[sec] ? lijstAls(sec) : p ? [...lijstAls(p[0]), ...eigen(nl.menu[p[0]].regels[p[1]].als)] : [];
   };
 
-  /** Welke app of welk recht hierbij hoort: het scherm zelf, of een scherm achter het tandwiel van een app. */
+  /** Welke app of welk recht hierbij hoort: het scherm zelf, of een scherm bij de instellingen van een app. */
   const rechtVan = (naar: string) => {
     const [, tab, sec] = /^#(\w+)(?:\/(\w+))?/.exec(naar) ?? [], p = sec ? rij.get(sec) : undefined;
     if (tab !== "instellingen") return tab && `app-${tab}`;

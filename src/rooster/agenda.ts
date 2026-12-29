@@ -1,4 +1,4 @@
-/** Je eigen diensten in je agenda, in een agenda die zichzelf vult (src/calendar/volgen.ts). Weg te halen en weer aan te zetten bij het tandwiel. */
+/** Je eigen diensten in je agenda, in een agenda die zichzelf vult (src/calendar/volgen.ts). Weg te halen en weer aan te zetten bij Instellingen van Rooster. */
 import { afStoppen, rondAf } from "../afronden.js";
 import { exportIcs } from "../calendar/ics.js";
 import { wallToUtc, type EventRow } from "../calendar/recurrence.js";

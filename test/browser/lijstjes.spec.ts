@@ -36,7 +36,8 @@ test("een punt van je lijstje krijgt geen icoon van een knop, en weghalen of ope
   await punten.nth(0).click(); await expect(page.locator("#noteState")).toHaveText("Opgeslagen"); expect(await tekst()).toBe("☑ Oplader telefoon\n☑ Foto van oma\n☐ Zoeken: paspoort");
   // Is alles weg, dan blijft het een lijstje waar je iets op zet.
   await punten.nth(2).click(); await doen.getByRole("button", { name: "Afgevinkt weg" }).click(); await expect(punten).toHaveCount(0); await expect(page.locator("#noteLijst input")).toBeVisible();
-  // Geen knop onder het zwevende icoon van de assistent.
+  // Geen knop onder het zwevende icoon van de assistent, voor wie dat aanzette.
+  await page.evaluate(() => document.body.classList.add("ai-zweef"));
   const zweef = (await page.locator("#aiZweef").boundingBox())!;
   for (const k of await doen.locator("button, select").all()) { const r = (await k.boundingBox())!; expect(r.x + r.width <= zweef.x || r.y + r.height <= zweef.y).toBe(true); }
 });

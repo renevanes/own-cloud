@@ -1,8 +1,9 @@
 {
   "id": "venster",
   "naam": "Venster",
-  "versie": 1,
+  "versie": 2,
   "bouwstenen": 6,
+  "nieuw": { "nl": "Rechtsboven staan in elke stijl dezelfde vier knoppen, nu ook op de computer.", "en": "The same four buttons are at the top right in every style, now on the computer too." },
   "over": {
     "nl": "Je foto als een groot raam tussen vlakken met cijfers. De kleuren van de vlakken komen uit de foto die je kiest.",
     "en": "Your photo as a large window among tiles with numbers. The colours of the tiles come from the photo you choose."

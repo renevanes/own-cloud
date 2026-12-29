@@ -1,5 +1,6 @@
 import { test, expect, type APIRequestContext } from "@playwright/test";
 import sharp from "sharp";
+import { appInstellingen, ververs } from "./toestel.js";
 let auth: { authorization: string };
 test.beforeEach(async ({ request, page }) => {
   auth = { authorization: `Bearer ${(await (await request.post("/__test/reset")).json()).token}` };
@@ -41,13 +42,13 @@ test("de knop haalt meteen alles op, en je blijft staan waar je was", async ({ p
   await page.setViewportSize({ width: 360, height: 700 });
   for (let i = 1; i <= 40; i++) await foto(request, i);
   await page.locator('[data-tab="fotos"]').click(); await expect(page.locator("#photoGrid .ph")).toHaveCount(40);
-  const tab = page.locator("#tab-fotos"), knop = page.locator(".bovenbalk [data-ververs]");
+  const tab = page.locator("#tab-fotos");
   await tab.evaluate((el) => { el.scrollTop = 500; });
   const plek = () => page.locator("#photoGrid .ph").evaluateAll((els) => { const el = els.find((e) => (e as any).merk)!; return Math.round(el.getBoundingClientRect().top); });
   await page.locator("#photoGrid .ph").nth(20).evaluate((el) => { (el as any).merk = true; });
   const was = await plek();
   for (let i = 41; i <= 46; i++) await foto(request, i);
-  await knop.click(); await expect(page.locator("#photoGrid .ph")).toHaveCount(46, { timeout: 5000 }); await expect(page.locator("#melding")).toContainText("bijgewerkt");
+  await ververs(page); await expect(page.locator("#photoGrid .ph")).toHaveCount(46, { timeout: 5000 }); await expect(page.locator("#melding")).toContainText("bijgewerkt");
   expect(Math.abs(await plek() - was)).toBeLessThan(3);
   // Ook als ze één voor één vanzelf binnenkomen: elke rij van drie erbij schuift niets weg.
   for (let i = 47; i <= 55; i++) { await foto(request, i); await expect(page.locator("#photoGrid .ph")).toHaveCount(i, { timeout: 15_000 }); }
@@ -55,7 +56,7 @@ test("de knop haalt meteen alles op, en je blijft staan waar je was", async ({ p
   // Mail: ook daar, en op een scherm zonder lijst is de knop er niet.
   await page.locator('[data-tab="mail"]').click(); await expect(page.locator("#messages li").first()).toBeVisible();
   await request.post("/__test/mail", { data: { subject: "Net binnen" } });
-  await knop.click(); await expect(page.locator("#messages")).toContainText("Net binnen", { timeout: 5000 });
+  await ververs(page); await expect(page.locator("#messages")).toContainText("Net binnen", { timeout: 5000 });
   expect(await page.locator(".bovenbalk").evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
-  await page.locator("#kopTandwiel").click(); await expect(page.locator("#schermTitel")).toHaveText("Instellingen van Mail"); await expect(knop).toBeHidden();
+  await appInstellingen(page); await expect(page.locator("#schermTitel")).toHaveText("Instellingen van Mail"); await page.locator("#appMenuKnop").click(); await expect(page.locator("#appMenu")).toBeVisible(); await expect(page.locator("#appMenu [data-ververs]")).toBeHidden();
 });

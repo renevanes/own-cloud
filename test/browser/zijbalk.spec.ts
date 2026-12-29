@@ -10,7 +10,7 @@ test("op een laptop zijn alle knoppen in de zijbalk te zien, ook op een laag sch
     // Elke knop heeft zijn icoon en zijn woord binnen de knop, en niets ligt over de volgende heen.
     expect(await knoppen.evaluateAll((k) => k.filter((x, i) => { const r = x.getBoundingClientRect(), t = x.querySelector("span")!.getBoundingClientRect(); return t.bottom > r.bottom + 1 || (k[i + 1] && r.bottom > k[i + 1].getBoundingClientRect().top + 1); }).map((x) => x.textContent))).toEqual([]);
   }
-  // Past het toch niet, dan blijven Meer en Instellingen staan en is de laatste te halen door te schuiven.
-  await page.setViewportSize({ width: 1366, height: 480 }); for (const vast of ["meer", "instellingen"]) await expect(balk.locator(`[data-tab="${vast}"]`)).toBeInViewport();
+  // Past het toch niet, dan blijft Meer staan en is de laatste te halen door te schuiven.
+  await page.setViewportSize({ width: 1366, height: 480 }); await expect(balk.locator('[data-tab="meer"]')).toBeInViewport();
   await balk.locator('[data-tab="contacten"]').click(); await expect(page.locator("#tab-contacten")).toBeVisible();
 });

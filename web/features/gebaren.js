@@ -19,7 +19,7 @@ export function veegVlak(vlak, doe) {
 const GENOEG = 70;
 /** Bovenaan een lijst omlaag trekken ververst, net als de knop (verversen.js). Alleen waar die knop ook is. */
 function createGebaren() {
-  const app = document.querySelector("#app"), knop = document.querySelector(".bovenbalk [data-ververs]"), teken = document.createElement("div");
+  const app = document.querySelector("#app"), knop = document.querySelector("[data-ververs]"), teken = document.createElement("div");
   teken.id = "trekVerversen"; teken.setAttribute("aria-hidden", "true"); teken.innerHTML = icoon("ververs"); app.append(teken);
   let t = null;
   const bovenaan = (el) => { for (; el && el !== app; el = el.parentElement) if (el.scrollTop > 0) return false; return true; };

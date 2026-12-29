@@ -92,7 +92,7 @@ function maak({ api, esc, me }, delen) {
     const a = vind(hier);
     if (!a) { een.innerHTML = `<p class="${stand || fout ? "" : "muted"}">${esc(!stand && !fout ? "Laden…" : fout || "Deze app is er niet in jouw cloud.")}</p><p><a class="btn" href="#meer">Naar Meer</a></p>`; return; }
     const eigen = Object.entries(MENU).find(([, m]) => m.tab === a.id), [label, zegt] = LABEL[a.label] ?? [];
-    const rijen = [a.aan && a.knop ? schakel("balk", a.knop.inBalk, "In de balk", phoneScreen() ? "Onderin op je telefoon" : "Links op je computer") : "",
+    const rijen = [a.aan && a.knop?.past ? schakel("balk", a.knop.inBalk, "In de balk", phoneScreen() ? "Onderin op je telefoon" : "Links op je computer") : "",
       a.extra && stand.samen ? schakel("anderen", a.anderen, "Ook voor de anderen", "Iedereen in je cloud kan hem dan gebruiken") : "",
       eigen ? `<li><a class="meer-row" href="#instellingen/${eigen[0]}"><span class="grow">${esc(eigen[1].naam)}</span>${icoon("rechts", "chev")}</a></li>` : ""].filter(Boolean);
     een.innerHTML = `<header class="app-kop"><span class="tegel">${icoon(a.icoon)}</span><div><h2>${esc(a.naam)}</h2><p class="muted">${esc(a.soortnaam)}${label ? ` <span class="pill">${label}</span>` : ""}</p></div></header>
@@ -153,7 +153,7 @@ function maak({ api, esc, me }, delen) {
   return {
     async show(sub = "") {
       const ander = sub === "anderen", vorm = delen.stijlen.past(sub), beeld = sub === "foto", blad1 = ["", "winkel", "stijlen"].includes(sub); winkelt = sub === "winkel"; hier = ander || vorm || beeld || blad1 ? "" : sub;
-      begin.hidden = !blad1; thuis.hidden = !blad1 || vorm; een.hidden = !hier; anderen.hidden = !ander; stijlen.hidden = !vorm; foto.hidden = !beeld; delen.terug.pijl($("#meerTerug"), !blad1 && `meer/${sub}`);
+      begin.hidden = !blad1; thuis.hidden = !blad1 || vorm; een.hidden = !hier; anderen.hidden = !ander; stijlen.hidden = !vorm; foto.hidden = !beeld; delen.terug.pijl(!blad1 && `meer/${sub}`);
       for (const a of begin.querySelectorAll("nav a")) if (a.hash === (sub ? `#meer/${sub}` : "#meer")) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
       if (blad1) { orden(); blad = 0; } tab.scrollTop = 0; if (vorm) return delen.stijlen.show(sub); if (beeld) return delen.achterfoto.show(); if (!ander) teken();
       if (ander) return delen.apps.show();

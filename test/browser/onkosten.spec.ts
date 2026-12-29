@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { meet, volgLaden } from "../helpers/kaders.js";
 import { ADRES } from "./adres.js";
-import { inTaal } from "./toestel.js";
+import { appInstellingen, inTaal } from "./toestel.js";
 import { vensterDicht } from "../helpers/vensterdicht.js";
 
 const fouten: string[] = [];
@@ -38,7 +38,7 @@ test("onkosten: een bon en een rit indienen, goedkeuren, afwijzen en overmaken",
   // Zonder bon boven de grens van de eigenaar kan niet.
   await haar.locator(".ok-erbij").click(); await sdlg.locator("[data-bij=zonder]").click(); await form.locator("[name=bedrag]").fill("12"); await form.locator("[name=winkel]").fill("Kiosk"); await form.locator("[name=omschrijving]").fill("Water"); await form.locator("button.primary").click(); await expect(form.locator(".error")).toContainText("is een bon nodig"); await form.locator("[data-doe=alsnog]").click(); await expect(sdlg).toContainText("Bon toevoegen"); await sanne.keyboard.press("Escape");
   await form.locator("[name=bedrag]").fill("3,50"); await form.locator("button.primary").click(); await expect(haar.locator(".file-list li")).toHaveCount(3); await beeld(sanne, "lijst");
-  await haar.locator(".ds-tandwiel").click(); await sdlg.locator("[name=iban]").fill("NL91 ABNA 0417 1643 00"); await sdlg.locator("[name=naam]").fill("S. de Vries"); await expect(sdlg.locator("[name=km]")).toHaveCount(0); await beeld(sanne, "tandwiel"); await sdlg.locator("button.primary").click(); await expect(sdlg).toBeHidden();
+  await appInstellingen(sanne); await sdlg.locator("[name=iban]").fill("NL91 ABNA 0417 1643 00"); await sdlg.locator("[name=naam]").fill("S. de Vries"); await expect(sdlg.locator("[name=km]")).toHaveCount(0); await beeld(sanne, "tandwiel"); await sdlg.locator("button.primary").click(); await expect(sdlg).toBeHidden();
 
   // De eigenaar beslist, op de computer.
   await page.goto("/#deel/onkosten/beslissen"); await page.reload(); const vak = page.locator("[data-deel=onkosten]"), dlg = page.locator("#onkostenDlg"); await expect(vak.locator(".ok-tel").first()).toHaveText("3"); await expect(vak.locator(".file-list li")).toHaveCount(3); await expect(vak).toContainText("Sanne <b>"); await beeld(page, "goedkeuren");
@@ -51,7 +51,7 @@ test("onkosten: een bon en een rit indienen, goedkeuren, afwijzen en overmaken",
   await sanne.bringToFront(); await sanne.goto("/#deel/onkosten"); await sanne.reload(); await expect(haar.locator(".ok-krijgt")).toContainText("terug"); await expect(haar.locator(".ok-nu")).toContainText("Niet goedgekeurd"); await beeld(sanne, "terug");
   await haar.locator(".ok-nu").click(); await expect(form.locator(".ok-let")).toContainText("Zet erbij welke klant"); await beeld(sanne, "verbeteren"); await form.locator("[name=project]").fill("De Wit"); await form.locator("button.primary").click(); await expect(haar.locator(".ok-nu")).toHaveCount(0);
   await page.bringToFront(); await vak.locator("#okBetaal button").click(); await expect(page.locator("#melding")).toContainText("op betaald gezet"); await expect(vak).toContainText("Iedereen heeft het geld terug."); await vak.locator("summary", { hasText: "Eerder uitbetaald" }).click(); await beeld(page, "betaald");
-  await vak.locator(".ds-tandwiel").click(); await expect(dlg.locator("[name=km]")).toHaveValue("0,25"); await expect(dlg.locator("[name=bon]")).toHaveValue("10,00"); await beeld(page, "regels"); await dlg.locator("[name=km]").fill("0,30"); await dlg.locator("button.primary").click(); await expect(dlg).toBeHidden(); expect((await (await page.request.get("/api/onkosten")).json()).regels.km).toBe(30);
+  await appInstellingen(page); await expect(dlg.locator("[name=km]")).toHaveValue("0,25"); await expect(dlg.locator("[name=bon]")).toHaveValue("10,00"); await beeld(page, "regels"); await dlg.locator("[name=km]").fill("0,30"); await dlg.locator("button.primary").click(); await expect(dlg).toBeHidden(); expect((await (await page.request.get("/api/onkosten")).json()).regels.km).toBe(30);
   await sanne.close(); expect(fouten).toEqual([]);
 });
 

@@ -1,6 +1,7 @@
 /** Het menu in lagen: Instellingen is kort, beheer staat een laag dieper, en ieder ziet alleen wat voor hem is (web/shared/menu.js). */
 import { test, expect, type Page } from "@playwright/test";
 import { schermen } from "../helpers/hoogte.js";
+import { appInstellingen } from "./toestel.js";
 
 const fouten: string[] = [];
 test.beforeEach(async ({ request, page }) => {
@@ -57,19 +58,19 @@ test("in de app: een cloud starten en aanbieden staan achteraan, en Mijn dienst 
   expect(await page.evaluate(() => (window as any).geopend)).toEqual([["openConsoleAt", "#aanbieder"], ["openConsole"]]);
 });
 
-for (const [naam, maat, knop] of [["telefoon", { width: 360, height: 740 }, "#kopTandwiel"], ["computer", { width: 1280, height: 800 }, "a.btn.tandwiel"]] as const) test(`${naam}: het tandwiel bij Mail, Agenda en Foto's`, async ({ page }) => {
+for (const [naam, maat] of [["telefoon", { width: 360, height: 740 }], ["computer", { width: 1280, height: 800 }]] as const) test(`${naam}: de instellingen van Mail, Agenda en Foto's achter hun naam`, async ({ page }) => {
   await page.setViewportSize(maat); await inloggen(page);
   for (const [tab, titel, rij] of [["mail", "Instellingen van Mail", "Mailregels"], ["agenda", "Instellingen van Agenda", "Agenda's"], ["fotos", "Instellingen van Foto's", "Personen"]] as const) {
-    await naar(page, tab); await page.locator(`${knop}:visible`).click(); await expect(scherm(page).locator("h2").first()).toHaveText(titel); expect(await rijen(page)).toContain(rij);
-    await page.locator(naam === "telefoon" ? "#kopTerug" : "#secBack").click(); await expect(page.locator(`#tab-${tab}`)).toBeVisible();
+    await naar(page, tab); await appInstellingen(page); await expect(scherm(page).locator("h2").first()).toHaveText(titel); expect(await rijen(page)).toContain(rij);
+    await page.locator("#kopTerug").click(); await expect(page.locator(`#tab-${tab}`)).toBeVisible();
   }
   await naar(page, "instellingen/mailkeuzes"); await scherm(page).locator("a", { hasText: "Mailregels" }).click();
   await expect(page.locator("#tab-mail")).toBeVisible(); await expect(page.locator("dialog[open]")).toBeVisible();
-  await page.keyboard.press("Escape"); await naar(page, "vandaag"); if (naam === "telefoon") await expect(page.locator("#kopTandwiel")).toHaveAttribute("href", "#instellingen"); // zonder eigen instellingen: alle instellingen
+  await page.keyboard.press("Escape"); await naar(page, "vandaag"); await expect(page.locator("#kopTandwiel")).toHaveAttribute("href", "#instellingen"); // het tandwiel is altijd de hele cloud
 });
 
-test("telefoon: de keuzes van een app staan meteen achter het tandwiel, en hun oude adres werkt nog", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 780 }); await inloggen(page); await naar(page, "fotos"); await page.locator("#kopTandwiel").click();
+test("telefoon: de keuzes van een app staan meteen bij zijn instellingen, en hun oude adres werkt nog", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 780 }); await inloggen(page); await naar(page, "fotos"); await appInstellingen(page);
   const blok = (n: string) => scherm(page).locator("summary", { hasText: n }), personen = scherm(page).locator("a", { hasText: "Personen" });
   await expect(blok("Weergave")).toBeVisible(); await expect(blok("Tijd van foto's")).toBeVisible(); await expect(page.locator("details.fold[open]:visible")).toHaveCount(0); await expect(personen).toBeVisible();
   // Eén blok tegelijk, ook als ze van verschillende onderdelen zijn. Zolang er een open staat, zie je alleen de blokken.

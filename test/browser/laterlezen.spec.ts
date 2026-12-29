@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { appInstellingen } from "./toestel.js";
 test("later lezen: bewaren, lezen, bladwijzers overnemen en zonder internet verder", async ({ page, request }) => {
   const headers = { authorization: `Bearer ${(await (await request.post("/__test/reset")).json()).token}` }, { basis } = await (await request.post("/__test/luisteren")).json();
   await request.put("/api/uitbreidingen/later-lezen", { headers, data: { aan: true } });
@@ -19,13 +20,13 @@ test("later lezen: bewaren, lezen, bladwijzers overnemen en zonder internet verd
   await page.locator('[data-doe="meer"]').click(); await page.locator("#later-lezenDlg [name=map]").fill("Zee"); await page.locator("#later-lezenDlg button.primary").click(); await expect(page.locator("#later-lezenDlg")).toBeHidden();
   await page.locator('[data-doe="klaar"]').first().click(); await expect(rij).toHaveCount(2); await expect(page.getByText("Klaar. Je vindt hem terug")).toBeVisible();
   // Bladwijzers uit de browser.
-  await page.locator(".ds-tandwiel").click(); const kies = page.waitForEvent("filechooser"); await foto("keuzes"); await page.getByRole("button", { name: "Bladwijzers overnemen" }).click();
+  await appInstellingen(page); const kies = page.waitForEvent("filechooser"); await foto("keuzes"); await page.getByRole("button", { name: "Bladwijzers overnemen" }).click();
   await (await kies).setFiles({ name: "bladwijzers.html", mimeType: "text/html", buffer: Buffer.from(`<DL><p><DT><H3>Koken</H3><DL><p><DT><A HREF="${basis}/lang/9" ICON="data:image/png;base64,AAAA">Soep</A></DL></DL>`) });
   await expect(rij).toHaveCount(2); await expect(page.locator("[data-map]")).toHaveText(["Alles", "Koken", "Zee"]); await page.locator('[data-map="Koken"]').click(); await expect(rij).toHaveCount(1); await foto("bladwijzers");
   await rij.click(); await expect(page.locator(".nieuws-tekst p").first()).toBeVisible(); await expect(page.locator(".nieuws-bericht h2")).toHaveText("Soep");
   await page.locator('[data-doe="meer"]').click(); await page.getByRole("button", { name: "Weggooien" }).click(); await page.getByRole("button", { name: "Ongedaan maken" }).click(); await naar("bladwijzers"); await page.locator('[data-map=""]').click(); await expect(rij).toHaveCount(2);
   // Op dit toestel, en dan zonder internet: lezen, zoeken en afvinken.
-  await page.locator(".ds-tandwiel").click(); await page.locator("[name=mee]").check(); await expect(page.getByText("staat nu ook op dit apparaat")).toBeVisible(); await page.locator("#later-lezenDlg [data-close]").click(); await page.waitForTimeout(500);
+  await appInstellingen(page); await page.locator("[name=mee]").check(); await expect(page.getByText("staat nu ook op dit apparaat")).toBeVisible(); await page.locator("#later-lezenDlg [data-close]").click(); await page.waitForTimeout(500);
   await page.context().setOffline(true); await naar(""); await expect(page.getByText("Geen verbinding. Dit zijn")).toBeVisible(); await expect(rij).toHaveCount(2); await foto("zonder-internet");
   await rij.first().click(); await expect(page.locator(".nieuws-tekst p")).toHaveCount(60); await page.locator('[data-doe="klaar"]').first().click(); await expect(rij).toHaveCount(1);
   // Ook als je de app zonder verbinding opnieuw opent.

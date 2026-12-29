@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { appInstellingen } from "./toestel.js";
 
 test("twee bedrijven naast elkaar in Werk", async ({ page, request }) => {
   const foto = async (n: string) => { if (process.env.KIJK) { await page.waitForTimeout(300); await page.screenshot({ path: `${process.env.KIJK}/zaken-${n}.png` }); } };
@@ -29,7 +30,7 @@ test("twee bedrijven naast elkaar in Werk", async ({ page, request }) => {
   await wissel("Alles"); await naar("btw"); await expect(vak).toContainText("Dit gaat altijd over één bedrijf"); await foto("btw"); await vak.getByRole("button", { name: "Bouwadvies" }).click(); await expect(knop).toHaveText("Bouwadvies"); await expect(vak).toContainText("Nog geen facturen in dit kwartaal.");
 
   // Facturen instellen: eerst het bedrijf, daarna zijn eigen gegevens.
-  await wissel("Alles"); await naar("facturen"); await expect(vak.locator("#factuurLijst")).toBeVisible(); await page.locator("#werkKeuzes").click(); await d.getByRole("button", { name: "Bouwadvies" }).click(); await d.getByRole("button", { name: /Je bedrijf/ }).click();
+  await wissel("Alles"); await naar("facturen"); await expect(vak.locator("#factuurLijst")).toBeVisible(); await appInstellingen(page); await d.getByRole("button", { name: "Bouwadvies" }).click(); await d.getByRole("button", { name: /Je bedrijf/ }).click();
   await expect(d.locator("[name=naam]")).toHaveValue("Bouwadvies"); await expect(d.locator("[name=iban]")).toHaveValue(""); await page.keyboard.press("Escape"); await expect(d).toHaveCount(0);
 
   // Een samenwerking heeft uren en ritten, geen facturen.

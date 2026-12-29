@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { ADRES } from "./adres.js";
 import { volgLaden } from "../helpers/kaders.js";
-import { klaargezet, kiesWeergave as kies, naar, openOp as open, past } from "./toestel.js";
+import { appInstellingen, kiesWeergave as kies, klaargezet, naar, openOp as open, past } from "./toestel.js";
 // Je taken op datum, per lijst, als week en als bord: elke weergave past op een smalle telefoon en je kunt er alles mee wat in de lijst kan.
 let auth: Record<string, string>, errors: string[];
 test.beforeEach(async ({ request, page }) => {
@@ -27,7 +27,7 @@ test("taken op datum, per lijst en compact, elke lijst met zijn eigen weergave",
   await page.locator("#taskView").selectOption({ label: "Huis (2)" }); await expect.poll(() => koppen(page)).toEqual(["Vandaag", "Later"]); await kies(page, "#taskWeergave", "Bord"); await expect(page.locator("#taskBord")).toHaveAttribute("data-soort", "stand"); await past(page, "bord");
   await page.locator("#taskView").selectOption("alles"); await expect.poll(() => koppen(page)).toEqual(["Mijn taken", "Huis"]); await page.reload(); await expect.poll(() => koppen(page)).toEqual(["Mijn taken", "Huis"]);
   // Wat je achter het tandwiel kiest geldt meteen.
-  await page.locator("#kopTandwiel").click(); await page.locator("[data-sec=takengedrag] summary", { hasText: "Weergave" }).click(); const scherm = page.locator("[data-sec=takengedrag]"), klaar = scherm.locator("[role=status]");
+  await appInstellingen(page); await page.locator("[data-sec=takengedrag] summary", { hasText: "Weergave" }).click(); const scherm = page.locator("[data-sec=takengedrag]"), klaar = scherm.locator("[role=status]");
   await scherm.locator("[name=weergave]").selectOption("datum"); await expect(klaar).toHaveText("Opgeslagen."); await scherm.locator("[name=begin]").selectOption("vandaag"); await expect(klaar).toHaveText("Opgeslagen.");
   await scherm.locator("summary", { hasText: "Wat je van een taak ziet" }).click(); await scherm.locator("[name=regels]").selectOption("compact"); await expect(klaar).toHaveText("Opgeslagen."); await scherm.locator("[name=notitie]").selectOption("ja"); await expect(klaar).toHaveText("Opgeslagen."); await past(page, "Instellingen van Taken");
   await naar(page, "taken"); await expect.poll(() => namen(page)).toEqual(["Boete betalen", LANG]); await expect(page.locator("#taskList")).toHaveAttribute("data-regels", "compact"); await expect(page.locator("#taskList .taak-begin")).toHaveText("Polisnummer ligt in de la"); await past(page, "compact");

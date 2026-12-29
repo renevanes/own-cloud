@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { appInstellingen } from "./toestel.js";
 
 /** Het tandwiel van het rooster deed niets als je erop tikte voordat het rooster er stond. */
 test("het tandwiel werkt ook als het rooster nog laadt", async ({ page, context, request }) => {
@@ -11,6 +12,6 @@ test("het tandwiel werkt ook als het rooster nog laadt", async ({ page, context,
   let laat = () => {}; const wacht = new Promise<void>((r) => { laat = r; });
   await context.route(/\/api\/rooster(\?.*)?$/, async (r) => { await wacht; await r.continue(); });
   await page.goto("/#deel/rooster"); await page.reload();
-  await page.locator("[data-deel=rooster] .ds-tandwiel").click({ timeout: 15_000 }); await expect(page.locator("#roosterDlg")).toBeHidden(); laat();
+  await appInstellingen(page); await expect(page.locator("#roosterDlg")).toBeHidden(); laat();
   await expect(page.locator("#roosterDlg")).toBeVisible();
 });

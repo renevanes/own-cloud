@@ -22,8 +22,10 @@
    & .messages li.unread :is(.from, .subj) { font-weight: 660; } & .messages li.active { background: var(--accent-soft); }
   & .reader h2 { text-wrap: balance; } & .reader .actions { border-bottom: 0; } & .bijlage { border-radius: 16px; }
 
+  & #app > .bovenbalk { --op-foto: ja; --text: var(--foto-inkt); --muted: var(--foto-inkt); --accent: var(--foto-inkt); color: var(--foto-inkt); }
+
   @media (max-width: 900px) {
-    & #app > .bovenbalk { --op-foto: ja; --text: var(--foto-inkt); --muted: var(--foto-inkt); --accent: var(--foto-inkt); color: var(--foto-inkt); padding-top: calc(4px + env(safe-area-inset-top)); padding-bottom: 4px; }
+    & #app > .bovenbalk { padding-bottom: 4px; }
     & #schermTitel:not(.lang) { font-size: 30px; font-weight: 420; letter-spacing: -.035em; } & #app:has(> #tab-vandaag:not([hidden])) #schermTitel#schermTitel { font-size: 15.5px; font-weight: 520; letter-spacing: 0; }
     & .tab:not(#tab-vandaag) { background: var(--vel-dicht) !important; border-radius: 28px 28px 0 0; padding-top: 14px; }
     & .opbouw { --op-kier: 10px; --op-rand: 12px; } & [data-stuk=zicht] { flex: 1; padding: 10px 8px 0; } & .opbouw:has(> .op-la) { --la-dicht: 152px; padding-bottom: calc(var(--la-dicht) + 10px); } & .op-la { inset-inline: 12px; }

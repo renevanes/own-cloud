@@ -39,8 +39,8 @@ test("de eigenaar zet een app uit voor één persoon, geeft een rol en maakt er 
 test("wie iets niet mag ziet het niet, ook niet als de app al openstond", async ({ page, request }) => {
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
   const zet = (wie: number, data: unknown) => request.put(`/api/rechten/van/${wie}`, { headers: kop, data });
-  await login(page, "sanne", "sanne-password"); await page.goto("/#fotos"); await expect(page.locator('.tabs [data-tab="fotos"]')).toBeVisible(); await expect(page.locator("#aiZweef")).toBeVisible();
-  await zet(ids.Sanne, { rol: "mail-agenda" }); await expect(page.locator('.tabs [data-tab="fotos"]')).toBeHidden({ timeout: 20_000 }); await expect(page.locator("#tab-meer")).toBeVisible(); await expect(page.locator("#aiZweef")).toBeHidden();
+  await login(page, "sanne", "sanne-password"); await page.goto("/#fotos"); await expect(page.locator('.tabs [data-tab="fotos"]')).toBeVisible(); await expect(page.locator("#assistentKnop")).toBeVisible();
+  await zet(ids.Sanne, { rol: "mail-agenda" }); await expect(page.locator('.tabs [data-tab="fotos"]')).toBeHidden({ timeout: 20_000 }); await expect(page.locator("#tab-meer")).toBeVisible(); await expect(page.locator("#assistentKnop")).toBeHidden();
   await expect(page.locator('#meerList [data-tegel="mail"]')).toBeVisible(); await expect(page.locator('#meerList [data-tegel="bestanden"], #meerList [data-tegel="kluis"]')).toHaveCount(0); await shot(page, "meer");
   await page.goto("/#vandaag"); await expect(page.locator('#tab-vandaag [data-blok="agenda"]')).toBeVisible(); await expect(page.locator('#tab-vandaag [data-blok="taken"]')).toBeHidden(); await expect(page.locator("#tab-vandaag .error:visible")).toHaveCount(0); await shot(page, "vandaag");
   await page.goto("/#bestanden"); await expect(page.locator("#tab-meer")).toBeVisible(); await expect(page.getByRole("status").filter({ hasText: "Deze app staat voor jou uit." })).toBeVisible();

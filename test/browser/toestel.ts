@@ -43,6 +43,11 @@ export const naarRust = (page: Page, hash: string) => page.evaluate(async (h) =>
   if (location.hash !== h) { const om = new Promise((r) => addEventListener("hashchange", r, { once: true })); location.hash = h; await om; }
   await (window as any).stil(); for (const a of document.getAnimations()) try { a.finish(); } catch { /* draait eindeloos */ }
 }, hash);
+/** De instellingen van de app waar je bent en verversen: het menu achter zijn naam, linksboven (web/features/appmenu.js). Uitloggen staat onderaan het begin van Instellingen. */
+const uitMenu = async (page: Page, knop: string) => { await page.locator("#appMenuKnop").click(); await page.locator(`#appMenu ${knop}`).click(); };
+export const appInstellingen = (page: Page) => uitMenu(page, "#appInstellen");
+export const uitloggen = async (page: Page) => { await naar(page, "#instellingen"); await page.locator("#logout").click(); };
+export const ververs = (page: Page) => uitMenu(page, "[data-ververs]");
 /** Een stijl op de plank bij Meer. Op de telefoon staan ze per blad: blader door tot hij er is. */
 export const opPlank = async (page: Page, id: string) => { const tegel = page.locator(`#meerStijlen .stijl-plank a[href="#meer/stijl-${id}"]`); await expect(page.locator("#meerStijlen .stijl-plank a").first()).toBeVisible(); for (const kant of ["-1", "1"]) { const knop = page.locator(`#meerStijlen [data-blad="${kant}"]:enabled`); while (!await tegel.count() && await knop.count()) await knop.click(); } return tegel; };
 /** Niets buiten zijn kader, ook met langere teksten. Zet eerst `volgLaden` klaar (test/helpers/kaders.ts). */

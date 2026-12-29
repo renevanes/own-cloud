@@ -31,7 +31,7 @@
   & .node-map { background: var(--held); border: 0; } & .eu-land { fill: var(--tek-land); fill-opacity: .55; stroke: var(--tek-lijn); } & .eu-trail { stroke: #fff; stroke-width: 1.6; stroke-dasharray: none; } & .eu-node circle { fill: #fff; stroke: var(--held); } & .eu-node.leader circle:last-child { fill: var(--koper); } & .eu-node .eu-halo { fill: var(--koper); fill-opacity: .3; stroke: none; opacity: 1; } & .eu-home rect { fill: var(--held-zacht); }
 
   @media (max-width: 900px) {
-    & .bovenbalk { --text: #fff; --muted: var(--held-zacht); --accent: #fff; color: #fff; }
+    & .bovenbalk { --text: #fff; --muted: var(--held-zacht); --accent: #fff; --accent-ink: var(--held); color: #fff; }
     & #schermTitel:not(.lang) { font-size: 25px; font-weight: 600; }
     & .tabs button.active .ic { background: none; } & .tabs button.active { font-weight: 700; } & .tabs button .ic { stroke-width: 1.6; }
     /* Vandaag */
@@ -48,7 +48,7 @@
 
   @media (min-width: 901px) {
     /* De balk links en het vak met de dag zijn één kleur. */
-    & #app { background: url("lijnen.svg") 0 0 / 520px auto repeat-y var(--held); } & #app > .topbar { --text: #fff; --muted: var(--held-zacht); --accent: #fff; --bg: var(--held); --sunk: rgb(255 255 255 / .1); --accent-soft: rgb(255 255 255 / .14); --panel: transparent; color: #fff; }
+    & #app { background: url("lijnen.svg") 0 0 / 520px auto repeat-y var(--held); } & #app > :is(.topbar, .bovenbalk) { --text: #fff; --muted: var(--held-zacht); --accent: #fff; --accent-ink: var(--held); --bg: var(--held); --sunk: rgb(255 255 255 / .1); --accent-soft: rgb(255 255 255 / .14); --panel: transparent; color: #fff; }
     & .topbar .merk rect { fill: rgb(255 255 255 / .16); } & .health-banner { box-shadow: none; }
     & #dagHeld { background-size: 900px auto; background-position: 60% 40%; } & #dagHeld .held-beeld { margin: 0 -26px -22px 0; } & .cijfers { border: 1px solid var(--line); border-radius: var(--hoek-vak, 16px); } & .cijfer { padding: 14px 18px; } & .cijfer > .ic { display: none; }
     & #postHeld { padding: 12px 16px; }

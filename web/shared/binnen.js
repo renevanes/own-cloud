@@ -1,7 +1,7 @@
 import { MENU } from "./menu.js";
 
 /**
- * Schermen die een blok zijn in een lijst van Instellingen, in plaats van een eigen scherm (`binnen` in menu.js). Zo opent het tandwiel de keuzes zelf en niet
+ * Schermen die een blok zijn in een lijst van Instellingen, in plaats van een eigen scherm (`binnen` in menu.js). Zo openen de instellingen van een app de keuzes zelf en niet
  * eerst een lijst met één regel. Hun adres blijft werken: #instellingen/mailgedrag opent Instellingen van Mail met dat blok open.
  */
 export const BINNEN = new Map(Object.entries(MENU).flatMap(([lijst, m]) => m.regels.filter((r) => r.binnen).map((r) => [r.sec, { lijst, r }])));

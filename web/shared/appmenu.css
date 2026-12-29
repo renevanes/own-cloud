@@ -1,0 +1,12 @@
+/* Het menu achter de naam van de app (features/appmenu.js): het hangt aan die naam, ook als iemand grotere letters koos. */
+.kop-app { anchor-name: --app-naam; }
+#appMenu { position: fixed; inset: calc(50px + env(safe-area-inset-top)) auto auto 10px; width: max-content; min-width: 250px; max-width: calc(100vw / var(--zoom, 1) - 20px); margin: 0; padding: 6px; overflow: visible; border: 1px solid var(--line); border-radius: var(--hoek-vak, 18px); background: var(--vol-panel, var(--panel)); color: var(--text); box-shadow: 0 18px 50px -12px rgb(0 0 0 / .45); }
+@media (min-width: 901px) { #appMenu { left: 96px; } }
+@supports (top: anchor(--a bottom)) { #appMenu { top: calc(anchor(--app-naam bottom) + 2px); left: max(8px, calc(anchor(--app-naam left) - 8px)); } }
+#appMenu::backdrop { background: rgb(8 16 13 / .18); }
+#appMenu .meer-row { width: 100%; min-height: 48px; padding: 5px 14px 5px 12px; border: 0; border-radius: calc(var(--hoek-vak, 18px) - 6px); background: none; box-shadow: none; font-size: 15.5px; font-weight: 450; }
+#appMenu .meer-row:is(:hover, :focus-visible) { background: var(--accent-soft); }
+#appMenu .meer-row:is([hidden], .weg) { display: none; }
+#appMenu .meer-row > .ic { flex: none; width: 20px; height: 20px; color: var(--accent); }
+/* Wat achter de naam zit, staat niet ook nog op het scherm zelf. */
+:is(#thuisKeuzes, #werkKeuzes, .ds-tandwiel, #tab-assistent .files-head a, #tab-meldingen .files-head a[href="#instellingen/meldingen"]):not(#x) { display: none; }

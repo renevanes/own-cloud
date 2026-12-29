@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import { base32Decode, totpCode } from "../../src/security/totp.js";
 import { schermen } from "../helpers/hoogte.js";
 import { ADRES, POORT } from "./adres.js";
+import { appInstellingen, uitloggen } from "./toestel.js";
 let owner: string;
 test.beforeEach(async ({ request, page }) => {
   await page.addInitScript(() => {
@@ -32,7 +33,7 @@ test("customer MFA enrollment exposes recovery codes once and login requests a s
   await page.locator("#mfaForm input[name=password]").fill("browser-test-password"); await page.locator("#mfaForm button").click();
   const secret = await page.locator("#mfaPending code").textContent(); await page.locator("#mfaConfirm input").fill(totpCode(base32Decode(secret!))); await page.locator("#mfaConfirm button").click();
   await expect(page.locator("#recoveryCodes")).toBeVisible(); const codes = (await page.locator("#recoveryCodes pre").textContent())!.split("\n"); expect(codes).toHaveLength(10);
-  await page.locator("#logout").click(); await expect(page.locator("#login")).toBeVisible(); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click();
+  await uitloggen(page); await expect(page.locator("#login")).toBeVisible(); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click();
   await expect(page.locator("#loginFactor")).toBeVisible(); await page.locator("#loginCode").fill(codes[0]); await page.locator("#loginForm button.primary").click(); await expect(page.locator("#app")).toBeVisible();
   const reused = await request.post("/api/login", { data: { password: "browser-test-password", code: codes[0] } }); expect(reused.status()).toBe(401);
 });
@@ -50,7 +51,7 @@ test("selected offline contacts remain readable; edits queue, conflicts preserve
   await expect(page.locator("#offlineWacht")).toContainText("Welke versie wil je houden?"); await expect(page.locator("#offlineWacht")).toContainText("Offline edit");
   const current = await (await request.get("/api/contacts", { headers: { authorization: `Bearer ${owner}` } })).json(); expect(current[0].name).toBe("Other device");
   // Uitloggen gooit de wachtende wijziging weg; dat vraagt de app eerst.
-  page.once("dialog", (d) => { expect(d.message()).toContain("Toch uitloggen?"); void d.accept(); }); await page.locator("#logout").click(); await expect(page.locator("#login")).toBeVisible();
+  page.once("dialog", (d) => { expect(d.message()).toContain("Toch uitloggen?"); void d.accept(); }); await uitloggen(page); await expect(page.locator("#login")).toBeVisible();
   expect(await page.evaluate(async () => (await caches.keys()).filter((name) => name.startsWith("eigen-private-")))).toEqual([]);
 });
 
@@ -64,7 +65,7 @@ test("a passkey replaces the password: add it under Beveiliging, then log in wit
   await page.goto(`http://localhost:${POORT}/#instellingen/beveiliging`); await expect(page.locator("#passkeyForm")).toBeVisible();
   await page.locator("#passkeyForm input[name=label]").fill("Testtelefoon"); await page.locator("#passkeyForm input[name=password]").fill("browser-test-password"); await page.locator("#passkeyForm button").click();
   await expect(page.locator("[data-passkey]")).toHaveCount(1); await expect(page.locator("[data-passkey]").locator("xpath=..")).toContainText("Testtelefoon");
-  await page.locator("#logout").click(); await expect(page.locator("#login")).toBeVisible();
+  await uitloggen(page); await expect(page.locator("#login")).toBeVisible();
   await page.locator("#passkeyLogin").click(); await expect(page.locator("#app")).toBeVisible();
 });
 
@@ -132,8 +133,8 @@ test("Instellingen: one grouped list on a phone, every part opens with a way bac
   await page.goto("/#mail"); await expect(page.locator("#app")).toBeVisible();
   const bar = await page.locator(".topbar").boundingBox(); expect(bar!.y).toBeGreaterThan(700);
   await expect(page.locator('[data-tab="contacten"]')).toBeHidden();
-  // Bij Mail opent het tandwiel de instellingen van Mail; onderaan staan ze allemaal.
-  await page.locator("#kopTandwiel").click(); await page.locator('.settings-sec:not([hidden]) .menu-voet[href="#instellingen"]').click();
+  // De instellingen van Mail zitten achter zijn naam; onderaan staan ze allemaal.
+  await appInstellingen(page); await page.locator('.settings-sec:not([hidden]) .menu-voet[href="#instellingen"]').click();
   await expect(page.locator("#beginList")).toContainText("Mijn cloud");
   await expect(page.locator("#settingsNav")).toBeHidden();
   // Ook de lijst zelf is kort: wat bij elkaar hoort, staat een laag dieper.
@@ -166,7 +167,7 @@ test("in the app: the phone remembers the login, logs in again by itself and kee
   });
   const calls = () => page.evaluate(() => JSON.parse(sessionStorage.phoneCalls ?? "[]"));
   await page.reload(); await expect(page.locator("#app")).toBeVisible();
-  await page.locator("#logout").click(); await expect(page.locator("#login")).toBeVisible();
+  await uitloggen(page); await expect(page.locator("#login")).toBeVisible();
   await expect.poll(async () => (await calls()).map((c: any[]) => c[0]).slice(0, 2)).toEqual(["loggedOut", "signIn"]);
   // De andere keuzes (nieuwe cloud, andere cloud, aanbieder) blijven bereikbaar, ook zonder in te loggen.
   await expect(page.locator("#loginKeuzes a")).toHaveAttribute("href", /start\.html#keuzes$/); await expect(page.locator("#loginKeuzes")).toBeVisible();
@@ -207,7 +208,7 @@ test("logging out works when the offline worker is active but never took over th
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
   await page.addInitScript(() => Object.defineProperty(ServiceWorkerContainer.prototype, "controller", { get: () => null }));
   await page.reload(); await expect(page.locator("#app")).toBeVisible();
-  await page.locator("#logout").click(); await expect(page.locator("#login")).toBeVisible();
+  await uitloggen(page); await expect(page.locator("#login")).toBeVisible();
 });
 
 test("linking the app: a QR code on the computer, a button on an Android phone, and never a secret in the link", async ({ page, browser }) => {

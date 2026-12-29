@@ -32,7 +32,7 @@
   & .node-map { border: 0; border-radius: 0; background: var(--held); } & .eu-land { fill: var(--tek-land); stroke: var(--tek-lijn); } & .eu-trail { stroke: #fff; stroke-width: 1.6; stroke-dasharray: none; } & .eu-node circle { fill: var(--roze); stroke: none; } & .eu-node.leader circle:last-child { fill: var(--rood); } & .eu-home rect { fill: var(--geel); }
 
   @media (max-width: 900px) {
-    & .bovenbalk { --text: #fff; --muted: var(--held-zacht); --accent: #fff; color: #fff; } & #schermTitel:not(.lang) { font-size: 27px; font-weight: 800; font-stretch: 116%; letter-spacing: -.045em; }
+    & .bovenbalk { --text: #fff; --muted: var(--held-zacht); --accent: #fff; --accent-ink: var(--held); color: #fff; } & #schermTitel:not(.lang) { font-size: 27px; font-weight: 800; font-stretch: 116%; letter-spacing: -.045em; }
     & .dag-kop { --text: #fff; --muted: var(--held-zacht); --accent: #fff; align-items: center; background: var(--held); color: #fff; } & .dag-kop .btn { min-height: 36px; margin-block: 0; background: none; } & #dagTitel { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -.02em; }
     & .dag-kop:has(+ #dagHeld[hidden]) { margin: 0 -14px 12px; padding: 4px 18px 10px; } & #tab-vandaag { padding-top: 0; } & #dagHeld { padding: 8px 0 0; } & .held-rest { margin: 2px 0 6px; }
     & .cijfers { grid-auto-flow: row; grid-template-columns: 1fr 1.25fr; } & .cijfer:nth-child(3) { grid-column: 2; grid-row: 1 / span 2; align-content: space-between; } & .cijfer .groot { margin-top: 4px; }
@@ -43,7 +43,7 @@
     & #app > .topbar { --text: #fff; --muted: var(--held-zacht); --accent: #fff; padding-top: 0; color: #fff; } & .tabs button { border-radius: 0; } & .tabs button.active { background: #fff; color: var(--drukinkt); font-weight: 750; } & .tabs button.active .ic { background: none; } & .tabs .active .v { fill: var(--rood); }
   }
   @media (min-width: 901px) {
-    & #app { background: var(--held); } & #app > .topbar { --text: #fff; --muted: var(--held-zacht); --accent: #fff; --bg: var(--held); --sunk: rgb(255 255 255 / .12); --panel: transparent; color: #fff; } & .tabs button { border-radius: 0; } & .tabs button.active { background: #fff; color: var(--drukinkt); font-weight: 700; } & .tabs .active .v { fill: var(--rood); } & .topbar .merk rect { fill: rgb(255 255 255 / .16); }
+    & #app { background: var(--held); } & #app > :is(.topbar, .bovenbalk) { --text: #fff; --muted: var(--held-zacht); --accent: #fff; --accent-ink: var(--held); --bg: var(--held); --sunk: rgb(255 255 255 / .12); --panel: transparent; color: #fff; } & .tabs button { border-radius: 0; } & .tabs button.active { background: #fff; color: var(--drukinkt); font-weight: 700; } & .tabs .active .v { fill: var(--rood); } & .topbar .merk rect { fill: rgb(255 255 255 / .16); }
     & .tab:not(#x) { border-radius: 0; } & #dagHeld { margin-bottom: 0; border-radius: 0; } & .cijfer { padding: 14px 20px; } & .cijfer:has(> .bs) { align-items: end; }
     & #postHeld { padding: 12px 16px 8px; flex-wrap: wrap; } & #postHeld b { font-size: 46px; font-weight: 800; font-stretch: 118%; } & #postHeld .bs { width: 100%; max-width: none; }
   }

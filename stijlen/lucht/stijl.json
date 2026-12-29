@@ -1,8 +1,9 @@
 {
   "id": "lucht",
   "naam": "Lucht",
-  "versie": 1,
+  "versie": 2,
   "bouwstenen": 4,
+  "nieuw": { "nl": "Rechtsboven staan in elke stijl dezelfde vier knoppen, nu ook op de computer.", "en": "The same four buttons are at the top right in every style, now on the computer too." },
   "over": {
     "nl": "Eén grote kaart voor wat er straks komt, op zacht daglicht dat meeloopt met de tijd. De balk zweeft los van de rand.",
     "en": "One large card for what comes next, on soft daylight that moves with the time. The bar floats free of the edge."

@@ -1,8 +1,9 @@
 {
   "id": "wijzerplaat",
   "naam": "Wijzerplaat",
-  "versie": 2,
+  "versie": 3,
   "bouwstenen": 1,
+  "nieuw": { "nl": "Rechtsboven staan in elke stijl dezelfde vier knoppen, nu ook op de computer.", "en": "The same four buttons are at the top right in every style, now on the computer too." },
   "over": {
     "nl": "Donker wijnrood met een koperen rand. Je dag op een klok van 24 uur, boven een warm wit blad.",
     "en": "Deep wine red with a copper rim. Your day on a 24-hour dial, above a warm white sheet."

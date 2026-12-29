@@ -12,7 +12,7 @@ export async function refreshHealthBanner(fresh = false) {
   if ($("#healthBanner").hidden === !!summary.fail && $("#calWeek.sleept")) return setTimeout(refreshHealthBanner, 1000);
   const b = $("#healthBanner");
   const n = summary.fail + summary.warn;
-  for (const dot of $$(".health-dot")) { dot.hidden = !n; dot.classList.toggle("fail", summary.fail > 0); } // op het tandwiel, en op de computer bij Instellingen
+  for (const dot of $$(".health-dot")) { dot.hidden = !n; dot.classList.toggle("fail", summary.fail > 0); } // op het tandwiel, en in de balk als Instellingen daar staat
   if (summary.fail) {
     b.hidden = false;
     b.className = "health-banner fail";

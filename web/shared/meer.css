@@ -3,9 +3,7 @@
 .meer-deel { max-width: 1040px; margin: 0 auto; }
 #meerList, #meerApp { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .meer-stijl { margin-top: 10px; } :is(.meer-apps, .meer-stijl) { min-width: 0; }
-#meerTerug, #meerApp, #meerAnderen { max-width: 640px; margin-inline: auto; }
-@media (min-width: 901px) { #meerTerug { margin-left: max(0px, calc((100% - 640px) / 2)); } } /* de pijl staat boven de pagina, niet in het midden */
-#tab-meer:has(> #meerFoto:not([hidden])) > #meerTerug { max-width: 1040px; margin-inline: auto; }
+#meerApp, #meerAnderen { max-width: 640px; margin-inline: auto; }
 #meerApp > * { margin: 0; }
 #meerThuis > form { max-width: 420px; margin: 0 0 14px; }
 #meerZoek { width: 100%; }

@@ -1,5 +1,5 @@
 /* Onkosten: bonnetjes en kilometers (uitbreidingen/onkosten.js) */
-.ok-erbij { margin-left: auto; } .ok-erbij:not([hidden]) + .ds-tandwiel { margin-left: 0; }
+.ok-erbij { margin-left: auto; }
 #app:has(#okForm) #aiZweef { display: none; } /* anders ligt de knop van de assistent op Indienen */
 @media (max-width: 900px) { body:has(#okForm) #melding { top: 8px; bottom: auto; translate: none; } } /* onderaan staan de knoppen, soms hoger en soms lager */
 .ok-tel { margin-left: 6px; min-width: 20px; padding: 1px 6px; border-radius: 999px; background: var(--accent); color: var(--vol-panel); font-size: 12px; }

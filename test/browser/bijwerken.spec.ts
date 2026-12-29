@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { ADRES } from "./adres.js";
+import { uitloggen } from "./toestel.js";
 
 const URL = ADRES;
 
@@ -132,8 +133,8 @@ test.describe("één melding voor app en cloud", () => {
     }
     await page.unroute("**/api/login/info");
     await Promise.all([page.waitForEvent("load"), page.getByRole("button", { name: "Bijwerken", exact: true }).click()]);
-    await expect(page.locator(".versie-balk")).toHaveText(`Versie ${echt}`); await expect(page.locator("#bijwerkBalk")).toBeHidden(); await expect(page.locator("#logout")).toBeInViewport({ ratio: 1 });
-    await page.locator("#logout").click(); await expect(page.locator(".versie-login")).toHaveText(`Versie ${echt}`);
+    await expect(page.locator(".versie-balk")).toHaveText(`Versie ${echt}`); await expect(page.locator("#bijwerkBalk")).toBeHidden(); 
+    await uitloggen(page); await expect(page.locator(".versie-login")).toHaveText(`Versie ${echt}`);
   });
 });
 

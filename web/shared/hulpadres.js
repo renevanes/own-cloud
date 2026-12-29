@@ -9,7 +9,7 @@ import { MENU } from "./menu.js";
  * Een nieuwe app of een nieuw scherm hoeft hier niet bij: een app heeft een pagina met zijn eigen naam, en een scherm hoort bij de lijst waar het in
  * staat (menu.js). Hier staat alleen welke lijst bij welke pagina hoort, en welk scherm ergens anders beter past.
  */
-/** De lijsten van Instellingen. Staat een lijst achter het tandwiel van een app, dan hoort hij vanzelf bij die app. Leeg = het begin van de hulp. */
+/** De lijsten van Instellingen. Hoort een lijst bij een app, dan hoort hij vanzelf bij die app. Leeg = het begin van de hulp. */
 const LIJST = {
   begin: "", perapp: "", ik: "account", uiterlijk: "weergave", verbinden: "koppelen", bewaren: "opslag", overstap: "overstappen", blijftbij: "overstappen", mailover: "overstappen",
   mijncloud: "cloud", nieuw: "cloud", mensen: "mensen", beschermen: "regels", inrichtcloud: "inrichten", maildomein: "domein", plekken: "servers", onderhoud: "onderhoud", loopt: "onderhoud", hulp: "problemen",

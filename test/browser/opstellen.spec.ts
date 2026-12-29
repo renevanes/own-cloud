@@ -17,7 +17,7 @@ test("nieuw bericht vult op de telefoon het hele scherm, met icoontjes op de kno
   await expect(f.locator("button:not(:has(svg))")).toHaveCount(0);
   expect(await f.evaluate((e) => [e.scrollWidth - e.clientWidth, e.scrollHeight - e.clientHeight])).toEqual([0, 0]);
   expect((await f.locator("textarea").boundingBox())!.height).toBeGreaterThan(350);
-  expect(await page.evaluate(() => { const z = document.querySelector("#aiZweef")?.getBoundingClientRect(); return !z?.width || !!document.elementFromPoint(z.x + z.width / 2, z.y + z.height / 2)?.closest("#composeDlg"); })).toBe(true);
+  expect(await page.evaluate(() => { const z = document.querySelector("#assistentKnop")?.getBoundingClientRect(); return !z?.width || !!document.elementFromPoint(z.x + z.width / 2, z.y + z.height / 2)?.closest("#composeDlg"); })).toBe(true);
   // Met opmaak past het ook.
   await f.getByRole("button", { name: "Opmaak" }).click(); await expect(f.getByRole("button", { name: "Vet" })).toBeInViewport();
   expect(await f.evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);

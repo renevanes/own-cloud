@@ -14,18 +14,18 @@ async function zoekEnOpen(page: Page, q: string, naar: string) {
   await page.locator("#zoekLijst [data-soort=instellingen]", { hasText: naar }).first().click();
 }
 
-for (const [naam, maat, terug] of [["telefoon", { width: 360, height: 740 }, "#kopTerug"], ["computer", { width: 1280, height: 800 }, "#secBack"]] as const) test(`${naam}: na zoeken terug naar de resultaten, of verder in het menu`, async ({ page }) => {
+for (const [naam, maat] of [["telefoon", { width: 360, height: 740 }], ["computer", { width: 1280, height: 800 }]] as const) test(`${naam}: na zoeken terug naar de resultaten, of verder in het menu`, async ({ page }) => {
   await page.setViewportSize(maat); const pad = page.locator("#menuPad");
   await zoekEnOpen(page, "gebruikers", "Gebruikers"); await expect(scherm(page, "gebruikers")).toBeVisible();
   await expect(pad.locator("a")).toHaveText(["Instellingen", "Mijn cloud", "Mensen"]);
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/menupad-${naam}.png` });
   // De pijl gaat nog steeds naar je zoekresultaten.
-  await page.locator(terug).click(); await expect(page.locator("#zoekQ")).toHaveValue("gebruikers"); await expect(page.locator("#zoekLijst")).toBeVisible();
+  await page.locator("#kopTerug").click(); await expect(page.locator("#zoekQ")).toHaveValue("gebruikers"); await expect(page.locator("#zoekLijst")).toBeVisible();
   // Via het pad kom je in het menu, en van daar loopt de pijl gewoon omhoog.
   await zoekEnOpen(page, "gebruikers", "Gebruikers"); await pad.getByText("Mensen").click();
   await expect(scherm(page, "mensen")).toBeVisible(); await expect(pad).toBeHidden();
-  await page.locator(terug).click(); await expect(scherm(page, "mijncloud")).toBeVisible(); await expect(pad).toBeHidden();
-  await page.locator(terug).click(); await expect(scherm(page, "begin")).toBeVisible();
+  await page.locator("#kopTerug").click(); await expect(scherm(page, "mijncloud")).toBeVisible(); await expect(pad).toBeHidden();
+  await page.locator("#kopTerug").click(); await expect(scherm(page, "begin")).toBeVisible();
   // Helemaal bovenaan brengt de terugveeg je alsnog bij wat je zocht.
   await page.evaluate(() => (window as any).__eigenBack()); await expect(page.locator("#zoekQ")).toHaveValue("gebruikers"); await expect(page.locator("#tab-zoeken")).toBeVisible();
 });

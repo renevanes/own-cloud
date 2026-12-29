@@ -2,7 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import sharp from "sharp";
 import { ADRES } from "./adres.js";
 import { volgLaden } from "../helpers/kaders.js";
-import { klaargezet, kiesWeergave as kies, naar, openOp as open, past } from "./toestel.js";
+import { appInstellingen, kiesWeergave as kies, klaargezet, naar, openOp as open, past } from "./toestel.js";
 // Kiezen hoe je je bestanden en foto's ziet: elke weergave past op een smalle telefoon, wordt per toestel onthouden en volgt wat je bij Hoe … werkt koos.
 let auth: Record<string, string>, errors: string[];
 const LANG = "Jaarverslag van de vereniging van eigenaren van de Burgemeester van der Heijden-Oosterhuisstraat 2026.pdf";
@@ -27,7 +27,7 @@ test("bestanden: lijst, compact, tegels en details, elk soort herkenbaar", async
   for (const [naam, vorm] of [["Compact", "compact"], ["Tegels", "tegels"], ["Details", "details"]] as const) { await kies(page, "#filesWeergave", naam); await expect(lijst).toHaveAttribute("data-aanzicht", vorm); await expect(page.locator("#filesWeergave")).toHaveAttribute("aria-label", new RegExp(naam)); await past(page, vorm); }
   // Dit toestel onthoudt het; een vaste keuze achter het tandwiel gaat voor en geldt meteen.
   await page.reload(); await expect(lijst).toHaveAttribute("data-aanzicht", "details"); expect((await namen())[0]).toBe("Zomer");
-  await page.locator("#kopTandwiel").click(); await page.locator("[data-sec=bestandengedrag] summary", { hasText: "Weergave" }).click();
+  await appInstellingen(page); await page.locator("[data-sec=bestandengedrag] summary", { hasText: "Weergave" }).click();
   const veld = (n: string) => page.locator(`[data-sec=bestandengedrag] [name=${n}]`), klaar = page.locator("[data-sec=bestandengedrag] [role=status]"); await veld("weergave").selectOption("tegels"); await expect(klaar).toHaveText("Opgeslagen.");
   await page.locator("[data-sec=bestandengedrag] summary", { hasText: "Volgorde" }).click(); await veld("mappen").selectOption("tussen"); await expect(klaar).toHaveText("Opgeslagen."); await past(page, "Instellingen van Bestanden");
   await naar(page, "bestanden"); await expect(lijst).toHaveAttribute("data-aanzicht", "tegels"); await expect.poll(async () => (await namen()).at(-1)).toBe("Zomer");

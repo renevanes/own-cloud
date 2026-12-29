@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { vensterDicht } from "../helpers/vensterdicht.js";
+import { appInstellingen } from "./toestel.js";
 // Thuis rekent met de dag in Nederland. Op een server die op UTC loopt is het daar na middernacht nog een uur of twee gisteren.
 test.use({ timezoneId: "Europe/Amsterdam" });
 const phone = { width: 390, height: 780 };
@@ -36,7 +37,7 @@ test("boodschappen: opschrijven, afvinken zonder verbinding en klaar", async ({ 
   await page.locator('[data-doe="klaar"]').click(); await expect(page.locator(".thuis-boodschap")).toHaveCount(2); await expect(page.locator('[data-vaak="melk"]')).toBeVisible();
   await page.locator('[data-vaak="melk"]').click(); await expect(page.locator(".thuis-boodschap")).toHaveCount(3);
   await page.locator("[data-boodschap]", { hasText: "appels" }).click(); await page.locator("#thuisDlg [name=aantal]").fill("6"); await page.locator("#thuisDlg [name=gang]").selectOption("snoep"); await foto(page, "boodschap"); await page.locator("#thuisDlg button.primary").click(); await expect(page.locator(".thuis-boodschap", { hasText: "appels" })).toContainText("6");
-  await page.locator("#thuisKeuzes").click(); await page.getByRole("button", { name: "Brood omhoog" }).click(); await foto(page, "winkel"); await page.locator("#thuisDlg button.primary").click(); await expect(page.locator(".taak-kop").first()).toHaveText("Brood");
+  await appInstellingen(page); await page.getByRole("button", { name: "Brood omhoog" }).click(); await foto(page, "winkel"); await page.locator("#thuisDlg button.primary").click(); await expect(page.locator(".taak-kop").first()).toHaveText("Brood");
 });
 
 test("eten: een recept schrijven, op het menu zetten en naar de boodschappen", async ({ page }) => {

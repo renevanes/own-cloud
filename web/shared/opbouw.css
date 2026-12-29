@@ -6,7 +6,7 @@
 .stuk-kop { display: flex; align-items: baseline; gap: 8px; } .stuk-kop h3 { margin: 0; font-size: 17px; font-weight: 650; } .stuk-kop a { margin-left: auto; color: var(--muted); font-size: 14px; text-decoration: none; } .stuk-kop a:hover { color: var(--text); } .wacht-aantal { color: var(--muted); font-weight: 500; font-size: 16px; }
 
 /* ───────── De lucht ───────── */
-[data-stuk=lucht] { position: relative; display: flex; flex-direction: column; color: var(--lucht-inkt); --op-lucht: color-mix(in srgb, var(--lucht-inkt) 12%, transparent); }
+[data-stuk=lucht] { position: relative; display: flex; flex-direction: column; color: var(--lucht-inkt); --op-lucht: color-mix(in srgb, var(--lucht-inkt) 6%, transparent); } /* niet meer: dan is de tekst erop laat in de middag niet goed te lezen */
 [data-stuk=lucht] .dag-kop { align-items: center; gap: 8px; margin: 0; padding: 0; max-width: none; } [data-stuk=lucht] #dagTitel { flex: 1; margin: 0; font-size: 15px; font-weight: 550; line-height: 1.3; letter-spacing: 0; text-transform: none; color: inherit; } [data-stuk=lucht] #dagTitel::first-letter { text-transform: uppercase; }
 [data-stuk=lucht] .dag-kop .btn { min-height: 36px; margin: 0; border: 0; border-radius: 999px; background: var(--op-lucht); box-shadow: none; color: inherit; } [data-stuk=lucht] .dag-kop .icoonknop { width: 36px; padding: 0; } [data-stuk=lucht] .dag-kop :is(#dagDoen, .btn, .btn *) { color: inherit; }
 .lucht-boog { display: block; flex: none; width: 100%; height: 128px; margin-bottom: -40px; overflow: visible; pointer-events: none; }
@@ -87,7 +87,7 @@
 
   /* De balk met de knop Nieuw aan het eind; die in Mail en het zwevende icoon van de assistent zijn dan dubbelop. */
   #app[data-plus] > .topbar { flex-direction: row; align-items: center; gap: 6px; } #app[data-plus] .tabs { flex: 1; min-width: 0; } #balkNieuw { flex: none; display: grid; place-items: center; width: 52px; min-height: 46px; margin-right: 6px; padding: 0; border-radius: var(--hoek-knop, 16px); } #balkNieuw span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } #balkNieuw .ic { width: 22px; height: 22px; }
-  #app[data-plus] :is(#composeFab, #newEvent) { display: none; } #app[data-plus] :is(#aiZweef#aiZweef) { display: none; } .ai-zweef #app[data-plus] .bovenbalk #assistentKnop { display: inline-flex; } #app[data-plus] .messages { padding-bottom: 16px; }
+  #app[data-plus] :is(#composeFab, #newEvent) { display: none; } #app[data-plus] :is(#aiZweef#aiZweef) { display: none; } #app[data-plus] .messages { padding-bottom: 16px; }
   #nieuwDlg { inset: auto 0 0; width: 100%; max-width: none; margin: 0; padding: 18px 16px calc(20px + env(safe-area-inset-bottom)); border-width: 0; border-radius: 26px 26px 0 0; } #nieuwDlg[open] { animation: van-onder .28s cubic-bezier(.2, .9, .25, 1); }
   .reader:has(> .bericht-onder) { display: flex !important; flex-direction: column; } .reader:has(> .bericht-onder)::after { content: none !important; } #tab-mail:not(.reading) .reader:has(> .bericht-onder) { display: none !important; }
   .bericht-onder { margin: auto -14px calc(-16px - env(safe-area-inset-bottom)); padding: 24px 14px calc(12px + env(safe-area-inset-bottom)); } .antw-snel { margin-inline: -14px; padding-inline: 14px; } body:has(#tab-mail:not([hidden]).reading .bericht-onder) #aiZweef { display: none !important; }

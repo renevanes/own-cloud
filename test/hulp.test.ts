@@ -5,7 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { Film as Opgeschreven } from "../scripts/films/film.js";
-import { anker, films } from "../scripts/hulp.js";
+import { anker, films, paginaVan } from "../scripts/hulp.js";
 import { bouw } from "../scripts/site.js";
 import { BASIS, TALEN } from "../src/taal/index.js";
 import { HULP } from "../src/wegwijzer/hulp.js";
@@ -38,7 +38,7 @@ test("elk antwoord uit de app staat op de site, met een eigen adres", () => {
   let n = 0;
   for (const h of HULP) {
     if (/René Tools/.test(h.nl.join(" "))) continue;
-    for (const taal of TALEN) { const html = lees((taal === BASIS ? "" : `${taal}/`) + hulpBestand(hulpPagina(h.naar))); assert.equal(html.split(`id="${anker(h)}"`).length, 2, `${h.nl[0]} (${taal})`); }
+    for (const taal of TALEN) { const html = lees((taal === BASIS ? "" : `${taal}/`) + hulpBestand(paginaVan(h))); assert.equal(html.split(`id="${anker(h)}"`).length, 2, `${h.nl[0]} (${taal})`); }
     n++;
   }
   assert.ok(n > 250);

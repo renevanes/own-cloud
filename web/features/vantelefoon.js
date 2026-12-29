@@ -4,7 +4,7 @@ import { haal, lees, zet } from "/shared/lade.js";
 /**
  * Agenda, Foto's en Contacten laten altijd zien wat in je cloud staat; je kiest daar nooit tussen je cloud en je telefoon. Komt wat op je telefoon
  * staat er nog niet vanzelf bij, dan zegt één regel bovenaan dat, met de weg naar het goede blok bij Instellingen, Telefoon. Die regel is overal
- * hetzelfde. Sluit je hem, dan komt hij op deze telefoon niet terug. Alles wat alleen op de telefoon zelf staat zit achter het tandwiel, bij Op je telefoon.
+ * hetzelfde. Sluit je hem, dan komt hij op deze telefoon niet terug. Alles wat alleen op de telefoon zelf staat zit bij de instellingen van die app, onder Op je telefoon.
  */
 const BEWAARD = "van-telefoon-weg";
 

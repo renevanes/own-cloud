@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { appInstellingen } from "./toestel.js";
 
 const ubl = (nr: string, bedrag: string, iban: string) => Buffer.from(`<?xml version="1.0"?><Invoice xmlns:cac="a" xmlns:cbc="b"><cbc:ID>${nr}</cbc:ID><cbc:IssueDate>2026-11-05</cbc:IssueDate><cbc:DueDate>2026-12-05</cbc:DueDate><cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>
   <cac:AccountingSupplierParty><cac:Party><cac:PartyTaxScheme><cbc:CompanyID>NL123456789B01</cbc:CompanyID></cac:PartyTaxScheme><cac:PartyLegalEntity><cbc:RegistrationName>Papier &amp; Zn. B.V.</cbc:RegistrationName></cac:PartyLegalEntity></cac:Party></cac:AccountingSupplierParty>
@@ -22,7 +23,7 @@ test("facturen van leveranciers op de telefoon: toevoegen, nakijken, bewaren en 
   await expect(f.locator(".inkoop-let.erg")).toContainText("rekeningnummer"); await expect(f.locator("[name=categorie]")).toHaveValue("kantoor"); await foto("iban"); expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.locator('[data-idoe="geen"]').click(); await expect(page.locator("#inkoopLijst")).not.toContainText("nakijken"); await page.locator('[data-idoe="over"]').click(); await expect(page.locator("[data-inkoop]")).toHaveCount(1); await page.locator('[data-idoe="lijst"]').click();
   await page.locator("#inkoopLijst [data-inkoop]").click(); await expect(page.locator("#werkTitel")).toHaveText("Papier & Zn. B.V."); await page.locator('[data-idoe="betaald"]').click(); await expect(page.locator(".factuur-stand")).toContainText("Betaald"); await expect(page.locator("#werkVak .note")).toContainText("2033"); await foto("vast");
-  await page.locator("#werkTerug").click(); await page.locator("#werkKeuzes").click(); await expect(page.locator("#werkDlg [name=mail]")).toBeChecked(); await foto("instel"); await page.locator("#werkDlg [data-close]").first().click();
+  await page.locator("#werkTerug").click(); await appInstellingen(page); await expect(page.locator("#werkDlg [name=mail]")).toBeChecked(); await foto("instel"); await page.locator("#werkDlg [data-close]").first().click();
   await page.locator('[data-idoe="mee"]').click(); await foto("mee"); await page.locator("#werkDlg [data-close]").first().click(); await page.locator('[data-kant="facturen"]').click(); await expect(page).toHaveURL(/#werk\/facturen$/); await foto("verkoop");
   if (process.env.KIJK) { await page.goto("/#werk/overzicht"); await foto("over"); }
   expect(fouten).toEqual([]);
