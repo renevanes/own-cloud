@@ -1,0 +1,8 @@
+{
+ "Je jaar loopt af op {0}. Daarna loopt je abonnement per maand door, voor {1} per maand. Vanaf dan kun je elke maand opzeggen. Wil je niet doorgaan? Zeg dan voor die dag op in de app, onder Abonnement.": "Your year ends on {0}. After that your subscription continues monthly, for {1} per month. From then on you can cancel every month. Don't want to continue? Then cancel before that day in the app, under Subscription.",
+ "Je jaar loopt af op {0}": "Your year ends on {0}",
+ "{0}: een jaar vast moet goedkoper zijn dan {1} per maand": "{0}: a one-year commitment must be cheaper than {1} per month",
+ "{0}: een jaar vast scheelt ons nu niets. Vul bij Kosten eerst in wat een server per jaar kost.": "{0}: a one-year commitment saves us nothing right now. First fill in under Costs what a server costs per year.",
+ "{0}: lager dan {1} per maand kan niet. Dan houden we minder over dan bij losse maanden.": "{0}: lower than {1} per month is not possible. We would keep less than with separate months.",
+ "{0}: vul een bedrag in zoals 24,50, of laat het leeg": "{0}: enter an amount like 24.50, or leave it empty"
+}

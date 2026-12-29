@@ -70,6 +70,16 @@ export function uitkomst(id: number, punt: string): Uitkomst {
   return vanIedereen(punt);
 }
 
+/**
+ * Voor een lijst van wie wat mag, zoals bij Compliance: de rol, en waar iemand daarnaast bij kan meekijken of meebeheren. `t` vertaalt wat van ons is;
+ * een eigen rol heet zoals de eigenaar hem noemde.
+ */
+export function rolEnMeer(id: number, t: (s: string) => string, nu = Date.now()): { rol: string; ook: string[] } {
+  if (id === OWNER_ID) return { rol: t("Eigenaar"), ook: [] };
+  const r = rolMet(rolVan(id, nu).rol)!;
+  return { rol: r.eigen ? r.naam : t(r.naam), ook: inEenKeer(() => BEHEER.filter((p) => !r.keuzes[p.id] && uitkomst(id, p.id).mag).map((p) => t(p.naam))) };
+}
+
 const fout = (tekst: string, statusCode = 400) => Object.assign(new Error(tekst), { statusCode });
 /** null = weer zoals het zonder deze keuze is. Bewaard wordt alleen wat afwijkt, zodat een andere rol of regel later gewoon meetelt. */
 export function zetPunt(id: number, punt: string, mag: boolean | null) {

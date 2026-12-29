@@ -5,16 +5,18 @@ import { keus } from "/shared/deelscherm.js";
  * Een contract maken of wijzigen (src/tekenen/contract.ts): kies een klant en een voorbeeldtekst, vul in wat jullie afspreken, en de pdf is klaar. Alles
  * wat we al weten staat er vast in. De tekst zelf kun je helemaal aanpassen en als eigen voorbeeld bewaren.
  */
-const SOORT = { opdracht: "Eenmalige opdracht", onderhoud: "Onderhoud of abonnement", geheim: "Geheimhouding" };
-const WAT = { opdracht: ["Wat ga je doen?", "Bijvoorbeeld een website maken met vijf pagina's"], onderhoud: ["Wat doe je steeds?", "Bijvoorbeeld de website bijhouden en back-ups maken"], geheim: ["Waar gaat het over?", "Bijvoorbeeld een nieuw product dat we samen bedenken"] };
+const SOORT = { opdracht: "Eenmalige opdracht", onderhoud: "Onderhoud of abonnement", geheim: "Geheimhouding", verwerker: "Verwerkersovereenkomst" };
+const WAT = { opdracht: ["Wat ga je doen?", "Bijvoorbeeld een website maken met vijf pagina's"], onderhoud: ["Wat doe je steeds?", "Bijvoorbeeld de website bijhouden en back-ups maken"], geheim: ["Waar gaat het over?", "Bijvoorbeeld een nieuw product dat we samen bedenken"], verwerker: ["Wat doe je voor je klant, en met welke gegevens?", "Bijvoorbeeld de loonadministratie, met namen en salarissen"] };
+/** Hier gaat het niet om geld. */
+const GRATIS = ["geheim", "verwerker"];
 const OPZEG = { "": "Niet afgesproken", "14d": "14 dagen", "1m": "1 maand", "2m": "2 maanden", "3m": "3 maanden" };
-const LET = { opdracht: "Werk je lang of vast voor dezelfde klant? Kijk dan bij de Belastingdienst of het geen loondienst is.", onderhoud: "Is je klant een consument? Dan gelden er strengere regels, zoals opzeggen per maand na het eerste jaar." };
+const LET = { opdracht: "Werk je lang of vast voor dezelfde klant? Kijk dan bij de Belastingdienst of het geen loondienst is.", onderhoud: "Is je klant een consument? Dan gelden er strengere regels, zoals opzeggen per maand na het eerste jaar.", verwerker: "Je cloud vulde in hoe je de gegevens beveiligt en welke bedrijven je helpen. Kijk bij Tekst aanpassen of dat klopt." };
 
-export async function contractScherm(ctx, { klant, stuk }) {
+export async function contractScherm(ctx, { klant, stuk, begin: eerst }) {
   const { ds, api, zet, esc, melding, vervang, probeer, me } = ctx, el = document.createElement("form"); el.className = "te-contract";
   const klanten = !stuk && me().onderdelen?.includes("werk") ? await api("/api/klanten").then((r) => r.items.filter((k) => k.status !== "archief")).catch(() => []) : [];
   const begin = (v) => zet(`/contract/begin?${new URLSearchParams(Object.fromEntries(Object.entries(v).filter(([, w]) => w)))}`);
-  let b = await begin(stuk ? { soort: "opdracht", taal: stuk.taal } : { klant }), eigen = b.eigen, tekst, soort, taal, zelf = false, titelZelf = !!stuk;
+  let b = await begin(stuk ? { soort: "opdracht", taal: stuk.taal } : { klant, soort: eerst }), eigen = b.eigen, tekst, soort, taal, zelf = false, titelZelf = !!stuk;
   if (stuk) { const c = stuk.tekst; b = { ...b, ...c, klant_id: stuk.klant?.id ?? null, taal: stuk.taal }; zelf = true; }
   ({ tekst, soort, taal } = b);
   const naamSoort = (s) => SOORT[s] ?? eigen.find((t) => t.id === s)?.naam ?? "Eigen tekst", basis = (s) => (SOORT[s] ? s : eigen.find((t) => t.id === s)?.soort ?? "opdracht");
@@ -25,9 +27,9 @@ export async function contractScherm(ctx, { klant, stuk }) {
     el.innerHTML = `${klanten.length ? keus("klant_id", "Voor wie", [["", "Iemand anders"], ...klanten.map((k) => [k.id, esc(k.naam)])], b.klant_id ?? "") : ""}${b.klant_id && !stuk ? "" : veld("knaam", "Naam van de ander", b.klant.naam, 'maxlength="200" placeholder="Bijvoorbeeld Bakkerij Jansen" required')}
       <div class="te-twee">${keus("soort", "Soort contract", soorten(), soort)}${keus("taal", "Taal", [["nl", "Nederlands"], ["en", "Engels"]], taal)}</div>
       <label>${vraag}<textarea name="opdracht" rows="3" required maxlength="4000" placeholder="${voorbeeld}">${esc(v.opdracht)}</textarea></label>
-      ${basis(soort) === "geheim" ? "" : veld("bedrag", "Prijs (mag leeg blijven)", v.bedrag, 'maxlength="200" placeholder="Bijvoorbeeld € 1.200 zonder btw"')}
-      <div class="te-twee"><label>Begint op<input type="date" name="begin" value="${v.begin ?? ""}"></label><label>Loopt tot en met<input type="date" name="eind" value="${v.eind ?? ""}"></label></div>
-      <details class="fold" data-nofold><summary>Opzeggen, betalen en gegevens</summary>${basis(soort) === "geheim" ? "" : `<div class="te-twee">${keus("opzeg", "Opzegtermijn", [...Object.entries(OPZEG), ...(OPZEG[v.opzeg] === undefined ? [[v.opzeg, esc(v.opzeg)]] : [])], v.opzeg)}<label>Betalen binnen (dagen)<input type="number" name="betalen" min="1" max="365" inputmode="numeric" value="${v.betalen}"></label></div>`}
+      ${GRATIS.includes(basis(soort)) ? "" : veld("bedrag", "Prijs (mag leeg blijven)", v.bedrag, 'maxlength="200" placeholder="Bijvoorbeeld € 1.200 zonder btw"')}
+      <div class="te-twee"><label>Begint op<input type="date" name="begin" value="${v.begin ?? ""}"></label>${basis(soort) === "verwerker" ? "" : `<label>Loopt tot en met<input type="date" name="eind" value="${v.eind ?? ""}"></label>`}</div>
+      <details class="fold" data-nofold><summary>Opzeggen, betalen en gegevens</summary>${GRATIS.includes(basis(soort)) ? "" : `<div class="te-twee">${keus("opzeg", "Opzegtermijn", [...Object.entries(OPZEG), ...(OPZEG[v.opzeg] === undefined ? [[v.opzeg, esc(v.opzeg)]] : [])], v.opzeg)}<label>Betalen binnen (dagen)<input type="number" name="betalen" min="1" max="365" inputmode="numeric" value="${v.betalen}"></label></div>`}
         ${veld("titel", "Naam van het contract", titelZelf ? b.titel ?? stuk?.titel : titel(), 'maxlength="200"')}${veld("kadres", "Adres van de ander", b.klant.adres, 'maxlength="300"')}${veld("kkvk", "KVK-nummer van de ander", b.klant.kvk, 'maxlength="40"')}${veld("inaam", "Jouw naam of bedrijf", b.ik.naam, 'maxlength="200"')}${veld("iadres", "Jouw adres", b.ik.adres, 'maxlength="300"')}${veld("ikvk", "Jouw KVK-nummer", b.ik.kvk, 'maxlength="40"')}</details>
       ${LET[basis(soort)] ? `<p class="muted te-klein">${LET[basis(soort)]}</p>` : ""}<p class="error" role="alert"></p>
       <div class="te-knoppen"><button class="primary">${icoon("vink")}${stuk ? "Opslaan" : "Contract maken"}</button><button type="button" class="ghost" data-c="tekst">${icoon("tekst")}Tekst aanpassen</button></div><p class="muted te-klein">De voorbeeldtekst is geen juridisch advies. Lees hem goed na voordat je hem gebruikt.</p>`;
@@ -36,7 +38,7 @@ export async function contractScherm(ctx, { klant, stuk }) {
   function lees() {
     const f = el.elements, w = (n, was) => f[n]?.value ?? was;
     b.klant = { naam: w("knaam", b.klant.naam), adres: w("kadres", b.klant.adres), kvk: w("kkvk", b.klant.kvk) }; b.ik = { naam: w("inaam", b.ik.naam), adres: w("iadres", b.ik.adres), kvk: w("ikvk", b.ik.kvk) };
-    b.velden = { opdracht: w("opdracht", ""), bedrag: basis(soort) === "geheim" ? "" : w("bedrag", b.velden.bedrag), begin: f.begin.value || null, eind: f.eind.value || null, opzeg: basis(soort) === "geheim" ? "" : w("opzeg", b.velden.opzeg), betalen: Number(w("betalen", b.velden.betalen)) || 30 };
+    b.velden = { opdracht: w("opdracht", ""), bedrag: GRATIS.includes(basis(soort)) ? "" : w("bedrag", b.velden.bedrag), begin: f.begin.value || null, eind: f.eind?.value || null, opzeg: GRATIS.includes(basis(soort)) ? "" : w("opzeg", b.velden.opzeg), betalen: Number(w("betalen", b.velden.betalen)) || 30 };
     if (titelZelf) b.titel = f.titel.value;
   }
   /** Opnieuw tekenen, en verder waar je was: het uitklapblok, het veld en de plek in de tekst. */

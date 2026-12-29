@@ -7,10 +7,16 @@ import { fromCents, toCents, vatSplit } from "../bedrag.js";
 /** Wat de kosten bepaalt: de servers en de opslag. */
 export type Plek = Pick<Bundle, "placement" | "storage" | "includes">;
 
-/** Geschatte maandkosten bij de aanbieders (excl. btw) volgens de servers en opslag van de bundel. */
-export function estimateCost(ctx: Ctx, b: Plek | undefined) {
+/** Wat twaalf maanden één klant kosten aan betalingen en een domeinnaam: per maand betaald, of in één keer. In centen. */
+const klantJaar = (ctx: Ctx, vast: boolean) => {
+  const per = toCents(ctx.cfg.costs.customerMonthly);
+  return per * 12 - (vast ? Math.min(per, toCents(ctx.cfg.costs.perBetaling ?? "0")) * 11 : 0);
+};
+
+/** Geschatte maandkosten bij de aanbieders (excl. btw) volgens de servers en opslag van de bundel. `vast`: als wij en de klant een jaar vooruit betalen. */
+export function estimateCost(ctx: Ctx, b: Plek | undefined, vast = false) {
   if (!b) return null;
-  const table = ctx.cfg.costs;
+  const table = vast ? { ...ctx.cfg.costs, servers: { ...ctx.cfg.costs.servers, ...ctx.cfg.costs.serversJaar } } : ctx.cfg.costs;
   const counts = new Map<string, number>();
   for (const p of b.placement) counts.set(p.size, (counts.get(p.size) ?? 0) + 1);
   const lines = [...counts].map(([size, count]) => {
@@ -19,7 +25,7 @@ export function estimateCost(ctx: Ctx, b: Plek | undefined) {
   });
   const storageCents = Math.round(b.includes.storageGb * Number(table.storageGbMonthly) * 100 * b.storage.length);
   // Het IP-adres en de schijf bij Scaleway, en wat elke klant kost aan betalingen en een domeinnaam.
-  const overig = b.placement.filter((p) => p.provider === "scaleway").length * toCents(table.scalewayServerMonthly) + toCents(table.customerMonthly);
+  const overig = b.placement.filter((p) => p.provider === "scaleway").length * toCents(table.scalewayServerMonthly) + Math.round(klantJaar(ctx, vast) / 12);
   const total = lines.reduce((n, l) => n + (l.monthly ? toCents(l.monthly) : 0), 0) + storageCents + overig;
   return { other: fromCents(overig), lines, storage: { gb: b.includes.storageGb, copies: b.storage.length, monthly: fromCents(storageCents) }, total: fromCents(total), unknownSizes: lines.filter((l) => !l.each).map((l) => l.size) };
 }
@@ -30,15 +36,23 @@ export function kostenVan(ctx: Ctx, b: Plek | undefined): number | null {
   return k && !k.unknownSizes.length ? toCents(k.total) : null;
 }
 
+/** Wat een heel jaar kost als het vooruit is betaald, in centen. Los van estimateCost, zodat er per maand niets wordt weggerond. */
+export function kostenJaar(ctx: Ctx, b: Plek | undefined): number | null {
+  const k = estimateCost(ctx, b, true);
+  if (!k || k.unknownSizes.length) return null;
+  return (toCents(k.total) - Math.round(klantJaar(ctx, true) / 12)) * 12 + klantJaar(ctx, true);
+}
+
 /** Bedragen als "12.34", excl. btw behalve `totaal`. De regels tellen precies op tot het totaal. */
 export interface Verdeling { servers: string; opslag: string; betaling: string; vergoeding: string; btw: string; btwProcent: number; totaal: string }
 
-/** De verdeling van een bedrag incl. btw, over een aantal maanden. Null als de kosten onbekend zijn of er geld bij moet. */
-export function verdeling(ctx: Ctx, bedrag: string, b: Plek | undefined, maanden = 1): Verdeling | null {
-  const k = estimateCost(ctx, b);
+/** De verdeling van een bedrag incl. btw, over een aantal maanden of een vooruitbetaald jaar. Null als de kosten onbekend zijn of er geld bij moet. */
+export function verdeling(ctx: Ctx, bedrag: string, b: Plek | undefined, periode: number | "jaar" = 1): Verdeling | null {
+  const vast = periode === "jaar", maanden = vast ? 12 : periode, k = estimateCost(ctx, b, vast);
   if (!k || k.unknownSizes.length) return null;
   const totaal = toCents(bedrag), { excl, vat } = vatSplit(totaal, ctx.cfg.vatPercent);
-  const kosten = toCents(k.total) * maanden, opslag = toCents(k.storage.monthly) * maanden, betaling = toCents(ctx.cfg.costs.customerMonthly) * maanden;
+  const kosten = vast ? kostenJaar(ctx, b)! : toCents(k.total) * maanden, opslag = toCents(k.storage.monthly) * maanden;
+  const betaling = vast ? klantJaar(ctx, true) : toCents(ctx.cfg.costs.customerMonthly) * maanden;
   if (excl < kosten) return null;
   return {
     servers: fromCents(kosten - opslag - betaling), opslag: fromCents(opslag), betaling: fromCents(betaling), vergoeding: fromCents(excl - kosten),
@@ -50,4 +64,4 @@ export function verdeling(ctx: Ctx, bedrag: string, b: Plek | undefined, maanden
 export const toont = (ctx: Ctx) => getSetting<boolean>(ctx.db, "prijs_tonen") === true;
 export const zetTonen = (ctx: Ctx, aan: boolean) => setSetting(ctx.db, "prijs_tonen", aan);
 /** Voor een klant: de verdeling, als de aanbieder die laat zien. */
-export const getoond = (ctx: Ctx, bedrag: string, b: Plek | undefined, maanden = 1) => (toont(ctx) ? verdeling(ctx, bedrag, b, maanden) : null);
+export const getoond = (ctx: Ctx, bedrag: string, b: Plek | undefined, periode: number | "jaar" = 1) => (toont(ctx) ? verdeling(ctx, bedrag, b, periode) : null);

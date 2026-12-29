@@ -1,0 +1,12 @@
+{
+ "Het NCSC gaf geen lijst ({0})": "The NCSC did not return a list ({0})",
+ "Je cloud kan het nieuws over lekken al een week niet lezen.": "Your cloud has not been able to read the news about leaks for a week.",
+ "Een bericht over een lek nagekeken": "Checked a message about a leak",
+ "Je cloud kon het nieuws over lekken nog niet lezen. Hij probeert het elke dag opnieuw.": "Your cloud could not read the news about leaks yet. It tries again every day.",
+ "Je cloud leest elke dag het nieuws over lekken in wat jullie gebruiken.": "Every day your cloud reads the news about leaks in what you use.",
+ "Raakt ons niet": "Does not affect us",
+ "Er is een lek gemeld in iets wat jullie gebruiken.": "A leak was reported in something you use.",
+ "Je volgt nieuws over lekken zelf.": "You follow news about leaks yourself.",
+ "Bijgewerkt": "Updated",
+ "Er zijn {0} berichten over lekken in wat jullie gebruiken.": "There are {0} messages about leaks in what you use."
+}

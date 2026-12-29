@@ -23,7 +23,7 @@ const STREEP = "\"\"\"", binnen = (t: string) => `${STREEP}\n${t.replaceAll(STRE
 /** Eén korte opdracht: een klein model raakt de draad kwijt bij veel tekst. Er gaat geen naam, lijst of meting mee, alleen de tekst die in het veld staat. */
 export function opdracht(zeg: Zeg, v: Vraag): Bericht[] {
   const o = onderwerpVan(v.id); if (!o && !STUK.test(v.id)) throw fout(404, "Dit onderwerp bestaat niet");
-  const naam = o ? zeg(o.naam) : v.id === "doc:privacyverklaring" ? zeg("Privacyverklaring") : zeg("Onderzoek naar de risico's"), schrijf = v.wat === "schrijf", wens = v.wens?.trim();
+  const naam = o ? zeg(o.naam) : v.id === "doc:privacyverklaring" ? zeg("Privacyverklaring") : v.id === "doc:afspraken" ? zeg("Afspraken voor iedereen") : zeg("Onderzoek naar de risico's"), schrijf = v.wat === "schrijf", wens = v.wens?.trim();
   if (schrijf && !wens && !v.tekst.trim()) throw fout(400, "Zeg eerst wat er in de tekst moet staan");
   const systeem = [zeg("Je helpt een bedrijf met zijn papieren voor de AVG en ISO 27001. Schrijf in het Nederlands, in korte en gewone zinnen."),
     schrijf ? zeg("Schrijf vanuit wij. Schrijf alleen de tekst zelf, zonder uitleg en zonder opmaak. Laat staan wat er al goed staat.") : zeg("Noem hooguit drie dingen waar een auditor nog naar zal vragen. Schrijf elke vraag op een eigen regel, en verder niets."),
