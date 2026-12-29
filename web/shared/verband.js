@@ -36,6 +36,7 @@ export const BEPAALT = [
   ["nodes", "kosten", "Elke server telt mee in wat je per maand betaalt."],
   ["prijzen", "kosten", "Je kosten worden geschat met de prijzen van je aanbieders."],
   ["opslagsoorten", "kosten", "Oude bestanden goedkoper bewaren verlaagt wat je voor opslag betaalt."],
+  ["archief", "opslaggebruik", "Wat je archiveert gaat van je server af en maakt daar ruimte vrij."],
   ["opslagsoorten", "opslaggebruik", "Bij Soorten opslag kies je wat snel moet blijven en wat goedkoper mag staan."],
   ["gebruikers", "kosten", "Servers worden gelijk verdeeld over iedereen in je cloud, opslag naar wat iemand gebruikt."],
   ["achtergrond", "backuptests", "Zet je de tests stil bij Op de achtergrond, dan wordt je back-up niet meer getest."],
@@ -191,6 +192,7 @@ export const VOLGT = [
   ["probleem", "meekijken", "Kom je er samen niet uit, dan laat je iemand even meekijken."],
 ];
 export const ERBIJ = [
+  ["opslagsoorten", "archief", "Bij Soorten opslag staat wat elke soort kost, ook het diepe archief."],
   ["versleuteling", "zekerheid", "Je back-ups staan op slot, waar ze ook staan. Versleuteling laat zien wie de sleutel heeft."],
   ["bewaking", "zekerheid", "Bewaking laat zien wat er uitviel, Waar alles staat wat er dan met je gegevens gebeurt."],
   ["voortgang", "nodes", "Wanneer je cloud bijwerkt kies je bij Servers. Daarna zie je per server hoe ver hij is."],

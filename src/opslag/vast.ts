@@ -33,14 +33,15 @@ export const gearchiveerd = (w: string | null | undefined) => w === "archief" ||
 export function gekozen(db: Database.Database): Map<string, Gekozen> {
   const uit = new Map<string, Gekozen>(), diep = new Map<string, number>();
   if (leeg(db)) return uit;
-  const met = tabel(db, "opslag_archief");
+  // Een oudere databank heeft de tabel met sinds wanneer nog niet.
+  const sinds = tabel(db, "opslag_archief") ? "(SELECT a.sinds FROM opslag_archief a WHERE a.file_id = v.file_id)" : "NULL";
   const rijen = db.prepare(`WITH RECURSIVE t(id, wijze, sinds) AS (
-      SELECT f.id, v.wijze, ${met ? "a.sinds" : "NULL"} FROM opslag_vast v JOIN files f ON f.id = v.file_id ${met ? "LEFT JOIN opslag_archief a ON a.file_id = v.file_id" : ""}
+      SELECT f.id, v.wijze, ${sinds} FROM opslag_vast v JOIN files f ON f.id = v.file_id
       UNION ALL SELECT f.id, t.wijze, t.sinds FROM files f JOIN t ON f.parent_id = t.id WHERE f.id NOT IN (SELECT file_id FROM opslag_vast))
     SELECT f.path, t.wijze, t.sinds FROM t JOIN files f ON f.id = t.id WHERE f.path IS NOT NULL`).raw().iterate() as Iterable<[string, string, number | null]>;
-  for (const [rel, w, sinds] of rijen) {
+  for (const [rel, w, op] of rijen) {
     const wijze = ken(w); if (wijze === "diep") diep.set(rel, (diep.get(rel) ?? 0) + 1);
-    uit.set(rel, samen(uit.get(rel), gearchiveerd(wijze) ? { wijze, sinds: sinds ?? 0 } : { wijze }));
+    uit.set(rel, samen(uit.get(rel), gearchiveerd(wijze) ? { wijze, sinds: op ?? 0 } : { wijze }));
   }
   if (diep.size) for (const [rel, n] of db.prepare("SELECT path, COUNT(*) FROM files WHERE path IN (SELECT value FROM json_each(?)) GROUP BY path").raw().iterate(JSON.stringify([...diep.keys()])) as Iterable<[string, number]>)
     if (n > diep.get(rel)! && uit.get(rel)!.wijze === "diep") uit.set(rel, { ...uit.get(rel)!, wijze: "archief" });
@@ -48,10 +49,10 @@ export function gekozen(db: Database.Database): Map<string, Gekozen> {
   if (diep.size && tabel(db, "archief_beeld")) for (const rel of zonderBeeld(db, [...diep.keys()])) if (uit.get(rel)!.wijze === "diep") uit.set(rel, { ...uit.get(rel)!, wijze: "archief" });
   return uit;
 }
-const PLAATJE = ["jpg", "jpeg", "png", "webp", "avif", "bmp", "gif", "tif", "tiff", "heic", "heif"].map((e) => `f.name LIKE '%.${e}'`).join(" OR ");
+const PLAATJE = JSON.stringify(["jpg", "jpeg", "png", "webp", "avif", "bmp", "gif", "tif", "tiff", "heic", "heif"]);
 /** Welke van deze bestanden een plaatje zijn waarvan het voorbeeld nog bewaard moet worden. */
 export const zonderBeeld = (db: Database.Database, rels: string[], max = -1) => db.prepare(`SELECT DISTINCT f.path FROM json_each(?) j JOIN files f ON f.path = j.value
-  WHERE f.size <= 25e6 AND (${PLAATJE}) AND NOT EXISTS (SELECT 1 FROM archief_beeld b WHERE b.sha256 = f.sha256) LIMIT ?`).pluck().all(JSON.stringify(rels), max) as string[];
+  WHERE f.size <= 25e6 AND EXISTS (SELECT 1 FROM json_each('${PLAATJE}') e WHERE f.name LIKE '%.' || e.value) AND NOT EXISTS (SELECT 1 FROM archief_beeld b WHERE b.sha256 = f.sha256) LIMIT ?`).pluck().all(JSON.stringify(rels), max) as string[];
 export const vasteBestanden = (db: Database.Database) => new Map([...gekozen(db)].map(([rel, k]) => [rel, k.wijze]));
 
 /** Hetzelfde voor één bestand: de eerste keuze omhoog, bij elke map waar deze inhoud in staat. */

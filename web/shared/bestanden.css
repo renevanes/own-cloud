@@ -57,6 +57,15 @@
 }
 @media (max-width: 380px) { #fileList[data-aanzicht=details] .tijd { display: none; } }
 
+/* Archief: het icoontje voor de naam, meer tegelijk kiezen (features/bestandkeuze.js) en wat er terugkomt (features/archief.js). */
+.plek-merk { display: inline-flex; margin-right: 6px; color: var(--muted); vertical-align: -2px; } .plek-merk .ic { width: 15px; height: 15px; }
+#fileList.kiest [data-more] { display: none; } #fileList.kiest .file-row:disabled { opacity: .45; }
+#fileList .file-row { -webkit-touch-callout: none; user-select: none; }
+#fileList .file-row.gekozen { background: var(--accent-soft); } #fileList .file-row.gekozen .tegel { outline: 3px solid var(--accent); outline-offset: -3px; }
+.archief-uitkomst { margin-top: 12px; padding: 10px 14px; border-radius: var(--hoek-knop, 10px); background: var(--sunk); font-size: 14px; } .archief-uitkomst p { margin: 4px 0; }
+.archief-terug progress { width: 100%; height: 6px; margin-top: 6px; accent-color: var(--accent); }
+.archief-blad { justify-content: center; align-items: center; margin-top: 8px; } .archief-blad span { margin: 0; }
+
 /* Kluismappen bij Bestanden en Kluis (features/kluisgedrag.js) */
 .kluismappen { list-style: none; margin: 8px 0; padding: 0; }
 .kluismappen li { display: flex; align-items: center; gap: 8px; }

@@ -13,6 +13,15 @@ export function maakMerk(user: number): (f: Pick<FileRow, "id" | "path" | "is_fo
     return Object.keys(uit).length ? uit : undefined;
   };
 }
+/** Het eerste bestand dat misschien alleen nog in het diepe archief staat. Of dat zo is weet je pas als je het probeert op te halen. */
+export function eersteDiep(rijen: Iterable<{ id: number | string; path: string | null }>): string | null {
+  const svc = clusterService(); if (!svc?.db || !svc.elders.lijst.length) return null;
+  const van = keuzeVoor(db);
+  for (const r of rijen) if (r.path && svc.elders.has(r.path) && van(Number(r.id) || null)?.wijze === "diep") return r.path;
+  return null;
+}
+/** Alles in één zipbestand (een map, of je gegevens meenemen): waarom dit er niet bij kan. */
+export const zipMist = (rel: string) => (clusterService()?.inArchief.has(rel) ? "Hier zitten bestanden bij die in het diepe archief staan. Haal ze eerst terug: bij Bestanden, met de drie puntjes." : null);
 /** Waarom een bestand nu niet te openen is. */
 export const nietHier = (f: Pick<FileRow, "path">) => {
   const at = f.path ? clusterService()?.inArchief.get(f.path) : undefined;

@@ -24,7 +24,7 @@ const OPTIE = {
   koppelen: ["Dubbele inhoud één keer bewaren", "Staat een bijlage of foto ook bij Bestanden, dan neemt die op je server maar één keer ruimte in."],
   opslagInpakken: ["Ook inpakken in je back-ups", "Nieuwe mail en tekst gaan kleiner naar je opslag, en daarna pas op slot. Staat dit aan, ga dan niet meer terug naar een versie van Eigen Cloud van vóór deze keuze: die kan dat niet lezen."],
 };
-const VAST = { vanzelf: "vanzelf", snel: "altijd snel", goedkoop: "liever goedkoop" };
+const VAST = { vanzelf: "vanzelf", snel: "altijd snel", gewoon: "niet in het archief", goedkoop: "liever goedkoop", archief: "archief", diep: "diep archief" };
 const dag = (ms) => new Date(ms).toLocaleDateString("nl-NL", { day: "numeric", month: "long", year: "numeric" });
 const dagen = (n) => (n === 1 ? "1 dag" : `${n} dagen`);
 /** Prijs voor 100 GB: per GB is het een fractie van een cent, daar zegt niemand iets bij. */
@@ -41,7 +41,7 @@ function maak({ api, esc, section, me, houdBij }) {
   const soorten = () => `<ul class="meer-group">${d.soorten.map((s) => `<li><button type="button" class="meer-row" data-soort="${s.id}">${icoon(SOORT[s.id][1])}<span class="grow">${SOORT[s.id][0]}<small>${esc(keuzeTekst(s))}</small></span><span class="val">${groot(s.id) ? bytes(groot(s.id)) : ""}</span>${icoon("rechts", "chev")}</button></li>`).join("")}</ul>
     ${d.eenKopie ? `<p class="note">Je cloud heeft maar één back-up. Alles blijft daarom snel, tot er een tweede kopie is.</p>` : ""}
     ${d.vast.length ? `<p>Zelf gekozen: ${d.vast.map((v) => `${esc(v.naam)} (${VAST[v.wijze]})`).join(", ")}.</p>` : ""}
-    <p class="muted">Voor één map of bestand kies je het bij Bestanden, via de drie puntjes. Je agenda, contacten, notities en voorbeelden van foto's blijven altijd snel.</p>`;
+    <p class="muted">Voor één map of bestand kies je het bij Bestanden, via de drie puntjes. Daar zet je het ook in het archief. Je agenda, contacten, notities en voorbeelden van foto's blijven altijd snel.</p>`;
 
   const naam = (n) => { const o = d.opslagen.find((x) => x.naam === n); return o ? [o.bedrijf, o.plek].filter(Boolean).join(", ") : n; };
   function prijzen() {

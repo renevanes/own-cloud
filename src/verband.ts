@@ -40,6 +40,8 @@ export function nuVan(me: number): Record<string, string> {
   const uit: Record<string, string> = { beveiliging: heeftTweedeStap(me) ? "Tweede stap aan" : "Tweede stap uit" };
   // Wat ook bij Werkomgeving staat komt daarvandaan, dan zeggen ze altijd hetzelfde.
   for (const k of keuzesNu(me)) if (["thema", "gebruik"].includes(k.id) && k.nu) uit[k.id] = k.nu;
+  const archief = db.prepare("SELECT COUNT(*) FROM opslag_vast v JOIN files f ON f.id = v.file_id WHERE v.user_id = ? AND v.wijze IN ('archief', 'diep') AND f.deleted_at IS NULL").pluck().get(me) as number;
+  uit.archief = !archief ? "Leeg" : archief === 1 ? "1 map of bestand" : `${archief} mappen en bestanden`;
   const klaar = wachtOpJa(me); if (klaar) uit.bewaartermijnen = klaar === 1 ? "1 lijst om te bekijken" : `${klaar} lijsten om te bekijken`;
   const open = nogTeDoen(me); uit.doen = open === 0 ? "Niets open" : open === 1 ? "1 punt open" : `${open} punten open`;
   if (me !== OWNER_ID) return uit;
