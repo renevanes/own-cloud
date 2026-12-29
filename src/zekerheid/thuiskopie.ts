@@ -158,6 +158,33 @@ async function haal(svc: ClusterService, sleutel: string): Promise<Readable | nu
   return uit;
 }
 
+/** Alles wat er te halen is, plat achter elkaar (voor de kopie op je telefoon, telefoonkopie.ts). */
+export async function bestandenIn(svc: ClusterService): Promise<Item[]> {
+  const uit: Item[] = [];
+  for (const l of (await boomVan(svc)).values()) for (const i of l.values()) if (i.sleutel) uit.push(i);
+  return uit;
+}
+/** Eén bestand uit die lijst. null: het staat er niet (meer) in; "later": het is nu nergens op te halen. */
+export async function bestandUit(svc: ClusterService, gevraagd: string): Promise<{ size: number; inhoud: Readable | Buffer } | "later" | null> {
+  const knip = gevraagd.lastIndexOf("/"), item = (await boomVan(svc)).get(knip < 0 ? "" : gevraagd.slice(0, knip))?.get(gevraagd.slice(knip + 1)), sleutel = item?.sleutel;
+  // Verder met de naam uit onze eigen lijst, nooit met wat er gevraagd werd: die naam wordt ook een plek op de schijf.
+  if (!item || !sleutel) return null;
+  if (sleutel === "LEESMIJ.txt") return { size: Buffer.byteLength(LEESMIJ), inhoud: Buffer.from(LEESMIJ) };
+  const bron = await haal(svc, sleutel);
+  if (!bron) return "later";
+  if (!vers(sleutel)) return { size: item.size, inhoud: door(bron, precies(sleutel, item.size)) };
+  const l: Buffer[] = []; for await (const c of bron) l.push(c as Buffer);
+  const inhoud = Buffer.concat(l); return { size: inhoud.length, inhoud };
+}
+/** Laat door, telt mee, en breekt af als het niet precies zo groot is als in de lijst staat: een half bestand mag nooit voor een heel doorgaan. */
+function precies(sleutel: string, size: number, klaar?: (n: number) => void) {
+  let n = 0;
+  return new Transform({
+    transform(c: Buffer, _e, cb) { n += c.length; cb(null, c); },
+    flush(cb) { if (n !== size) return cb(new Error(`${sleutel} is niet compleet`)); klaar?.(n); cb(); },
+  });
+}
+
 // ───────── WebDAV, alleen lezen ─────────
 
 const xml = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" })[c]!);
@@ -222,12 +249,8 @@ export async function thuisDavRoutes(app: FastifyInstance) {
     // Het manifest verandert steeds, en de lijst van het programma bij een nieuwe versie: dat gaat in één keer, met zijn echte grootte.
     if (vers(item.sleutel)) { const l: Buffer[] = []; for await (const c of bron) l.push(c as Buffer); return reply.send(Buffer.concat(l)); }
     const { size, sleutel } = item;
-    let n = 0;
-    const telt = new Transform({
-      transform(c: Buffer, _e, cb) { n += c.length; cb(null, c); },
-      // Pas als alles onderweg is telt het mee; een afgebroken back-up mag nooit als opgehaald gelden.
-      flush(cb) { if (n !== size) return cb(new Error(`${sleutel} is niet compleet`)); tel(n, { bestand: sleutel.startsWith("blobs/"), backup: Number(/^db\/snapshots\/\d+-\d+-(\d+)\.snap$/.exec(sleutel)?.[1]) || undefined, totaal }); cb(); },
-    });
+    // Pas als alles onderweg is telt het mee; een afgebroken back-up mag nooit als opgehaald gelden.
+    const telt = precies(sleutel, size, (n) => tel(n, { bestand: sleutel.startsWith("blobs/"), backup: Number(/^db\/snapshots\/\d+-\d+-(\d+)\.snap$/.exec(sleutel)?.[1]) || undefined, totaal }));
     return reply.header("Content-Length", size).send(door(bron, telt));
   };
   const methods = ["OPTIONS", "GET", "HEAD", "PROPFIND", "PROPPATCH", "PUT", "DELETE", "MKCOL", "COPY", "MOVE", "LOCK", "UNLOCK"] as never;

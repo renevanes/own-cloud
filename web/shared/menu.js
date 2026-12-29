@@ -174,7 +174,7 @@ export const MENU = {
     { sec: "loopt", naam: "Bewaking en onderhoud", sub: "Drukte, updates en wat er nu loopt", icoon: "gezond" },
     { sec: "backups", naam: "Back-ups", sub: "Hoe lang ze blijven, losse en waar ze staan", icoon: "archief", als: ["cluster"] },
     { sec: "backuptests", naam: "Back-uptests", sub: "Wanneer getest, en of terughalen lukte", icoon: "goed", als: ["cluster"] },
-    { sec: "thuiskopie", naam: "Kopie thuis", sub: "Je NAS haalt zelf alles op", icoon: "huis" },
+    { sec: "thuiskopie", naam: "Kopie thuis", sub: "Op je NAS, of op je telefoon", icoon: "huis" },
     { naar: "nodes", plek: "#software", naam: "Je cloud bijwerken", sub: "Vanzelf, of wanneer jij het wilt", icoon: "download", als: ["cluster"] },
     { doe: "beheer", naam: "Beheer: servers en back-ups", sub: "Starten, laten slapen en wakker maken", icoon: "server", als: ["app"] },
     { sec: "naarapp", naam: "Beheer in de app", sub: "Alles regelen, ook als je cloud weg is", icoon: "sleutel", als: ["cluster"] },

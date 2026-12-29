@@ -5,7 +5,7 @@
 import { TREDEN, trede, type PlanServer, type Trede, type Voorkeur } from "./afweging.js";
 import { eisenVan, namen } from "./toets/eisen.js";
 
-export interface Regels { snapshotEveryHours: number; /** Elke hoeveel dagen een volledige proef (backupdoelen.ts). */ proefDagen: number; retentionDays: number; /** Trede van oude bestanden. */ opslag: number; /** Per opslagplaats het bedrijf. */ kopieen: string[]; /** Beslist er een telefoon mee in plaats van een derde server? */ telefoon?: boolean; /** Haalt een NAS ook zelf een kopie op (thuiskopie.ts)? */ thuis?: boolean }
+export interface Regels { snapshotEveryHours: number; /** Elke hoeveel dagen een volledige proef (backupdoelen.ts). */ proefDagen: number; retentionDays: number; /** Trede van oude bestanden. */ opslag: number; /** Per opslagplaats het bedrijf. */ kopieen: string[]; /** Beslist er een telefoon mee in plaats van een derde server? */ telefoon?: boolean; /** Staat er een verse kopie op je telefoon (telefoonkopie.ts)? */ opTelefoon?: boolean; /** Haalt een NAS ook zelf een kopie op (thuiskopie.ts)? */ thuis?: boolean }
 export interface Gevolg { naam: string; waarde: string; /** Hoe het nu is, als dat anders is. */ nu?: string }
 
 const uniek = (l: string[]) => [...new Set(l.filter(Boolean))];
@@ -41,7 +41,8 @@ function regel(s: PlanServer[], r: Regels): [string, string][] {
     ["Als er iets uitvalt", (telefoon ? UITVAL_TELEFOON : UITVAL)[trede(s.map((x) => ({ ...x, oordeel: "", vast: false })), telefoon)]],
     ["Snelheid", m.cpus === null || m.ram === null ? "Nog niet bekend" : m.cpus === 1 ? `1 processor en ${Math.round(m.ram)} GB geheugen` : `${m.cpus} processors en ${Math.round(m.ram)} GB geheugen`],
     ["Schijf per server", m.schijf === null ? "Nog niet bekend" : `${m.schijf} GB`],
-    ["Back-ups", (r.kopieen.length ? (r.kopieen.length === 1 ? `1 kopie buiten je servers, bij ${kopie[0]}` : `${r.kopieen.length} kopieën buiten je servers, bij ${kopie.join(", ")}`) : "Geen") + (r.thuis ? ", en je kopie thuis" : "")],
+    ["Back-ups", (r.kopieen.length ? (r.kopieen.length === 1 ? `1 kopie buiten je servers, bij ${kopie[0]}` : `${r.kopieen.length} kopieën buiten je servers, bij ${kopie.join(", ")}`) : "Geen")],
+    ["Eigen kopie", r.thuis && r.opTelefoon ? "Thuis en op je telefoon" : r.thuis ? "Thuis, op je NAS" : r.opTelefoon ? "Op je telefoon" : "Nog geen"],
     ["Volledige back-up", r.snapshotEveryHours === 24 ? "Elke dag, en wijzigingen steeds tussendoor" : `Elke ${r.snapshotEveryHours} uur, en wijzigingen steeds tussendoor`],
     ["Back-up getest", HELEMAAL[r.proefDagen]],
     ["Terug in de tijd", `Tot ${r.retentionDays} dagen`],

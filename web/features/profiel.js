@@ -90,7 +90,7 @@ export function createProfiel({ api, esc, section, me, houdBij }) {
       <button type="button" class="ghost pf-knop" data-bijstellen data-nofold ${bezig ? "disabled" : ""}>Zelf bijstellen met schuiven</button>
       ${!v && (bezig || p.terug || p.werk?.fase === "mislukt") ? `<h3 data-state="${bezig ? "Bezig" : ""}">Laatste aanpassing</h3>${advies()}` : ""}
       ${v ? `<h3 data-state="${bezig ? "Bezig" : ietsTeDoen(p.plan) ? "Er is iets te doen" : p.plan ? "Alles goed" : "Lukt niet"}">Advies</h3>${advies()}${v.beslist ? `<p><a href="#instellingen/meebeslissen">Je telefoon koppelen, en zien hoe vaak hij bereikbaar is</a></p>` : ""}` : ""}
-      ${p.gevolgen ? `<h3>Wat dit betekent</h3>${gevolgen(p.gevolgen)}` : ""}
+      ${p.gevolgen ? `<h3>Wat dit betekent</h3>${gevolgen(p.gevolgen)}<p><a href="#instellingen/thuiskopie">Een eigen kopie, op je telefoon of thuis</a></p>` : ""}
       <h3 data-state="${v ? esc(g.naam) : ""}">Kies een profiel</h3>
       ${keuzes(p.profielen.filter((x) => !MEER.includes(x.id)))}<details class="fold" data-nofold ${MEER.includes(v?.profiel) ? "open" : ""}><summary>Sneller, of meer ruimte</summary>${keuzes(p.profielen.filter((x) => MEER.includes(x.id)))}</details>
       ${v && p.eisen ? `<h3 data-state="${eigenEisen() ? "Door jou bijgesteld" : esc(g.naam)}">Eisen aan aanbieders</h3>${eisen.html(p)}<div class="row wrap"><button type="button" class="ghost" data-eisen ${bezig ? "disabled" : ""}>Eisen aanpassen</button><a href="#instellingen/beoordeling">Alle beoordelingen</a></div>` : ""}

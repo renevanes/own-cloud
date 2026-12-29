@@ -62,10 +62,10 @@ for (const [taal, locale] of [["nl", "nl-NL"], ["en", "en-GB"]]) test.describe(t
     const basis = { version: "1.177", device: "Samsung Galaxy S26 Ultra", android: "16", updates: { on: true, status: { available: "1.178", version: "1.178" } } };
     const standen: [string, object, string[]][] = [
       ["nieuw", {}, ["", "#keuzes"]], ["voorgekozen", { preset: CLOUD }, [""]], ["verbinden", { preset: CLOUD, presetAuto: true }, [""]],
-      ["verbonden", { cloud: CLOUD, console: true, dienst: CLOUD, dienstOwn: CLOUD, dienstName: LANG }, ["#keuzes", "#offline", "#over"]]];
+      ["met kopie", { cloud: CLOUD, kopie: { er: true } }, ["#offline"]], ["verbonden", { cloud: CLOUD, console: true, dienst: CLOUD, dienstOwn: CLOUD, dienstName: LANG }, ["#keuzes", "#offline", "#over"]]];
     await page.addInitScript(({ CLOUD, LANG }) => {
       const w = window as any, info = JSON.parse(sessionStorage.getItem("info") ?? "{}"), niets = () => {};
-      w.EigenPhone = Object.fromEntries(["connect", "connectPreset", "ownChoice", "openConsole", "openConsoleAt", "openDienst", "openOnPhone", "openGmail", "openCloud", "retry", "forget", "bereikbaar", "checkUpdate", "installUpdate", "foutenTonen"].map((n) => [n, niets]));
+      w.EigenPhone = Object.fromEntries(["connect", "connectPreset", "ownChoice", "openConsole", "openConsoleAt", "openDienst", "openOnPhone", "openGmail", "openCloud", "retry", "forget", "bereikbaar", "checkUpdate", "installUpdate", "foutenTonen", "kopieOpen"].map((n) => [n, niets]));
       w.EigenPhone.info = () => JSON.stringify(info);
       w.EigenPhone.clouds = () => JSON.stringify(info.cloud ? [{ nr: 1, naam: CLOUD.slice(8), wie: LANG, ingelogd: true }, { nr: 2, naam: LANG }] : []);
     }, { CLOUD, LANG });

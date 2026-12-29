@@ -165,6 +165,18 @@ final class CloudApi {
         return Json.parse(r.text());
     }
 
+    /** Een antwoord dat niet in het geheugen past. Wie het leest doet de stroom zelf dicht, dan blijft de verbinding bruikbaar voor het volgende. */
+    HttpURLConnection stroom(String path) throws IOException {
+        HttpURLConnection c = (HttpURLConnection) new URL(base + path).openConnection();
+        c.setInstanceFollowRedirects(false);
+        c.setUseCaches(false);
+        c.setConnectTimeout(20_000);
+        c.setReadTimeout(120_000);
+        c.setRequestProperty("authorization", "Bearer " + token);
+        c.setRequestProperty("accept-language", taal);
+        return c;
+    }
+
     /** De foto van een contact, of null als die er niet (meer) is. */
     byte[] contactFoto(String id, String revision) throws IOException {
         Http.Response r = Http.request("GET", base + "/api/contacts/" + id + "/foto?v=" + revision, auth(), null, 30_000);

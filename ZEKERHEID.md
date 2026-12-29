@@ -34,3 +34,27 @@ herstelsleutel nodig, geen cloud en geen GitHub: het programma zelf staat in de 
 Na zeven dagen zonder volledige kopie waarschuwt Gezondheid.
 
 Synology, QNAP en TrueNAS: de stappen komen uit hun eigen documentatie (nagekeken op 25-12-2026) en zijn niet op een echte NAS geprobeerd.
+
+## Kopie op je telefoon
+
+De Android-app haalt dezelfde versleutelde back-up op (`src/zekerheid/telefoonkopie.ts`, `Kopie.java`, `android/core/…/kopie`). Voor wie zonder cloud toch bij
+de eigen gegevens wil, bijvoorbeeld met één server. Het staat uit tot de eigenaar het aanzet bij Instellingen, Telefoon.
+
+- **Halen, niet brengen.** 's Nachts, op wifi en aan de lader, elke nacht of elke week. De telefoon vraagt een lijst, haalt wat er nog niet is en gaat verder
+  waar hij was. De indeling is die van de kopie thuis, dus met de herstelsleutel is hij ook op een computer terug te halen.
+- **Wat erin gaat.** De nieuwste volledige back-up van de database altijd: daar staan alle mail als tekst, de agenda, contacten, taken en notities in. Te kiezen:
+  bijlagen, bestanden, kleine foto's, foto's op ware grootte, en de originele mails (alleen nodig om mail weer in een cloud te zetten).
+- **Hoeveel ruimte.** De eigenaar kiest een grens; het voorstel is hooguit de helft van wat er vrij is, en er blijft altijd 1 GB vrij. Past niet alles, dan
+  kiest de cloud het nieuwste: eerst bestanden en bijlagen, dan kleine foto's, originele mails en grote foto's (`voorTelefoon`). Loopt de telefoon vol, dan
+  geeft de kopie bij de volgende ronde ruimte terug. Past zelfs de database niet, dan blijft staan wat er stond en zegt Gezondheid het.
+- **Weggegooid in de cloud** blijft nog 30 dagen op de telefoon, zolang er ruimte is. Van de database blijven de nieuwste, een van deze week en een van ongeveer
+  een week eerder.
+- **Sleutels.** Na het wachtwoord en de tweede inlogcode krijgt de telefoon twee afgeleide sleutels om te lezen, nooit de herstelsleutel. Ze liggen op
+  slot in de beveiligde hardware van de telefoon (`KopieSlot.java`): die geeft ze pas na je vingerafdruk, gezicht of pincode, ook aan de app zelf. Zonder
+  schermvergrendeling gaat hij niet aan. Haal je die er later af, dan vervalt het slot en blijft de herstelsleutel over.
+- **Openen** kan zonder cloud en zonder internet, vanaf het startscherm van de app (`KopieActivity.java`, `www/kopie.html`). Alleen lezen, en alleen wat van de
+  eigenaar is, ook al zit de hele cloud erin. De Kluis en Wachtwoordkluis gaan er niet open.
+- **Kwijt?** Afsluiten bij Toestellen, loskoppelen of de app opnieuw instellen gooit de kopie weg, zodra de telefoon verbinding heeft.
+- Het is een extra, geen vervanging van de back-up: een telefoon raakt sneller stuk of kwijt dan een server. In "Waar alles staat" telt hij dus niet mee als plek.
+- **Tests**: `test/telefoonkopie.test.ts` (met de echte Java-code tegen een cloud), `KopieRegelTest.java`, `test/browser/telefoonkopie.spec.ts`. Niet geprobeerd
+  op een echte telefoon.

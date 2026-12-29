@@ -23,6 +23,7 @@ public final class App extends Application {
         Appslot.start(this);
         UpdateCheck.start(this);
         RadioWeg.ruimOp(this);
+        new Thread(() -> Kopie.ruimOp(this), "eigen-kopie-weg").start();
         Kern.naam("Eigen Cloud");
         // Alleen vaste woorden van de kern, nooit gegevens: naar het Android-logboek.
         Kern.logboek((c, soort, tekst) -> Log.i(TAG, "kern " + soort + ": " + tekst));

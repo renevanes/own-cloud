@@ -16,8 +16,11 @@ export async function bundel(outfile) {
   const r = await maak(outfile), w = vm.createContext({ console, URL, URLSearchParams, TextEncoder, TextDecoder, setTimeout, clearTimeout });
   vm.runInContext(fs.readFileSync(outfile, "utf8"), w);
   fs.writeFileSync(path.join(path.dirname(outfile), "kern-routes.json"), JSON.stringify(w.__kernRoutes()));
+  await herhaling(path.join(path.dirname(outfile), "herhaling.js"));
   return r;
 }
+/** Het uitrekenen van herhaalde afspraken, dezelfde code als in de cloud, voor de kopie op je telefoon (www/kopie.js). */
+export const herhaling = (outfile) => build({ entryPoints: [path.join(top, "src/calendar/recurrence.ts")], outfile, bundle: true, format: "esm", platform: "browser", target: "chrome100", charset: "utf8", logLevel: "warning", mainFields: ["main"] });
 const maak = (outfile) => build({
   entryPoints: [path.join(hier, "begin.ts")], outfile, bundle: true, format: "iife", platform: "browser", target: "chrome100", charset: "utf8", metafile: true, logLevel: "warning",
   inject: [path.join(hier, "buffer.ts")],

@@ -18,6 +18,7 @@ import { nodeInfos } from "../cluster/updates.js";
 import { gast } from "../groepen/index.js";
 import { linksOn } from "../bestanden/linksaan.js";
 import { plekkenVan } from "./routes.js";
+import { telefoonKopieen } from "./telefoonkopie.js";
 import { thuisStand } from "./thuiskopie.js";
 
 /** "eigen": niet de aanbieder maar onze eigen versleutelde map (schijfslot in cluster/cloudinit.ts). */
@@ -89,7 +90,7 @@ export function versleutelingRoutes(app: FastifyInstance) {
     const [naarApp, naarOpslag] = await Promise.all([svc.cfg.domain ? meet(`cloud.${svc.cfg.domain}`) : null, Promise.all(adressen.map(meet))]);
     const plekken = plekkenVan(svc), nodes = svc.nodes("status = 'ready'");
     return {
-      cluster: true, slot: runtime.nieuwSlot(), streng: streng(req), kluis: kluisSleutels(uid(req)), links, thuis: thuisStand().aan, opslag: svc.cfg.stores.length,
+      cluster: true, slot: runtime.nieuwSlot(), streng: streng(req), kluis: kluisSleutels(uid(req)), links, thuis: thuisStand().aan, opTelefoon: telefoonKopieen().length > 0, opslag: svc.cfg.stores.length,
       // Dezelfde volgorde als plekkenVan: eerst de servers. De scheidsrechter heeft geen gegevens en telt dus niet mee.
       servers: nodes.map((n, i) => ({ ...plekken[i], dicht: infos[n.id]?.dicht, slot: infos[n.id]?.slot })).filter((p) => p.soort !== "getuige")
         .map((p) => ({ soort: p.soort, stad: p.stad, naam: p.naam, schijf: schijfVan(p.cloud, p.dicht, p.slot) })),

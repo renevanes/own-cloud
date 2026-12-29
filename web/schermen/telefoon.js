@@ -85,6 +85,7 @@ export function renderPhone() {
       ${i.push.on ? `<p class="phone-state${i.push.state && !i.push.connected ? " warn" : ""}">${esc(i.push.connected ? "Verbonden: je cloud meldt alles direct." : i.push.state || "Bezig met aanmelden…")}</p>` : ""}` : ""}
       <p class="muted"><small>${i.push?.on && i.push.connected ? "Daarnaast kijkt de app elk kwartier zelf, voor het geval een seintje niet aankomt." : "Zonder Google-diensten kijkt de app zelf elk kwartier, en meteen als je hem opent. Een melding kan dus tot een kwartier later komen."}</small></p>
     </div>
+    ${me?.owner ? features.telefoonkopie.blok(i.kopie, when) : ""}
     ${features.appslot.blok(i.slot)}
     <div class="phone-block">
       <h3>App</h3>
@@ -104,7 +105,7 @@ export function renderPhone() {
     </div>`;
   if (phoneScreen()) {
     // Elk onderdeel (foto's, agenda, contacten …) een uitklapblok, met rechts of het aan staat.
-    const stand = { "Foto's en video's": b.photos, Agenda: i.calendar.on || i.calendarIn?.on, Contacten: i.contacts?.on || i.contactsIn?.on, Meldingen: i.notify.all === undefined ? i.notify.mail || i.notify.health : meldt, "Slot op de app": i.slot?.on && i.slot.kan };
+    const stand = { "Foto's en video's": b.photos, Agenda: i.calendar.on || i.calendarIn?.on, Contacten: i.contacts?.on || i.contactsIn?.on, Meldingen: i.notify.all === undefined ? i.notify.mail || i.notify.health : meldt, "Slot op de app": i.slot?.on && i.slot.kan, "Kopie op deze telefoon": i.kopie?.aan };
     box.querySelectorAll(".phone-block").forEach((bl) => {
       const h = bl.querySelector("h3");
       if (h.textContent in stand) h.dataset.state = stand[h.textContent] ? "Aan" : "Uit";
@@ -140,7 +141,7 @@ export function startTelefoon() {
   }
   // Hoeveel foto's er nog naar je cloud moeten, loopt mee zolang je kijkt. Alleen opnieuw tekenen als er iets veranderde.
   if (phone) features.verversen.houdBij("telefoon", () => {
-    const nu = phone.info(); if (phoneAskScope || nu === phoneWas) return JSON.parse(nu)?.backup?.pending > 0;
+    const nu = phone.info(); if (phoneAskScope || nu === phoneWas) { const i = JSON.parse(nu); return i?.backup?.pending > 0 || !!i?.kopie?.bezig; }
     renderPhone(); return true;
   });
 }

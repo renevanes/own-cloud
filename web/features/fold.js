@@ -11,6 +11,8 @@ const nameOf = (d) => d.dataset.fold ?? d.firstElementChild.textContent;
 export function oneOpen(all, keep = {}) {
   for (const d of all) {
     if (keep.open === nameOf(d)) d.open = true;
+    // Al bij de tik, want "toggle" komt later: tekent het scherm zich juist dan opnieuw, dan klapte het blok weer dicht.
+    d.querySelector(":scope > summary")?.addEventListener("click", () => { if (!d.open) keep.open = nameOf(d); else if (keep.open === nameOf(d)) keep.open = null; });
     d.addEventListener("toggle", () => {
       if (!d.open) { if (keep.open === nameOf(d)) keep.open = null; return; }
       keep.open = nameOf(d);

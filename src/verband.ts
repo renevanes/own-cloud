@@ -24,6 +24,7 @@ import { heeftTweedeStap } from "./security/eisen.js";
 import { countUsers, OWNER_ID } from "./users.js";
 import { ECHTE_GAST } from "./verbonden/schaduw.js";
 import { plekkenVan } from "./zekerheid/routes.js";
+import { telefoonKopieen } from "./zekerheid/telefoonkopie.js";
 import { thuisStand } from "./zekerheid/thuiskopie.js";
 
 const DAG = 864e5;
@@ -60,7 +61,7 @@ export function nuVan(me: number): Record<string, string> {
   const v = voorkeur(svc);
   uit.profiel = Object.values(svc.cfg.providers).some((x) => x.api) ? "Via je aanbieder" : PROFIELEN.find((x) => x.id === v?.profiel)?.naam ?? "Nog niet gekozen";
   const p = plekken(svc), thuis = thuisStand();
-  uit.zekerheid = p.alles; uit.nodes = p.servers; uit.thuiskopie = thuis.aan && !thuis.verlopen ? "Staat aan" : "Staat uit"; uit.backuptests = getest(laatstGelukt(svc.db)); uit.backups = blijft(keuzes(svc).standaard.alles);
+  uit.zekerheid = p.alles; uit.nodes = p.servers; const nas = thuis.aan && !thuis.verlopen, mobiel = telefoonKopieen().length > 0; uit.thuiskopie = nas && mobiel ? "Op je NAS en je telefoon" : nas ? "Op je NAS" : mobiel ? "Op je telefoon" : "Staat uit"; uit.backuptests = getest(laatstGelukt(svc.db)); uit.backups = blijft(keuzes(svc).standaard.alles);
   const mee = telefoonGezond(svc), derde = svc.nodes("status = 'ready' AND kind = 'witness'").length; uit.meebeslissen = mee ? (mee.stemt ? "Je telefoon beslist mee" : "Je telefoon is niet bereikbaar") : derde ? "Een scheidsrechter beslist mee" : "Niemand";
   const los = losse(svc); if (los !== null) uit.onderdelen = los === 0 ? "Alles in gebruik" : los === 1 ? "1 ding misschien onnodig" : `${los} dingen misschien onnodig`;
   if (p.clouds) uit.clouds = p.clouds === 1 ? "1 in gebruik" : `${p.clouds} in gebruik`;

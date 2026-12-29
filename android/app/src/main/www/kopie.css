@@ -1,0 +1,23 @@
+/* De kopie op deze telefoon bekijken (bovenop telefoon.css) */
+.kp-rij { display: grid; grid-template-columns: minmax(0, 1fr); text-decoration: none; gap: 2px; width: 100%; padding: 11px 6px; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--text); text-align: left; font: inherit; min-height: 48px; overflow-wrap: anywhere; }
+.kp-rij:focus-visible { background: var(--sunk); }
+.kp-rij span { display: flex; justify-content: space-between; gap: 10px; }
+.kp-rij small { color: var(--muted); }
+.kp-rij .kp-tekst { margin: 0; }
+.kp-rij .een { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+.kp-rij.nieuw b { font-weight: 700; }
+.kp-rij b { font-weight: 550; min-width: 0; }
+.kp-rij time { flex: none; color: var(--muted); font-size: 13px; }
+.kp-zoek { width: 100%; margin: 6px 0 8px; }
+.kp-keuze { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0; }
+.kp-keuze select { flex: 1 1 140px; min-width: 0; }
+.kp-tekst { white-space: pre-wrap; overflow-wrap: anywhere; margin: 12px 0; }
+.kp-mail { width: 100%; min-height: 50vh; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; margin: 12px 0; } /* taal: geen tekst; een mail is op wit gemaakt */
+.kp-kop p { margin: 2px 0; overflow-wrap: anywhere; }
+.kp-tegels { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; margin: 12px 0; }
+.kp-tegels .choice { min-height: 84px; padding: 12px; }
+.kp-tegels .choice:has(> .tegel) { grid-template-columns: 36px minmax(0, 1fr); column-gap: 10px; }
+.kp-tegels .choice > .tegel { width: 36px; height: 36px; }
+.kp-tegels .choice b { font-size: 16px; }
+.kp-dag { font-weight: 600; color: var(--muted); font-size: 14px; margin: 16px 0 2px; }
+#inhoud form .actions { margin: 12px 0; }

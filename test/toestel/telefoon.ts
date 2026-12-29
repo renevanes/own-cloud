@@ -913,6 +913,46 @@ voor(2);
 const PIN = "4826", voorop = () => /ResumedActivity.*/.exec(sh("dumpsys activity activities"))?.[0] ?? "", opSlot = () => voorop().includes("SlotActivity");
 const typ = async () => { await sleep(3000); sh(`input text ${PIN}`); sh("input keyevent KEYCODE_ENTER"); };
 const los = () => until("ontgrendeld", () => !opSlot() && voorop().includes(PKG), 20_000);
+voor(1);
+await step("Kopie op deze telefoon: ophalen, en openen met je pincode of herstelsleutel terwijl je cloud weg is", async () => {
+  const kopie = async () => (await info()).kopie, plek = `/data/data/${PKG}/no_backup/kopie-open`, leesbaar = () => sh(`ls ${plek} 2>/dev/null || true`).includes("kopie.sqlite");
+  sh(`locksettings set-pin ${PIN}`);
+  try {
+    await api("POST", "/__test/mail", { subject: "Post in de kopie" }); const { masterKey } = await api("POST", "/__test/opslag") as { masterKey: string };
+    await page.evaluate(() => { location.hash = "#mail"; }); await sleep(300); await page.evaluate(() => { location.hash = "#instellingen/telefoon"; });
+    const knop = page.locator('#phoneApp [data-kopie="kies"]'); await knop.waitFor({ state: "attached" });
+    // Hoeveel het is, komt van de cloud; pas dan weet je of het past.
+    await until("het venster om te kiezen", async () => { if (await page.locator("#kopieDlg[open]").count()) return true; await knop.evaluate((b: any) => b.click()); return false; }, 20_000);
+    await page.locator("#kopieDlg [data-past]", { hasText: /\d+ GB/ }).waitFor(); shot("kopie-kiezen");
+    await page.locator("#kopieDlg [name=password]").fill(PASSWORD); await page.locator("#kopieDlg button.primary").click();
+    await until("de kopie is binnen", async () => { const k = await kopie(); if (k.heel > 0) return true; try { sh(`cmd jobscheduler run -f ${PKG} 7203`); } catch { /* hij loopt al */ } await sleep(2000); throw new Error(JSON.stringify(k)); }, 90_000);
+    const [t] = (await api("GET", "/api/telefoonkopie")).telefoons; need(t?.heel > 0 && t.bestanden > 1, `de cloud weet er niet van: ${JSON.stringify(t)}`);
+
+    // Nu is de cloud weg. De kopie gaat dan nog open, maar niet zonder jou.
+    await stopCloud();
+    const bekijk = async (hoe: (p: Page) => Promise<void>, naam: string) => {
+      await page.evaluate(() => (window as any).EigenPhone.kopieOpen());
+      const p = await until("het scherm van de kopie", async () => { for (const w of device.webViews()) for (const x of (await w.page()).context().pages()) if (!x.isClosed() && x.url().includes("/kopie.html")) return x; return null; }, 30_000);
+      p.setDefaultTimeout(20_000); need(!leesbaar(), "de kopie is al leesbaar voordat iemand hem opende");
+      await hoe(p); await p.locator('a[href="#mail"]').waitFor({ timeout: 40_000 }); need(leesbaar(), "de proef kijkt op de verkeerde plek of de kopie openstaat"); shot(`kopie-${naam}`);
+      await p.locator('a[href="#mail"]').click(); await p.locator("a.kp-rij", { hasText: "Post in de kopie" }).first().click(); await p.locator("#inhoud", { hasText: "Hallo" }).waitFor(); shot(`kopie-${naam}-mail`);
+      await until("het scherm gaat dicht", () => { if (!voorop().includes("KopieActivity")) return true; sh("input keyevent KEYCODE_BACK"); return false; }, 20_000);
+      await until("er blijft niets leesbaars achter", () => !leesbaar(), 10_000);
+    };
+    await bekijk(async (p) => {
+      await p.locator("button[name=slot]").click(); await sleep(3000); shot("kopie-pincode"); need(!leesbaar(), "open zonder pincode");
+      sh(`input text ${PIN}`); sh("input keyevent KEYCODE_ENTER");
+    }, "met-pincode");
+    await bekijk(async (p) => { await p.locator("summary").first().click(); await p.locator("[name=sleutel]").fill(masterKey.toUpperCase().replace(/(.{8})/g, "$1 ")); await p.locator("button[name=met]").click(); }, "met-sleutel");
+
+    // Weghalen: dan is er ook echt niets meer.
+    await page.evaluate(() => (window as any).EigenPhone.kopieUit());
+    await until("de kopie is weg", async () => !(await kopie()).er && !(await kopie()).aan, 20_000);
+    await until("er staat geen back-up meer op de telefoon", () => !sh(`find /data/media/0/Android/data/${PKG} /data/data/${PKG} -name '*.snap' 2>/dev/null || true`), 10_000);
+  } finally { sh(`locksettings clear --old ${PIN}`); if (server) await stopCloud(); await startCloud(); }
+});
+
+voor(2);
 await step("Slot op de app: pincode en vingerafdruk, ook via een melding, en niets te zien tot je ontgrendelt", async () => {
   sh(`locksettings set-pin ${PIN}`);
   try {

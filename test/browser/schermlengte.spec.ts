@@ -77,3 +77,14 @@ test("Meldingen: een onderdeel onder Andere onderdelen instellen, en daarna sta 
   await rij.click(); await page.locator("#meldingDlg [name=belang]").selectOption("dringend"); await page.locator("#meldingDlg button.primary").click();
   await expect(page.locator("#meldingDlg")).toBeHidden(); await expect(rij).toBeVisible();
 });
+
+test("een blok dat je net opent blijft open als het scherm zich op dat moment opnieuw tekent", async ({ page }) => {
+  const open = await page.evaluate(async () => {
+    const { foldSections } = await import("/features/fold.js" as string), root = document.createElement("div"), keep = {}; document.body.append(root);
+    const teken = () => { root.innerHTML = "<h3>Een</h3><p>1</p><h3>Twee</h3><p>2</p>"; foldSections(root, keep); }, tik = (i: number) => root.querySelectorAll("summary")[i].click();
+    const stand = async () => { teken(); await new Promise((r) => setTimeout(r, 50)); return [...root.querySelectorAll("details")].map((d) => d.open); };
+    teken(); const uit = []; for (const i of [0, 1, 1]) { tik(i); uit.push(await stand()); }
+    root.remove(); return uit;
+  });
+  expect(open).toEqual([[true, false], [false, true], [false, false]]);
+});

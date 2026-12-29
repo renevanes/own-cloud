@@ -542,6 +542,7 @@ public final class MainActivity extends Scherm {
                     "notify", Json.obj("all", Prefs.flag(c, Prefs.NOTIFY), "mail", Prefs.flag(c, Prefs.NOTIFY_MAIL), "health", Prefs.flag(c, Prefs.NOTIFY_HEALTH), "tasks", Prefs.flag(c, Prefs.NOTIFY_TASKS), "permitted", Notify.allowed(c)),
                     "push", Push.status(c),
                     "updates", Json.obj("on", Prefs.flag(c, Prefs.UPDATES), "status", Updater.status(c)),
+                    "kopie", cloud == null ? null : Kopie.info(c),
                     "fouten", Json.obj("on", Prefs.flag(c, Prefs.ERRORS), "wacht", Foutlogboek.wachtend(c)),
                     "sync", Json.obj("last", Prefs.num(c, "sync.last"), "error", Prefs.str(c, "sync.error")),
                     "slot", Json.obj("on", Prefs.flag(c, Prefs.SLOT), "kan", Appslot.kan(c), "na", SlotRegel.keuze(Prefs.num(c, Prefs.SLOT_NA))),
@@ -717,6 +718,27 @@ public final class MainActivity extends Scherm {
         public void scheidsVrij() {
             if (trusted()) main.post(() -> { try { startActivity(ScheidsDienst.vraagVrij(MainActivity.this)); } catch (android.content.ActivityNotFoundException e) { /* dit toestel kent het venster niet */ } });
         }
+
+        /** De kopie op deze telefoon aanzetten ({@link Kopie}), met wat de cloud op POST /api/security/telefoonkopie antwoordde. */
+        @JavascriptInterface
+        public boolean kopieAan(String json) {
+            if (!trusted() || !isCloud(Uri.parse(currentUrl)) || json == null || json.length() > 2000) return false;
+            try { return Kopie.zetAan(Clouds.vast(MainActivity.this), Json.parseObject(json)); } catch (RuntimeException e) { return false; }
+        }
+
+        /** Welke delen meegaan, hoeveel ruimte ze mogen nemen en hoe vaak: {delen, max, week}. */
+        @JavascriptInterface
+        public void kopieKies(String json) { if (trusted()) Kopie.kies(Clouds.vast(MainActivity.this), Json.parseObject(json)); }
+
+        @JavascriptInterface
+        public void kopieNu() { if (trusted()) KopieJob.nu(MainActivity.this); }
+
+        @JavascriptInterface
+        public void kopieUit() { if (trusted()) Kopie.vergeet(Clouds.vast(MainActivity.this)); }
+
+        /** De kopie bekijken, ook als er geen cloud is. */
+        @JavascriptInterface
+        public void kopieOpen() { if (trusted()) main.post(() -> startActivity(new Intent(MainActivity.this, KopieActivity.class))); }
 
         /** Voorlezen (web/shared/voorlezen.js), als json; {} = stil. */
         @JavascriptInterface

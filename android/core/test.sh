@@ -106,6 +106,9 @@ run android-scheids.ts npx tsx scripts/android-scheids.ts "$BUILD/scheids.json"
 jrun ScheidsTest SCHEIDS_JSON="$BUILD/scheids.json"
 run telefoon-cloud env TELEFOON_JAVA="$CP" npm test -- test/telefoon-cloud.test.ts test/telefoon-loskoppelen.test.ts
 
+# De kopie op deze telefoon: ophalen van een echte cloud, binnen de limiet blijven, en openen zonder cloud.
+run telefoonkopie env TELEFOON_JAVA="$CP" npm test -- test/telefoonkopie.test.ts
+
 # Agenda en foto's op deze telefoon: ICS gelijk aan de cloud, reservekopie/herstel, Takeout, foto-cache.
 run telefoon-golden.ts npx tsx scripts/telefoon-golden.ts maak "$BUILD/telefoon-golden.json"
 jrun AgendaIcsTest
