@@ -720,7 +720,9 @@ public final class MainActivity extends Scherm {
         @JavascriptInterface
         public boolean scheidsAan(String json) {
             if (!trusted() || !isCloud(Uri.parse(currentUrl)) || json == null || json.length() > 10_000) return false;
-            try { return ScheidsDienst.aan(MainActivity.this, Json.parseObject(json)); } catch (RuntimeException e) { return false; }
+            try { if (!ScheidsDienst.aan(MainActivity.this, Json.parseObject(json))) return false; } catch (RuntimeException e) { return false; }
+            new Thread(() -> { for (String adres : ScheidsDienst.adressen(MainActivity.this)) if (!thuisnetwerk.vraag(adres)) return; ScheidsDienst.start(MainActivity.this); }).start(); // staat een server in huis, dan vraagt Android dat eerst
+            return true;
         }
 
         @JavascriptInterface

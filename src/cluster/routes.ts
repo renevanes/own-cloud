@@ -100,6 +100,8 @@ export function clusterRoutes(app: FastifyInstance) {
       lastSeq: lastSeq(db),
       durableSeq: st.durableSeq,
       sleeping: svc.getSetting("cluster_mode") === "sleeping",
+      /** Beslist er nu een telefoon mee? Dan telt die als scheidsrechter. */
+      telefoon: !!svc.raft.stemtTelefoon,
       policy: svc.policy(),
       providers: Object.keys(svc.cfg.providers),
       stores: svc.stores.map((s) => ({ name: s.name, purpose: s.purpose, country: s.config.country ?? null, uploadedSeq: svc!.storeProgress.get(s.name) ?? null })),

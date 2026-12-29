@@ -8,11 +8,13 @@ import { zelfLijst } from "../cluster/aanbiedereigen.js";
 import { place } from "../cluster/places.js";
 import { clusterService } from "../cluster/routes.js";
 import type { ClusterService } from "../cluster/service.js";
+import { metTelefoon } from "../cluster/stemmers.js";
+import { telefoons } from "../cluster/telefoon/leden.js";
 import { HOOFD } from "../cluster/updates.js";
 import { gast } from "../groepen/index.js";
 import { OWNER_ID } from "../users.js";
 import { opslagPlek } from "./opslagplek.js";
-import { blijftWerken, gevolgenVan, nietsKwijt, type Plek } from "./plekken.js";
+import { blijftWerken, gevolgenVan, nietsKwijt, telefoonPlek, type Plek } from "./plekken.js";
 import { thuisStand, VERS_MS } from "./thuiskopie.js";
 
 /** Zo lang mag een server stil zijn (bijwerken, herstarten) voordat we zeggen dat hij het niet doet. */
@@ -40,6 +42,7 @@ export function zekerheidRoutes(app: FastifyInstance) {
     if (!svc?.db) return { cluster: false, plekken: [] };
     const plekken = plekkenVan(svc, now), thuis = thuisStand();
     if (thuis.aan) plekken.push({ soort: "thuis", stad: null, land: null, cloud: null, naam: "thuis", werkt: !thuis.verlopen && !!thuis.heel && now - thuis.heel < VERS_MS });
+    if (telefoons(svc).length && metTelefoon(svc.raft.servers.map((m) => ({ ...m, voter: true })))) plekken.push(telefoonPlek(!!svc.raft.stemtTelefoon));
     // Alleen de eigenaar ziet welke server het precies is, en kan daar naar de gegevens.
     const wijst = uid(req) === OWNER_ID ? [...svc.nodes("status = 'ready'").map((n) => n.id), ...svc.cfg.stores.map((s) => s.name)] : [];
     const beleid = svc.policy(), test = svc.recoveryInfo();

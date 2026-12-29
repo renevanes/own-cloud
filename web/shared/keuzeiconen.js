@@ -82,7 +82,7 @@ export const TEKENS = {
   toetsen: ["Losse letters als sneltoets"],
 
   // Telefoon, computer en assistent
-  telefoon: ["Android-app", "iPhone of iPad", "Op je telefoon", "Alleen op dit apparaat", "App verbinden met deze cloud", "Inloggen met je telefoon", "Op je telefoon en computer", "Zo installeer je het profiel", "Knop achter de naam", "Telefoons en computers", "Een ander sloot je toestel af", "Keukenscherm", "App", "Andere apparaten", "Op deze telefoon", "Oproepkracht", "Vergeten toestellen afsluiten"],
+  telefoon: ["Android-app", "Telefoons", "Reserve met je telefoon", "iPhone of iPad", "Op je telefoon", "Alleen op dit apparaat", "App verbinden met deze cloud", "Inloggen met je telefoon", "Op je telefoon en computer", "Zo installeer je het profiel", "Knop achter de naam", "Telefoons en computers", "Een ander sloot je toestel af", "Keukenscherm", "App", "Andere apparaten", "Op deze telefoon", "Oproepkracht", "Vergeten toestellen afsluiten"],
   computer: ["Deze computer", "Op je computer", "Meldingen op deze computer", "Toestellen", "Andere programma's", "Al ingesteld", "Instellingen vanzelf vinden", "Op een Raspberry Pi", "Andere mail- en agendaprogramma's", "Een map op je computer", "Apparaten en programma's"],
   offline: ["Op dit apparaat bewaren, om zonder internet te lezen", "Wat je offline bewaart", "Je cloud is of was niet bereikbaar", "Wat je bewaart", "Als jouw internet uitvalt"],
   assistent: ["Je eigen assistent", "Wat hij klaarzet", "Zwevend icoon", "Laten zien welke mail op je antwoord wacht", "Een voorstel is", "Nieuwer model voor de assistent", "Je eigen AI"],
@@ -92,7 +92,7 @@ export const TEKENS = {
 
   // Veiligheid
   beveiligd: ["Beveiliging", "Zekerheid", "Is dat veilig?", "Tweede inlogstap", "Een tweede inlogstap is voor iedereen verplicht", "Zonder tweede inlogstap", "Wat goed staat", "Afzender controleren", "Beheerder", "Extra veilig", "Zo werkt afsluiten", "Je tweede inlogstap", "Bericht over je beveiliging", "Bewijs dat het domein van jou is", "Beleid tegen vervalsing", "Instellingen veiliger zetten", "Datalekken voorkomen"],
-  "let-op": ["Wat beter kan", "Wat voor voorval is het?", "Kan het mensen schaden?", "Is er een groot risico voor mensen?", "Risico's", "Voorvallen en datalekken", "Voorvallen", "Er is iets mis met je cloud", "Een regel lukt niet", "Een van je servers valt weg", "Een nummer ontbreekt", "Niet alles ging mee", "Deze ontbreken nog", "Overgeslagen", "Dit ging niet mee", "Wat er nog meer aandacht vraagt", "Staat nog uit", "Nieuws over lekken lezen", "Er gaat iets mis"],
+  "let-op": ["Wat beter kan", "Wat is het risico?", "Wat voor voorval is het?", "Kan het mensen schaden?", "Is er een groot risico voor mensen?", "Risico's", "Voorvallen en datalekken", "Voorvallen", "Er is iets mis met je cloud", "Een regel lukt niet", "Een van je servers valt weg", "Een nummer ontbreekt", "Niet alles ging mee", "Deze ontbreken nog", "Overgeslagen", "Dit ging niet mee", "Wat er nog meer aandacht vraagt", "Staat nog uit", "Nieuws over lekken lezen", "Er gaat iets mis"],
   atoom: ["Bestand tegen quantumcomputers?"],
   inloggen: ["Inloggen en toegang", "Wie erbij kan", "Ook op het inlogscherm en bij gedeelde links", "Inloggen", "Inloggen goedkeuren", "Zelf aanmelden bij Microsoft"],
   gesprek: ["Chat", "Een gesprek voor jou", "Reactie bij een taak", "Vraag van een klant", "Een vraag van je kind", "Je cloud vraagt of iets mag"],
@@ -125,7 +125,7 @@ export const TEKENS = {
   verhuis: ["Verhuizen", "Overstappen", "Waar moet het heen", "Omgeving", "Je mail en bestanden zijn overgezet", "Je bedrijf overzetten", "Leveren"],
   meter: ["Snelheid", "Hoe we meten", "Hoe streng"],
   minder: ["Kleinere servers"],
-  recht: ["Goede balans", "Telt ook mee", "Van punten naar een score", "Scheidsrechter"],
+  recht: ["Goede balans", "Telt ook mee", "Van punten naar een score", "Scheidsrechter", "Meebeslissen", "Wie beslist mee bij een storing"],
   spaarpot: ["Zuinig", "Oude bestanden meteen goedkoop"],
   munt: ["Allergoedkoopst"],
   altijd: ["Altijd bereikbaar"],
@@ -133,7 +133,7 @@ export const TEKENS = {
 
   // Geld en werk
   kosten: ["Kosten", "Budget", "Grens per maand", "Alle prijzen", "Je cloud kijkt vanzelf naar nieuwe prijzen", "Waar je geld heen gaat", "Je budget is bijna op", "Tegoed bij een aanbieder raakt op", "Een prijs is veranderd", "Zakgeld erbij", "Prijzen", "Ruimte en kosten"],
-  euro: ["Prijs"],
+  euro: ["Prijs", "Wat kost het je telefoon?"],
   betaal: ["Betaald met", "Een klant heeft online betaald", "Iets met een abonnement", "Facturen", "Eerder uitbetaald"],
   scan: ["Pakketten vinden in mijn mail", "Tekst in een scan niet herkend", "Herkende tekst", "Op papier of in je winkel", "Waar we dit lazen"],
 

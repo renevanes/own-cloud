@@ -7,10 +7,13 @@ import { strafpunt } from "../../security/blokkade.js";
 import { noteer } from "../../security/logboek.js";
 import { toestelVan } from "../../toestellen/index.js";
 import { runtime } from "../runtime.js";
+import { FEATURES } from "../updates.js";
 import type { ClusterService } from "../service.js";
 import { metTelefoon } from "../stemmers.js";
-import { bijSleutel, hash, HOOGSTENS, meting, telefoons, zetTelefoons, type Telefoon } from "./leden.js";
+import { bijSleutel, GEMETEN_UREN, GOED, hash, HOOGSTENS, meting, telefoons, TELEFOON_FEATURE, zetTelefoons, type Telefoon } from "./leden.js";
 import type { Antwoord } from "./lijn.js";
+
+FEATURES.push(TELEFOON_FEATURE);
 
 const fout = (statusCode: number, m: string) => Object.assign(new Error(m), { statusCode });
 /** Zolang hangt een telefoon hoogstens aan één vraag; hij kiest zelf korter als zijn netwerk dat niet volhoudt. */
@@ -26,6 +29,8 @@ export function stand(svc: ClusterService) {
     /** Heeft een telefoon hier iets te beslissen, en zo niet: waarom niet? */
     nodig: metTelefoon(alle), waarom: data < 2 ? "geen-reserve" as const : getuige ? "scheidsrechter" as const : data > 2 ? "genoeg" as const : null,
     hoogstens: HOOGSTENS,
+    /** Wanneer een telefoon goed genoeg bereikbaar was om een scheidsrechter te vervangen: zoveel procent, zoveel uur lang. */
+    eis: { procent: GOED, uren: GEMETEN_UREN },
     telefoons: telefoons(svc).map(({ id, naam, sinds }) => ({ id, naam, sinds, stemt: svc.raft.stemtTelefoon === id, er: er.has(id), ...meting(svc, id) })),
   };
 }
@@ -38,10 +43,12 @@ export function telefoonRoutes(app: FastifyInstance, kern: () => ClusterService 
     return svc;
   };
   const pad = "/api/cluster/telefoon";
-  app.get(pad, async () => { const svc = kern(); return svc?.db ? stand(svc) : { nodig: false, waarom: "geen-reserve" as const, hoogstens: 0, telefoons: [] }; });
+  app.get(pad, async () => { const svc = kern(); return svc?.db ? stand(svc) : { nodig: false, waarom: "geen-reserve" as const, hoogstens: 0, eis: { procent: GOED, uren: GEMETEN_UREN }, telefoons: [] }; });
 
   app.post<{ Body: { naam: string; vorige?: string } }>(pad, { bodyLimit: 4096, schema: { body: object({ naam: string(60), vorige: string(64) }, ["naam"]) } }, async (req) => {
-    const svc = leider(), toestel = toestelVan(req), naam = req.body.naam.trim().slice(0, 60) || "Telefoon";
+    const svc = leider(), toestel = toestelVan(req);
+    if (runtime.featureMissing(TELEFOON_FEATURE)) throw fout(409, "Je servers worden nog bijgewerkt. Je telefoon koppelen kan zodra ze allemaal de nieuwste versie draaien.");
+    const naam = req.body.naam.trim().slice(0, 60) || "Telefoon";
     // Dezelfde telefoon nog eens: de oude koppeling vervalt, zodat hij nooit twee keer meetelt.
     const l = telefoons(svc).filter((t) => t.id !== req.body.vorige && (!toestel || t.toestel !== toestel));
     if (l.length >= HOOGSTENS) throw fout(400, `Er doen al ${HOOGSTENS} telefoons mee. Haal er eerst een weg.`);
@@ -77,5 +84,5 @@ export function telefoonRoutes(app: FastifyInstance, kern: () => ClusterService 
       return { berichten, stemt: svc.raft.stemtTelefoon === t.id, servers: servers(svc), host: runtime.apiServername ?? null };
     } finally { req.raw.socket.off("close", stop); }
   });
-  app.addHook("preClose", async () => { kern()?.lijnen.sluit(); });
+  app.addHook("preClose", async () => { kern()?.lijnen?.sluit(); }); // een proef kan een kern zonder lijnen meegeven
 }

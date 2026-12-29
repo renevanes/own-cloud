@@ -1,0 +1,9 @@
+{
+ "Deze telefoon beslist niet mee": "This phone doesn't help decide",
+ "Telefoon {0} mag meebeslissen als een server uitvalt": "Phone {0} may help decide when a server fails",
+ "Even geduld": "Just a moment",
+ "Telefoon {0} beslist niet meer mee": "Phone {0} no longer helps decide",
+ "Er doen al {0} telefoons mee. Haal er eerst een weg.": "There are already {0} phones taking part. Remove one first.",
+ "Je servers worden nog bijgewerkt. Je telefoon koppelen kan zodra ze allemaal de nieuwste versie draaien.": "Your servers are still being updated. You can link your phone once they all run the newest version.",
+ "Deze cloud draait op één losse server. Daar valt niets te beslissen.": "This cloud runs on a single server. There is nothing to decide."
+}

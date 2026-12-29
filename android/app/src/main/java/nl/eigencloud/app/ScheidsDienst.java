@@ -104,9 +104,18 @@ public final class ScheidsDienst extends Service {
         Context c = Clouds.telefoon(context).getApplicationContext();
         if (!nodig(c)) return;
         ScheidsDienst d = nu;
-        if (d != null) { d.main.post(d::kijk); return; }
+        if (d != null) { d.main.post(() -> { d.kijk(); d.wek(false); }); return; }
         try { c.startForegroundService(new Intent(c, ScheidsDienst.class)); }
         catch (IllegalStateException e) { wekker(c, true); } // op de achtergrond mag het nu niet; de wekker mag het wel
+    }
+
+    /** Waar de servers van de cloud van deze Context staan: een server in huis mag de app pas bereiken als je dat goedvindt ({@link Thuisnetwerk}). */
+    static List<String> adressen(Context context) {
+        Context c = Clouds.vast(context);
+        List<Object> l = Json.listAt(Json.parseObject(bak(c).getString(k(Clouds.nr(c), "servers"), "{}")), "servers");
+        List<String> uit = new ArrayList<>();
+        if (l != null) for (Object s : l) uit.add(Json.str(Json.asMap(s), "adres"));
+        return uit;
     }
 
     /** Hoe het gaat, voor de webpagina (web/features/meebeslissen.js). */

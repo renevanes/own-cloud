@@ -686,9 +686,10 @@ await step("Meebeslissen: een slapende telefoon houdt contact met twee servers, 
     await page.evaluate(() => (window as any).EigenPhone.scheidsVrij()); await tap(/^allow$/i);
     const scheids = () => within(page.evaluate(() => JSON.parse((window as any).EigenPhone.scheids())), 15_000, "scheids");
     await until("Android laat de app contact houden", async () => (await scheids()).vrij);
+    sh(`pm grant ${PKG} android.permission.ACCESS_LOCAL_NETWORK`); // de servers van deze proef staan voor Android "in huis"; de app vraagt dat anders zelf (Thuisnetwerk.java)
     const k = await cloud.koppel("Proeftelefoon");
     need(await page.evaluate((j) => (window as any).EigenPhone.scheidsAan(j), JSON.stringify(k)), "koppelen lukte niet");
-    await until("hij stemt mee", async () => (await ik())?.stemt, 180_000);
+    await until("hij stemt mee", async () => (await ik())?.stemt, 180_000).catch(async (e) => { console.log(`  telefoon: ${JSON.stringify(await scheids())}, cloud: ${JSON.stringify(await cloud.stand())}, ${cloud.vragen()} berichten, dienst ${doet()}`); throw e; });
     await until("en weet dat zelf", async () => (await scheids()).stand.stemt, 30_000);
     sh("input keyevent KEYCODE_HOME"); sh("input keyevent KEYCODE_SLEEP"); sh("dumpsys battery unplug; dumpsys deviceidle force-idle");
     need(/IDLE/.test(sh("dumpsys deviceidle get deep")), "de telefoon slaapt niet");

@@ -4,7 +4,7 @@
  */
 export const eur = (n) => `€ ${Number(n).toLocaleString("nl-NL", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
-const GROEPEN = [["zeker", "Zekerheid", ["uitval", "eigendom"]], ["backup", "Back-ups", ["kopie", "backup", "opslag"]], ["kosten", "Kosten", ["max", "prijs", "rust"]], ["servers", "Servers", ["kracht", "ruimte", "kleiner"]]];
+const GROEPEN = [["zeker", "Zekerheid", ["uitval", "beslist", "eigendom"]], ["backup", "Back-ups", ["kopie", "backup", "opslag"]], ["kosten", "Kosten", ["max", "prijs", "rust"]], ["servers", "Servers", ["kracht", "ruimte", "kleiner"]]];
 /** De vakjes van de schuif voor de grens, in euro per maand; helemaal rechts is geen grens. */
 const GRENZEN = [10, 15, 20, 25, 30, 40, 50, 60, 80, 100, 150, 200, 300];
 
@@ -21,10 +21,13 @@ export function createSchuiven({ esc, lijst, gevolgen, rekenen, venster }) {
   }
 
   function teken() {
-    vak.querySelector("[data-schuiven]").innerHTML = GROEPEN.find(([g]) => g === groep)[2].map((id) => {
+    vak.querySelector("[data-schuiven]").innerHTML = GROEPEN.find(([g]) => g === groep)[2].filter((id) => id === "max" || treden.some((t) => t.id === id)).map((id) => {
       const s = schuif(id);
       return `<label class="pf-schuif">${esc(s.naam)}<b>${esc(s.tekst(s.nu))}</b><input type="range" name="${id}" min="0" max="${s.tot}" step="1" value="${s.nu}" aria-valuetext="${esc(s.tekst(s.nu))}" style="--vol:${(s.nu / s.tot) * 100}%"></label>`;
     }).join("");
+    // Wanneer iets ingaat hangt af van wat je bijstelt; zo blijft het venster kort.
+    vak.querySelector("[data-wanneer]").textContent = groep !== "backup" ? (start.zelf ? "Wat er met je servers gebeurt, hoor je een dag van tevoren." : "Je servers veranderen pas als je het advies doorvoert.")
+      : start.zelf ? "Oude bestanden en het testen van de back-up gaan meteen in. Wat er met je servers gebeurt, hoor je een dag van tevoren." : "Oude bestanden en het testen van de back-up gaan meteen in. Je servers en je aantal back-ups veranderen pas als je het advies doorvoert.";
     vak.querySelectorAll("input[type=range]").forEach((inp) => {
       const s = schuif(inp.name);
       inp.oninput = () => {
@@ -64,7 +67,7 @@ export function createSchuiven({ esc, lijst, gevolgen, rekenen, venster }) {
     const d = venster(`<form id="profielTreden" class="form pf-schuiven"><h3>Zelf bijstellen</h3><p class="pf-prijs" data-prijs aria-live="polite"><b>Bezig met uitrekenen…</b><small>&nbsp;</small></p>
       <div class="seg" role="group" aria-label="Wat je wilt bijstellen">${GROEPEN.map(([g, naam]) => `<label><input type="radio" name="groep" value="${g}" ${g === groep ? "checked" : ""}>${esc(naam)}</label>`).join("")}</div>
       <div data-schuiven></div><div data-uitkomst></div><button type="button" class="ghost" data-standaard hidden>Terug naar ${esc(profiel.naam)}</button>
-      <p class="muted">${start.zelf ? "Oude bestanden en het testen van de back-up gaan meteen in. Wat er met je servers gebeurt, hoor je een dag van tevoren." : "Oude bestanden en het testen van de back-up gaan meteen in. Je servers en je aantal back-ups veranderen pas als je het advies doorvoert."}</p><p class="error" role="alert"></p>
+      <p class="muted" data-wanneer></p><p class="error" role="alert"></p>
       <div class="row"><span class="grow"></span><button type="button" class="ghost" data-dicht>Annuleren</button><button class="primary">Opslaan</button></div></form>`);
     vak = d.querySelector("form"); teken(); reken(0);
     vak.querySelectorAll("[name=groep]").forEach((r) => { r.onchange = () => { groep = r.value; teken(); }; });
