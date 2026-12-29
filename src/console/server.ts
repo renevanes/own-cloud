@@ -20,10 +20,11 @@ import type { DnsOffer, ServerOffer, StoreOffer } from "./catalog.js";
 import { eigenPagina } from "./eigenpagina.js";
 import * as extras from "./extras.js";
 import { herstelblad } from "./herstelblad.js";
+import { zorgBasis } from "./gelijk.js";
 import { werkBij } from "./herstelkopie.js";
 import { noteerBlad } from "./herstelsleutel.js";
 import { opslagAanbod } from "./koppelen.js";
-import { busy } from "./overstap.js";
+import { busy } from "./bezig.js";
 import type { Kluis, Routes, Verzoek } from "./routes/basis.js";
 import { gedeeld } from "./routes/index.js";
 import { voordeurRoutes, zoekAanbieders } from "./routes/voordeur.js";
@@ -52,7 +53,7 @@ function newSession(reply: FastifyReply) {
 }
 
 function hasSession(req: FastifyRequest) {
-  // Tijdens het overstappen niet op slot: dat loopt op de achtergrond verder en moet de kluis kunnen bijwerken.
+  // Tijdens het overstappen of het maken van opslag niet op slot: dat loopt op de achtergrond verder en moet de kluis kunnen bijwerken.
   if (session && Date.now() - session.lastUse > IDLE_MS && !busy()) { vault.lock(); session = null; }
   const t = req.cookies.beheer;
   return !!(vault.unlocked() && session && t && t.length === session.token.length && crypto.timingSafeEqual(Buffer.from(t), Buffer.from(session.token)));
@@ -61,15 +62,16 @@ function hasSession(req: FastifyRequest) {
 async function requireUnlocked(req: FastifyRequest, reply: FastifyReply) {
   if (!hasSession(req)) return reply.code(401).send({ error: "De kluis is op slot" });
   session!.lastUse = Date.now();
+  zorgBasis(vault.config, extras.DIENST_URL());
 }
 
 const cfg = () => vault.config!;
 /** Opslaan in de kluis; na de start ook naar de opslag (herstelkopie) en het draaiende cluster. */
-const save = () => { vault.save(); werkBij(cfg()); };
+const save = () => { vault.save(); werkBij(cfg(), (_was, nieuw) => { if (vault.config === nieuw) vault.save(); }); };
 
 /** De open kluis voor alles wat ook in de app draait (routes/). */
 const kluis: Kluis = {
-  cfg, save, bewaar: () => vault.save(), appUrl, storeOffers, serverOffers, dnsOffers,
+  cfg, nu: () => { if (!vault.config) throw new Error("Je kluis is op slot"); return vault.config; }, save, bewaar: () => vault.save(), appUrl, storeOffers, serverOffers, dnsOffers,
   ...(LOCAL ? { testmap: path.dirname(vault.file) } : {}),
   pakket: localKit,
   wis: () => { vault.destroy(); session = null; },

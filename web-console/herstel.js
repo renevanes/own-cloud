@@ -24,6 +24,7 @@ export function renderRecover() {
       </div>
       <p class="msg" role="status"></p>
     </form>
+    <p><button type="button" class="btn" id="draait">Mijn cloud draait nog</button><br><small>Staat je cloud nog niet in Beheer, dan zet je hem erin met een code uit je cloud.</small></p>
     ${state.dienst ? `<p><button type="button" class="btn" id="viaDienst">Herstellen via de Eigen Cloud Dienst</button><br><small>Heb je een pakket bij de dienst? Dan heb je alleen je e-mailadres en je herstelsleutel nodig.</small></p>` : ""}
     <form class="fields" id="f" hidden>
       <h2 style="margin:8px 0 0">Je herstelsleutel</h2>
@@ -42,6 +43,7 @@ export function renderRecover() {
   vouw(f, "h2");
   wireStoreFields(f, offers);
   $("#back").onclick = () => goHash("");
+  $("#draait").onclick = () => goHash("ophalen");
   if ($("#viaDienst")) $("#viaDienst").onclick = () => goHash("herstellen-dienst");
   f.onsubmit = async (e) => {
     e.preventDefault();

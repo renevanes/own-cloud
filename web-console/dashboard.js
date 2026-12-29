@@ -118,7 +118,9 @@ export const TITEL = { awake: "Je cloud draait", asleep: "Je cloud slaapt", "fal
 export const serversVan = (s) => s.live?.nodes ?? s.manifest?.nodes?.map((n) => ({ ...n, status: s.state === "asleep" ? "asleep" : n.status })) ?? [];
 function zin(s, nodes) {
   const landen = [...new Set(nodes.map((n) => n.country).filter(Boolean))], kost = nodes.reduce((a, n) => a + (n.monthly_cost ?? 0), 0);
-  return s.state === "awake" ? `Op ${nodes.filter((n) => n.status === "ready").length} servers in ${landen.map((c) => FLAGS[c] ?? c).join(" ")}${kost ? `, voor ongeveer ${eur(kost)} per maand` : ""}.`
+  const n = nodes.filter((x) => x.status === "ready").length, waar = landen.map((c) => FLAGS[c] ?? c).join(" "), prijs = kost ? `, voor ongeveer ${eur(kost)} per maand` : "";
+  const op = waar ? (n === 1 ? `Op 1 server in ${waar}${prijs}.` : `Op ${n} servers in ${waar}${prijs}.`) : n === 1 ? `Op 1 server${prijs}.` : `Op ${n} servers${prijs}.`;
+  return s.state === "awake" ? op
     : s.state === "asleep" ? "Alles staat versleuteld in je opslag. Je betaalt nu alleen voor opslag. Mail die binnenkomt, wordt door de afzenders een paar dagen opnieuw aangeboden."
     : s.state === "unreachable" ? `Geen enkele server reageert${s.manifest ? ` (laatst gezien ${time(s.manifest.updated)})` : ""}. Dat kan een storing zijn. Je kunt je cloud vanuit de back-up opnieuw starten.`
     : s.state === "starting" ? "Even geduld; dit duurt meestal 5 à 10 minuten."

@@ -1,0 +1,2 @@
+In Beheer kun je opslag laten maken bij Scaleway of UpCloud. Je sterke sleutel gaat daarbij nooit naar je cloud
+Je kunt die sterke sleutel in je kluis bewaren. Hij staat dan op je telefoon, en op slot in je opslag

@@ -15,6 +15,7 @@ const { ClusterService } = await import("../src/cluster/service.js");
 const { RaftNode } = await import("../src/cluster/raft.js");
 const { GEDULD } = await import("../src/cluster/bestandeerst.js");
 const { eersteDieLukt } = await import("../src/cluster/service/eerstekopie.js");
+const { unqueueBlob } = await import("../src/cluster/service/bestanden.js");
 const { alleenDaar } = await import("../src/cluster/alleendaar.js");
 const { blobWritten } = await import("../src/blobs.js");
 const { freePort } = await import("./helpers/cluster.js");
@@ -125,6 +126,14 @@ test("vóór een geplande wissel gaan de bestanden eerst, terwijl er nog geschre
   const stappen: string[] = [], r = new RaftNode({ id: "a", kind: "data", clusterUrl: "http://127.0.0.1:1", voter: true } as any, Buffer.alloc(32), path.join(tmp, "raft.json"), null, { voorOverdracht: async () => { stappen.push(`overdracht:${(r as any).transferring}`); } }) as any;
   r.role = "leader"; r.members = [{ id: "b", kind: "data", clusterUrl: "http://127.0.0.1:1", voter: true }]; r.peers.set("b", { ackSeq: 0 });
   assert.equal(await r.transferTo("b", 200), false); assert.deepEqual(stappen, ["overdracht:false"]);
+});
+
+test("een bestand dat overal al staat komt niet steeds opnieuw aan de beurt", async () => {
+  a.stores = [opslag("snel")]; const { raw } = mail(); a.eerst.voorrang.clear(); a.eerst.voorrang.add(raw);
+  const volgende = () => (a.kopie as any).volgende(Date.now() + 1000);
+  assert.equal(volgende(), raw, "er wacht iets op: eerst dit bestand");
+  assert.equal(await a.kopie.breng(raw), "ok"); unqueueBlob(a, raw);
+  assert.ok(a.eerst.voorrang.has(raw)); assert.notEqual(volgende(), raw, "anders blijft de server hier eindeloos mee bezig");
 });
 
 test("een trage plek houdt niets op: na een tijdje begint de volgende ook", async () => {

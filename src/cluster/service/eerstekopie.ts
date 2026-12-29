@@ -68,7 +68,8 @@ export class EersteKopie {
     return rel !== undefined && !this.c.safeBlobs.has(rel) && !this.onderweg.has(rel) && (this.later.get(rel)?.tot ?? 0) <= nu;
   }
   private volgende(nu = Date.now()): string | undefined {
-    for (const rel of this.c.eerst.voorrang) if (this.kan(rel, nu)) return rel;
+    // Is hij intussen overal en dus uit de wachtrij, dan staat hij hier nog tot de volgende tel. Hem dan toch nemen zou eindeloos rondgaan.
+    for (const rel of this.c.eerst.voorrang) if (this.kan(rel, nu) && this.c.db!.prepare("SELECT 1 FROM blob_queue WHERE rel = ?").get(rel)) return rel;
     for (;;) {
       while (this.rij.length) { const rel = this.rij.shift(); if (this.kan(rel, nu)) return rel; }
       // Bij een nieuwe opslag staan er tienduizenden in de wachtrij die al veilig zijn: die lijst niet voor elk bestand opnieuw doorlopen.

@@ -1,11 +1,14 @@
 /** Je cloud starten of wekken, en wat er vlak daarvoor bij hoort: een cloud bij een kluis die er alleen voor een Dienst was. */
 import { probeCluster, readManifest, saveAdminCopy } from "../../cluster/admin.js";
+import { nogDoorgeven, uitKopie } from "../gelijk.js";
 import { bewaarKluis } from "../herstelsleutel.js";
 import { checklist } from "../koppelen.js";
 import { bewaarLogin, cloudConfig, type CloudInput } from "../nieuwekluis.js";
+import { haalOp, vergeetOpgehaald, voegToe } from "../ophalen.js";
 import { bezig, stand, startLaunch } from "../starten.js";
 import type { AdminConfig } from "../vault.js";
 import type { Kluis, Routes } from "./basis.js";
+import { fout } from "./voordeur.js";
 
 export function startRoutes(s: Routes, k: Kluis) {
   // Er is al een kluis, maar nog zonder cloud: die van een Dienst, of van een klant die zijn adres kiest (`bij: "aanbieder"`).
@@ -20,6 +23,13 @@ export function startRoutes(s: Routes, k: Kluis) {
     bewaarLogin(c, req.body);
     k.save();
     return { ok: true, step: c.console.step };
+  });
+
+  // Een kluis die er alleen voor een Dienst was, en een cloud die al draait.
+  s.post<{ Body: { adres?: string; code?: string; toch?: boolean } }>("/api/cloud/ophalen", async (req, reply) => {
+    try { voegToe(k.cfg(), await haalOp(req.body ?? {})); } catch (e) { return reply.code(400).send(fout(e)); }
+    vergeetOpgehaald(); k.save();
+    return { ok: true };
   });
 
   s.get("/api/launch", async () => stand());
@@ -39,11 +49,14 @@ export function startRoutes(s: Routes, k: Kluis) {
   });
 
   s.post("/api/wake", async (_req, reply) => {
-    const c = k.cfg(), m = await readManifest(c);
+    const c = k.cfg();
+    // Veranderde je in de cloud nog iets nadat deze kluis voor het laatst open was? Met een oude sleutel lukt starten misschien niet.
+    if (await uitKopie(c).catch(() => false)) k.bewaar();
+    const m = await readManifest(c);
     if (m && m.state !== "asleep" && (await probeCluster(c, m)).length) return reply.code(409).send({ error: "Je cloud is al wakker" });
     if (bezig()) return reply.code(409).send({ error: "Er wordt al gestart" });
     const t = m?.topology?.find((x) => x.kind === "data");
     const first = t ? { provider: t.provider, region: t.region, size: t.size } : c.policy.placement.find((p) => p.kind !== "witness")!;
-    return startLaunch(k, c, first, (m?.term ?? 0) + 1, c.console.opslagNieuw ? { settings: {} } : undefined);
+    return startLaunch(k, c, first, (m?.term ?? 0) + 1, c.console.opslagNieuw || nogDoorgeven(c) ? { settings: {} } : undefined);
   });
 }

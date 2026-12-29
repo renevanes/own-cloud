@@ -7,6 +7,8 @@ import { renderRecover, renderRecoverDienst } from "./herstel.js";
 import { renderHub } from "./hub.js";
 import { alsKlant, neemUitnodiging, renderKlant, renderKlantStart, uitnodiging } from "./klant.js";
 import { renderAanbiederCreate, renderLock, renderStart } from "./kluis.js";
+import { renderOphalen } from "./ophalen.js";
+import { renderOpslagMaken } from "./opslagmaken.js";
 import { aanbiederTimer, config, dienstTimer, LATER_STEPS, overstapTimer, state, STEPS, stepsFor, timer, zetConfig, zetState, zetSTEPS } from "./stand.js";
 import { renderStep, stepKey } from "./stappen.js";
 import { updateDienstLink } from "./terug.js";
@@ -22,6 +24,9 @@ export async function boot() {
 /** "#aanbieder" en "#aanbieder/<onderdeel>": aanbieder worden, of "Je dienst" met al zijn onderdelen. */
 export const isDienstHash = (h) => h === "aanbieder" || h.startsWith("aanbieder/");
 
+/** "#ophalen", of met het adres en de code erachter als je uit je cloud in de app komt. */
+const isOphalen = (h) => h === "ophalen" || h.startsWith("ophalen/");
+
 export async function render() {
   clearInterval(timer);
   clearTimeout(dienstTimer);
@@ -35,6 +40,7 @@ export async function render() {
     if (isDienstHash(hash)) return renderAanbiederCreate();
     if (hash === "klant" || (!hash && uitnodiging())) return renderKlantStart();
     if (hash === "jij") return renderCreate();
+    if (isOphalen(hash)) return renderOphalen(...hash.split("/").slice(1));
     if (hash === "herstellen") return renderRecover();
     if (hash === "herstellen-dienst") return renderRecoverDienst();
     return renderStart();
@@ -48,6 +54,8 @@ export async function render() {
   // De herstelsleutel bekijken of controleren (ook vanaf de herinnering op het overzicht).
   if (hash === "sleutelcontrole" || hash === "herstelsleutel") return stepKey(!!config.alleenDienst, hash === "sleutelcontrole" ? "check" : "show");
   if (hash === "nieuwblad") return renderNieuwBlad();
+  if (hash === "opslagmaken") return renderOpslagMaken();
+  if (isOphalen(hash)) return renderOphalen(...hash.split("/").slice(1));
   if (alsKlant()) return renderKlant();
   if (config.alleenDienst) {
     // Kluis alleen voor een Dienst: eerst de herstelsleutel, daarna "Je dienst". "#jij": toch een eigen cloud erbij.

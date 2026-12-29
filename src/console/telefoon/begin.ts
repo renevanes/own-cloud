@@ -1,6 +1,6 @@
 /** Het begin van de bundel: wat de app aanroept. */
 import { antwoord, bewaar, bezig, klaar, wakker } from "./brug.js";
-import { meldBezig } from "../overstap.js";
+import { meldBezig } from "../bezig.js";
 import { opWakker } from "../starten.js";
 import { routes, vraag, type Vraag } from "../telefoon.js";
 

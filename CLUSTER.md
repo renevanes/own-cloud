@@ -105,6 +105,11 @@ Na de start blijft de console nuttig:
 - **De herstelsleutel is niet de hoofdsleutel.** De hoofdsleutel staat ook op je servers, omdat zij de back-ups maken. De herstelsleutel staat alleen op het blad en in je kluis; bij een nieuwe cloud volgt de hoofdsleutel
   eruit (HKDF, niet terug te rekenen). In elke opslagplaats staan twee kopieën: `admin-config.enc` (wat je cloud nodig heeft; je servers kunnen hem openen) en `kluis.enc` (de hele kluis, alleen te openen met het blad).
   Een cloud van vóór dit blad houdt zijn hoofdsleutel en krijgt met *Nieuw blad* een eigen herstelsleutel ernaast. Het oude blad opent daarna de kluis niet meer, de back-ups nog wel.
+- **Een draaiende cloud in Beheer zetten** (*Beheer in de app*, `src/cluster/naarapp.ts`): je wachtwoord geeft een code van tien tekens, die één keer werkt en tien minuten geldt. Beheer haalt er alles mee op en maakt
+  meteen een herstelblad. Is er al een blad van een ander toestel, dan zegt hij dat eerst (`kluisVan` in de kopie); een ouder toestel zet nooit iets over de kluis van een nieuwer blad heen.
+- **Beheer en cloud blijven gelijk** (`src/console/gelijk.ts`, `src/cluster/beheerstand.ts`). Per opslag, aanbieder, DNS-aanbieder en keuze telt wie hem het laatst veranderde, gemeten vanaf de vorige keer dat ze gelijk
+  waren; veranderden ze allebei hetzelfde, dan telt de kluis. De kluis zegt erbij van welke stand hij uitging, en klopt die niet meer, dan kijkt hij eerst opnieuw. Daarnaast houdt de leider `admin-config.enc` zelf bij,
+  binnen een minuut na elke wijziging (`src/cluster/beheerkopie.ts`). Zo komt een cloud die helemaal weg is terug met wat je het laatst in de app veranderde.
 
 ## Starten met de CLI (alternatief)
 

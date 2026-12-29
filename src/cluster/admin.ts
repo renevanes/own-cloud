@@ -134,10 +134,12 @@ export async function provisionFirstNode(c: ClusterConfig, opts: { vernieuw?: (n
 
 // ───────── Beheerconfiguratie in de opslag ─────────
 
-/** Zonder wat alleen in de kluis van de eigenaar hoort (console/herstelsleutel.ts): de sleutel op zijn blad. */
+/** Met welk herstelblad de kluis in de opslag op slot zit: alleen een vingerafdruk van de sleutel. Zo zet een oud toestel er niet zijn eigen blad overheen. */
+export const kluisVan = (h: { sleutel: string; at: number }) => ({ id: crypto.createHash("sha256").update(h.sleutel).digest("hex").slice(0, 20), at: h.at });
+/** Zonder wat alleen in de kluis van de eigenaar hoort: de sleutel op zijn blad (console/herstelsleutel.ts) en zijn sterke sleutels (console/sterk.ts). */
 export function zonderSterk<T extends ClusterConfig>(c: T): T {
-  const { herstel: _h, herstelNieuw: _n, ...console } = (c as { console?: Record<string, unknown> }).console ?? {};
-  return "console" in c ? { ...c, console } : c;
+  const { herstel, herstelNieuw: _n, sterk: _s, ...console } = (c as { console?: Record<string, unknown> }).console ?? {}, h = herstel as { sleutel: string; at: number } | undefined;
+  return "console" in c ? { ...c, console: { ...console, ...(h ? { kluisVan: kluisVan(h) } : {}) } } : c;
 }
 
 /** De instellingen in elke opslagplaats. Je servers kunnen deze kopie openen, dus er staat niets in wat zij niet mogen weten. */
@@ -302,13 +304,4 @@ export function consoleSettings(c: ClusterConfig & { console?: ConsolePart }, de
   settings.budget_month = budget === null ? "" : String(budget);
   settings.cost_servers = JSON.stringify(serverPrices(con.catalog));
   return settings;
-}
-
-export async function pushAdminConfig(c: ClusterConfig & { console?: ConsolePart }, defaultDienst = "", leaderUrl?: string) {
-  const st = leaderUrl ? { leaderUrl } : await clusterStatus(c);
-  if (!st.leaderUrl) return false;
-  const settings = consoleSettings(c, defaultDienst);
-  const update = { stores: c.stores, providers: c.providers, dns: c.dns, placement: c.policy.placement, settings };
-  const r = await rpc<{ ok: boolean }>(keysFor(c).cluster, st.leaderUrl, { type: "adminConfig", update, proof: adminProof(c.masterKey!, update) }, 8000);
-  return r.ok;
 }

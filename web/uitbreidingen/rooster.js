@@ -10,7 +10,7 @@ const DAG = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Rooster (src/rooster). Adressen: #deel/rooster (mijn diensten), #deel/rooster/team, #deel/rooster/plan en #deel/rooster/uren, met zo nodig een dag erachter. */
 export function createRooster(kit) {
-  const { root, api, esc, melding, delen, me } = kit, TABS = [["", "Van mij"], ["team", "Team"], ["plan", "Plannen"]], ds = deelScherm(kit, { id: "rooster", titel: "Rooster", delen: TABS, tandwiel: () => st.basis && instellen(ctx) }), { $, vak, ga } = ds;
+  const { root, api, esc, melding, delen, me } = kit, TABS = [["", "Van mij"], ["team", "Team"], ["plan", "Plannen"]], ds = deelScherm(kit, { id: "rooster", titel: "Rooster", delen: TABS, tandwiel: () => probeer(async () => { st.basis ??= await zet("", "GET"); await instellen(ctx); }) }), { $, vak, ga } = ds;
   const zet = (url, method, body) => api(`/api/rooster${url}`, { method, body }), st = { sub: "", basis: null, week: "", dag: "", rooster: null, maand: "" }; let beurt = 0;
   const probeer = async (doe) => { try { await doe(); } catch (e) { melding(e.message); } };
   const ctx = { ...ds, ds, zet, esc, melding, delen, st, ga, teken: () => teken() }, plannen = maakPlannen(ctx), $dlg = ds.dlg;
