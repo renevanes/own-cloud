@@ -1,0 +1,2 @@
+Bij Updates staat nu in één lijst welke versie elke server heeft, ook de scheidsrechter, en welke versie van de app op je telefoons staat.
+Tik je op het versienummer onderaan, dan kom je meteen in die lijst.

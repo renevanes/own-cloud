@@ -6,7 +6,7 @@ import { onderdeelLink } from "/shared/onderdeellink.js";
 
 /**
  * Updates (src/cluster/voortgang.ts), een blok op het scherm Bewaking en onderhoud: hoe ver je cloud is met een nieuwe versie, per server en per stap, en hoelang het nog
- * duurt. Loopt er niets, dan zie je welke versie er draait en wat er straks komt. Daaronder de updates van hiervoor, met waar de tijd in ging.
+ * duurt. Loopt er niets, dan zie je welke versie elke server en je app hebben (serverversies.js) en wat er straks komt. Daaronder de updates van hiervoor, met waar de tijd in ging.
  */
 const PER_PAGINA = 4, MINUUT = 60_000;
 const nf = (n) => Number(n).toLocaleString("nl-NL");
@@ -40,7 +40,7 @@ function maak({ api, esc, section, houdBij }, delen) {
 
   // ───────── De update die loopt ─────────
   function stapRij(s, v) {
-    const nu = s.stand === "bezig", wat = s.stand === "stil" ? "Antwoordt nu niet. Hij volgt zodra hij weer meedoet." : nu ? (v.nu.fase === "proef" && v.nu.tot ? `Tot ${esc(moment(v.nu.tot))}. ${FASE.proef}` : FASE[v.nu.fase]) : s.rol ? ROL[s.rol] : "";
+    const versie = d.versies?.servers.find((x) => x.id === s.server)?.versie, nu = s.stand === "bezig", wat = s.stand === "stil" ? "Antwoordt nu niet. Hij volgt zodra hij weer meedoet." : nu ? (v.nu.fase === "proef" && v.nu.tot ? `Tot ${esc(moment(v.nu.tot))}. ${FASE.proef}` : FASE[v.nu.fase]) : s.rol ? [ROL[s.rol], versie && `Versie ${esc(versie)}`].filter(Boolean).join(". ") : "";
     const achter = nu ? v.achter.map((a) => (a.aantal === null ? `${esc(a.naam)} antwoordt nu niet` : `${esc(a.naam)}: nog ${nf(a.aantal)} wijzigingen`)).join(". ") : "";
     return `<li data-stand="${s.stand}" ${nu ? 'aria-current="step"' : ""}><i>${s.stand === "klaar" ? icoon("vink") : s.stand === "stil" ? icoon("let-op") : ""}</i><span class="grow"><b>${stapNaam(s)}</b>${wat ? `<small>${wat}</small>` : ""}${achter ? `<small>${achter}</small>` : ""}</span><span class="vg-tijd">${s.duur === null || s.duur < 1000 ? "" : kort(s.duur)}</span></li>`;
   }
@@ -69,6 +69,8 @@ function maak({ api, esc, section, houdBij }, delen) {
       : s.om === null ? "Je cloud wacht tot jij hem installeert." : s.om - Date.now() > 10 * MINUUT ? `Komt vanzelf, ${esc(moment(s.om))}.` : "Komt vanzelf, binnen een paar minuten.";
     return status("warn", `Versie ${esc(s.komt ?? s.klaar)} staat klaar`, `${wanneer} Nu draait versie ${esc(d.versie)}.`);
   }
+  /** Welke versie elke server en je app nu hebben. Een server van voor deze versie zegt dat hier nog niet. */
+  const versies = () => (d.versies ? delen.serverversies.lijst(d.versies) : "");
   const knoppen = () => `<div class="row vg-knoppen">${d.straks.klaar || d.straks.mislukt ? `<button type="button" class="primary" data-nu ${bezig ? "disabled" : ""}>${d.straks.mislukt ? "Opnieuw proberen" : "Nu bijwerken"}</button>` : `<button type="button" class="ghost" data-kijk ${bezig ? "disabled" : ""}>Zoeken naar nieuwe versie</button>`}<button type="button" class="ghost" data-wanneer>Wanneer bijwerken</button>${d.straks.mislukt ? `<button type="button" class="ghost" data-probleem>Probleem kopiëren</button>` : ""}</div>`;
 
   // ───────── Eerdere updates ─────────
@@ -89,7 +91,7 @@ function maak({ api, esc, section, houdBij }, delen) {
     if (!d.cluster) { root.innerHTML = ""; return; } // één losse server: dan is dit blok er niet (menu.js)
     blokStand(root, d.loopt ? `${d.loopt.procent}%` : d.straks.mislukt ? "Niet gelukt" : d.straks.klaar ? "Staat klaar" : d.versie);
     root.innerHTML = `<h2>Updates</h2>
-      ${d.loopt ? loopt(d.loopt) : `${rust()}${knoppen()}`}
+      ${d.loopt ? loopt(d.loopt) : `${rust()}${versies()}${knoppen()}`}
       <p class="form-msg ${fout ? "error" : "ok"}" role="status">${esc(melding)}</p>
       ${eerder.length ? `<h3 data-state="${nf(d.aantal)}">Eerdere updates</h3><ul class="meer-group">${eerder.slice(0, toon).map(rij).join("")}</ul>${d.aantal > toon ? `<button type="button" class="ghost" data-meer>Meer laten zien</button>` : ""}` : ""}
       <h3>Waarom het even duurt</h3>
@@ -101,8 +103,11 @@ function maak({ api, esc, section, houdBij }, delen) {
   /** Het begin van de lijst opnieuw ophalen; wat je al verder terug had opgevraagd blijft staan. */
   async function haal() {
     const was = d?.loopt;
-    try { const n = await api("/api/cluster/voortgang"); d = n; weg = 0; const oudste = n.eerder?.at(-1)?.begon ?? 0; eerder = (n.eerder ?? []).concat(eerder.filter((u) => u.begon < oudste)); }
-    catch (e) { if (!was || (e.status && e.status < 500)) throw e; weg ||= Date.now(); return ""; } // hij start opnieuw op
+    try {
+      const [{ nodes, update, ...n }] = await Promise.all([api("/api/cluster/voortgang"), delen.serverversies.haalApps()]);
+      d = { ...n, versies: nodes?.length ? delen.serverversies.overzicht({ nodes, update }) : null }; weg = 0;
+      const oudste = n.eerder?.at(-1)?.begon ?? 0; eerder = (n.eerder ?? []).concat(eerder.filter((u) => u.begon < oudste));
+    } catch (e) { if (!was || (e.status && e.status < 500)) throw e; weg ||= Date.now(); return ""; } // hij start opnieuw op
     return was && !d.loopt && eerder[0]?.ok ? `Klaar. Je cloud draait nu versie ${eerder[0].versie}.` : "";
   }
   const kijkMee = houdBij("voortgang", async (knop) => {

@@ -128,12 +128,11 @@ export function startInloggen() {
   $("#appQr").hidden = canOpenApp;
   setInterval(kijkVersie, 60_000);
   document.addEventListener("visibilitychange", kijkVersie);
-  // Een tik op de versie: in de app het blok App, anders waar de software van je cloud staat.
+  // Een tik op de versie: bij Updates staat wat elke server en je app hebben. Is dat er niet, dan in de app het blok App.
   $$("button[data-versies]").forEach((b) => (b.onclick = () => {
+    if (isOwner() && !$('[data-tab="nodes"]').hidden) { location.hash = "instellingen/voortgang"; return; }
     if (phone) { phoneFold.open = "App"; location.hash = "instellingen/telefoon"; return; }
-    if ($('[data-tab="nodes"]').hidden) { location.hash = isOwner() ? "instellingen/gezondheid" : "instellingen"; return; }
-    location.hash = "nodes";
-    setTimeout(() => $("#software").scrollIntoView({ block: "start" }), 400);
+    location.hash = isOwner() ? "instellingen/gezondheid" : "instellingen";
   }));
   window.addEventListener("eigenphone", (e) => { if (e.detail?.type === "signIn" && !e.detail.ok) $("#loginError").textContent = ""; });
   $("#loginForm").addEventListener("submit", async (e) => {

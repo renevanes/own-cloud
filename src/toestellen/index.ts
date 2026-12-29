@@ -23,8 +23,8 @@ import { apparaat, ONDERHOUD } from "../security/logboek.js";
 import { getUser, listUsers, OWNER_ID } from "../users.js";
 import { registreerVertrek } from "../vertrek/index.js";
 
-const DAG = 864e5, FEATURE = "toestellen-v1";
-FEATURES.push(FEATURE);
+const DAG = 864e5, FEATURE = "toestellen-v1", APP_FEATURE = "toestel-apps-v1";
+FEATURES.push(FEATURE, APP_FEATURE);
 export const dicht = () => runtime.featuresBlocked() ?? (runtime.featureMissing(FEATURE) ? "Je servers worden nog bijgewerkt. Toestellen beheren kan zodra ze allemaal de nieuwste versie draaien." : null);
 const magSchrijven = () => runtime.isLeader() && !dicht();
 
@@ -87,6 +87,17 @@ function koppel(req: FastifyRequest, reply: FastifyReply, sessie: Sessie | null)
   } catch (e) { console.error("toestel onthouden:", (e as Error).message); } // inloggen gaat altijd door
 }
 
+/** Welke versie van de app dit vraagt. Een pagina in de app zegt dat achter de naam van de browser (Assets.java). */
+const appVersie = (req: FastifyRequest) => / EigenCloudApp\/(\d[\w.-]{0,30}) /.exec(String(req.headers["user-agent"] ?? ""))?.[1];
+/** Bij het openen van de app: alleen iets opschrijven als hij intussen is bijgewerkt. */
+function onthoudVersie(req: FastifyRequest, sessie: Sessie | null) {
+  const versie = appVersie(req); if (!versie || !sessie || !magSchrijven() || runtime.featureMissing(APP_FEATURE)) return;
+  try {
+    const r = vanSessie(sessie.id); if (!r || r.dicht_op) return;
+    if (db.prepare("SELECT versie FROM toestel_apps WHERE toestel = ?").pluck().get(r.id) !== versie) db.prepare("INSERT INTO toestel_apps (toestel,versie) VALUES (?,?) ON CONFLICT(toestel) DO UPDATE SET versie = excluded.versie").run(r.id, versie);
+  } catch (e) { console.error("versie van de app onthouden:", (e as Error).message); }
+}
+
 /** Het toestel dat dit vraagt: van zijn sessie, en anders van wie er het laatst op inlogde. */
 function vanVraag(req: FastifyRequest, sessie: Sessie | null): Rij | undefined {
   const v = getal(req);
@@ -123,7 +134,7 @@ function uitgelogd(sessie: Sessie | null) {
     })();
   } catch (e) { console.error("toestel uitloggen:", (e as Error).message); }
 }
-regels.toestellen = { koppel, stand, zelfInloggen, uitgelogd };
+regels.toestellen = { koppel: (req, reply, sessie) => { koppel(req, reply, sessie); onthoudVersie(req, sessie); }, stand, zelfInloggen, uitgelogd };
 
 // ───────── Bekijken en afsluiten ─────────
 
@@ -150,6 +161,7 @@ function ruimOp(nu = Date.now()) {
   const grens = nu - logboekDagen() * DAG;
   db.prepare("DELETE FROM toestellen WHERE dicht_op < ? OR (dicht_op IS NULL AND gekoppeld < ? AND id NOT IN (SELECT s.toestel FROM toestel_sessies s JOIN auth_sessions a ON a.id = s.session_id WHERE a.last_used >= ?))").run(grens, grens, grens);
   db.prepare("DELETE FROM toestel_sessies WHERE toestel NOT IN (SELECT id FROM toestellen)").run();
+  if (!runtime.featureMissing(APP_FEATURE)) db.prepare("DELETE FROM toestel_apps WHERE toestel NOT IN (SELECT id FROM toestellen)").run();
 }
 
 export interface Toestel { id: string; naam: string; model: string; soort: "app" | "browser"; sinds: number; laatst: number | null; ingelogd: boolean; dit: boolean; dicht: { door: string; op: number; gewist: boolean } | null }
@@ -162,6 +174,12 @@ export function toestellenVan(userId: number, sessie?: string): Toestel[] {
       FROM toestellen t LEFT JOIN toestel_sessies s ON s.toestel = t.id LEFT JOIN auth_sessions a ON a.id = s.session_id WHERE t.user_id = ? GROUP BY t.id
       HAVING t.dicht_op IS NOT NULL OR t.soort = 'app' OR live = 1 ORDER BY t.dicht_op IS NOT NULL, t.dicht_op DESC, laatst DESC`).all(gen, na, sessie ?? "", userId) as (Rij & { laatst: number | null; live: number | null; dit: number | null })[])
     .map((r) => ({ id: r.id, naam: r.naam || r.model, model: r.model, soort: r.soort, sinds: r.eerst, laatst: r.laatst, ingelogd: !r.dicht_op && !!r.live, dit: !!r.dit, dicht: r.dicht_op ? { ...zeg(r).afgesloten!, gewist: !!r.gewist_op } : null }));
+}
+export interface AppVersie { naam: string; versie: string | null; laatst: number | null; dit: boolean }
+/** Op welke eigen telefoons de app staat, en welke versie. Null: hij is nog niet geopend sinds de cloud dit bijhoudt. */
+export function appsVan(userId: number, sessie?: string): AppVersie[] {
+  const versies = new Map((db.prepare("SELECT toestel, versie FROM toestel_apps").all() as { toestel: string; versie: string }[]).map((r) => [r.toestel, r.versie]));
+  return toestellenVan(userId, sessie).filter((t) => t.soort === "app" && t.ingelogd).map((t) => ({ naam: t.naam, versie: versies.get(t.id) ?? null, laatst: t.laatst, dit: t.dit }));
 }
 /** Een app-wachtwoord zit in een programma op een toestel: de agenda van een iPhone, een mailprogramma, een map op je computer. */
 export const programmasVan = (userId: number): Programma[] => (db.prepare("SELECT id, label, scopes, created FROM app_credentials WHERE user_id = ? AND generation = ? AND expires > ? ORDER BY created DESC").all(userId, geldig(userId).gen, Date.now()) as { id: string; label: string; scopes: string; created: number }[])

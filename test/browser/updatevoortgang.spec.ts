@@ -5,24 +5,29 @@ import { schermen } from "../helpers/hoogte.js";
 test.use({ serviceWorkers: "block", viewport: { width: 390, height: 780 } });
 
 const MIN = 60_000, NU = Date.now();
-const stap = (soort: string, naam: string | null, rol: string | null, stand: string, duur: number | null = null) => ({ soort, naam, rol, stand, duur });
+const ID: Record<string, string> = { "UpCloud Frankfurt": "fra", "Scaleway Amsterdam": "ams", "Hetzner Helsinki": "hel" };
+const stap = (soort: string, naam: string | null, rol: string | null, stand: string, duur: number | null = null) => ({ soort, naam, rol, stand, duur, ...(soort === "server" ? { server: ID[naam!] } : {}) });
 const LOOPT = {
   versie: "1.264", van: "1.263", terug: false, begon: NU - 5 * MIN, bezig: 5 * MIN, procent: 46, nog: 6 * MIN, traag: false, nu: { fase: "ophalen", naam: "Scaleway Amsterdam", sinds: NU - MIN }, achter: [], fout: null, reserve: true,
   stappen: [stap("begin", null, null, "klaar", 12_000), stap("server", "Hetzner Helsinki", "scheidsrechter", "klaar", 2.4 * MIN), stap("server", "Scaleway Amsterdam", "reserve", "bezig", 40_000), stap("wissel", "Scaleway Amsterdam", null, "wacht"), stap("server", "UpCloud Frankfurt", "hoofdserver", "wacht"), stap("terug", "UpCloud Frankfurt", null, "wacht")],
 };
 const DELEN = [{ soort: "begin", naam: null, duur: 9000, delen: [{ fase: "begin", duur: 9000 }] }, { soort: "server", naam: "Hetzner Helsinki", duur: 130_000, delen: [{ fase: "ophalen", duur: 50_000 }, { fase: "herstart", duur: 20_000 }, { fase: "kijken", duur: 60_000 }] }, { soort: "wissel", naam: "Scaleway Amsterdam", duur: 4000, delen: [{ fase: "wissel", duur: 4000 }] }];
 const eerdere = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `u${i}`, versie: `1.${263 - i}`, van: `1.${262 - i}`, terug: false, begon: NU - (i + 1) * 90 * MIN, duur: 9 * MIN, ok: i !== 2, fout: i === 2 ? "nieuwe versie kwam niet gezond op; vorige versie teruggezet" : null, stappen: i > 5 ? [] : DELEN }));
+const VERSIES = {
+  nodes: [["fra", "data", "UpCloud Frankfurt"], ["ams", "data", "Scaleway Amsterdam"], ["hel", "witness", "Hetzner Helsinki"]].map(([id, kind, place]) => ({ id, kind, place, isLeader: id === "fra", isSelf: id === "fra", lastContact: 0, lag: 0 })),
+  update: { nodes: { fra: { version: "1.263" }, ams: { version: "1.263" }, hel: { version: "1.263" } }, running: null as object | null },
+};
 const RUST = { klaar: null, om: null, komt: null, wijze: "auto", wacht: null, volgt: null, mislukt: null, kijken: null };
 const shot = async (page: Page, naam: string) => { if (process.env.SCHERM) await page.waitForTimeout(400).then(() => page.screenshot({ path: `${process.env.SCHERM}/${naam}.png` })); };
 const past = (page: Page, waar: string) => page.locator(waar).evaluate((el) => [...el.querySelectorAll("*")].filter((e) => e.getBoundingClientRect().right > innerWidth + 1).map((e) => e.outerHTML.slice(0, 80)));
 
-async function open(page: Page, begin: { loopt?: object | null; straks?: object; eerder?: ReturnType<typeof eerdere> }) {
-  const stand = { loopt: null as object | null, straks: RUST as object, eerder: eerdere(8), weg: false, cluster: true, versie: "1.263", ...begin };
+async function open(page: Page, begin: { loopt?: object | null; straks?: object; eerder?: ReturnType<typeof eerdere>; versies?: typeof VERSIES }) {
+  const stand = { loopt: null as object | null, straks: RUST as object, eerder: eerdere(8), weg: false, cluster: true, versie: "1.263", versies: VERSIES, ...begin };
   await page.request.post("/__test/reset"); await page.route("**/api/cluster/status", (r) => r.fulfill({ json: { enabled: stand.cluster } }));
   await page.route("**/api/cluster/voortgang*", (r) => {
     if (stand.weg) return r.fulfill({ status: 502, body: "weg" });
     const voor = Number(new URL(r.request().url()).searchParams.get("voor") ?? Infinity), l = stand.eerder.filter((u) => u.begon < voor).slice(0, 6);
-    return r.fulfill({ json: voor === Infinity ? { cluster: true, versie: stand.versie, loopt: stand.loopt, eerder: l, aantal: stand.eerder.length, straks: stand.loopt ? null : stand.straks } : { cluster: true, eerder: l } });
+    return r.fulfill({ json: voor === Infinity ? { cluster: true, versie: stand.versie, loopt: stand.loopt, eerder: l, aantal: stand.eerder.length, straks: stand.loopt ? null : stand.straks, ...stand.versies, nodes: stand.versies.nodes.map((n) => ({ ...n, lastContact: Date.now() })) } : { cluster: true, eerder: l } });
   });
   await page.goto("/"); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click(); await expect(page.locator("#app")).toBeVisible();
   await page.goto("/#instellingen/voortgang");
@@ -48,6 +53,30 @@ test("een update die loopt: welke server, wat hij doet, hoelang nog, en daarna k
   stand.weg = false; stand.loopt = null; stand.versie = "1.264"; stand.eerder = [{ ...eerdere(1)[0], id: "nieuw", versie: "1.264", van: "1.263", begon: NU - 6 * MIN }, ...eerdere(8)];
   await expect(root.locator(".meer-status.ok")).toContainText("Je cloud is bijgewerkt", { timeout: 10_000 }); await expect(root.locator(".form-msg")).toContainText("Klaar. Je cloud draait nu versie 1.264."); await shot(page, "klaar");
   expect(errors).toEqual([]);
+});
+
+test("welke versie elke server en de app op je telefoon hebben, en een tik op het versienummer brengt je er", async ({ page }) => {
+  await page.route("**/api/toestellen/apps", (r) => r.fulfill({ json: { apps: [{ naam: "Samsung SM-S911B", versie: "1.262", laatst: NU, dit: false }, { naam: "Pixel 9", versie: null, laatst: NU, dit: false }] } }));
+  const { root, stand } = await open(page, {}), rij = (naam: string) => root.locator(".versielijst li", { hasText: naam });
+  await expect(root.locator(".versielijst li")).toHaveCount(5); await expect(rij("Frankfurt")).toContainText("Hoofdserver. Bijgewerkt en doet mee"); await expect(rij("Amsterdam")).toContainText("Reserve"); await expect(rij("Helsinki")).toContainText("Scheidsrechter");
+  await expect(rij("Helsinki").locator(".versie-nr")).toHaveText("1.263"); await expect(rij("Frankfurt").getByRole("link")).toHaveAttribute("href", "#instellingen/onderdelen/fra");
+  await expect(rij("App op Samsung SM-S911B")).toContainText("Nog niet op versie 1.263"); await expect(rij("Samsung").locator(".versie-nr")).toHaveText("1.262"); await expect(rij("App op Pixel 9")).toContainText("Open de app één keer");
+  expect(await schermen(page)).toBeLessThanOrEqual(1.3); expect(await past(page, '[data-blok="voortgang"]')).toEqual([]); await shot(page, "versies-browser");
+  await page.goto("/#instellingen"); await page.locator(".versie-voet button").click(); await expect(page).toHaveURL(/#instellingen\/voortgang$/); await expect(rij("Frankfurt")).toBeVisible();
+
+  // Loopt er een update, dan staat de versie bij de stap van elke server.
+  stand.loopt = LOOPT; stand.versies = { ...VERSIES, update: { nodes: { ...VERSIES.update.nodes, hel: { version: "1.264" } }, running: { current: "ams" } } }; await page.reload(); const bij = (naam: string) => root.locator(".vg-stappen > li", { hasText: naam }).first();
+  await expect(bij("Helsinki")).toContainText("Scheidsrechter. Versie 1.264"); await expect(bij("Frankfurt")).toContainText("Hoofdserver. Versie 1.263"); await expect(root.locator(".versielijst")).toHaveCount(0); expect(await schermen(page)).toBeLessThanOrEqual(1.3); await shot(page, "versies-bezig");
+});
+
+test("in de app staat de app op deze telefoon erbij, met wat hij zelf zegt", async ({ page }) => {
+  await page.addInitScript(() => { (window as any).EigenPhone = { info: () => JSON.stringify({ version: "1.263", backgroundLogin: true, updates: { on: true, status: {} }, notify: { all: false }, backup: {}, calendar: {} }), checkUpdate() {} }; });
+  await page.route("**/api/toestellen/apps", (r) => r.fulfill({ json: { apps: [{ naam: "Samsung SM-S911B", versie: "1.1", laatst: NU, dit: true }, { naam: "Tablet", versie: "1.263", laatst: NU, dit: false }] } }));
+  const { root } = await open(page, {}), rij = (naam: string) => root.locator(".versielijst li", { hasText: naam });
+  await expect(root.locator(".versielijst li")).toHaveCount(5); await expect(rij("App op deze telefoon")).toContainText("Bijgewerkt"); await expect(rij("App op deze telefoon").locator(".versie-nr")).toHaveText("1.263"); await expect(rij("App op Tablet")).toBeVisible(); await expect(rij("Samsung")).toHaveCount(0);
+  expect(await schermen(page)).toBeLessThanOrEqual(1.3); await shot(page, "versies-app");
+  // Vanaf daar naar het blok App, en vanaf dat blok weer terug naar de lijst.
+  await rij("App op deze telefoon").getByRole("link").click(); await expect(page.locator("#phoneApp")).toContainText("Versie van de app: 1.263"); await page.locator("#phoneApp").getByRole("link", { name: "Versie van elke server bekijken" }).click(); await expect(rij("App op deze telefoon")).toBeVisible();
 });
 
 test("eerdere updates, en waar de tijd in ging", async ({ page }) => {

@@ -88,7 +88,7 @@ export function renderPhone() {
     ${features.appslot.blok(i.slot)}
     <div class="phone-block">
       <h3>App</h3>
-      <p>Versie van de app: <b>${esc(i.version)}</b>${features.bijwerken.nu() ? `<br>Versie van je cloud: <b>${esc(features.bijwerken.nu())}</b>` : ""}</p>
+      <p>Versie van de app: <b>${esc(i.version)}</b>${features.bijwerken.nu() ? `<br>Versie van je cloud: <b>${esc(features.bijwerken.nu())}</b>` : ""}${me?.owner && !$('[data-tab="nodes"]').hidden ? `<br><a href="#instellingen/voortgang">Versie van elke server bekijken</a>` : ""}</p>
       ${i.updates.status.available ? `<p><b>Versie ${esc(i.updates.status.available)} van de app is beschikbaar</b></p>` : ""}
       ${sw("updates", i.updates.on, "Automatisch bijwerken", "De app kijkt elk kwartier, en meteen als je hem opent. Meldingen hoeven hiervoor niet aan.")}
       ${i.updates.on ? `<div class="phone-sub">

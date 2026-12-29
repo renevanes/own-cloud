@@ -10,7 +10,7 @@ import { noteer } from "../security/logboek.js";
 import { checkRateLimit } from "../security/rateLimit.js";
 import { getUser, OWNER_ID } from "../users.js";
 import { vertel } from "./vertel.js";
-import { beheerdersVan, beheert, dicht, gewist, mensenVoor, programmasVan, sluit, stand, toestellenVan, voorAnder } from "./index.js";
+import { appsVan, beheerdersVan, beheert, dicht, gewist, mensenVoor, programmasVan, sluit, stand, toestellenVan, voorAnder } from "./index.js";
 
 export function toestelRoutes(app: FastifyInstance) {
   // ── Het toestel zelf, zonder dat het nog is ingelogd ──
@@ -35,6 +35,8 @@ export function toestelRoutes(app: FastifyInstance) {
         keuze: ik === OWNER_ID || regelsVan(ik) ? null : { aan: keuze.waarde === true, vast: keuze.stand === "verplicht" },
       };
     });
+    /** Welke versie van de app op je eigen telefoons staat, voor de lijst met versies (web/features/serverversies.js). */
+    s.get("/api/toestellen/apps", async (req) => ({ apps: appsVan(persoon(req), req.sessionId) }));
     const ander = (req: FastifyRequest, reply: FastifyReply, wie: number) => {
       if (beheert(persoon(req), wie)) return true;
       reply.code(getUser(wie) && persoon(req) === OWNER_ID ? 403 : 404).send({ error: getUser(wie) && persoon(req) === OWNER_ID ? "Diegene beheert de eigen toestellen zelf." : "Niet gevonden" });
