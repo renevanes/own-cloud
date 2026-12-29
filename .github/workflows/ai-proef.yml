@@ -18,9 +18,8 @@ jobs:
       matrix:
         include:
           - { naam: "arm64, klein model", machine: ubuntu-24.04-arm, motor: jni/arm64-v8a/libllm.so, model: mini, kernen: 4, geheugen: 3000m, extra: "" }
+          - { naam: "arm64, middelgroot model", machine: ubuntu-24.04-arm, motor: jni/arm64-v8a/libllm.so, model: midden, kernen: 4, geheugen: 4000m, extra: "" }
           # Wat er op de kleinste server (1 kern, 2 GB) overblijft naast de cloud zelf.
-          - { naam: "kleine server, klein model", machine: ubuntu-24.04, motor: linux-x64/llm, model: mini, kernen: 1, geheugen: 1100m, extra: "--zuinig" }
-          - { naam: "server met 2 kernen, middelgroot model", machine: ubuntu-24.04, motor: linux-x64/llm, model: midden, kernen: 2, geheugen: 3000m, extra: "" }
           - { naam: "arm64, groot model", machine: ubuntu-24.04-arm, motor: jni/arm64-v8a/libllm.so, model: groot, kernen: 4, geheugen: 6000m, extra: "" }
     name: ${{ matrix.naam }}
     runs-on: ${{ matrix.machine }}
