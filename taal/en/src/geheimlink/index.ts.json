@@ -1,0 +1,11 @@
+{
+ "Dit is al weg": "This is already gone",
+ "Gaat op je eigen toestel op slot. De sleutel staat alleen in de link, dus ook je cloud kan het niet lezen.": "Gets locked on your own device. The key is only in the link, so even your cloud can't read it.",
+ "Ook een login of notitie uit je Kluis": "Also a login or note from your Vault",
+ "Eén keer te openen, of vaker als jij dat wilt": "Can be opened once, or more often if you like",
+ "Met een einddatum en een wachtwoord": "With an end date and a password",
+ "Je hebt al {0} geheimen met een link. Trek er eerst een in.": "You already have {0} secrets with a link. Stop one first.",
+ "Stuur een wachtwoord, tekst of bestand met een link die vanzelf verdwijnt.": "Send a password, text or file with a link that disappears by itself.",
+ "Dit bestand kwam niet goed over. Probeer het opnieuw.": "This file didn't come through properly. Try again.",
+ "Geheim versturen": "Send a secret"
+}

@@ -77,6 +77,20 @@ verschilt; de cloud meet daarom zelf elk uur zijn eigen adres en zijn opslag en 
 te veranderen. Nog niet bestand: certificaten, passkeys en de handtekening van de app. Dat vervalsen kan pas als er zo'n computer is en maakt
 oude gegevens niet leesbaar.
 
+## Geheim versturen
+
+Een tekst of bestand met een tijdelijke link (`web/shared/geheimlink.js`, `src/geheimlink`) wordt op je eigen toestel versleuteld (AES-256-GCM). De sleutel
+van 256 bits staat alleen in de link, achter het `#`; dat stuk stuurt een browser nooit mee naar een server. Zet je er een wachtwoord op, dan is dat ook
+nodig om de sleutel uit te rekenen (PBKDF2-SHA256, 600.000 rondes).
+
+- **Wat de server wel ziet:** dat er iets verstuurd is, hoe groot het ongeveer is, hoe lang en hoe vaak het mag, wanneer het geopend werd, en de naam die je
+  er in je eigen lijst aan geeft. Van de link kent hij alleen een hash.
+- **Wie de hele link heeft, kan het openen.** Geef een wachtwoord dus apart door. Een voorbeeld van de link in een chatprogramma telt niet als openen: er
+  gaat pas een keer af na een tik op Openen, en alleen als de pagina laat zien dat hij de sleutel heeft.
+- **Weg is weg uit je cloud.** In een back-up van eerder kan de versleutelde inhoud nog staan; zonder de link is die niet te lezen. Wat de ander kopieert of
+  opslaat, kun je niet terughalen.
+- **De pagina komt van je eigen server.** Net als bij de Kluis beschermt dit niet tegen iemand die de server overnam en de pagina aanpast.
+
 ## Kluis
 
 De kluis (`web/kluis`, `src/kluis`) is het enige onderdeel met versleuteling van begin tot eind. Je apparaat maakt een

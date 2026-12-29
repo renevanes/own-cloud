@@ -141,6 +141,7 @@ import { delenRoutes, linkRoutes } from "./bestanden/delen.js";
 import { ontvangPaginas, ontvangRoutes } from "./bestanden/ontvangen.js";
 import { scanRoutes } from "./bestanden/scannen.js";
 import { persoonlijkRondes, persoonlijkRoutes } from "./persoonlijk/index.js";
+import { geheimlinkRoutes } from "./geheimlink/index.js";
 import { kluisRoutes } from "./kluis/routes.js";
 import { appbackupRoutes } from "./appbackups/routes.js";
 import { notitieRoutes, takenRoutes } from "./taken/routes.js";
@@ -372,7 +373,7 @@ export async function buildApp() {
   await app.register(async (s) => notitieRoutes(s)); await app.register(async (s) => notitieHerhaalRoutes(s)); await app.register(async (s) => notitieVersieRoutes(s)); await app.register(async (s) => samenTypenRoutes(s)); await app.register(async (s) => chatRoutes(s));
   await app.register(async (s) => klantRoutes(s)); await app.register(async (s) => inleesRoutes(s)); await app.register(async (s) => urenRoutes(s)); await app.register(async (s) => urenSamenRoutes(s)); await app.register(async (s) => factuurRoutes(s)); await app.register(async (s) => oudRoutes(s)); await app.register(async (s) => betaallinkRoutes(s)); await app.register(async (s) => inkoopRoutes(s)); await app.register(async (s) => websiteRoutes(s)); await app.register(async (s) => overzetRoutes(s)); await app.register(async (s) => boekhoudRoutes(s)); await app.register(async (s) => weekRoutes(s)); await app.register(async (s) => omgevingRoutes(s)); await app.register(async (s) => jaarRoutes(s)); await app.register(async (s) => geldRoutes(s)); await app.register(async (s) => herhaalRoutes(s)); await app.register(async (s) => offerteRoutes(s)); await app.register(async (s) => afsprakenRoutes(s)); await app.register(async (s) => briefjeRoutes(s)); await app.register(async (s) => klantpaginaRoutes(s)); await app.register(bestelRoutes); await app.register(klantpaginaPaginas); await app.register(tekenRoutes); await app.register(async (s) => abonnementRoutes(s)); await app.register(async (s) => aanleverRoutes(s));
   await app.register(gezinRoutes);
-  await app.register(async (s) => kluisRoutes(s)); await app.register(async (s) => appbackupRoutes(s));
+  await app.register(async (s) => kluisRoutes(s)); await app.register(geheimlinkRoutes); await app.register(async (s) => appbackupRoutes(s));
   await luisteren(app);
   await app.register(persoonlijkRoutes); persoonlijkRondes(app);
   await app.register(bestandenDavRoutes); await app.register(computerDavRoutes); await app.register(async (s) => computerRoutes(s)); await app.register(thuisDavRoutes);

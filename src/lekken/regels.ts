@@ -18,7 +18,7 @@ registreerInstelling({ id: "lek-nieuw", naam: "Nieuwe en verkeerde adressen", ui
   soort: "keuze", vak: "lekken", standaard: "slim", strengst: (a: string, b: string) => { const s = ["niet", "slim", "altijd"]; return s.indexOf(b) > s.indexOf(a) ? b : a; }, keuzes: [["niet", "Niet op letten"], ["slim", "Bij twijfel vragen"], ["altijd", "Bij elk nieuw adres vragen"]] });
 
 // Het label Vertrouwelijk (label.ts).
-registreerInstelling({ id: "label-link", naam: "Vertrouwelijke bestanden met een link", uitleg: "Op een bestand of map in Bestanden kun je het label Vertrouwelijk zetten. Een link ernaartoe werkt dan alleen met een wachtwoord, of helemaal niet.",
+registreerInstelling({ id: "label-link", naam: "Vertrouwelijke bestanden met een link", uitleg: "Op een bestand of map in Bestanden kun je het label Vertrouwelijk zetten. Een link ernaartoe werkt dan alleen met een wachtwoord, of helemaal niet. Dat geldt ook bij Geheim versturen.",
   soort: "keuze", vak: "lekken", standaard: "slot", strengst: (a: string, b: string) => (a === "niet" || b === "niet" ? "niet" : "slot"), keuzes: [["slot", "Alleen met een wachtwoord"], ["niet", "Niet met een link"]] });
 registreerInstelling({ id: "label-dagen", naam: "Hoe lang zo'n link werkt", uitleg: "Een link naar iets vertrouwelijks werkt hooguit zoveel dagen. Voor andere links kies je dat bij Delen.",
   soort: "getal", vak: "lekken", standaard: 7, strengst: (a, b) => Math.min(a, b), keuzes: [[1, "1 dag"], [3, "3 dagen"], [7, "7 dagen"], [14, "14 dagen"], [30, "30 dagen"]] });

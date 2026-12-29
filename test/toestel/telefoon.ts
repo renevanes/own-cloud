@@ -6,6 +6,7 @@
  *
  * In drie delen naast elkaar, elk op een eigen toestel: TOESTEL_DEEL=1, 2 of 3 (zonder: alles achter elkaar). `voor(…)` zegt bij
  * welk deel de onderdelen eronder horen; wat op elkaar voortbouwt staat in hetzelfde deel.
+ * Zet een nieuw onderdeel in het deel dat het eerst klaar is: het langste deel bepaalt hoelang een voorstel wacht. De seconden staan in het logboek achter elk onderdeel.
  *
  * Draait in GitHub Actions (.github/workflows/toestel.yml). Elk onderdeel staat los: gaat er één mis, dan gaan de andere door.
  */
@@ -496,6 +497,7 @@ await step("Kluis: uit de app zelf, versleuteld naar de cloud, en na terugkomen 
   await thema("standaard", "", "strak");
 });
 
+voor(2);
 await step("Back-ups van andere apps: Eigen Cloud als map kiezen, bewaren, versturen en teruglezen", async () => {
   await page.evaluate(() => { location.hash = "#instellingen/appbackups"; });
   const plek = page.locator("section[data-sec=appbackups]");
@@ -544,7 +546,7 @@ await step("Melding bij de eerste mail; oude mail die binnenkomt meldt niets", a
   await until("melding met het onderwerp", () => notes().includes("Eerste echte mail"), 30_000);
 });
 
-voor(2);
+voor(3);
 await step("Taak: de herinnering gaat op tijd af zonder verbinding, en Klaar op de melding vinkt hem af", async () => {
   const at = Date.now() + 75_000;
   const { id } = await api("POST", "/api/taken", { titel: "Vuilnis buiten zetten", herinnering: at });
@@ -565,6 +567,7 @@ await step("Taak: de herinnering gaat op tijd af zonder verbinding, en Klaar op 
 
 /** Alleen wat de browser terugstuurt: de rest weigert de cloud. */
 const vraagVan = (v: { id: string; geheim: string }) => ({ id: v.id, geheim: v.geheim });
+voor(2);
 await step("Widgets: taken afvinken en je agenda zonder titels op het beginscherm", async () => {
   const start = Date.now() + 2 * 36e5;
   await api("POST", "/api/events", { title: "Kapper", start, end: start + 36e5 });
