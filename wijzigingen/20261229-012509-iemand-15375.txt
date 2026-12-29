@@ -1,0 +1,4 @@
+Bestanden archiveren: tik bij een bestand of map op de drie puntjes en kies Archiveren. Je ziet eerst hoeveel ruimte en geld het scheelt. Er blijven altijd minstens twee kopieën, en de naam en het voorbeeld zie je gewoon.
+Kies zelf tussen het archief, dat meteen opent, en het diepe archief. Dat is het goedkoopst, maar terughalen kan een dag duren. Je ziet vooraf wat dat kost en daarna hoe ver het is.
+In Bestanden zie je aan een icoontje wat in het archief staat. Bij Waar het bewaard wordt staat nu ook wat het per maand kost en hoe snel het opent.
+Kies in Bestanden meer tegelijk: houd er één ingedrukt, of klik met Ctrl of Shift. Zo archiveer, verplaats of verwijder je ze in één keer.

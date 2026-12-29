@@ -68,7 +68,7 @@ test("hoe het nu staat: kort, en wat van de cloud is alleen voor de eigenaar", a
   assert.equal(ik.has("zekerheid"), false, "zonder cluster valt er over servers niets te zeggen");
   for (const [sec, t] of ik) { assert.ok(bestaat(sec as string), `${sec} staat niet in menu.js`); assert.ok((t as string).length <= 30, `${sec}: ${t}`); }
   db.prepare("INSERT INTO users (id,localpart,name,password_hash,status,created,updated) VALUES (2,'kim','Kim','x','active',0,0)").run();
-  assert.deepEqual([...(await nu(2)).keys()].filter((s) => !["beveiliging", "thema", "doen"].includes(s as string)), []);
+  assert.deepEqual([...(await nu(2)).keys()].filter((s) => !["beveiliging", "thema", "doen", "archief"].includes(s as string)), []);
   assert.match(String(ik.get("doen")), /^(Niets open|1 punt open|\d+ punten open)$/); assert.equal(ik.has("groepen"), false);
   assert.equal((await nu()).get("gebruikers"), "2 mensen"); assert.equal((await nu(undefined, "en")).get("gebruikers"), "2 people");
   assert.equal((await app.inject({ url: "/api/verband" })).statusCode, 401);

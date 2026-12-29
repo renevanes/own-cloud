@@ -7,6 +7,8 @@ import { requireAuth, uid } from "../auth.js";
 import { integer, object, string } from "../apiContract.js";
 import { getUser } from "../users.js";
 import { plekRoutes } from "../opslag/plek.js";
+import { maakMerk } from "../opslag/archief/merk.js";
+import { archiefRoutes } from "../opslag/archief/routes.js";
 import { spoolUpload } from "../work.js";
 import { clouds } from "../verbonden/haak.js";
 import { access, isShared, kijktMee, sharedWith } from "./delen.js";
@@ -57,7 +59,7 @@ export function bestandenRoutes(app: FastifyInstance) {
   /** In welke map komt iets, en van wie is het daarna? null = je eigen bovenste niveau. */
   const target = (req: FastifyRequest, map: number | null) => (map === null ? uid(req) : allowed(req, map, "write").file.user_id);
   /** Een ander ziet niet in welke map van de eigenaar iets staat. */
-  const show = (req: FastifyRequest, f: FileRow, root: number | null = null) => (f.user_id === uid(req) ? { ...view(f), gedeeld: isShared(f.id), ...(f.is_folder && isKluismap(f.user_id, f.id) ? { kluis: true } : {}) } : { ...view(f), map: f.id === root ? null : f.parent_id });
+  const show = (req: FastifyRequest, f: FileRow, root: number | null = null, merk = maakMerk(uid(req))) => (f.user_id === uid(req) ? { ...view(f), opslag: merk(f), gedeeld: isShared(f.id), ...(f.is_folder && isKluismap(f.user_id, f.id) ? { kluis: true } : {}) } : { ...view(f), opslag: merk(f), map: f.id === root ? null : f.parent_id });
 
   /** Wat anderen met je delen, en de uitnodigingen die nog openstaan (aannemen gaat via /api/sharing/:id/respond). */
   app.get<{ Querystring: { omgeving?: number } }>("/api/bestanden/gedeeld", { schema: { querystring: object({ omgeving: integer(0) }) } }, async (req) => ({
@@ -85,7 +87,7 @@ export function bestandenRoutes(app: FastifyInstance) {
     const sql = `FROM files WHERE ${where.join(" AND ")}`, lees = (s: string) => (term ? ernaast(s) : db.prepare(s)); // zoeken leest ook de tekst van scans: naast de cloud
     const rows = await lees(`SELECT *${parent === null && !term ? metOmgeving(uid(req), "bestand", "files.id", "files.user_id") : ""} ${sql} ORDER BY ${q.prullenbak ? "deleted_at DESC, id DESC" : `${q.tussen ? "" : "is_folder DESC, "}${SORT[q.sorteer ?? "naam"]}`} LIMIT ? OFFSET ?`).all(...params, q.aantal ?? 100, q.vanaf ?? 0) as (FileRow & { omgeving?: number })[];
     const paden = new Map<number | null, string>(), pad = (id: number | null) => { let p = paden.get(id); if (p === undefined) paden.set(id, (p = pathOf(db, id).map((x) => x.name).join(" / "))); return p; };
-    const trail = term || q.prullenbak ? [] : pathOf(db, parent);
+    const trail = term || q.prullenbak ? [] : pathOf(db, parent), merk = maakMerk(uid(req));
     return {
       pad: there?.root ? trail.slice(trail.findIndex((p) => p.id === there.root)) : trail,
       ...(there && !there.owner ? { van: { naam: getUser(me)!.name, schrijven: there.write, beheer: deeltNamens(me, uid(req)), ziet: houdtBij(me) } } : {}),
@@ -93,11 +95,11 @@ export function bestandenRoutes(app: FastifyInstance) {
       ...(parent === null && !q.prullenbak && !q.mappen && kluisgedrag.van(me).erbij === "ja" && heeftKluis(me) ? { kluis: { wacht: term ? 0 : wachtend(me, kijktMee) } } : {}),
       gedeeld: sharedWith(uid(req), "accepted").length + sharedWith(uid(req), "invited").length + clouds.mappen(uid(req)),
       totaal: await lees(`SELECT COUNT(*) ${sql}`).pluck().get(...params) as number, bewaarDagen: bewaarDagen(me),
-      items: inEenKeer(() => rows.map((f) => ({ ...show(req, f), ...(f.omgeving ? { omgeving: f.omgeving } : {}), ...(term ? { in: pad(f.parent_id) } : {}) }))),
+      items: inEenKeer(() => rows.map((f) => ({ ...show(req, f, null, merk), ...(f.omgeving ? { omgeving: f.omgeving } : {}), ...(term ? { in: pad(f.parent_id) } : {}) }))),
     };
   });
 
-  plekRoutes(app);
+  plekRoutes(app); archiefRoutes(app);
   app.get<{ Params: { id: string } }>("/api/bestanden/:id", async (req) => { const a = allowed(req, req.params.id); return show(req, a.file, a.root); });
 
   /** De naam achteraan is alleen voor de browser en de telefoon: daaraan geven die een download zijn naam. */

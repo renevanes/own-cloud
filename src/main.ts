@@ -200,7 +200,7 @@ async function main() {
   const { setClusterService } = await import("./cluster/routes.js");
   setClusterService(svc);
   const { blobFetcher } = await import("./blobs.js");
-  blobFetcher.fetch = (rel) => svc.fetchBlob(rel);
+  blobFetcher.fetch = (rel) => svc.fetchBlob(rel, undefined, false);
   const { clusterHealth } = await import("./settingsRoutes.js");
   clusterHealth.info = () => svc.healthInfo();
   clusterHealth.fix = (a) => svc.healthFix(a);

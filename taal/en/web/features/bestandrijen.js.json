@@ -1,14 +1,21 @@
 {
  "Video": "Video",
  "Pdf": "PDF",
+ "Archief. Opent iets later": "Archive. Opens a little later",
  "Presentatie": "Presentation",
+ "Diep archief": "Deep archive",
  "Boek": "Book",
  "Zipbestand": "Zip file",
  "Met grootte en datum": "With size and date",
+ "Niet op je server, wel in je opslag. Opent iets later": "Not on your server, but in your storage. Opens a little later",
+ "diep archief": "deep archive",
  "Meer onder elkaar": "More rows on the screen",
  "Tegels": "Tiles",
+ "Wordt teruggehaald uit het diepe archief": "Being brought back from the deep archive",
  "Met een voorbeeld van je foto's": "With a preview of your photos",
+ "wordt teruggehaald": "being brought back",
  "De hele naam, met soort en tijd": "The full name, with type and time",
+ "Diep archief. Eerst terughalen, dat kan een dag duren": "Deep archive. Get it back first, which can take a day",
  "Kluismap": "Vault folder",
  "weggegooid {0}": "deleted {0}"
 }

@@ -3,6 +3,7 @@ import { ZipArchive } from "archiver";
 import type { FastifyReply } from "fastify";
 import { blobSlot, ensureLocal } from "../blobs.js";
 import { db } from "../db.js";
+import { eersteDiep, zipMist } from "../opslag/archief/merk.js";
 import { boundedWork } from "../work.js";
 import { fail, type FileRow } from "./basis.js";
 
@@ -23,6 +24,8 @@ export async function stuurZip(reply: FastifyReply, naam: string, rijen: Rij[], 
   if (rijen.length > MAX_AANTAL) throw fail(413, "Deze map is te groot om in één keer te downloaden. Kies een map die erin zit.");
   return boundedWork(rij, 2, async () => {
     if (reply.raw.destroyed) return reply; // weggegaan tijdens het wachten
+    // Staat er iets alleen in het diepe archief, dan zeggen we dat liever nu dan halverwege.
+    const diep = eersteDiep(rijen); if (diep && !(await ensureLocal(diep))) { const waarom = zipMist(diep); if (waarom) throw fail(409, waarom); }
     // Foto's, video's en pdf's worden toch niet kleiner; zonder inpakken gaat het veel sneller.
     const zip = new ZipArchive({ store: true }), stop = () => { if (!reply.raw.writableFinished) zip.abort(); };
     let weg = false;
