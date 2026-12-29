@@ -24,7 +24,8 @@ import { oudeSchijf, zelfdeServer } from "./zelfdeserver.js";
 import type { ClusterService, NodeRow } from "./service.js";
 import { compareVersions, VERSION } from "../version.js";
 import { latestKnown, leerKennen, updateStep, updateTarget, imageTar, type Release } from "./updates.js";
-import { vasteImages } from "./uitgave.js";
+import { zetKlaar, type Kopie } from "./programma.js";
+import { vanOns, vasteImages } from "./uitgave.js";
 import { magNieuw } from "./toets/eisen.js";
 
 /** Zoals de eigenaar het leest als een opdracht lang duurt. */
@@ -157,10 +158,18 @@ export function startVersie(doel: Release | null, nieuwste: Release | null, hier
 /**
  * Welke versie een nieuwe server krijgt. Na een update: precies die versie — uit je eigen opslag als daar een kopie
  * van staat, anders vast (image@sha256) uit de registry. Daarvoor: de nieuwste, nagekeken (uitgave.ts), of bij een eigen bouw wat er in je opslag staat.
+ * Met `nodeId` komt er een script in `via` waarmee de server het programma uit je eigen opslag haalt als de registry niet antwoordt.
  */
-export async function imageSource(svc: ClusterService, store: import("./stores.js").ObjectStore): Promise<{ imageUrl?: string; caddyUrl?: string; appImage?: string; caddyImage?: string; /** Dezelfde versie in de registry: de kopie in je opslag is er alleen voor Intel en AMD. */ register?: { app: string; caddy?: string } }> {
+export async function imageSource(svc: ClusterService, store: import("./stores.js").ObjectStore, nodeId?: string, via = store): Promise<{ imageUrl?: string; caddyUrl?: string; appImage?: string; caddyImage?: string; /** De kopie in je eigen opslag, voor als de registry niet antwoordt. */ kopie?: Kopie | null; /** Dezelfde versie in de registry: de kopie in je opslag is er alleen voor Intel en AMD. */ register?: { app: string; caddy?: string } }> {
   const target = startVersie(updateTarget(svc), latestKnown(svc), VERSION());
-  // Een programma halen we nooit van een eigen machine: die lijn is http, dus onderweg te veranderen.
+  // Onze eigen uitgaven staan als kopie in je opslag (programma.ts); met zijn vingerafdruk erbij mag die ook van een eigen machine komen.
+  if (vanOns(target?.image ?? svc.cfg.image?.ref)) {
+    const kopie = nodeId ? await zetKlaar(svc.stores, via, nodeId, svc.opslagStil).catch((e) => { console.warn("programma uit je opslag klaarzetten:", (e as Error).message); return null; }) : null;
+    if (target) return { appImage: target.image, caddyImage: target.caddyImage ?? undefined, kopie };
+    const vast = await vasteImages(svc.cfg.image).catch((e) => { if (!kopie) throw e; return { appImage: kopie.app, caddyImage: kopie.caddy }; });
+    if (vast.appImage) return { ...vast, kopie };
+  }
+  // Een eigen bouw halen we nooit van een eigen machine: die lijn is http, dus onderweg te veranderen.
   if (store.config.eigen) return target ? { appImage: target.image, caddyImage: target.caddyImage ?? undefined } : vasteImages(svc.cfg.image);
   if (!target) { const vast = await vasteImages(svc.cfg.image); return vast.appImage ? vast : imageUrls(store); }
   const tar = imageTar(svc);
@@ -194,7 +203,7 @@ const STEPS: Record<JobType, Step> = {
       const store = await startOpslag(svc.stores, n.id, svc.opslagStil);
       const key = `bootstrap/${n.id}.enc`;
       const prov = svc.provider(p.provider);
-      const script = userData(svc.cfg, { nodeId: n.id, kind: p.kind, bootstrapUrl: store.presignGet(key, 7200), joinToken: s.token, ...(await imageSource(svc, store)) });
+      const script = userData(svc.cfg, { nodeId: n.id, kind: p.kind, bootstrapUrl: store.presignGet(key, 7200), joinToken: s.token, ...(await imageSource(svc, store, n.id)) });
       const info = await maakServer(n, () => prov.create({ cluster: svc.cfg.cluster, nodeId: n.id, kind: p.kind, region: p.region, size: p.size, ...(p.disk ? { disk: p.disk } : {}), userData: script }));
       updateNode(svc, n.id, {
         server_id: info.serverId, ipv4: info.ipv4 ?? null, ipv6: info.ipv6 ?? null, country: info.country ?? p.country ?? prov.country(p.region),
@@ -278,7 +287,7 @@ const STEPS: Record<JobType, Step> = {
 
   /** Verhuizen = nieuwe node erbij, bijwerken, dan de oude weg (eventueel na leiderschapsoverdracht). */
   async move(svc, p, s, job) {
-    if (p.zelfde) return zelfdeServer(svc, p, s, job.id, (store) => imageSource(svc, store));
+    if (p.zelfde) return zelfdeServer(svc, p, s, job.id, (store, id) => imageSource(svc, store, id));
     const db = svc.db!;
     const n = node(svc, p.nodeId);
     if (!s.step) {

@@ -30,7 +30,7 @@ De derde server heet voor mensen overal "scheidsrechter"; in de code blijft het 
 
 Een NAS haalt de versleutelde back-up zelf op via WebDAV (`/dav/thuis/`, alleen lezen, met een eigen wachtwoord van de eigenaar). Er hoeft thuis
 geen poort open. In de map staat `LEESMIJ.txt` met de opdracht om alles terug te halen (`src/zekerheid/terughalen.ts`); daarvoor is alleen de
-herstelsleutel nodig, geen cloud. De kopie thuis is een extra, geen vervanging: thuis kan er brand zijn, worden ingebroken of staat de NAS uit.
+herstelsleutel nodig, geen cloud en geen GitHub: het programma zelf staat in de map `programma` (CLUSTER.md, *Het programma in je eigen opslag*). De kopie thuis is een extra, geen vervanging: thuis kan er brand zijn, worden ingebroken of staat de NAS uit.
 Na zeven dagen zonder volledige kopie waarschuwt Gezondheid.
 
 Synology, QNAP en TrueNAS: de stappen komen uit hun eigen documentatie (nagekeken op 25-12-2026) en zijn niet op een echte NAS geprobeerd.

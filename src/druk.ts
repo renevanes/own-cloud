@@ -49,6 +49,7 @@ export const TAKEN = {
   inpakken: { titel: "Het opruimen van je opslag wacht even" },
   backup: { titel: "Het maken van een volledige back-up wacht even" },
   backuptest: { titel: "Het testen van je back-up wacht even" },
+  programma: { titel: "Het bewaren van het programma in je opslag wacht even" },
 } satisfies Record<string, { titel: string; kort?: boolean }>;
 export type Taak = keyof typeof TAKEN;
 /** Zetten er nieuwe bestanden bij, dus houden in tot die op een tweede plek staan. */

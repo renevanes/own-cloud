@@ -185,7 +185,8 @@ export function createZekerheid({ api, esc, section, me, houdBij }) {
       <h3>Kan ik weg als ik wil?</h3>
       <ul class="sv-lijst">${rij("Van cloud wisselen", "De eigenaar kan elke server naar een ander bedrijf of land verhuizen. Je adres blijft hetzelfde.")}
         ${rij("Alles meenemen", "Iedereen kan zijn eigen gegevens downloaden, in gewone bestanden.")}
-        ${rij("Zonder ons verder", "Het programma is openbaar en draait ook op je eigen server.")}</ul>
+        ${rij("Zonder ons verder", "Het programma is openbaar en draait ook op je eigen server.")}
+        ${z.programma ? rij("Ook als GitHub weg is", !z.programma.in ? "Je cloud zet het programma nog in je eigen opslag. Tot die tijd kan er zonder GitHub geen nieuwe server bij." : [z.programma.in === z.programma.van ? "Het programma staat in al je opslagplaatsen." : `Het programma staat in ${z.programma.in} van je ${z.programma.van} opslagplaatsen.`, "Een nieuwe server kan daarmee beginnen.", z.programma.code ? "De code staat er ook bij." : "", `Nu versie ${esc(z.programma.versie)} van ${new Date(z.programma.at).toLocaleDateString("nl-NL", { day: "numeric", month: "long" })}.`].filter(Boolean).join(" "), chip(z.programma.in ? ["Klaar", "goed"] : ["Nog niet", "matig"]), "pakket") : ""}</ul>
       <p><a href="#instellingen/gegevens">Je gegevens meenemen</a></p>
       <p><a href="#instellingen/versleuteling">Wat op slot zit en wie de sleutel heeft</a></p></div>`;
     foldSections(root.querySelector("#zk-lijst"), fold); kies(gekozen, false);

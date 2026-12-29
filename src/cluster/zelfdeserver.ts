@@ -31,7 +31,7 @@ export const WACHT_OP_NIEUWE = 45 * 60_000;
 /** Zoveel bestanden mogen nog onderweg zijn naar de reserve: nieuwe komen er altijd bij, en die staan ook in de opslag. */
 export const MAG_MISSEN = 20;
 
-export async function zelfdeServer(svc: ClusterService, p: Stand, s: Stand, jobId: string, images: (store: ClusterService["stores"][number]) => Promise<Images>, nu = Date.now()): Promise<Uitkomst> {
+export async function zelfdeServer(svc: ClusterService, p: Stand, s: Stand, jobId: string, images: (store: ClusterService["stores"][number], nodeId: string) => Promise<Images>, nu = Date.now()): Promise<Uitkomst> {
   const db = svc.db!, rij = (id: string) => db.prepare("SELECT * FROM nodes WHERE id = ?").get(id) as NodeRow | undefined;
   const zet = (id: string, status: string) => db.prepare("UPDATE nodes SET status = ?, updated = ?, server_id = CASE WHEN ? = 'failed' THEN NULL ELSE server_id END WHERE id = ?").run(status, Date.now(), status, id);
   const oud = rij(p.nodeId);
@@ -73,7 +73,7 @@ export async function zelfdeServer(svc: ClusterService, p: Stand, s: Stand, jobI
         const conf = svc.nodeConfig({ id: nieuw.id, kind: "data", provider: oud.provider, clusterUrl: oud.cluster_url!, apiUrl: oud.api_url ?? undefined, ipv4: oud.ipv4 ?? undefined, ipv6: oud.ipv6 ?? undefined }, s.token);
         (conf as { selfInfo?: unknown }).selfInfo = { provider: oud.provider, region: oud.region, size: oud.size, serverId: server, country: oud.country };
         await store.put(sleutel, sealJson(svc.bootstrapKey(s.token), conf, "bootstrap"));
-        const script = userData(svc.cfg, { nodeId: nieuw.id, kind: "data", bootstrapUrl: store.presignGet(sleutel, 7200), joinToken: s.token, ...(await images(store)) });
+        const script = userData(svc.cfg, { nodeId: nieuw.id, kind: "data", bootstrapUrl: store.presignGet(sleutel, 7200), joinToken: s.token, ...(await images(store, nieuw.id)) });
         start(jobId, async () => {
           const los = await prov.rebuild!(server, nieuw.id, script);
           await prov.renameDisk?.(los, oudeSchijf(svc.cfg.cluster)).catch((e) => console.error("oude schijf een naam geven:", (e as Error).message));

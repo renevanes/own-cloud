@@ -3,6 +3,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { prune } from "../cluster/backup.js";
+import { leesKopie, PROGRAMMA, sleutelsVan } from "../cluster/programma.js";
 import { FsStore } from "../cluster/stores.js";
 import { LEESMIJ } from "../zekerheid/leesmij.js";
 import { MACHINELIJST, WEGDAGEN, type Weglijst } from "../cluster/weggegooid.js";
@@ -38,12 +39,21 @@ export function ruimWeggegooid(dir: string, nu = Date.now()): number {
   return n;
 }
 
+/** Delen van een vorige versie van het programma (cluster/programma.ts) die bij de nieuwste niet meer horen. Is die niet te lezen, dan blijft alles. */
+export async function ruimProgramma(dir: string, dagen: number, nu = Date.now()): Promise<number> {
+  const store = new FsStore({ name: "eigen", type: "fs", purpose: "replica", dir }), p = await leesKopie(store), hoort = p && sleutelsVan(p);
+  let n = 0;
+  if (hoort) for (const { key } of await store.list(PROGRAMMA)) { const f = padVoor(dir, key); if (!hoort.has(key) && nu - fs.statSync(f).mtimeMs > Math.max(OUD_DAGEN, dagen) * DAG) { fs.rmSync(f, { force: true }); n++; } }
+  return n;
+}
+
 export function start(dir = process.env.OPSLAG_DIR ?? "/opslag", poort = Number(process.env.OPSLAG_PORT ?? 7947)) {
   const i = JSON.parse(fs.readFileSync(path.join(dir, ".instelling.json"), "utf8")) as Instelling;
   if (!i.accessKey || !i.secretKey || !i.bucket) throw new Error("In .instelling.json ontbreekt iets. Maak in de app een nieuwe opdracht.");
   fs.writeFileSync(path.join(dir, "LEESMIJ.txt"), LEESMIJ);
   const server = maakOpslag({ dir, ...i, versie: process.env.EIGEN_VERSION ?? "dev" });
-  const ruim = () => void ruimOp(dir, i.dagen).catch((e: Error) => console.error("[opslag] opruimen:", e.message)).then(() => ruimWeggegooid(dir));
+  const ruim = () => void ruimOp(dir, i.dagen).catch((e: Error) => console.error("[opslag] opruimen:", e.message)).then(() => ruimWeggegooid(dir))
+    .then(() => ruimProgramma(dir, i.dagen)).catch((e: Error) => console.error("[opslag] opruimen:", e.message));
   setInterval(ruim, DAG).unref(); setTimeout(ruim, 60_000).unref();
   server.listen(poort, "0.0.0.0", () => console.log(`[opslag] klaar op poort ${poort}; de back-up staat in ${dir}`));
   const stop = () => { server.close(() => process.exit(0)); setTimeout(() => process.exit(0), 8000).unref(); };

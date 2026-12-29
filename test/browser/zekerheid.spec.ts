@@ -7,6 +7,7 @@ const STAND = {
   cluster: true, blijft: "kan", kwijt: "sterk", getest: Date.UTC(2026, 11, 20, 12), terugDagen: 30, vanzelf: true, wissel: { nu: "Frankfurt", anders: "Amsterdam" }, adres: "wolk.voorbeeld", adresBij: 1, eigenaar: true,
   plekken: [plek("hoofd", "Frankfurt", "DE", "upcloud", "UpCloud", "upcloud/de-fra1"), plek("reserve", "Amsterdam", "NL", "scaleway", "Scaleway", "scaleway/nl-ams-1"), plek("getuige", "Neurenberg", "DE", "hetzner", "Hetzner", "hetzner/nbg1"),
     plek("kopie", "Amsterdam", "NL", "scaleway", "Scaleway", "scaleway/nl-ams"), plek("kopie", "Parijs", "FR", "scaleway", "Scaleway", "scaleway/fr-par")],
+  programma: { in: 2, van: 3, versie: "1.330", at: Date.UTC(2026, 11, 28, 12), code: true },
   gevolgen: { stad: [{ waar: "Frankfurt", uitslag: "door" }], land: [{ waar: "DE", uitslag: "stil" }, { waar: "NL", uitslag: "door" }], cloud: [{ waar: "upcloud", uitslag: "door" }] },
 };
 const shot = async (page: Page, naam: string) => { if (process.env.SCHERM) await page.waitForTimeout(400).then(() => page.screenshot({ path: `${process.env.SCHERM}/${naam}.png` })); };
@@ -31,6 +32,7 @@ test("waar je gegevens staan: kort, en eerlijk over wat niet sterk is", async ({
   await root.locator("summary", { hasText: "Van wie hangt het af?" }).click(); await root.locator("[data-soev=scaleway]").click(); await expect(page.locator("dialog[open]")).toContainText("Scaleway"); await page.keyboard.press("Escape"); await shot(page, "zekerheid-wie");
   await root.locator("summary", { hasText: "Wat delen de plekken nog?" }).click(); await expect(root).toContainText("Eén herstelsleutel"); await expect(root).toContainText("Eén adres: wolk.voorbeeld"); await shot(page, "zekerheid-delen");
   await root.locator("summary", { hasText: /^Servers en back-ups/ }).click(); await shot(page, "zekerheid-plekken");
+  await root.locator("summary", { hasText: "Kan ik weg als ik wil?" }).click(); await expect(root.locator("li", { hasText: "Ook als GitHub weg is" })).toContainText("Het programma staat in 2 van je 3 opslagplaatsen. Een nieuwe server kan daarmee beginnen. De code staat er ook bij. Nu versie 1.330 van 28 december."); await shot(page, "zekerheid-weg");
   await root.locator("summary", { hasText: "Raak ik niets kwijt?" }).click(); await root.getByRole("link", { name: "Een kopie thuis instellen" }).click(); await expect(page).toHaveURL(/#instellingen\/thuiskopie$/);
   expect(errors).toEqual([]);
 });

@@ -1,0 +1,7 @@
+{
+ "Staat in {0} van je {1} opslagplaatsen. Een nieuwe server kan beginnen, ook als GitHub er niet is.": "Is in {0} of your {1} storage locations. A new server can start, even if GitHub is gone.",
+ "Staat in al je opslagplaatsen. Een nieuwe server kan beginnen, ook als GitHub er niet is.": "Is in all your storage locations. A new server can start, even if GitHub is gone.",
+ "De kopie van het programma in je opslag is al een paar weken niet bijgewerkt. Je cloud blijft het proberen.": "The copy of the program in your storage has not been updated for a few weeks. Your cloud keeps trying.",
+ "Er staat nog geen kopie van het programma in je opslag. Is GitHub er niet, dan kan er zolang geen nieuwe server bij.": "There is no copy of the program in your storage yet. If GitHub is gone, no new server can be added until there is.",
+ "Het programma in je eigen opslag": "The program in your own storage"
+}

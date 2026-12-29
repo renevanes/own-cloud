@@ -22,5 +22,5 @@ export async function startOpslag(stores: ObjectStore[], nodeId: string, stil?: 
 
 /** De startgegevens van een server die klaar of weg is. In een back-up blijven ze staan: die wist niets, en ze zijn op slot. */
 export function wisStart(stores: ObjectStore[], nodeId: string) {
-  return Promise.all(stores.filter((s) => s.purpose === "replica").map((s) => s.delete(`bootstrap/${nodeId}.enc`).catch((e) => console.error(`startgegevens weghalen (${s.name}):`, (e as Error).message))));
+  return Promise.all(stores.filter((s) => s.purpose === "replica").map((s) => Promise.all([`${nodeId}.enc`, `${nodeId}.sh`].map((f) => s.delete(`bootstrap/${f}`))).catch((e) => console.error(`startgegevens weghalen (${s.name}):`, (e as Error).message))));
 }

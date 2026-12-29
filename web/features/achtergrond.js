@@ -25,6 +25,7 @@ const TAAK = {
   inpakken: { naam: "Opslag opruimen", uitleg: "Slaat bestanden zuiniger op. Er gaat niets weg.", icoon: "opslag", naar: ["opslaggebruik", "Opslag"] },
   backup: { naam: "Volledige back-up", uitleg: "Dit gaat altijd door. Zo raak je bij pech niets kwijt.", icoon: "beveiligd" },
   backuptest: { naam: "Back-uptest", uitleg: "Haalt je gegevens op een aparte plek terug uit elke back-up en kijkt elk bestand na. Met veel foto's duurt dat uren.", icoon: "beveiligd", naar: ["backuptests", "Back-uptests"] },
+  programma: { naam: "Het programma bewaren", uitleg: "Zet ongeveer eens per week het programma van je cloud in je eigen opslag. Zo kan een nieuwe server ook beginnen als GitHub er niet is.", icoon: "opslag" },
 };
 /** Loopt er nog geen, dan begint "Nu doen" een nieuwe. */
 const BEGIN = { backup: "snapshot:run", backuptest: "drill:run" };

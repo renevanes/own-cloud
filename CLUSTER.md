@@ -86,7 +86,7 @@ stopt). Code, schermen en taken nemen dus nooit een vaste indeling aan.
 | Een hele aanbieder | Idem | Nodes en opslag staan bij verschillende aanbieders en in verschillende landen |
 | Een opslag-aanbieder | Uploads naar die opslag wachten | De andere opslag loopt door; de achterstand wordt later ingehaald |
 | DNS-aanbieder | Niets, zolang de tweede DNS werkt | Zones bij 2 aanbieders, beide door de app bijgewerkt |
-| Docker Hub / GitHub | Niets | Images staan in je eigen opslag (`scripts/build-images.sh`) |
+| GitHub | Alleen geen nieuwe versies | Het programma en de code staan in je eigen opslag; ook een eerste server kan daaruit beginnen (*Het programma in je eigen opslag*) |
 | Alle servers tegelijk | Uren, niet dagen | `eigen wake` herstelt uit de opslag; het cluster bouwt zichzelf weer op |
 | Jouw laptop | Niets | De CLI is alleen nodig om te wekken; `eigen.json` staat in Bitwarden |
 | **Je hoofdsleutel** | **Alles onleesbaar** | `eigen key` → op papier, op 2 plekken. Zonder sleutel geen herstel, ook niet door jou. |
@@ -121,7 +121,7 @@ Vul in `eigen.json` in:
 
 Bewaar `eigen.json` in Bitwarden: het bevat de hoofdsleutel en alle tokens.
 
-### 2. Images in je eigen opslag
+### 2. Images in je eigen opslag (alleen bij een eigen bouw)
 
 ```bash
 EIGEN_CONFIG=eigen.json scripts/build-images.sh    # vereist Docker op je laptop
@@ -266,7 +266,7 @@ Middel vraagt 4 GB en 2 kernen, met Groot 8 GB en 4 kernen (`motor/modellen.json
   64-bits processor kan het. Het is een kleine opslagserver die S3 spreekt, voor één cloud. Voor de rest is het een gewone extra back-up, met naam `eigen-…`.
   Over het netwerk kan er niets gewist worden, ook niet met de juiste sleutel; van wat overschreven wordt blijft de vorige inhoud in `.oud`
   staan, en oude volledige back-ups ruimt de machine zelf op, na het aantal dagen dat je bij het toevoegen koos (later: `.beheer.sh bewaren 90`, alleen op de machine zelf). De lijn is http met een handtekening: de inhoud is al versleuteld, maar wie meekijkt ziet
-  wel de namen en groottes van de bestanden. Een programma (image) halen we er daarom nooit vandaan.
+  wel de namen en groottes van de bestanden. Een programma halen we er alleen vandaan met de vingerafdruk erbij.
   Bijwerken doe je zelf: `sudo bash <map>/.beheer.sh bijwerken`. Terughalen kan uit de map zelf, met de opdracht in `LEESMIJ.txt`.
   Zonder vast adres of open poort: gebruik de kopie thuis, die haalt de NAS zelf op.
 - **Dezelfde plek**: wat achter hetzelfde internetadres staat, telt bij Profiel en Waar alles staat als één plek.
@@ -274,7 +274,7 @@ Middel vraagt 4 GB en 2 kernen, met Groot 8 GB en 4 kernen (`motor/modellen.json
   SSD. Elke uitgave heeft onder één versienummer een image voor Intel/AMD en een voor ARM (`ci.yml`, taak `images`, elk op zijn eigen soort machine); Docker
   haalt vanzelf het goede. Alles is gelijk, behalve:
   - De assistent en het uitschrijven rekenen met opdrachten die pas een Raspberry Pi 5 kent. Op een ouder model bieden we ze niet aan (`src/processor.ts`).
-  - Een ARM-machine bewaart geen kopie van het image in je opslag: een server bij een aanbieder start daar niet mee. Zelf haalt hij het altijd uit de registry.
+  - De kopie van het programma in je eigen opslag is er alleen voor Intel en AMD. Een ARM-machine haalt het altijd uit de registry.
   - Terug naar een versie van vóór ARM kan niet zolang er een ARM-machine meedoet (`arm` in `src/cluster/vorige.ts`).
   - Raspberry Pi OS heeft soms een 64-bits kern met een 32-bits systeem eromheen. Het script herkent dat en weigert.
 - **Nog niet geprobeerd op een echte machine.** Het aansluiten is getest met echte processen, het script op een nagebootste machine.
@@ -362,8 +362,27 @@ Zo gaat een update:
    elk onderdeel begon (`verloop`), per server: ophalen, opnieuw starten, bijhalen, kijken. Dat gaat mee als de leiding wisselt en blijft na afloop
    staan. Hoelang het nog duurt komt uit de laatste vijf updates. Komt er een stap bij in `updateStep`, geef hem dan een `Fase` en een zin in `FASE`.
 4. Servers van vóór deze functie (zonder updater) worden **vervangen** door een nieuwe server met de nieuwe versie.
-5. De eerste dataserver bewaart de nieuwe images ook in je eigen opslag (`images/…`), zodat nieuwe servers ook
-   zonder de registry kunnen starten.
+5. Bij een eigen bouw (een andere registry) bewaart de eerste dataserver de nieuwe images ook in je eigen opslag (`images/…`), zodat nieuwe
+   servers ook zonder die registry kunnen starten. Voor onze eigen uitgaven doet *Het programma in je eigen opslag* dat.
+
+### Het programma in je eigen opslag
+
+Zonder GitHub moet je cloud ook kunnen terugkomen. Daarom staat in elke opslagplaats onder `programma/` de versie die je cloud draait
+(`src/cluster/programma.ts`, bijgehouden door `programmaronde.ts`):
+
+- **Wat er staat**: de server en de webserver in losse delen (`blobs/sha256/…`), de code als één bestand (`code/`), en `nu.json` met ons kenmerk en de
+  lijsten waarmee elk deel te controleren is. Dezelfde map kan Docker ook zo inladen, voor de kopie thuis.
+- **Na te kijken zonder GitHub**: onze handtekening noemt de vingerafdruk van de versie, die noemt de lijst, en die noemt elk deel. Klopt er iets niet, dan telt
+  de kopie niet. Een versie waar alleen de verklaring van GitHub bij zit bewaren we daarom niet; dan blijft de vorige staan.
+- **Hoe vaak**: hooguit eens per week per opslagplaats, want een versie is bijna een halve gigabyte en een back-up op slot houdt alles een tijd vast. Eerder als er
+  nog geen kopie is, als er iets mist, als die versie niet meer mag (`rustig.json`), of na teruggaan naar een oudere versie. Een oudere versie kan met de
+  gegevens van een nieuwere overweg, en werkt zichzelf bij zodra GitHub er weer is.
+- **Wie het gebruikt**: elke nieuwe server probeert eerst de registry en neemt anders deze kopie, ook de allereerste server die je vanuit de app of de console
+  begint. Het opstartscript krijgt één tijdelijke link naar een script in je opslag, met de vingerafdruk ervan; dat haalt elk deel op en kijkt het na.
+- **Opruimen**: delen van een vorige versie gaan weg zodra ze niet meer op slot staan, net als de kopieën in `images/` van vroeger. Een eigen machine doet dat zelf.
+- **Alleen voor Intel en AMD.** Een ARM-machine haalt zijn versie altijd uit de registry.
+
+Wat er niet in zit: Ubuntu en Docker zelf. Een nieuwe server haalt die bij Ubuntu en Docker, niet bij GitHub.
 
 Let op bij het ontwikkelen: een update laat oude en nieuwe versies even naast elkaar draaien. Wijzigingen aan de
 databasestructuur moeten dus met oude volgers kunnen leven (nieuwe kolommen of tabellen pas gebruiken als alle

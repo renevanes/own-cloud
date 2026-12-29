@@ -14,6 +14,7 @@ import { grens } from "../grens.js";
 import { updatePrefix, updaterInstall } from "./cloudinit.js";
 import { soortVan, zelfToegevoegd, type EigenRol, type Eis } from "./eigeneisen.js";
 import { place } from "./places.js";
+import { kopieOpdracht, naarKopie, type Kopie } from "./programma.js";
 import type { ClusterService, NodeRow } from "./service.js";
 import { HOOFD } from "./updates.js";
 
@@ -133,13 +134,16 @@ if command -v dpkg >/dev/null; then case "$(dpkg --print-architecture)" in amd64
 /** Zegt het als de gegevens op een geheugenkaartje komen; tegenhouden doet het niet. */
 export const kaartje = (t: (s: string) => string, map: string) => `case "$(findmnt -no SOURCE -T ${map} 2>/dev/null)" in /dev/mmcblk*) echo ${q(t("Let op: alles komt op een geheugenkaartje. Dat is traag en kan na een tijd stukgaan. Een SSD is beter."))};; esac`;
 
-export interface ScriptOpts { nodeId: string; rol: EigenRol; code: string; basis: string; eis: Eis; clusterPort: number; compose: string; prefix: string | null; app: string; caddy: string; appUrl?: string; caddyUrl?: string; /** Waar een ARM-machine de images haalt als `appUrl` een kopie voor Intel en AMD is. */ register?: { app?: string; caddy?: string }; t?: (s: string) => string }
+export interface ScriptOpts { nodeId: string; rol: EigenRol; code: string; basis: string; eis: Eis; clusterPort: number; compose: string; prefix: string | null; app: string; caddy: string; appUrl?: string; caddyUrl?: string; /** Waar een ARM-machine de images haalt als `appUrl` een kopie voor Intel en AMD is. */ register?: { app?: string; caddy?: string }; /** De kopie in je eigen opslag, voor als de registry niet antwoordt (programma.ts). */ kopie?: Kopie | null; t?: (s: string) => string }
 
 export function installScript(o: ScriptOpts) {
   const t = o.t ?? ((s: string) => s), zeg = (s: string) => `echo ${q(t(s))}`, data = soortVan(o.rol) === "data", m = o.eis.minstens;
   // De kopie in je eigen opslag is er voor Intel en AMD. Een ARM-machine haalt dezelfde versie uit de registry en geeft hem dezelfde naam.
   const armHaal = (ref: string, uit = "") => (!updatePrefix(uit) ? "false" : `docker pull -q ${q(uit)}${uit === ref ? "" : ` && docker tag ${q(uit)} ${q(ref)}`}`);
   const haal = (url: string | undefined, ref: string, uit?: string) => (url ? `if [ "$(uname -m)" = aarch64 ]; then ${armHaal(ref, uit)}; else curl -fsSL --retry 5 ${q(url)} | gunzip | docker load; fi` : `docker pull -q ${q(ref)}`);
+  // Antwoordt de registry niet, dan de kopie in je eigen opslag. Is dat meteen al zo, dan staat zijn naam ook al in docker-compose.yml.
+  const gewoon = o.kopie && o.app === o.kopie.app ? "false" : [haal(o.appUrl, o.app, o.register?.app), ...(data ? [haal(o.caddyUrl, o.caddy, o.register?.caddy)] : [])].join(" && ");
+  const uitKopie = o.kopie ? `{ ${kopieOpdracht(o.kopie)} >/dev/null && UIT_KOPIE=1; } || ` : "";
   return `#!/bin/bash
 # Eigen Cloud op een eigen server. Laat SSH, Docker en de rest van deze machine zoals ze zijn.
 set -uo pipefail
@@ -167,8 +171,8 @@ docker compose version >/dev/null 2>&1 || mis ${q(t("Docker installeren lukte ni
 timedatectl set-ntp true >/dev/null 2>&1 || true
 if command -v ufw >/dev/null && ufw status | grep -q '^Status: active'; then for P in ${o.eis.poorten.join(" ")}; do ufw allow "$P/tcp" >/dev/null; done; fi
 ${zeg("Eigen Cloud downloaden. Dit duurt een paar minuten…")}
-{ ${haal(o.appUrl, o.app, o.register?.app)}; } >/dev/null || mis ${q(t("Downloaden lukte niet. Geef de opdracht over een paar minuten opnieuw."))}
-${data ? `{ ${haal(o.caddyUrl, o.caddy, o.register?.caddy)}; } >/dev/null || mis ${q(t("Downloaden lukte niet. Geef de opdracht over een paar minuten opnieuw."))}` : ""}
+UIT_KOPIE=
+{ ${gewoon}; } >/dev/null || ${uitKopie}mis ${q(t("Downloaden lukte niet. Geef de opdracht over een paar minuten opnieuw."))}
 umask 077
 mkdir -p /opt/eigen/data /opt/eigen/caddy /opt/eigen/tmp && chmod 1777 /opt/eigen/tmp
 curl -fsS -4 --retry 5 -H 'x-code: ${o.code}' ${q(`${o.basis}/api/aansluiten/instelling`)} -o /opt/eigen/data/aansluiten.enc || mis ${q(t("Je cloud gaf geen toestemming. Maak in de app een nieuwe opdracht."))}
@@ -181,6 +185,7 @@ ${data ? `printf ':80 {\\n\\trespond "eigen-cloud start op" 503\\n}\\n' > /opt/e
 cat > /opt/eigen/docker-compose.yml <<'EOF'
 ${o.compose}
 EOF
+${o.kopie ? `[ -z "$UIT_KOPIE" ] || ${naarKopie(o.kopie)}` : ""}
 cat > /opt/eigen/weg.sh <<'EOF'
 #!/bin/bash
 # Haalt Eigen Cloud van deze machine, met alles wat erop staat. Haal de server eerst weg in de app.

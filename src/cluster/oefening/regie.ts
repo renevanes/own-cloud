@@ -234,7 +234,7 @@ async function bestel(svc: ClusterService, s: Stand, wie: "eerste" | "tweede", {
   let info: ServerInfo;
   try {
     info = await p.create({ cluster: groep(svc), nodeId: x.id, kind: "data", region: s.plek.region, size: s.plek.size, ...(s.plek.disk ? { disk: s.plek.disk } : {}),
-      userData: userData(svc.cfg, { nodeId: x.id, kind: "data", bootstrapUrl: map.presignGet(`start/${x.id}.enc`, 7200), joinToken: geheim(svc, s, x.id), ...(await imageSource(svc, via)), oefening: { uren: s.uren + 1 } }) });
+      userData: userData(svc.cfg, { nodeId: x.id, kind: "data", bootstrapUrl: map.presignGet(`start/${x.id}.enc`, 7200), joinToken: geheim(svc, s, x.id), ...(await imageSource(svc, via, x.id, map)), oefening: { uren: s.uren + 1 } }) });
   } catch (e) { throw new Mis("server", `de aanbieder maakte geen server: ${(e as Error).message.slice(0, 200)}`); }
   Object.assign(x, { serverId: info.serverId, clusterUrl: info.clusterUrl ?? `http://${info.ipv4}:${svc.cfg.clusterPort}` });
   bewaar();

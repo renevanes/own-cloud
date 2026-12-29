@@ -1,0 +1,12 @@
+{
+ "de code is nu niet op te halen": "the source code cannot be fetched right now",
+ "een deel van het programma kwam niet goed aan": "part of the program did not arrive correctly",
+ "sed -i -E -e 's|^( image: ).*( # eigen-app)$|\\1{0}\\2|' -e 's|^( image: ).*( # eigen-caddy)$|\\1{1}\\2|' {2}": "sed -i -E -e 's|^( image: ).*( # eigen-app)$|\\1{0}\\2|' -e 's|^( image: ).*( # eigen-caddy)$|\\1{1}\\2|' {2}",
+ "{ P=$(mktemp) && curl -fsSL --retry 5 -o \"$P\" '{0}' && echo \"{1} $P\" | sha256sum -c --quiet - && bash \"$P\"; }": "{ P=$(mktemp) && curl -fsSL --retry 5 -o \"$P\" '{0}' && echo \"{1} $P\" | sha256sum -c --quiet - && bash \"$P\"; }",
+ "GitHub antwoordt {0} voor de code": "GitHub answers {0} for the source code",
+ "printf '%s' {0} > {1}": "printf '%s' {0} > {1}",
+ "geen uitgave van ons": "not one of our releases",
+ "er is geen versie voor Intel en AMD": "there is no version for Intel and AMD",
+ "De kopie van het programma in je opslag klopt niet": "The copy of the program in your storage is not right",
+ "Dit programma is niet van ons": "This program is not ours"
+}
