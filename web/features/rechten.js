@@ -65,7 +65,7 @@ function maak({ api, esc, me, section }, delen) {
   }
   /** Kort wat het is; wat er verder gebeurt als het uit staat, lees je zodra het uit staat. */
   const uitleg = (p) => (p.soort === "app" && !p.id.startsWith("app") ? "" : p.mag ? p.uitleg.split(/(?<=[.?!])\s/)[0] : p.uitleg);
-  const regel = (p, kan) => `<li class="recht"><label class="switch"><input type="checkbox" role="switch" data-punt="${esc(p.id)}" ${p.mag ? "checked" : ""} ${kan && !p.vast ? "" : "disabled"}><span>${esc(p.naam)}${door(p) ? `<small class="door">${esc(door(p))}</small>` : ""}${uitleg(p) ? `<small>${esc(uitleg(p))}</small>` : ""}</span></label></li>`;
+  const regel = (p, kan) => `<li class="recht"><label class="switch" data-teken="${esc(p.icoon)}"><input type="checkbox" role="switch" data-punt="${esc(p.id)}" ${p.mag ? "checked" : ""} ${kan && !p.vast ? "" : "disabled"}><span>${esc(p.naam)}${door(p) ? `<small class="door">${esc(door(p))}</small>` : ""}${uitleg(p) ? `<small>${esc(uitleg(p))}</small>` : ""}</span></label></li>`;
   /** Per soort een blok, met rechts hoeveel er mag. */
   const vakken = (punten, kan) => VAKKEN.map(([soort, naam]) => { const l = punten.filter((p) => p.soort === soort), tel = l.filter((p) => p.id !== "apps-overig"); return l.length ? `<details class="fold" data-fold="${soort}"><summary>${naam}<span class="fold-state">${tel.filter((p) => p.mag).length} van ${tel.length}</span></summary><ul class="meer-group">${l.map((p) => regel(p, kan)).join("")}</ul></details>` : ""; }).join("");
 

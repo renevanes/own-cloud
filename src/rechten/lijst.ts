@@ -32,7 +32,7 @@ export const punten = (ook: Keuzes = {}): Punt[] => [
   ...KERN,
   ...alleOnderdelen().filter((o) => onderdeelAan(o.id) || instellingVan(o.id) in ook).map((o): Punt => ({ id: instellingVan(o.id), soort: "app", naam: o.naam, uitleg: o.uitleg, icoon: o.icoon ?? "pakket" })),
   REST,
-  ...alleInstellingen().filter((i) => i.recht && !i.elders).map((i): Punt => ({ id: i.id, soort: "doen", naam: i.naam, uitleg: i.uitleg, icoon: "" })),
+  ...alleInstellingen().filter((i) => i.recht && !i.elders).map((i): Punt => ({ id: i.id, soort: "doen", naam: i.naam, uitleg: i.uitleg, icoon: i.icoon ?? "" })),
   ...BEHEER,
 ];
 export const bestaat = (punt: string) => punt === OVERIG || [...KERN, ...BEHEER].some((p) => p.id === punt) || (punt.startsWith("deel-") ? !!onderdeel(punt.slice(5)) : !!instellingen.get(punt)?.recht);

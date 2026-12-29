@@ -18,7 +18,7 @@ export async function stijlwinkel() {
   function geefUit(id: string, anders: Partial<Stijl> = {}, css = "") {
     const { stijl, bestanden: van } = leesMap(path.resolve("stijlen"), "rapport"), eigen = new Map(van);
     eigen.set("stijl.css", Buffer.from(`${van.get("stijl.css")!.toString().replaceAll("data-skin=rapport", `data-skin=${id}`)}\n${css && `:root[data-skin=${id}] { ${css} }`}`));
-    const { data, ...u } = uitgegeven(maakPakket({ ...stijl, id, naam: "Proefstijl", over: { nl: "Een stijl om te proeven.", en: "A style to try." }, ...anders }, eigen));
+    const { data, ...u } = uitgegeven(maakPakket({ ...stijl, id, versie: 1, naam: "Proefstijl", over: { nl: "Een stijl om te proeven.", en: "A style to try." }, ...anders }, eigen));
     bestanden.set(u.bestand, data); lijst.set(id, u); teken(); return u;
   }
   teken();

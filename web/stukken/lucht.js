@@ -1,15 +1,13 @@
 import { icoon } from "/shared/iconen.js";
-import { boog, luchtkleuren, winterzone } from "/shared/lucht.js";
+import { boog, zetLucht } from "/shared/lucht.js";
 import { duur } from "/shared/duur.js";
+import { DICHTBIJ, nuVan, plekVan } from "/shared/nu.js";
+import { groot, wanneer } from "/shared/wanneer.js";
 import { tijd } from "/shared/weergave.js";
 
 const UUR = 36e5;
 /** Sterren als het donker is, altijd op dezelfde plek: hoe ver over de breedte, hoe hoog boven de boog, en hoe helder. */
 const STERREN = Array.from({ length: 34 }, (_, i) => { const r = (n) => { const x = Math.sin((i + 1) * n) * 43758.5453; return x - Math.floor(x); }; return [r(12.9898), r(78.233) * 210 - 118, 0.25 + r(37.719) * 0.6]; });
-/** Een plaats die op de kaart te vinden is: met een komma, een postcode of een straat erin. "Vergaderkamer 2" hoort daar niet bij. */
-const ADRES = /,|\b\d{4} ?[A-Z]{2}\b|(straat|weg|laan|plein|kade|gracht|dijk|singel|hof|markt|street|road|avenue|square)\b.*\d/i;
-/** Zo ver vooruit tellen we af; is het verder weg, dan staat er tot hoe laat je vrij bent. */
-const DICHTBIJ = 75 * 6e4;
 
 /**
  * De lucht: groot wat er nu telt, onder een lucht die meeloopt met de dag. De boog is je dag van vroeg tot laat, elke afspraak een stuk ervan, en de zon staat
@@ -24,26 +22,18 @@ export const stuk = {
 
     /** Wat er groot staat, met een regel over wat het is en een over wat erna komt. */
     function zeg(d) {
-      const morgen = d.begin + 24 * UUR, los = d.week.filter((e) => !e.all_day), van = (e) => d.grens(e)[0], tot = (e) => d.grens(e)[1];
-      const nu = los.filter((e) => van(e) <= d.nu && tot(e) > d.nu).sort((a, b) => tot(a) - tot(b))[0], straks = los.filter((e) => van(e) > d.nu), dan = straks[0], later = dan && van(dan) < new Date(d.begin).setHours(24, 0, 0, 0) ? dan : null;
-      const naam = (e) => esc(e.title), naarNaam = (e, wanneer) => `<b>${naam(e)}</b> ${wanneer}`, wanneer = (e) => { const x = new Date(van(e)); return van(e) < morgen + 24 * UUR ? `Morgen om ${tijd(van(e))}` : `${x.toLocaleDateString("nl-NL", { weekday: "long" }).replace(/^./, (c) => c.toUpperCase())} om ${tijd(van(e))}`; };
-      if (!d.mag("agenda")) return { groot: new Date(d.nu).toLocaleDateString("nl-NL", { weekday: "long" }).replace(/^./, (c) => c.toUpperCase()), een: new Date(d.nu).toLocaleDateString("nl-NL", { day: "numeric", month: "long" }) };
+      const { van, tot, bezig: nu, straks: [later], dan, geweest } = nuVan(d), naam = (e) => esc(e.title), naarNaam = (e, wanneer) => `<b>${naam(e)}</b> ${wanneer}`;
+      if (!d.mag("agenda")) return { groot: groot(new Date(d.nu).toLocaleDateString("nl-NL", { weekday: "long" })), een: new Date(d.nu).toLocaleDateString("nl-NL", { day: "numeric", month: "long" }) };
       if (d.fout) return { groot: "Even niet", een: esc(d.fout) };
       if (nu) return { groot: `Nog ${duur(tot(nu) - d.nu, true)}`, een: naarNaam(nu, `tot ${tijd(tot(nu))}`), twee: later ? (van(later) <= tot(nu) + 6e5 ? `Meteen daarna ${naam(later)}` : `Daarna vrij tot ${tijd(van(later))}`) : "Daarna ben je vrij", e: nu };
       if (later) return { groot: van(later) - d.nu <= DICHTBIJ ? `Over ${duur(van(later) - d.nu, true)}` : `Vrij tot ${tijd(van(later))}`, een: naarNaam(later, van(later) - d.nu <= DICHTBIJ ? `om ${tijd(van(later))}` : ""), twee: esc(later.location ?? "") || `Tot ${tijd(tot(later))}`, e: later };
-      const geweest = los.filter((e) => van(e) < morgen && tot(e) <= d.nu).length;
-      return { groot: geweest ? "Klaar" : "Vrij", een: geweest === 1 ? "Je hebt vandaag één afspraak gehad." : geweest ? `Je hebt vandaag ${geweest} afspraken gehad.` : "Vandaag staat er niets in je agenda.", twee: dan ? `${wanneer(dan)}: ${naam(dan)}` : "", ver: dan };
+      return { groot: geweest ? "Klaar" : "Vrij", een: geweest === 1 ? "Je hebt vandaag één afspraak gehad." : geweest ? `Je hebt vandaag ${geweest} afspraken gehad.` : "Vandaag staat er niets in je agenda.", twee: dan ? `${wanneer(van(dan), d)}: ${naam(dan)}` : "", ver: dan };
     }
     /** Een plaats wordt een route, een adres van een gesprek een knop om mee te doen. */
-    const knop = (e) => {
-      const plek = e?.location?.trim(); if (!plek) return ""; const online = /https:\/\/[^\s"<>]+/.exec(plek)?.[0];
-      if (!online && !ADRES.test(plek)) return ""; return online ? `<a class="btn lucht-knop" target="_blank" rel="noopener noreferrer" href="${esc(online)}">${icoon("speel")}Meedoen</a>` : `<a class="btn lucht-knop" target="_blank" rel="noopener noreferrer" href="https://www.openstreetmap.org/search?query=${esc(encodeURIComponent(plek))}">${icoon("plek")}Kaart</a>`;
-    };
+    const knop = (e) => { const p = plekVan(e); return p ? `<a class="btn lucht-knop" target="_blank" rel="noopener noreferrer" href="${esc(p.adres)}">${icoon(p.gesprek ? "speel" : "plek")}${p.gesprek ? "Meedoen" : "Kaart"}</a>` : ""; };
 
     function teken(d) {
-      laatst = d; const donker = getComputedStyle(document.documentElement).colorScheme.includes("dark") || document.documentElement.dataset.thema === "donker" || (document.documentElement.dataset.thema !== "licht" && matchMedia("(prefers-color-scheme: dark)").matches);
-      const { hoog, ...k } = luchtkleuren(d.nu, { zone: winterzone(), donker }); zon = hoog; for (const [naam, kleur] of Object.entries(k)) app.style.setProperty(`--lucht-${naam}`, kleur);
-      const wit = k.inkt === "#ffffff"; app.style.setProperty("--lucht-gloed", wit ? "50%" : "72%"); app.style.setProperty("--lucht-val", wit ? ".19" : ".6"); doe.rand(k.boven); // onder witte letters dooft de gloed snel, anders zijn ze niet te lezen
+      laatst = d; const k = zetLucht(app, d.nu); zon = k.hoog; doe.rand(k.boven);
       const z = zeg(d), open = z.e ?? z.ver, regels = `<span>${z.een}</span>${z.twee ? `<span>${z.twee}</span>` : ""}`;
       const html = `<h3>${z.groot}</h3>${open ? `<button type="button" class="lucht-open" data-geen-icoon>${regels}</button>` : `<p>${regels}</p>`}${knop(z.e)}`;
       if (html !== vorige) { vorige = html; const had = tekst.contains(document.activeElement); tekst.innerHTML = html; if (had) tekst.querySelector("button")?.focus({ preventScroll: true }); }

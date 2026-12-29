@@ -32,7 +32,7 @@ export function regelLijst(plek, { api, esc }, pad, laag, gegevens, na) {
   const rij = (i) => {
     const nu = i[laag], vast = vastDoor(i), hoger = (laag === "groep" && i.cloud) || i.dienst, basis = hoger?.waarde ?? i.standaard;
     const zin = vast ? `Vastgezet door ${vast}: ${heet(i, hoger.waarde)}` : !nu ? `Geen regel: ${heet(i, basis)}` : nu.stand === "verplicht" ? `Verplicht: ${heet(i, nu.waarde)}` : `Vooraf ingevuld: ${heet(i, nu.waarde)}`;
-    return `<details class="fold regel" data-id="${esc(i.id)}"><summary><span>${esc(i.naam)}<small>${esc(zin)}</small></span></summary><p class="muted">${esc(i.uitleg)}</p>${vast ? "" : `<form>
+    return `<details class="fold regel" data-id="${esc(i.id)}"><summary data-teken="${esc(i.icoon ?? "")}"><span>${esc(i.naam)}<small>${esc(zin)}</small></span></summary><p class="muted">${esc(i.uitleg)}</p>${vast ? "" : `<form>
         <label>Regel<select name="stand"><option value="vrij">Geen regel</option><option value="voor" ${nu?.stand === "voor" ? "selected" : ""}>Vooraf ingevuld, afwijken mag</option><option value="verplicht" ${nu?.stand === "verplicht" ? "selected" : ""}>Verplicht voor iedereen</option></select></label>
         <label data-waarde>Wat geldt er?${veld(esc, i, nu?.waarde ?? basis)}</label><p class="error" role="alert"></p><div class="row"><span class="grow"></span><button class="primary">Opslaan</button></div></form>`}</details>`;
   };
@@ -65,7 +65,7 @@ function maak({ api, esc, me, section }) {
     plek.innerHTML = (d.instellingen.map((i) => {
       const vast = i.stand === "verplicht" || i.alleenBeheer, door = vast && LAAG[i.laag], nu = `${esc(heet(i, i.waarde))}${door ? `, gekozen door ${door}` : ""}`;
       const uitleg = `<p class="muted">${esc(i.uitleg)}</p>${vast ? `<p>${icoon("slot")} ${nu}</p>` : `<label>Jouw keuze${veld(esc, i, i.waarde)}</label>`}<p class="error" role="alert"></p>`;
-      return phoneScreen() ? `<details class="fold regel" data-id="${esc(i.id)}"><summary><span>${esc(i.naam)}<small>${nu}</small></span></summary>${uitleg}</details>` : `<div class="regel" data-id="${esc(i.id)}"><b>${esc(i.naam)}</b>${uitleg}</div>`;
+      return phoneScreen() ? `<details class="fold regel" data-id="${esc(i.id)}"><summary data-teken="${esc(i.icoon ?? "")}"><span>${esc(i.naam)}<small>${nu}</small></span></summary>${uitleg}</details>` : `<div class="regel" data-id="${esc(i.id)}"><b>${esc(i.naam)}</b>${uitleg}</div>`;
     }).join("") || "<p>Er gelden geen regels voor je.</p>");
     klap(plek, open);
     for (const el of plek.querySelectorAll("[name=waarde]")) el.onchange = async () => {

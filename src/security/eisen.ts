@@ -18,9 +18,9 @@ import { hasMfa } from "./account.js";
 
 const DAG = 864e5, UITSTEL = 7 * DAG;
 const kleinste = (a: number, b: number) => Math.min(a, b);
-registreerInstelling({ id: "tweede-stap", naam: "Tweede inlogstap nodig", uitleg: "Wie hem nog niet heeft, krijgt een week om hem in te stellen. Een wachtwoord alleen is dan niet meer genoeg.", soort: "aan", vak: "toegang", standaard: false, alleenBeheer: true, strengst: (a, b) => a || b });
-registreerInstelling({ id: "ingelogd-blijven", naam: "Hoe lang je ingelogd blijft", uitleg: "Daarna log je opnieuw in, ook in de app. Tot je weer inlogt, bewaart je telefoon geen nieuwe foto's.", soort: "getal", vak: "toegang", standaard: 30, strengst: kleinste, keuzes: [[1, "1 dag"], [7, "7 dagen"], [14, "14 dagen"], [30, "30 dagen"]] });
-registreerInstelling({ id: "link-einddatum", naam: "Hoe lang een link hooguit werkt", uitleg: "Geldt voor nieuwe links naar bestanden, mappen en albums.", soort: "getal", vak: "delen", standaard: 90, alleenBeheer: true, strengst: kleinste, keuzes: [[1, "1 dag"], [7, "7 dagen"], [30, "30 dagen"], [90, "90 dagen"]] });
+registreerInstelling({ id: "tweede-stap", naam: "Tweede inlogstap nodig", icoon: "beveiligd", uitleg: "Wie hem nog niet heeft, krijgt een week om hem in te stellen. Een wachtwoord alleen is dan niet meer genoeg.", soort: "aan", vak: "toegang", standaard: false, alleenBeheer: true, strengst: (a, b) => a || b });
+registreerInstelling({ id: "ingelogd-blijven", naam: "Hoe lang je ingelogd blijft", icoon: "inloggen", uitleg: "Daarna log je opnieuw in, ook in de app. Tot je weer inlogt, bewaart je telefoon geen nieuwe foto's.", soort: "getal", vak: "toegang", standaard: 30, strengst: kleinste, keuzes: [[1, "1 dag"], [7, "7 dagen"], [14, "14 dagen"], [30, "30 dagen"]] });
+registreerInstelling({ id: "link-einddatum", naam: "Hoe lang een link hooguit werkt", icoon: "zandloper", uitleg: "Geldt voor nieuwe links naar bestanden, mappen en albums.", soort: "getal", vak: "delen", standaard: 90, alleenBeheer: true, strengst: kleinste, keuzes: [[1, "1 dag"], [7, "7 dagen"], [30, "30 dagen"], [90, "90 dagen"]] });
 
 /** Vraagt inloggen al om iets extra's? Wie geen wachtwoord heeft, komt alleen binnen met het bedrijfsaccount; dat kan het zelf al vragen. */
 export function heeftTweedeStap(id: number): boolean {

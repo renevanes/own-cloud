@@ -70,7 +70,7 @@ function createOchtend({ api, esc, post, metTerugknop, me }, delen) {
     /** De mails zelf, voor een stijl die ze in een eigen lijst zet (web/stukken/wacht.js). */
     wacht: () => nu?.wacht ?? [],
     async hoeftNiet(w) {
-      const zet = async (weg) => { await api(`/api/assistent/wacht/${w.id}`, { method: "PUT", body: { weg } }); await delen.vandaag.refresh(); };
+      const zet = async (weg) => { await api(`/api/assistent/wacht/${w.id}`, { method: "PUT", body: { weg } }); await haal(); delen.opbouw.berichten(); await delen.vandaag.refresh(); };
       try { await zet(true); melding(`${w.wie} is van de lijst.`, () => zet(false)); } catch (err) { melding(err.message); }
     },
   };

@@ -2,6 +2,7 @@
 import { MAP_CSS } from "/shared/europe.js";
 import { vulIconen } from "/shared/iconen.js";
 import { volgKnoppen } from "/shared/knopiconen.js";
+import { geefTekens } from "/shared/keuzeiconen.js";
 import { vangSchermfouten } from "./features/fouten.js";
 import { startAgenda } from "./schermen/agenda.js";
 import { $$ } from "./schermen/basis.js";
@@ -16,7 +17,7 @@ import { startTelefoon } from "./schermen/telefoon.js";
 
 document.head.insertAdjacentHTML("beforeend", `<style>${MAP_CSS}</style>`);
 vulIconen();
-volgKnoppen(); // vóór de onderdelen hieronder knoppen gaan toevoegen
+volgKnoppen(document.documentElement, geefTekens); // vóór de onderdelen hieronder knoppen gaan toevoegen
 vangSchermfouten(); // vóór al het andere: ook een fout bij het starten komt in het foutlogboek
 
 // Annuleren en Sluiten zijn gewone knoppen: Enter in een veld kiest dan altijd de hoofdknop, nooit annuleren of verwijderen.
