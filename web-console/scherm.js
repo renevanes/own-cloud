@@ -50,6 +50,7 @@ export async function render() {
   if (!state.unlocked) { $("#dienstLink").hidden = true; return renderLock(); }
   zetConfig(await api("/api/config"));
   await neemUitnodiging();
+  if (location.hash.slice(1) !== hash) return; // intussen naar een ander scherm: dat tekent zichzelf
   zetSTEPS(stepsFor(config));
   void updateDienstLink();
   if (hash === "wachtwoorden") return renderWachtwoorden();

@@ -16,8 +16,8 @@ const terugKnop = `<button type="button" class="btn quiet" id="back">Terug</butt
 
 export async function renderVerder() {
   root.innerHTML = kop("Kijken hoe het met je cloud gaat…", "");
-  let r;
-  try { r = await api("/api/verder"); } catch (e) { root.innerHTML = kop(esc(e.message), `<div class="actions">${terugKnop}</div>`); $("#back").onclick = () => goHash(""); return; }
+  let r; const weg = () => location.hash !== "#verder"; // wie intussen naar een ander scherm ging, krijgt dit er niet overheen
+  try { r = await api("/api/verder"); if (weg()) return; } catch (e) { if (weg()) return; root.innerHTML = kop(esc(e.message), `<div class="actions">${terugKnop}</div>`); $("#back").onclick = () => goHash(""); return; }
   if (["draait", "dicht", "leeg"].includes(r.toestand)) {
     root.innerHTML = kop(ZIN[r.toestand], `<div class="actions">${terugKnop}</div>`); $("#back").onclick = () => goHash(""); return;
   }
