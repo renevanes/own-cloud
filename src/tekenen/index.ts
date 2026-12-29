@@ -21,6 +21,8 @@ import { magDelen } from "../gezin/kinderen.js";
 import { bestandsnaam, legNeer } from "../inkoop/index.js";
 import { vanzelfErop } from "../klantpagina/opslag.js";
 import { magGedeeld } from "../kluis/plek.js";
+import { isVertrouwelijk } from "../lekken/label.js";
+import { linkRegel } from "../lekken/labellink.js";
 import { apparaat } from "../security/logboek.js";
 import { plaatsNieuw } from "../omgevingen/index.js";
 import { vertaalBericht } from "../taal/berichten.js";
@@ -198,7 +200,8 @@ function beheer(app: FastifyInstance) {
     const s = concept(req), me = s.user_id, l = mensenVan(s.id), f = bestandVan(s);
     if (!l.some((m) => !m.ik)) throw fail(400, "Kies minstens één ander die tekent"); if (l.some((m) => !m.naam)) throw fail(400, "Vul bij iedereen een naam in");
     if (f.sha256 !== s.sha256) throw fail(409, "De pdf is intussen gewijzigd. Bekijk hem nog eens voordat je hem klaarzet.");
-    if (!linkStand(me).linksAan) throw fail(403, "Delen met een link staat uit."); magGedeeld(me, f.id); magDelen(me, `tekenen:${s.id}`, s.titel);
+    if (!linkStand(me).linksAan) throw fail(403, "Delen met een link staat uit."); magGedeeld(me, f.id);
+    if (isVertrouwelijk(f.id) && !linkRegel(me).mag) throw fail(403, "Dit is vertrouwelijk. Volgens de regels van je cloud mag dat niet met een link naar buiten."); if (isVertrouwelijk(f.id) && !s.code) throw fail(400, "Dit is vertrouwelijk. Zet de aparte code aan, zodat alleen wie die heeft het kan openen."); magDelen(me, `tekenen:${s.id}`, s.titel);
     db.transaction(() => {
       for (const m of l) if (!m.ik) geefLink(m, s.dagen === null ? undefined : Math.min(s.dagen, linkStand(me).hooguit), !!s.code);
       db.prepare("UPDATE teken_stukken SET status='open', basis=?, gewijzigd=? WHERE id=?").run(publicBase(req), Date.now(), s.id); legVast(s, f.id); log(s, "klaargezet");

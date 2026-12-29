@@ -7,23 +7,19 @@
  *
  * Mail binnen je eigen cloud kijken we niet na. Wat niet te lezen is (een foto, een bestand met een wachtwoord) gaat gewoon door: dat staat ook in de uitleg.
  */
-import crypto from "node:crypto";
-import fs from "node:fs";
-import path from "node:path";
 import { geldt } from "../beleid/index.js";
-import { uploadDir } from "../bestanden/store.js";
 import { db } from "../db.js";
-import { documentTekst } from "../documenttekst.js";
-import { leesApart } from "../documentdraad.js";
 import { onsDomein } from "../domeinen/index.js";
 import { bekenden, isMine, oudeOntvanger } from "../mail/adressen.js";
 import { mailOutOpen } from "../mail/slot.js";
 import { platteTekst } from "../platteTekst.js";
 import { bedoelde, openbaar } from "./adres.js";
+import { bekijk, merk } from "./inhoud.js";
+import { metLabel } from "./labelzoek.js";
 import "./regels.js";
 import { tel } from "./tellen.js";
-import { KIJKT_IN, type Verborgen } from "./verborgen.js";
-import { naamVerraadt, zoekGevoelig, type Vondst } from "./zoek.js";
+import type { Verborgen } from "./verborgen.js";
+import { zoekGevoelig, type Vondst } from "./zoek.js";
 
 export interface TeKijken {
   aan: string[]; bcc?: string[]; subject: string; text: string; html?: string;
@@ -35,46 +31,15 @@ export interface TeKijken {
 export type Punt = { id: string; doe: "vragen" | "tegenhouden" } & (
   | { soort: "gevoelig"; wat: Vondst[]; bestand?: string }
   | { soort: "verborgen"; wat: Verborgen[]; bestand: string }
+  | { soort: "label"; bestand: string }
   | { soort: "adressen"; aantal: number }
   | { soort: "tikfout"; adres: string; bedoeld: string }
   | { soort: "nieuw"; adressen: string[] });
 type Los = Punt extends infer P ? (P extends Punt ? Omit<P, "id"> : never) : never;
 
-/** Zo lang mag het lezen van alle bijlagen samen duren; wat dan nog niet gelezen is, gaat door. Voor de proef te veranderen. */
-export const grenzen = { bijlagen: 8000, bestand: 25 * 1024 ** 2, tekst: 400_000 };
 const kaal = (a: string) => (/<([^<>]+)>/.exec(a)?.[1] ?? a).trim().toLowerCase();
-const merk = (s: string | Buffer) => crypto.createHash("sha256").update(s).digest("base64url").slice(0, 22);
 /** Het merkteken hangt af van wat er gevonden is: komt er na het nakijken iets bij, dan vragen we het opnieuw. */
-const punt = (p: Los): Punt => ({ id: merk(JSON.stringify({ ...p, doe: undefined })), ...p }) as Punt;
-
-// ───────── Bijlagen ─────────
-
-interface Gezien { gevoelig: Vondst[]; verborgen: Verborgen[] }
-/** Wat we net al lazen: na "Toch versturen" komt hetzelfde bericht nog eens langs. Alleen de uitslag, nooit de tekst. */
-const gezien = new Map<string, Gezien>();
-async function lees(naam: string, content: Buffer): Promise<Gezien> {
-  const soort = /\.([a-z0-9]+)$/i.exec(naam)?.[1].toLowerCase() ?? "", map = uploadDir(), file = path.join(map, `bijlage.${soort || "bin"}`);
-  try {
-    fs.writeFileSync(file, content);
-    const tekst = await documentTekst(file, `bijlage.${soort}`, grenzen.tekst).catch(() => "");
-    const verborgen: Verborgen[] = KIJKT_IN[soort] ? await leesApart({ file, naam: "bijlage", soort, max: 0, verborgen: true }).then(JSON.parse, () => []) : [];
-    return { gevoelig: zoekGevoelig(tekst, { document: true }), verborgen };
-  } finally { fs.rmSync(map, { recursive: true, force: true }); }
-}
-async function bekijk(lijst: { filename: string; content: Buffer }[]): Promise<{ naam: string; merk: string; uit: Gezien }[]> {
-  const klaar = Date.now() + grenzen.bijlagen, uit: { naam: string; merk: string; uit: Gezien }[] = [];
-  for (const a of lijst) {
-    const sleutel = `${merk(a.content)}${path.extname(a.filename).toLowerCase()}`;
-    let g = gezien.get(sleutel);
-    if (!g && a.content.length <= grenzen.bestand && Date.now() < klaar) {
-      const werk = lees(a.filename, a.content).then((x) => { if (gezien.size > 200) gezien.clear(); gezien.set(sleutel, x); return x; }).catch(() => undefined);
-      let t: NodeJS.Timeout | number | undefined; g = await Promise.race([werk, new Promise<undefined>((r) => { t = setTimeout(r, klaar - Date.now()); })]); clearTimeout(t);
-    }
-    const naam = naamVerraadt(a.filename);
-    uit.push({ naam: a.filename.slice(0, 200), merk: sleutel, uit: { gevoelig: g?.gevoelig.length ? g.gevoelig : naam ? [naam] : [], verborgen: g?.verborgen ?? [] } });
-  }
-  return uit;
-}
+const punt = (p: Los): Punt => ({ id: merk({ ...p, doe: undefined }), ...p }) as Punt;
 
 // ───────── Het bericht ─────────
 
@@ -100,6 +65,8 @@ export async function kijkNa(wie: number, postvak: number, b: TeKijken, { vragen
     const wat = zoekGevoelig(`${b.subject}\n\n${tekst}`);
     if (wat.length) bij({ soort: "gevoelig", doe: gevoelig === "tegenhouden" && wat.some((v) => v.zeker) ? "tegenhouden" : "vragen", wat });
   }
+  const label = regel("label-mail");
+  if (label && b.bijlagen?.length) for (const bestand of await metLabel(wie, b.bijlagen)) bij({ soort: "label", doe: label as "vragen", bestand });
   if ((gevoelig || verborgen) && b.bijlagen?.length) for (const { naam, uit: g } of await bekijk(b.bijlagen)) {
     if (gevoelig && g.gevoelig.length) bij({ soort: "gevoelig", doe: gevoelig === "tegenhouden" && g.gevoelig.some((v) => v.zeker) ? "tegenhouden" : "vragen", wat: g.gevoelig, bestand: naam });
     if (verborgen && g.verborgen.length) bij({ soort: "verborgen", doe: verborgen as "vragen", wat: g.verborgen, bestand: naam });
@@ -124,6 +91,7 @@ export async function kijkNa(wie: number, postvak: number, b: TeKijken, { vragen
 const REDEN: Record<Punt["soort"], string> = {
   gevoelig: "Je cloud houdt dit bericht tegen: er staan gevoelige gegevens in, zoals een burgerservicenummer of een wachtwoord.",
   verborgen: "Je cloud houdt dit bericht tegen: in een bijlage zitten verborgen gegevens.",
+  label: "Je cloud houdt dit bericht tegen: een bijlage heeft het label Vertrouwelijk.",
   adressen: "Je cloud houdt dit bericht tegen: iedereen kan alle adressen zien. Zet ze in Bcc.",
   tikfout: "", nieuw: "",
 };

@@ -32,6 +32,7 @@ const selections = {
   albums: "SELECT * FROM albums WHERE user_id=?",
   albumPhotos: "SELECT ap.* FROM album_photos ap JOIN albums a ON a.id=ap.album_id WHERE a.user_id=?",
   files: "SELECT id,parent_id,is_folder,name,size,sha256,created,updated,deleted_at FROM files WHERE user_id=? ORDER BY id",
+  fileLabels: "SELECT file_id,label,created FROM file_labels WHERE user_id=?",
   scannedText: "SELECT t.file_id,t.text FROM file_text t WHERE t.user_id=? AND t.status='done'",
   attachmentText: "SELECT t.id AS attachment_id,t.text FROM bijlage_tekst t WHERE t.user_id=? AND t.text <> ''",
   contacts: "SELECT * FROM contacts WHERE user_id=? ORDER BY name",

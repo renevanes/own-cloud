@@ -28,6 +28,8 @@ const zin = (lijst, { soort, aantal, zeker = true }) => {
 export function uitleg(p) {
   if (p.soort === "gevoelig") return { beeld: p.bestand ? "bijlage" : "let-op", kop: p.bestand ? `In ${p.bestand} staat:` : "In je bericht staat:", regels: p.wat.map((w) => zin(GEVOELIG, w)) };
   if (p.soort === "verborgen") return { beeld: "bijlage", kop: `De ontvanger kan dit in ${p.bestand} ook openen:`, regels: p.wat.map((w) => zin(VERBORGEN, w)) };
+  if (p.soort === "label") return { beeld: "beveiligd", kop: `${p.bestand} is vertrouwelijk.`, regels: ["Wat je gemaild hebt, kun je niet meer terughalen."] };
+  if (p.soort === "label") return { beeld: "beveiligd", kop: `${p.bestand} is vertrouwelijk.`, regels: ["Wat je gemaild hebt, kun je niet meer terughalen."] };
   if (p.soort === "adressen") return { beeld: "personen", kop: `Iedereen ziet alle ${p.aantal} adressen.`, regels: ["In Bcc ziet niemand het adres van een ander."], knop: "Zet ze in Bcc", herstel: { bcc: true } };
   if (p.soort === "tikfout") return { beeld: "persoon", kop: "Klopt dit adres?", regels: [`${p.adres} lijkt erg op ${p.bedoeld}.`], knop: `Wijzig in ${p.bedoeld}`, herstel: { van: p.adres, naar: p.bedoeld } };
   if (p.soort === "nieuw") return { beeld: "persoon", kop: p.adressen.length > 1 ? "Je mailt deze adressen voor het eerst:" : "Je mailt dit adres voor het eerst:", regels: p.adressen.slice(0, 5).concat(p.adressen.length > 5 ? [`En nog ${p.adressen.length - 5}`] : []) };
@@ -38,6 +40,8 @@ export function raad(punten) {
   const wat = punten.filter((p) => p.soort === "gevoelig"), soorten = wat.flatMap((p) => p.wat.map((w) => w.soort));
   if (soorten.some((s) => ["wachtwoord", "pin", "sleutel"].includes(s))) return "Geef een wachtwoord of code liever op een andere manier door, bijvoorbeeld door te bellen.";
   if (wat.length) return "Veiliger: zet het in een bestand en deel dat uit Bestanden, met een link en een wachtwoord.";
+  if (punten.some((p) => p.soort === "label")) return "Mag de ontvanger dit hebben? Delen uit Bestanden kun je later weer stoppen.";
+  if (punten.some((p) => p.soort === "label")) return "Mag de ontvanger dit hebben? Delen uit Bestanden kun je later weer stoppen.";
   if (punten.some((p) => p.soort === "verborgen")) return "Haal het weg in het document zelf, of stuur een pdf.";
   return "";
 }

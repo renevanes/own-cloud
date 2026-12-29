@@ -50,6 +50,7 @@ export const BEPAALT = [
   ["afspraken", "verbonden", "Een regel bepaalt of er met andere clouds gedeeld mag worden."],
   ["afspraken", "mail", "Regels bepalen hoeveel mail iemand per uur en per dag naar buiten mag sturen."],
   ["afspraken", "mailgedrag", "Regels bepalen of je cloud een mail naar buiten eerst nakijkt op iets gevoeligs."],
+  ["afspraken", "bestandengedrag", "Regels bepalen wat er met een link mag als iets in Bestanden vertrouwelijk is."],
   ["afspraken", "ondertekening", "Een regel bepaalt of iedereen de ondertekening van het bedrijf gebruikt."],
   ["afspraken", "eigenserver", "Een regel bepaalt wat je cloud doet als een eigen server niet meer reageert."],
   ["afspraken", "achtergrond", "Een regel bepaalt of zwaar werk op de achtergrond meteen mag, of alleen 's nachts."],

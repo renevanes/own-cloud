@@ -1,4 +1,5 @@
 import { icoon } from "/shared/iconen.js";
+import { uitleg } from "./nakijken.js";
 import { createOntvangen } from "./ontvangen.js";
 
 const RECHTEN = {
@@ -77,13 +78,23 @@ export function createDelen({ api, esc, me, dialog, open, changed }) {
   async function links(f) {
     const r = await api(`${pad(f)}/delen`);
     if (!r.linksAan) return switchOn(f, undefined, undefined, r.linksRegel);
-    open(`${head(f, "Delen met een link")}<ul class="files-acts">${r.links.map((l) => row(`Tot ${day(l.verloopt)}`, `${l.wachtwoord ? "Met wachtwoord, " : ""}${l.geopend ? `${l.geopend} keer geopend` : "nog niet geopend"}`, l.id, "Intrekken")).join("")}</ul>${f.soort === "album" ? '<p class="muted">Wie de link heeft, ziet alleen jouw eigen foto\'s in dit album, zonder de plaats waar ze gemaakt zijn.</p>' : ""}${r.klanten?.length ? `<p class="muted">Dit staat ook op de klantpagina van ${r.klanten.map((k) => `<a href="#werk/klant/${k.id}/pagina" data-close>${esc(k.naam)}</a>`).join(", ")}.</p>` : ""}
-      <form><label>Hoe lang werkt de link?<select name="dagen">${[[1, "1 dag"], [7, "7 dagen"], [30, "30 dagen"], [90, "90 dagen"]].filter(([n]) => n <= (r.hooguit ?? 90)).map(([n, t]) => `<option value="${n}" ${n === r.dagen ? "selected" : ""}>${t}</option>`).join("")}</select></label>
-      <label>Wachtwoord (mag leeg blijven)<input name="wachtwoord" maxlength="200" autocomplete="off" autocapitalize="none"></label><p class="error" role="alert"></p>
-      <div class="row">${me().owner ? '<button type="button" class="ghost danger" data-uit>Alle links uitzetten</button>' : ""}<span class="grow"></span><button class="primary">Link maken</button></div></form>`);
+    // Het label Vertrouwelijk (src/lekken/labellink.ts): alleen met een wachtwoord en niet te lang, of helemaal niet.
+    const label = r.vertrouwelijk, hooguit = Math.min(r.hooguit ?? 90, label?.dagen ?? 90), keuzes = [[1, "1 dag"], ...(label ? [[3, "3 dagen"]] : []), [7, "7 dagen"], ...(label ? [[14, "14 dagen"]] : []), [30, "30 dagen"], [90, "90 dagen"]].filter(([n]) => n <= hooguit), gekeken = [];
+    const zit = (map) => (map ? `Dit is vertrouwelijk, want het zit in de map ${esc(map)}.` : "Dit is vertrouwelijk."), mag = hooguit === 1 ? "Een link werkt daarom alleen met een wachtwoord, en hooguit 1 dag." : `Een link werkt daarom alleen met een wachtwoord, en hooguit ${hooguit} dagen.`;
+    const waarom = label ? `<p class="muted">${zit(label.map)} ${label.mag ? mag : "Volgens de regels van je cloud mag het niet met een link naar buiten."}</p>` : r.binnenin ? '<p class="muted">Hier zit iets vertrouwelijks in. Met een link zonder wachtwoord is dat niet te zien.</p>' : "";
+    open(`${head(f, "Delen met een link")}<ul class="files-acts">${r.links.map((l) => row(`Tot ${day(l.verloopt)}`, l.stil ? "Werkt nu niet, want dit is vertrouwelijk" : `${l.wachtwoord ? "Met wachtwoord, " : ""}${l.geopend ? `${l.geopend} keer geopend` : "nog niet geopend"}`, l.id, "Intrekken")).join("")}</ul>${f.soort === "album" ? '<p class="muted">Wie de link heeft, ziet alleen jouw eigen foto\'s in dit album, zonder de plaats waar ze gemaakt zijn.</p>' : ""}${r.klanten?.length ? `<p class="muted">Dit staat ook op de klantpagina van ${r.klanten.map((k) => `<a href="#werk/klant/${k.id}/pagina" data-close>${esc(k.naam)}</a>`).join(", ")}.</p>` : ""}
+      ${waarom}<form>${label && !label.mag ? "" : `<label>Hoe lang werkt de link?<select name="dagen">${keuzes.map(([n, t]) => `<option value="${n}" ${n === Math.min(r.dagen, hooguit) ? "selected" : ""}>${t}</option>`).join("")}</select></label>
+      <label>${label ? "Wachtwoord (minstens 6 tekens)" : "Wachtwoord (mag leeg blijven)"}<input name="wachtwoord" ${label ? 'required minlength="6" ' : ""}maxlength="200" autocomplete="off" autocapitalize="none"></label>`}<div data-vondst></div><p class="error" role="alert"></p>
+      <div class="row">${me().owner ? '<button type="button" class="ghost danger" data-uit>Alle links uitzetten</button>' : ""}<span class="grow"></span>${label && !label.mag ? "" : '<button class="primary">Link maken</button>'}</div></form>`);
+    // Staat er iets gevoeligs in, dan vraagt je cloud eerst om een wachtwoord (src/lekken/deling.ts).
+    const vondst = (err) => {
+      $("[data-vondst]").innerHTML = `<ul class="nakijk">${err.nakijken.map((p) => { const u = uitleg(p); return `<li>${icoon("let-op")}<div><b>${esc(u.kop)}</b>${u.regels.map((x) => `<span>${esc(x)}</span>`).join("")}</div></li>`; }).join("")}</ul>${err.nakijken.some((p) => p.doe === "tegenhouden") ? "" : '<button type="button" class="link" data-geen-icoon data-toch>Toch zonder wachtwoord</button>'}`;
+      const toch = $("[data-toch]"); if (toch) toch.onclick = () => { gekeken.push(...err.nakijken.map((p) => p.id)); $("form").requestSubmit(); };
+      $("form").elements.wachtwoord.focus();
+    };
     $("form").onsubmit = async (e) => {
-      e.preventDefault(); const el = e.target.elements;
-      try { const made = await api(`${pad(f)}/links`, { method: "POST", body: { dagen: Number(el.dagen.value), wachtwoord: el.wachtwoord.value } }); changed(); ready(f, made, `Kopieer hem nu: later is hij niet meer te zien. ${el.wachtwoord.value ? "Stuur het wachtwoord apart." : "Iedereen met deze link kan dit openen."}`); } catch (err) { error(err); }
+      e.preventDefault(); const el = e.target.elements; $(".error").textContent = $("[data-vondst]").innerHTML = "";
+      try { const made = await api(`${pad(f)}/links`, { method: "POST", body: { dagen: Number(el.dagen.value), wachtwoord: el.wachtwoord.value, ...(f.soort === "album" ? {} : { nagekeken: gekeken }) } }); changed(); ready(f, made, `Kopieer hem nu: later is hij niet meer te zien. ${el.wachtwoord.value ? "Stuur het wachtwoord apart." : "Iedereen met deze link kan dit openen."}`); } catch (err) { if (err.nakijken) vondst(err); error(err); }
     };
     $("ul").onclick = async (e) => { const id = e.target.closest("[data-weg]")?.dataset.weg; if (id) try { await api(`${pad(f)}/links/${id}`, { method: "DELETE" }); changed(); await links(f); } catch (err) { error(err); } };
     const off = $("[data-uit]"); if (off) off.onclick = async () => { if (!confirm("Alle gedeelde links in je cloud werken dan niet meer. Doorgaan?")) return; try { await api("/api/security/file-links", { method: "POST", body: { open: false } }); changed(); dialog.close(); } catch (err) { error(err); } };

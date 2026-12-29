@@ -19,6 +19,7 @@ import { eersteGrens, verlopen } from "../prullenbak.js";
 import { magWeg } from "./bewaard.js";
 import { omgevingen, plekVan, zetPlek } from "../omgevingen/index.js";
 import { type FileRow, fail, blocked, getFile } from "./basis.js";
+import { isVertrouwelijk, labelMee, labelsVan } from "../lekken/label.js";
 
 const MAX_DEPTH = 40;
 
@@ -133,7 +134,8 @@ export function change(file: FileRow, to: { name?: string; parent?: number | nul
   if (taken && taken.id !== file.id) throw naamBezet(file.user_id, taken);
   // Uit een map naar het bovenste niveau: het blijft in de omgeving van die map.
   const plek = parent === null && file.parent_id !== null ? plekVan(file.user_id, "bestand", pathOf(db, file.parent_id)[0].id, file.user_id) : undefined;
-  db.transaction(() => { db.prepare("UPDATE files SET parent_id=?, name=? WHERE id=?").run(parent, name, file.id); if (plek) zetPlek(file.user_id, "bestand", file.id, plek.id); })();
+  const label = parent !== file.parent_id && isVertrouwelijk(file.id);
+  db.transaction(() => { db.prepare("UPDATE files SET parent_id=?, name=? WHERE id=?").run(parent, name, file.id); labelMee(file, label); if (plek) zetPlek(file.user_id, "bestand", file.id, plek.id); })();
   return getFile(file.id)!;
 }
 
@@ -147,9 +149,11 @@ export function copyTree(file: FileRow, owner: number, parent: number | null, na
   if (pathOf(db, parent).length + height(file.id) > MAX_DEPTH) throw fail(400, "Zo diep kunnen mappen niet in elkaar");
   const now = Date.now(), children = db.prepare("SELECT * FROM files WHERE parent_id=? AND deleted_at IS NULL");
   const add = db.prepare("INSERT INTO files (user_id, parent_id, is_folder, name, size, sha256, path, created, updated) VALUES (?,?,?,?,?,?,?,?,?)");
+  const label = labelsVan(file.user_id).size > 0;
   const copy = (f: FileRow, to: number | null, as: string, left: number) => {
     const inside = f.is_folder && left > 0 ? children.all(f.id) as FileRow[] : [];
     const id = Number(add.run(owner, to, f.is_folder, as, f.size, f.sha256, f.path, now, f.updated).lastInsertRowid);
+    labelMee({ id, user_id: owner }, label && isVertrouwelijk(f.id));
     for (const c of inside) copy(c, id, c.name, left - 1);
   };
   copy(file, parent, cleanName(name), depth);
@@ -165,9 +169,9 @@ export function trash(file: FileRow) {
 export function restore(file: FileRow): FileRow {
   if (!file.deleted_at || file.trash_root !== file.id) throw fail(404, "Dit ligt niet in de prullenbak");
   const parent = file.parent_id === null ? undefined : getFile(file.parent_id);
-  const target = parent && !parent.deleted_at && parent.is_folder ? parent.id : null;
+  const target = parent && !parent.deleted_at && parent.is_folder ? parent.id : null, label = isVertrouwelijk(file.id);
   db.transaction(() => {
-    db.prepare("UPDATE files SET parent_id=?, name=? WHERE id=?").run(target, freeName(file.user_id, target, file.name, !!file.is_folder), file.id);
+    db.prepare("UPDATE files SET parent_id=?, name=? WHERE id=?").run(target, freeName(file.user_id, target, file.name, !!file.is_folder), file.id); labelMee(file, label);
     db.prepare("UPDATE files SET deleted_at=NULL, trash_root=NULL WHERE trash_root=?").run(file.id);
   })();
   return getFile(file.id)!;
@@ -179,9 +183,9 @@ export function destroy(roots: number[]) {
   db.transaction(() => {
     for (const root of roots) {
       const ids = treeIds(root);
-      const drop = db.prepare("DELETE FROM files WHERE id=?"), links = db.prepare("DELETE FROM file_links WHERE file_id=?"), ontvang = db.prepare("DELETE FROM ontvang_links WHERE file_id=?"), shares = db.prepare("DELETE FROM resource_shares WHERE kind='file' AND resource_id=?"), groepen = db.prepare("DELETE FROM groep_delingen WHERE kind='file' AND resource_id=?"), get = db.prepare("SELECT path FROM files WHERE id=?"), plek = db.prepare("DELETE FROM omgeving_plek WHERE soort='bestand' AND ding=?");
+      const drop = db.prepare("DELETE FROM files WHERE id=?"), links = db.prepare("DELETE FROM file_links WHERE file_id=?"), ontvang = db.prepare("DELETE FROM ontvang_links WHERE file_id=?"), shares = db.prepare("DELETE FROM resource_shares WHERE kind='file' AND resource_id=?"), groepen = db.prepare("DELETE FROM groep_delingen WHERE kind='file' AND resource_id=?"), get = db.prepare("SELECT path FROM files WHERE id=?"), plek = db.prepare("DELETE FROM omgeving_plek WHERE soort='bestand' AND ding=?"), label = db.prepare("DELETE FROM file_labels WHERE file_id=?");
       const oud = db.prepare("SELECT path FROM file_versions WHERE file_id=?").pluck(), versies = db.prepare("DELETE FROM file_versions WHERE file_id=?");
-      for (const id of ids) { const p = (get.get(id) as { path: string | null } | undefined)?.path; if (p) gone.push(p); gone.push(...oud.all(id) as string[]); versies.run(id); links.run(id); ontvang.run(id); shares.run(id); groepen.run(id); plek.run(String(id)); drop.run(id); }
+      for (const id of ids) { const p = (get.get(id) as { path: string | null } | undefined)?.path; if (p) gone.push(p); gone.push(...oud.all(id) as string[]); versies.run(id); links.run(id); ontvang.run(id); shares.run(id); groepen.run(id); plek.run(String(id)); label.run(id); drop.run(id); }
     }
   })();
   removeUnreferencedFiles(gone);

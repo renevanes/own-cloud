@@ -10,6 +10,7 @@
  "Een contract maken van een voorbeeldtekst": "Make a contract from an example text",
  "Laat een pdf of een contract ondertekenen door iemand zonder account, met een link die je zelf stuurt.": "Have a pdf or a contract signed by someone without an account, with a link you send yourself.",
  "Deze pdf heeft een wachtwoord of is beveiligd. Sla hem eerst op zonder beveiliging, bijvoorbeeld met Pdf bewerken.": "This pdf has a password or is protected. Save it without protection first, for example with Edit pdf.",
+ "Dit is vertrouwelijk. Volgens de regels van je cloud mag dat niet met een link naar buiten.": "This is confidential. The rules of your cloud don't allow sharing it outside with a link.",
  "Dit is net gewijzigd. Open het opnieuw en bekijk het nog eens.": "This has just been changed. Open it again and take another look.",
  "Deze plek past niet op de bladzijde": "This spot doesn't fit on the page",
  "Geef het contract een naam": "Give the contract a name",
@@ -29,6 +30,7 @@
  "Deze persoon hoeft niet meer te tekenen": "This person no longer needs to sign",
  "De pdf is intussen gewijzigd. Bekijk hem nog eens voordat je hem klaarzet.": "The pdf has been changed in the meantime. Take another look before you make it ready.",
  "Hier valt voor jou niets te ondertekenen": "There is nothing for you to sign here",
+ "Dit is vertrouwelijk. Zet de aparte code aan, zodat alleen wie die heeft het kan openen.": "This is confidential. Turn on the separate code, so only someone who has it can open this.",
  "Dit is geen contract dat je hier maakte": "This is not a contract you made here",
  "Ondertekenen": "Signing"
 }

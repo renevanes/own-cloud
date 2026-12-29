@@ -1,6 +1,7 @@
 {
  "Het nummer van een bankpas of creditcard": "The number of a bank card or credit card",
  "Een wijziging waarvan de oude tekst nog te zien is": "A change whose old text can still be seen",
+ "Wat je gemaild hebt, kun je niet meer terughalen.": "What you have emailed can't be taken back.",
  "Het nummer van een paspoort, identiteitskaart of rijbewijs": "The number of a passport, identity card or driving licence",
  "Aan de naam te zien een kopie van een paspoort, identiteitskaart of rijbewijs": "Judging by its name, a copy of a passport, identity card or driving licence",
  "Iets dat op een wachtwoord lijkt": "Something that looks like a password",
@@ -8,6 +9,7 @@
  "Toch versturen": "Send anyway",
  "Een geheime sleutel": "A secret key",
  "Een nummer dat op dat van een creditcard lijkt": "A number that looks like a credit card number",
+ "{0} is vertrouwelijk.": "{0} is confidential.",
  "In Bcc ziet niemand het adres van een ander.": "In Bcc nobody sees anyone else's address.",
  "Een pincode of toegangscode": "A PIN or access code",
  "{0} verborgen dia's": "{0} hidden slides",
@@ -43,6 +45,7 @@
  "Terug naar je bericht": "Back to your message",
  "{0} lijkt erg op {1}.": "{0} looks a lot like {1}.",
  "Geef een wachtwoord of code liever op een andere manier door, bijvoorbeeld door te bellen.": "It is better to pass on a password or code in another way, for example by phone.",
+ "Mag de ontvanger dit hebben? Delen uit Bestanden kun je later weer stoppen.": "Is the recipient allowed to have this? If you share from Files, you can stop that later.",
  "De ontvanger kan dit in {0} ook openen:": "The recipient can also open this in {0}:",
  "Een verborgen werkblad": "A hidden sheet",
  "In je bericht staat:": "Your message contains:",

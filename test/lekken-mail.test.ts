@@ -16,7 +16,7 @@ const { submitRaw } = await import("../src/mail/submission.js");
 const { setMailOut } = await import("../src/mail/slot.js");
 const { zetBeleid } = await import("../src/beleid/index.js");
 const { lekStand } = await import("../src/lekken/tellen.js");
-const { grenzen } = await import("../src/lekken/mail.js");
+const { grenzen } = await import("../src/lekken/inhoud.js");
 let app: Awaited<ReturnType<typeof buildApp>>, rene = "", n = 0;
 const BSN = "123456782", BUITEN = "anna@vriend.test", b64 = (s: string | Buffer) => Buffer.from(s).toString("base64");
 const zip = (delen: Record<string, string>) => execFileSync("python3", ["-c", "import sys,json,zipfile,io\nb=io.BytesIO();z=zipfile.ZipFile(b,'w',zipfile.ZIP_DEFLATED)\nfor k,v in json.load(sys.stdin).items(): z.writestr(k,v)\nz.close();sys.stdout.buffer.write(b.getvalue())"], { input: JSON.stringify(delen) });
