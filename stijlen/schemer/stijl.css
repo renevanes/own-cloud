@@ -19,7 +19,7 @@
 
   @media (max-width: 900px) {
     & #achterFoto { bottom: auto; height: calc(66px + env(safe-area-inset-top)); mask-image: linear-gradient(#000 42%, light-dark(#000, transparent)); } & body:has(#tab-vandaag:not([hidden])) #achterFoto { --tot: calc(38dvh + 150px + env(safe-area-inset-top)); height: 66lvh; mask-image: linear-gradient(#000 44lvh, light-dark(#000, rgb(0 0 0 / .62)) var(--tot), light-dark(transparent, rgb(0 0 0 / .62)) var(--tot), transparent 66lvh); }
-    & #app > .bovenbalk { --text: #fff; --muted: #fff; --accent: #fff; color: #fff; padding-top: calc(4px + env(safe-area-inset-top)); } & #schermTitel:not(.lang) { font-size: 27px; font-weight: 500; letter-spacing: -.034em; } & #app:has(> #tab-vandaag:not([hidden])) #schermTitel#schermTitel { font-size: 15.5px; font-weight: 500; letter-spacing: 0; }
+    & #app > .bovenbalk { --text: var(--foto-inkt); --muted: var(--foto-inkt); --accent: var(--foto-inkt); color: var(--foto-inkt); padding-top: calc(4px + env(safe-area-inset-top)); } & #schermTitel:not(.lang) { font-size: 27px; font-weight: 500; letter-spacing: -.034em; } & #app:has(> #tab-vandaag:not([hidden])) #schermTitel#schermTitel { font-size: 15.5px; font-weight: 500; letter-spacing: 0; }
     & .opbouw { --op-kier: 14px; } & [data-stuk=zin] { display: flex; flex-direction: column; justify-content: flex-end; height: 38dvh; padding: 8px 6px 4px; } & .opbouw .stuk-kop { padding: 0 6px; } & .wacht-rij > li[data-i] { padding-inline: 6px; }
     & .tab:not(#tab-vandaag) { background: var(--nacht) !important; } & .tabs button.active .ic { background: none; } & .tabs button.active { color: var(--text); } & .tabs .active .v { fill: currentColor; fill-opacity: .92; }
   }

@@ -47,7 +47,7 @@ test("Vandaag is het beginscherm: afspraken, taken en nieuwe mail op één telef
   await expect(page.locator("#dagAgenda .file-row").first()).toContainText("Tandarts <img"); await expect(page.locator("#dagAgenda")).not.toContainText("Al geweest"); await expect(page.locator("#dagAgenda")).not.toContainText("Gisteren vrij"); await expect(page.locator("#dagAgenda")).not.toContainText("Later deze week");
   await expect(page.locator("#dagTaken [data-open]").first()).toContainText("gisteren"); await expect(page.locator('[data-meer="taken"]')).toHaveText(/^Nog \d$/);
   // Een lang overzicht duwt niets van het scherm: het wordt korter, en een tik erop laat alles lezen.
-  const tekst = page.locator("#dagOchtend .ochtend-tekst"), hoog = () => tekst.evaluate((e) => [e.clientHeight, e.scrollHeight]); await expect(tekst).toContainText("Er zijn 6 taken te doen"); await foto(page, "vandaag");
+  const tekst = page.locator("#dagOchtend .ochtend-tekst"), hoog = () => page.evaluate(() => { const e = document.querySelector("#dagOchtend .ochtend-tekst")!; return [e.clientHeight, e.scrollHeight]; }); /* in één keer: het overzicht tekent zichzelf af en toe opnieuw, en een oude tekst meet nul */ await expect(tekst).toContainText("Er zijn 6 taken te doen"); await foto(page, "vandaag");
   expect(await page.locator("#tab-vandaag").evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(0);
   expect(await page.evaluate(() => [...document.querySelectorAll("#app *")].filter((e) => e.getBoundingClientRect().right > innerWidth + 1).map((e) => e.outerHTML.slice(0, 90)))).toEqual([]);
   expect(await page.evaluate(() => [document.documentElement.scrollWidth <= innerWidth, (window as any).dagXss])).toEqual([true, undefined]);
