@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { lijst as onderdelen, onderdeel } from "./onderdelenstand.js";
 import { formaten, prijzenStand } from "./prijzenstand.js";
 import { meet, meetVenster, volgLaden } from "../helpers/kaders.js";
 // Niets valt buiten zijn kader: elk scherm op een smalle telefoon, met elk uitklapblok open, in beide talen en met langere teksten.
@@ -63,6 +64,7 @@ for (const taal of ["nl", "en"]) test(`niets valt buiten zijn kader op een small
   await request.post("/__test/reset"); await request.post("/__test/mail", { data: { subject: `${LANG}: uitnodiging voor de algemene ledenvergadering`, tekst: "Kun je laten weten of je komt?" } });
   await page.route("**/api/cluster/status", (r) => r.fulfill({ json: CLUSTER }));
   await context.route(/\/api\/cluster\/prijzen(\/.*)?$/, (r) => r.fulfill({ json: /prijzen$/.test(r.request().url()) ? prijzenStand() : { nagekeken: Date.now(), formaten } }));
+  await context.route(/\/api\/cluster\/onderdelen(\/.*)?$/, (r) => { const wat = decodeURIComponent(r.request().url().split("/onderdelen/")[1] ?? ""); return r.fulfill({ json: wat ? onderdeel(wat) ?? {} : onderdelen() }); });
   await page.goto("/"); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click(); await expect(page.locator("#app")).toBeVisible();
   await vul(page);
   if (taal !== "nl") { await page.goto("/#instellingen/weergave"); await page.locator("select[name=taal]").selectOption(taal); await expect(page.locator("html")).toHaveAttribute("lang", taal); }

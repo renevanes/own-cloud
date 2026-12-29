@@ -205,6 +205,23 @@ Lijstprijzen voor opslag (`pricePerGbMonth`), nagekeken op 12-10-2026:
 
 Weet je een prijs zeker, zet hem dan in de adapter (`pricePerGbMonth` en `priceInfo` met datum en bron).
 
+### Alle onderdelen
+
+Bij *Alle onderdelen* (`web/features/onderdelen.js`, `src/cluster/onderdelen`) ziet de eigenaar elk ding dat bij een aanbieder staat: servers, schijven,
+kopieën, adressen, netwerken, firewalls, opslag, SSH-sleutels, domeinen en certificaten. Ook wat niet bij je cloud hoort, zolang de sleutel het mag zien.
+
+- **Lezen**: `servers.onderdelen(fields, lees)` en `dns.onderdelen(fields, lees, zone)` in de adapter. Die geeft alleen een lezend verzoek (`haal`, altijd
+  GET) aan `src/cluster/onderdelen/bij/<aanbieder>.ts`, en dat bestand maakt er `RuwOnderdeel` van. Per soort één `lees("schijf", …)`: weigert de
+  aanbieder er een (401 of 403), dan gaat de rest door en staat er bij *Waar dit vandaan komt* wat de sleutel niet mag zien.
+- **Geheimen**: alles wat de aanbieder teruggeeft gaat eerst langs `schoon.ts`. Van een sleutel of wachtwoord blijft alleen over dat hij er is.
+- **Bij elkaar leggen** (`samen.ts`): wat je cloud zelf weet naast wat de aanbieder zegt, waar het aan vastzit, van wie het is, en wat er anders staat. "Kost
+  misschien onnodig geld" staat er alleen bij iets wat nergens aan hangt, of wat van je cloud was en niet meer gebruikt wordt.
+- **Wanneer**: de leider kijkt elk uur, na werk aan je servers, en als iemand op verversen tikt (hooguit eens per vijf minuten per aanbieder). Alleen een echte
+  wijziging gaat naar de tabellen. Hoe lang de wijzigingen blijven staat bij Regels.
+- **Prijzen** staan er alleen als de aanbieder ze bij het onderdeel zelf geeft of als je cloud de prijs van een server al wist. Al het andere staat bij *Kosten*.
+
+Alles is getest tegen nagebootste antwoorden volgens de documentatie van de aanbieders (`test/onderdelen-lezen.test.ts`), niet tegen echte accounts.
+
 ## Aanpassen en zelf toevoegen
 
 In de app, bij *Aanbieders*, zet de eigenaar een aanbieder naar zijn hand (`src/cluster/aanbiedereigen.ts`, `aanbiederroutes.ts`,
@@ -248,6 +265,8 @@ dan is het één blok in `opslagaanbieders.ts`.
 5. **Sleutels controleren.** Geef `servers.check` en/of `dns.check` (alleen lezen, zie hierboven) en zet de
    verwachte lijstjes in `test/fixtures/key-checks.json` (voor `test/key-check.test.ts`).
    Probeer het daarna met een echt account (zie "Testen met een echt account").
+   Kan je API ook schijven, adressen en firewalls opsommen, geef dan `servers.onderdelen` (zie *Alle onderdelen*). Zonder dat zie je van je servers
+   alleen wat de cloud zelf weet.
 6. **Soevereiniteit.** Zet je aanbieder in `web/shared/soevereiniteit.js`: eigenaar, recht, datacenters en keurmerken, elk met
    datum en bron. Een test faalt zolang dat ontbreekt. Zie SOEVEREINITEIT.md. Zet er ook bij wat hij belooft, hoe het met privacy en vertrek
    zit, en of er lekken of storingen waren (`src/cluster/toets`, zie AANBIEDERS-TOETSEN.md).

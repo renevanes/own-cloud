@@ -33,7 +33,8 @@ test("de lijst: van je cloud, wat misschien onnodig geld kost, en zoeken", async
 
 test("één server: alles erover, doortikken naar wat eraan vastzit, en terug", async ({ page }) => {
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
-  const { root } = await open(page, "instellingen/onderdelen/data-1"); // zoals een link vanaf Updates
+  const { root } = await open(page, "instellingen/onderdelen"); await expect(root.locator("[data-lijst] .ond-rij")).toHaveCount(5);
+  await page.evaluate(() => { location.hash = "instellingen/onderdelen/data-1"; }); // op het nummer van de server, zoals een link vanaf Updates
   await expect(root.locator("h2")).toHaveText("Hetzner Falkenstein"); await expect(root.locator(".note")).toContainText("Je cloud denkt dat dit formaat cx23 is, bij de aanbieder staat cx33.");
   const feiten = root; await expect(feiten).toContainText("Hoofdserver"); await expect(feiten).toContainText("cx33, 4 vCPU, 8 GB geheugen, 80 GB schijf"); await expect(feiten).toContainText("Volgens Hetzner Cloud"); await expect(feiten).toContainText("1.310");
   await shot(page, "server"); expect(await schermen(page)).toBeLessThanOrEqual(1.3); expect(await past(page)).toEqual([]);
@@ -45,7 +46,7 @@ test("één server: alles erover, doortikken naar wat eraan vastzit, en terug", 
   await root.getByText("Wat de firewall doorlaat").click(); await expect(root.locator(".ond-lang")).toContainText("Poort 443 (TCP) mag naar binnen"); await expect(root.locator(".ond-lang")).toContainText("Al het andere blijft buiten"); await shot(page, "firewall");
   // De terugveeg gaat één stap terug: eerst de server, dan de lijst.
   await page.evaluate(() => (window as any).__eigenBack()); await expect(root.locator("h2")).toHaveText("Hetzner Falkenstein");
-  await page.locator("#menuPad").getByRole("link", { name: "Alle onderdelen" }).click(); await expect(root.locator("[data-lijst] .ond-rij")).toHaveCount(5); await expect(page).toHaveURL(/#instellingen\/onderdelen$/);
+  await page.locator("#kopTerug").click(); await expect(root.locator("[data-lijst] .ond-rij")).toHaveCount(5); await expect(page).toHaveURL(/#instellingen\/onderdelen$/);
   expect(errors).toEqual([]);
 });
 
@@ -57,8 +58,8 @@ test("verversen, een onderdeel dat er niet meer is, en alles bij één aanbieder
 });
 
 test("van Updates naar een server: het pad erboven wijst de lijst aan, en in het Engels klopt het ook", async ({ page }) => {
-  const { root } = await open(page, "instellingen/zekerheid"); await page.evaluate(() => { location.hash = "instellingen/onderdelen/data-1"; }); await expect(root.locator("h2")).toHaveText("Hetzner Falkenstein");
+  const { root } = await open(page, "instellingen/zekerheid"); await expect(page.locator('section[data-sec="zekerheid"]')).toBeVisible(); await page.evaluate(() => { location.hash = "instellingen/onderdelen/data-1"; }); await expect(root.locator("h2")).toHaveText("Hetzner Falkenstein");
   await page.locator("#menuPad").getByRole("link", { name: "Alle onderdelen" }).click(); await expect(root.locator("[data-lijst] .ond-rij")).toHaveCount(5); await expect(page).toHaveURL(/#instellingen\/onderdelen$/);
   const en = await inTaal(page, "en"); await en.route(/\/api\/cluster\/onderdelen\/[^/?]+/, (r) => r.fulfill({ json: onderdeel("data-1")! })); await en.evaluate(() => { location.hash = "instellingen/onderdelen/data-1"; });
-  const r = en.locator('section[data-sec="onderdelen"]'); await expect(r).toContainText("Your cloud thinks the size is cx23, the provider shows cx33."); await expect(r).toContainText("According to Hetzner Cloud"); await expect(r).toContainText("Main server"); await shot(en, "engels");
+  const r = en.locator('section[data-sec="onderdelen"]'); await expect(r).toContainText("Your cloud thinks the size is cx23, the provider shows cx33."); await expect(r).toContainText("According to Hetzner Cloud"); await expect(r).toContainText("Main server"); await expect(r).toContainText("IP address"); await r.locator("summary", { hasText: "What changed" }).click(); await expect(r.locator(".ond-log")).toContainText("Size: was cx23, now cx33"); await expect(r.locator(".ond-log")).not.toContainText(" om "); await shot(en, "engels");
 });

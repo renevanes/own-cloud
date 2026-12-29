@@ -134,5 +134,12 @@
  "Je cloud haalde een server weg": "Your cloud removed a server",
  "Alles wat er staat, is in gebruik.": "Everything there is in use.",
  "Kost misschien onnodig geld": "May cost money for nothing",
- "Kopie van een schijf": "Copy of a disk"
+ "Kopie van een schijf": "Copy of a disk",
+ "IP-adres": "IP address",
+ "IP-adressen": "IP addresses",
+ "IPv6-adres": "IPv6 address",
+ "DNS-regels": "DNS records",
+ "SSH-sleutel": "SSH key",
+ "SSH-sleutels": "SSH keys",
+ "{0} om {1}": "{0} at {1}"
 }

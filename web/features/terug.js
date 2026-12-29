@@ -93,7 +93,7 @@ export function createTerug({ naarScherm }, delen) {
     const [deel, sec] = nu.split("/"), vorige = pad.at(-2), [vorigDeel, vorigSec] = vorige?.split("/") ?? [];
     const plek = deel === "nodes" ? deel : deel === "instellingen" ? sec : null, ding = deel === "instellingen" && schoon(location.hash).startsWith(`${nu}/`), weg = plek ? [...delen.menu.weg(plek), ...(ding ? [nu] : [])] : [];
     const viaMenu = !vorige || vorige === weg.at(-1) || vorigDeel === "instellingen" && (!vorigSec || delen.menu.isLijst(vorigSec));
-    strook.hidden = !plek || viaMenu; if (strook.hidden) return;
+    strook.hidden = !plek || viaMenu; strook.classList.toggle("diep", !!ding); if (strook.hidden) return;
     strook.replaceChildren(...weg.map((naar, i) => {
       const a = document.createElement("a"); a.href = `#${naar}`; a.textContent = naam(naar);
       a.onclick = (e) => {

@@ -33,7 +33,7 @@ const WAARDE = {
   "fw-stand": { dicht: "Dicht, behalve wat nodig is", open: "Staat met opzet open", proef: "Wordt uitgeprobeerd", fout: "Kon niet worden ingesteld" },
 };
 const LANG = new Set(["regels", "records"]);
-const WAT = { naam: "Naam", stand: "Status", type: "Formaat", regio: "Plek", gb: "Schijf in GB", maand: "Prijs per maand", cpus: "Aantal vCPU", ram: "Geheugen in GB", label: "Label", aan: "Zit vast aan" };
+const WAT = { naam: "Naam", stand: "Status", formaat: "Formaat", regio: "Plek", gb: "Schijf in GB", maand: "Prijs per maand", cpus: "Aantal vCPU", ram: "Geheugen in GB", label: "Label", aan: "Zit vast aan" };
 /** Waardoor iets veranderde. */
 const DOOR = {
   update: "Door een update van je cloud", prijs: "De aanbieder rekent een andere prijs", wissel: "Een andere server nam de leiding", cloud: "Door je cloud zelf", misschien: "Door je cloud, of met de hand bij de aanbieder", buiten: "Niet door je cloud gedaan", account: "Hoort niet bij je cloud",
@@ -118,7 +118,7 @@ function maak({ api, esc, section, me, houdBij }) {
   const uitLog = (feit, v) => (feit === "maand" ? eur(Number(v)) : feit === "regels" ? v.split("\n").map(regelZin).join(", ") : feit === "aan" ? stukNaam(v) : v.split("\n").map((x) => waarde(feit, x)).join(", "));
   function watTekst(w) {
     if (w.wat === "nieuw") return "Is erbij gekomen"; if (w.wat === "weg") return "Is er niet meer"; if (w.wat === "terug") return "Is er weer";
-    const feit = w.wat.replace(/^feit:/, ""), naam = FEIT[feit] && w.wat !== feit ? FEIT[feit] : WAT[feit] ?? feit, oud = w.oud === null ? "" : uitLog(feit, w.oud), nieuw = w.nieuw === null ? "" : uitLog(feit, w.nieuw);
+    const feit = w.wat.replace(/^feit:/, ""), naam = FEIT[feit] && w.wat !== feit ? FEIT[feit] : WAT[feit === "type" ? "formaat" : feit] ?? feit, oud = w.oud === null ? "" : uitLog(feit, w.oud), nieuw = w.nieuw === null ? "" : uitLog(feit, w.nieuw);
     if (!oud) return `${naam}: ${nieuw} erbij`; if (!nieuw) return `${naam}: ${oud} eraf`;
     return `${naam}: eerst ${oud}, nu ${nieuw}`;
   }

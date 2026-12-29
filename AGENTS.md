@@ -106,6 +106,8 @@ Lijsten waar iedereen iets aan toevoegt, ontstaan uit de bestanden zelf. Werk er
   `web/features/vantelefoon.js` dat met één regel. In teksten: "in je cloud", "op deze telefoon" (alleen in de app) en "op dit apparaat" (overal). `test/cloudoftelefoon.test.ts` bewaakt dit.
 - **Schermen die samenhangen**: verandert een keuze op jouw scherm iets op een ander scherm, zet dat dan als één regel in `web/shared/verband.js`. Onder allebei de schermen komt het vanzelf bij
   "Hangt samen met", met een link ernaartoe. Volgt jouw scherm op een ander (eerst je mensen, dan een groep), dan is het een regel in `VOLGT`. Hoe het daar nu staat ("Goede balans", "3 servers") is een regel in `nuVan` (`src/verband.ts`). Schrijf dus geen losse "zie ook" in een scherm.
+- **Een server, schijf, adres of opslag noemen**: maak er een link van met `onderdeelLink(…)` (`web/shared/onderdeellink.js`; het nummer van de server of de naam van de opslag is genoeg). Daar staat alles
+  erover. Alleen voor de eigenaar. Een nieuw gegeven of een andere aanbieder: PROVIDERS.md, "Alle onderdelen".
 - **Een weergave kiezen** die je vaak wisselt (dag of week, lijst of tegels): `maakWeergavekiezer` (`web/shared/weergavekiezer.js`, voorbeeld `web/features/agendakiezer.js`).
   Vaste keuzes (`web/shared/gedrag.js`) staan meteen achter het tandwiel van die app: een regel met `binnen` in `web/shared/menu.js`. Neem dat ook
   voor een scherm met één knop of een paar keuzes, in plaats van een eigen scherm.
