@@ -1,0 +1,10 @@
+{
+ "{0} heeft nu geen geschikte server. Kies een andere aanbieder.": "{0} has no suitable server right now. Choose another provider.",
+ "In je opslag staat geen back-up, of geen enkele opslag antwoordt. Zonder back-up kan je cloud niet verder.": "There is no backup in your storage, or none of your storage answers. Your cloud can't continue without a backup.",
+ "Je cloud draait gewoon. Verhuizen doe je in je cloud, bij Profiel.": "Your cloud is running normally. You move it in your cloud, under Profile.",
+ "{0} heeft nu geen server met {1} GB schijf, en dat heeft je cloud nodig. Kies een andere aanbieder.": "{0} has no server with a {1} GB disk right now, and your cloud needs that. Choose another provider.",
+ "Kies een aanbieder uit de lijst.": "Choose a provider from the list.",
+ "Kies eerst een plek.": "Choose a place first.",
+ "Vul nog in: {0}.": "Still to fill in: {0}.",
+ "Je aanbieder regelt waar je cloud draait. Vraag het daar, of stap over.": "Your provider decides where your cloud runs. Ask them, or switch."
+}

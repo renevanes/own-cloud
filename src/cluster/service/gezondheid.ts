@@ -3,6 +3,7 @@ import * as health from "../../health.js";
 import { lastSeq } from "../changelog.js";
 import { voorkeur } from "../profiel.js";
 import * as updates from "../updates.js";
+import { oudeStaanBij } from "../oudeservers.js";
 import { place } from "../places.js";
 import { dienstAdres } from "../dienstadres.js";
 import { kostenControles, kostenRonde, overzicht } from "../../kosten.js";
@@ -39,6 +40,7 @@ export function healthInfo(cluster: ClusterService): health.ClusterInfo {
     recovery: cluster.recoveryInfo(),
     drillEveryDays: ritme(cluster, "terug"),
     eenBackup: voorkeur(cluster)?.kopie === 0,
+    oude: oudeStaanBij(cluster),
     dataReady: ready.filter((n) => n.kind === "data").length,
     witnessReady: ready.filter((n) => n.kind === "witness").length,
     telefoon: telefoonGezond(cluster),

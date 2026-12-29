@@ -96,6 +96,8 @@ export interface ClusterInfo {
   update?: { current?: string; window?: [number, number]; komt?: { version: string; om: number } | null; available: string | null; mode: string; rustig?: boolean; failed: { version: string; node: string; error: string; terug?: boolean; backup?: boolean; proef?: boolean } | null; running: boolean; proef?: { tot: number; op: string; van: string } | null; naar?: string | null; terug?: boolean; teruggegaan?: { van: string; tot: number } | null; checkError: string | null; /** Zijn de versies echt (cluster/uitgave.ts)? `na`: zoveel servers weten het zeker, van de `van`. */ echt?: { onecht: { version: string; waarom: string } | null; na: number; van: number } | null };
   /** Firewall van de aanbieder per server die er een heeft; null = nog niet geprobeerd. */
   firewall?: ("dicht" | "open" | "proef" | "fout" | null)[];
+  /** Bij welke aanbieders nog een server staat van voor een storing (cluster/oudeservers.ts). */
+  oude?: string[];
   /** Controles op budget en tegoed (src/kosten.ts). */
   costs?: Check[];
 }
@@ -357,6 +359,8 @@ export async function runChecks(cluster: ClusterInfo | null): Promise<Check[]> {
   const nodesOk = cluster.dataReady >= cluster.wantData && cluster.witnessReady >= cluster.wantWitness && !cluster.unreachable.length;
   checks.push({ id: "cluster.nodes", group: "Servers", title: "Genoeg servers actief", status: nodesOk ? (cluster.telefoon && !cluster.telefoon.stemt && cluster.telefoon.stilH >= 24 ? "warn" : "ok") : cluster.dataReady >= 1 ? "warn" : "fail",
     detail: serversZin(cluster, nodesOk) });
+  if (cluster.oude?.length) checks.push({ id: "cluster.oude", group: "Servers", title: "Oude servers van voor de storing", status: "warn",
+    detail: `Bij ${cluster.oude.join(" en ")} staat nog een server van voor de storing. Hij doet niets meer, maar kan nog geld kosten. Mis je niets, haal hem dan weg bij Mijn cloud, Servers en aanbieders, Alle onderdelen.` });
   const lang = cluster.lang?.[0];
   if (lang) { const min = Math.round((Date.now() - lang.sinds) / 60_000), duur = min < 120 ? `${min} minuten` : `${Math.round(min / 60)} uur`;
     checks.push({ id: "cluster.lang", group: "Servers", title: "Een taak duurt lang", status: "warn", detail: `${lang.titel}: al ${duur} bezig. De rest van je cloud gaat gewoon door.` }); }

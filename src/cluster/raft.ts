@@ -44,13 +44,13 @@ export interface RaftHooks {
   onFollower?: () => void;
   /** Lokale log wijkt af of is te ver achter: herstel vanaf opslag nodig. */
   onNeedsRestore?: (reason: string) => void;
-  onAppended?: (info: { uploadedSeq: number; lastSeq: number; entries: Entry[] }) => void;
+  onAppended?: (info: { uploadedSeq: number; lastSeq: number; entries: Entry[]; opvolging?: number }) => void;
   /** Overige berichttypes (join, mail afleveren, status …). */
   onMessage?: (msg: { type: string } & Record<string, unknown>) => Promise<unknown> | unknown;
   /** Vóór een geplande overdracht, terwijl er nog geschreven mag worden: wat het doel nog nodig heeft alvast klaarzetten. */
   voorOverdracht?: () => Promise<void>;
   /** Wordt in elke heartbeat meegestuurd (bijv. tot waar de opslag bijgewerkt is). */
-  leaderExtras?: () => { uploadedSeq: number };
+  leaderExtras?: () => { uploadedSeq: number; opvolging?: number };
   /** De lijnen met telefoons die mee kunnen stemmen (telefoon/lijn.ts). */
   telefoons?: Telefoonlijnen;
 }
@@ -96,6 +96,9 @@ export class RaftNode {
   private transferring = false;
   /** Heeft deze leider alles wat al bevestigd was? Tot dan houdt hij wel de leiding, maar schrijft hij niet. */
   private bij = true;
+  private gesloten = false;
+  /** Ging je cloud ergens anders verder? */
+  get opgevolgd() { return this.gesloten; }
   /** Nam deze server de leiding over omdat de vorige stil bleef? Bij een geplande overdracht is dit leeg. */
   overgenomen: { van: string; ts: number; stil: number; term: number } | null = null;
   private stilte: { van: string; sinds: number } | null = null;
@@ -216,7 +219,7 @@ export class RaftNode {
     this.log?.setTerm(this.term);
     this.log?.ensureSequence(last.seq);
     this.peers.clear();
-    this.bij = !this.log || !this.hooks.voorSchrijven;
+    this.bij = !this.gesloten && (!this.log || !this.hooks.voorSchrijven);
     this.updateLease(Date.now());
     console.log(`👑 ${this.self.id} is leider (term ${this.term}, seq ${last.seq})`);
     try { this.hooks.onLeader?.(this.term); } catch (e) { console.error(e); }
@@ -227,9 +230,16 @@ export class RaftNode {
     let ok = true;
     // Een onverwachte fout mag de cloud niet blijvend op slot zetten.
     try { ok = await this.hooks.voorSchrijven!(term); } catch (e) { console.error("Inhalen mislukt:", e); }
-    if (!ok || this.role !== "leader" || this.term !== term) return;
+    if (!ok || this.gesloten || this.role !== "leader" || this.term !== term) return;
     this.bij = true;
     this.log?.setLease(this.transferring ? 0 : this.leaseUntil);
+  }
+
+  /** Je cloud ging op een andere plek verder (opvolging.ts): vanaf nu neemt deze niets meer aan. Hij blijft leider, zodat geen andere oude server het overneemt. */
+  opSlot() {
+    this.gesloten = true;
+    this.bij = false;
+    this.log?.setLease(0);
   }
 
   private stepDown(newTerm?: number) {
@@ -283,7 +293,7 @@ export class RaftNode {
   /** Welke telefoon nu mee kan stemmen (telefoon/stem.ts). Zolang de vorige wisseling nog loopt, verandert er niets. */
   private kiesTelefoon(leden: Member[], nu: number): string | null {
     const mag = leden.filter((m) => m.telefoon).map((m) => m.id);
-    if (!mag.length || !metTelefoon(leden)) return this.telefoon.geen();
+    if (this.gesloten || !mag.length || !metTelefoon(leden)) return this.telefoon.geen(); // op slot: je telefoon hoort bij de cloud die verderging
     if (this.eerder.length) return this.telefoon.stemt;
     const r = this.peers.get(leden.find((m) => !m.telefoon && m.voter && m.id !== this.self.id)?.id ?? ""), er = this.telefoonsEr();
     return this.telefoon.kies({ nu, reserve: { gehoord: r?.lastContact ?? 0, bij: !!r && r.ackSeq >= (this.log?.last().seq ?? 0) - 50 }, lijnen: mag.flatMap((id) => (er.has(id) ? [{ id, sinds: er.get(id)! }] : [])) });
@@ -537,7 +547,7 @@ export class RaftNode {
     try {
       const r = this.log.apply(req.prevSeq, req.prevTerm, req.entries);
       if (r < 0) return { term: this.term, ok: false, accepted: true, lastSeq: lastSeq() };
-      this.hooks.onAppended?.({ uploadedSeq: req.uploadedSeq, lastSeq: r, entries: req.entries });
+      this.hooks.onAppended?.({ uploadedSeq: req.uploadedSeq, lastSeq: r, entries: req.entries, opvolging: req.opvolging });
       return { term: this.term, ok: true, accepted: true, lastSeq: r };
     } catch (e) {
       if (e instanceof ConflictError) {
@@ -582,6 +592,7 @@ export class RaftNode {
       leaderSince: this.role === "leader" ? this.leaderSince : null,
       members: this.servers,
       telefoon: this.stemtTelefoon,
+      ...(this.gesloten ? { opgevolgd: true } : {}),
       draaitMs: Date.now() - this.gestart as number | undefined, // oudere versies sturen dit niet mee
       haperingen: this.haperingen.map((h) => ({ geleden: Date.now() - h.ts, ms: h.ms, ...(h.wat ? { wat: h.wat } : {}) })) as { geleden: number; ms: number; wat?: string }[] | undefined,
       peers: Object.fromEntries([...this.peers].map(([id, p]) => [id, { ackSeq: p.ackSeq, lastContact: p.lastContact }])),
@@ -593,7 +604,7 @@ export type RaftStatus = ReturnType<RaftNode["status"]>;
 
 interface AppendReq {
   term: number; leaderId: string; prevSeq: number; prevTerm: number; entries: Entry[];
-  durableSeq: number; uploadedSeq: number; members: Member[]; needsRestore?: boolean;
+  durableSeq: number; uploadedSeq: number; members: Member[]; needsRestore?: boolean; opvolging?: number;
 }
 interface VoteReq { term: number; candidateId: string; lastSeq: number; lastTerm: number; transfer?: boolean; /** Alleen vragen: er verandert niets. */ peil?: boolean }
 interface VoteResp { term: number; granted: boolean; /** Deze server heeft wijzigingen die de vrager mist. */ achter?: boolean }

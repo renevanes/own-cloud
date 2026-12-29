@@ -26,7 +26,7 @@ export function kan(svc: ClusterService, r: Bewaard) {
     naam: r.weg ? null : { eigen: eigenVan(svc, r) },
     herstart: n && kanHerstart(svc, n) ? { niet: waaromNiet(svc, n), data: tel("data"), beslist: tel("witness") + (svc.raft.stemtTelefoon ? 1 : 0) } : null,
     groter: !!n && kanGroter(svc, n) && !beheerd(svc),
-    weg: isRest(r) && !beheerd(svc) ? { niet: waaromBlijft(svc, r) } : null,
+    weg: isRest(svc, r) && !beheerd(svc) ? { niet: waaromBlijft(svc, r) } : null,
   };
 }
 

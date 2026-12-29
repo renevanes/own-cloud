@@ -110,7 +110,7 @@ Het staat uit tot de eigenaar een telefoon koppelt bij Meebeslissen.
 | Een opslag-aanbieder | Uploads naar die opslag wachten | De andere opslag loopt door; de achterstand wordt later ingehaald |
 | DNS-aanbieder | Niets, zolang de tweede DNS werkt | Zones bij 2 aanbieders, beide door de app bijgewerkt |
 | GitHub | Alleen geen nieuwe versies | Het programma en de code staan in je eigen opslag; ook een eerste server kan daaruit beginnen (*Het programma in je eigen opslag*) |
-| Alle servers tegelijk | Uren, niet dagen | `eigen wake` herstelt uit de opslag; het cluster bouwt zichzelf weer op |
+| Alle servers tegelijk | Uren, niet dagen | *Ergens anders verder* in Beheer begint op een plek die je zelf kiest; `eigen wake` herstelt uit de opslag; het cluster bouwt zichzelf weer op |
 | Jouw laptop | Niets | De CLI is alleen nodig om te wekken; `eigen.json` staat in Bitwarden |
 | **Je hoofdsleutel** | **Alles onleesbaar** | `eigen key` → op papier, op 2 plekken. Zonder sleutel geen herstel, ook niet door jou. |
 
@@ -120,6 +120,8 @@ Het staat uit tot de eigenaar een telefoon koppelt bij Meebeslissen.
 
 Na de start blijft de console nuttig:
 - **Wakker maken** als alles slaapt (de console is dan het enige dat nog "leeft" — draai hem eventueel op een Raspberry Pi thuis).
+- **Ergens anders verder** (`src/console/verder.ts`, `web-console/verder.js`): geeft geen enkele server antwoord, of slaapt je cloud, dan kies je zelf een aanbieder, een plek en een grootte, ook bij een aanbieder waar je
+  nog niets had. De cloud begint daar met één server en de laatste back-up; meer servers kies je daarna bij Profiel. Hoeveel schijf je cloud nodig heeft staat in `manifest.enc` (`schijf`), dus een server waar niet alles op past valt af. Beheer begint er nooit uit zichzelf mee.
 - **Back-up testen vanaf je eigen computer**: herstel uit elke opslag, buiten het cluster om.
 - **Database downloaden** (ook naar een eerder moment).
 - **Instellingen**: wijzigingen in opslag, aanbieders, DNS of relay worden ondertekend naar het draaiende cluster gestuurd.
@@ -269,6 +271,18 @@ Zware acties mogen de cloud niet laten omvallen, en valt er toch een server om, 
 
 Naspelen met echte processen en een echte Caddy: `CADDY=/pad/naar/caddy npx tsx scripts/proef-storing.ts 1000`. Gemeten op 26-12-2026, met een lopende
 import en een hoofdserver die een halve minuut wegblijft en daarna alles terughaalt: aan beide deuren 8 tot 10 seconden geen antwoord (vóór deze aanpak: 36 seconden bij de hoofdserver, zolang hij weg was).
+
+### Een cloud die terugkomt nadat je ergens anders verderging
+
+Ging je cloud op een andere plek verder, dan kan de oude later toch weer aangaan: een storing die voorbij is, of een server die je vergat. Twee clouds met dezelfde gegevens mogen nooit allebei leiden.
+
+- **Het briefje** (`src/cluster/opvolging.ts`): begint een cloud ergens met een back-up, dan zet hij in elke opslagplaats `opvolging.enc` met het tijdstip. Zijn eigen tijdstip staat alleen in de instellingen op de server
+  zelf en gaat met de hartslag naar de andere servers, nooit in de database: die komt immers uit de back-up van de oude.
+- **Op slot**: een leider kijkt bij het begin en daarna elke minuut. Staat er een later tijdstip dan het zijne, dan neemt hij niets meer aan, verstuurt hij niets en zegt hij dat je cloud nu ergens anders draait. Dat blijft zo na
+  een herstart. Geeft geen enkele opslag antwoord, dan gaat een cloud die draait gewoon door: een storing bij de opslag mag je cloud niet stilzetten.
+- **De oude servers** (`src/cluster/oudeservers.ts`): de nieuwe cloud zet ze uit zodra de aanbieder weer antwoordt, en haalt ze niet weg. Er kan iets op staan van na de laatste back-up. Weghalen doet de eigenaar, met zijn
+  wachtwoord, bij *Alle onderdelen*. Zolang ze er staan rekent de aanbieder ze meestal door.
+- **Eerlijk**: een oude leider merkt het pas als hij de opslag weer kan lezen, dus binnen ongeveer een minuut. Wat hij in die minuut aanneemt, staat alleen op die oude server.
 
 ## Eigen servers
 

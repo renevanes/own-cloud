@@ -132,7 +132,7 @@ async function main() {
       const [provider = first?.provider, region = first?.region, size = first?.size] = pos;
       if (!provider || !region || !size) throw new Error("Geef aanbieder, regio en grootte op: eigen wake hetzner fsn1 cx23");
       console.log(`⏰ Wekken bij ${provider}/${region} (${size})…`);
-      const { info } = await provisionFirstNode(c, { provider, region, size, term: (m?.term ?? 0) + 1 });
+      const { info } = await provisionFirstNode(c, { provider, region, size, term: (m?.term ?? 0) + 1, oudBewaren: !!m && m.state !== "asleep" });
       console.log(`✅ Server ${info.serverId} (${info.ipv4}) start op, herstelt de data en vult het cluster daarna zelf aan volgens het beleid.`);
       break;
     }

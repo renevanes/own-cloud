@@ -199,7 +199,7 @@ export async function renderDash() {
     side.innerHTML = `
       <h1>${TITEL[s.state]}</h1>${s.live?.update?.current ? `<p class="cloudversie">Cloudversie <b>${esc(s.live.update.current)}</b></p>` : ""}<p class="state">${zin(s, nodes)}</p>
       <div class="actions">
-        ${openKnop(s)}${wekKnop(s)}
+        ${openKnop(s)}${wekKnop(s)}${["asleep", "unreachable"].includes(s.state) ? `<a class="btn" href="#verder">Ergens anders verder</a>` : ""}
         ${s.state === "awake" && s.live?.update?.available && !s.live.update.running ? `<button class="btn" id="upd">Bijwerken naar ${esc(s.live.update.available)}</button>` : ""}
         ${tel ? "" : onderhoud(s)}
         <a class="btn" href="#wachtwoorden">Wachtwoorden</a>

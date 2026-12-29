@@ -22,6 +22,7 @@ const { herstartStap, HERSTART_MAX, machine, waaromNiet } = await import("../src
 const { place } = await import("../src/cluster/places.js");
 const { metErbij } = await import("../src/cluster/costs.js");
 const { achtergebleven, kost } = await import("../src/cluster/onderdelen/prijs.js");
+const { oudeRonde, oudeServers, oudeStaanBij } = await import("../src/cluster/oudeservers.js");
 const { profielRonde } = await import("../src/cluster/profiel.js");
 
 const PW = "een-goed-wachtwoord-123", MIN = 60_000, UUR = 60 * MIN;
@@ -101,6 +102,22 @@ test("opruimen: alleen met het wachtwoord, alleen wat los is, en alleen als dat 
   assert.equal((await haalWeg("a1")).code, 200); assert.ok(!alles(svc).some((x) => ["d2", "a1"].includes(x.nummer)));
   st.l = st.l.filter((x) => x.nummer !== "a1"); await leesNu(svc, "proef", Date.now() + 90 * MIN); assert.ok(alles(svc).some((x) => x.nummer === "d2")); assert.ok(!alles(svc).some((x) => x.nummer === "a1"));
   assert.ok(db.prepare("SELECT 1 FROM security_events WHERE soort = 'resten-weg' AND detail = 'thuis oude schijf'").get());
+});
+
+test("een oude server van voor een storing: gaat uit, blijft staan, en gaat pas weg met het wachtwoord", async () => {
+  const uit: string[] = [], gewist: string[] = []; let staat = ["n-oud", "n-weg"], antwoord = true;
+  const p = { list: async () => { if (!antwoord) throw new Error("storing"); return staat.map((nodeId) => ({ serverId: "x", nodeId })); }, power: async (n: string, aan: boolean) => { uit.push(`${n} ${aan}`); }, destroy: async (n: string) => { gewist.push(n); } };
+  const eerder = svc.provider; svc.provider = () => p;
+  const oud = (i: string, serverId: string) => ({ id: i, provider: "proef", region: "a", country: "NL", serverId, sinds: 1 });
+  setSetting("oude_servers", JSON.stringify([oud("n-oud", "zone-1/S8"), oud("n-weg", "s7")]));
+  st.l.push({ soort: "server", nummer: "s8", naam: "thuis n-oud", stand: "aan", labels: { cluster: "thuis", node: "n-oud" } }); await leesNu(svc, "proef", Date.now() - UUR);
+  // De aanbieder ligt er nog uit: niets veranderd. Daarna staat er nog een, en die gaat één keer uit.
+  antwoord = false; await oudeRonde(svc); assert.equal(oudeServers(svc).length, 2); assert.deepEqual(oudeStaanBij(svc), []);
+  antwoord = true; staat = ["n-oud"]; await oudeRonde(svc); await oudeRonde(svc); assert.deepEqual([oudeServers(svc).map((x) => x.id), uit, oudeStaanBij(svc)], [["n-oud"], ["zone-1/S8 false"], ["Proef"]]);
+  assert.deepEqual((await een("s8")).kan.weg, { niet: null }); assert.equal((await een("s1")).kan.weg, null, "de server van nu niet");
+  assert.equal((await haalWeg("s8", "fout")).code, 400); assert.deepEqual(gewist, []);
+  assert.equal((await haalWeg("s8")).code, 200); assert.deepEqual([gewist, oudeServers(svc)], [["zone-1/S8"], []]);
+  svc.provider = eerder;
 });
 
 test("alleen de eigenaar kan iets aanpassen", async () => {
