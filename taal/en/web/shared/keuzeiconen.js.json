@@ -11,6 +11,7 @@
  "Afgesloten": "Removed",
  "Raak ik niets kwijt?": "Is my data safe from loss?",
  "label:has(> :is(select, [type=time]))": "label:has(> :is(select, [type=time]))",
+ "Beleid en afspraken": "Policy and agreements",
  "Regels": "Lines",
  "Pakketten": "Parcels",
  "Meekijken": "Looking along",

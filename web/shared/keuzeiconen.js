@@ -142,7 +142,7 @@ export const TEKENS = {
   hulp: ["Hoe werkt het?", "Hoe werkt dit?", "Hoe dit werkt", "Zo werkt het", "Wat dit wel en niet is", "Waar gaat het over?", "Wanneer is meer nodig?", "En Google Workspace?", "Zo stel je dit in", "Zo maak je de export bij Google", "Zo maak je die daar aan", "Zo meld je Eigen Cloud daar aan", "Zo open je het bestand", "Vragen van mensen", "Zo stel je René Tools in", "Hoe het werkt", "Hoe dat werkt", "Hoe het werkt en wat je kunt kiezen", "Zo gaat het bij een storing", "Zo gaat een update bij jou", "Zo maak je het", "Waarom vindt een programma het niet?", "Waarom het even duurt", "Wat telt mee?", "Zo staat alles straks", "Wie is jouw noodhulp?", "Gevraagd", "Mis je iets?"],
   info: ["Goed om te weten", "Wat dit betekent", "Meer gegevens", "Soort", "Wat is het", "Waar dit bij hoort", "Gegevens en antwoorden", "Gegevens van dit kenmerk", "Versie", "Gegevens van de offerte", "Wat gaat er over?", "Dit gaat over"],
   lamp: ["Advies"],
-  regels: ["Regel", "Mag dit", "Waar mag het bij?", "Beleid en taken", "Melding uit een regel", "Als alles klopt wat je invult", "Wat altijd vast staat"],
+  regels: ["Regel", "Mag dit", "Waar mag het bij?", "Beleid en taken", "Melding uit een regel", "Als alles klopt wat je invult", "Wat altijd vast staat", "Beleid en afspraken"],
   instellingen: ["Zelf kiezen", "Jouw keuze", "Gewoon", "Wat geldt er?", "Instellingen", "Beheer van de cloud", "Zelf kiezen per handeling"],
   vink: ["In gebruik", "Alles", "Wat je nu gebruikt", "Voor je geregeld", "Eerder beslist", "Ik heb dit gelezen en ik onderteken het", "Meer dan één keuze mag"],
   plus: ["Toevoegen", "Postvak toevoegen", "Ook wat er later bij komt", "Nog niet ingesteld"],

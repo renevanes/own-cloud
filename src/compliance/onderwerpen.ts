@@ -10,7 +10,7 @@
 import type { NormId } from "./normen.js";
 
 export type GroepId = "afspraken" | "toegang" | "gegevens" | "door" | "techniek" | "anderen";
-export const GROEPEN: [GroepId, string][] = [["afspraken", "Afspraken"], ["toegang", "Wie erbij kan"], ["gegevens", "Gegevens van mensen"], ["door", "Blijven werken"], ["techniek", "Servers en software"], ["anderen", "Leveranciers en gebouw"]];
+export const GROEPEN: [GroepId, string][] = [["afspraken", "Beleid en afspraken"], ["toegang", "Wie erbij kan"], ["gegevens", "Gegevens van mensen"], ["door", "Blijven werken"], ["techniek", "Servers en software"], ["anderen", "Leveranciers en gebouw"]];
 export type Lijst = "verwerkingen" | "risicos" | "voorvallen" | "leveranciers";
 export interface Onderwerp {
   id: string; groep: GroepId; naam: string; /** Waar het om gaat, in één of twee zinnen. */ wat: string;
