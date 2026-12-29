@@ -18,6 +18,7 @@ import { addFile, change, childByName, cleanName, cleanUploads, createFolder, de
 import { bestandErbij } from "../delen/erbij.js";
 import { stuurMap } from "./zip.js";
 import { inOmgevingSql, metOmgeving, openOmgeving, plaatsNieuw, plekVan } from "../omgevingen/index.js";
+import { gezien, houdtBij } from "./gezien.js";
 import { view, sendContent } from "./stuur.js";
 import { blocked, fail, getFile, type FileRow } from "./basis.js";
 import { plat } from "../plat.js";
@@ -60,6 +61,7 @@ export function bestandenRoutes(app: FastifyInstance) {
 
   /** Wat anderen met je delen, en de uitnodigingen die nog openstaan (aannemen gaat via /api/sharing/:id/respond). */
   app.get<{ Querystring: { omgeving?: number } }>("/api/bestanden/gedeeld", { schema: { querystring: object({ omgeving: integer(0) }) } }, async (req) => ({
+    ziet: sharedWith(uid(req), "accepted").some((f) => houdtBij(f.user_id)),
     items: sharedWith(uid(req), "accepted").map((f) => ({ ...f, plek: plekVan(uid(req), "bestand", f.id, f.user_id)?.id })).filter((f) => !req.query.omgeving || !f.plek || f.plek === req.query.omgeving).map((f) => ({ ...(f.plek ? { omgeving: f.plek } : {}), ...show(req, f, f.id), eigenaar: getUser(f.user_id)!.name, schrijven: f.role === "write", beheer: deeltNamens(f.user_id, uid(req)), delen: uitGroep(f.share) ? null : f.share })),
     uitnodigingen: sharedWith(uid(req), "invited").map((f) => ({ id: f.share, naam: f.name, isMap: !!f.is_folder, eigenaar: getUser(f.user_id)!.name, schrijven: f.role === "write" }))
       .concat(clouds.uitnodigingen(uid(req)).filter((u) => u.kind === "file").map((u) => ({ id: u.id, naam: u.name, isMap: true, eigenaar: u.owner, schrijven: u.role === "write" }))), // uit een andere cloud
@@ -86,7 +88,7 @@ export function bestandenRoutes(app: FastifyInstance) {
     const trail = term || q.prullenbak ? [] : pathOf(db, parent);
     return {
       pad: there?.root ? trail.slice(trail.findIndex((p) => p.id === there.root)) : trail,
-      ...(there && !there.owner ? { van: { naam: getUser(me)!.name, schrijven: there.write, beheer: deeltNamens(me, uid(req)) } } : {}),
+      ...(there && !there.owner ? { van: { naam: getUser(me)!.name, schrijven: there.write, beheer: deeltNamens(me, uid(req)), ziet: houdtBij(me) } } : {}),
       ...(there?.owner && kluismapVan(me, parent) ? { kluismap: kluismapVan(me, parent) } : {}),
       ...(parent === null && !q.prullenbak && !q.mappen && kluisgedrag.van(me).erbij === "ja" && heeftKluis(me) ? { kluis: { wacht: term ? 0 : wachtend(me, kijktMee) } } : {}),
       gedeeld: sharedWith(uid(req), "accepted").length + sharedWith(uid(req), "invited").length + clouds.mappen(uid(req)),
@@ -102,14 +104,14 @@ export function bestandenRoutes(app: FastifyInstance) {
   app.get<{ Params: { id: string }; Querystring: { download?: string } }>("/api/bestanden/:id/inhoud/*", async (req, reply) => {
     const f = allowed(req, req.params.id).file;
     if (f.is_folder) throw fail(400, "Een map kun je niet openen als bestand");
-    return sendContent(req, reply, f, !!req.query.download);
+    gezien(f, { mens: uid(req) }, !!req.query.download); return sendContent(req, reply, f, !!req.query.download);
   });
 
   /** Een hele map als zipbestand. */
   app.get<{ Params: { id: string } }>("/api/bestanden/:id/zip", async (req, reply) => {
     const f = allowed(req, req.params.id).file;
     if (!f.is_folder) throw fail(400, "Dit is geen map");
-    return stuurMap(reply, f, "zip");
+    gezien(f, { mens: uid(req) }, true); return stuurMap(reply, f, "zip");
   });
 
   app.post<{ Body: { naam: string; map?: number | null; hergebruik?: boolean; hier?: boolean } }>("/api/bestanden/map", {

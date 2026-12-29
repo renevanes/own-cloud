@@ -17,6 +17,8 @@ registreerInstelling({ id: "meldingen-bewaren", naam: "Hoe lang meldingen in de 
   soort: "getal", vak: "bewaren", standaard: 30, strengst: langst, keuzes: [[30, "30 dagen"], [60, "60 dagen"], [90, "90 dagen"], [180, "Een half jaar"], [365, "Een jaar"]] });
 registreerInstelling({ id: "chat-bewaren", naam: "Hoe lang berichten in Chat blijven", icoon: "gesprek", uitleg: "Daarna gaan ze vanzelf weg, bij iedereen. Iedereen ziet in het gesprek hoe lang dat is.",
   soort: "getal", vak: "bewaren", standaard: 0, alleenCloud: true, keuzes: [[0, "Altijd"], [1825, "Vijf jaar"], [730, "Twee jaar"], [365, "Een jaar"], [90, "90 dagen"], [30, "30 dagen"]] });
+registreerInstelling({ id: "buiten-bewaren", naam: "Hoe lang blijft wat anderen bij je invullen", icoon: "schrijf", uitleg: "Antwoorden op je vragenlijsten, afspraken die iemand zelf maakte, aanvragen en vragen van klanten. De tijd telt vanaf dat het voorbij is. Daarna gaat het voorgoed weg, voor het eerst twee weken nadat je dit kiest.",
+  soort: "getal", vak: "bewaren", standaard: 0, strengst: (a: number, b: number) => (a && b ? Math.min(a, b) : a || b), keuzes: [[0, "Altijd"], [1095, "Drie jaar"], [730, "Twee jaar"], [365, "Een jaar"], [180, "Een half jaar"], [90, "90 dagen"], [30, "30 dagen"]] });
 registreerInstelling({ id: "rooster-bewaren", naam: "Hoe lang oude roosters blijven", icoon: "agenda", uitleg: "Daarna gaan de diensten van toen vanzelf weg. Een werkgever moet de uren een jaar kunnen laten zien.",
   soort: "getal", vak: "bewaren", standaard: 730, alleenCloud: true, keuzes: [[0, "Altijd"], [1825, "Vijf jaar"], [730, "Twee jaar"], [365, "Een jaar"]] });
 registreerInstelling({ id: "cloudlogboek", naam: "Hoe lang het logboek van de cloud blijft", icoon: "logboek", uitleg: "Wie wat wijzigde aan de cloud. Voor een bedrijf kan langer nodig zijn.",
@@ -52,6 +54,8 @@ export const eldersUren = () => cloudGeldt("elders-kopie") as number;
 export const linkDuur = (userId: number) => geldt("link-duur", userId).waarde as number;
 /** 0 = altijd. */
 export const chatDagen = () => cloudGeldt("chat-bewaren") as number;
+/** 0 = altijd. */
+export const buitenDagen = (userId: number) => geldt("buiten-bewaren", userId).waarde as number;
 export const roosterDagen = () => cloudGeldt("rooster-bewaren") as number;
 export const logboekDagen = () => cloudGeldt("cloudlogboek") as number;
 export const centraallogDagen = () => cloudGeldt("centraallog") as number;

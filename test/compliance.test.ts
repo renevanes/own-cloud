@@ -15,6 +15,7 @@ const { alles, maatregelen, standVan, teDoen, verklaar, verloop } = await import
 const { MENU } = await import(new URL("../web/shared/menu.js", import.meta.url).href);
 
 const UUR = 36e5, DAG = 864e5;
+(await import("../src/compliance/lekken.js")).BRON.adres = ""; // geen echt nieuws ophalen in een proef
 let app: Awaited<ReturnType<typeof buildApp>>, owner = "", lid = "", lidId = 0;
 const call = (method: string, url: string, payload?: unknown, token = owner, headers = {}) => app.inject({ method: method as "GET", url, payload: payload as never, headers: { authorization: `Bearer ${token}`, ...headers } });
 const ok = (r: any, code = 200) => { assert.equal(r.statusCode, code, r.body); return r.json(); };
@@ -73,12 +74,12 @@ test("alleen de eigenaar wijzigt, een controleur kijkt mee en een ander ziet nie
 });
 
 test("vastleggen, opnieuw nakijken en de geschiedenis", async () => {
-  const nu = Date.now(), zoek = async (t = nu) => (await alles(undefined, t)).onderwerpen.find((o) => o.id === "kader")!;
-  ok(await call("POST", "/api/compliance/onderwerp/kader", { stand: "gedaan", tekst: " " }), 400); ok(await call("POST", "/api/compliance/onderwerp/bestaat-niet", { stand: "gedaan", tekst: "Zo doen we het" }), 404);
-  assert.equal((await zoek()).stand, "jij"); ok(await call("POST", "/api/compliance/onderwerp/kader", { stand: "gedaan", tekst: "Zo doen we het", maanden: 6 }));
-  assert.equal((await zoek(Date.now() + DAG)).stand, "goed"); assert.equal((await zoek(nu + 200 * DAG)).stand, "jij"); assert.deepEqual(teDoen(nu + 200 * DAG), { lek: false, vraag: false, opnieuw: 1 }); assert.equal(teDoen(Date.now())!.opnieuw, 0);
-  ok(await call("POST", "/api/compliance/onderwerp/kader", { stand: "leeg" })); assert.equal((await zoek()).verklaring, null);
-  assert.deepEqual(ok(await call("GET", "/api/compliance/onderwerp/kader")).eerder.map((v: any) => v.stand), ["leeg", "gedaan"], "wat er stond blijft te zien");
+  const nu = Date.now(), zoek = async (t = nu) => (await alles(undefined, t)).onderwerpen.find((o) => o.id === "wetten")!;
+  ok(await call("POST", "/api/compliance/onderwerp/wetten", { stand: "gedaan", tekst: " " }), 400); ok(await call("POST", "/api/compliance/onderwerp/bestaat-niet", { stand: "gedaan", tekst: "Zo doen we het" }), 404);
+  assert.equal((await zoek()).stand, "jij"); ok(await call("POST", "/api/compliance/onderwerp/wetten", { stand: "gedaan", tekst: "Zo doen we het", maanden: 6 }));
+  assert.equal((await zoek(Date.now() + DAG)).stand, "goed"); assert.equal((await zoek(nu + 200 * DAG)).stand, "jij"); assert.deepEqual(teDoen(nu + 200 * DAG), { lek: false, gemeld: false, vraag: false, opnieuw: 1 }); assert.equal(teDoen(Date.now())!.opnieuw, 0);
+  ok(await call("POST", "/api/compliance/onderwerp/wetten", { stand: "leeg" })); assert.equal((await zoek()).verklaring, null);
+  assert.deepEqual(ok(await call("GET", "/api/compliance/onderwerp/wetten")).eerder.map((v: any) => v.stand), ["leeg", "gedaan"], "wat er stond blijft te zien");
 });
 
 test("een maatregel volgt zijn onderwerpen, en kan niet van toepassing zijn", async () => {

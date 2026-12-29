@@ -59,6 +59,7 @@ export async function klant(id) {
     <dt>Gebruikers</dt><dd>${o.users}${o.extraUsers ? ` (waarvan ${o.extraUsers} extra)` : ""}</dd>
     <dt>Besteld</dt><dd>${dt(o.createdAt)}</dd>
     <dt>Betaald</dt><dd>${dt(o.paidAt)}</dd>
+    ${o.jaar ? `<dt>Een jaar vast</dt><dd>Tot ${dateStr(o.jaar.tot)}, ${euro(o.jaar.totaal)} vooruit betaald</dd>` : ""}
     ${o.endsAt ? `<dt>Loopt tot</dt><dd>${dateStr(o.endsAt)}</dd>` : ""}
     ${o.inviteCode ? `<dt>Uitnodiging</dt><dd class="mono">${esc(o.inviteCode)}</dd>` : ""}
     <dt>Bestelling</dt><dd class="mono">${esc(o.id)}</dd>
@@ -106,7 +107,7 @@ export async function klant(id) {
     suspend: ["Opschorten?", `De toegangssleutel van ${o.domain} wordt ingetrokken en de servers gaan uit. De gegevens blijven bewaard. De klant krijgt een mail.`, "Opschorten", true],
     resume: ["Hervatten?", "De klant krijgt een nieuwe sleutel; de app zet de servers weer aan.", "Hervatten", false],
     retry: ["Opnieuw proberen?", "Het klaarzetten gaat verder bij de stap die misging.", "Opnieuw proberen", false],
-    cancel: ["Opzeggen?", `Het abonnement van ${o.domain} stopt meteen bij Mollie. Alles blijft werken tot het einde van de betaalde maand. De klant krijgt een mail.`, "Opzeggen", true],
+    cancel: ["Opzeggen?", `Het abonnement van ${o.domain} stopt meteen bij Mollie. Alles blijft werken tot het einde van de betaalde maand, of van het jaar dat de klant vastlegde. De klant krijgt een mail.`, "Opzeggen", true],
   };
   $$("[data-act]").forEach((btn) => btn.onclick = async () => {
     const act = btn.dataset.act;

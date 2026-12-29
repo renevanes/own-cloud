@@ -5,6 +5,8 @@ import { type Ctx, bundleOf, setStep, withLock } from "./context.js";
 import { event, getCustomer, getOrder } from "./db.js";
 import { UserError } from "./fout.js";
 import { bestelSlot } from "./gereed.js";
+import { fromCents } from "./bedrag.js";
+import { jaarVan } from "./prijs/jaarstand.js";
 
 /** Een nieuwe betaallink voor deze bestelling. `naam`: hoe de klant bij Mollie komt te heten. */
 export async function eersteBetaling(ctx: Ctx, orderId: string, naam?: string): Promise<string> {
@@ -14,8 +16,9 @@ export async function eersteBetaling(ctx: Ctx, orderId: string, naam?: string): 
     mcid = (await ctx.apis.mollie.createCustomer(naam ?? klant.email, klant.email)).id as string;
     ctx.db.prepare("UPDATE customers SET mollie_customer_id = ? WHERE id = ?").run(mcid, klant.id);
   }
+  const jaar = jaarVan(ctx, o.id);
   const p = await ctx.apis.mollie.createPayment({
-    amount: { currency: "EUR", value: o.amount }, description: `Eigen Cloud ${bundleOf(ctx, o.bundle)?.title ?? o.bundle} — ${o.domain}`,
+    amount: { currency: "EUR", value: jaar ? fromCents(jaar.cents) : o.amount }, description: `Eigen Cloud ${bundleOf(ctx, o.bundle)?.title ?? o.bundle}${jaar ? ", een jaar" : ""} — ${o.domain}`,
     redirectUrl: betaaldUrl(ctx, o.id, "first"), webhookUrl: `${ctx.cfg.publicUrl}/v1/mollie/webhook`,
     customerId: mcid, sequenceType: "first", locale: "nl_NL", metadata: { orderId: o.id },
   });
