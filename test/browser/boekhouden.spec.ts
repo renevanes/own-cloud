@@ -16,7 +16,7 @@ test("boekhoudpakket: koppelen, kiezen vanaf wanneer, overzetten en wat er misgi
   await page.locator("#werkDlg [data-koppel]").click(); await expect(page).toHaveURL(/instellingen\/koppelingen/); await page.locator("[data-nieuw]").click(); await expect(page.locator("#koppelDlg")).toContainText("Moneybird"); await foto("koppelen"); await page.keyboard.press("Escape");
   Object.assign(st, { koppelingen: [{ id: "k1", naam: "Moneybird, Mijn zaak", dienst: "moneybird", fout: null }] });
   await page.goto("/#werk/geld"); await expect(rij).toContainText("Kies vanaf wanneer"); await rij.click(); await foto("instellen"); await page.locator("#werkDlg [name=vanzelf]").check(); await page.locator("#werkDlg button.primary").click();
-  expect(gevraagd).toEqual([{ koppeling: "k1", vanaf: "2026-10-01", vanzelf: true, keuzes: {} }]); await expect(page.locator("#boekStand")).toContainText("5 facturen om over te zetten"); await foto("klaar");
+  await expect.poll(() => gevraagd).toEqual([{ koppeling: "k1", vanaf: "2026-10-01", vanzelf: true, keuzes: {} }]); await expect(page.locator("#boekStand")).toContainText("5 facturen om over te zetten"); await foto("klaar");
   await page.locator("#werkDlg [data-stuur]").click(); await expect(page.locator("#werkDlg [data-stuk]")).toContainText("Drukkerij De <b>Pers</b>"); expect(ronde).toBe(2); await foto("fout");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true); await page.locator("#werkDlg [data-close]").click(); await expect(rij).toContainText("Eén factuur lukte niet"); expect(fouten).toEqual([]);
 });
