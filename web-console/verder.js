@@ -2,13 +2,15 @@
 import { $, api, busy, esc, eur, fieldInputs, formMsg, root, time } from "./basis.js";
 import { goHash } from "./terug.js";
 
-const keuze = { id: "", anders: false }, land = new Intl.DisplayNames([document.documentElement.lang || "nl"], { type: "region" });
+/** `wanneer`: het gekozen moment, zoals het in het veld staat; leeg = de laatste back-up. `inbraak`: er is iemand binnen geweest. */
+const keuze = { id: "", anders: false, wanneer: "", eerder: false, inbraak: false }, land = new Intl.DisplayNames([document.documentElement.lang || "nl"], { type: "region" });
 const ZIN = {
   weg: "Geen enkele server geeft antwoord. Duurt een storing maar een paar uur, wacht dan liever. Anders begint je cloud ergens anders met de laatste back-up.",
   half: "Je cloud werkt niet. Er antwoordt nog een server, maar die kan niet alleen verder. Duurt het nog maar kort, wacht dan liever. Anders begint je cloud ergens anders met de laatste back-up.",
   dicht: "Je cloud antwoordt op zijn eigen adres, maar Beheer komt er via dit netwerk niet bij. Probeer een ander netwerk, bijvoorbeeld de mobiele verbinding van je telefoon.",
   slaapt: "Je cloud slaapt. Hij kan ook op een andere plek wakker worden, met alles erop.",
   draait: "Je cloud draait gewoon. Verhuizen doe je in je cloud, bij Profiel.",
+  inbraak: "Zet je servers eerst uit bij je aanbieder. Je cloud begint dan ergens anders, met een back-up van voor de inbraak. Vervang daarna de sleutels van je aanbieders en je opslag.",
   leeg: "In je opslag staat geen back-up, of geen enkele opslag antwoordt. Zonder back-up kan je cloud niet verder.",
 };
 const kop = (lead, inhoud) => `<section class="center" style="max-width:620px"><h1>Waar gaat je cloud verder?</h1><p class="lead">${lead}</p>${inhoud}</section>`;
@@ -18,8 +20,12 @@ export async function renderVerder() {
   root.innerHTML = kop("Kijken hoe het met je cloud gaat…", "");
   let r; const weg = () => location.hash !== "#verder"; // wie intussen naar een ander scherm ging, krijgt dit er niet overheen
   try { r = await api("/api/verder"); if (weg()) return; } catch (e) { if (weg()) return; root.innerHTML = kop(esc(e.message), `<div class="actions">${terugKnop}</div>`); $("#back").onclick = () => goHash(""); return; }
+  Object.assign(keuze, { inbraak: false, eerder: false, wanneer: "" });
   if (["draait", "dicht", "leeg"].includes(r.toestand)) {
-    root.innerHTML = kop(ZIN[r.toestand], `<div class="actions">${terugKnop}</div>`); $("#back").onclick = () => goHash(""); return;
+    const kan = r.toestand !== "leeg" && r.aanbieders.length > 0;
+    root.innerHTML = kop(ZIN[r.toestand], `<div class="actions">${terugKnop}${kan ? `<button type="button" class="btn quiet" id="inbraak">Er is ingebroken in mijn cloud</button>` : ""}</div>`); $("#back").onclick = () => goHash("");
+    if (kan) $("#inbraak").onclick = () => { Object.assign(keuze, { inbraak: true, eerder: true }); teken(r); };
+    return;
   }
   teken(r);
 }
@@ -27,7 +33,7 @@ export async function renderVerder() {
 function teken(r) {
   const a = r.aanbieders.find((x) => x.id === keuze.id) ?? r.aanbieders[0], stil = r.opslag.filter((s) => !s.ok).map((s) => s.naam), groep = (naam, l) => (l.length ? `<optgroup label="${naam}">${l.map((x) => `<option value="${esc(x.id)}" ${x.id === a.id ? "selected" : ""}>${esc(x.naam)}</option>`).join("")}</optgroup>` : "");
   keuze.id = a.id;
-  root.innerHTML = kop(ZIN[r.toestand], `<form class="fields" id="f">
+  root.innerHTML = kop(ZIN[keuze.inbraak ? "inbraak" : r.toestand], `<form class="fields" id="f">
       ${r.gezien ? `<p class="muted" style="margin:0">Laatste teken van je cloud: ${time(r.gezien)}.${stil.length ? ` Geen antwoord van opslag ${esc(stil.join(", "))}.` : ""}</p>` : ""}
       <label>Aanbieder<select name="id">${groep("Sleutel in je kluis", r.aanbieders.filter((x) => x.sleutel))}${groep("Andere aanbieders", r.aanbieders.filter((x) => !x.sleutel))}</select></label>
       ${a.was && r.toestand !== "slaapt" ? `<p class="note warn" style="margin:0">Hier draaide je cloud. Ligt deze aanbieder eruit, kies dan een andere.</p>` : ""}
@@ -37,7 +43,7 @@ function teken(r) {
       <div class="actions" style="margin:0"><button class="btn primary">Plekken en prijzen bekijken</button>${terugKnop}</div>
     </form>`);
   const f = $("#f");
-  $("#back").onclick = () => goHash("");
+  $("#back").onclick = () => (keuze.inbraak ? renderVerder() : goHash(""));
   f.id.onchange = () => { Object.assign(keuze, { id: f.id.value, anders: false }); teken(r); };
   if ($("#anders")) $("#anders").onclick = () => { keuze.anders = true; teken(r); };
   f.onsubmit = async (e) => {
@@ -52,16 +58,30 @@ function plek(r, p, nu = p.plekken[0].id) {
   root.innerHTML = kop(`Je cloud begint bij ${esc(p.naam)} met één server. Meer servers kies je daarna in je cloud, bij Profiel.`, `<form class="fields" id="f">
       <label>Plek<select name="plek">${p.plekken.map((y) => `<option value="${esc(y.id)}" ${y.id === nu ? "selected" : ""}>${esc(y.plaats)}, ${esc(land.of(y.land))}</option>`).join("")}</select></label>
       <fieldset class="radios"><legend>Grootte</legend>${x.maten.map((m, i) => `<label class="check"><input type="radio" name="maat" value="${esc(m.size)}" ${i === gewoon ? "checked" : ""}> <span>${m.schijf ? `${m.ram} GB geheugen, ${m.schijf} GB schijf, ${prijs(m)}` : `${m.ram} GB geheugen, ${prijs(m)}`}</span></label>`).join("")}</fieldset>
-      <details class="adv"><summary>Wat er gebeurt</summary><ul>${r.toestand !== "slaapt" ? `<li>Je cloud haalt de laatste back-up terug. Wat daarna nog veranderde, kan weg zijn.</li><li>Komt je oude cloud terug, dan gaat die op slot. Weggooien doe je zelf.</li>` : `<li>Je cloud haalt alles terug uit je opslag.</li>`}<li>Je adres gaat vanzelf mee als je cloud je DNS bijhoudt. Anders zie je straks welk adres je aanpast.</li></ul></details>
+      ${keuze.inbraak ? "" : `<label>Welke back-up<select name="welke"><option value="">De laatste</option><option value="eerder" ${keuze.eerder ? "selected" : ""}>Van voor een moment dat ik kies</option></select></label>`}
+      <label id="wanneer" ${keuze.eerder ? "" : "hidden"}>Van voor<input type="datetime-local" name="wanneer" value="${esc(keuze.wanneer)}"><small class="muted">Kies een moment voordat er iets misging, liever iets te vroeg dan te laat.</small></label>
+      <details class="adv"><summary>Wat er gebeurt</summary><ul>${keuze.eerder ? `<li>Je cloud wordt zoals hij toen was. Wat daarna in je opslag kwam telt niet mee, maar blijft er wel staan.</li><li>Komt je oude cloud terug, dan gaat die op slot. Weggooien doe je zelf.</li>` : r.toestand !== "slaapt" ? `<li>Je cloud haalt de laatste back-up terug. Wat daarna nog veranderde, kan weg zijn.</li><li>Komt je oude cloud terug, dan gaat die op slot. Weggooien doe je zelf.</li>` : `<li>Je cloud haalt alles terug uit je opslag.</li>`}<li>Je adres gaat vanzelf mee als je cloud je DNS bijhoudt. Anders zie je straks welk adres je aanpast.</li></ul></details>
       <p class="msg" role="status"></p>
       <div class="actions" style="margin:0"><button class="btn primary">Hier verder</button><button type="button" class="btn quiet" id="back">Terug</button></div>
     </form>`);
   const f = $("#f");
   $("#back").onclick = () => teken(r);
-  f.plek.onchange = () => plek(r, p, f.plek.value);
+  const nuOnthouden = () => { keuze.wanneer = f.wanneer.value; };
+  f.plek.onchange = () => { nuOnthouden(); plek(r, p, f.plek.value); };
+  if (f.welke) f.welke.onchange = () => { nuOnthouden(); keuze.eerder = f.welke.value === "eerder"; plek(r, p, x.id); };
   f.onsubmit = async (e) => {
     e.preventDefault(); formMsg(f, "", true); const m = x.maten.find((y) => y.size === f.maat.value);
-    if (!confirm(`Je cloud laten verdergaan bij ${p.naam} in ${x.plaats}?\n\n${m.monthly === null ? "Je betaalt de aanbieder voor een nieuwe server." : `Je betaalt de aanbieder ongeveer ${eur(m.monthly)} per maand voor een nieuwe server.`}`)) return;
-    try { await busy($("button.primary", f), () => api("/api/verder", { method: "POST", body: { id: p.id, plek: x.id, maat: m.size } })); goHash(""); } catch (err) { formMsg(f, err.message); }
+    let moment, van = "";
+    if (keuze.eerder) {
+      nuOnthouden(); moment = new Date(keuze.wanneer).getTime();
+      if (!moment) return formMsg(f, "Kies eerst een datum en een tijd.");
+      try {
+        const b = await busy($("button.primary", f), () => api("/api/verder/moment", { method: "POST", body: { moment } }));
+        if (!b.tot) return formMsg(f, b.oudste ? `Van voor dat moment is er geen volledige back-up. De oudste is van ${time(b.oudste)}.` : "In je opslag staat geen volledige back-up.");
+        van = `Je krijgt alles tot en met ${time(b.tot)}. Wat daarna kwam staat er niet in.${b.stil.length ? ` Geen antwoord van opslag ${b.stil.join(", ")}.` : ""}\n\n`;
+      } catch (err) { return formMsg(f, err.message); }
+    }
+    if (!confirm(`Je cloud laten verdergaan bij ${p.naam} in ${x.plaats}?\n\n${van}${m.monthly === null ? "Je betaalt de aanbieder voor een nieuwe server." : `Je betaalt de aanbieder ongeveer ${eur(m.monthly)} per maand voor een nieuwe server.`}`)) return;
+    try { await busy($("button.primary", f), () => api("/api/verder", { method: "POST", body: { id: p.id, plek: x.id, maat: m.size, ...(moment ? { moment, ...(keuze.inbraak ? { inbraak: true } : {}) } : {}) } })); goHash(""); } catch (err) { formMsg(f, err.message); }
   };
 }

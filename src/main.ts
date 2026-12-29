@@ -20,7 +20,7 @@ fs.mkdirSync(DATA_DIR, { recursive: true });
 async function bootstrap(cfgFile: string) {
   const { fetchUrl } = await import("./cluster/stores.js");
   const { deriveKey, openJson } = await import("./cluster/crypto.js");
-  const { writeClusterConfig } = await import("./cluster/config.js");
+  const { STARTVAKKEN, writeClusterConfig } = await import("./cluster/config.js");
   const url = process.env.BOOTSTRAP_URL!;
   const token = process.env.JOIN_TOKEN!;
   console.log("🌱 Nieuwe node: configuratie ophalen…");
@@ -28,7 +28,9 @@ async function bootstrap(cfgFile: string) {
   for (;;) {
     const buf = await fetchUrl(url).catch(() => null);
     if (buf) {
-      const cfg = openJson<import("./cluster/config.js").ClusterConfig>(deriveKey(Buffer.from(token, "hex"), "bootstrap"), buf, "bootstrap");
+      const slot = deriveKey(Buffer.from(token, "hex"), "bootstrap"), open = (vak: string) => { try { return openJson<import("./cluster/config.js").ClusterConfig>(slot, buf, vak); } catch { return null; } };
+      const cfg = STARTVAKKEN.reduce<ReturnType<typeof open>>((c, vak) => c ?? open(vak), null);
+      if (!cfg) throw new Error("De startgegevens zijn niet te openen");
       writeClusterConfig(cfgFile, cfg);
       return;
     }

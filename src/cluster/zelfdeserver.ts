@@ -7,6 +7,7 @@
  */
 import crypto from "node:crypto";
 import { sealJson } from "./crypto.js";
+import { startvak } from "./config.js";
 import { userData } from "./cloudinit.js";
 import { opvolger } from "./opvolger.js";
 import { place } from "./places.js";
@@ -72,7 +73,7 @@ export async function zelfdeServer(svc: ClusterService, p: Stand, s: Stand, jobI
         const store = await startOpslag(svc.stores, nieuw.id, svc.opslagStil), sleutel = `bootstrap/${nieuw.id}.enc`;
         const conf = svc.nodeConfig({ id: nieuw.id, kind: "data", provider: oud.provider, clusterUrl: oud.cluster_url!, apiUrl: oud.api_url ?? undefined, ipv4: oud.ipv4 ?? undefined, ipv6: oud.ipv6 ?? undefined }, s.token);
         (conf as { selfInfo?: unknown }).selfInfo = { provider: oud.provider, region: oud.region, size: oud.size, serverId: server, country: oud.country };
-        await store.put(sleutel, sealJson(svc.bootstrapKey(s.token), conf, "bootstrap"));
+        await store.put(sleutel, sealJson(svc.bootstrapKey(s.token), conf, startvak(conf)));
         const script = userData(svc.cfg, { nodeId: nieuw.id, kind: "data", bootstrapUrl: store.presignGet(sleutel, 7200), joinToken: s.token, ...(await images(store, nieuw.id)) });
         start(jobId, async () => {
           const los = await prov.rebuild!(server, nieuw.id, script);

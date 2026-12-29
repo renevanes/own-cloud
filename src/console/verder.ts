@@ -2,6 +2,9 @@
  * Je cloud is weg, of hij slaapt, en je laat hem op een andere plek verdergaan. De eigenaar kiest de aanbieder, de plek en de grootte; Beheer begint daar met
  * één server en de laatste back-up. Meer servers kiest hij daarna in de cloud zelf, bij Profiel. Komt de oude cloud terug, dan gaat die op slot
  * (../cluster/opvolging.ts). Beheer begint er nooit uit zichzelf mee: een storing van een uur is geen reden om te verhuizen.
+ *
+ * Kan ook met een back-up van een eerder moment (../cluster/terugkijken.ts): als er iemand in je cloud is geweest, of als er iets kapotging. Is er ingebroken,
+ * dan mag het ook terwijl de oude cloud nog antwoordt: juist die is dan niet meer te vertrouwen.
  */
 import { getAdapter } from "../cluster/adapters.js";
 import type { SizeOption } from "../cluster/adapters/types.js";
@@ -9,7 +12,8 @@ import { readManifest, type Manifest } from "../cluster/admin.js";
 import { bereik, type Bereik } from "../cluster/bereik.js";
 import { makeProvider } from "../cluster/providers.js";
 import { schijfBij } from "../cluster/schijfmaat.js";
-import { makeStore } from "../cluster/stores.js";
+import { makeStore, type StoreConfig } from "../cluster/stores.js";
+import { totWaar, zonderNa } from "../cluster/terugkijken.js";
 import { fetchSizes } from "./catalog.js";
 import { uitKopie } from "./gelijk.js";
 import { heeftHulp } from "./hulp.js";
@@ -81,18 +85,49 @@ export async function plekken(k: Kluis, id: string, velden: Record<string, unkno
   return { id, naam: o.name, plekken: l };
 }
 
-export async function ga(k: Kluis, keus: { id?: string; plek?: string; maat?: string }) {
+/** Hoever je met een eerder moment terugkomt. `tot`: de laatste wijziging die er dan nog in staat, of null als er van toen geen volledige back-up is. */
+export async function moment(k: Kluis, wanneer: unknown) {
+  const { tot, oudste, stil } = await terugNaar(k, wanneer);
+  return { tot, oudste, stil };
+}
+async function terugNaar(k: Kluis, wanneer: unknown) {
+  if (typeof wanneer !== "number" || !Number.isFinite(wanneer) || wanneer <= 0 || wanneer > Date.now()) throw new Error("Kies een moment dat al geweest is.");
+  const stores = await zonderNa(k.cfg().stores, wanneer), b = await totWaar(stores);
+  if (b.tot === null && b.stil.length) throw new Error(`Geen antwoord van opslag ${b.stil.join(", ")}. Probeer het straks nog eens.`);
+  return { stores, ...b };
+}
+/** Een oude leider die nog even doorgaat, mag nooit een hogere term hebben dan de nieuwe. Een onmogelijk hoge telt niet: die zet niemand per ongeluk neer. */
+const HOOGSTENS = 1e6;
+
+export async function ga(k: Kluis, keus: { id?: string; plek?: string; maat?: string; /** Met de back-up van dit moment (ms) in plaats van de laatste. */ moment?: number; /** Er is ingebroken: ook beginnen als de oude cloud nog antwoordt. */ inbraak?: boolean }) {
   const c = k.cfg(), a = getAdapter(keus.id ?? ""), r = a?.servers?.regions.find((x) => x.id === keus.plek);
   if (beheerd(c) || !a || !r || !keus.maat || !c.providers[a.id]) throw new Error("Kies eerst een plek.");
   if (bezig()) throw new Error("Er wordt al gestart");
-  // Eerst wat je het laatst in de cloud veranderde; de sleutel van deze aanbieder blijft daarbij staan.
-  if (await uitKopie(c).catch(() => false)) k.bewaar();
-  const m = await readManifest(c), nu = await moetWeg(k, m, "Je cloud draait gewoon. Verhuizen doe je in je cloud, bij Profiel.");
-  if (nu === "leeg") throw new Error("In je opslag staat geen back-up, of geen enkele opslag antwoordt. Zonder back-up kan je cloud niet verder.");
-  const first = { provider: a.id, region: r.id, size: keus.maat, country: r.country }, was = { policy: c.policy, preset: c.console.preset };
-  if (m!.schijf) Object.assign(first, { disk: m!.schijf });
-  c.policy = { ...c.policy, minDataNodes: 1, witnesses: 0, placement: [{ ...first, kind: "data" }] };
-  delete c.console.preset;
-  try { return await startLaunch(k, c, first, m!.term + 1, { settings: {}, nietVanzelf: true }, nu !== "slaapt"); }
-  catch (e) { c.policy = was.policy; if (was.preset) c.console.preset = was.preset; k.bewaar(); throw e; }
+  if (keus.inbraak && keus.moment === undefined) throw new Error("Kies een moment van voor de inbraak.");
+  const was = { policy: c.policy, preset: c.console.preset, stores: c.stores };
+  const toen = keus.moment === undefined ? null : await terugNaar(k, keus.moment);
+  if (toen && toen.tot === null) throw new Error("Van voor dat moment staat er geen volledige back-up in je opslag. Kies een later moment.");
+  // Vanaf hier lezen we alles zoals het op dat moment was, ook de instellingen die de cloud bewaarde.
+  const zoalsToen = () => { if (toen) c.stores = c.stores.map((s): StoreConfig => ({ ...s, ...(toen.stores.find((x) => x.name === s.name) ?? {}) })); };
+  try {
+    // Wat de opslag in de laatste seconde van het gat aanneemt telt niet mee; de nieuwe cloud begint daarna pas met schrijven.
+    if (toen) await new Promise((klaar) => setTimeout(klaar, 2000));
+    const nuDaar = await readManifest(c);
+    zoalsToen();
+    // Eerst wat je het laatst in de cloud veranderde; de sleutel van deze aanbieder blijft daarbij staan.
+    if (await uitKopie(c).catch(() => false)) { zoalsToen(); if (!toen) k.bewaar(); }
+    const m = toen ? await readManifest(c) ?? nuDaar : nuDaar;
+    const nu = keus.inbraak ? "weg" : await moetWeg(k, nuDaar, "Je cloud draait gewoon. Verhuizen doe je in je cloud, bij Profiel.");
+    if (bezig()) throw new Error("Er wordt al gestart");
+    if (!toen && (!m || nu === "leeg")) throw new Error("In je opslag staat geen back-up, of geen enkele opslag antwoordt. Zonder back-up kan je cloud niet verder.");
+    const first = { provider: a.id, region: r.id, size: keus.maat, country: r.country };
+    if (m?.schijf) Object.assign(first, { disk: m.schijf });
+    c.policy = { ...c.policy, minDataNodes: 1, witnesses: 0, placement: [{ ...first, kind: "data" }] };
+    delete c.console.preset;
+    const term = toen ? Math.max(toen.term, Math.min(nuDaar?.term ?? 0, toen.term + HOOGSTENS)) : m!.term;
+    return await startLaunch(k, c, first, term + 1, { settings: {}, nietVanzelf: true }, nu !== "slaapt");
+  } catch (e) {
+    c.policy = was.policy; if (toen) c.stores = was.stores; if (was.preset) c.console.preset = was.preset;
+    k.bewaar(); throw e;
+  }
 }

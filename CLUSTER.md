@@ -150,6 +150,11 @@ Na de start blijft de console nuttig:
   nog niets had. De cloud begint daar met één server en de laatste back-up; meer servers kies je daarna bij Profiel. Hoeveel schijf je cloud nodig heeft staat in `manifest.enc` (`schijf`), dus een server waar niet alles op past valt af. Beheer begint er nooit uit zichzelf mee.
   Of je cloud echt weg is, bepaalt `src/cluster/bereik.ts`: er moet een server zijn die een leider heeft. Alleen een scheidsrechter, of één dataserver zonder meerderheid, telt niet; die laatste krijgt eerst een halve
   minuut om het over te nemen. Antwoordt poort 7946 nergens maar `cloud.` op het web wel, dan houdt je netwerk Beheer tegen, en begint er niets.
+- **Terug naar een eerder moment** (`src/cluster/gat.ts`, `src/cluster/terugkijken.ts`): bij *Ergens anders verder* kun je in plaats van de laatste back-up een moment kiezen. Elke opslagplaats krijgt dan een gat: wat er
+  tussen dat moment en de nieuwe start in kwam telt niet mee, en van een bestand dat daarna is overschreven of gewist geldt de versie van ervoor. Dat gaat op de tijd die de opslag er zelf bij zette, nooit op een tijd
+  uit een naam of uit de inhoud. Het gat hoort bij de instellingen van de opslag (`over`), dus elke server en Beheer kijken er hetzelfde naar, en er wordt niets gewist. Bewaart een opslag geen oude versies, dan is wat
+  overschreven werd daar niet meer terug te halen, en komt het uit een andere. Is er ingebroken (*Er is ingebroken* in Beheer), dan kan het ook terwijl de oude cloud nog antwoordt; die gaat daarna op slot. Wat dit niet
+  doet: je sleutels vervangen. Doe dat zelf bij je aanbieders en je opslag. Tests: `test/terugkijken.test.ts`, `test/verdertoen.test.ts`.
 - **Het adres bij een verhuizing** (`src/console/adreswijzer.ts`). Houdt je cloud de DNS bij, dan verhuist het adres vanzelf mee. Regel je de DNS zelf, dan zegt het overzicht welk adres er bij `cloud.` en `mail.` moet
   staan en welk oud adres weg moet, tot het klopt. Bij *Domein koppelen* kan je cloud het overnemen met *Alleen het adres bijhouden* (`alleenAdressen`): hij blijft dan van de regels voor mail af, en bij deSEC krijgt hij
   een eigen sleutel die alleen die vier regels kan wijzigen. Mag jouw token geen sleutels maken, dan gebruikt hij dat token zelf.

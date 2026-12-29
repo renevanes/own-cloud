@@ -15,6 +15,7 @@ import { eigenApparaten } from "../zekerheid/apparaten.js";
 import { ritme } from "./backupdoelen.js";
 import { composeVan, updatePrefix } from "./cloudinit.js";
 import { sealJson } from "./crypto.js";
+import { startvak } from "./config.js";
 import { eigenOpslag, haalWeg, MAP, beginOpslag, leesOpslag, OPSLAG_STAND, opslagBijCode, opslagFase, opslagScript, standVan, stopOpslag, zetOpslag } from "./eigenopslag.js";
 import { eisen, OPSLAG_POORT, opslagEis, ROLLEN, soortVan, type EigenRol } from "./eigeneisen.js";
 import { begin, bijCode, faseVan, fout, hash, installScript, leesAdres, lees, nee, rij, STAND, stop, vulAdres, zet, type Fase } from "./eigenserver.js";
@@ -121,7 +122,7 @@ export function eigenServerRoutes(app: FastifyInstance, kern: () => ClusterServi
     if (!x || x.n.status !== "provisioning" || !x.n.cluster_url) return reply.code(403).send({ error: "Deze opdracht is verlopen of al gebruikt. Maak in de app een nieuwe." });
     const n = x.n, conf = svc.nodeConfig({ id: n.id, kind: n.kind, provider: n.provider, clusterUrl: n.cluster_url!, apiUrl: n.api_url ?? undefined, ipv4: n.ipv4 ?? undefined }, c);
     conf.selfInfo = { provider: "manual", region: n.region, country: n.country };
-    return reply.type("application/octet-stream").header("cache-control", "no-store").send(sealJson(svc.bootstrapKey(c), conf, "bootstrap"));
+    return reply.type("application/octet-stream").header("cache-control", "no-store").send(sealJson(svc.bootstrapKey(c), conf, startvak(conf)));
   });
 
   app.get("/api/aansluiten/stand", async (req, reply) => {
