@@ -56,6 +56,18 @@ export class HetznerProvider implements Provider {
     const doe = (wat: string) => api(`${this.base}/servers/${id}/actions/${wat}`, { method: "POST", headers: this.h() });
     if (hard) await doe("reset").catch(() => doe("reboot")); else await doe("reboot");
   }
+  /** Netjes uit (lukt dat niet binnen ongeveer een minuut, dan hard) of weer aan, en wachten tot het zover is. */
+  async power(id: string, on: boolean) {
+    const want = on ? "running" : "off";
+    for (let i = 0; i < 100; i++) {
+      const { status } = (await api(`${this.base}/servers/${id}`, { headers: this.h() })).json.server ?? {};
+      if (status === want) return;
+      // Zolang er nog iets loopt weigert Hetzner een nieuwe opdracht (423); de volgende keer weer.
+      if (status === (on ? "off" : "running") && i % 10 === 0) await api(`${this.base}/servers/${id}/actions/${on ? "poweron" : i < 20 ? "shutdown" : "poweroff"}`, { method: "POST", headers: this.h(), okStatus: [409, 423] });
+      await new Promise((res) => setTimeout(res, 3000));
+    }
+    throw new Error(`De server ging niet ${on ? "aan" : "uit"}`);
+  }
   async list(cluster: string) {
     const out: { serverId: string; nodeId: string }[] = [];
     for (let page = 1; ; page++) {

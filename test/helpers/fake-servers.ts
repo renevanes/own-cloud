@@ -22,7 +22,7 @@ export function fakeServers(token = "dienst-token", extra: { bucket?: (naam: str
 
   // UpCloud Managed Object Storage: instantie → buckets en gebruikers met beleid en sleutels (geheim alleen bij het maken).
   const diensten = new Map<string, any>();
-  const opslag = (c: FakeCall, p: string): [number, unknown] => {
+  const opslag = (c: FakeCall, p: string, force: boolean): [number, unknown] => {
     if (p === "/regions") return [200, [{ name: "apac-1" }, { name: "europe-1" }, { name: "europe-2" }]];
     if (p === "" && c.method === "GET") return [200, [...diensten.values()].map((d) => d.dienst)];
     if (p === "" && c.method === "POST") {
@@ -34,6 +34,11 @@ export function fakeServers(token = "dienst-token", extra: { bucket?: (naam: str
     const [, id, soort, naam, sub, sleutel] = p.split("/");
     const d = diensten.get(id);
     if (!d) return [404, { title: "not found" }];
+    if (!soort && c.method === "DELETE") {
+      // Zonder force alleen als er geen buckets en gebruikers meer zijn. Daarna staat hij er nog even, als "delete-…".
+      if (!force && (d.buckets.length || d.gebruikers.size)) return [400, { title: "The service still has buckets or users" }];
+      d.dienst.operational_state = "delete-dns"; for (const b of d.buckets) extra.bucketWeg?.(b); return [204, null];
+    }
     if (!soort) {
       // Zoals de echte API op 22-12-2026: tijdens het klaarzetten soms een 500.
       if (!d.haperde) { d.haperde = true; return [500, { title: "Your request could not be fulfilled due to a technical issue." }]; }
@@ -98,7 +103,8 @@ export function fakeServers(token = "dienst-token", extra: { bucket?: (naam: str
     if ((m = /^\/hz\/servers\/(\d+)\/actions\/([a-z_]+)$/.exec(p)) && c.method === "POST") {
       const s = hz.get(m[1]);
       if (!s) return [404, { error: { code: "not_found", message: "server not found" } }];
-      if (m[2] === "poweroff") s.status = "off";
+      if (m[2] === "poweroff" || (m[2] === "shutdown" && !s.hangt)) s.status = "off";
+      if (m[2] === "poweron") s.status = "running";
       if (m[2] === "change_dns_ptr") s.ptr = c.body.dns_ptr;
       return [201, { action: { id: ++n, command: m[2] } }];
     }
@@ -107,7 +113,7 @@ export function fakeServers(token = "dienst-token", extra: { bucket?: (naam: str
     // Alleen Frankfurt heeft een prijs; elders is hij onbekend.
     if (p === "/upc/price") return [200, { prices: { zone: [{ name: "de-fra1", "server_plan_2xCPU-4GB": { amount: 1, price: 2.5 } }] } }];
     if (p === "/upc/plan") return [200, { plans: { plan: [{ name: "1xCPU-1GB", core_number: 1, memory_amount: 1024 }, { name: "2xCPU-4GB", core_number: 2, memory_amount: 4096 }] } }];
-    if (p.startsWith("/upc/object-storage-2")) return opslag(c, p.slice("/upc/object-storage-2".length));
+    if (p.startsWith("/upc/object-storage-2")) return opslag(c, p.slice("/upc/object-storage-2".length), url.searchParams.get("force") === "true");
     if (p === "/upc/storage/template") return [200, { storages: { storage: templates } }];
     if (p === "/upc/storage/private") return [200, { storages: { storage: [...schijven.values()].map(({ servers: _, ...s }) => s) } }];
     if ((m = /^\/upc\/storage\/([0-9a-f-]{36})$/.exec(p)) && schijven.has(m[1])) {

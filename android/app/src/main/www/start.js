@@ -121,6 +121,7 @@
     var line = u.installing ? "Versie " + u.installing + " wordt geïnstalleerd…"
       : u.available ? "Versie " + u.available + " is beschikbaar."
       : "Je hebt de nieuwste versie. Laatst gekeken: " + when(u.checked) + ".";
+    if (u.geweigerd && u.available && u.error) line = u.error; // wat je dan kunt doen: weigering.js
     if (updMsg) line = updMsg;
     if (u.error && !u.available && !updMsg) line += " Laatste poging mislukte: " + u.error;
     $("#upd").textContent = line;

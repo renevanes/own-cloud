@@ -18,6 +18,7 @@
  "Versie {0} installeren duurt langer dan normaal. Je cloud werkt wel.": "Installing version {0} is taking longer than usual. Your cloud is working.",
  "Je cloud installeert versie {0}. Hij kan zo een paar minuten weg zijn.": "Your cloud is installing version {0}. It may be away for a few minutes soon.",
  "Je cloud gaat terug naar versie {0}. Je kunt gewoon doorwerken.": "Your cloud is going back to version {0}. You can keep working.",
+ "Wat nu?": "What now?",
  "Je cloud installeert versie {0}. Je kunt gewoon doorwerken.": "Your cloud is installing version {0}. You can keep working.",
  "Controleer eerst je eigen internet. Werkt dat, dan hoef je alleen te wachten. Je cloud herstelt zich meestal zelf.": "Check your own internet first. If that works, you only need to wait. Your cloud usually recovers by itself.",
  "Niets. De app gaat vanzelf verder zodra je cloud terug is.": "Nothing. The app continues by itself once your cloud is back.",

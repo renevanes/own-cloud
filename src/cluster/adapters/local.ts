@@ -33,8 +33,18 @@ export async function freePort(): Promise<number> {
 
 export class LocalProvider implements Provider {
   readonly name = "local";
-  constructor(private cfg: { baseDir: string }) {
+  /** Uit en aan, zoals bij een echte aanbieder. Alleen met `stroom`: de meeste tests rekenen op een aanbieder die dit niet kan. */
+  power?: (serverId: string, on: boolean) => Promise<void>;
+  constructor(private cfg: { baseDir: string; stroom?: string }) {
     fs.mkdirSync(cfg.baseDir, { recursive: true });
+    if (cfg.stroom) this.power = async (id, on) => {
+      const reg = this.registry(), e = reg.data[id];
+      let draait = true; try { process.kill(-e.pid, 0); } catch { draait = false; }
+      if (draait === on) return;
+      if (!on) { process.kill(-e.pid, "SIGKILL"); return; }
+      e.pid = this.start(e.dir, e.env!);
+      fs.writeFileSync(reg.f, JSON.stringify(reg.data, null, 2));
+    };
   }
   private registry() {
     const f = path.join(this.cfg.baseDir, "servers.json");

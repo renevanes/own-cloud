@@ -31,13 +31,16 @@ export const schrijf = (stores: ObjectStore[], sleutel: Buffer, o: Opvolging) =>
 /** Voor een cloud die nu ergens begint. */
 export const nieuwBegin = async (stores: ObjectStore[], sleutel: Buffer) => Math.max(Date.now(), ((await lees(stores, sleutel)).laatste?.nr ?? 0) + 1);
 
+/** De servers van een oefening staan los van je cloud. Behalve de proefcloud die van aanbieder wisselt (oefening/overstap.ts): die is er juist om dit te bewijzen. */
+const slaOver = (svc: ClusterService) => !!svc.cfg.oefening && svc.cfg.oefening.rol !== "overstap";
+
 /**
  * Mag deze leider (nog) leiden? Zo niet, dan gaat hij op slot. Geeft geen enkele opslag antwoord, dan weten we het niet en gaat hij door: een storing bij
  * je opslag mag je cloud niet stilzetten. Zodra er weer één antwoordt, telt wat daar staat.
  */
 export async function magLeiden(svc: ClusterService, maxMs?: number): Promise<boolean> {
   const bestand = path.join(svc.dataDir, "opgevolgd.json"), sleutel = svc.keys.manifest;
-  if (!sleutel || svc.cfg.oefening) return true;
+  if (!sleutel || slaOver(svc)) return true;
   if (svc.raft.opgevolgd) return false;
   const eigen = svc.cfg.opvolging ?? 0, eerder = () => { try { return JSON.parse(fs.readFileSync(bestand, "utf8")) as Opvolging; } catch { return null; } };
   const { laatste, zonder } = await lees(svc.stores, sleutel, maxMs), l = laatste ?? eerder();
@@ -54,7 +57,7 @@ export async function magLeiden(svc: ClusterService, maxMs?: number): Promise<bo
 /** De eerste server van een cloud die hier begint. Begon er intussen nog een later, dan gaat die voor. */
 export async function begin(svc: ClusterService): Promise<boolean> {
   const sleutel = svc.keys.manifest;
-  if (!sleutel || svc.cfg.oefening) return true;
+  if (!sleutel || slaOver(svc)) return true;
   fs.rmSync(path.join(svc.dataDir, "opgevolgd.json"), { force: true });
   svc.cfg.opvolging ??= await nieuwBegin(svc.stores, sleutel);
   if (!(await magLeiden(svc))) return false;

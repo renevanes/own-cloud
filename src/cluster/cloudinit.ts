@@ -48,6 +48,12 @@ ${appService}
 ${kind === "data" ? caddyService : ""}`;
 }
 
+/** Mislukt het weghalen van een tijdelijke server, dan staat hij in elk geval uit. Ook als hij tussendoor uit en weer aan is geweest: dan begint het tellen opnieuw. */
+const vanzelfUit = (uren: number) => `shutdown -P +${Math.ceil(uren * 60)}
+printf '[Unit]\\nDescription=Eigen Cloud: tijdelijke server\\n[Service]\\nType=oneshot\\nExecStart=/usr/sbin/shutdown -P +${Math.ceil(uren * 60)}\\n[Install]\\nWantedBy=multi-user.target\\n' > /etc/systemd/system/eigen-tijdelijk.service
+systemctl enable eigen-tijdelijk.service
+`;
+
 /**
  * Het opstartscript voor een nieuwe server. Bevat GEEN geheimen van je cloud: alleen een tijdelijke download-URL
  * (verloopt na 2 uur) en een eenmalige join-token. De echte configuratie staat versleuteld in de opslag
@@ -69,7 +75,7 @@ export function userData(c: ClusterConfig, opts: { nodeId: string; kind: "data" 
   return `#!/bin/bash
 # Eigen Cloud — ${opts.kind}-node ${opts.nodeId} (cluster ${c.cluster})
 set -euo pipefail
-${opts.oefening ? `shutdown -P +${Math.ceil(opts.oefening.uren * 60)} # mislukt het weghalen, dan staat hij in elk geval uit\n` : ""}export DEBIAN_FRONTEND=noninteractive
+${opts.oefening ? vanzelfUit(opts.oefening.uren) : ""}export DEBIAN_FRONTEND=noninteractive
 ${ROOT_WACHTWOORD}
 apt-get update -y && apt-get install -y ca-certificates curl ufw chrony unattended-upgrades
 systemctl enable --now chrony

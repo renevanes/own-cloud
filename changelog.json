@@ -1,5 +1,22 @@
 [
   {
+    "version": "1.339",
+    "date": "2026-12-29",
+    "changes": [
+      "Houdt Google op je telefoon een nieuwe versie van de app tegen, dan zegt de app dat nu in gewone taal, met wat je kunt doen. Je app en je cloud blijven gewoon werken.",
+      "Lukt bijwerken door Google niet, dan probeert de app het nog maar één keer per dag. Dat scheelt steeds opnieuw ophalen. Met een knop probeer je het zelf meteen.",
+      "Begin je in Beheer op je computer opnieuw en kies je dan een wachtwoordzin, dan gaat je kluis daar daarna ook echt mee open."
+    ]
+  },
+  {
+    "version": "1.338",
+    "date": "2026-12-29",
+    "changes": [
+      "Je cloud oefent nu ook echt met overstappen. Een kleine proefcloud met verzonnen gegevens gaat bij een andere aanbieder verder, en de oude gaat daarna op slot. Alles wordt weer opgeruimd.",
+      "Bij Back-uptests staat daar een nieuwe vraag voor: Ook bij een andere aanbieder? Daar zie je de uitslag, wat het kost en wanneer de volgende keer is."
+    ]
+  },
+  {
     "version": "1.337",
     "date": "2026-12-29",
     "changes": [
