@@ -18,6 +18,7 @@ label.met-kk:has(> :is(select, [type=time])) > :not(.kk) { grid-column: 1 / -1; 
 .pf-schuif.met-kk { grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; align-items: center; }
 .pf-schuif.met-kk > :not(.kk) { grid-column: 1 / -1; }
 .pf-gevolg dt.met-kk { display: flex; align-items: flex-start; gap: 8px; }
+.pf-kop { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; } /* naast de naam, dan houdt de regel eronder de hele breedte */
 .pf-nu { display: flex; align-items: center; gap: 10px; }
 .pf-schuiven .seg label.met-kk { flex-direction: column; gap: 3px; border-radius: var(--hoek-vak, 14px); }
 .pa-lijst label.met-kk { grid-template-columns: auto minmax(0, 1fr) minmax(0, 170px); }
