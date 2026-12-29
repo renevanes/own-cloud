@@ -5,7 +5,8 @@
  *  - bij/<aanbieder>.ts  leest het account bij een aanbieder, met alleen lezende verzoeken. De adapter geeft `haal` mee, dus dit weet niets van sleutels.
  *  - eigen.ts            wat je cloud zelf weet: rol, versie, waarvoor een opslag dient.
  *  - samen.ts            legt die twee bij elkaar: wat zit waaraan vast, wat hoort bij je cloud, en wat staat anders dan je cloud het instelde.
- *  - bewaard.ts          de tabellen, ook wat er in de loop van de tijd veranderde. Voor wie alleen de lijst nodig heeft: `onderdelen(svc)`.
+ *  - bewaard.ts          de tabellen, ook wat er in de loop van de tijd veranderde. Voor wie alleen de lijst nodig heeft: `alles(svc)`.
+ *  - prijs.ts            wat een onderdeel per maand kost, en voor Kosten wat er is achtergebleven.
  *  - ronde.ts            de leider haalt het elk uur op, en na werk aan je servers.
  *  - routes.ts           wat het scherm (web/features/onderdelen.js) vraagt.
  *

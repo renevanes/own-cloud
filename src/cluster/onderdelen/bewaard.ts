@@ -18,11 +18,6 @@ const uit = (r: DbRij): Bewaard => ({ ...r, los: !!r.los, daar: r.daar ? JSON.pa
 export const alles = (svc: ClusterService, ook = false): Bewaard[] => ((svc.db?.prepare(`SELECT ${KOLOMMEN} FROM onderdelen ${ook ? "" : "WHERE weg IS NULL"} ORDER BY naam`).all() ?? []) as DbRij[]).map(uit);
 export const ruw = (svc: ClusterService, id: string) => JSON.parse((svc.db!.prepare("SELECT ruw FROM onderdelen WHERE id = ?").pluck().get(id) as string | null) ?? "null") as unknown;
 
-/**
- * Voor andere delen van je cloud, zoals Kosten: de lijst uit de tabel, zonder iets aan een aanbieder te vragen. `maand` alleen als de
- * aanbieder bij dit onderdeel zelf een prijs zegt. `los`: het hangt nergens aan en kost misschien onnodig geld.
- */
-export const onderdelen = (svc: ClusterService) => alles(svc).map((r) => ({ id: r.id, soort: r.soort, aanbieder: r.aanbieder, regio: r.regio, naam: naamVan(svc, r), type: r.type, gb: r.gb, los: r.los, hoort: r.hoort, maand: r.maand }));
 /** Hoeveel er misschien onnodig geld kost. null = nog nooit gekeken. */
 export function losse(svc: ClusterService): number | null {
   const [n, los] = svc.db!.prepare("SELECT COUNT(*), COALESCE(SUM(los), 0) FROM onderdelen WHERE weg IS NULL").raw().get() as [number, number];

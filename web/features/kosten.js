@@ -30,7 +30,7 @@ export function createKosten({ api, esc, section, houdBij }) {
 
   function eigenaar(k, melding) {
     const laag = k.aanbieders.filter((a) => a.dagen != null && a.dagen < 14);
-    const deel = (a) => [a.servers === 0 ? "" : `servers ${a.servers == null ? "onbekend" : eur(a.servers)}`, a.opslag === 0 && !a.bytes ? "" : `opslag ${a.opslag == null ? "onbekend" : eur(a.opslag)}${a.bytes ? ` (${bytes(a.bytes)})` : ""}`, a.verkeer === null ? "verkeer onbekend" : a.verkeer ? `verkeer ${eur(a.verkeer)}` : "", a.tijdelijk ? `tijdelijke servers ${eur(a.tijdelijk)}` : ""].filter(Boolean).join(", ");
+    const deel = (a) => [a.servers === 0 ? "" : `servers ${a.servers == null ? "onbekend" : eur(a.servers)}`, a.opslag === 0 && !a.bytes ? "" : `opslag ${a.opslag == null ? "onbekend" : eur(a.opslag)}${a.bytes ? ` (${bytes(a.bytes)})` : ""}`, a.verkeer === null ? "verkeer onbekend" : a.verkeer ? `verkeer ${eur(a.verkeer)}` : "", a.tijdelijk ? `tijdelijke servers ${eur(a.tijdelijk)}` : "", a.los ? `achtergebleven ${eur(a.los)}` : ""].filter(Boolean).join(", ");
     root.innerHTML = `<h2>Kosten</h2><p class="form-msg ok" role="status">${esc(melding)}</p>
       ${kop(k, "je budget")}
       ${k.totNu != null ? `<p class="muted">${k.totNuGeschat ? `Deze maand tot nu toe ongeveer ${eur(k.totNu)}` : `Deze maand tot nu toe: ${eur(k.totNu)}`}</p>` : ""}

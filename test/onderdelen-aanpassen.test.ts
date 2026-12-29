@@ -14,12 +14,14 @@ const { db, setSetting, getSetting } = await import("../src/db.js");
 const { setClusterService } = await import("../src/cluster/routes.js");
 const { registerAdapter } = await import("../src/cluster/adapters.js");
 const { SOORTEN, LeesFout } = await import("../src/cluster/onderdelen/soorten.js");
-const { alles, logVan, onderdelen } = await import("../src/cluster/onderdelen/bewaard.js");
+const { alles, logVan } = await import("../src/cluster/onderdelen/bewaard.js");
 const { leesNu, net, onderdelenRonde, werkBij } = await import("../src/cluster/onderdelen/ronde.js");
 const { neemNaamMee } = await import("../src/cluster/onderdelen/namen.js");
 const { WEG } = await import("../src/cluster/onderdelen/bij/weg.js");
 const { herstartStap, HERSTART_MAX, machine, waaromNiet } = await import("../src/cluster/herstart.js");
 const { place } = await import("../src/cluster/places.js");
+const { metErbij } = await import("../src/cluster/costs.js");
+const { achtergebleven, kost } = await import("../src/cluster/onderdelen/prijs.js");
 const { profielRonde } = await import("../src/cluster/profiel.js");
 
 const PW = "een-goed-wachtwoord-123", MIN = 60_000, UUR = 60 * MIN;
@@ -64,7 +66,7 @@ beforeEach(async () => {
 test("een eigen naam: overal in de app, in de zoekbalk en in wat er veranderde, en leeg is weer zoals eerst", async () => {
   const zet = (nummer: string, naam: string) => vraag("PUT", `/api/cluster/onderdelen/${id(nummer)}/naam`, { naam });
   assert.equal(place(nodes[0]), "Proef Aa"); assert.deepEqual((await zet("s1", "  Mijn\n server ")).json, { naam: "Mijn server" });
-  assert.equal(place(nodes[0]), "Mijn server"); assert.equal((await een("s1")).naam, "Mijn server"); assert.equal(onderdelen(svc).find((x) => x.soort === "server")!.naam, "Mijn server");
+  assert.equal(place(nodes[0]), "Mijn server"); assert.equal((await een("s1")).naam, "Mijn server");
   assert.deepEqual(logVan(svc, id("s1"), 1e15, 5).map(({ wat, oud, nieuw, door }) => ({ wat, oud, nieuw, door })), [{ wat: "naam", oud: "Proef Aa", nieuw: "Mijn server", door: "jij" }]);
   // De volgende ronde ziet daar geen verandering in.
   werkBij(svc, Date.now()); assert.equal(logVan(svc, id("s1"), 1e15, 5).length, 1);
@@ -166,6 +168,18 @@ test("groter maken: de keuzes met prijs, en het plan dat daarna loopt", async ()
   nodes.push(rij("n5", "s5", { size: "groot" })); db.prepare("UPDATE cluster_jobs SET status = 'done', state = ?").run(JSON.stringify({ nodeId: "n5" })); await profielRonde(svc);
   assert.deepEqual([place(nodes[0]), place(nodes[1])], ["Proef Aa", "Hoofd"]); assert.equal(JSON.parse(getSetting("plaats_werk")!).fase, "kijk");
   assert.equal((await vraag("POST", "/api/cluster/profiel/stop", {})).code, 200); assert.deepEqual([place(nodes[0]), place(nodes[1])], ["Hoofd", "Proef Aa"]);
+});
+
+test("wat het kost: eerst wat de aanbieder zegt, anders de prijslijst, en Kosten telt mee wat er is achtergebleven", async () => {
+  const p = (aanbieder: string, soort: Soort, meer: object = {}) => { const k = kost(svc, { id: "x", aanbieder, soort, nummer: "1", naam: "x", regio: null, type: null, gb: 100, maand: null, hoort: "rest", los: true, hier: null, daar: null, ...meer } as never); return k === null ? null : Math.round(k * 100) / 100; };
+  assert.deepEqual([p("hetzner", "kopie"), p("upcloud", "schijf", { type: "maxiops" }), p("upcloud", "schijf", { type: "iets nieuws" }), p("upcloud", "schijf", { maand: 3 })], [1.43, 22, null, 3]);
+  assert.deepEqual([p("hetzner", "adres", { type: "Primary IP" }), p("hetzner", "adres", { type: "Floating IP" }), p("hetzner", "adres", { naam: "2a01:4f8::/64" })], [0.5, null, null], "alleen een gewoon IPv4-adres heeft de prijs uit de lijst");
+  assert.equal(p("upcloud", "schijf", { type: "maxiops", hoort: "cloud", los: false }), null, "die zit in de prijs van de server"); assert.equal(p("upcloud", "firewall"), null);
+  // De schijf die van je cloud was telt mee, het losse adres van iets anders niet.
+  assert.equal(achtergebleven({ ...svc, db: null } as never), null); assert.deepEqual(achtergebleven(svc), { aantal: 1, onbekend: 1, per: new Map() });
+  st.l[2].maand = 2.5; await leesNu(svc, "proef"); assert.deepEqual(achtergebleven(svc), { aantal: 1, onbekend: 0, per: new Map([["proef", 2.5]]) });
+  assert.equal((await een("d2")).kosten.maand, 2.5);
+  const e = metErbij({ providers: [], total: 0, complete: true }, new Map([["proef", { los: 2.5, tijdelijk: 0.1 }]]), () => "Proef"); assert.partialDeepStrictEqual(e, { total: 2.6, complete: true, providers: [{ los: 2.5, total: 2.6 }] });
 });
 
 test("bij elke aanbieder staat het op de goede plek, en alleen schijf, kopie en adres", () => {

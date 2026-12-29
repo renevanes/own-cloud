@@ -7,10 +7,10 @@ import { object, string } from "../../apiContract.js";
 import { getAdapter } from "../adapters.js";
 import { beheerd, fout } from "../clouds.js";
 import { r2 } from "../costs.js";
-import { prijsBij, serverPrijs } from "../prijzen.js";
 import type { ClusterService } from "../service.js";
 import { alles, logVan, ruw, type Bewaard } from "./bewaard.js";
 import { aanpasRoutes, kan } from "./aanpassen.js";
+import { kost, kostErbij } from "./prijs.js";
 import { LEVEND } from "./eigen.js";
 import { naamVan } from "./namen.js";
 import { bezig, stand, vraagOpnieuw, werkBij } from "./ronde.js";
@@ -24,12 +24,7 @@ const plekVan = (r: Bewaard) => {
   const l = [...(a?.servers?.regions ?? []), ...(a?.storage?.regions ?? [])], x = l.find((p) => p.id === id) ?? l.find((p) => p.id.split("@")[0] === id.split("@")[0]);
   return x?.label ?? id;
 };
-/** Wat een onderdeel per maand kost: van een server de prijs waar Kosten ook mee rekent, anders alleen wat de aanbieder er zelf bij zegt. */
-function kosten(svc: ClusterService, r: Bewaard) {
-  const n = r.hier && r.soort === "server" ? svc.nodes(LEVEND).find((x) => x.id === r.hier!.wie) : undefined;
-  const maand = n ? serverPrijs(svc, n) : r.maand;
-  return { maand: maand ?? r.maand, bij: n && n.provider !== "manual" ? r2(prijsBij(svc, n.provider, n.region)) : 0 };
-}
+const kosten = (svc: ClusterService, r: Bewaard) => { const maand = kost(svc, r); return { maand: maand === null ? null : r2(maand), bij: r2(kostErbij(svc, r)) }; };
 const kort = (svc: ClusterService, r: Bewaard) => ({
   id: r.id, soort: r.soort, naam: naamVan(svc, r), aanbieder: r.aanbieder, van: bedrijf(r.aanbieder), plek: plekVan(r), stand: r.stand, type: r.type, gb: r.gb, maand: kosten(svc, r).maand, hoort: r.hoort, los: r.los, anders: r.anders.length,
   ip: teksten(r.daar?.feiten?.ipv4, r.hier?.feiten.ipv4)[0] ?? null, rol: r.hier?.feiten.rol ?? null, wie: r.hier?.wie ?? null, weg: r.weg,

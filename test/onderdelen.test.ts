@@ -13,7 +13,7 @@ await import("../src/server.js");
 const { db } = await import("../src/db.js");
 const { registerAdapter } = await import("../src/cluster/adapters.js");
 const { FEITEN, SOORTEN, LeesFout } = await import("../src/cluster/onderdelen/soorten.js");
-const { alles, onderdelen, logVan } = await import("../src/cluster/onderdelen/bewaard.js");
+const { alles, logVan } = await import("../src/cluster/onderdelen/bewaard.js");
 const { net, onderdelenRonde, werkBij } = await import("../src/cluster/onderdelen/ronde.js");
 const { onderdelenRoutes } = await import("../src/cluster/onderdelen/routes.js");
 after(() => { db.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
@@ -60,8 +60,7 @@ test("wat bij je cloud hoort, wat ervan is overgebleven, en wat van iets anders 
   assert.deepEqual(aan, ["77", "a1", "d1", "k1", "net"]);
   assert.deepEqual(vind("cloud.x.nl").aan, [vind("77").id], "certificaat bij het domein");
   assert.equal(vind("/mnt/nas").hier!.wie, "nas");
-  // Voor Kosten: alleen uit de tabel, en een prijs alleen als de aanbieder hem noemt.
-  assert.deepEqual(onderdelen(svc).find((x) => x.naam === "Proef Aa"), { id: vind("s1").id, soort: "server", aanbieder: "proef", regio: "a", naam: "Proef Aa", type: "klein", gb: null, los: false, hoort: "cloud", maand: 5 });
+  assert.partialDeepStrictEqual(vind("s1"), { naam: "Proef Aa", type: "klein", hoort: "cloud", maand: 5 });
   assert.equal(db.prepare("SELECT COUNT(*) FROM onderdeel_log").pluck().get(), 0, "de eerste keer is alles nieuw voor ons, maar niet echt nieuw");
 });
 

@@ -241,7 +241,8 @@ kopieën, adressen, netwerken, firewalls, opslag, SSH-sleutels, domeinen en cert
   misschien onnodig geld" staat er alleen bij iets wat nergens aan hangt, of wat van je cloud was en niet meer gebruikt wordt.
 - **Wanneer**: de leider kijkt elk uur, na werk aan je servers, en als iemand op verversen tikt (hooguit eens per minuut). Alleen een echte
   wijziging gaat naar de tabellen. Hoe lang de wijzigingen blijven staat bij Regels.
-- **Prijzen** staan er alleen als de aanbieder ze bij het onderdeel zelf geeft of als je cloud de prijs van een server al wist. Al het andere staat bij *Kosten*.
+- **Prijzen** (`prijs.ts`): wat de aanbieder bij het onderdeel zelf zegt, en anders de prijslijst (`src/cluster/onderdeelprijs.ts`). Van een schijf of adres dat
+  aan een server vastzit staat er niets: dat zit vaak in de prijs van die server. Wat van je cloud was en niets meer gebruikt telt mee bij *Kosten*.
 
 **Aanpassen** (`onderdelen/aanpassen.ts`, `web/features/onderdeelaanpassen.js`): wat er mag beslist `kan`, per onderdeel, met de reden als het nu niet kan.
 

@@ -55,6 +55,8 @@ test("verversen, een onderdeel dat er niet meer is, en alles bij één aanbieder
   const { root, stand } = await open(page, "instellingen/onderdelen/bestaat-niet"); await expect(root.getByRole("alert")).toContainText("Dit onderdeel staat niet meer");
   await page.evaluate(() => { location.hash = "instellingen/onderdelen/bij:upcloud"; }); await expect(root.locator("[data-lijst] .ond-rij")).toHaveCount(2);
   stand.l = lijst({ lijst: LIJST.filter((r) => r.id !== "bbbbbbbbbbb1") }); await page.locator("[data-ververs]:visible").first().click(); await expect(root.locator("[data-lijst] .ond-rij")).toHaveCount(1); expect(stand.nu).toBe(1);
+  // Vanuit Kosten: alleen wat er is achtergebleven.
+  stand.l = lijst(); await page.evaluate(() => { location.hash = "instellingen/onderdelen/kwijt"; }); await expect(root.locator('[data-ond="hoort"]')).toHaveValue("kwijt"); await expect(root.locator('[data-ond="van"]')).toHaveValue(""); await expect(root.locator("[data-lijst] .ond-rij")).toHaveCount(2);
   stand.l = { enabled: false }; await page.reload(); await expect(root).toContainText("Deze cloud draait op één eigen server.");
 });
 

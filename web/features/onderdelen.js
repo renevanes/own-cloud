@@ -175,7 +175,8 @@ function maak({ api, esc, section, me, houdBij }) {
     if (!me()?.owner) { root.innerHTML = `${kop}<p class="muted">Dit ziet alleen de eigenaar van deze cloud.</p>`; return; }
     let naar = doel();
     // "bij:hetzner": de lijst met alles bij die aanbieder, zoals vanuit Aanbieders.
-    if (naar.startsWith("bij:")) { Object.assign(keuze, { hoort: "alles", soort: "", van: naar.slice(4), zoek: "" }); toon = PER_PAGINA(); if (root.querySelector('[data-ond="zoek"]')) root.querySelector('[data-ond="zoek"]').value = ""; naar = ""; }
+    // "kwijt": alleen wat misschien onnodig geld kost, zoals vanuit Kosten.
+    if (naar === "kwijt" || naar.startsWith("bij:")) { Object.assign(keuze, { hoort: naar === "kwijt" ? "kwijt" : "alles", soort: "", van: naar === "kwijt" ? "" : naar.slice(4), zoek: "" }); toon = PER_PAGINA(); if (root.querySelector('[data-ond="zoek"]')) root.querySelector('[data-ond="zoek"]').value = ""; naar = ""; }
     const anders = naar !== open; open = naar;
     if (anders) { ruwTot = RUW; delete vouw.open; root.innerHTML = open ? "" : kop; root.scrollIntoView?.({ block: "start" }); }
     if (open ? o && (o.id === open || o.wie === open) : d) teken(); else root.innerHTML = `${kop}<p class="muted">Bezig met laden…</p>`;
