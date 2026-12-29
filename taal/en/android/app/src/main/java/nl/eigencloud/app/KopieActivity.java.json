@@ -5,9 +5,11 @@
  "Deze kopie is er niet meer": "This copy no longer exists",
  "Dit bestand staat niet in je kopie": "This file is not in your copy",
  "Zet eerst een schermvergrendeling op je telefoon, of gebruik je herstelsleutel.": "Set up a screen lock on your phone first, or use your recovery key.",
+ "pragma quick_check(1)": "pragma quick_check(1)",
  "De sleutel staat niet meer op deze telefoon. Gebruik je herstelsleutel.": "The key is no longer on this phone. Use your recovery key.",
  "Te groot": "Too large",
  "Kopie openen": "Open copy",
  "Er is te weinig ruimte op je telefoon om de kopie te openen": "There is not enough room on your phone to open the copy",
+ "Je kopie wordt nagekeken…": "Checking your copy…",
  "De kopie is dicht": "The copy is closed"
 }

@@ -50,6 +50,12 @@ import nl.eigencloud.core.kopie.Leesslot;
  */
 public final class KopieActivity extends Scherm {
     private static final int REQ_SCHERMSLOT = 1;
+    /** Alleen nakijken of de kopie het doet ({@link Zelfcontrole}): het nummer van de cloud. De uitslag gaat terug onder {@link #DEEL}, als json. */
+    static final String NAKIJKEN = "nakijken", DEEL = "deel";
+    /** Zoveel willekeurige bestanden gaan open bij het nakijken. */
+    private static final int PROEF = 30;
+    /** Je brak het af. */
+    private static final String NIET = "Niet geopend";
     /** Zoveel laten we in het scherm zelf zien; iets groters open je in een andere app. */
     private static final long MAX_BEELD = 40_000_000;
 
@@ -69,6 +75,7 @@ public final class KopieActivity extends Scherm {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        if (getIntent().hasExtra(NAKIJKEN)) { kijkNa(Clouds.in(this, getIntent().getIntExtra(NAKIJKEN, 0))); return; }
         web = Assets.webView(this);
         web.setWebViewClient(new WebViewClient() {
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
@@ -95,14 +102,14 @@ public final class KopieActivity extends Scherm {
 
     @Override
     @SuppressWarnings("deprecation") // zie Rand
-    public void onBackPressed() { Assets.terug(web, super::onBackPressed); }
+    public void onBackPressed() { if (web == null) super.onBackPressed(); else Assets.terug(web, super::onBackPressed); }
 
     @Override
     protected void onDestroy() {
         weg = true;
         werk.execute(this::dicht);
         werk.shutdown();
-        web.destroy();
+        if (web != null) web.destroy();
         super.onDestroy();
     }
 
@@ -116,6 +123,12 @@ public final class KopieActivity extends Scherm {
     }
 
     private void antwoord(int nr, Object wat, String fout) {
+        if (web == null) { // nakijken: er is geen pagina
+            Map<String, Object> d = wat != null ? Json.asMap(wat) : ZelfRegels.deel("kopie", NIET.equals(fout) ? "doen" : "mis", NIET.equals(fout) ? "vinger" : "fout");
+            if (wat == null && !NIET.equals(fout)) d.put("fout", Taal.t(this, fout));
+            main.post(() -> { if (!weg) { setResult(RESULT_OK, new Intent().putExtra(DEEL, Json.stringify(d))); finish(); } });
+            return;
+        }
         String js = "window.dispatchEvent(new CustomEvent('eigenkopie',{detail:" + Json.stringify(Json.obj("nr", nr, "antwoord", wat, "fout", fout == null ? null : Taal.t(this, fout))) + "}))";
         main.post(() -> { if (!weg) web.evaluateJavascript(js, null); });
     }
@@ -216,6 +229,59 @@ public final class KopieActivity extends Scherm {
         KopieRonde.weg(Kopie.open(this));
     }
 
+    // ───────── Nakijken of hij het doet ─────────
+
+    /** Zonder pagina: eerst jij, dan de nieuwste kopie open, alles nalezen, en weer dicht. */
+    private void kijkNa(Context c) {
+        android.widget.TextView t = new android.widget.TextView(this);
+        t.setText(Taal.t(this, "Je kopie wordt nagekeken…"));
+        t.setGravity(android.view.Gravity.CENTER);
+        t.setTextSize(18);
+        setContentView(t);
+        List<String> l = KopieRonde.snapshots(Kopie.map(c));
+        if (l.isEmpty()) { antwoord(0, ZelfRegels.deel("kopie", "later", "bezig"), null); return; }
+        if (!Kopie.heeftSleutel(c)) { antwoord(0, ZelfRegels.deel("kopie", "mis", "sleutel"), null); return; }
+        laatZien(0, c, slot -> doe(0, () -> {
+            try { return uitslag(c, KopieRonde.tijd(l.get(0)), slot); } catch (Leesslot.Dicht e) { return ZelfRegels.deel("kopie", "mis", "database"); } finally { dicht(); }
+        }));
+    }
+
+    private Object uitslag(Context c, long tijd, Cipher slot) throws IOException, GeneralSecurityException {
+        openMet(c, tijd, Kopie.sleutels(c, slot));
+        KopieDb d = db;
+        if (d == null) throw new IOException("De kopie is dicht");
+        try {
+            if (!"ok".equals(Json.jsString(Json.asMap(d.vraag("pragma quick_check(1)", new ArrayList<>(), 1).get(0)).get("quick_check")))) return ZelfRegels.deel("kopie", "mis", "database");
+        } catch (android.database.SQLException e) { return ZelfRegels.deel("kopie", "mis", "database"); }
+        // Alleen wat van jezelf is, net als het scherm van de kopie (www/kopie-vragen.js).
+        Map<String, Object> n = Json.asMap(d.vraag("SELECT (SELECT COUNT(*) FROM messages WHERE user_id = 1) AS mails, (SELECT COUNT(*) FROM events WHERE user_id = 1) AS afspraken,"
+                + " (SELECT COUNT(*) FROM contacts WHERE user_id = 1) AS contacten", new ArrayList<>(), 1).get(0));
+        List<File> proef = new ArrayList<>();
+        long er = trek(new File(KopieRonde.kopieIn(Kopie.map(c)), "blobs"), proef, 0, new java.util.Random());
+        int stuk = 0;
+        OutputStream nergens = new OutputStream() {
+            @Override public void write(int b) { /* alleen lezen of het klopt */ }
+
+            @Override public void write(byte[] b, int off, int len) { /* idem */ }
+        };
+        for (File f : proef) try { lees(f, nergens); } catch (Leesslot.Dicht e) { stuk++; }
+        return ZelfRegels.deel("kopie", stuk > 0 ? "mis" : "goed", stuk > 0 ? "stuk" : "ok", "van", tijd, "mails", n.get("mails"), "afspraken", n.get("afspraken"), "contacten", n.get("contacten"),
+                "bestanden", er, "proef", proef.size(), "stuk", stuk);
+    }
+
+    /** Een eerlijke greep uit alle bestanden in een map: elk heeft evenveel kans. Geeft terug hoeveel het er zijn. */
+    private static long trek(File map, List<File> uit, long al, java.util.Random kans) {
+        File[] l = map.listFiles();
+        if (l != null) for (File f : l) {
+            if (f.isDirectory()) { al = trek(f, uit, al, kans); continue; }
+            al++;
+            if (f.length() > MAX_BEELD) continue; // een lange video nalezen duurt te lang
+            if (uit.size() < PROEF) uit.add(f);
+            else { long k = (long) (kans.nextDouble() * al); if (k < PROEF) uit.set((int) k, f); }
+        }
+        return al;
+    }
+
     // ───────── Bestanden ─────────
 
     private File blob(String pad) throws IOException {
@@ -273,9 +339,9 @@ public final class KopieActivity extends Scherm {
             new BiometricPrompt.Builder(this).setTitle(Taal.t(this, "Kopie openen")).setConfirmationRequired(false)
                     .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG | BiometricManager.Authenticators.DEVICE_CREDENTIAL).build()
                     .authenticate(new BiometricPrompt.CryptoObject(Kopie.slot(c)), new CancellationSignal(), getMainExecutor(), new BiometricPrompt.AuthenticationCallback() {
-                        @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult r) { klaar(r.getCryptoObject().getCipher(), "Niet geopend"); }
+                        @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult r) { klaar(r.getCryptoObject().getCipher(), NIET); }
 
-                        @Override public void onAuthenticationError(int code, CharSequence melding) { klaar(null, "Niet geopend"); }
+                        @Override public void onAuthenticationError(int code, CharSequence melding) { klaar(null, NIET); }
                     });
         } catch (GeneralSecurityException | IOException | RuntimeException e) { klaar(null, slotFout(e)); }
     }
@@ -285,7 +351,7 @@ public final class KopieActivity extends Scherm {
     private void schermslot() {
         Intent i = getSystemService(KeyguardManager.class).createConfirmDeviceCredentialIntent(Taal.t(this, "Kopie openen"), null);
         try {
-            if (i == null) klaar(null, "Niet geopend"); else startActivityForResult(i, REQ_SCHERMSLOT);
+            if (i == null) klaar(null, NIET); else startActivityForResult(i, REQ_SCHERMSLOT);
         } catch (RuntimeException e) { klaar(null, slotFout(e)); }
     }
 
@@ -293,7 +359,7 @@ public final class KopieActivity extends Scherm {
     protected void onActivityResult(int req, int result, Intent data) {
         if (req != REQ_SCHERMSLOT) { super.onActivityResult(req, result, data); return; }
         try {
-            klaar(result == RESULT_OK ? Kopie.slot(vraagCloud) : null, "Niet geopend");
+            klaar(result == RESULT_OK ? Kopie.slot(vraagCloud) : null, NIET);
         } catch (GeneralSecurityException | IOException | RuntimeException e) { klaar(null, slotFout(e)); }
     }
 

@@ -97,7 +97,7 @@ export async function stepKey(dienst = false, mode = "show") {
     ${state?.keyLock ? `<p><b>Je hebt geen wachtwoordzin, dus dit is ook de reservesleutel van ${DEVICE}.</b> Werkt je vingerafdruk een keer niet, dan ontgrendel je hiermee.</p>` : ""}
     <p class="muted">Bewaar hem op papier op twee plekken, niet als foto op je telefoon. Geen printer? Kies "Opslaan als pdf".</p>
     <div class="next"><a class="btn primary" href="/api/recovery-sheet" target="_blank" rel="noopener">Herstelblad opslaan of afdrukken</a><button class="btn" id="kNext">${k.confirmed ? "Verder" : "Ik heb hem bewaard"}</button></div>
-    ${state.done ? `<p class="muted">Is je blad weg, of heeft iemand anders het gezien? <a class="link" href="#nieuwblad">Maak een nieuw blad</a></p>` : ""}
+    ${state.done ? `<p class="muted">Haalt je blad echt alles terug? <a class="link" href="#bladproef">Kijk het na</a></p><p class="muted">Is je blad weg, of heeft iemand anders het gezien? <a class="link" href="#nieuwblad">Maak een nieuw blad</a></p>` : ""}
     ${k.confirmed ? "" : `<p class="muted">Controleren of je hem goed hebt bewaard kan later; tot dan herinnert de app je eraan. <button type="button" class="link" id="kCheck">Nu controleren</button></p>`}`);
   // "Ik heb hem bewaard": gewoon verder. De controle (één groep overtypen) komt later, met een herinnering op het overzicht.
   $("#kNext").onclick = async (e) => {

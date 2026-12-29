@@ -196,6 +196,7 @@ import { authRoutes } from "./inloggen/routes.js";
 import { rewriteUrl } from "./weg.js";
 import { luieSchemas } from "./schemas.js";
 import { toestelRoutes } from "./toestellen/routes.js";
+import { zelfcontroleRoutes } from "./zelfcontrole/index.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -338,7 +339,7 @@ export async function buildApp() {
   await app.register(async (s) => pushRoutes(s));
   await app.register(async (s) => meldingRoutes(s));
   await app.register(async (s) => standRoutes(s)); await app.register(async (s) => lijnRoutes(s));
-  await app.register(async (s) => foutenRoutes(s)); probleemRoutes(app);
+  await app.register(async (s) => foutenRoutes(s)); await app.register(async (s) => zelfcontroleRoutes(s)); probleemRoutes(app);
   await app.register(async (s) => veiligheidRoutes(s)); await app.register(async (s) => eisenRoutes(s)); await app.register(async (s) => gastenBeheer(s)); await app.register(async (s) => noodhulpRoutes(s)); await app.register(async (s) => onderhoudRoutes(s)); await app.register(toestelRoutes);
   await app.register(async (s) => outboxRoutes(s));
   await app.register(async (s) => gemakRoutes(s));

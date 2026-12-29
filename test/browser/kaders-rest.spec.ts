@@ -58,7 +58,7 @@ for (const [taal, locale] of TALEN) test.describe(taal, () => {
       await page.addInitScript(volgLaden);
       await kijk(["", "jij", "aanbieder", "herstellen", "herstellen-dienst"]);
       await doe("POST", "/api/setup/create", { domain: "van-der-heijden-oosterhuis-administratiekantoor.test", mailbox: "rene", appPassword: "mijn-cloud-wachtwoord", alertEmail: "penningmeester.oudercommissie@elders.example", passphrase: "vier losse woorden hier" });
-      await kijk(["sleutel", "regelen", "opslag", "servers", "domein", "mail", "starten", "wachtwoorden", "herstelsleutel", "sleutelcontrole", "aanbieder"], { sleutel: ["#viewBtn", "[data-wiz=reset]"], domein: ["[data-soev]"], wachtwoorden: ["#pwNew"] });
+      await kijk(["sleutel", "regelen", "opslag", "servers", "domein", "mail", "starten", "wachtwoorden", "herstelsleutel", "sleutelcontrole", "bladproef", "aanbieder"], { sleutel: ["#viewBtn", "[data-wiz=reset]"], domein: ["[data-soev]"], wachtwoorden: ["#pwNew"] });
       for (const purpose of ["replica", "backup"]) await doe("POST", "/api/stores", { offer: "localfs", region: "nl", purpose });
       await doe("POST", "/api/providers", { id: "local", fields: {} });
       await kijk(["opslag", "servers", "starten"]);

@@ -197,6 +197,7 @@ export const MENU = {
     { doe: "uitleg", naam: "Uitleg en filmpjes", sub: "Per app en per onderwerp", icoon: "hulp" },
     { sec: "probleem", naam: "Probleem doorgeven", sub: "Klaar om te plakken bij wie je helpt", icoon: "kopieer" },
     { sec: "doen", naam: "Wat moet er nog", sub: "Alles wat openstaat in één lijst", icoon: "taken" },
+    { sec: "zelfcontrole", naam: "Zelfcontrole", sub: "Nalopen of alles op je telefoon echt werkt", icoon: "goed" },
     { naar: "zoeken", naam: "Hoe doe ik dat?", sub: "Zoek op wat je wilt doen", icoon: "zoek" },
     { naar: "assistent", naam: "Vraag het de assistent", sub: "Die kent de weg in de app", icoon: "assistent" },
     { doe: "vraag", naam: "Vraag de eigenaar", sub: "Een berichtje naar wie de cloud beheert", icoon: "schrijf", als: ["lid"] },
