@@ -12,6 +12,7 @@ import android.os.Bundle;
 import android.os.CancellationSignal;
 import android.os.Handler;
 import android.os.Looper;
+import android.security.keystore.KeyPermanentlyInvalidatedException;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -26,12 +27,17 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.RandomAccessFile;
+import java.security.GeneralSecurityException;
+import java.security.UnrecoverableKeyException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.function.Consumer;
+
+import javax.crypto.Cipher;
 
 import nl.eigencloud.core.Json;
 import nl.eigencloud.core.kopie.KopieRonde;
@@ -56,8 +62,9 @@ public final class KopieActivity extends Scherm {
     private volatile Context cloud;
     private volatile boolean weg;
     /** Wat er moet gebeuren als je jezelf hebt laten zien. */
-    private Runnable daarna;
+    private Consumer<Cipher> daarna;
     private int vraagNr;
+    private Context vraagCloud;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -137,12 +144,12 @@ public final class KopieActivity extends Scherm {
         }
     }
 
-    private interface Klus { Object doe() throws IOException; }
+    private interface Klus { Object doe() throws IOException, GeneralSecurityException; }
 
     private void doe(int nr, Klus k) {
         try {
             werk.execute(() -> {
-                try { antwoord(nr, k.doe(), null); } catch (IOException | RuntimeException e) { antwoord(nr, null, reden(e)); }
+                try { antwoord(nr, k.doe(), null); } catch (IOException | GeneralSecurityException | RuntimeException e) { antwoord(nr, null, reden(e)); }
             });
         } catch (RejectedExecutionException e) { /* het scherm is al dicht */ }
     }
@@ -175,11 +182,7 @@ public final class KopieActivity extends Scherm {
             doe(nr, () -> openMet(c, tijd.longValue(), Leesslot.uitHerstelsleutel(getypt)));
             return;
         }
-        laatZien(nr, () -> doe(nr, () -> {
-            Leesslot.Sleutels s = Kopie.sleutels(c);
-            if (s == null) throw new IOException("De sleutel staat niet meer op deze telefoon. Gebruik je herstelsleutel.");
-            return openMet(c, tijd.longValue(), s);
-        }));
+        laatZien(nr, c, slot -> doe(nr, () -> openMet(c, tijd.longValue(), Kopie.sleutels(c, slot))));
     }
 
     private Object openMet(Context c, long tijd, Leesslot.Sleutels s) throws IOException {
@@ -256,42 +259,57 @@ public final class KopieActivity extends Scherm {
 
     // ───────── Laat zien dat jij het bent ─────────
 
-    private void laatZien(int nr, Runnable ok) {
+    /**
+     * Vraagt om je vingerafdruk, gezicht of pincode en geeft daarna het slot op de leessleutels ({@link KopieSlot}). Dat slot zit in de beveiligde hardware
+     * van de telefoon en gaat alleen open als Android die vraag zelf goedkeurde: deze app kan er niet omheen.
+     */
+    private void laatZien(int nr, Context c, Consumer<Cipher> ok) {
         if (!Appslot.kan(this)) { antwoord(nr, null, "Zet eerst een schermvergrendeling op je telefoon, of gebruik je herstelsleutel."); return; }
         daarna = ok;
         vraagNr = nr;
-        if (Build.VERSION.SDK_INT < 29) { schermslot(); return; }
-        BiometricPrompt.Builder b = new BiometricPrompt.Builder(this).setTitle(Taal.t(this, "Kopie openen")).setConfirmationRequired(false);
-        if (Build.VERSION.SDK_INT >= 30) b.setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG | BiometricManager.Authenticators.DEVICE_CREDENTIAL);
-        else b.setDeviceCredentialAllowed(true);
+        vraagCloud = c;
+        if (Build.VERSION.SDK_INT < 30) { schermslot(); return; }
         try {
-            b.build().authenticate(new CancellationSignal(), getMainExecutor(), new BiometricPrompt.AuthenticationCallback() {
-                @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult r) { klaar(true); }
+            new BiometricPrompt.Builder(this).setTitle(Taal.t(this, "Kopie openen")).setConfirmationRequired(false)
+                    .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG | BiometricManager.Authenticators.DEVICE_CREDENTIAL).build()
+                    .authenticate(new BiometricPrompt.CryptoObject(Kopie.slot(c)), new CancellationSignal(), getMainExecutor(), new BiometricPrompt.AuthenticationCallback() {
+                        @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult r) { klaar(r.getCryptoObject().getCipher(), "Niet geopend"); }
 
-                @Override public void onAuthenticationError(int code, CharSequence melding) { klaar(false); }
-            });
-        } catch (RuntimeException e) { // een telefoon die deze vraag niet kent
-            schermslot();
-        }
+                        @Override public void onAuthenticationError(int code, CharSequence melding) { klaar(null, "Niet geopend"); }
+                    });
+        } catch (GeneralSecurityException | IOException | RuntimeException e) { klaar(null, slotFout(e)); }
     }
 
-    @SuppressWarnings("deprecation") // de opvolger is BiometricPrompt, en dit is juist de uitweg daarvoor
+    /** Voor Android 11: het schermslot zelf, en daarna werkt het slot nog een halve minuut. */
+    @SuppressWarnings("deprecation") // de opvolger is BiometricPrompt, en die kan dit hier nog niet
     private void schermslot() {
         Intent i = getSystemService(KeyguardManager.class).createConfirmDeviceCredentialIntent(Taal.t(this, "Kopie openen"), null);
         try {
-            if (i == null) klaar(false); else startActivityForResult(i, REQ_SCHERMSLOT);
-        } catch (RuntimeException e) { klaar(false); }
+            if (i == null) klaar(null, "Niet geopend"); else startActivityForResult(i, REQ_SCHERMSLOT);
+        } catch (RuntimeException e) { klaar(null, slotFout(e)); }
     }
 
     @Override
     protected void onActivityResult(int req, int result, Intent data) {
-        if (req == REQ_SCHERMSLOT) klaar(result == RESULT_OK); else super.onActivityResult(req, result, data);
+        if (req != REQ_SCHERMSLOT) { super.onActivityResult(req, result, data); return; }
+        try {
+            klaar(result == RESULT_OK ? Kopie.slot(vraagCloud) : null, "Niet geopend");
+        } catch (GeneralSecurityException | IOException | RuntimeException e) { klaar(null, slotFout(e)); }
     }
 
-    private void klaar(boolean ok) {
-        Runnable r = daarna;
+    private String slotFout(Exception e) {
+        // Was de schermvergrendeling even weg, dan heeft Android het slot voorgoed ongeldig gemaakt.
+        if (e instanceof KeyPermanentlyInvalidatedException || e instanceof UnrecoverableKeyException) {
+            Kopie.zonderSleutel(vraagCloud);
+            return "De sleutel staat niet meer op deze telefoon. Gebruik je herstelsleutel.";
+        }
+        return "Openen lukte niet: " + e.getClass().getSimpleName();
+    }
+
+    private void klaar(Cipher slot, String fout) {
+        Consumer<Cipher> r = daarna;
         daarna = null;
         if (r == null) return;
-        if (ok) r.run(); else antwoord(vraagNr, null, "Niet geopend");
+        if (slot != null) r.accept(slot); else antwoord(vraagNr, null, fout);
     }
 }

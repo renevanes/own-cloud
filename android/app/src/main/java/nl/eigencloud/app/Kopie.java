@@ -7,9 +7,13 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
+import java.security.GeneralSecurityException;
+import java.util.Arrays;
 import java.util.Calendar;
 import java.util.Map;
 import java.util.function.BooleanSupplier;
+
+import javax.crypto.Cipher;
 
 import nl.eigencloud.core.Bytes;
 import nl.eigencloud.core.Json;
@@ -19,7 +23,7 @@ import nl.eigencloud.core.kopie.Leesslot;
 /**
  * Een versleutelde kopie van je cloud op deze telefoon (src/zekerheid/telefoonkopie.ts), zodat je bij je mail, agenda en bestanden kunt als er even geen
  * cloud is. Alleen voor de eigenaar en alleen als je hem zelf aanzet. De bestanden staan er zoals in de back-up: versleuteld. De sleutel om ze te lezen
- * ligt achter de beveiligde hardware van de telefoon ({@link DeviceSecrets}) en {@link KopieActivity} vraagt eerst om je vingerafdruk of pincode.
+ * ligt in de beveiligde hardware van de telefoon en komt er pas uit na je vingerafdruk of pincode ({@link KopieSlot}).
  *
  * Ophalen doet {@link KopieJob}; het vergelijken en ophalen zelf staat in {@link KopieRonde}.
  */
@@ -44,11 +48,19 @@ final class Kopie {
 
     private static String sleutelNaam(Context c) { return SLEUTEL + Clouds.achter(c); }
 
-    /** De sleutels om te lezen, of null als ze niet (meer) op deze telefoon staan. Pas gebruiken nadat iemand zich heeft laten zien. */
-    static Leesslot.Sleutels sleutels(Context c) {
-        String s = DeviceSecrets.get(c, sleutelNaam(c));
-        if (s == null || !s.matches("[0-9a-f]{64} [0-9a-f]{64}")) return null;
-        return Leesslot.vanCloud(s.substring(0, 64), s.substring(65));
+    /** Het slot op de leessleutels: gaat pas open nadat jij je hebt laten zien ({@link KopieSlot}). */
+    static Cipher slot(Context c) throws GeneralSecurityException, IOException { return KopieSlot.slot(sleutelNaam(c)); }
+
+    /** De sleutels om te lezen, met dat slot. */
+    static Leesslot.Sleutels sleutels(Context c, Cipher slot) throws GeneralSecurityException {
+        byte[] b = KopieSlot.open(slot, DeviceSecrets.get(c, sleutelNaam(c)));
+        return new Leesslot.Sleutels(Arrays.copyOf(b, 32), Arrays.copyOfRange(b, 32, b.length));
+    }
+
+    /** Het slot doet het nooit meer (de schermvergrendeling was even weg): dan blijft alleen de herstelsleutel over. */
+    static void zonderSleutel(Context c) {
+        DeviceSecrets.remove(c, sleutelNaam(c));
+        Keystore.delete(sleutelNaam(c));
     }
 
     static boolean heeftSleutel(Context c) { return DeviceSecrets.dicht(c, sleutelNaam(c)) != null; }
@@ -71,9 +83,10 @@ final class Kopie {
     /** Aanzetten, met wat de cloud op POST /api/security/telefoonkopie antwoordde. Zonder schermvergrendeling niet: dan ligt alles voor het oprapen. */
     static boolean zetAan(Context c, Map<String, Object> k) {
         if (!Appslot.kan(c)) return false;
-        String db = Json.str(k, "db"), bestanden = Json.str(k, "bestanden");
-        try { Leesslot.vanCloud(db, bestanden); } catch (IllegalArgumentException e) { return false; }
-        if (!DeviceSecrets.putNu(c, sleutelNaam(c), db + " " + bestanden)) return false;
+        try {
+            Leesslot.Sleutels s = Leesslot.vanCloud(Json.str(k, "db"), Json.str(k, "bestanden"));
+            if (!DeviceSecrets.putNu(c, sleutelNaam(c), KopieSlot.dicht(sleutelNaam(c), Bytes.concat(s.db, s.bestanden)))) return false;
+        } catch (GeneralSecurityException | RuntimeException e) { return false; }
         bewaar(c, k);
         Prefs.setStr(c, REDEN, null);
         Prefs.setFlag(c, AAN, true);
@@ -105,7 +118,7 @@ final class Kopie {
     /** Stoppen, en alles weg van de telefoon. De cloud hoort het van de pagina, of vanzelf doordat de telefoon er niet meer bij mag. */
     static void vergeet(Context c) {
         Prefs.setFlag(c, AAN, false);
-        DeviceSecrets.remove(c, sleutelNaam(c));
+        zonderSleutel(c);
         for (String k : new String[] {KLAAR, HEEL, BYTES, BESTANDEN, TOTAAL, TOTAAL_BYTES, REST, REST_BYTES}) Prefs.setNum(c, k, 0);
         Prefs.setStr(c, REDEN, null);
         File m = map(c), weg = new File(m.getParentFile(), m.getName() + ".weg-" + Bytes.hex(Bytes.random(4)));

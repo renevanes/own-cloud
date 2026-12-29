@@ -49,8 +49,9 @@ de eigen gegevens wil, bijvoorbeeld met één server. Het staat uit tot de eigen
   geeft de kopie bij de volgende ronde ruimte terug. Past zelfs de database niet, dan blijft staan wat er stond en zegt Gezondheid het.
 - **Weggegooid in de cloud** blijft nog 30 dagen op de telefoon, zolang er ruimte is. Van de database blijven de nieuwste, een van deze week en een van ongeveer
   een week eerder.
-- **Sleutels.** Na het wachtwoord en de tweede inlogcode krijgt de telefoon twee afgeleide sleutels om te lezen, nooit de herstelsleutel. Ze liggen achter de
-  beveiligde hardware van de telefoon; het scherm vraagt eerst om vingerafdruk, gezicht of pincode. Zonder schermvergrendeling gaat hij niet aan.
+- **Sleutels.** Na het wachtwoord en de tweede inlogcode krijgt de telefoon twee afgeleide sleutels om te lezen, nooit de herstelsleutel. Ze liggen op
+  slot in de beveiligde hardware van de telefoon (`KopieSlot.java`): die geeft ze pas na je vingerafdruk, gezicht of pincode, ook aan de app zelf. Zonder
+  schermvergrendeling gaat hij niet aan. Haal je die er later af, dan vervalt het slot en blijft de herstelsleutel over.
 - **Openen** kan zonder cloud en zonder internet, vanaf het startscherm van de app (`KopieActivity.java`, `www/kopie.html`). Alleen lezen, en alleen wat van de
   eigenaar is, ook al zit de hele cloud erin. De Kluis en Wachtwoordkluis gaan er niet open.
 - **Kwijt?** Afsluiten bij Toestellen, loskoppelen of de app opnieuw instellen gooit de kopie weg, zodra de telefoon verbinding heeft.
