@@ -115,7 +115,7 @@ function bytesNaarTekst(db: DB) {
  */
 export function weigerBytes(db: DB) {
   for (const t of replicatedTables(db)) for (const ev of ["INSERT", "UPDATE"])
-    db.exec(`CREATE TEMP TRIGGER IF NOT EXISTS "_bytes_${t.name}_${ev[0]}" BEFORE ${ev} ON main."${t.name}" WHEN ${t.cols.map((c) => `typeof(NEW."${c}") = 'blob'`).join(" OR ")}
+    db.exec(`CREATE TEMP TRIGGER IF NOT EXISTS "_bytes_${t.name}_${ev[0]}" BEFORE ${ev} ON main."${t.name}" WHEN 'blob' IN (${t.cols.map((c) => `typeof(NEW."${c}")`).join(", ")})
       BEGIN SELECT RAISE(ABORT, 'Kale bytes in de gedeelde tabel ${t.name}: gebruik alsTekst uit src/bytes.ts'); END;`);
 }
 
