@@ -12,6 +12,7 @@ import { renderOpslagMaken } from "./opslagmaken.js";
 import { aanbiederTimer, config, dienstTimer, LATER_STEPS, overstapTimer, state, STEPS, stepsFor, timer, zetConfig, zetState, zetSTEPS } from "./stand.js";
 import { renderStep, stepKey } from "./stappen.js";
 import { updateDienstLink } from "./terug.js";
+import { renderVerder } from "./verder.js";
 import { renderWachtwoorden } from "./wachtwoorden.js";
 
 export async function boot() {
@@ -55,6 +56,7 @@ export async function render() {
   if (hash === "sleutelcontrole" || hash === "herstelsleutel") return stepKey(!!config.alleenDienst, hash === "sleutelcontrole" ? "check" : "show");
   if (hash === "nieuwblad") return renderNieuwBlad();
   if (hash === "opslagmaken") return renderOpslagMaken();
+  if (hash === "verder") return renderVerder();
   if (isOphalen(hash)) return renderOphalen(...hash.split("/").slice(1));
   if (alsKlant()) return renderKlant();
   if (config.alleenDienst) {

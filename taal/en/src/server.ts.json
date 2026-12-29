@@ -1,5 +1,6 @@
 {
  "Even geduld: het cluster wisselt van leider. Probeer het zo opnieuw.": "One moment: the cluster is changing leader. Try again shortly.",
+ "Je cloud draait nu op een andere plek. Open hem met zijn eigen adres. Deze oude server neemt niets meer aan.": "Your cloud now runs in another place. Open it at its own address. This old server no longer accepts anything.",
  "Er ging iets mis aan onze kant. Probeer het later opnieuw.": "Something went wrong on our side. Try again later.",
  "Je wijziging is nog niet veilig bevestigd. Probeer hetzelfde verzoek opnieuw.": "Your change is not safely confirmed yet. Try the same request again.",
  "Een app kan hier niet bij": "An app can't reach this"

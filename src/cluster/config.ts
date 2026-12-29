@@ -77,6 +77,10 @@ export interface ClusterConfig {
   bootstrapLeader?: boolean;
   /** Term waarmee een wekkende leider moet beginnen (hoger dan alles van vóór het slapen). */
   bootstrapTerm?: number;
+  /** Wanneer deze cloud hier begon (opvolging.ts). */
+  opvolging?: number;
+  /** Je cloud viel uit en gaat hier verder: de oude servers niet zomaar weggooien (oudeservers.ts). */
+  oudBewaren?: boolean;
   joinToken?: string;
   /** Domein, bijv. jouwdomein.nl; records cloud.<domein> en mail.<domein> worden beheerd. */
   domain?: string;
@@ -95,7 +99,7 @@ export interface ClusterConfig {
    * gelden, niet wat de console eerder in de (teruggezette) database zette; settings worden overschreven.
    * Wordt bij het opstarten als leider toegepast en daarna weggehaald.
    */
-  adminOverride?: { settings: Record<string, string> };
+  adminOverride?: { settings: Record<string, string>; /** De eigenaar koos zelf deze plek: niet vanzelf terug naar het profiel. */ nietVanzelf?: boolean };
   /** Alleen op een tijdelijke server: dit is niet je cloud maar een oefening (oefening/soort.ts). */
   oefening?: Oefening;
   /** Extra omgevingsvariabelen voor de app (MAIL_DOMAINS, MAIL_FROM, SMTP_RELAY, …). */

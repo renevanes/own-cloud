@@ -9,6 +9,7 @@ import { makeProvider } from "./providers.js";
 import { makeStore, S3Store, type StoreConfig } from "./stores.js";
 import { imageUrls, userData } from "./cloudinit.js";
 import { rustigeImages } from "./rustig.js";
+import { nieuwBegin, schrijf as schrijfOpvolging } from "./opvolging.js";
 import { zetKlaar } from "./programma.js";
 import { vanOns, vasteImages } from "./uitgave.js";
 import { rpc } from "./transport.js";
@@ -29,6 +30,7 @@ export interface Manifest {
   lastDrill?: { ts: number; message: string } | null;
   /** Wat er van de back-ups weg mag (console/backupsuitdunnen.ts). Een oudere versie zegt er niets over. */ opruimen?: Opruimen;
   /** Hoe lang wat je weggooide in je back-ups blijft (console/weggegooidwissen.ts). */ weggegooid?: Weggooikeuze;
+  /** Zoveel GB schijf heeft een server voor deze cloud nodig; 0 = een gewone schijf is genoeg. Een oudere versie zegt er niets over. */ schijf?: number;
   _store?: string;
 }
 
@@ -73,6 +75,7 @@ export async function findLeader(c: ClusterConfig, urls: string[]): Promise<{ ur
     tried.add(url);
     try {
       const st = await rpc<any>(keys.cluster, url, { type: "status" }, 3000);
+      if (st.opgevolgd) continue; // een oude cloud die op slot staat (opvolging.ts)
       if (st.role === "leader") return { url, status: st };
       const leader = (st.members as Member[] | undefined)?.find((x) => x.id === st.leaderId);
       if (leader) queue.unshift(leader.clusterUrl);
@@ -86,7 +89,7 @@ export async function probeCluster(c: ClusterConfig, m: Manifest): Promise<strin
   const keys = keysFor(c);
   const alive: string[] = [];
   await Promise.all(m.nodes.filter((n) => n.status !== "removed").map(async (n) => {
-    try { await rpc(keys.cluster, n.clusterUrl ?? `http://${n.ipv4}:${c.clusterPort}`, { type: "status" }, 3000); alive.push(n.id); } catch { /* weg */ }
+    try { await rpc(keys.cluster, n.clusterUrl ?? `http://${n.ipv4}:${c.clusterPort}`, { type: "status" }, 3000).then((st: any) => { if (!st?.opgevolgd) alive.push(n.id); }); } catch { /* weg */ }
   }));
   return alive;
 }
@@ -107,7 +110,7 @@ export async function sendJob(c: ClusterConfig, leaderUrl: string, type: string,
 }
 
 /** Start de eerste node van een (nieuw of slapend) cluster. */
-export async function provisionFirstNode(c: ClusterConfig, opts: { vernieuw?: (nodeId: string, script: string) => Promise<ServerInfo>; provider: string; region: string; size: string; country?: string; term?: number; initialSettings?: Record<string, string>; adminOverride?: { settings: Record<string, string> } }) {
+export async function provisionFirstNode(c: ClusterConfig, opts: { vernieuw?: (nodeId: string, script: string) => Promise<ServerInfo>; provider: string; region: string; size: string; disk?: number; country?: string; term?: number; initialSettings?: Record<string, string>; adminOverride?: ClusterConfig["adminOverride"]; oudBewaren?: boolean }) {
   const nodeId = `n-${crypto.randomBytes(3).toString("hex")}`;
   const token = crypto.randomBytes(32).toString("hex");
   const store = await startOpslag(c.stores.map(makeStore), nodeId);
@@ -118,16 +121,19 @@ export async function provisionFirstNode(c: ClusterConfig, opts: { vernieuw?: (n
   const vast = await vasteImages(lijn.appImage ? { ref: lijn.appImage, caddyRef: lijn.caddyImage } : c.image).catch((e) => { if (!kopie) throw e; return { appImage: kopie.app, caddyImage: kopie.caddy }; });
   const script = userData(c, { nodeId, kind: "data", bootstrapUrl: store.presignGet(key, 7200), joinToken: token, ...lijn, ...(vast.appImage ? { ...vast, kopie } : await imageUrls(store)) });
   // `vernieuw`: geen nieuwe server, maar een bestaande opnieuw inrichten (die houdt dan zijn IP-adres).
-  const info = opts.vernieuw ? await opts.vernieuw(nodeId, script) : await maakServer(opts, () => prov.create({ cluster: c.cluster, nodeId, kind: "data", region: opts.region, size: opts.size, userData: script }));
+  const info = opts.vernieuw ? await opts.vernieuw(nodeId, script) : await maakServer(opts, () => prov.create({ cluster: c.cluster, nodeId, kind: "data", region: opts.region, size: opts.size, ...(opts.disk ? { disk: opts.disk } : {}), userData: script }));
+  const stores = c.stores.map(makeStore), manifest = keysFor(c).manifest!, opvolging = await nieuwBegin(stores, manifest);
   const nodeCfg: ClusterConfig = {
-    ...c, nodeId, kind: "data", bootstrapLeader: true, bootstrapTerm: opts.term ?? 0, joinToken: undefined, seeds: [],
+    ...c, nodeId, kind: "data", bootstrapLeader: true, bootstrapTerm: opts.term ?? 0, opvolging, joinToken: undefined, seeds: [],
     advertise: { clusterUrl: info.clusterUrl ?? `http://${info.ipv4}:${c.clusterPort}`, apiUrl: info.apiUrl ?? `https://${info.ipv4}`, ipv4: info.ipv4, ipv6: info.ipv6 },
     selfInfo: { provider: opts.provider, region: opts.region, size: opts.size, serverId: info.serverId, country: info.country ?? opts.country ?? prov.country(opts.region) },
     initialSettings: opts.initialSettings,
-    ...(opts.adminOverride ? { adminOverride: opts.adminOverride } : {}),
+    ...(opts.adminOverride ? { adminOverride: opts.adminOverride } : {}), ...(opts.oudBewaren ? { oudBewaren: true } : {}),
   };
   delete (nodeCfg as { console?: unknown }).console;
   await store.put(key, sealJson(deriveKey(Buffer.from(token, "hex"), "bootstrap"), nodeCfg, "bootstrap"));
+  // Vanaf nu gaat een oude cloud die terugkomt op slot.
+  await schrijfOpvolging(stores, manifest, { nr: opvolging, node: nodeId });
   if (c.domain && prov.setPtr) await prov.setPtr(info, `mail.${c.domain}`).catch(() => {});
   return { nodeId, info, clusterUrl: nodeCfg.advertise.clusterUrl };
 }

@@ -10,7 +10,8 @@ import { RUIMTE, type PlanServer } from "./afweging.js";
 import { fout } from "./clouds.js";
 import { r2 } from "./costs.js";
 import { lijst, TOON } from "./prijzen.js";
-import { begin, magBeginnen, opslagKosten, schijfBij, schijfNu, staat, voorkeur, zet } from "./profiel.js";
+import { begin, magBeginnen, opslagKosten, schijfNu, staat, voorkeur, zet } from "./profiel.js";
+import { schijfBij } from "./schijfmaat.js";
 import type { ClusterService, NodeRow } from "./service.js";
 
 const VERS = 10 * 60_000, AANTAL = 6;

@@ -121,7 +121,7 @@ test("kleiner: alleen wie dat goed vindt krijgt een kleinere server, en daarna i
 test("de schijf van een nieuwe server: zelf kiezen met prijs, inbegrepen, of onbekend", async () => {
   process.env.DATA_DIR = path.join(base, "los");
   await import("../src/server.js"); // eerst de server: de onderdelen hebben elkaar over en weer nodig
-  const { schijfBij } = await import("../src/cluster/profiel.js");
+  const { schijfBij } = await import("../src/cluster/schijfmaat.js");
   const los = { kies: true, prijsGb: 0.1 };
   assert.deepEqual(schijfBij(los, { disk: "25" }, undefined, 0), { gb: 25, extra: 0 });
   assert.deepEqual(schijfBij(los, {}, undefined, 125), { gb: 125, extra: 10 });

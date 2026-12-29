@@ -62,8 +62,10 @@ import type { Stand } from "../kosten.js";
 import { adapters, getAdapter } from "./adapters.js";
 import { EIGEN_INST, pasToe } from "./aanbiedereigen.js";
 import { onderdelenRonde } from "./onderdelen/ronde.js";
+import { begin, magLeiden } from "./opvolging.js";
+import { bewaardeServers, onthoudOude, oudeRonde } from "./oudeservers.js";
 import { prijsRonde } from "./prijzen.js";
-import { profielRonde } from "./profiel.js";
+import { profielRonde, schijfNu } from "./profiel.js";
 import { toetsRonde } from "./toets/ronde.js";
 import { verbruikRonde } from "./verbruik.js";
 import { meterstand } from "./verkeermeter.js";
@@ -187,7 +189,7 @@ export class ClusterService {
       onNeedsRestore: (reason) => this.requestRestore(reason),
       onAppended: (info) => this.onAppended(info),
       onMessage: (m) => this.onMessage(m),
-      leaderExtras: () => ({ uploadedSeq: this.uploadedSeq }),
+      leaderExtras: () => ({ uploadedSeq: this.uploadedSeq, opvolging: this.cfg.opvolging }),
       voorOverdracht: async () => { await this.kopie.alles(20_000); },
       ...(this.db ? { telefoons: this.lijnen } : {}),
     });
@@ -238,6 +240,7 @@ export class ClusterService {
     runtime.server = this.self.id;
     runtime.isLeader = () => this.raft.isLeader();
     runtime.overgenomen = () => this.raft.overgenomen?.term === this.raft.term;
+    runtime.opgevolgd = () => this.raft.opgevolgd;
     runtime.apiServername = this.cfg.apiServername ?? (this.cfg.domain ? `cloud.${this.cfg.domain}` : undefined);
     runtime.leaderApiUrl = () => {
       if (this.raft.role === "leader") return null;
@@ -457,6 +460,7 @@ export class ClusterService {
   private async leaderLoop() {
     const db = this.db!;
     if (!this.leaderInit) await this.initLeadership();
+    if (this.due("opvolging", process.env.CLUSTER_FAST === "1" ? 1000 : 60_000)) await this.doorloop.stap("opvolging", "Nakijken of je cloud nergens anders verderging", () => magLeiden(this));
     if (!this.raft.isLeader()) return;
     const pol = this.policy();
     // Elke stap waar iets van buiten bij komt (opslag, aanbieder, andere server) gaat via `stap`: hangt er een, dan gaat de rest door.
@@ -489,11 +493,12 @@ export class ClusterService {
     // Valt er een server uit of komt er een terug, dan meteen; lukte het bij een aanbieder niet, dan na een minuut opnieuw.
     // Andere adressen wachten niet tot een aanbieder die net weigerde weer aan de beurt is: de tweede DNS moet het meteen weten.
     if (this.cfg.dns.length && JSON.stringify(this.dnsAdressen()) !== this.dnsStand) { this.dnsDirty = true; this.dnsNa = 0; }
-    if (this.dnsDirty ? Date.now() > this.dnsNa : this.due("dns", 10 * 60_000)) await stap("dns", "De adressen van je cloud bijwerken", () => this.syncDns());
+    if (this.dnsDirty ? Date.now() > this.dnsNa : this.due("dns", 10 * 60_000)) await stap("dns", "De adressen van je cloud bijwerken", async () => { if (await magLeiden(this)) await this.syncDns(); }); // een oude cloud die net terug is mag je adres niet terugzetten
     if (this.manifestDirty || this.due("manifest", 60_000)) await stap("manifest", "De stand van je cloud opslaan", () => this.writeManifest());
     if (this.due("prune", 6 * 3600e3)) await Promise.all(this.stores.map((s) => stap(`prune:${s.name}`, `Oude back-ups in opslag ${s.name} opruimen`, () => prune(s, pol.retentionDays).catch((e) => console.error(`oude back-ups opruimen (${s.name}):`, (e as Error).message)))));
     if (this.due("reconcile", 12 * 3600e3)) await stap("reconcile", "Je bestanden in de opslag nakijken", () => bestanden.reconcileBlobs(this));
     if (this.due("purge", 3600e3)) bestanden.purgeTrash(this);
+    if (this.due("oude", process.env.CLUSTER_FAST === "1" ? 2000 : 10 * 60_000)) await stap("oude", "Kijken of er nog oude servers staan", () => oudeRonde(this));
     if (this.due("zombies", 30 * 60_000)) await stap("zombies", "Vergeten servers opruimen", () => this.cleanupZombies());
     if (!this.healthRunning && this.due("health", 15 * 60_000)) {
       // Niet blokkeren: DNS-controles kunnen even duren.
@@ -531,7 +536,9 @@ export class ClusterService {
   /** Vóór de eerste schrijfactie als leider: bevestigde wijzigingen die alleen nog in de opslag staan alsnog overnemen (inhalen.ts). */
   private async inhalen(term: number): Promise<boolean> {
     // Eerste start of wekken: de database komt net uit de opslag. Een lege database handelt initLeadership af.
-    if (!this.db || !this.keys.db || this.cfg.bootstrapLeader || !lastSeq(this.db)) return true;
+    if (!this.db || !this.keys.db || this.cfg.bootstrapLeader) return true;
+    if (!(await magLeiden(this, 2500))) return false;
+    if (!lastSeq(this.db)) return true;
     const mag = () => this.raft.role === "leader" && this.raft.term === term && !this.restoring;
     const r = await haalIn(this.db, this.stores, this.keys.db, { maxMs: process.env.CLUSTER_FAST === "1" ? 4000 : 10_000, mag, onApplied: (e) => this.onEntryApplied(e) });
     if (r.herstel) {
@@ -559,6 +566,7 @@ export class ClusterService {
         if (volledig?.some((x) => x.seq > 0)) return this.requestRestore("lege database terwijl er een back-up bestaat");
       }
     }
+    if (this.cfg.bootstrapLeader && !(await begin(this))) return;
     const a = this.cfg.advertise;
     const si = this.cfg.selfInfo ?? {};
     db.prepare(`INSERT INTO nodes (id, name, kind, provider, region, size, server_id, country, status, cluster_url, api_url, ipv4, ipv6, created, updated)
@@ -573,6 +581,7 @@ export class ClusterService {
     }
     if (this.cfg.bootstrapLeader) {
       // Wakker worden / eerste start: alle andere (oude) nodes vervallen; openstaande jobs van vóór het slapen stoppen.
+      if (this.cfg.oudBewaren) onthoudOude(this);
       db.prepare("UPDATE nodes SET status = 'removed', updated = ? WHERE id != ? AND status != 'removed'").run(now, this.self.id);
       db.prepare("UPDATE cluster_jobs SET status = 'failed', error = 'onderbroken (cluster sliep)', updated = ? WHERE status IN ('pending','running')").run(now);
       if (this.getSetting("cluster_mode") === "sleeping") db.prepare("UPDATE settings SET value = 'awake' WHERE key = 'cluster_mode'").run();
@@ -586,13 +595,15 @@ export class ClusterService {
           const cur = JSON.parse(this.getSetting("cluster_policy") ?? "{}");
           up.run("cluster_policy", JSON.stringify({ ...cur, placement: this.cfg.policy.placement, minDataNodes: this.cfg.policy.minDataNodes, witnesses: this.cfg.policy.witnesses }));
           for (const [k, v] of Object.entries(ov.settings ?? {})) up.run(k, v);
+          const wens = ov.nietVanzelf ? JSON.parse(this.getSetting("plaats_voorkeur") || "null") as { zelf?: boolean } | null : null;
+          if (wens?.zelf) up.run("plaats_voorkeur", JSON.stringify({ ...wens, zelf: false }));
         })();
         this.adminV = Number(JSON.parse(this.getSetting("admin_config")!).v);
         delete this.cfg.adminOverride;
         this.event("config", "Opslag, servers en DNS van de nieuwe aanbieder overgenomen");
       }
       this.cfg.bootstrapLeader = false;
-      delete this.cfg.bootstrapTerm;
+      delete this.cfg.bootstrapTerm; delete this.cfg.oudBewaren;
       writeClusterConfig(this.cfgFile, this.cfg);
       this.event("wake", woke ? "Je cloud is weer wakker en heeft alles teruggehaald" : "Je cloud is gestart");
     }
@@ -692,7 +703,8 @@ export class ClusterService {
 
   // ───────── Volger ─────────
 
-  private onAppended(info: { uploadedSeq: number; lastSeq: number }) {
+  private onAppended(info: { uploadedSeq: number; lastSeq: number; opvolging?: number }) {
+    if (info.opvolging && info.opvolging > (this.cfg.opvolging ?? 0)) { this.cfg.opvolging = info.opvolging; writeClusterConfig(this.cfgFile, this.cfg); }
     if (this.db && info.uploadedSeq > 2000 && this.due("ftrim", 60_000) && trim(this.db, info.uploadedSeq - 1000)) this.timers.ftrim = Date.now() - 58_000;
   }
 
@@ -935,7 +947,7 @@ export class ClusterService {
       cluster: this.cfg.cluster, state, term: this.raft.term, lastSeq: lastSeq(this.db!), updated: Date.now(), leader: this.self.id,
       nodes: active.map((n) => ({ id: n.id, kind: n.kind, provider: n.provider, region: n.region, country: n.country, ipv4: n.ipv4, clusterUrl: n.cluster_url, status: n.status })),
       topology: topology ?? active.filter((n) => n.provider !== "manual").map((n) => ({ kind: n.kind, provider: n.provider, region: n.region, size: n.size })),
-      lastDrill, opruimen: this.opruimen(), weggegooid: weggooikeuze(this.db!),
+      lastDrill, opruimen: this.opruimen(), weggegooid: weggooikeuze(this.db!), schijf: process.env.CLUSTER_FAST === "1" ? 0 : schijfNu(),
     };
   }
 
@@ -947,21 +959,23 @@ export class ClusterService {
     let ok = 0;
     // De extra back-up bewaart elke versie: zonder nieuws daar hooguit eens per uur schrijven.
     const all = this.manifestDirty || state === "asleep" || this.due("manifestBackup", 3600e3);
+    // Vooraf: koppelt iemand tijdens het schrijven een opslag, dan volgt er meteen nog een ronde. Anders had die pas na een uur een stand, en zonder stand is er niets terug te halen.
+    this.manifestDirty = false;
     for (const s of this.stores) if (all || s.purpose !== "backup") await s.put("manifest.enc", body).then(() => ok++, () => {});
-    if (ok) this.manifestDirty = false;
+    if (!ok && all) this.manifestDirty = true;
     return ok;
   }
 
   private async cleanupZombies() {
     const known = perServer(this.nodes("1=1"));
     // Ook op naam: schrijft een aanbieder het nummer van een server een keer anders, dan is hij nog steeds van ons.
-    const levend = new Set(this.nodes("1=1").filter((n) => !dood(n)).map((n) => n.id));
+    const levend = new Set(this.nodes("1=1").filter((n) => !dood(n)).map((n) => n.id)), bewaard = bewaardeServers(this);
     for (const name of Object.keys(this.cfg.providers)) {
       try {
         const p = this.provider(name);
         for (const s of await p.list(this.cfg.cluster)) {
           const n = known.get(s.serverId);
-          if ((n && !dood(n)) || levend.has(s.nodeId)) continue;
+          if ((n && !dood(n)) || levend.has(s.nodeId) || bewaard.has(s.nodeId)) continue;
           const age = n ? Date.now() - n.updated : Infinity;
           const pendingRow = this.db!.prepare("SELECT updated FROM nodes WHERE id = ? AND status = 'provisioning'").get(s.nodeId) as { updated: number } | undefined;
           if (pendingRow && Date.now() - pendingRow.updated < 30 * 60_000) continue;

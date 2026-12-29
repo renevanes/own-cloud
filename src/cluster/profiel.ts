@@ -31,7 +31,6 @@ import { OWNER_ID } from "../users.js";
 import { AANBIEDERS_INST, KEUZES, leesKeuzes, magOpslag, magServers, UITGESLOTEN, type Keuze, type Keuzes } from "./aanbiederkeuze.js";
 import { adapters, getAdapter, opslagIds } from "./adapters.js";
 import { adresDomein, adresStand, adresVanzelf, inDns, type AdresStand } from "./adreshand.js";
-import type { ServersCapability } from "./adapters/types.js";
 import { eigenRitme, standaard } from "./backupdoelen.js";
 import { keuzes } from "./backupkeuzes.js";
 import { BACKUP, KRACHT, PROFIELEN, RUIMTE, RUSTDAGEN, TREDEN, kenmerk, kiesOpslag, kiesWeer, weeg, type Kandidaat, type Opslagplek, type Plan, type PlanServer, type Soort, type Staat, type Voorkeur } from "./afweging.js";
@@ -44,6 +43,7 @@ import { createJob } from "./jobs.js";
 import { neemNaamMee } from "./onderdelen/namen.js";
 import { aanbieder } from "./lagen.js";
 import { TOON, lijst, prijsBij, prijsStand, serverPrijs } from "./prijzen.js";
+import { schijfBij, STANDAARD } from "./schijfmaat.js";
 import type { ClusterService } from "./service.js";
 import { makeStore, type StoreConfig } from "./stores.js";
 import { achterstand, eisenVan, gemist, KIESBAAR, namen, schoon, standaardEisen, WEGINGEN } from "./toets/eisen.js";
@@ -121,20 +121,8 @@ const ramNu = () => Math.max(2, Math.round((os.totalmem() / 2 ** 30) * 1.05 * 2)
  */
 const ramKlein = () => Math.max(2, (geheugenInGebruik() / 1024) * 1.33, (assistentModel()?.totaal ?? 0) / 1024);
 /** Ruimte (GB) die alles op deze server nodig heeft, met een kwart over. Past het in de standaardschijf, dan telt het niet. */
-const STANDAARD = 25;
 export function schijfNu(erbij = 0) {
   try { const s = fs.statfsSync(config.dataDir), gb = Math.ceil((((s.blocks - s.bfree) * s.bsize + erbij) * 1.25) / 1e9); return gb > STANDAARD ? gb : 0; } catch { return 0; }
-}
-/** De schijf die dit formaat krijgt en wat hij extra kost. undefined = onbekend; null = zo groot kan hier niet. */
-export function schijfBij(s: ServersCapability["schijf"], velden: Record<string, string>, inbegrepen: number | undefined, nodig: number): { gb?: number; extra: number } | null {
-  const gewoon = Number(velden.disk ?? velden.diskGb) || STANDAARD;
-  if (s?.kies) {
-    const gb = Math.max(gewoon, nodig);
-    if (s.prijsGb) return { gb, extra: Math.max(0, gb - STANDAARD) * s.prijsGb };
-    return gb <= Math.max(gewoon, inbegrepen ?? 0) ? { gb, extra: 0 } : null;
-  }
-  if (inbegrepen === undefined) return { extra: 0 };
-  return inbegrepen >= nodig ? { gb: inbegrepen, extra: 0 } : null;
 }
 
 /** Alle plekken waar je cloud met zijn eigen sleutels een server kan maken, met prijs. */

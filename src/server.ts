@@ -255,6 +255,7 @@ export async function buildApp() {
   webSchilRoutes(app, path.resolve(here, "../web")); taalSchermen(app, path.resolve(here, "../web"), "web");
 
   app.setErrorHandler((err, req, reply) => {
+    if (isNotLeader(err) && runtime.opgevolgd()) return reply.code(503).send({ error: "Je cloud draait nu op een andere plek. Open hem met zijn eigen adres. Deze oude server neemt niets meer aan." });
     if (isNotLeader(err)) return reply.code(503).header("retry-after", "3").send({ error: "Even geduld: het cluster wisselt van leider. Probeer het zo opnieuw." });
     const code = (err as { statusCode?: number }).statusCode ?? 500;
     const kenmerk = code >= 500 ? bewaarProbleem(verzoek(req), code, err) : undefined;

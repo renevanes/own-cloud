@@ -77,7 +77,7 @@ export const opWakker = (f: (url: string) => void) => { wakker = f; };
 const plekken = <T extends { provider: string; region: string }>(c: AdminConfig, first: T) =>
   [first, ...c.policy.placement.filter((p) => p.kind !== "witness" && !(p.provider === first.provider && p.region === first.region))];
 
-export async function startLaunch(k: Kluis, c: AdminConfig, first: { provider: string; region: string; size: string; country?: string }, term: number, adminOverride?: { settings: Record<string, string> }) {
+export async function startLaunch(k: Kluis, c: AdminConfig, first: { provider: string; region: string; size: string; country?: string; disk?: number }, term: number, adminOverride?: AdminConfig["adminOverride"], oudBewaren = false) {
   const label = (p: { provider: string; region: string }) => {
     const offer = k.serverOffers().find((o) => o.id === p.provider), region = offer?.regions.find((r) => r.id === p.region);
     return `Server aanmaken bij ${offer?.name ?? p.provider}${region ? ` in ${region.city}` : ""}`;
@@ -107,9 +107,12 @@ export async function startLaunch(k: Kluis, c: AdminConfig, first: { provider: s
     if (cs.max_users !== "0") initialSettings.max_users = cs.max_users;
     if (cs.dienst_report) initialSettings.dienst_report = cs.dienst_report;
     let r: Awaited<ReturnType<typeof provisionFirstNode>> | null = null, op: unknown = null;
-    for (const plek of plekken(c, first)) {
+    // Alles van de cloud moet op de schijf passen, ook op een plek verderop in de lijst.
+    const ruim = first.disk ?? 0;
+    for (const p of plekken(c, first)) {
+      const plek = { ...p, disk: Math.max(p.disk ?? 0, ruim) || undefined };
       launch.steps[0].label = label(plek);
-      try { r = await provisionFirstNode(c, { ...plek, term, initialSettings: term ? undefined : initialSettings, ...(adminOverride ? { adminOverride } : {}) }); first = plek; break; }
+      try { r = await provisionFirstNode(c, { ...plek, term, initialSettings: term ? undefined : initialSettings, ...(adminOverride ? { adminOverride } : {}), oudBewaren }); first = plek; break; }
       catch (e) { if (!(e instanceof GeenVoorraad)) throw e; op ??= e; }
     }
     if (!r) throw op;

@@ -62,7 +62,7 @@ export function maakAanpassen({ api, esc, klaar }) {
 
     weg: (o) => {
       const w = o.kan.weg; if (w.niet) return nuNiet("Nu niet weghalen", w.niet);
-      const wat = { schijf: "Alles wat op deze schijf staat is dan voorgoed weg.", kopie: "Deze kopie is dan voorgoed weg.", adres: "Je raakt dit adres kwijt en krijgt het niet meer terug." }[o.soort];
+      const wat = { schijf: "Alles wat op deze schijf staat is dan voorgoed weg.", kopie: "Deze kopie is dan voorgoed weg.", adres: "Je raakt dit adres kwijt en krijgt het niet meer terug.", server: "Alles wat op deze server staat is dan voorgoed weg. Wat in je back-up stond, heb je al." }[o.soort];
       venster(`<form class="form"><h3>${esc(o.naam)} weghalen?</h3><p><b>${wat}</b> ${o.hoort === "account" ? "Het hoort niet bij je cloud. Haal het alleen weg als je zeker weet dat je het nergens meer voor gebruikt." : "Je cloud gebruikt het niet meer."}</p>
         <p>${o.kosten.maand === null ? `Wat het kost, vertelt ${esc(o.van)} niet.` : `Dit scheelt ongeveer ${eur(o.kosten.maand)} per maand.`} Vlak voor het weghalen kijkt je cloud nog eens na of niets het gebruikt.</p>
         <label>Je wachtwoord van deze cloud<input name="wachtwoord" type="password" required maxlength="1024" autocomplete="current-password"></label><label>Tweede inlogcode, als je die gebruikt<input name="code" inputmode="numeric" maxlength="100" autocomplete="one-time-code"></label>${onder("Voorgoed weghalen", true)}</form>`,

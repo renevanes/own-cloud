@@ -2,9 +2,10 @@
  "Je cloud laten slapen?\n\nAlles wordt versleuteld weggeschreven en gecontroleerd. Daarna gaan de servers uit. Je abonnement loopt door. Mail en je cloud zijn niet bereikbaar tot je hem wakker maakt.": "Put your cloud to sleep?\n\nEverything is written away encrypted and checked. The servers then switch off. Your subscription continues. Mail and your cloud can't be reached until you wake it up.",
  "Op 1 server in {0}{1}.": "On 1 server in {0}{1}.",
  "Cloudversie": "Cloud version",
- "{0}{1} {2} {3} <a>Wachtwoorden</a> {4} <a>Instellingen</a>": "{0}{1} {2} {3} <a>Passwords</a> {4} <a>Settings</a>",
  "Op 1 server{0}.": "On 1 server{0}.",
  "Geschat per maand, met de prijslijsten van de aanbieders. Verkeer naar buiten, oude versies en btw tellen hier niet mee; in de app staan ze bij Kosten. Opslag gemeten om {0}.": "Estimate per month, with the providers' price lists. Outgoing traffic, old versions and VAT are not included here; the app shows them under Costs. Storage measured at {0}.",
  "Op {0} servers{1}.": "On {0} servers{1}.",
+ "Ergens anders verder": "Continue somewhere else",
+ "{0}{1}{2} {3} {4} <a>Wachtwoorden</a> {5} <a>Instellingen</a>": "{0}{1}{2} {3} {4} <a>Passwords</a> {5} <a>Settings</a>",
  "Een mailadres buiten je cloud. Je stelt het in je cloud in, bij Instellingen, Mijn cloud, Domein en mail.": "An email address outside your cloud. You set it in your cloud, under Settings, My cloud, Domain and mail."
 }
