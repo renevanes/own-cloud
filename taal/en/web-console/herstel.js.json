@@ -1,0 +1,9 @@
+{
+ "<b>Je blad is gelezen.</b> Kies een wachtwoordzin voor de kluis op {0}.": "<b>Your sheet has been read.</b> Choose a passphrase for the vault on {0}.",
+ "Liever overtypen": "Type it in instead",
+ "Pak je herstelblad erbij. Met de code die erop staat komt alles terug.": "Get your recovery sheet. The code on it brings everything back.",
+ "Je cloud terughalen": "Get your cloud back",
+ "De foto blijft op {0}. Staat er geen code op je blad, typ het dan over.": "The photo stays on {0}. If there is no code on your sheet, type it in.",
+ "Kies een foto van de code": "Choose a photo of the code",
+ "Maak een foto van de code": "Take a photo of the code"
+}

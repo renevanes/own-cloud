@@ -15,7 +15,6 @@ import android.os.Handler;
 import android.os.Looper;
 import android.print.PrintAttributes;
 import android.print.PrintManager;
-import android.provider.MediaStore;
 import android.webkit.CookieManager;
 import android.webkit.GeolocationPermissions;
 import android.webkit.JavascriptInterface;
@@ -390,7 +389,7 @@ public final class MainActivity extends Scherm {
         @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams params) {
             if (fileCallback != null) fileCallback.onReceiveValue(null);
             fileCallback = cb;
-            if (params.isCaptureEnabled() && camera()) return true; // zonder camera-app: gewoon een foto kiezen
+            if (params.isCaptureEnabled() && (cameraFoto = ScanFoto.maak(MainActivity.this, REQ_CAMERA)) != null) return true; // zonder camera-app: gewoon een foto kiezen
             Intent i = params.createIntent();
             if (params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE) i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
             try {
@@ -400,21 +399,6 @@ public final class MainActivity extends Scherm {
                 return false;
             }
             return true;
-        }
-    }
-
-    /** Papier scannen: de camera-app openen. De foto komt alleen in deze app terecht, niet in de galerij. */
-    private boolean camera() {
-        try {
-            Uri foto = ScanFoto.nieuw(this);
-            Intent i = new Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT, foto);
-            i.setClipData(ClipData.newRawUri("", foto)); // zo geldt de toestemming hieronder ook voor EXTRA_OUTPUT
-            i.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            startActivityForResult(i, REQ_CAMERA);
-            cameraFoto = foto;
-            return true;
-        } catch (IOException | RuntimeException e) {
-            return false;
         }
     }
 

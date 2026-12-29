@@ -1,6 +1,7 @@
 /** De kluis zelf: de configuratie voor de schermen, je herstelsleutel nakijken, en de wachtwoorden die de console voor je maakte. */
 import crypto from "node:crypto";
 import { isSecretField } from "../../cluster/adapters.js";
+import { bladOud, opPapier } from "../herstelsleutel.js";
 import { heeftHulp } from "../hulp.js";
 import type { AdminConfig } from "../vault.js";
 import * as wachtwoorden from "../wachtwoorden.js";
@@ -36,13 +37,14 @@ function sanitized(c: AdminConfig) {
     overstap: c.console.overstap ? { naar: c.console.overstap.naar, stap: c.console.overstap.stap } : null,
     alleenDienst: !!c.console.alleenDienst,
     keyCheck: c.console.keyConfirmed ? "ok" : c.console.keyCheckLater ? "later" : "open",
+    blad: bladOud(c),
   };
 }
 
-export const keyGroups = (c: AdminConfig) => c.masterKey!.match(/.{8}/g)!;
-export const keyCheckCode = (c: AdminConfig) => crypto.createHash("sha256").update(c.masterKey!).digest("hex").slice(0, 6);
+export const keyGroups = (c: AdminConfig) => opPapier(c).match(/.{8}/g)!;
+export const keyCheckCode = (c: AdminConfig) => crypto.createHash("sha256").update(opPapier(c)).digest("hex").slice(0, 6);
 /** Een getypte groep: spaties weg, kleine letters, o → 0 en i/l → 1 (die komen in een sleutel niet voor). */
-const normGroup = (x: unknown) => String(x ?? "").replace(/\s/g, "").toLowerCase().replace(/o/g, "0").replace(/[il]/g, "1");
+export const normGroup = (x: unknown) => String(x ?? "").replace(/\s/g, "").toLowerCase().replace(/o/g, "0").replace(/[il]/g, "1");
 /** Een willekeurige groep (1–8), anders dan `not`. */
 function pickKeyGroup(not?: number) {
   let n: number;

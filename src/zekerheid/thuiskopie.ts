@@ -6,7 +6,7 @@
  * Alles is alleen te lezen en staat er zoals in de opslag: versleuteld met een sleutel uit de herstelsleutel. Het wachtwoord op de
  * NAS geeft dus alleen onleesbare bestanden. Terughalen: terughalen.ts.
  *
- * Wat erin staat: LEESMIJ.txt, manifest.enc, db/ (de laatste volledige back-ups en de wijzigingen daarna), blobs/ (alle bestanden) en programma/
+ * Wat erin staat: LEESMIJ.txt, manifest.enc, kluis.enc (de instellingen, op slot met de sleutel van het herstelblad), db/ (de laatste volledige back-ups en de wijzigingen daarna), blobs/ (alle bestanden) en programma/
  * (het programma zelf met de code, cluster/programma.ts), zodat terughalen ook lukt als GitHub er niet meer is.
  */
 import crypto from "node:crypto";
@@ -43,6 +43,8 @@ export const SNAPSHOTS = 7;
 export const VERS_MS = 7 * DAG;
 /** Zo lang geldt de lijst met bestanden; een NAS vraagt elke map apart op. */
 const LIJST_MS = 10 * 60_000;
+/** Losse bestanden die onder dezelfde naam steeds vernieuwd worden. */
+const LOS = ["manifest.enc", "kluis.enc"];
 
 // ───────── Stand ─────────
 
@@ -121,7 +123,7 @@ async function haalLijst(svc: ClusterService): Promise<Boom> {
       const { snapshots, segments } = await listChain(s), houd = snapshots.slice(0, SNAPSHOTS);
       if (!houd.length) continue;
       const vanaf = Math.min(...houd.map((x) => x.seq)), db_ = new Set([...houd.map((x) => x.key), ...segments.filter((x) => x.end > vanaf).map((x) => x.key)]);
-      const alles = [...(await s.list("db/")).filter((o) => db_.has(o.key)), ...await s.list("blobs/"), ...(await s.list("manifest.enc")).filter((o) => o.key === "manifest.enc")];
+      const alles = [...(await s.list("db/")).filter((o) => db_.has(o.key)), ...await s.list("blobs/"), ...(await Promise.all(LOS.map((n) => s.list(n)))).flat().filter((o) => LOS.includes(o.key))];
       // Lukt dit niet, dan zonder het programma: je gegevens gaan voor.
       const p = await leesKopie(s).catch(() => null), hoort = p && sleutelsVan(p);
       if (hoort) alles.push(...(await s.list(PROGRAMMA)).filter((o) => hoort.has(o.key)));
@@ -161,7 +163,7 @@ async function haal(svc: ClusterService, sleutel: string): Promise<Readable | nu
 const xml = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" })[c]!);
 const adres = (pad: string, map: boolean) => ROOT + pad.split("/").filter(Boolean).map(encodeURIComponent).join("/") + (map && pad ? "/" : "");
 /** Verandert van inhoud onder dezelfde naam. */
-const vers = (sleutel: string) => sleutel === "manifest.enc" || wisselt(sleutel);
+const vers = (sleutel: string) => LOS.includes(sleutel) || wisselt(sleutel);
 const etag = (i: Item) => `"${crypto.createHash("sha256").update(`${i.sleutel}|${i.size}|${vers(i.sleutel!) ? i.at : ""}`).digest("hex").slice(0, 32)}"`;
 const regel = (pad: string, i: Item) => `<D:response><D:href>${xml(adres(pad, !i.sleutel))}</D:href><D:propstat><D:prop><D:displayname>${xml(i.naam)}</D:displayname><D:getlastmodified>${new Date(i.at).toUTCString()}</D:getlastmodified>${i.sleutel ? `<D:resourcetype/><D:getcontentlength>${i.size}</D:getcontentlength><D:getetag>${xml(etag(i))}</D:getetag><D:getcontenttype>application/octet-stream</D:getcontenttype>` : "<D:resourcetype><D:collection/></D:resourcetype>"}</D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response>`;
 

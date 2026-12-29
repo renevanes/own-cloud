@@ -100,7 +100,11 @@ Na de start blijft de console nuttig:
 - **Back-up testen vanaf je eigen computer**: herstel uit elke opslag, buiten het cluster om.
 - **Database downloaden** (ook naar een eerder moment).
 - **Instellingen**: wijzigingen in opslag, aanbieders, DNS of relay worden ondertekend naar het draaiende cluster gestuurd.
-- **Herstellen op een nieuwe computer** met alleen je herstelsleutel en de gegevens van één opslag: de console bewaart een versleutelde kopie van zijn configuratie in je opslag.
+- **Herstellen op een nieuw toestel** met alleen je herstelblad: *Ik heb al een Eigen Cloud*, een foto van de code, en alles is terug. Overtypen kan ook. Op het blad staan de herstelsleutel en de toegang tot
+  hooguit twee opslagplaatsen, liefst bij twee bedrijven (`src/console/herstelsleutel.ts`).
+- **De herstelsleutel is niet de hoofdsleutel.** De hoofdsleutel staat ook op je servers, omdat zij de back-ups maken. De herstelsleutel staat alleen op het blad en in je kluis; bij een nieuwe cloud volgt de hoofdsleutel
+  eruit (HKDF, niet terug te rekenen). In elke opslagplaats staan twee kopieën: `admin-config.enc` (wat je cloud nodig heeft; je servers kunnen hem openen) en `kluis.enc` (de hele kluis, alleen te openen met het blad).
+  Een cloud van vóór dit blad houdt zijn hoofdsleutel en krijgt met *Nieuw blad* een eigen herstelsleutel ernaast. Het oude blad opent daarna de kluis niet meer, de back-ups nog wel.
 
 ## Starten met de CLI (alternatief)
 

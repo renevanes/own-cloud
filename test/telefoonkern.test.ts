@@ -62,10 +62,11 @@ test("een onbekende vraag geeft een nette fout", async () => {
 
 test("herstelsleutel en wachtwoorden: de app doet wat de computer doet, zonder geheimen in de lijsten", async () => {
   const sleutel = await vraag("GET", "/api/key");
-  assert.deepEqual([sleutel.body.groups.join(""), sleutel.body.check.length], [decor.config.masterKey, 6]);
+  const blad = decor.config.console.herstel?.sleutel ?? decor.config.masterKey!;
+  assert.deepEqual([sleutel.body.groups.join(""), sleutel.body.check.length], [blad, 6]);
   assert.equal(sleutel.config.console.keyAsk, sleutel.body.ask);
   const conf = await vraag("GET", "/api/config"), tekst = JSON.stringify(conf);
-  assert.ok(!tekst.includes("geheim-van-de-proef") && !tekst.includes(decor.config.masterKey!), tekst);
+  assert.ok(!tekst.includes("geheim-van-de-proef") && !tekst.includes(decor.config.masterKey!) && !tekst.includes(blad), tekst);
   const w = await vraag("POST", "/api/wachtwoorden", { naam: "UpCloud", gebruiker: "rene", wachtwoord: "Ab3de-fGh4j" });
   assert.deepEqual(w.config.console.wachtwoorden.map((x: any) => [x.id, x.wachtwoord]), [[w.body.id, "Ab3de-fGh4j"]]);
   assert.ok(kern.routes.slot.includes("GET /api/status") && !kern.routes.open.includes("GET /api/status") && kern.routes.open.includes("GET /api/state"), JSON.stringify(kern.routes));

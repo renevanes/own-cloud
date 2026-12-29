@@ -1,12 +1,16 @@
 package nl.eigencloud.app;
 
+import android.app.Activity;
+import android.content.ClipData;
 import android.content.ContentProvider;
 import android.content.ContentValues;
 import android.content.Context;
+import android.content.Intent;
 import android.database.Cursor;
 import android.database.MatrixCursor;
 import android.net.Uri;
 import android.os.ParcelFileDescriptor;
+import android.provider.MediaStore;
 import android.provider.OpenableColumns;
 
 import java.io.File;
@@ -33,6 +37,23 @@ public final class ScanFoto extends ContentProvider {
         if (!new File(map, naam).createNewFile()) throw new IOException("Kon geen tijdelijk bestand maken");
         return new Uri.Builder().scheme("content").authority(AUTHORITY).appendPath(naam).build();
     }
+
+    /** De camera-app openen voor een foto die alleen in deze app terechtkomt. Geeft terug waar hij komt, of null als er geen camera-app is. */
+    static Uri maak(Activity a, int req) {
+        try {
+            Uri foto = nieuw(a);
+            Intent i = new Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT, foto);
+            i.setClipData(ClipData.newRawUri("", foto)); // zo geldt de toestemming hieronder ook voor EXTRA_OUTPUT
+            i.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            a.startActivityForResult(i, req);
+            return foto;
+        } catch (IOException | RuntimeException e) {
+            return null;
+        }
+    }
+
+    /** Meteen weg, in plaats van na een dag. */
+    static void weg(Context c, Uri uri) { new File(base(c), String.valueOf(uri.getLastPathSegment())).delete(); }
 
     /** Heeft de camera er echt een foto in gezet? Een leeg bestand gaat meteen weer weg. */
     static boolean gemaakt(Context c, Uri uri) {

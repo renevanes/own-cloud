@@ -260,8 +260,8 @@ de app opent de console daar met `openConsoleAt("#aanbieder")`). Zodra je Dienst
 **Zonder eigen cloud.** Heb je nog geen kluis, dan maakt *Aanbieder worden* er een alleen voor de Dienst
 (`POST /api/setup/aanbieder {passphrase}`, vlag `console.alleenDienst`): wachtwoordzin en herstelsleutel (bevestigen
 zoals bij een cloud), geen cloudstappen. De herstelkopie van de kluis gaat dan (versleuteld met de herstelsleutel) naar
-de back-upbucket van de Dienst als `admin-config.enc`; herstellen op een ander toestel met *Ik heb al een Eigen Cloud*,
-je herstelsleutel en de sleutels van die opslag. Later toch een cloud: `POST /api/setup/cloud` (de stap *Jij en je adres*
+de back-upbucket van de Dienst als `admin-config.enc` en `kluis.enc`; herstellen op een ander toestel met *Ik heb al een Eigen Cloud*
+en je herstelblad (daar staat ook de toegang tot die opslag op). Later toch een cloud: `POST /api/setup/cloud` (de stap *Jij en je adres*
 zonder nieuwe kluis). *Opnieuw beginnen* in de cloudassistent wist een kluis met een Dienst niet (409).
 
 De console doet wat hierboven met de hand staat. Vijf stappen, met Vorige/Volgende:

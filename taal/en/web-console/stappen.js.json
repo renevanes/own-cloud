@@ -1,4 +1,13 @@
 {
+ "Nieuw blad maken": "Make a new sheet",
+ "Je hebt nog geen herstelblad": "You don't have a recovery sheet yet",
  "Je betaling is binnen en we zetten alles klaar. Intussen bewaar jij je sleutel. Raak je je telefoon kwijt, dan haal je hiermee alles terug. Alleen jij hebt hem: ook wij kunnen hem niet terugvinden.": "Your payment has arrived and we're getting everything ready. Meanwhile, save your key. If you lose your phone, you use it to get everything back. Only you have it: we can't recover it either.",
+ "Druk je herstelblad opnieuw af": "Print your recovery sheet again",
+ "Er is een beter herstelblad": "There is a better recovery sheet",
+ "Je scant het op een nieuwe telefoon, en alles is terug. Op je oude blad staat alleen de sleutel.": "You scan it on a new phone and everything is back. Your old sheet only has the key.",
+ "De toegang tot je opslag is veranderd. Op je oude blad staat die nog niet goed.": "The access to your storage has changed. Your old sheet doesn't have the right one yet.",
+ "Nieuw blad": "New sheet",
+ "Met dat ene blad haal je op een nieuwe telefoon alles terug.": "With that one sheet you get everything back on a new phone.",
+ "Is je blad weg, of heeft iemand anders het gezien? <a>Maak een nieuw blad</a>": "Is your sheet gone, or has someone else seen it? <a>Make a new sheet</a>",
  "Bewaar je herstelsleutel": "Save your recovery key"
 }

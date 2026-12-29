@@ -14,21 +14,31 @@ import { pathToFileURL } from "node:url";
 import Database from "better-sqlite3";
 import { restoreFromStore } from "../cluster/backup.js";
 import { keysFor } from "../cluster/config.js";
+import { openJson } from "../cluster/crypto.js";
 import { maakStil } from "../cluster/herstelproef.js";
 import { sluitNetwerk } from "../cluster/netdicht.js";
 import { misZin, verifyRestoredBlobs } from "../cluster/recovery.js";
 import { FsStore } from "../cluster/stores.js";
+import { hoofdUit, KLUIS, openKluis } from "../console/herstelsleutel.js";
 
 /** Zoals iemand hem overtypt van papier: spaties, hoofdletters, een O voor een 0. */
 export const netjes = (x: string) => x.replace(/\s|-/g, "").toLowerCase().replace(/o/g, "0").replace(/[il]/g, "1");
+
+/** Op een nieuw blad staat een andere sleutel dan die van de back-ups. Die volgt eruit, of staat in de kluis die ermee opengaat. */
+async function hoofdsleutel(store: FsStore, sleutel: string) {
+  const kluis = openKluis(await store.getBuffer(KLUIS), sleutel)?.config.masterKey;
+  if (kluis) return kluis;
+  const stand = await store.getBuffer("manifest.enc"), past = (k: string) => { try { openJson(keysFor({ masterKey: k }).manifest!, stand!, "manifest"); return true; } catch { return false; } };
+  return past(hoofdUit(sleutel)) ? hoofdUit(sleutel) : sleutel;
+}
 
 export async function terughalen(kopie: string, naar: string, sleutel: string) {
   if (!fs.existsSync(path.join(kopie, "db", "snapshots"))) throw new Error(`In ${kopie} staat geen kopie van een Eigen Cloud. Kies de map waar LEESMIJ.txt in staat.`);
   const doel = path.join(naar, "eigen-cloud.sqlite");
   if (fs.existsSync(doel)) throw new Error(`In ${naar} staat al een cloud. Kies een lege map.`);
-  const master = netjes(sleutel);
-  if (!/^[0-9a-f]{64}$/.test(master)) throw new Error("Dit is geen herstelsleutel. Hij bestaat uit 8 groepen van 8 tekens.");
-  const keys = keysFor({ masterKey: master }), store = new FsStore({ name: "thuis", type: "fs", purpose: "backup", dir: kopie });
+  const getypt = netjes(sleutel);
+  if (!/^[0-9a-f]{64}$/.test(getypt)) throw new Error("Dit is geen herstelsleutel. Hij bestaat uit 8 groepen van 8 tekens.");
+  const store = new FsStore({ name: "thuis", type: "fs", purpose: "backup", dir: kopie }), keys = keysFor({ masterKey: await hoofdsleutel(store, getypt) });
   fs.mkdirSync(naar, { recursive: true });
   // Eerst onder een andere naam: een half teruggehaalde cloud mag er nooit uitzien als een hele.
   const bezig = doel + ".bezig";

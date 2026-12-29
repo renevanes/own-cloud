@@ -21,7 +21,7 @@ export interface StoreConfig {
   secretKey?: string;
   pathStyle?: boolean;
   prefix?: string;
-  /** Naam van een eigen machine met een back-up (eigenopslag.ts). De lijn is dan http: er gaat alleen versleutelde inhoud over, nooit een programma. */
+  /** Naam van een eigen machine met een back-up (eigenopslag.ts). De lijn is dan http: er gaat alleen versleutelde inhoud over, en een kopie van het programma met zijn bewijs van echtheid erbij (programma.ts). */
   eigen?: string;
   /** Gekoppeld in de app (aanbiederroutes.ts). De beheerconsole kent hem niet; stuurt die zijn lijst, dan blijft hij staan. */
   uitApp?: boolean;

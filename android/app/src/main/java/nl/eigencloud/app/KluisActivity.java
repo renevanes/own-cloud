@@ -7,7 +7,6 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.provider.MediaStore;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
@@ -78,7 +77,7 @@ public final class KluisActivity extends Scherm {
             @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams params) {
                 if (fileCallback != null) fileCallback.onReceiveValue(null);
                 fileCallback = cb;
-                if (params.isCaptureEnabled() && camera()) return true; // zonder camera-app: gewoon een foto kiezen
+                if (params.isCaptureEnabled() && (cameraFoto = ScanFoto.maak(KluisActivity.this, REQ_CAMERA)) != null) return true; // zonder camera-app: gewoon een foto kiezen
                 try {
                     startActivityForResult(params.createIntent().putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true), REQ_FILES);
                 } catch (RuntimeException e) {
@@ -92,21 +91,6 @@ public final class KluisActivity extends Scherm {
         // Bewust geen restoreState: na een herstart van de app begint de kluis altijd op slot.
         String deel = getIntent().getStringExtra(EXTRA_DEEL);
         web.loadUrl(PAGE + "index.html" + (deel != null && deel.matches("[a-z][a-z-]{1,24}(/[0-9]{1,15})?|zoek/[A-Za-z0-9%._~!*'()-]{1,900}") ? "#" + deel : ""));
-    }
-
-    /** Een document fotograferen. De foto komt alleen in deze app terecht, niet in de galerij. */
-    private boolean camera() {
-        try {
-            Uri foto = ScanFoto.nieuw(this);
-            Intent i = new Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT, foto);
-            i.setClipData(ClipData.newRawUri("", foto)); // zo geldt de toestemming hieronder ook voor EXTRA_OUTPUT
-            i.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            startActivityForResult(i, REQ_CAMERA);
-            cameraFoto = foto;
-            return true;
-        } catch (RuntimeException | IOException e) {
-            return false;
-        }
     }
 
     @Override
