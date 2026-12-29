@@ -100,6 +100,14 @@ test("opruimen: alleen met het wachtwoord, alleen wat los is, en alleen als dat 
   assert.ok(db.prepare("SELECT 1 FROM security_events WHERE soort = 'resten-weg' AND detail = 'thuis oude schijf'").get());
 });
 
+test("alleen de eigenaar kan iets aanpassen", async () => {
+  const lid = (await vraag("POST", "/api/users", { name: "Kim", localpart: "kim", password: PW })).json.user, eigenaar = token, naam = id("s1"), rest = id("d2"); token = createToken({ id: lid.id, sessionGen: 0 }, "test");
+  try {
+    for (const [m, u, b] of [["PUT", `cluster/onderdelen/${naam}/naam`, { naam: "x" }], ["POST", `cluster/onderdelen/${naam}/herstart`, {}], ["GET", `cluster/onderdelen/${naam}/groter`], ["POST", `cluster/onderdelen/${naam}/groter`, { size: "groot", schijf: null, bedrag: 13 }], ["POST", `security/onderdelen/${rest}/weg`, { password: PW }]] as [string, string, unknown?][]) assert.equal((await vraag(m, `/api/${u}`, b)).code, 403, u);
+  } finally { token = eigenaar; }
+  assert.deepEqual(st.weg, []); assert.equal(db.prepare("SELECT COUNT(*) FROM cluster_jobs").pluck().get(), 0);
+});
+
 test("een beheerde cloud: niets aan te passen bij de aanbieder", async () => {
   svc.cfg.providers.proef.api = "https://dienst.example";
   try { const k = (await een("d2")).kan; assert.equal(k.weg, null); assert.equal((await haalWeg("d2")).code, 409); assert.equal((await een("s1")).kan.groter, false); } finally { delete svc.cfg.providers.proef.api; }
