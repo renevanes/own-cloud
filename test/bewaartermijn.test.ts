@@ -13,7 +13,7 @@ const { setPassword, createToken } = await import("../src/auth.js");
 const { db } = await import("../src/db.js");
 const { addFile, change, copyTree, createFolder, restore, trash } = await import("../src/bestanden/store.js"), { getFile } = await import("../src/bestanden/basis.js");
 const { blijftTot, grens } = await import("../src/bewaartermijn/kern.js"), { voorbeeldVoor } = await import("../src/bewaartermijn/voorstel.js");
-const { bewaarRonde, RUIM } = await import("../src/bewaartermijn/index.js"), { bewaarFeiten, wachtOpJa } = await import("../src/bewaartermijn/stand.js");
+const { accountVast } = await import("../src/bewaartermijn/vast.js"), { bewaarRonde, RUIM } = await import("../src/bewaartermijn/index.js"), { bewaarFeiten, wachtOpJa } = await import("../src/bewaartermijn/stand.js");
 const { expungeMessages, moveMessages, syncMailbox } = await import("../src/mail/imap/mailbox.js"), { dagHier } = await import("../src/dag.js");
 const { voerUit } = await import("../src/vertrek/overdracht.js");
 let app: Awaited<ReturnType<typeof buildApp>>, owner: string;
@@ -141,5 +141,12 @@ test("een groep: wie hem beheert kiest, een gewoon lid niet; en bij vertrek gaat
   nee(await call("DELETE", `/api/bestanden/${eigen.id}`, undefined, tBob), /ligt vast/); const nu = ok(await call("GET", "/api/bewaartermijnen", undefined, tBob)); assert.deepEqual([nu.vast.map((v: any) => v.bestand), nu.regels.map((x: any) => x.ding)], [[eigen.id], [String(klus.id)]]);
   assert.equal(db.prepare("SELECT COUNT(*) FROM vastgezet WHERE user_id = ?").pluck().get(anna), 0);
   const feit = bewaarFeiten()!; assert.ok(feit.termijnen > 3 && feit.vastgezet === 1 && feit.laatst);
+  nee(await call("DELETE", `/api/groepen/${g}`, { confirm: "Team" }), /ligt nog iets vast/, 409);
+  // Een account met iets wat vastligt gaat niet ongemerkt weg, ook niet als je bij het overdragen de bestanden vergeet.
+  assert.deepEqual([accountVast(bob), accountVast(bob, new Set(["bestanden"])), accountVast(anna)], [true, false, false]);
+  ok(await call("POST", `/api/users/${bob}/vertrek`, { naar: 1, delen: ["agenda"] })); db.prepare("UPDATE vertrek SET stand = 'akkoord' WHERE user_id = ?").run(bob);
+  nee(await call("POST", `/api/users/${bob}/vertrek/uitvoeren`, { confirm: "bob" }), /ligt nog iets vast/, 409);
+  nee(await call("DELETE", `/api/users/${bob}`, { confirm: "bob" }), /ligt nog iets vast/, 409); assert.ok(getFile(eigen.id));
+  ok(await call("DELETE", `/api/users/${bob}`, { confirm: "bob", toch: true })); assert.ok(!getFile(eigen.id)); assert.ok(db.prepare("SELECT 1 FROM cloud_log WHERE soort = 'vast-weg' AND over = ?").get(bob));
 
 });

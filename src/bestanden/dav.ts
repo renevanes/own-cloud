@@ -23,6 +23,7 @@ import { addFile, change, childByName, createFolder, overwrite, pathOf, copyTree
 import { bestandErbij } from "../delen/erbij.js";
 import { slotOp } from "../bewaartermijn/vast.js";
 import { magDaarheen } from "../kluis/plek.js";
+import { gezien } from "./gezien.js";
 import { sendContent } from "./stuur.js";
 import { blocked, fail, getFile, rommel, type FileRow } from "./basis.js";
 
@@ -273,7 +274,7 @@ export async function davRoutes(app: FastifyInstance, urls: string[], wie: (req:
         reply.header("ETag", etag(p.file)).header("Last-Modified", new Date(p.file.updated).toUTCString());
         if (req.headers["if-none-match"] === etag(p.file)) return reply.code(304).send();
         if (method === "HEAD") return reply.header("Accept-Ranges", "bytes").header("Content-Length", p.file.size).type(viewType(p.file.name) ?? "application/octet-stream").send();
-        return sendContent(req, reply, p.file, false);
+        gezien(p.file, { mens: user }, true); return sendContent(req, reply, p.file, false);
       }
       case "PROPFIND": {
         const depth = String(req.headers.depth ?? "1"), body = await readXml(req);

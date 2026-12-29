@@ -75,8 +75,9 @@ function removeUser(u) {
   f.onsubmit = async (e) => {
     if (e.submitter?.value !== "ok") return;
     e.preventDefault();
+    const weg = (toch) => api(`/api/users/${u.id}`, { method: "DELETE", body: { confirm: f.elements.confirm.value, ...(toch ? { toch } : {}) } });
     try {
-      await api(`/api/users/${u.id}`, { method: "DELETE", body: { confirm: f.elements.confirm.value } });
+      await weg(false).catch((err) => { if (err.status !== 409 || !confirm(`${err.message}\n\nWil je toch alles wissen? Dat komt in het logboek van de cloud.`)) throw err; return weg(true); });
       dlg.close();
       loadUsers();
     } catch (err) { $("#removeError").textContent = err.message; }

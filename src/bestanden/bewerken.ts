@@ -13,6 +13,7 @@ import { spoolUpload } from "../work.js";
 import { access } from "./delen.js";
 import { addFile, uploadDir } from "./store.js";
 import { blocked, fail, type FileRow } from "./basis.js";
+import { gezien } from "./gezien.js";
 
 const KAN = /\.(docx|xlsx|xlsm|pdf|txt|md|csv|log|ini|json|ya?ml)$/i;
 /** Groter wordt te traag op een telefoon. */
@@ -41,6 +42,7 @@ export function bewerkenRoutes(app: FastifyInstance) {
     if (file.size > (/\.pdf$/i.test(file.name) ? MAX_PDF : MAX)) throw fail(413, "Dit bestand is te groot om hier te openen. Download het om het te openen.");
     const lokaal = file.path ? await ensureLocal(file.path) : null;
     if (!lokaal) throw fail(404, "De inhoud van dit bestand is nu niet beschikbaar");
+    gezien(file, { mens: uid(req) });
     return reply.header("X-Versie", file.sha256!).header("X-Schrijven", write ? "1" : "0").header("Cache-Control", "no-store").type("application/octet-stream").send(fs.createReadStream(lokaal));
   });
 

@@ -9,7 +9,7 @@
 import type { FastifyInstance } from "fastify";
 import { requireAuth, requireOwner, uid } from "../auth.js";
 import { integer, list, object, string } from "../apiContract.js";
-import { termijnenMee } from "../bewaartermijn/vast.js";
+import { accountVast, termijnenMee } from "../bewaartermijn/vast.js";
 import { createFolder, freeName } from "../bestanden/store.js";
 import { runtime } from "../cluster/runtime.js";
 import { db } from "../db.js";
@@ -172,6 +172,7 @@ export function vertrekRoutes(app: FastifyInstance) {
     if (vanaf! > Date.now()) throw fail(`${u.name} heeft nog niet geantwoord`, 409);
     if (typ !== u.address && typ !== u.localpart) throw fail(`Typ ter bevestiging het adres ${u.address}`);
     const delen = new Set(JSON.parse(p.delen) as string[]), gebruik = storageUsage(), van = gebruik.get(u.id), max = storageLimit(naar.id);
+    if (accountVast(u.id, delen)) throw fail(`Van ${u.name} ligt nog iets vast tot een datum, en dat gaat nu niet over. Kies Wijzigen en laat ook de bestanden en mail overgaan.`, 409);
     const erbij = (delen.has("bestanden") ? van?.files ?? 0 : 0) + (delen.has("fotos") ? van?.photos ?? 0 : 0);
     if (max && (gebruik.get(naar.id)?.total ?? 0) + erbij > max) throw fail(`${naar.name} heeft hier niet genoeg ruimte voor. Geef eerst meer opslag.`, 409);
     const postvak = voerUit(p);
