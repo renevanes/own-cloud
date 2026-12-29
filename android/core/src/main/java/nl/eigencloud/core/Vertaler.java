@@ -50,7 +50,7 @@ public final class Vertaler {
             MEER_WOORDEN = Pattern.compile("\\S\\s\\S"), CIJFER = Pattern.compile("\\d"), GETAL = Pattern.compile("\\D{0,3}\\d{1,3}(?:\\.\\d{3})*(?:,\\d+)?(?:\\s?[\\p{L}%/ ]{0,20})?"),
             EENHEID = Pattern.compile("(\\d[\\d.,]* )(\\p{L}+)"), ZINNEN = Pattern.compile("(?<=[.;:!?])\\s+|\\n+| · "),
             BLOK = Pattern.compile("(?s)<!--.*?-->|<(style|script)\\b.*?</\\1>|<(?!/?(?:b|strong|em|i|a|code|u)\\b)[a-z/!][^>]*>", Pattern.CASE_INSENSITIVE),
-            TAG = Pattern.compile("<(/?)([a-z]+)\\b([^>]*)>", Pattern.CASE_INSENSITIVE);
+            TAG = Pattern.compile("<(/?)([a-z]++)\\b([^<>]*+)>", Pattern.CASE_INSENSITIVE); // nooit terugzoeken: ook lange tekst zonder > is zo klaar
 
     /** Velden met tekst van de app zelf, in elk antwoord. */
     private static final Set<String> ALTIJD = Set.of("error", "blocked", "reason", "refusal", "help", "uitleg", "fout", "last_error", "lastError", "apparaat", "statusLabel", "statusLabels", "roleLabel", "soortLabel");
