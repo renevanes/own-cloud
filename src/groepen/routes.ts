@@ -2,6 +2,7 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { requireAuth, requireOwner, uid } from "../auth.js";
 import { integer, list, object, string } from "../apiContract.js";
+import { accountVast } from "../bewaartermijn/vast.js";
 import { createFolder, restore, viewType } from "../bestanden/store.js";
 import { runtime } from "../cluster/runtime.js";
 import { db, getSetting, setSetting } from "../db.js";
@@ -168,6 +169,7 @@ export function groepRoutes(app: FastifyInstance) {
   }, async (req) => {
     const g = zoek(req, "beheer");
     if (req.body.confirm.trim().toLowerCase() !== g.naam.toLowerCase()) throw fail(`Typ ter bevestiging de naam ${g.naam}`);
+    if (accountVast(g.id)) throw fail("Van deze groep ligt nog iets vast tot een datum. Haal dat slot er eerst af bij Bewaartermijnen; dat kan wie de groep beheert.", 409);
     deleteUserData(g.id); setSetting(openSleutel(g.id), "");
     db.prepare("UPDATE users SET status='removed', localpart=NULL, name='', session_gen=session_gen+1, updated=? WHERE id=?").run(Date.now(), g.id);
     return stand(uid(req));

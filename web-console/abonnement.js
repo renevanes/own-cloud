@@ -5,6 +5,7 @@ import { beheerPaneel, beheerRegel } from "./beheer.js";
 import { foldPhone, renderHulp } from "./dashboard.js";
 import { inlogVak } from "./inloggen.js";
 import { volg } from "./klant.js";
+import { jaarOpzeggen, jaarRegel } from "./jaar.js";
 import { opslagPaneel } from "./opslag.js";
 import { helpPanel, overstapKiezen, renderOverstap } from "./overstap.js";
 import { geldHtml } from "./prijs.js";
@@ -79,24 +80,24 @@ export async function renderAbo(msg) {
   const cancelled = b.status === "cancelled" || ["uitvoeren", "verwerkt"].includes(b.herroepen?.status);
   const [brand, ann] = await Promise.all([api("/api/dienst/brand").catch(() => null), api("/api/dienst/announcements").catch(() => ({ announcements: [] }))]);
   applyBrand(brand);
-  const users = b.users ?? null, geld = geldStand(b, cancelled), loopt = !cancelled && b.status !== "suspended";
+  const users = b.users ?? null, geld = geldStand(b, cancelled), loopt = !cancelled && b.status !== "suspended", wijzig = loopt && !b.jaar;
   const stand = b.herroepen?.op && cancelled ? "Gestopt" : cancelled ? (b.endsAt ? `Opgezegd; loopt tot ${day(b.endsAt)}` : "Opgezegd") : b.nextPaymentDate ? `Volgende betaling ${day(b.nextPaymentDate)}` : "";
   box.innerHTML = `${(ann.announcements ?? []).map((a) => `<div class="note ${a.severity === "storing" ? "warn" : ""} bericht"><b>${esc(a.title)}</b>${a.body ? `<br>${esc(a.body)}` : ""}${a.startsAt || a.endsAt ? `<br><small class="muted">${a.startsAt ? "Vanaf " + day(a.startsAt) : ""}${a.endsAt ? " tot " + day(a.endsAt) : ""}</small>` : ""}</div>`).join("")}
     <h2>Abonnement</h2>
     ${brandLine(brand)}
     <div class="panel abo">
-      <div><b>${esc(b.bundle.title)}</b> · ${eurStr(b.bundle.monthly)} per maand<br>
+      <div><b>${esc(b.bundle.title)}</b> · ${eurStr(b.jaar ? { value: b.jaar.perMaand } : b.bundle.monthly)} per maand<br>
         <span class="muted">${[stand, b.mandate && esc(b.mandate.label ?? b.mandate.method), !cancelled && beheerRegel(b)].filter(Boolean).join(" · ")}</span></div>
-      ${geld}${opgezegd(b)}
+      ${geld}${jaarRegel(b)}${opgezegd(b)}
       ${b.nieuwePrijs && !cancelled ? `<p class="note" style="margin:0">Vanaf je eerste betaling op of na ${day(b.nieuwePrijs.vanaf)} betaal je ${eurStr(b.nieuwePrijs)} per maand.</p>` : ""}
       ${geldHtml([b], esc)}
       <div class="actions" style="margin:0">
-        ${loopt && !b.alleenHulp ? `<button class="btn" data-a="bundle">Ander pakket</button>` : ""}${!cancelled || b.canResume ? `<button class="btn" data-a="payment-method">Betaalmethode wijzigen</button>` : ""}
+        ${wijzig && !b.alleenHulp ? `<button class="btn" data-a="bundle">Ander pakket</button>` : ""}${!cancelled || b.canResume ? `<button class="btn" data-a="payment-method">Betaalmethode wijzigen</button>` : ""}
         ${b.canResume ? `<button class="btn primary" data-a="resume">Toch doorgaan</button>` : ""}
         ${b.domainTransferable ? `<button class="btn" data-a="authcode">Verhuiscode domein</button>` : ""}
         ${loopt && !b.alleenHulp ? `<button class="btn" data-a="overstap">Overstappen</button>` : ""}
-        ${users && users.extraUserMonthly && loopt ? `<button class="btn" data-a="users">Gebruikers</button>` : ""}
-        ${b.opslag && loopt && (b.opslag.stap || b.opslag.extraGb) ? `<button class="btn" data-a="opslag">Opslag</button>` : ""}
+        ${users && users.extraUserMonthly && wijzig ? `<button class="btn" data-a="users">Gebruikers</button>` : ""}
+        ${b.opslag && wijzig && (b.opslag.stap || b.opslag.extraGb) ? `<button class="btn" data-a="opslag">Opslag</button>` : ""}
         ${b.beheer && loopt ? `<button class="btn" data-a="beheer">Beheer</button>` : ""}
         <button class="btn" data-a="help">Hulp vragen</button>
         ${b.samen ? `<button class="btn" data-a="samen">Klussen en collectief</button>` : ""}
@@ -163,7 +164,7 @@ export async function renderAbo(msg) {
       };
       return;
     }
-    if (a === "cancel" && !confirm(b.alleenHulp ? "De hulp opzeggen?\n\nJe kunt om hulp vragen tot het einde van de betaalde periode. Je cloud blijft daarna gewoon draaien." : "Je abonnement opzeggen?\n\nJe betaalt niets meer. Na het einde van de betaalde periode blijft je cloud nog 30 dagen staan. In die tijd kun je je bedenken, of alles downloaden wat je wilt houden. Daarna wissen we hem.")) return;
+    if (a === "cancel" && !confirm(b.alleenHulp ? "De hulp opzeggen?\n\nJe kunt om hulp vragen tot het einde van de betaalde periode. Je cloud blijft daarna gewoon draaien." : b.jaar ? jaarOpzeggen(b) : "Je abonnement opzeggen?\n\nJe betaalt niets meer. Na het einde van de betaalde periode blijft je cloud nog 30 dagen staan. In die tijd kun je je bedenken, of alles downloaden wat je wilt houden. Daarna wissen we hem.")) return;
     try {
       const r = await busy(e.target, () => api(a === "authcode" ? "/api/dienst/authcode" : `/api/dienst/${a}`, a === "authcode" ? {} : { method: "POST" }));
       if (r.checkoutUrl) { openCheckout(r.checkoutUrl); wachtOpBetaling(b, a === "settle" ? "Je betaling is binnen." : "Je betaalmethode is bijgewerkt."); amsg.textContent = "Rond de betaling af; daarna wordt dit vanzelf bijgewerkt."; amsg.className = "msg ok"; return; }

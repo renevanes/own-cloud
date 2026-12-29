@@ -5,9 +5,10 @@
 import { nietErbij } from "./regels/kern.js";
 import { geplandVoor, plekVan, zelfGekozen } from "./prijs/kern.js";
 import { getoond } from "./prijs/kosten.js";
+import { betaaldTot, lopendJaar, nietInJaar } from "./prijs/jaarstand.js";
 import { heeftSamen } from "./samen/index.js";
 import { type OrderRow, type PaymentRow, getOrder, getCustomer, orderState, patchState, event } from "./db.js";
-import { type Ctx, bundleOf, withLock, paidThrough } from "./context.js";
+import { type Ctx, bundleOf, withLock } from "./context.js";
 import { saveKit } from "./provision.js";
 import { mailKlant, trySend } from "./mail.js";
 import { betaalStand, incassoStil, openstaand } from "./incasso.js";
@@ -68,7 +69,7 @@ export async function billingView(ctx: Ctx, o: OrderRow) {
       if (sub?.status === "active") nextPaymentDate = sub.nextPaymentDate ?? null;
     } catch (e) {
       event(ctx.db, o.id, "billing-subscription-error", (e as Error).message);
-      nextPaymentDate = paidThrough(o.subscription_start);
+      nextPaymentDate = betaaldTot(ctx, o);
     }
   }
   if (cust.mollie_customer_id && o.paid_at) {
@@ -81,7 +82,7 @@ export async function billingView(ctx: Ctx, o: OrderRow) {
     .all(o.id) as (PaymentRow & { invoice_id: string | null })[];
   /** Wat er van een betaling is teruggestort, bijvoorbeeld omdat er dubbel betaald was. */
   const terug = (r: PaymentRow) => (r.status === "paid" ? toCents(r.amount ?? o.amount) - refundLeft(ctx, r) : 0);
-  const out = outstandingOf(ctx, o), straks = active ? geplandVoor(ctx, o.id) : undefined, verdeling = getoond(ctx, o.amount, plekVan(ctx, o)), opslag = ruimteView(ctx, o);
+  const out = outstandingOf(ctx, o), straks = active ? geplandVoor(ctx, o.id) : undefined, jaar = herroepingVan(ctx.db, o.id) ? null : lopendJaar(ctx, o), verdeling = jaar ? getoond(ctx, jaar.totaal, plekVan(ctx, o), "jaar") : getoond(ctx, o.amount, plekVan(ctx, o)), opslag = ruimteView(ctx, o);
   return {
     orderId: o.id,
     status: o.status,
@@ -114,6 +115,7 @@ export async function billingView(ctx: Ctx, o: OrderRow) {
     herroepen: herroepView(ctx, o),
     ...(heeftSamen(ctx, o.id) ? { samen: true } : {}),
     ...(verdeling ? { verdeling } : {}),
+    ...(jaar ? { jaar } : {}),
     ...(straks ? { nieuwePrijs: { value: straks.nieuw, vanaf: straks.ingang } } : {}),
   };
 }
@@ -125,7 +127,7 @@ export async function changeBundle(ctx: Ctx, orderId: string, bundleId: string) 
     const o = getOrder(ctx.db, orderId)!;
     const b = bundleOf(ctx, bundleId);
     if (!b || b.id === APART) throw new UserError(400, "Deze bundel bestaat niet");
-    nietApart(o);
+    nietApart(o); nietInJaar(ctx, o);
     if (b.id === o.bundle) throw new UserError(400, "Je hebt deze bundel al");
     // Je cloud haalt zelf geen servers weg; anders blijven die draaien (en kosten ze geld) zonder dat iemand het ziet.
     if (b.includes.dataServers === 1 && (bundleOf(ctx, o.bundle)?.includes.dataServers ?? 1) > 1) throw new UserError(409, "Naar een pakket met één server gaat niet vanzelf. Vraag het bij Hulp vragen, dan zetten we het voor je om.");
@@ -139,7 +141,7 @@ export async function changeBundle(ctx: Ctx, orderId: string, bundleId: string) 
       amount: { currency: "EUR", value: amount },
       description: subscriptionDescription(b.title, o),
     });
-    const effective: string = sub?.nextPaymentDate ?? paidThrough(o.subscription_start);
+    const effective: string = sub?.nextPaymentDate ?? betaaldTot(ctx, o);
     const from = o.bundle;
     ctx.db.prepare("UPDATE orders SET bundle = ?, amount = ?, extra_users = ? WHERE id = ?").run(b.id, amount, extra, o.id);
     zelfGekozen(ctx, o.id);
@@ -165,6 +167,7 @@ export async function setExtraUsers(ctx: Ctx, orderId: string, countRaw: unknown
     if (!Number.isInteger(count) || count < 0 || count > 100) throw new UserError(400, "Kies een aantal extra gebruikers van 0 tot 100");
     const b = bundleOf(ctx, o.bundle);
     if (!b) throw new UserError(409, "Je bundel wordt niet meer aangeboden. Kies eerst een andere bundel.");
+    nietInJaar(ctx, o);
     if (!b.extraUserMonthly && count > 0) throw new UserError(409, "Bij deze bundel kun je geen extra gebruikers bijkopen");
     if (count === o.extra_users) throw new UserError(400, count ? (count === 1 ? "Je hebt al 1 extra gebruiker" : `Je hebt al ${count} extra gebruikers`) : "Je hebt geen extra gebruikers");
     if (o.status !== "ready") throw new UserError(409, "Je kunt gebruikers alleen aanpassen als je cloud klaar is en je betalingen in orde zijn");
@@ -175,7 +178,7 @@ export async function setExtraUsers(ctx: Ctx, orderId: string, countRaw: unknown
       amount: { currency: "EUR", value: amount },
       description: subscriptionDescription(b.title, o),
     });
-    const effective: string = sub?.nextPaymentDate ?? paidThrough(o.subscription_start);
+    const effective: string = sub?.nextPaymentDate ?? betaaldTot(ctx, o);
     ctx.db.prepare("UPDATE orders SET extra_users = ?, amount = ? WHERE id = ?").run(count, amount, o.id);
     zelfGekozen(ctx, o.id);
     if (o.kit_enc) saveKit(ctx, o.id);

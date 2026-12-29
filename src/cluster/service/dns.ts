@@ -19,8 +19,19 @@ export function ips(cluster: ClusterService, ready = cluster.nodes("status = 're
   };
 }
 
-/** Zet alle verwachte records (A/AAAA, MX, SPF, DKIM, DMARC) bij elke DNS-aanbieder. `alles`: ook wat er al goed hoort te staan. */
-export async function syncDns(cluster: ClusterService, alles = false) {
+const laatste = new WeakMap<ClusterService, Promise<void>>();
+
+/**
+ * Zet alle verwachte records (A/AAAA, MX, SPF, DKIM, DMARC) bij elke DNS-aanbieder. `alles`: ook wat er al goed hoort te staan.
+ * Altijd één tegelijk: kijken twee rondes tegelijk wat er bij OVHcloud staat, dan zetten ze allebei hetzelfde adres erbij en staat het er dubbel.
+ */
+export function syncDns(cluster: ClusterService, alles = false): Promise<void> {
+  const klaar = (laatste.get(cluster) ?? Promise.resolve()).catch(() => {}).then(() => zetDns(cluster, alles));
+  laatste.set(cluster, klaar);
+  return klaar;
+}
+
+async function zetDns(cluster: ClusterService, alles: boolean) {
   if (!cluster.cfg.dns.length || !domain()) { cluster.dnsDirty = false; return; }
   const ips = cluster.dnsAdressen(), gezet = cluster.dnsGezet;
   if (!ips.ips4.length) return;

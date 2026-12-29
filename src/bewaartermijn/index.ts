@@ -27,6 +27,7 @@ import { bewaarDagen } from "../prullenbak.js";
 import { logSoorten, schrijf } from "../rollen/logboek.js";
 import { getUser, OWNER_ID } from "../users.js";
 import { registreerVertrek } from "../vertrek/index.js";
+import { buitenStand } from "./buiten.js";
 import { DAARNA, TERMIJNEN, VANAF } from "./kern.js";
 import { blad, gooiWeg, houd, houdAlles, soortVan, telling } from "./lijst.js";
 import { eigenaren, regelVan, type Eigenaar } from "./stand.js";
@@ -148,7 +149,7 @@ export function bewaartermijnRoutes(app: FastifyInstance) {
       voorstel.push(...(await voorstellen(e)));
     }
     return { regels, vast, verslag: verslag.sort((a, b) => b.op - a.op).slice(0, 100), voorstellen: voorstel.slice(0, 20), voorbeelden: Object.fromEntries(VOORBEELDEN.map((v) => [v.id, v.keuze])), termijnen: TERMIJNEN, ruim: RUIM,
-      wie: wie.map((e) => ({ ...e, labels: e.mail ? labelsOf(e.id) : [] })), prullenbak: bewaarDagen(ik), mailWeg: mailWegDagen(ik),
+      wie: wie.map((e) => ({ ...e, labels: e.mail ? labelsOf(e.id) : [] })), prullenbak: bewaarDagen(ik), mailWeg: mailWegDagen(ik), buiten: buitenStand(ik),
       administratie: db.prepare("SELECT COUNT(*) FROM bewaard WHERE user_id = ? AND tot >= ? AND tot < '9999'").pluck().get(ik, dagHier()) as number };
   });
 

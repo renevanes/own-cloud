@@ -23,7 +23,9 @@ const EIGEN = {
 const SCHERMEN = { vandaag: "Vandaag", mail: "Mail", agenda: "Agenda" };
 
 function maak({ esc }, { thema }) {
-  const plek = document.querySelector("#meerStijlen"); let lijst = null, fout = "", winkelDicht = false, hier = "", bezig = false;
+  const plek = document.querySelector("#meerStijlen"); let lijst = null, fout = "", winkelDicht = false, hier = "", bezig = false, staat = "";
+  /** Alleen wat anders is tekenen: anders verdwijnt een stijl onder je vinger, elke keer dat de lijst opnieuw binnenkomt. */
+  const zet = (html) => { if (html !== staat) plek.innerHTML = staat = html; };
 
   const eigen = () => Object.keys(EIGEN).map((id) => ({ id, naam: SKINNAMEN[id], over: EIGEN[id], beelden: Object.fromEntries(Object.keys(SCHERMEN).map((s) => [s, `/beelden/stijlen/${id}-${s}.webp`])) }));
   async function haal() {
@@ -33,21 +35,21 @@ function maak({ esc }, { thema }) {
 
   function plank() {
     const nu = thema.stijl();
-    plek.innerHTML = `<h2>Stijlen</h2><p class="muted">Tik op een stijl om hem te bekijken. Er komen er vanzelf bij. De kleuren kies je apart, bij <a href="#instellingen/thema">Thema</a>.</p>${fout ? `<p class="error" role="alert">${esc(fout)}</p>` : winkelDicht ? '<p class="note">Nieuwe stijlen zijn nu niet op te halen. Hieronder staat wat je cloud al heeft.</p>' : ""}
-      <ul class="stijl-plank">${lijst.map((s) => `<li><a href="#meer/stijl-${esc(s.id)}" ${s.id === nu ? 'aria-current="true"' : ""}><span class="stijl-beeld">${beeld(s, "vandaag", "")}</span><b>${esc(s.naam)}</b>${s.id === nu ? `<small>${icoon("vink", "klein")} In gebruik</small>` : ""}</a></li>`).join("")}</ul>`;
+    zet(`<h2>Stijlen</h2><p class="muted">Tik op een stijl om hem te bekijken. Er komen er vanzelf bij. De kleuren kies je apart, bij <a href="#instellingen/thema">Thema</a>.</p>${fout ? `<p class="error" role="alert">${esc(fout)}</p>` : winkelDicht ? '<p class="note">Nieuwe stijlen zijn nu niet op te halen. Hieronder staat wat je cloud al heeft.</p>' : ""}
+      <ul class="stijl-plank">${lijst.map((s) => `<li><a href="#meer/stijl-${esc(s.id)}" ${s.id === nu ? 'aria-current="true"' : ""}><span class="stijl-beeld">${beeld(s, "vandaag", "")}</span><b>${esc(s.naam)}</b>${s.id === nu ? `<small>${icoon("vink", "klein")} In gebruik</small>` : ""}</a></li>`).join("")}</ul>`);
   }
   function een() {
     const s = lijst.find((x) => x.id === hier), vast = thema.stijlVast();
-    if (!s) { plek.innerHTML = `<h2>Stijlen</h2><p>${esc(fout || "Deze stijl is er niet in jouw cloud.")}</p><p><a class="btn" href="#meer/stijlen">Alle stijlen</a></p>`; return; }
+    if (!s) { zet(`<h2>Stijlen</h2><p>${esc(fout || "Deze stijl is er niet in jouw cloud.")}</p><p><a class="btn" href="#meer/stijlen">Alle stijlen</a></p>`); return; }
     const aan = s.id === thema.stijl(), beter = s.nieuwer;
     const knop = (tekst, druk) => `<p class="app-doe"><button type="button" class="primary" data-gebruik data-geen-icoon ${bezig ? "disabled" : ""}>${bezig ? druk : tekst}</button></p>`;
     const versie = !s.versie ? "" : `<p class="muted"><small>Versie ${s.versie}. ${esc(s.nieuw ?? "")} ${s.heeft ? "" : "Je cloud haalt hem op zodra je hem kiest."}</small></p>`;
-    plek.innerHTML = `<h2>${esc(s.naam)}</h2><p>${esc(s.over)}</p>
+    zet(`<h2>${esc(s.naam)}</h2><p>${esc(s.over)}</p>
       <div class="stijl-platen" role="group" tabindex="0" aria-label="Zo ziet de app er dan uit">${Object.entries(SCHERMEN).map(([scherm, naam]) => beeld(s, scherm, naam)).join("")}</div>
       ${vast ? `<p class="note">${icoon("slot", "klein")} ${vast}</p>` : aan ? `<p class="stijl-aan" tabindex="-1">${icoon("vink")} Je gebruikt deze stijl</p>${beter ? `<p>Er is een nieuwe versie. ${esc(beter.nieuw ?? "")}</p>${knop("Bijwerken", "Bijwerken…")}` : ""}` : knop("Gebruiken", "Ophalen…")}${versie}
-      <ul class="meer-group"><li><a class="meer-row" href="#instellingen/thema"><span class="grow">Kleuren en letters aanpassen</span>${icoon("rechts", "chev")}</a></li></ul>`;
+      <ul class="meer-group"><li><a class="meer-row" href="#instellingen/thema"><span class="grow">Kleuren en letters aanpassen</span>${icoon("rechts", "chev")}</a></li></ul>`);
   }
-  const teken = () => { if (!lijst) plek.innerHTML = '<h2>Stijlen</h2><p class="muted">Laden…</p>'; else if (hier) een(); else plank(); };
+  const teken = () => { if (!lijst) zet('<h2>Stijlen</h2><p class="muted">Laden…</p>'); else if (hier) een(); else plank(); };
 
   async function kies(id, terug) {
     const vorige = thema.stijl(), pad = () => lijst.find((s) => s.id === id)?.pad, was = pad(); bezig = true; teken();

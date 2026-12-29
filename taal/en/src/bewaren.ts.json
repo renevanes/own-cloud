@@ -1,6 +1,7 @@
 {
  "Meer dan dit, dan gaat de oudste weg.": "With more than this, the oldest goes.",
  "Je cloud onthoudt wanneer een aanbieder een prijs wijzigde of anders beoordeeld werd. Je ziet het bij Prijzen en bij Beoordeling.": "Your cloud remembers when a provider changed a price or got a different rating. You see it under Prices and under Ratings.",
+ "Antwoorden op je vragenlijsten, afspraken die iemand zelf maakte, aanvragen en vragen van klanten. De tijd telt vanaf dat het voorbij is. Daarna gaat het voorgoed weg, voor het eerst twee weken nadat je dit kiest.": "Answers to your questionnaires, appointments someone made themselves, requests and questions from clients. The time counts from when it is over. After that it is gone for good, for the first time two weeks after you choose this.",
  "Oude databases zelf opruimen": "Clean up old databases automatically",
  "Neemt een andere server het over, dan blijft de database van daarvoor staan. Je cloud bewaart dan alleen wat er nog niet in de nieuwe staat, en wist de rest.": "When another server takes over, the previous database is kept. Your cloud then only saves what isn't in the new one yet, and deletes the rest.",
  "50 versies": "50 versions",
@@ -25,6 +26,7 @@
  "Zoveel ontvangers buiten je cloud mag iemand hooguit per uur mailen. Lager beperkt de schade als een account gestolen wordt.": "The most recipients outside your cloud that one person may email per hour. A lower limit reduces the damage if an account is stolen.",
  "Hoe lang het centrale logboek blijft": "How long the central log is kept",
  "Hoe lang je ziet wat er bij aanbieders veranderde": "How long you see what changed at providers",
+ "Hoe lang blijft wat anderen bij je invullen": "How long what others fill in for you stays",
  "10 ontvangers": "10 recipients",
  "Wat er met je servers, de achtergrondtaken en de app gebeurde. Uitslagen van back-uptests blijven altijd.": "What happened with your servers, the background tasks and the app. Results of restore tests are always kept.",
  "25 ontvangers": "25 recipients",
