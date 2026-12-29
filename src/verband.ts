@@ -26,6 +26,7 @@ import { ECHTE_GAST } from "./verbonden/schaduw.js";
 import { plekkenVan } from "./zekerheid/routes.js";
 import { telefoonKopieen } from "./zekerheid/kopiestand.js";
 import { thuisStand } from "./zekerheid/thuiskopie.js";
+import { uitslagenVan } from "./zelfcontrole/index.js";
 
 const DAG = 864e5;
 const tel = (sql: string) => db.prepare(sql).pluck().get() as number;
@@ -50,6 +51,7 @@ export function nuVan(me: number): Record<string, string> {
   uit.archief = ligtKlaar(me) ? "Er ligt een voorstel klaar" : !archief ? "Leeg" : archief === 1 ? "1 map of bestand" : `${archief} mappen en bestanden`;
   const klaar = wachtOpJa(me); if (klaar) uit.bewaartermijnen = klaar === 1 ? "1 lijst om te bekijken" : `${klaar} lijsten om te bekijken`;
   const open = nogTeDoen(me); uit.doen = open === 0 ? "Niets open" : open === 1 ? "1 punt open" : `${open} punten open`;
+  const zelf = uitslagenVan(me).map((u) => u.delen.filter((d) => d.stand === "mis").length), mis = zelf.reduce((n, m) => n + m, 0); if (zelf.length) uit.zelfcontrole = mis === 0 ? "Alles werkt" : mis === 1 ? "1 ding niet goed" : `${mis} dingen niet goed`;
   if (me !== OWNER_ID) return uit;
   const regels = Object.keys(beleidVan("cloud")).length, mensen = countUsers(), gasten = tel(`SELECT COUNT(*) FROM gasten WHERE ${ECHTE_GAST}`), groepen = alleGroepen().length, svc = clusterService();
   uit.afspraken = regels === 0 ? "Nog geen regels" : regels === 1 ? "1 regel" : `${regels} regels`;

@@ -251,7 +251,7 @@ public final class KopieActivity extends Scherm {
         KopieDb d = db;
         if (d == null) throw new IOException("De kopie is dicht");
         try {
-            if (!"ok".equals(Json.jsString(Json.asMap(d.vraag("PRAGMA quick_check(1)", new ArrayList<>(), 1).get(0)).get("quick_check")))) return ZelfRegels.deel("kopie", "mis", "database");
+            if (!"ok".equals(Json.jsString(Json.asMap(d.vraag("pragma quick_check(1)", new ArrayList<>(), 1).get(0)).get("quick_check")))) return ZelfRegels.deel("kopie", "mis", "database");
         } catch (android.database.SQLException e) { return ZelfRegels.deel("kopie", "mis", "database"); }
         // Alleen wat van jezelf is, net als het scherm van de kopie (www/kopie-vragen.js).
         Map<String, Object> n = Json.asMap(d.vraag("SELECT (SELECT COUNT(*) FROM messages WHERE user_id = 1) AS mails, (SELECT COUNT(*) FROM events WHERE user_id = 1) AS afspraken,"

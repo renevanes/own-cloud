@@ -71,7 +71,7 @@ async function klaar() {
 
 /** De uitslag in gewone woorden: kop, uitleg, en of er een nieuw blad nodig is (proefBlad in src/console/herstelsleutel.ts). */
 const PROEF = {
-  ok: () => ["Je blad klopt", "Met alleen dit blad haalden we net je instellingen uit je opslag. Op een nieuwe telefoon is alles dus zo terug.", false],
+  ok: () => ["Je blad klopt", "Met de sleutel op je blad haalden we net je instellingen uit je opslag. Op een nieuwe telefoon is alles dus zo terug.", false],
   deels: ({ open, plekken }) => ["Je blad werkt, maar niet overal", `Het opent ${open} van de ${plekken} opslagplaatsen. Met een nieuw afgedrukt blad werken ze allemaal.`, true],
   opslag: () => ["De sleutel klopt, de opslag niet", "We kwamen met dit blad niet bij je back-ups. Heb je verbinding? Druk het blad dan opnieuw af, want de toegang tot je opslag is veranderd.", true],
   ander: () => ["Dit is een ander blad", "Dit is het blad van een andere cloud, of een oud blad. Pak je nieuwste, of maak hier een nieuw blad.", false],

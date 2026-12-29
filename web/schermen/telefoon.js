@@ -87,6 +87,7 @@ export function renderPhone() {
     </div>
     ${me?.owner ? features.telefoonkopie.blok(i.kopie, when) : ""}
     ${features.appslot.blok(i.slot)}
+    ${features.zelfcontrole.blok()}
     <div class="phone-block">
       <h3>App</h3>
       <p>Versie van de app: <b>${esc(i.version)}</b>${features.bijwerken.nu() ? `<br>Versie van je cloud: <b>${esc(features.bijwerken.nu())}</b>` : ""}${me?.owner && !$('[data-tab="nodes"]').hidden ? `<br><a href="#instellingen/voortgang">Versie van elke server bekijken</a>` : ""}</p>
