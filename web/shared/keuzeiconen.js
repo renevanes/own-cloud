@@ -77,7 +77,7 @@ export const TEKENS = {
   opmaak: ["Begin van de tekst tonen", "Het begin van de tekst tonen", "Het begin van de notitie tonen", "Het oude bericht onder je antwoord zetten"],
   compact: ["Ruimte tussen de regels", "Regels", "Kort"],
   heel: ["Uitgebreid"],
-  tegels: ["Blokken op Vandaag", "Knoppen in de balk", "Jouw apps", "Pakketten", "Onderdelen", "Andere onderdelen", "Meer", "Zonder app, op je startscherm", "Eigen Cloud op het beginscherm", "Icoon op elk scherm", "Ook proefapps bij Meer", "Back-ups van andere apps", "Apps van anderen", "Widgets"],
+  tegels: ["Blokken op Vandaag", "Knoppen in de balk", "Jouw apps", "Pakketten", "Onderdelen", "Andere onderdelen", "Meer", "Zonder app, op je startscherm", "Eigen Cloud op het beginscherm", "Icoon op elk scherm", "Ook proefapps bij Meer", "Back-ups van andere apps", "Apps van anderen", "Widgets", "Opbouw van je schermen"],
   overzicht: ["Dit scherm zie je als eerste", "Het overzicht staat er", "Overzicht op Vandaag", "Beginnen met", "Lijst of tegels", "Overzicht van je dag"],
   toetsen: ["Losse letters als sneltoets"],
 

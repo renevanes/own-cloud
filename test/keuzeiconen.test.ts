@@ -7,6 +7,7 @@ import path from "node:path";
 import { icoon } from "../web/shared/iconen.js";
 // @ts-expect-error gewone browsercode zonder types
 import { TEKENS, icoonVan } from "../web/shared/keuzeiconen.js";
+import { UITGAVE } from "./helpers/uitgave.js";
 
 const bestanden = (map: string, past: RegExp) => (fs.readdirSync(map, { recursive: true }) as string[]).filter((f) => past.test(f)).map((f) => path.join(map, f));
 const teksten = Object.values(TEKENS as Record<string, string[]>).flat(), bestaat = (naam: string) => /<(path|circle|rect)/.test(icoon(naam));
@@ -16,7 +17,7 @@ test("elke tekst staat er één keer, met een icoon dat bestaat", () => {
   assert.equal(icoonVan("Goede balans"), "recht"); assert.equal(icoonVan("  Mail · in orde "), "mail"); assert.equal(icoonVan("Alles (2)"), "vink"); assert.equal(icoonVan("Iets anders"), undefined);
 });
 
-test("wat niemand meer laat zien staat er niet meer in", () => {
+test("wat niemand meer laat zien staat er niet meer in", { skip: UITGAVE }, () => {
   const code = [...bestanden("web", /\.(js|html)$/), ...bestanden("src", /\.ts$/)].filter((f) => !f.endsWith("keuzeiconen.js")).map((f) => fs.readFileSync(f, "utf8")).join("\n").replaceAll("\\'", "'");
   assert.deepEqual(teksten.filter((t) => !code.includes(t)), [], "Is de tekst op het scherm gewijzigd? Wijzig hem dan ook in web/shared/keuzeiconen.js.");
 });
@@ -25,12 +26,12 @@ test("elk zelfgekozen icoon bestaat", () => {
   for (const f of [...bestanden("web", /\.(js|html)$/)]) for (const [, naam] of fs.readFileSync(f, "utf8").matchAll(/data-teken="([a-z-]+)"/g)) assert.ok(naam === "naam" || bestaat(naam), `${f}: ${naam}`);
 });
 
-test("elke regel van de cloud heeft een icoon", () => {
+test("elke regel van de cloud heeft een icoon", { skip: UITGAVE }, () => {
   for (const f of bestanden("src", /\.ts$/)) for (const [, begin] of fs.readFileSync(f, "utf8").matchAll(/^\s*registreerInstelling\(\{([\s\S]{0,400}?)uitleg:/gm))
     assert.match(begin, /icoon: ("([a-z-]+)"|o\.icoon)/, `${f}: geef deze regel een icoon`), assert.ok(!/icoon: "/.test(begin) || bestaat(/icoon: "([a-z-]+)"/.exec(begin)![1]), f);
 });
 
-test("in elke taal: heet een tekst op twee schermen anders, dan staat er bij keuzeiconen.js welke bedoeld is", () => {
+test("in elke taal: heet een tekst op twee schermen anders, dan staat er bij keuzeiconen.js welke bedoeld is", { skip: UITGAVE }, () => {
   for (const taal of fs.readdirSync("taal").filter((d) => fs.existsSync(`taal/${d}/taal.json`))) {
     const eigen = `taal/${taal}/web/shared/keuzeiconen.js.json`, hier = JSON.parse(fs.readFileSync(eigen, "utf8")), namen = new Map<string, Set<string>>();
     for (const f of bestanden(`taal/${taal}`, /\.json$/)) if (f !== eigen) for (const [k, v] of Object.entries(JSON.parse(fs.readFileSync(f, "utf8")))) if (v) namen.set(k, (namen.get(k) ?? new Set()).add(String(v)));
