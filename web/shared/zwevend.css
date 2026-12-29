@@ -3,7 +3,7 @@
 .ai-zweef #aiZweef { display: grid; place-items: center; position: fixed; right: 24px; bottom: 24px; z-index: 4; width: 52px; height: 52px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--panel); color: var(--accent); box-shadow: 0 10px 24px -10px rgb(6 58 43 / .55); }
 #aiZweef .ic { width: 24px; height: 24px; }
 /* Niet waar het gesprek al in beeld is. Het knopje bovenin is dan dubbelop. */
-.ai-zweef #app:has(#tab-assistent:not([hidden])) #aiZweef, body:has(#aiPaneel:not([hidden])) #aiZweef, .ai-zweef #app #assistentKnop { display: none; }
+.ai-zweef #app:has(#tab-assistent:not([hidden])) #aiZweef, body:has(#aiPaneel:not([hidden])) #aiZweef, .ai-zweef #app #assistentKnop, .zonder-assistent :is(#aiZweef, #assistentKnop) { display: none; }
 .ai-zweef #assistentKnop + .zoek-knop { margin-left: auto; }
 #aiAchter { position: fixed; inset: 0; z-index: 5; background: rgb(8 16 13 / .45); }
 #aiPaneel { position: fixed; z-index: 6; right: 24px; bottom: 24px; width: 400px; height: min(620px, 100dvh - 48px); border: 1px solid var(--line); border-radius: var(--hoek-vak, 20px); background: var(--bg); box-shadow: 0 24px 60px -20px rgb(6 58 43 / .5); overflow: hidden; outline: 0; }

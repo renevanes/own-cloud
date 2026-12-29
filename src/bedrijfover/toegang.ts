@@ -52,7 +52,7 @@ async function bedrijf(id: string, v: Velden): Promise<string> {
   tokens.set(id, { toegang: b.access_token, tot: Date.now() + (Number(b.expires_in) || 3600) * 1000 - MARGE }); return b.access_token;
 }
 const NIET_HIER = "Dit stel je in bij Een bedrijf overzetten.";
-const gemeen = { soort: "bestanden" as const, elders: true, alleenJij: true, deels: true, functie: BEDRIJF_OVER, velden: [], hosts: () => [new URL(MICROSOFT.basis).hostname], kop: (v: Velden) => ({ Authorization: `Bearer ${v._toegang}` }) };
+const gemeen = { soort: "bestanden" as const, elders: true, doorEigenaar: true, alleenJij: true, deels: true, functie: BEDRIJF_OVER, velden: [], hosts: () => [new URL(MICROSOFT.basis).hostname], kop: (v: Velden) => ({ Authorization: `Bearer ${v._toegang}` }) };
 
 registreerKoppeling({
   ...gemeen, id: BEDRIJF, naam: "Microsoft 365 van je bedrijf", uitleg: "Zet de mail, agenda's en bestanden van je hele bedrijf over. Alleen om te lezen.",

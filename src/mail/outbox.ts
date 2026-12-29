@@ -19,6 +19,7 @@ import { mailInput, object, string } from "../apiContract.js";
 import { checkRevision, revisionTag } from "../security/preconditions.js";
 import { magMailen } from "../gezin/kinderen.js";
 import { magGroepenMailen } from "../groepen/post.js";
+import { eisMailBuiten } from "../rechten/doen.js";
 import { alleenEigen, alsAfzender, magNietMeer, noteerMail, type Soort } from "../machtigen/post.js";
 
 type Outbox = { id: string; user_id: number; mail: string; raw_path: string; status: string; created: number; updated: number; attempts: number; error: string | null; sent_id: number | null; next_attempt: number };
@@ -51,7 +52,7 @@ export async function enqueuePrepared(raw: Buffer, summary: { from: string; to: 
   magMailen(summary.by ?? userId, recipients); magGroepenMailen(summary.by ?? userId, recipients);
   let outside = 0;
   for (const recipient of recipients) if (!(await isLocalRecipient(recipient))) outside++;
-  if (outside) assertMailOut();
+  if (outside) { eisMailBuiten(summary.by ?? userId); assertMailOut(); }
   const release = reserveSpace(userId, raw.length);
   try {
     if (getUser(userId)?.status !== "active") throw Object.assign(new Error("Dit account is niet meer actief"), { statusCode: 401 });

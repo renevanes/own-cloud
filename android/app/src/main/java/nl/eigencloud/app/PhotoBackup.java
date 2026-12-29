@@ -166,7 +166,7 @@ final class PhotoBackup {
                             res.stopped = "Log opnieuw in in de app";
                             return res;
                         } catch (CloudApi.Refused e) {
-                            if (e.status == 507) { res.stopped = e.getMessage(); return res; }
+                            if (e.status == 507 || e.appUit) { res.stopped = e.getMessage(); return res; }
                             // De cloud werkt zich net bij of heeft het druk: later opnieuw. Struikelt hij telkens over
                             // precies deze foto, dan na een paar keer verder met de rest.
                             if (!e.definitief() && !givingUp(c, kind + id, e.status)) { res.stopped = "verbinding weg"; return res; }

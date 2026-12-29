@@ -50,7 +50,7 @@ export function initUsers() {
       } else if (b.dataset.act === "enable") {
         await api(`/api/users/${u.id}`, { method: "PATCH", body: { disabled: false } });
       } else if (b.dataset.act === "quota") return features.resources.quota(u, usersData.defaultLimit, loadUsers);
-      else if (b.dataset.act === "rol") return features.toegang.rol(u, loadUsers);
+      else if (b.dataset.act === "rol") return features.rechten.open(u.id, loadUsers);
       else if (b.dataset.act === "vertrek") return await features.vertrek.vraag(u, loadUsers);
       else if (b.dataset.act === "remove") return removeUser(u);
       loadUsers();
@@ -103,7 +103,7 @@ export async function loadUsers() {
           <button class="ghost" data-act="invite" data-id="${u.id}">${u.status === "invited" ? "Nieuwe link" : "Uitnodigingslink"}</button>
           <button class="ghost" data-act="password" data-id="${u.id}">Wachtwoord instellen</button>
           <button class="ghost" data-act="disable" data-id="${u.id}">Uitschakelen</button>`}
-        <button class="ghost" data-act="rol" data-id="${u.id}">Rol</button>
+        <button class="ghost" data-act="rol" data-id="${u.id}">Rol en rechten</button>
         <button class="ghost" data-act="quota" data-id="${u.id}">Opslag instellen</button>
         <button class="ghost" data-act="vertrek" data-id="${u.id}">Overdragen en sluiten</button>
         <button class="ghost danger" data-act="remove" data-id="${u.id}">Verwijderen</button>`}</span>

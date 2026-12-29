@@ -13,6 +13,7 @@ import { taalVoor } from "../taal/gebruiker.js";
 import { OWNER_ID, adresFout, deleteUserData, getUser, listUsers, mailDomain, usersBlocked } from "../users.js";
 import { deelMetGroep, delingenVan, zetGroepsleden, zetPostvak } from "./delen.js";
 import { omgevingen, plaatsNieuw } from "../omgevingen/index.js";
+import { groepMetRechten } from "../rechten/stand.js";
 import { alleGroepen, beheertGroep, groep, groepenVan, isGroepslid, ledenVan, type Groep } from "./index.js";
 import { getFile } from "../bestanden/basis.js";
 import type { SharedKind } from "../delen/toegang.js";
@@ -55,6 +56,12 @@ function geldigeLeden(leden: Lid[], had: number[] = []) {
   if ([...uit.keys()].some((id) => !mag.has(id))) throw fail("Kies mensen met een account in deze cloud");
   return [...uit.values()];
 }
+/** Hangen er rechten aan een groep, dan geeft wie de leden kiest ook die rechten: dat doet alleen de eigenaar van de cloud. */
+function magLeden(id: number, me: number, wil: Lid[]) {
+  if (me === OWNER_ID || !groepMetRechten(id)) return;
+  const heet = (l: Lid) => `${l.id}:${!!l.beheer}`, had = new Set(ledenVan(id).map(heet)), straks = new Set(wil.map(heet));
+  if (had.size !== straks.size || [...straks].some((l) => !had.has(l))) throw fail("Aan deze groep hangen rechten. Alleen de eigenaar van de cloud verandert wie erin zit.", 403);
+}
 const geldigeNaam = (s: string) => { const n = s.replace(/[\u0000-\u001f\u007f]/g, " ").trim(); if (!n) throw fail("Geef de groep een naam"); return n; };
 
 /** Zet de groep neer, met wat ervan zelf is. `leden` zijn al nagekeken. */
@@ -85,7 +92,7 @@ export function groepRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAuth);
 
   const toon = (g: Groep, me: number) => ({
-    id: g.id, naam: g.naam, soort: g.soort, adres: g.adres && `${g.adres}@${mailDomain()}`, lid: isGroepslid(g.id, me), beheer: beheertGroep(g.id, me), open: isOpen(g.id),
+    id: g.id, naam: g.naam, soort: g.soort, adres: g.adres && `${g.adres}@${mailDomain()}`, lid: isGroepslid(g.id, me), beheer: beheertGroep(g.id, me), open: isOpen(g.id), ...(groepMetRechten(g.id) ? { rechten: true } : {}),
     leden: ledenVan(g.id).map((l) => ({ ...l, naam: getUser(l.id)?.name ?? "Onbekend" })), delen: eigenVan(g.id),
     post: g.adres ? { ...postVan(g.id), mailen: magNaarGroep(g.id, me) } : null,
   });
@@ -124,6 +131,7 @@ export function groepRoutes(app: FastifyInstance) {
   }, async (req) => {
     const g = zoek(req, "beheer"), b = req.body, me = uid(req), had = ledenVan(g.id).map((l) => l.id);
     if (b.adres !== undefined && me !== OWNER_ID) throw fail("Alleen de eigenaar van de cloud geeft een groep een adres", 403);
+    if (b.leden) magLeden(g.id, me, b.leden);
     if (b.adres !== undefined && g.adres) throw fail("Deze groep heeft al een adres");
     if (b.post && !g.adres && b.adres === undefined) throw fail("Deze groep heeft nog geen adres");
     if (b.post?.van === "iedereen" && me !== OWNER_ID && postVan(g.id).van !== "iedereen") throw fail("Alleen de eigenaar van de cloud zet een groep open voor mail van buiten", 403);
@@ -158,6 +166,7 @@ export function groepRoutes(app: FastifyInstance) {
   app.post<{ Params: { id: string }; Body: { id: number } }>("/api/groepen/:id/leden", { schema: { body: object({ id: integer(1) }, ["id"]) } }, async (req) => {
     const me = uid(req), nr = Number(req.params.id), g = zoek(req, Number.isInteger(nr) && groep(nr) && isOpen(nr) && isGroepslid(nr, me) ? "lid" : "beheer"), had = ledenVan(g.id);
     if (had.some((l) => l.id === req.body.id)) throw fail("Deze persoon zit al in de groep", 409);
+    magLeden(g.id, me, [...had, { id: req.body.id }]);
     zetGroepsleden(g.id, geldigeLeden([...had, { id: req.body.id }], had.map((l) => l.id)));
     welkom(g.id, had.map((l) => l.id), me);
     return stand(me);

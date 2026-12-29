@@ -9,6 +9,7 @@ import type { FastifyInstance } from "fastify";
 import { list, object, string } from "../apiContract.js";
 import { requireOwner, uid } from "../auth.js";
 import { db } from "../db.js";
+import { rolEnMeer } from "../rechten/lijst.js";
 import { overzicht } from "../rollen/toegang.js";
 import { heeftTweedeStap } from "../security/eisen.js";
 import { vertaalBericht } from "../taal/berichten.js";
@@ -21,7 +22,6 @@ import { datumIn } from "./voorstellen.js";
 
 export interface Ding { id: string; naam: string; detail: string; /** Hier zou ik eerst naar kijken. */ let: string | null; naar: string; /** De eigenaar zelf: die kan niet weg. */ vast?: true }
 export interface Groep { id: string; naam: string; dingen: Ding[] }
-const ROL: Record<string, string> = { lid: "Lid", betaler: "Betaler", controleur: "Controleur", administratie: "Administratie" };
 const WAT: Record<string, string> = { calendar: "Een agenda", album: "Een album", file: "Een bestand of map", tasklist: "Een takenlijst", note: "Een notitie", addressbook: "Een adresboek", ontvangen: "Een map om iets in te zetten", boeken: "Een boekingspagina", vragen: "Een vragenlijst", bestellen: "Een bestelformulier", klantpagina: "Een klantpagina", tekenen: "Een document om te tekenen", keuken: "Een keukenscherm", nabestaande: "Toegang voor een nabestaande" };
 
 /** Alles waarmee iemand of iets in deze cloud kan. `t` vertaalt wat van ons is, namen blijven zoals ze zijn. */
@@ -29,9 +29,9 @@ export function wieErbijKan(t: T, taal: string, nu = Date.now()): Groep[] {
   const o = overzicht(nu), laatst = new Map(db.prepare("SELECT u.id, MAX(u.created, COALESCE((SELECT MAX(last_used) FROM auth_sessions s WHERE s.user_id = u.id), 0)) FROM users u").raw().all() as [number, number][]);
   const zin = (...l: (string | false | 0 | null | undefined)[]) => l.filter(Boolean).join(" "), tot = (n: number | null | undefined) => (n ? t(`Tot en met ${datumIn(taal, n)}.`) : t("Zonder einddatum."));
   const mensen = o.mensen.map((m): Ding => {
-    const l = laatst.get(m.id) ?? 0, stil = m.status === "active" && l < nu - 90 * DAG, stap = heeftTweedeStap(m.id);
+    const mag = rolEnMeer(m.id, t, nu), l = laatst.get(m.id) ?? 0, stil = m.status === "active" && l < nu - 90 * DAG, stap = heeftTweedeStap(m.id);
     return { id: `mens:${m.id}`, naam: m.naam, naar: "gebruikers", ...(m.eigenaar && { vast: true }), let: stil ? t("Al 90 dagen niet gebruikt.") : m.status === "active" && !stap ? t("Geen tweede inlogstap.") : null,
-      detail: zin(`${t(m.eigenaar ? "Eigenaar" : ROL[m.rol] ?? "Lid")}.`, m.status === "disabled" && t("Uitgeschakeld."), m.status === "invited" && t("Uitgenodigd."), m.postvakken.length > 0 && t(`Ook in postvak ${m.postvakken.join(", ")}.`), m.groepen.length > 0 && t(`In groep ${m.groepen.join(", ")}.`)) };
+      detail: zin(`${mag.rol}.`, mag.ook.length > 0 && t(`Mag ook: ${mag.ook.join(", ")}.`), m.status === "disabled" && t("Uitgeschakeld."), m.status === "invited" && t("Uitgenodigd."), m.postvakken.length > 0 && t(`Ook in postvak ${m.postvakken.join(", ")}.`), m.groepen.length > 0 && t(`In groep ${m.groepen.join(", ")}.`)) };
   });
   return [
     { id: "mensen", naam: "Mensen", dingen: mensen },
