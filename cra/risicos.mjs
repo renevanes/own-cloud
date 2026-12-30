@@ -100,6 +100,7 @@ export const RISICOS = [
       { wat: "De app en de browser praten alleen versleuteld met de cloud (TLS 1.2 of 1.3), en mailprogramma's ook.", bewijs: ["Caddyfile", "src/mail/submission.ts", "test/mailprogramma.test.ts"] },
       { wat: "Berichten en bestanden tussen de servers zijn versleuteld en ondertekend.", bewijs: ["src/cluster/transport.ts", "src/cluster/crypto.ts", "test/cluster.test.ts"] },
       { wat: "Mail naar buiten gaat versleuteld als de ander dat kan, en met één keuze alleen nog met een geldig certificaat.", bewijs: ["src/mail/streng.ts", "test/mail-streng.test.ts"] },
+      { wat: "Vraagt het domein van de ander zelf om een veilige verbinding (MTA-STS), dan gaat mail daar alleen zo naartoe. De eigenaar kan dat ook voor zijn eigen domein vragen.", bewijs: ["src/mail/mtasts.ts", "src/mailklaar/beleid.ts", "test/mail-eisen.test.ts", "test/mail-klaar.test.ts"] },
     ],
     rest: "Gewone internetmail is niet van begin tot eind versleuteld: de mailserver van de ontvanger kan hem lezen.",
   },
