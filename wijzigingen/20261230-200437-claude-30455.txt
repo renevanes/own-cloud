@@ -1,0 +1,2 @@
+Webtaken: sluit je het venster terwijl de website nog opent, dan stopt je server de browser nu ook echt. Die kon blijven draaien en geheugen bezet houden.
+Tickets: tik je bij de cijfers op een periode, dan blijven de getallen staan als het scherm zichzelf ververst.

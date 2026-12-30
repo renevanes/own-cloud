@@ -34,7 +34,7 @@ export type Actie =
 interface Zitting {
   id: string; wie: number; taak: string; soort: "inloggen" | "voordoen" | "spelen"; fase: "inloggen" | "opnemen" | "bezig" | "klaar"; begon: number; gezien: number; b: Browser | null;
   n: number; beeld: string; beeldN: number; url: string; titel: string; aanmelden: boolean; lezen: boolean; veld: Wat | null; stappen: Stap[]; stap: number; gehaald: number;
-  vraag: { tekst: string; onthoud: boolean; antwoord: (a: Antwoord) => void } | null; tip: "" | "vreemd" | "geheim" | "vol"; einde: { reden: Reden; stap: number; nieuw: number; gelezen: Record<string, string> } | null; wachters: Set<() => void>; klok?: NodeJS.Timeout; rij: Promise<unknown>;
+  vraag: { tekst: string; onthoud: boolean; antwoord: (a: Antwoord) => void } | null; tip: "" | "vreemd" | "geheim" | "vol"; einde: { reden: Reden; stap: number; nieuw: number; gelezen: Record<string, string> } | null; waarom?: Zitting["einde"]; weg?: Promise<void>; wachters: Set<() => void>; klok?: NodeJS.Timeout; rij: Promise<unknown>;
 }
 let nu: Zitting | null = null, laatste: Zitting | null = null;
 bijStoppen(() => sluit(nu));
@@ -46,8 +46,10 @@ const woord = (e: unknown): Reden => { const r = e instanceof Mis ? e.reden : st
 
 /** Eerst de browser weg, dan pas zeggen dat het klaar is: wie meteen opnieuw begint, vindt dan een vrije plek. */
 export async function sluit(z: Zitting | null, einde?: Zitting["einde"]) {
-  if (!z) return; clearInterval(z.klok); z.vraag?.antwoord("nee"); const b = z.b; z.b = null; z.fase = "klaar"; z.veld = null; z.beeld = ""; await b?.stop();
-  if (nu === z) nu = null; laatste = z; z.einde ??= einde ?? { reden: "gestopt", stap: 0, nieuw: 0, gelezen: {} }; anders(z);
+  if (!z) return; clearInterval(z.klok); z.vraag?.antwoord("nee"); const b = z.b; z.b = null; z.fase = "klaar"; z.veld = null; z.beeld = "";
+  // Wat er nog liep in het venster merkt dat de browser weg is en sluit ook: de eerste reden telt, en iedereen wacht tot de browser echt weg is.
+  z.waarom ??= einde ?? null; if (b) z.weg = b.stop(); await z.weg;
+  if (nu === z) nu = null; laatste = z; z.einde ??= z.waarom ?? { reden: "gestopt", stap: 0, nieuw: 0, gelezen: {} }; anders(z);
 }
 const met = (reden: Reden): Zitting["einde"] => ({ reden, stap: 0, nieuw: 0, gelezen: {} });
 
@@ -58,9 +60,11 @@ function nieuw(r: Rij, soort: Zitting["soort"], kijkt = true): Zitting {
 }
 const eigen = () => { const d = domain(); return d ? [`cloud.${d}`, `mail.${d}`] : []; };
 async function opstarten(z: Zitting, r: Rij) {
-  z.b = await Browser.start({ breed: !!r.breed, eigen: eigen(), sessie: sessieVan(r.user_id, r.adres) });
-  await z.b.toon((jpeg) => { z.beeld = jpeg; z.beeldN = z.n + 1; anders(z); });
-  return z.b;
+  const b = await Browser.start({ breed: !!r.breed, eigen: eigen(), sessie: sessieVan(r.user_id, r.adres) });
+  if (z.fase === "klaar") { await b.stop(); throw new Mis("gestopt"); } // intussen gesloten: dan is er niemand meer die hem stopt
+  z.b = b;
+  await b.toon((jpeg) => { z.beeld = jpeg; z.beeldN = z.n + 1; anders(z); });
+  return b;
 }
 /** Vraagt iets aan wie er meekijkt. */
 function vraagAan(z: Zitting, tekst: string, onthoud = false): Promise<Antwoord> {

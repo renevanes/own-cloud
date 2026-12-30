@@ -121,3 +121,10 @@ test("weglopen sluit het venster, en er blijft niets draaien", { skip }, async (
   const id = await klaarTaak([]), { venster: v } = await doe("POST", `/${id}/venster`, { soort: "inloggen" }), was = tijden.weg; await tot(v, (s) => s.titel === "Overzicht", "het overzicht"); tijden.weg = 100;
   try { await new Promise((k) => setTimeout(k, 2_500)); } finally { tijden.weg = was; } assert.equal((await doe("GET", `/venster/${v}?na=0`)).einde.reden, "tijd"); assert.deepEqual(fs.readdirSync(bron.map()), []); await sluit(null);
 });
+
+test("sluit je het venster terwijl de website nog opent, dan klopt de reden en blijft er ook niets draaien", { skip }, async () => {
+  const id = await klaarTaak([]), open = async () => (await doe("POST", `/${id}/venster`, { soort: "inloggen" })).venster as string;
+  for (const na of [0, 100, 300, 600, 1000]) { const v = await open(); await new Promise((k) => setTimeout(k, na)); await doe("DELETE", `/venster/${v}`); await zitting(v, 1).rij; assert.deepEqual(fs.readdirSync(bron.map()), [], `gesloten na ${na} ms`); }
+  const was = tijden.weg, v = await open(); tijden.weg = -1; try { await new Promise((k) => setTimeout(k, 1_100)); } finally { tijden.weg = was; }
+  await zitting(v, 1).rij; await sluit(null); assert.equal((await doe("GET", `/venster/${v}?na=0`)).einde.reden, "tijd"); assert.deepEqual(fs.readdirSync(bron.map()), []);
+});
