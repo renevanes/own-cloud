@@ -72,6 +72,10 @@ const HANDELINGEN: Record<string, Regel> = {
     voor: (req) => db.prepare("SELECT token IS NOT NULL FROM vragenlijsten WHERE id = ? AND user_id = ?").pluck().get((req.params as { id: string }).id, persoon(req)),
     doe: (req, _a, had) => (!!had === (body(req).dagen !== null) ? null : { soort: had ? "link-weg" : "link-bij", detail: "vragen" }),
   },
+  "PUT /api/tickets/loketten/:id/buiten": {
+    voor: (req) => !!db.prepare("SELECT 1 FROM ticket_loket_buiten WHERE loket = ? AND (link = 1 OR klantpagina = 1)").get(id(req)),
+    doe: (req, _a, had) => { const nu = !!(body(req).link || body(req).klantpagina); return nu === !!had ? null : { soort: nu ? "link-bij" : "link-weg", detail: "melden" }; },
+  }, "POST /api/tickets/:id/buiten/link": { doe: (req) => ({ soort: body(req).aan ? "link-bij" : "link-weg", detail: "melden" }) },
   "PATCH /api/bestelformulieren/:id": { doe: (req) => (body(req).aan === undefined ? null : { soort: body(req).aan ? "link-bij" : "link-weg", detail: "bestellen" }) }, "DELETE /api/bestelformulieren/:id": vast("link-weg", "bestellen"),
   "DELETE /api/vragenlijsten/:id/link": vast("link-weg", "vragen"),
   "POST /api/klanten/:id/pagina/link": vast("link-bij", "klantpagina"), "DELETE /api/klanten/:id/pagina/link": vast("link-weg", "klantpagina"),

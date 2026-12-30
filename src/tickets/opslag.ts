@@ -3,7 +3,7 @@ import { db } from "../db.js";
 import { meld, registreerSoort } from "../meldingen/index.js";
 import { beslissers, magBeslissen, mensen } from "../team/mensen.js";
 import { OWNER_ID } from "../users.js";
-import { behandelaars, behandelt, DEEL, fout, isOpen, keuze, loket, naam, OPEN, rij, zitAchter, type Loket, type Soort, type Stand, type Ticket } from "./basis.js";
+import { behandelaars, behandelt, BUITEN, DEEL, fout, isOpen, keuze, loket, naam, OPEN, rij, zitAchter, type Loket, type Soort, type Stand, type Ticket } from "./basis.js";
 import { minutenVan, plusWerk, regels, voorrangVan, werkMinuten } from "./tijden.js";
 
 registreerSoort({ id: "team.ticketnieuw", onderdeel: "team", deel: DEEL, naam: "Nieuw ticket", uitleg: "Voor wie achter een loket zit.", direct: true });
@@ -15,16 +15,24 @@ registreerSoort({ id: "team.ticketcloud", onderdeel: "team", deel: DEEL, naam: "
 
 export interface Ding { soort: string; id: string }
 export interface Nieuw { titel: string; tekst?: string; loket?: number; soort?: Soort; keuze?: number | null; gevolg?: number; haast?: number; antwoorden?: string[]; dingen?: Ding[]; voor?: number; wie?: number | null; hoort_bij?: number | null }
-type Bron = { bron: "" | "mail" | "cloud" | "regel" | "probleem" | "api"; sleutel?: string };
+type Bron = { bron: "" | "mail" | "cloud" | "regel" | "probleem" | "api" | "link" | "klant"; sleutel?: string; /** Van iemand zonder account (buiten.ts). `stil`: het lijkt op spam, dus niemand krijgt bericht. */ buiten?: { naam: string; stil?: boolean } };
 const schoon = (s: string, max: number) => s.replace(/[\u0000-\u0008\u000b-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, " ").trim().slice(0, max), regel = (s: string, max: number) => schoon(s.replace(/\s+/g, " "), max);
 const bij = (t: Pick<Ticket, "id">) => `deel/${DEEL}/${t.id}`;
 /** Een melding aan meer mensen, nooit aan wie het zelf deed. */
 const bericht = (aan: (number | null)[], ik: number, soort: string, t: Ticket, titel: string, sleutel: string) => { for (const id of new Set(aan)) if (id && id !== ik) meld(id, `team.${soort}`, { titel, tekst: t.titel, link: bij(t), sleutel: `ticket:${t.id}:${sleutel}` }); };
 const volgers = (id: number, rol = "volgt") => db.prepare("SELECT user_id FROM ticket_mensen WHERE ticket_id = ? AND rol = ?").pluck().all(id, rol) as number[];
 
+/** Hier kijkt post.ts mee: moet er iets naar een klant? */
+export const naRegel: ((id: number) => void)[] = [];
+/** De naam bij een bericht. Wie geen account heeft staat bij het ticket zelf. */
+const heet = (ik: number, id: number) => (ik === BUITEN ? (db.prepare("SELECT naam FROM ticket_buiten WHERE ticket_id = ?").pluck().get(id) as string | undefined) ?? "" : naam(ik));
+/** Is dit wie het meldde? */
+const melder = (ik: number, t: Ticket) => ik === BUITEN || t.melder === ik;
+
 export function schrijfRegel(id: number, soort: "antwoord" | "notitie" | "stap", wie: number | null, tekst: string, gegevens: object = {}, nu = Date.now()) {
+  if (wie === BUITEN) { wie = null; gegevens = { ...gegevens, buiten: 1 }; }
   const r = Number(db.prepare("INSERT INTO ticket_regels (ticket_id, soort, wie, tekst, gegevens, tijd) VALUES (?,?,?,?,?,?)").run(id, soort, wie, tekst, JSON.stringify(gegevens), nu).lastInsertRowid);
-  db.prepare("UPDATE tickets SET gewijzigd = ? WHERE id = ?").run(nu, id); return r;
+  db.prepare("UPDATE tickets SET gewijzigd = ? WHERE id = ?").run(nu, id); for (const f of naRegel) f(id); return r;
 }
 /** Wat er veranderde: `veld` met wat het was en wat het werd. De webapp maakt er een zin van, in ieders eigen taal. */
 const stap = (t: Ticket, ik: number, veld: string, van: unknown, naar: unknown, nu: number, meer: object = {}) => schrijfRegel(t.id, "stap", ik, "", { veld, van, naar, ...meer }, nu);
@@ -58,25 +66,25 @@ export function maakTicket(ik: number, n: Nieuw, b: Bron = { bron: "" }, nu = Da
   const k = keuze(n.keuze ?? null), l = n.loket !== undefined ? loket(n.loket) : k ? loket(k.loket) : (db.prepare("SELECT * FROM ticket_loketten WHERE weg = 0 ORDER BY volgorde, id LIMIT 1").get() as Loket | undefined);
   if (!l || l.weg) throw fout(400, "Dit loket is er niet meer. Kies een ander.");
   const titel = regel(n.titel, 200); if (!titel) throw fout(400, "Schrijf in een paar woorden waar het over gaat");
-  const zelf = ik === 0 || zitAchter(ik, l), melder = n.voor !== undefined && n.voor !== ik ? n.voor : ik;
-  if (melder !== ik && (!zelf || !mensen().some((m) => m.id === melder))) throw fout(403, "Voor een ander melden kan wie achter het loket zit");
+  const zelf = ik === 0 || (ik !== BUITEN && zitAchter(ik, l)), melder = b.buiten ? null : n.voor !== undefined && n.voor !== ik ? n.voor : ik, door = melder === ik || ik === BUITEN ? null : ik;
+  if (melder !== ik && ik !== BUITEN && (!zelf || (melder !== null && !mensen().some((m) => m.id === melder)))) throw fout(403, "Voor een ander melden kan wie achter het loket zit");
   const vragen = (k?.vragen ?? []).map((v, i) => [v, schoon(n.antwoorden?.[i] ?? "", 2000)] as const).filter(([, a]) => a), tekst = [schoon(n.tekst ?? "", 20_000), ...vragen.map(([v, a]) => `${v}\n${a}`)].filter(Boolean).join("\n\n");
   const gevolg = n.gevolg ?? k?.gevolg ?? 3, haast = n.haast ?? k?.haast ?? 2, soort = zelf ? n.soort ?? k?.soort ?? "vraag" : k?.soort ?? (n.soort === "storing" ? "storing" : "vraag");
   return db.transaction(() => {
     const id = Number(db.prepare("INSERT INTO tickets (loket, soort, stand, titel, tekst, keuze, melder, door, gevolg, haast, voorrang, gemaakt, gewijzigd, bron, sleutel) VALUES (?,?,'nieuw',?,?,?,?,?,?,?,?,?,?,?,?)")
-      .run(l.id, soort, titel, tekst, k?.id ?? null, melder, melder === ik ? null : ik, gevolg, haast, voorrangVan(gevolg, haast), nu, nu, b.bron, b.sleutel ?? null).lastInsertRowid), t = rij(id)!;
+      .run(l.id, soort, titel, tekst, k?.id ?? null, melder, door, gevolg, haast, voorrangVan(gevolg, haast), nu, nu, b.bron, b.sleutel ?? null).lastInsertRowid), t = rij(id)!;
     (k?.stappen ?? []).forEach((s, i) => db.prepare("INSERT INTO ticket_stappen (ticket_id, tekst, volgorde) VALUES (?,?,?)").run(id, s, i));
     for (const d of n.dingen ?? []) db.prepare("INSERT OR IGNORE INTO ticket_dingen (ticket_id, soort, ding) VALUES (?,?,?)").run(id, d.soort, d.id);
     if (zelf && n.hoort_bij) t.hoort_bij = hoortBij(t, n.hoort_bij);
     if (zelf && n.wie != null) { if (!behandelaars(l).includes(n.wie)) throw fout(400, "Kies iemand die achter dit loket zit"); t.wie = n.wie; if (n.wie === ik) { t.stand = "bezig"; gereageerd(t, nu); } }
     zetKlok(t, nu); opslaan(t);
     // Wie erover gaat hoeft zijn eigen vraag niet goed te keuren.
-    const wie = k?.akkoord === "eigenaar" ? [OWNER_ID] : k?.akkoord === "leiding" ? beslissers(melder) : [];
-    if (wie.length && !wie.includes(melder) && !(k?.akkoord === "leiding" && magBeslissen(ik, melder) && ik !== melder)) vraagAkkoord(t, 0, wie, nu);
+    const wie = k?.akkoord === "eigenaar" ? [OWNER_ID] : k?.akkoord === "leiding" ? (melder === null ? [OWNER_ID] : beslissers(melder)) : [];
+    if (wie.length && !wie.includes(melder ?? ik) && !(k?.akkoord === "leiding" && melder !== null && magBeslissen(ik, melder) && ik !== melder)) vraagAkkoord(t, 0, wie, nu);
     const aan = behandelaars(l);
     if (b.bron === "cloud") bericht(aan, ik, "ticketcloud", t, `Ticket ${id} van je cloud`, "nieuw");
-    else { bericht(t.wie ? [] : aan, ik, "ticketnieuw", t, melder ? `Nieuw ticket van ${naam(melder)}` : `Nieuw ticket ${id}`, "nieuw"); if (t.wie) bericht([t.wie], ik, "ticketmij", t, `${naam(ik)} geeft jou ticket ${id}`, `wie:${t.wie}:${nu}`); }
-    if (melder !== ik) bericht([melder], ik, "ticket", t, `${naam(ik)} maakte ticket ${id} voor jou`, "voor");
+    else if (!b.buiten?.stil) { const van = b.buiten?.naam || (melder ? naam(melder) : ""); bericht(t.wie ? [] : aan, ik, "ticketnieuw", t, van ? `Nieuw ticket van ${van}` : `Nieuw ticket ${id}`, "nieuw"); if (t.wie) bericht([t.wie], ik, "ticketmij", t, `${naam(ik)} geeft jou ticket ${id}`, `wie:${t.wie}:${nu}`); }
+    if (door !== null) bericht([melder], ik, "ticket", t, `${naam(ik)} maakte ticket ${id} voor jou`, "voor");
     return rij(id)!;
   })();
 }
@@ -134,21 +142,21 @@ function zetStand(t: Ticket, naar: Stand, oplossing: string | undefined, nu: num
 
 // ───────── Praten ─────────
 /** Een antwoord ziet iedereen bij dit ticket; een notitie alleen wie het oplost. Geeft het nummer van de regel. */
-export function zegIets(ik: number, id: number, tekst: string, intern: boolean, nu = Date.now(), leegMag = false): number {
+export function zegIets(ik: number, id: number, tekst: string, intern: boolean, nu = Date.now(), leegMag = false, gegevens: object = {}): number {
   const t = rij(id)!, helpt = behandelt(ik, t), s = schoon(tekst, 20_000); if (!s && !leegMag) throw fout(400, "Schrijf eerst iets");
   if (t.stand === "dicht" && !helpt) throw fout(409, "Dit ticket is dicht. Zet het weer open, of maak een nieuw ticket.");
   if (intern && !helpt) throw fout(403, "Een notitie kan alleen wie achter het loket zit");
   return db.transaction(() => {
-    const r = schrijfRegel(id, intern ? "notitie" : "antwoord", ik, s, {}, nu), was = t.stand;
+    const r = schrijfRegel(id, intern ? "notitie" : "antwoord", ik, s, gegevens, nu), was = t.stand;
     if (!intern) {
       if (helpt && t.melder !== ik) gereageerd(t, nu);
       // De melder antwoordt: dan is het weer aan het loket.
-      if (t.melder === ik && was === "wacht") { t.stand = t.wie ? "bezig" : "nieuw"; stap(t, ik, "stand", was, t.stand, nu); }
+      if (melder(ik, t) && was === "wacht") { t.stand = t.wie ? "bezig" : "nieuw"; stap(t, ik, "stand", was, t.stand, nu); }
       zetKlok(t, nu);
     }
     t.gewijzigd = nu; opslaan(t);
     const achterLoket = t.wie ? [t.wie] : behandelaars(loket(t.loket)!), wie = intern ? achterLoket : [...achterLoket, t.melder, ...volgers(id)];
-    bericht(wie, ik, "ticket", t, `${naam(ik)} schreef bij ticket ${id}`, `regel:${r}`); return r;
+    bericht(wie, ik, "ticket", t, `${heet(ik, id)} schreef bij ticket ${id}`, `regel:${r}`); return r;
   })();
 }
 
@@ -173,13 +181,13 @@ export function geefAkkoord(ik: number, id: number, goed: boolean, reden: string
 export function trekAkkoordIn(t: Ticket, ik: number, nu = Date.now()) { if (t.akkoord !== "gevraagd") return; t.akkoord = ""; db.prepare("UPDATE ticket_mensen SET rol = 'volgt' WHERE ticket_id = ? AND rol = 'akkoord'").run(t.id); zetKlok(t, nu); opslaan(t); stap(t, ik, "akkoord", "gevraagd", "", nu); }
 
 // ───────── Wat de melder kan ─────────
-export function melderZegt(ik: number, id: number, doe: "klaar" | "open" | "goed" | "beter", tekst = "", nu = Date.now()) {
-  const t = rij(id)!; if (t.melder !== ik && t.door !== ik) throw fout(403, "Dit kan alleen wie het meldde");
+export function melderZegt(ik: number, id: number, doe: "klaar" | "open" | "goed" | "beter", tekst = "", nu = Date.now(), gegevens: object = {}) {
+  const t = rij(id)!; if (!melder(ik, t) && t.door !== ik) throw fout(403, "Dit kan alleen wie het meldde");
   db.transaction(() => {
     if (doe === "goed" || doe === "beter") { if (isOpen(t.stand)) throw fout(409, "Dit ticket is nog niet opgelost"); t.cijfer = Number(doe === "goed"); opslaan(t); return; }
-    const was = t.stand; if (doe === "klaar") { if (was === "dicht") return; const zelf = isOpen(was); zetStand(t, "dicht", undefined, nu, ik); zetKlok(t, nu); opslaan(t); stap(t, ik, "stand", was, "dicht", nu, { zelf }); if (zelf) bericht(t.wie ? [t.wie] : [], ik, "ticket", t, `${naam(ik)} heeft ticket ${id} niet meer nodig`, `dicht:${nu}`); return; }
+    const was = t.stand; if (doe === "klaar") { if (was === "dicht") return; const zelf = isOpen(was); zetStand(t, "dicht", undefined, nu, ik); zetKlok(t, nu); opslaan(t); stap(t, ik, "stand", was, "dicht", nu, { zelf }); if (zelf) bericht(t.wie ? [t.wie] : [], ik, "ticket", t, `${heet(ik, id)} heeft ticket ${id} niet meer nodig`, `dicht:${nu}`); return; }
     if (isOpen(was)) return; if (!tekst.trim()) throw fout(400, "Schrijf kort op wat er nog niet goed is");
-    zetStand(t, t.wie ? "bezig" : "nieuw", undefined, nu, ik); zetKlok(t, nu); opslaan(t); stap(t, ik, "stand", was, t.stand, nu, { heropend: true }); schrijfRegel(id, "antwoord", ik, schoon(tekst, 20_000), {}, nu);
-    bericht(t.wie ? [t.wie] : behandelaars(loket(t.loket)!), ik, "ticket", t, `${naam(ik)} zet ticket ${id} weer open`, `open:${nu}`);
+    zetStand(t, t.wie ? "bezig" : "nieuw", undefined, nu, ik); zetKlok(t, nu); opslaan(t); stap(t, ik, "stand", was, t.stand, nu, { heropend: true }); schrijfRegel(id, "antwoord", ik, schoon(tekst, 20_000), gegevens, nu);
+    bericht(t.wie ? [t.wie] : behandelaars(loket(t.loket)!), ik, "ticket", t, `${heet(ik, id)} zet ticket ${id} weer open`, `open:${nu}`);
   })();
 }

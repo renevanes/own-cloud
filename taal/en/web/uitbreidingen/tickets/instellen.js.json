@@ -13,6 +13,7 @@
  "Wie mag tickets oplossen": "Who may solve tickets",
  "Iemand achter dat loket pakt het op. Jullie praten erover in het ticket zelf, met bestanden erbij als dat helpt.": "Someone behind that desk picks it up. You talk about it in the ticket itself, with files if that helps.",
  "Wanneer telt de tijd?": "When does the time count?",
+ "Voor klanten en anderen": "For clients and others",
  "Hoelang gesloten tickets blijven staan kies je bij <a>Regels</a>.": "You choose how long closed tickets stay in <a>Rules</a>.",
  "Bijvoorbeeld als de oude stuk is of te traag": "For example when the old one is broken or too slow",
  "Jij en wie tickets mag oplossen": "You and whoever may solve tickets",
@@ -22,7 +23,6 @@
  "Je cloud maakt zelf geen tickets": "Your cloud doesn't make tickets itself",
  "Bijvoorbeeld voor wie is het?": "For example who is it for?",
  "Na 14 dagen": "After 14 days",
- "Alleen wie het meldde, wie meekijkt en wie achter het loket zit kan een ticket lezen. Er gaat niets naar buiten.": "Only the person who reported it, whoever follows along and whoever is behind the desk can read a ticket. Nothing leaves your cloud.",
  "Bij voorrang Direct telt elk uur, ook 's nachts en in het weekend": "With priority Immediate every hour counts, also at night and at the weekend",
  "Alleen als de melder het zegt": "Only when the reporter says so",
  "Vragen, stappen en voorrang": "Questions, steps and priority",
@@ -55,6 +55,7 @@
  "Na 7 dagen": "After 7 days",
  "Keuze erbij": "Add an option",
  "Nog niemand": "Nobody yet",
+ "Alleen wie het meldde, wie meekijkt en wie achter het loket zit kan een ticket lezen. Zet de eigenaar een loket open voor klanten, dan lezen zij jullie antwoorden en de oplossing op een eigen pagina. Notities zien ze nooit.": "Only the reporter, those following along and those at the desk can read a ticket. If the owner opens a desk to clients, they read your answers and the solution on their own page. They never see notes.",
  "Sluit een opgelost ticket": "Close a solved ticket",
  "Zo werkt Tickets": "How Tickets works"
 }

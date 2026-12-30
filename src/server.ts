@@ -96,6 +96,7 @@ import { bewaartermijnRoutes } from "./bewaartermijn/index.js";
 import { roosterRoutes } from "./rooster/index.js";
 import { ticketRoutes } from "./tickets/index.js";
 import { verenigingRoutes } from "./vereniging/index.js";
+import { ticketPaginas } from "./tickets/paginas.js";
 import { vragenlijstRoutes } from "./vragenlijsten/index.js";
 import "./cluster/onderdelen/zoek.js";
 import { papierRoutes } from "./papieren/index.js";
@@ -360,7 +361,7 @@ export async function buildApp() {
   await app.register(async (s) => volgenRoutes(s));
   await app.register(async (s) => reeksRoutes(s));
   await app.register(async (s) => boekenRoutes(s)); await app.register(async (s) => meekijkRoutes(s));
-  await app.register(async (s) => samenRoutes(s)); await app.register(teamRoutes); await app.register(onkostenRoutes); await app.register(roosterRoutes); await app.register(ticketRoutes); await app.register(verenigingRoutes); await app.register(vragenlijstRoutes); await app.register(async (s) => papierRoutes(s)); await app.register(setsRoutes); await app.register(bedrijfInrichtRoutes);
+  await app.register(async (s) => samenRoutes(s)); await app.register(teamRoutes); await app.register(onkostenRoutes); await app.register(roosterRoutes); await app.register(ticketRoutes); await app.register(ticketPaginas); await app.register(verenigingRoutes); await app.register(vragenlijstRoutes); await app.register(async (s) => papierRoutes(s)); await app.register(setsRoutes); await app.register(bedrijfInrichtRoutes);
   await app.register(async (s) => snoozeRoutes(s));
   await app.register(async (s) => inviteRoutes(s));
   await app.register(async (s) => sharingRoutes(s)); await app.register(async (s) => verbondenRoutes(s)); await app.register(ocmRoutes); await app.register(mappenDav); await app.register(fotosUit); await app.register(kennisPaginas);

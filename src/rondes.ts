@@ -23,6 +23,7 @@ import { ruimGebeurtenissen, werkRonde } from "./centraallog/werk.js";
 import { drainBoekhouden } from "./boekhouden/index.js";
 import { volgRonde } from "./calendar/volgen.js";
 import { roosterRonde } from "./rooster/index.js";
+import { postRonde, ruimPost } from "./tickets/post.js";
 import { ruimTickets, ticketRonde } from "./tickets/vanzelf.js";
 import { verstuurRonde } from "./vereniging/post.js";
 import { ruimContributie, ruimLedenpost, ruimOudLeden } from "./vereniging/ruim.js";
@@ -119,7 +120,8 @@ export function vasteRondes(app: FastifyInstance) {
   elke(app, UUR, "prullenbak", () => purgeTrash()); elke(app, UUR, "bewaartermijnen", async () => { await bewaarRonde(); await buitenRonde(); });
   elke(app, UUR, "oude roosters", () => roosterRonde());
   elke(app, 15 * MIN, "tickets op tijd", () => ticketRonde());
-  elke(app, UUR, "oude tickets", () => ruimTickets());
+  elke(app, UUR, "oude tickets", () => { ruimTickets(); ruimPost(); });
+  elke(app, 5 * MIN, "tickets per mail", () => postRonde());
   elke(app, 6 * UUR, "oud-leden", () => { ruimOudLeden(); ruimContributie(); ruimLedenpost(); }); elke(app, 5 * 60_000, "mail aan leden", () => verstuurRonde());
   elke(app, UUR, "oude versies", () => purgeVersies());
   elke(app, UUR, "oude nepmail", () => ruimNepmail());
