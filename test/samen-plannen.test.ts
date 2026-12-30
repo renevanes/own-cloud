@@ -19,8 +19,8 @@ const add = async (name: string) => {
   return [id, ok(await call("POST", "/api/login", { user: name.toLowerCase(), password: `${name}-wachtwoord-1` })).token] as [number, string];
 };
 const UUR = 3600e3, DAG = 24 * UUR;
-/** Maandag 11 januari 2027, middernacht in Nederland (wintertijd). */
-const MA = Date.UTC(2027, 0, 10, 23);
+/** Een maandag in januari van volgend jaar, middernacht in Nederland (wintertijd): altijd nog te komen, want een ruimte is alleen bezet door wat nog komt. */
+const ACHT = Date.UTC(new Date().getUTCFullYear() + 1, 0, 8), MA = ACHT + ((8 - new Date(ACHT).getUTCDay()) % 7) * DAG - UUR;
 const om = (dag: number, uur: number) => MA + dag * DAG + uur * UUR;
 const maak = async (token: string, title: string, start: number, end: number, extra = {}) => ok(await call("POST", "/api/events", { title, start, end, tz: "Europe/Amsterdam", ...extra }, token)).id as number;
 const boek = (id: number, ruimtes: number[], token = owner) => call("PUT", `/api/events/${id}/ruimtes`, { ruimtes }, token);
@@ -34,7 +34,7 @@ before(async () => {
 after(async () => { await app.close(); db.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
 
 test("wanneer iemand bezet is zie je pas als diegene dat wil, en nooit waarmee", async () => {
-  await maak(sanne, "Geheime tandarts", om(0, 9), om(0, 10)); await maak(sanne, "Direct erna", om(0, 10), om(0, 11)); await maak(sanne, "Vrije dag", Date.UTC(2027, 0, 12), Date.UTC(2027, 0, 13), { all_day: true });
+  await maak(sanne, "Geheime tandarts", om(0, 9), om(0, 10)); await maak(sanne, "Direct erna", om(0, 10), om(0, 11)); await maak(sanne, "Vrije dag", MA + UUR + DAG, MA + UUR + 2 * DAG, { all_day: true });
   const zie = async () => ok(await call("GET", `/api/agenda/samen?mensen=${sanneId},${timId},999&van=${om(0, 0)}&tot=${om(2, 0)}`));
   let r = await zie(); assert.deepEqual(r.mensen.map((m: any) => [m.naam === "Sanne", m.deelt, m.bezet.length]), [[false, true, 0], [true, false, 0], [false, false, 0]]);
   ok(await call("POST", "/api/agenda/samen/vraag", { wie: sanneId })); ok(await call("POST", "/api/agenda/samen/vraag", { wie: sanneId }));
@@ -57,7 +57,7 @@ test("een moment dat iedereen past", async () => {
 });
 
 test("een ruimte raakt niet dubbel bezet, ook niet als je een afspraak verschuift", async () => {
-  const a = await maak(owner, "Team", om(0, 14), om(0, 15)), r = await boek(a, [zaal, auto]); assert.equal(r.statusCode, 409); assert.match(r.json().error, /Zaal 1 is op 11-01-2027 om 12:00 al bezet door Tim/);
+  const a = await maak(owner, "Team", om(0, 14), om(0, 15)), r = await boek(a, [zaal, auto]); assert.equal(r.statusCode, 409); assert.ok(r.json().error.includes(`Zaal 1 is op ${new Date(MA + UUR).toISOString().slice(0, 10).split("-").reverse().join("-")} om 12:00 al bezet door Tim`), r.json().error);
   assert.deepEqual(await bij(a), [], "ook de auto niet");
   ok(await call("PATCH", `/api/events/${a}`, { start: om(0, 15), end: om(0, 16) })); assert.deepEqual(ok(await boek(a, [zaal, auto])).ruimtes, [zaal, auto]);
   assert.equal((await call("PATCH", `/api/events/${a}`, { start: om(0, 14), end: om(0, 15) })).statusCode, 409); assert.equal(ok(await call("GET", `/api/events/${a}`)).start, om(0, 15));

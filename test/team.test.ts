@@ -124,12 +124,13 @@ test("verlof: wie beslist, wat het tegoed doet, en wat collega's zien", async ()
 });
 
 test("in dienst: een gedeelde takenlijst met datums, op naam van wie helpt", async () => {
-  await doe("POST", "/lijstjes", { soort: "in", naam: "Bo", dag: "2027-02-01" }, tim, 403); await doe("PUT", "/lijstjes", { in: [{ titel: "Koffie", dagen: 0 }] }, sanne, 403);
-  const r = await doe("POST", "/lijstjes", { soort: "in", naam: "Bo", dag: "2027-02-01", met: [sanneId] }); assert.ok(r.aantal > 5);
-  const t = ok(await call("GET", `/api/taken?lijst=${r.lijst}`, undefined, sanne)); assert.equal(t.totaal, r.aantal); assert.equal(t.items[0].datum, "2027-01-25"); assert.ok(t.items.every((x: any) => x.voor.id === sanneId));
+  const VOLGEND = new Date().getUTCFullYear() + 1; // altijd nog te komen: er is dan niets te laat
+  await doe("POST", "/lijstjes", { soort: "in", naam: "Bo", dag: `${VOLGEND}-02-01` }, tim, 403); await doe("PUT", "/lijstjes", { in: [{ titel: "Koffie", dagen: 0 }] }, sanne, 403);
+  const r = await doe("POST", "/lijstjes", { soort: "in", naam: "Bo", dag: `${VOLGEND}-02-01`, met: [sanneId] }); assert.ok(r.aantal > 5);
+  const t = ok(await call("GET", `/api/taken?lijst=${r.lijst}`, undefined, sanne)); assert.equal(t.totaal, r.aantal); assert.equal(t.items[0].datum, `${VOLGEND}-01-25`); assert.ok(t.items.every((x: any) => x.voor.id === sanneId));
   assert.equal(ok(await call("GET", "/api/taken/lijsten", undefined, sanne)).find((l: any) => l.id === r.lijst).naam, "In dienst: Bo");
   assert.deepEqual((await doe("GET", "")).mensen.find((m: any) => m.id === sanneId).taken, { open: r.aantal, laat: 0 }); assert.equal((await doe("GET", "", undefined, tim)).mensen.find((m: any) => m.id === sanneId).taken, null);
-  await doe("PUT", "/lijstjes", { in: [{ titel: "Koffie", dagen: 0 }] }); assert.equal((await doe("POST", "/lijstjes", { soort: "in", naam: "Al", dag: "2027-02-01" })).aantal, 1);
+  await doe("PUT", "/lijstjes", { in: [{ titel: "Koffie", dagen: 0 }] }); assert.equal((await doe("POST", "/lijstjes", { soort: "in", naam: "Al", dag: `${VOLGEND}-02-01` })).aantal, 1);
   assert.equal((await doe("PUT", "/lijstjes", { standaard: true })).in.length, r.aantal);
 });
 

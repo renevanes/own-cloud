@@ -131,7 +131,8 @@ Lijsten waar iedereen iets aan toevoegt, ontstaan uit de bestanden zelf. Werk er
   `test/kringen.test.ts` bewaakt dit, `node scripts/kringen.mjs <bestand>` laat zien waar het zit.
 - **Tests**: een eigen bestand per onderdeel. Er draaien er vier tegelijk, dus gebruik een eigen tijdelijke map en `freePort()`
   uit `test/helpers/cluster.ts` of poort 0, nooit een vaste poort. Duurt een bestand langer dan 30 seconden, zet het dan in `LANG`
-  (`scripts/testen.mjs`). In de browser draaien er twee tegelijk met elk een eigen server: gebruik `ADRES` uit `test/browser/adres.ts`.
+  (`scripts/testen.mjs`). Een datum in een proef moet elke dag van het jaar kloppen: reken vanaf vandaag in Nederlandse tijd, of neem een dag in het volgende jaar als hij nog moet komen.
+  In de browser draaien er twee tegelijk met elk een eigen server: gebruik `ADRES` uit `test/browser/adres.ts`.
   Ga na het sluiten van een venster pas naar een ander scherm of ververs pas na `vensterDicht(page)` (`test/helpers/vensterdicht.ts`), en haal de verbinding pas weg na `klaargezet(page)`
   (`test/browser/toestel.ts`); anders gaat het op een drukke machine soms mis en komt er geen uitgave. Wissel de taal niet op een pagina die je daarna nog
   ververst: neem `inTaal(page, "en")` (ook `toestel.ts`). Naar een scherm en wachten tot het er staat doe je met `naarRust`, niet met een vaste tijd. Een antwoord van de cloud nabootsen of ophouden doe je met

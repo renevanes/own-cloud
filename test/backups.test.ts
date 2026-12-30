@@ -87,8 +87,8 @@ test("staat alles een tijd op slot, dan zegt het overzicht dat het langer blijft
 
 test("de lijst: elke back-up één keer, met waarom hij blijft, in stukken", async () => {
   let l = (await vraag("GET", "/api/backups/lijst")).json; assert.deepEqual([l.aantal, l.lijst.length, l.stil], [DAGEN, 30, []]); assert.equal(l.lijst[0].plekken.length, 3); assert.deepEqual(l.lijst[0].waarom, []);
-  const alle = [...l.lijst]; while (alle.length < l.aantal) alle.push(...(await vraag("GET", `/api/backups/lijst?voor=${alle.at(-1).at}`)).json.lijst); assert.equal(new Set(alle.map((b) => b.naam)).size, DAGEN);
-  await vraag("PUT", "/api/backups/schema", PROFIELEN[1].schema); l = (await vraag("GET", "/api/backups/lijst")).json; assert.ok(l.lijst[0].waarom.includes("recent")); assert.ok(l.lijst.some((b: any) => b.waarom.includes("maand") && !b.waarom.includes("recent"))); assert.ok(l.lijst.some((b: any) => b.plekken.find((p: any) => p.id === ams).weg));
+  const heel = async () => { const uit = [...l.lijst]; while (uit.length < l.aantal) uit.push(...(await vraag("GET", `/api/backups/lijst?voor=${uit.at(-1).at}`)).json.lijst); return uit; }; assert.equal(new Set((await heel()).map((b) => b.naam)).size, DAGEN);
+  await vraag("PUT", "/api/backups/schema", PROFIELEN[1].schema); l = (await vraag("GET", "/api/backups/lijst")).json; assert.ok(l.lijst[0].waarom.includes("recent")); assert.ok((await heel()).some((b: any) => b.waarom.includes("maand") && !b.waarom.includes("recent")), "de eerste van een maand; van 31 december tot 7 januari staat die niet bij de eerste dertig"); assert.ok(l.lijst.some((b: any) => b.plekken.find((p: any) => p.id === ams).weg));
   const ouder = (await vraag("GET", "/api/backups/lijst?alleen=ouder")).json; assert.ok(ouder.aantal > 5 && ouder.aantal < 30); assert.equal((await vraag("GET", "/api/backups/lijst?alleen=los")).json.aantal, 0);
   assert.equal((await vraag("GET", `/api/backups/lijst?plek=${upc}`)).json.lijst[0].plekken.length, 1);
 });

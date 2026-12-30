@@ -27,13 +27,13 @@ before(async () => { app = await buildApp(); setPassword("long-test-password"); 
 after(async () => { await app.close(); db.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
 
 test("een factuur uit de mail: pdf in de map en een taak, precies één keer", async () => {
-  const jaar = new Date().getFullYear();
+  const jaar = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Amsterdam" }).slice(0, 4);
   await regel("Facturen", { soort: "mail", voorwaarden: [{ field: "subject", pattern: "factuur" }, { field: "attachment", pattern: "1" }] }, [{ soort: "bijlagen", map: "Facturen/{jaar}", pdf: true }, { soort: "taak", titel: "Betalen: {naam}", dagen: 7 }]);
   await mail("Factuur maart", { bijlagen: [["maart.pdf", "pdf"], ["logo.png", "png"]] });
   await mail("Factuur zonder iets"); await mail("Factuur oud", { bijlagen: [["oud.pdf", "x"]], datum: Date.now() - 3 * DAG }); await mail("Factuur spam", { bijlagen: [["spam.pdf", "y"]], folder: "spam" });
   await mail("Factuur april", { bijlagen: [["april.pdf", "pdf2"]], folder: "archive" });
   await automatischRonde(); await automatischRonde();
-  assert.deepEqual(inMap(String(jaar)), ["april.pdf", "maart.pdf"]); assert.deepEqual(titels(), ["Betalen: Factuur maart", "Betalen: Factuur april"]);
+  assert.deepEqual(inMap(jaar), ["april.pdf", "maart.pdf"]); assert.deepEqual(titels(), ["Betalen: Factuur maart", "Betalen: Factuur april"]);
   assert.equal((Date.parse(db.prepare("SELECT due FROM tasks").pluck().get() as string) - Date.parse(new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Amsterdam" }))) / DAG, 7);
   const [r] = (await call("GET", "/api/automatisch")).regels, g = await call("GET", `/api/automatisch/${r.id}/gedaan`);
   assert.equal(g.length, 2); assert.deepEqual(g[1].gemaakt.map((x: any) => [x.soort, x.naam]), [["bijlagen", "maart.pdf"], ["taak", "Betalen: Factuur maart"]]);
