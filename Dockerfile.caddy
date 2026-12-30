@@ -6,10 +6,10 @@
 #   Exoscale-domeinen krijgen hun certificaat via HTTP-01.
 FROM caddy:2-builder AS builder
 RUN xcaddy build \
-    --with github.com/caddy-dns/desec@v1.1.0 \
+    --with github.com/caddy-dns/desec@v1.1.1 \
     --with github.com/caddy-dns/hetzner/v2@v2.0.1 \
     --with github.com/caddy-dns/scaleway@v0.2.2 \
-    --with github.com/caddy-dns/ovh@v1.1.0 \
+    --with github.com/caddy-dns/ovh@v1.1.1 \
     --with github.com/caddy-dns/acmedns@v0.7.0
 
 FROM caddy:2

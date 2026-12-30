@@ -49,7 +49,8 @@ test("de lijn: een vraag gaat meteen mee, het antwoord met de volgende, en een d
 });
 
 after(ruimOp);
-const meedoen = async (n: Net, id: string | null, ms = 9000) => { for (const tot = Date.now() + ms; Date.now() < tot; await wacht(20)) { const l = n.leiders()[0]; if (l && l.raft.stemtTelefoon === id && !l.raft.wisselt) return l; } throw new Error(`${n.naam}: ${id ?? "geen telefoon"} stemt niet mee`); };
+/** Ook de reserve moet het gehoord hebben: is de telefoon sneller dan de reserve en valt de leider precies dan uit, dan weet de reserve nog niet dat hij mag overnemen. */
+const meedoen = async (n: Net, id: string | null, ms = 9000) => { for (const tot = Date.now() + ms; Date.now() < tot; await wacht(20)) { const l = n.leiders()[0]; if (l && !l.raft.wisselt && n.register.every((s) => !s.aan || s.raft.stemtTelefoon === id)) return l; } throw new Error(`${n.naam}: ${id ?? "geen telefoon"} stemt niet mee`); };
 
 describe("echte verkiezingen met een telefoon", { concurrency: true }, () => {
 test("de reserve neemt het over met de stem van de telefoon, en daarna werkt alles door", async () => {

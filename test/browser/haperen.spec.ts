@@ -88,9 +88,13 @@ test("een scherm uit wat op het toestel staat, omdat je cloud even haperde, word
   const { headers, open } = await begin(page, request); await page.addInitScript(volgLaden); await page.addInitScript(() => { (window as any).EigenPhone = { info: () => "null" }; });
   await request.post("/api/taken", { headers, data: { titel: "Al bewaard" } }); await open(); await klaargezet(page); await page.evaluate("window.stil()");
   let hapert = true, gemist = 0; await context.route("**/api/taken?*", (r) => { if (!hapert) return r.continue(); gemist++; return r.abort(); });
+  // Ging op 30-12-2026 één keer mis zonder dat te zien was waarom: gebeurt het weer, dan staat hier wat de app vroeg en kreeg.
+  const begonnen = Date.now(), loop: string[] = [], zeg = (wat: string) => loop.push(`${Date.now() - begonnen} ms ${wat}`), pad = (u: string) => u.replace(ADRES, "");
+  context.on("request", (r) => zeg(`vraagt ${pad(r.url())}`)); context.on("requestfailed", (r) => zeg(`mislukt ${pad(r.url())}`)); context.on("response", (r) => zeg(`krijgt ${r.status()} ${pad(r.url())}`));
   await request.post("/api/taken", { headers, data: { titel: "Net erbij" } }); await page.reload(); await expect(page.locator("#app")).toBeVisible();
   await naar(page, "taken"); const tab = page.locator("#tab-taken"); await expect(tab).toContainText("Al bewaard"); expect(gemist).toBeGreaterThan(0); await page.evaluate("window.stil()"); await expect(tab).not.toContainText("Net erbij");
-  hapert = false; await page.evaluate(() => dispatchEvent(new Event("online"))); await expect(tab).toContainText("Net erbij");
+  hapert = false; zeg("weer verbinding"); await page.evaluate(() => dispatchEvent(new Event("online")));
+  await expect(tab).toContainText("Net erbij").catch((e) => { throw new Error(`${e.message}\n${loop.filter((x) => x.includes("/api/") || x.includes("weer")).slice(-60).join("\n")}`); });
 });
 
 test("ook als de app net zelf aan het kijken was of er iets nieuws is", async ({ page, request, context }) => {

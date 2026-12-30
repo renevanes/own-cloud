@@ -60,6 +60,8 @@ test("tickets: akkoord, planning, stappen, verwijzingen, instellen en cijfers", 
   expect((await (await page.request.get("/api/compliance/register/voorvallen")).json()).toString().length).toBeGreaterThan(0);
   await page.goto("/#deel/tickets/gepland"); await expect(vak.locator(".file-list li")).toContainText("Nieuwe router"); await beeld(page, "gepland");
   for (const [titel, soort] of [["Wifi weg", "storing"], ["Mail traag", "storing"], ["Nieuwe sleutel", "vraag"]]) await stuur(page, "POST", "/api/tickets", { titel, soort }); await page.goto("/#deel/tickets/cijfers"); await expect(vak.locator(".tk-tegel").first()).toContainText("4"); await vak.locator(".tk-staven button").last().click(); await expect(vak.locator(".tk-staven p")).toContainText("4 gemeld"); await beeld(page, "cijfers", true);
+  // Het scherm ververst zichzelf als er iets bij komt; waar je op tikte blijft staan.
+  await stuur(page, "POST", "/api/tickets", { titel: "Printer leeg", soort: "vraag" }); await expect(vak.locator(".tk-staven p")).toContainText("5 gemeld");
   await page.goto("/#deel/tickets/werk"); await vak.locator("[name=q]").fill("wifi"); await expect(vak.locator(".tk-lijst li")).toHaveCount(1); await beeld(page, "zoeken"); await appInstellingen(page); await expect(vak).toContainText("Loketten");
   expect(fouten).toEqual([]);
 });
