@@ -15,7 +15,7 @@ import { blobWritten, relData } from "../blobs.js";
 import { fsyncFile } from "../work.js";
 import { doetMee, removeUnreferencedFiles } from "../users.js";
 import { runtime } from "../cluster/runtime.js";
-import { vervang } from "./versies.js";
+import { vervang } from "./versies.js"; import { bestandNa } from "../ineens/tellen.js";
 import { eersteGrens, verlopen } from "../prullenbak.js";
 import { magVerhuizen } from "../bewaartermijn/vast.js";
 import { magWeg } from "./bewaard.js";
@@ -121,6 +121,7 @@ export function addFile(tmp: string, meta: { owner: number; parent: number | nul
     return Number(db.prepare("INSERT INTO files (user_id, parent_id, name, size, sha256, path, created, updated) VALUES (?,?,?,?,?,?,?,?)")
       .run(owner, parent, freeName(owner, parent, name), size, sha256, rel, now, updated).lastInsertRowid);
   })();
+  if (replace !== "zelfde") bestandNa({ id, eigenaar: owner, map: parent, naam: name, pad: rel, ...(existing && replace ? { was: existing.path } : {}) });
   removeUnreferencedFiles(weg); bestandBinnen(rel, name, !!meta.buiten);
   return { file: getFile(id)!, duplicate: false, replaced: !!existing && !!replace };
 }

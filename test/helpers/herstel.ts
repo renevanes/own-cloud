@@ -94,8 +94,9 @@ export async function maakEnVerlies(base: string, stores: StoreConfig[], extra: 
     if ((await saveAdminCopy(cfg)) !== cfg.stores.length) throw new Error("de beheerconfiguratie staat niet in elke opslag");
     const stand = () => readDb(data, (db) => ({ rij: db.prepare("SELECT COUNT(*) FROM blob_queue").pluck().get() as number, werk: db.prepare("SELECT COUNT(*) FROM media_jobs WHERE status IN ('queued','running')").pluck().get() as number }));
     await waitFor("alles in de opslag", () => { const s = stand(); return s && !s.rij && !s.werk; }, 60_000);
-    // Twee keer hetzelfde gelezen: er loopt niets meer na.
-    const voor = await waitFor("rust", async () => { const a = lees(data); await new Promise((r) => setTimeout(r, 3000)); return JSON.stringify(a) === JSON.stringify(lees(data)) && a; }, 60_000, 100);
+    // Twee keer hetzelfde gelezen: er loopt niets meer na. Het spamfilter leert in twee rondes met tien tellen ertussen, dus daar kijken we apart naar.
+    const leert = () => readDb(data, (db) => db.prepare("SELECT COUNT(*) FROM spam_geleerd WHERE moet IS NOT nu").pluck().get() as number);
+    const voor = await waitFor("rust", async () => { const a = lees(data); await new Promise((r) => setTimeout(r, 3000)); return JSON.stringify(a) === JSON.stringify(lees(data)) && leert() === 0 && a; }, 60_000, 100);
     return { cfg, voor, geheim, foto, kluis: { id: item, tekst } };
   } finally {
     // De server brandt af: proces weg, schijf weg. Wat overblijft is de opslag en het blad met de sleutel.

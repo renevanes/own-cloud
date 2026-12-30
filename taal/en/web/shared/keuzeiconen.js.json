@@ -1,9 +1,11 @@
 {
+ "Bezig met terugzetten": "Putting things back",
  "svg:not(.kk), img, i, .ava, .swatch, .omg-stip, .tegel, .glyph": "svg:not(.kk), img, i, .ava, .swatch, .omg-stip, .tegel, .glyph",
  "Wat kost het je telefoon?": "What does it cost your phone?",
  "small, .fold-state, .muted, .pill, .sv-merk, svg, button, select, input, textarea, output": "small, .fold-state, .muted, .pill, .sv-merk, svg, button, select, input, textarea, output",
  "Onderdelen": "Parts",
  ".pf-gevolg dt, .pf-schuif": ".pf-gevolg dt, .pf-schuif",
+ "Ineens veel veranderd": "A lot changed at once",
  "Reserve met je telefoon": "Standby with your phone",
  "label.check, .seg label, label.switch": "label.check, .seg label, label.switch",
  "Alles": "Everything",
@@ -12,7 +14,9 @@
  "summary, h3, legend": "summary, h3, legend",
  "label > :is(input:not([type=checkbox], [type=radio], [type=range], [type=time], [type=date], [type=number], [type=color]), textarea)": "label > :is(input:not([type=checkbox], [type=radio], [type=range], [type=time], [type=date], [type=number], [type=color]), textarea)",
  "Reserve met je opslag": "Standby with your storage",
+ "Er is ineens veel veranderd": "A lot has suddenly changed",
  "Afgesloten": "Removed",
+ "Je bestanden worden onleesbaar gemaakt": "Your files are being made unreadable",
  "Meebeslissen": "Help decide",
  "Raak ik niets kwijt?": "Is my data safe from loss?",
  "label:has(> :is(select, [type=time]))": "label:has(> :is(select, [type=time]))",
@@ -22,6 +26,7 @@
  "Meer profielen": "More profiles",
  "Pakketten": "Parcels",
  "Telefoons": "Phones",
+ "Er is ineens veel weg": "A lot is suddenly gone",
  "Meekijken": "Looking along",
  "Plek": "Location"
 }

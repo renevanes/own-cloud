@@ -138,7 +138,7 @@ function eraf(p) {
 function instellen() {
   const i = laatste.instellingen, keuze = (lijst, nu) => lijst.map(([w, t]) => `<option value="${w}" ${String(w) === String(nu) ? "selected" : ""}>${t}</option>`).join("");
   open(`<h2>Instellingen</h2>
-    <label>Eerst vragen als er veel tegelijk weggaat<select name="vraag">${keuze([[10, "Vanaf 10 bestanden"], [50, "Vanaf 50 bestanden"], [200, "Vanaf 200 bestanden"], [1000, "Vanaf 1000 bestanden"], [0, "Nooit vragen"]], i.vraag)}</select></label>
+    <label>Eerst vragen als er veel tegelijk weggaat of verandert<select name="vraag">${keuze([[10, "Vanaf 10 bestanden"], [50, "Vanaf 50 bestanden"], [200, "Vanaf 200 bestanden"], [1000, "Vanaf 1000 bestanden"], [0, "Nooit vragen"]], i.vraag)}</select></label>
     <label>Hoelang blijft hier staan wat het programma weghaalde<select name="bewaar">${keuze([[7, "Een week"], [30, "Een maand"], [90, "Drie maanden"], [365, "Een jaar"]], i.bewaar)}</select></label>
     <label>Taal<select name="taal">${keuze([["", "Zoals deze computer"], ["nl", "Nederlands"], ["en", "English"]], i.taal)}</select></label>
     <label class="vink"><input type="checkbox" name="mee" ${i.mee ? "checked" : ""}> Begin vanzelf als ik mijn computer aanzet</label>
@@ -166,6 +166,7 @@ const PROBLEEM = {
   cloudweg: ["De map is weg in je cloud", "Hij is weggegooid of wordt niet meer met je gedeeld. Hier blijft alles staan."],
   geentoegang: ["Het programma mag er niet bij", "Geef Eigen Cloud toegang tot deze map in de instellingen van je computer."],
   schijfvol: ["Je schijf is vol", "Maak ruimte, of kies minder mappen voor deze computer."],
+  tegen: ["Je cloud houdt deze computer tegen", "Er worden ineens veel bestanden onleesbaar. Was jij dat niet, haal deze computer dan van het internet. Open je cloud op een ander toestel, ga naar Instellingen, Beveiliging, en kies wat er moet gebeuren."],
 };
 const MISSER = {
   open: "is open in een ander programma", geentoegang: "mag het programma niet lezen of schrijven", nietlezen: "is niet te lezen", schijfvol: "past niet meer op deze schijf",
@@ -186,10 +187,17 @@ function hoeGaatHet(s) {
   return ["vink", "", "Alles is gelijk", bestanden(alle)];
 }
 
-const vraagKaart = (p, v) => `<section class="vel let-op"><h2>${v.richting === 0 ? `Hier zijn ${bestanden(v.aantal)} weggegooid` : `In je cloud zijn ${bestanden(v.aantal)} weggegooid`}</h2>
-  <p>${v.richting === 0 ? "Moeten ze ook uit je cloud? Ze gaan dan naar de prullenbak." : "Moeten ze ook van deze computer? Ze blijven dan nog een tijd bij Weggehaald staan."}</p>
+/** Per richting (computer/gelijk/paar.go): wat er gebeurde, wat er anders gebeurt, en de twee antwoorden. */
+const VRAAG = [
+  [(n) => `Hier zijn ${n} weggegooid`, "Moeten ze ook uit je cloud? Ze gaan dan naar de prullenbak.", "Zet ze terug", "Ook uit mijn cloud"],
+  [(n) => `In je cloud zijn ${n} weggegooid`, "Moeten ze ook van deze computer? Ze blijven dan nog een tijd bij Weggehaald staan.", "Zet ze terug", "Ook van deze computer"],
+  [(n) => `Hier zijn ${n} ineens veranderd`, "Kun je ze nog gewoon openen? Zo niet, haal deze computer dan van het internet en zet ze terug.", "Zet ze terug", "Ze kloppen"],
+  [(n) => `In je cloud zijn ${n} ineens veranderd`, "Hier staat nog hoe ze waren. Kijk in je cloud of ze daar kloppen.", "Houd die van hier", "Neem die uit mijn cloud"],
+];
+const vraagKaart = (p, v) => { const [titel, uitleg, nee, ja] = VRAAG[v.richting]; return `<section class="vel let-op"><h2>${titel(bestanden(v.aantal))}</h2>
+  <p>${uitleg}</p>
   <ul class="net">${v.voorbeelden.map((x) => `<li><span>${esc(x)}</span></li>`).join("")}</ul>
-  <div class="onder"><button type="button" data-doe="terug" data-paar="${esc(p.id)}" data-r="${v.richting}">Zet ze terug</button><button type="button" class="eerst" data-doe="ookweg" data-paar="${esc(p.id)}" data-r="${v.richting}">${v.richting === 0 ? "Ook uit mijn cloud" : "Ook van deze computer"}</button></div></section>`;
+  <div class="onder"><button type="button" data-doe="terug" data-paar="${esc(p.id)}" data-r="${v.richting}">${nee}</button><button type="button" class="eerst" data-doe="ookweg" data-paar="${esc(p.id)}" data-r="${v.richting}">${ja}</button></div></section>`; };
 
 function hoofd(s) {
   const [plaat, soort, titel, onder] = hoeGaatHet(s), paren = s.paren;

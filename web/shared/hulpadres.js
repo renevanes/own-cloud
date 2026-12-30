@@ -16,7 +16,7 @@ const LIJST = {
 };
 const SCHERM = {
   meldingen: "meldingen", telefoon: "telefoon", inrichten: "beginnen", delen: "delen", verbonden: "delen", zekerheid: "zekerheid", beoordeling: "zekerheid", assistent: "assistent",
-  veilig: "beveiliging", beveiliging: "beveiliging", veiligheid: "beveiliging", toestellen: "beveiliging", versleuteling: "beveiliging", omgevingen: "omgevingen", meekijken: "problemen",
+  veilig: "beveiliging", beveiliging: "beveiliging", veiligheid: "beveiliging", toestellen: "beveiliging", ineens: "beveiliging", versleuteling: "beveiliging", omgevingen: "omgevingen", meekijken: "problemen",
   kosten: "kosten", prijzen: "kosten", gezondheid: "onderhoud", contactgedrag: "contacten",
 };
 /** Schermen buiten Instellingen die anders heten dan hun pagina. */

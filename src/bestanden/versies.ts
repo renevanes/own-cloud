@@ -11,7 +11,7 @@ import { runtime } from "../cluster/runtime.js";
 import { removeUnreferencedFiles, storageLimit, storageUsage } from "../users.js";
 import { versieAantal, versieDagen } from "../bewaren.js";
 import { magAnders } from "./bewaard.js";
-import { blocked, type FileRow } from "./basis.js";
+import { blocked, getFile, type FileRow } from "./basis.js";
 
 export const VERSIES_FEATURE = "versies-v1";
 /** Zoveel als niemand iets anders kiest (src/bewaren.ts). */
@@ -59,6 +59,15 @@ export function vervang(file: FileRow, werk: () => void, bewaar = true): string[
     weg.push(...wis(db.prepare("SELECT id, path FROM file_versions WHERE file_id = ? ORDER BY vervangen DESC, id DESC LIMIT -1 OFFSET ?").all(file.id, versieAantal(file.user_id)) as VersieRow[]));
     return [...weg, ...maakPlaats(file.user_id)];
   })();
+}
+
+/** De oude inhoud komt terug; wat er nu in staat wordt zelf een oude versie. */
+export function zetVersieTerug(file: FileRow, v: VersieRow): FileRow {
+  removeUnreferencedFiles(vervang(file, () => {
+    wis([v]);
+    db.prepare("UPDATE files SET size=?, sha256=?, path=?, updated=? WHERE id=?").run(v.size, v.sha256, v.path, Date.now(), file.id);
+  }));
+  return getFile(file.id)!;
 }
 
 export function wisVersies(user: number) {
