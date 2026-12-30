@@ -43,6 +43,8 @@ type Keuze struct {
 	Map    int64   `json:"map"` // 0 = alles van jezelf
 	Pad    string  `json:"pad"`
 	Zonder []int64 `json:"zonder,omitempty"` // mappen in de cloud die niet op deze computer hoeven
+	Licht  bool    `json:"licht,omitempty"`  // bestanden staan er wel, maar de inhoud komt pas als iemand ze opent (leeg.go)
+	LeegNa int     `json:"leegNa,omitempty"` // wat iemand zoveel dagen niet gebruikte wordt weer leeg; 0 = nooit
 }
 
 // Paar houdt één Keuze gelijk. Alleen de lus zelf (Ronde, Verwerk) raakt het geheugen en de schijf aan; het halen en sturen van
@@ -52,6 +54,8 @@ type Paar struct {
 	wolk   Wolk
 	regels func() Regels
 	nu     func() time.Time
+	luik   *Luik
+	s      schil // nil = geen lege bestanden
 
 	g         *geheugen
 	boom      *cloud.Boom
@@ -68,6 +72,8 @@ type Paar struct {
 	recent    [2][]tel
 	straks    time.Time
 	opgeruimd time.Time
+	elders    map[int64]bool      // leeg bestand op een plek die we negeren
+	nietLeeg  map[int64]time.Time // leegmaken lukte niet; niet eerder opnieuw dan dan
 
 	mu    sync.Mutex
 	loopt map[string]*taak // bij een ander onder handen, of klaar en nog niet verwerkt
@@ -76,6 +82,7 @@ type Paar struct {
 	wek   chan struct{}
 	keus  [2]map[int64]bool // antwoord op de vraag: deze mogen weg
 	terug [2]bool
+	wens  map[int64]bool // zie Hier
 	toe   Toestand
 	lijst []Gebeurtenis
 }
@@ -116,7 +123,7 @@ type Misser struct {
 
 // Gebeurtenis voor de lijst met wat er net gebeurde.
 type Gebeurtenis struct {
-	Wat  string `json:"wat"` // gehaald, gestuurd, weg-hier, weg-cloud, verplaatst, versies
+	Wat  string `json:"wat"` // gehaald, gestuurd, weg-hier, weg-cloud, verplaatst, versies, leeg
 	Pad  string `json:"pad"`
 	Tijd int64  `json:"tijd"`
 }
@@ -134,6 +141,9 @@ type Toestand struct {
 	Vragen     []Vraag       `json:"vragen"`
 	Net        []Gebeurtenis `json:"net"`
 	Nu         []Onderweg    `json:"nu"`
+	Leeg       int           `json:"leeg"` // zoveel bestanden staan hier zonder inhoud
+	LeegBytes  int64         `json:"leegBytes"`
+	Vast       []int64       `json:"vast"`  // mappen die iemand altijd hier wil hebben, met wat hij net koos erbij
 	Eerst      bool          `json:"eerst"` // nog nooit helemaal gelijk geweest
 	Gelijk     bool          `json:"gelijk"`
 }
@@ -146,9 +156,21 @@ var (
 	ErrGeenPlek  = errors.New("geentoegang")
 )
 
+// merk staat in de verborgen map. Een map met lege bestanden heeft Licht in plaats van Paar: een ouder programma, dat lege bestanden niet
+// kent, blijft er dan van af.
 type merk struct {
 	Paar  string `json:"paar"`
+	Licht string `json:"licht,omitempty"`
 	Inode uint64 `json:"inode"`
+}
+
+func leesMerk(pad string) (merk, error) {
+	var m merk
+	b, err := os.ReadFile(filepath.Join(pad, EigenMap, "paar.json"))
+	if err == nil && json.Unmarshal(b, &m) != nil {
+		return merk{}, nil
+	}
+	return m, err
 }
 
 // Maak zet de map klaar op deze computer. Er mag al van alles in staan: dat voegen we samen met de cloud.
@@ -165,17 +187,13 @@ func Maak(k *Keuze) error {
 		return err
 	}
 	verberg(filepath.Join(pad, EigenMap))
-	b, err := os.ReadFile(filepath.Join(pad, EigenMap, "paar.json"))
-	if err == nil {
-		var m merk
-		if json.Unmarshal(b, &m) == nil && m.Paar != "" && m.Paar != k.ID {
-			return ErrAndereMap
-		}
+	if m, err := leesMerk(pad); err == nil && m.Paar+m.Licht != "" && m.Paar+m.Licht != k.ID {
+		return ErrAndereMap
 	}
-	return schrijfMerk(pad, k.ID)
+	return schrijfMerk(*k)
 }
-func schrijfMerk(pad, id string) error {
-	waar := filepath.Join(pad, EigenMap, "paar.json")
+func schrijfMerk(k Keuze) error {
+	waar := filepath.Join(k.Pad, EigenMap, "paar.json")
 	if err := os.WriteFile(waar, []byte("{}"), 0o644); err != nil {
 		return err
 	}
@@ -183,8 +201,18 @@ func schrijfMerk(pad, id string) error {
 	if err != nil {
 		return err
 	}
-	b, _ := json.Marshal(merk{Paar: id, Inode: d.inode})
+	m := merk{Paar: k.ID, Inode: d.inode}
+	if k.Licht {
+		m.Paar, m.Licht = "", k.ID
+	}
+	b, _ := json.Marshal(m)
 	return os.WriteFile(waar, b, 0o644)
+}
+
+// IsLicht zegt of er in deze map lege bestanden kunnen zijn. Dat staat in de map zelf: raken de instellingen kwijt, dan weten we het nog.
+func IsLicht(k Keuze) bool {
+	m, err := leesMerk(k.Pad)
+	return err == nil && m.Licht == k.ID
 }
 
 // Vergeet haalt het merkteken weg: de map is daarna een gewone map. Wat het programma daar bewaarde (weg) blijft staan als er iets in zit.
@@ -197,12 +225,19 @@ func Vergeet(k Keuze) {
 }
 
 // Open begint met gelijk houden. `gegevens` is de map waar het programma onthoudt hoe het was.
-func Open(k Keuze, gegevens string, w Wolk, regels func() Regels) (*Paar, error) {
+// Kunnen er lege bestanden zijn, dan hoort daar een open luik bij.
+func Open(k Keuze, gegevens string, w Wolk, regels func() Regels, luik *Luik) (*Paar, error) {
 	g, err := openGeheugen(filepath.Join(gegevens, k.ID+".jsonl"))
 	if err != nil {
 		return nil, err
 	}
-	p := &Paar{systeem: runtime.GOOS, Keuze: k, wolk: w, regels: regels, nu: time.Now, g: g, boom: cloud.NieuweBoom(), park: &Knoop{}, hashes: map[afdruk]string{}, vermist: map[int64]time.Time{}, mis: map[string]*Misser{}, loopt: map[string]*taak{}, wek: make(chan struct{}, 1)}
+	p := &Paar{systeem: runtime.GOOS, Keuze: k, wolk: w, regels: regels, nu: time.Now, g: g, boom: cloud.NieuweBoom(), park: &Knoop{}, hashes: map[afdruk]string{}, vermist: map[int64]time.Time{}, mis: map[string]*Misser{}, loopt: map[string]*taak{}, wek: make(chan struct{}, 1), elders: map[int64]bool{}, nietLeeg: map[int64]time.Time{}, wens: map[int64]bool{}}
+	if luik != nil {
+		p.luik, p.s = luik, luik.s
+		if luik.Nieuw {
+			p.nietMeerLeeg()
+		}
+	}
 	p.toe.Eerst = g.hoogst == 0
 	return p, nil
 }
@@ -211,15 +246,14 @@ func (p *Paar) Sluit() error { return p.g.Sluit() }
 
 // Zorgt dat we zeker weten dat dit onze map is, voor we ook maar iets vergelijken. Een schijf die niet aangesloten is, is geen lege map.
 func (p *Paar) onzeMap() error {
-	b, err := os.ReadFile(p.eigen("paar.json"))
+	m, err := leesMerk(p.Pad)
 	if errors.Is(err, fs.ErrNotExist) {
 		return ErrMapWeg
 	}
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrGeenPlek, err)
 	}
-	var m merk
-	if json.Unmarshal(b, &m) != nil || m.Paar != p.ID {
+	if !p.Licht && m.Paar != p.ID || p.Licht && m.Licht != p.ID {
 		return ErrAndereMap
 	}
 	if p.gekeken {

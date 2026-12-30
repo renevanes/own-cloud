@@ -217,6 +217,8 @@ var (
 	nummer  atomic.Uint64
 )
 
+var zonderVerhuis uint32 = 11
+
 func terugroepen() {
 	doe := func(f func(*windowsSchil, *cfVraag, unsafe.Pointer)) uintptr {
 		return syscall.NewCallback(func(v *cfVraag, a unsafe.Pointer) uintptr {
@@ -229,7 +231,7 @@ func terugroepen() {
 	tafel = []cfTerug{
 		{0, doe(func(s *windowsSchil, v *cfVraag, a unsafe.Pointer) { s.gevraagd(v, (*cfStuk)(a)) })},
 		{2, doe(func(s *windowsSchil, v *cfVraag, _ unsafe.Pointer) { s.afgebroken(v) })},
-		{11, doe(func(s *windowsSchil, v *cfVraag, a unsafe.Pointer) { s.verhuist(v, (*cfNaar)(a)) })},
+		{zonderVerhuis, doe(func(s *windowsSchil, v *cfVraag, a unsafe.Pointer) { s.verhuist(v, (*cfNaar)(a)) })},
 		{0xFFFFFFFF, 0},
 	}
 }
@@ -310,6 +312,7 @@ func (s *windowsSchil) gevraagd(v *cfVraag, a *cfStuk) {
 	pad := windows.UTF16PtrToString(v.volume) + windows.UTF16PtrToString(v.pad)
 	d := &aanWindows{doe: cfDoe{verbinding: v.verbinding, sleutel: v.sleutel, vraag: v.vraag}, grootte: v.bestandGrootte, van: a.vanaf, tot: a.vanaf + a.lengte}
 	d.doe.grootte = uint32(unsafe.Sizeof(d.doe))
+	log.Printf("PROEF gevraagd %s: bestand %d, vanaf %d, lengte %d, merk %d", pad, v.bestandGrootte, a.vanaf, a.lengte, m.Grootte)
 	ctx, stop := context.WithCancelCause(context.Background())
 	k := [2]int64{v.sleutel, v.vraag}
 	s.mu.Lock()
@@ -394,6 +397,7 @@ func (s *windowsSchil) lever(ctx context.Context, d *aanWindows, m Merk, pad str
 		}
 	}
 	log.Printf("openen lukt niet: %v", err)
+	s.luik.misging(m.ID, err)
 	switch c := cloud.Code(err); {
 	case ctx.Err() != nil:
 		d.nee(statusAfgebroken)
@@ -588,15 +592,15 @@ func (s *windowsSchil) ververs(pad string, n *Knoop, m Merk, gewijzigd int64) er
 	return hr(cfUpdate, uintptr(h), adres(&g), adres(&b[0]), uintptr(len(b)), 0, 0, 2|4, 0, 0)
 }
 
-// gelijk: Windows zet er een vinkje bij. Verandert iemand de inhoud, dan haalt Windows dat er zelf weer af.
-func (s *windowsSchil) gelijk(pad string, n *Knoop, m Merk) error {
+// vink: Windows zet er een vinkje bij. Verandert iemand de inhoud, dan haalt Windows dat er zelf weer af.
+func (s *windowsSchil) vink(pad string, n *Knoop, m Merk) error {
 	b, _ := json.Marshal(m)
 	h, err := opSlot(pad)
 	if err != nil {
 		return err
 	}
 	defer h.dicht()
-	if d, err := kijk(pad); err != nil || d.leeg || n.soort == bestand && (d.grootte != n.grootte || d.mtime != n.mtime) {
+	if d, err := kijk(pad); err != nil || d.leeg != n.leeg || n.soort == bestand && (d.grootte != n.grootte || d.mtime != n.mtime) {
 		return errVeranderd
 	}
 	if n.gemerkt {
@@ -645,13 +649,17 @@ func (s *windowsSchil) leeg(ctx context.Context, pad string, n *Knoop, m Merk) e
 		return errAndersDan
 	}
 	b, _ := json.Marshal(m)
-	if !n.gemerkt {
-		return hr(cfConvert, uintptr(h), adres(&b[0]), uintptr(len(b)), 1|2, 0, 0)
+	if n.gemerkt {
+		err = hr(cfUpdate, uintptr(h), 0, adres(&b[0]), uintptr(len(b)), 0, 0, 2|4, 0, 0)
+	} else {
+		err = hr(cfConvert, uintptr(h), adres(&b[0]), uintptr(len(b)), 1|2, 0, 0)
 	}
-	if err := hr(cfUpdate, uintptr(h), 0, adres(&b[0]), uintptr(len(b)), 0, 0, 2|4, 0, 0); err != nil {
-		return err
+	if err != nil {
+		return &os.PathError{Op: "leeg maken", Path: pad, Err: err}
 	}
-	hr(cfPin, uintptr(h), 0, 0, 0) // "ruimte vrijmaken" is gedaan; anders ging het na openen meteen weer weg
+	if n.los {
+		hr(cfPin, uintptr(h), uintptr(pinGeen), 0, 0) // "ruimte vrijmaken" is gedaan; anders ging het na openen meteen weer weg
+	}
 	return nil
 }
 
@@ -673,11 +681,11 @@ func (s *windowsSchil) vul(ctx context.Context, pad string) error {
 	return hr(cfHydrate, uintptr(h), 0, ^uintptr(0), 0, 0)
 }
 
-func (s *windowsSchil) vast(pad string, aan bool) error {
+func (s *windowsSchil) zetPin(pad string, wil pin) error {
 	h, err := openVoorOns(pad)
 	if err != nil {
 		return err
 	}
 	defer windows.CloseHandle(h)
-	return hr(cfPin, uintptr(h), map[bool]uintptr{true: 1}[aan], 0, 0)
+	return hr(cfPin, uintptr(h), uintptr(wil), 0, 0)
 }

@@ -23,6 +23,8 @@ const (
 	stuur                   // een nieuw bestand naar de cloud
 	zet                     // een nieuwe versie naar de cloud
 	haal                    // naar deze computer
+	vult                    // een leeg bestand krijgt zijn inhoud
+	leegt                   // de inhoud gaat van deze computer af
 )
 
 type taak struct {
@@ -38,6 +40,8 @@ type taak struct {
 	lokaal  string
 	sha     string
 	start   time.Time
+	merk    Merk
+	wees    bool // een leeg bestand dat we niet kennen
 	gedaan  atomic.Int64
 	af      bool
 }
@@ -52,7 +56,7 @@ type Onderweg struct {
 }
 
 func (t *taak) toon() Onderweg {
-	return Onderweg{t.toon_, t.soort != haal, t.grootte, min(t.gedaan.Load(), t.grootte), t.start}
+	return Onderweg{t.toon_, t.soort != haal && t.soort != vult, t.grootte, min(t.gedaan.Load(), t.grootte), t.start}
 }
 
 type uitslag struct {
@@ -65,14 +69,14 @@ type uitslag struct {
 
 func (r *ronde) taak(t *taak) { r.taken = append(r.taken, t) }
 
-// loopt: dit bestand is nu op weg naar de cloud. Daar blijven we af tot het antwoord er is.
+// loopt: dit bestand is nu op weg naar de cloud, of wordt gevuld of leeggemaakt. Daar blijven we af tot het antwoord er is.
 func (r *ronde) loopt(n *Knoop) bool {
 	p := r.p
 	if len(p.loopt) == 0 || n.soort != bestand {
 		return false
 	}
 	for _, t := range p.loopt {
-		if (t.soort == stuur || t.soort == zet) && (p.inodes && t.knoop.inode == n.inode || t.pad == p.padVan(n)) {
+		if t.soort != rekent && t.soort != haal && (p.inodes && t.knoop.inode == n.inode || t.pad == p.padVan(n)) {
 			return true
 		}
 	}
@@ -116,6 +120,8 @@ func (p *Paar) verwerk() error {
 		if u.err != nil {
 			if errors.Is(u.err, context.Canceled) {
 				stop = u.err
+			} else if t.soort == vult || t.soort == leegt {
+				p.nietGelukt(t, u)
 			} else if u.schijf {
 				p.foutSchijf(t.sleutel, t.toon_, u.err)
 			} else if s, _ := p.foutCloud(t.sleutel, t.toon_, u.err); s {
@@ -142,11 +148,13 @@ func (p *Paar) verwerk() error {
 				if e := p.g.alles[u.rij.ID]; e != nil {
 					x := *e
 					x.Komt = ""
-					x.Sha, x.Grootte, x.Mtime, x.Inode = u.sha, t.knoop.grootte, t.knoop.mtime, t.knoop.inode
+					x.Sha, x.Grootte, x.Mtime, x.Inode, x.Sinds = u.sha, t.knoop.grootte, t.knoop.mtime, t.knoop.inode, 0
 					p.g.Zet(x)
 					p.boom.Zet(u.rij)
 					p.gebeurd("gestuurd", t.toon_)
 				}
+			case leegt:
+				p.gebeurd("leeg", t.toon_)
 			}
 		}
 		p.mu.Lock()
@@ -180,6 +188,14 @@ func (p *Paar) voerUit(ctx context.Context, t *taak) uitslag {
 		return uitslag{t: t, err: err, schijf: schijf}
 	}
 	u := uitslag{t: t}
+	switch t.soort {
+	case vult:
+		u.err = p.vul(ctx, t)
+		return u
+	case leegt:
+		u.err = p.s.leeg(ctx, t.pad, t.knoop, t.merk)
+		return u
+	}
 	f, err := openLees(t.pad)
 	if err != nil {
 		u.err, u.schijf = err, true

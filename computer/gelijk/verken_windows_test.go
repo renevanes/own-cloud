@@ -101,7 +101,7 @@ func TestVerken(t *testing.T) {
 	zie("", a)
 	id := c.schrijf("a.txt", "hallo daar")
 	am = merkVan(c.rijen[id])
-	kans("gelijk", s.gelijk(a, k, am))
+	kans("gelijk", s.vink(a, k, am))
 	zie("na gelijk", a)
 	kans("leeg", s.leeg(context.Background(), a, k, am))
 	d = zie("na leeg", a)
@@ -211,9 +211,9 @@ func TestVerken(t *testing.T) {
 	k = &Knoop{soort: bestand, grootte: d.grootte, mtime: d.mtime, inode: d.inode, cloudstand: d.cloudstand}
 	kans("leeg", s.leeg(context.Background(), p1, k, merkVan(*c.vind("p1.txt"))))
 	zie("na leeg", p1)
-	kans("vast", s.vast(p1, true))
+	kans("vast", s.zetPin(p1, pinVast))
 	zie("na vast", p1)
-	kans("map vast", s.vast(filepath.Join(wortel, "map"), true))
+	kans("map vast", s.zetPin(filepath.Join(wortel, "map"), pinVast))
 	zie("map", filepath.Join(wortel, "map"))
 	m("map/inVaste.txt", "in een vaste map")
 	os.WriteFile(filepath.Join(wortel, "map", "gewoon.txt"), []byte("x"), 0o644)
@@ -277,4 +277,40 @@ func TestVerken(t *testing.T) {
 		}
 	}
 	kans("nog een keer", MaakGewoon(wortel))
+}
+
+// PROEF: na een wijziging hier en leegmaken opnieuw openen, en een bestand vinden aan zijn nummer.
+func TestVerkenKort(t *testing.T) {
+	zelfNiet = 4
+	c := nieuweNep()
+	wortel := filepath.Join(t.TempDir(), "Eigen Cloud")
+	os.MkdirAll(wortel, 0o755)
+	l, err := OpenLuik(Keuze{ID: "abc", Pad: wortel}, "1.0", func() Wolk { return c }, func() {})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := l.s
+	for i, hoe := range []string{"kort→lang", "lang→kort"} {
+		a, b := "hallo", "hallo daar, langer"
+		if i == 1 {
+			a, b = b, a
+		}
+		naam := fmt.Sprintf("%d.txt", i)
+		pad := filepath.Join(wortel, naam)
+		r := c.rijen[c.schrijf(naam, a)]
+		t.Log(hoe, s.maak(pad, merkVan(r), r.Gewijzigd))
+		os.ReadFile(pad)
+		os.WriteFile(pad, []byte(b), 0o644)
+		r = c.rijen[c.schrijf(naam, b)]
+		d, _ := kijk(pad)
+		n := &Knoop{soort: bestand, grootte: d.grootte, mtime: d.mtime, inode: d.inode, cloudstand: d.cloudstand}
+		t.Log(s.vink(pad, n, merkVan(r)))
+		d, _ = kijk(pad)
+		n = &Knoop{soort: bestand, grootte: d.grootte, mtime: d.mtime, inode: d.inode, cloudstand: d.cloudstand}
+		t.Log(s.leeg(context.Background(), pad, n, merkVan(r)))
+		x, err := os.ReadFile(pad)
+		t.Logf("%q %v", x, err)
+	}
+	l.Sluit()
+	MaakGewoon(wortel)
 }

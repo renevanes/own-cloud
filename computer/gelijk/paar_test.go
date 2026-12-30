@@ -28,6 +28,7 @@ type proef struct {
 	stap    int64
 	vouwt   bool
 	venster bool
+	luik    *Luik
 }
 
 func nieuweProef(t testing.TB) *proef {
@@ -43,8 +44,27 @@ func nieuweProef(t testing.TB) *proef {
 		t.Fatal(err)
 	}
 	x.open()
-	t.Cleanup(x.valUit)
+	t.Cleanup(func() {
+		x.valUit()
+		if x.luik != nil {
+			x.luik.Sluit()
+			MaakGewoon(x.pad)
+		}
+	})
 	return x
+}
+
+// maakLicht: van nu af komt de inhoud pas als iemand een bestand opent.
+func (x *proef) maakLicht() {
+	x.t.Helper()
+	if runtime.GOOS == "darwin" {
+		x.t.Skip("kan hier niet")
+	}
+	x.k = x.p.Keuze
+	x.k.Licht = true
+	x.valUit()
+	x.doe(Maak(&x.k))
+	x.open()
 }
 
 // valUit laat het geheugen los zonder iets op te schrijven, zoals een computer die uitvalt.
@@ -55,7 +75,17 @@ func (x *proef) valUit() {
 }
 func (x *proef) open() {
 	x.valUit()
-	p, err := Open(x.k, x.staat, x.c, func() Regels { return x.regels })
+	if x.k.Licht {
+		if x.luik != nil {
+			x.luik.Sluit()
+		}
+		l, err := proefLuik(x.k, x.c)
+		if err != nil {
+			x.t.Fatal(err)
+		}
+		x.luik = l
+	}
+	p, err := Open(x.k, x.staat, x.c, func() Regels { return x.regels }, x.luik)
 	if err != nil {
 		x.t.Fatal(err)
 	}
@@ -84,6 +114,11 @@ func (x *proef) gelijk() {
 	for i, goed := 0, 0; ; i++ {
 		x.klok = x.klok.Add(10 * time.Second)
 		err := x.ronde()
+		for _, m := range x.p.Toestand().Missers {
+			if m.Code == "leeg" { // de inhoud was alleen nog in de cloud en is daar weg; iemand ruimt het zelf op
+				os.Remove(x.naar(m.Pad))
+			}
+		}
 		if x.p.Toestand().Gelijk && err == nil {
 			if goed++; goed == 2 {
 				break
@@ -152,6 +187,8 @@ func (x *proef) hier() map[string]string {
 		rel = filepath.ToSlash(rel)
 		if d.IsDir() {
 			uit[rel+"/"] = ""
+		} else if s, ok := x.leeg(pad); ok {
+			uit[rel] = s
 		} else if b, err := os.ReadFile(pad); err == nil {
 			uit[rel] = string(b)
 		}
@@ -159,12 +196,50 @@ func (x *proef) hier() map[string]string {
 	})
 	return uit
 }
+
+// leeg geeft wat iemand te zien krijgt die een leeg bestand opent. De cloud moet precies dit bestand nog hebben.
+func (x *proef) leeg(pad string) (string, bool) {
+	if x.p.s == nil {
+		return "", false
+	}
+	d, err := x.p.kijk(pad)
+	if err != nil || !d.leeg {
+		return "", false
+	}
+	m, err := x.p.s.wie(pad)
+	if r, ok := x.c.rijen[m.ID]; err == nil && ok && r.Gemaakt == m.Gemaakt {
+		if d.grootte != m.Grootte {
+			return "verkeerde grootte", true
+		}
+		return x.c.inhoud[m.Sha], true
+	}
+	return "leeg en kwijt", true
+}
+func (x *proef) isLeeg(rel string) bool {
+	d, err := x.p.kijk(x.naar(rel))
+	return err == nil && d.leeg
+}
+
+// lees opent een bestand zoals een ander programma dat doet.
+func (x *proef) lees(rel string) (string, error) {
+	if x.p.s != nil {
+		if err := x.p.s.vul(context.Background(), x.naar(rel)); err != nil {
+			return "", err
+		}
+	}
+	b, err := os.ReadFile(x.naar(rel))
+	return string(b), err
+}
 func (x *proef) schrijf(rel, s string) {
 	pad := filepath.Join(x.pad, filepath.FromSlash(rel))
 	os.MkdirAll(filepath.Dir(pad), 0o755)
+	if x.isLeeg(rel) {
+		x.lees(rel)
+	}
 	if err := os.WriteFile(pad, []byte(s), 0o644); err != nil {
 		x.t.Fatal(err)
 	}
+	geschreven(pad)
 	x.stempel(pad)
 }
 func (x *proef) stempel(pad string) {
@@ -528,6 +603,7 @@ type gek struct {
 	weg map[string]bool // deze inhoud heeft iemand zelf weggedaan
 	n   int
 	log []string
+	in  bool // er wordt net iets geopend
 }
 
 func (g *gek) zeg(f string, a ...any) { g.log = append(g.log, fmt.Sprintf(f, a...)) }
@@ -566,6 +642,13 @@ func (g *gek) vrijHier(rel string) bool {
 	return true
 }
 func (g *gek) doeHier() {
+	if g.in {
+		return
+	}
+	if g.p.s != nil && g.r.IntN(3) == 0 {
+		g.doeLeeg()
+		return
+	}
 	h := g.hier()
 	mappen, bestanden := splits(h)
 	alles := append(slices.Clone(mappen), bestanden...)
@@ -627,10 +710,14 @@ func (g *gek) doeHier() {
 		if len(bestanden) > 0 { // kopie, met dezelfde datum
 			van, naar := kies(g.r, bestanden), g.nieuwPad(mappen)
 			if g.vrijHier(naar) && !Negeer(filepath.Base(naar)) && !(g.venster && strings.Contains(naar, ":")) {
+				s, err := g.opent(van)
+				if err != nil {
+					return
+				}
 				i, _ := os.Stat(g.naar(van))
-				g.schrijf(naar, h[van])
+				g.schrijf(naar, s)
 				os.Chtimes(g.naar(naar), i.ModTime(), i.ModTime())
-				g.weg[h[van]] = true
+				g.weg[s] = true
 				g.zeg("hier kopie %s -> %s", van, naar)
 			}
 		}
@@ -644,6 +731,40 @@ func (g *gek) doeHier() {
 				g.zeg("hier ruil %s <-> %s", a, b)
 			}
 		}
+	}
+}
+func (g *gek) opent(rel string) (string, error) {
+	g.in = true
+	defer func() { g.in = false }()
+	return g.lees(rel)
+}
+
+// doeLeeg is wat iemand in Verkenner of in het venster kan kiezen als er lege bestanden zijn.
+func (g *gek) doeLeeg() {
+	mappen, bestanden := splits(g.hier())
+	alles := append(append(slices.Clone(mappen), bestanden...), "")
+	switch g.r.IntN(6) {
+	case 0, 1:
+		if len(bestanden) > 0 {
+			pad := kies(g.r, bestanden)
+			_, err := g.opent(pad)
+			g.zeg("hier open %s %v", pad, err)
+		}
+	case 2, 3, 4:
+		pad, wil := kies(g.r, alles), pin(g.r.IntN(3))
+		if pad == "" && wil == pinLos {
+			return
+		}
+		g.p.s.zetPin(g.naar(pad), wil)
+		g.zeg("hier pin %q %d", pad, wil)
+	case 5:
+		id := int64(0)
+		if len(g.p.g.alles) > 0 && g.r.IntN(4) > 0 {
+			id = kies(g.r, slices.Sorted(maps.Keys(g.p.g.alles)))
+		}
+		hier := g.r.IntN(2) == 0
+		g.p.Hier(id, hier)
+		g.zeg("venster: %d altijd hier %v", id, hier)
 	}
 }
 func (g *gek) doeDaar() {
@@ -748,6 +869,9 @@ func willekeurig(t *testing.T, zaad uint64, praat bool) {
 		x.venster, x.vouwt = true, true
 		x.open()
 	}
+	if zaad%3 == 0 && runtime.GOOS != "darwin" {
+		x.maakLicht()
+	}
 	storing := g.r.IntN(3) == 0
 	wild := g.r.IntN(2) == 0
 	defer func() {
@@ -756,6 +880,11 @@ func willekeurig(t *testing.T, zaad uint64, praat bool) {
 		}
 	}()
 	for range 5 + g.r.IntN(25) {
+		if zaad%3 == 1 && x.p.s == nil && runtime.GOOS != "darwin" && g.r.IntN(12) == 0 {
+			g.zeg("voortaan pas ophalen bij openen")
+			x.maakLicht()
+			x.p.LeegNa = g.r.IntN(2)
+		}
 		if storing {
 			x.c.mis = func(wat string) (error, error) {
 				g.zeg("  vraag %s", wat)
@@ -810,7 +939,9 @@ func willekeurig(t *testing.T, zaad uint64, praat bool) {
 				}
 			}
 			for tk := x.p.neem(false); tk != nil && g.r.IntN(8) > 0; tk = x.p.neem(false) {
+				g.in = tk.soort == vult
 				x.p.lever(x.p.voerUit(context.Background(), tk))
+				g.in = false
 			}
 			if praat {
 				g.zeg("     hier %.9q\n     daar %.9q", x.hier(), x.c.plat())
@@ -832,6 +963,13 @@ func willekeurig(t *testing.T, zaad uint64, praat bool) {
 	x.c.mis, x.c.tussendoor = nil, nil
 	g.zeg("en nu gelijk")
 	x.gelijk()
+	for rel, s := range x.hier() { // en wat nog leeg is gaat ook echt open
+		if x.isLeeg(rel) {
+			if b, err := x.lees(rel); err != nil || b != s {
+				t.Fatalf("%s openen: %.9q %v, verwacht %.9q", rel, b, err, s)
+			}
+		}
+	}
 	er := map[string]bool{}
 	for _, v := range x.hier() {
 		er[v] = true

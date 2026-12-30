@@ -3,6 +3,8 @@ package gelijk
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -38,10 +40,10 @@ type schil interface {
 	wie(pad string) (Merk, error)                                // welk bestand uit de cloud dit is
 	maak(pad string, m Merk, gewijzigd int64) error              // een nieuw leeg bestand; staat er al iets, dan een fout
 	ververs(pad string, n *Knoop, m Merk, gewijzigd int64) error // een leeg bestand wordt een andere versie, en blijft leeg
-	gelijk(pad string, n *Knoop, m Merk) error                   // dit is zoals in de cloud: het systeem toont er een vinkje bij
+	vink(pad string, n *Knoop, m Merk) error                     // dit is zoals in de cloud: het systeem toont er een vinkje bij
 	leeg(ctx context.Context, pad string, n *Knoop, m Merk) error
 	vul(ctx context.Context, pad string) error
-	vast(pad string, aan bool) error // "altijd op dit apparaat"
+	zetPin(pad string, wil pin) error
 	sluit()
 }
 
@@ -59,9 +61,10 @@ type Luik struct {
 	s      schil
 	Nieuw  bool // het systeem kende deze map nog niet
 
-	mu   sync.Mutex
-	open map[int64]*opening
-	n    int64
+	mu     sync.Mutex
+	open   map[int64]*opening
+	n      int64
+	fouten map[int64]error
 }
 type opening struct {
 	pad     string
@@ -71,7 +74,7 @@ type opening struct {
 }
 
 func maakLuik(wolk func() Wolk, nieuws func()) *Luik {
-	return &Luik{wolk: wolk, nieuws: nieuws, open: map[int64]*opening{}}
+	return &Luik{wolk: wolk, nieuws: nieuws, open: map[int64]*opening{}, fouten: map[int64]error{}}
 }
 func (l *Luik) Sluit() { l.s.sluit() }
 func (l *Luik) begin(pad string, grootte int64) (*opening, func()) {
@@ -94,4 +97,433 @@ func (l *Luik) Opent() []Onderweg {
 	}
 	slices.SortFunc(uit, func(a, b Onderweg) int { return a.start.Compare(b.start) })
 	return uit
+}
+
+// Waarom iets niet openging, in de woorden van de cloud. Het systeem geeft ons alleen een eigen nummer terug.
+func (l *Luik) misging(id int64, err error) { l.mu.Lock(); l.fouten[id] = err; l.mu.Unlock() }
+func (l *Luik) waarom(id int64, err error) error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if e := l.fouten[id]; e != nil {
+		delete(l.fouten, id)
+		return e
+	}
+	return err
+}
+
+// ───────── In de ronde ─────────
+
+// Hier: alles in deze map (of p.Map: alles) hoort altijd op deze computer te staan, of juist pas als iemand het opent. Dat staat daarna op de
+// mappen en bestanden zelf, op dezelfde manier als in Verkenner. Bestaat de map hier nog niet, dan gebeurt het zodra hij er is.
+func (p *Paar) Hier(id int64, hier bool) { p.mu.Lock(); p.wens[id] = hier; p.mu.Unlock() }
+
+// StelLeegNa: zoveel dagen niet gebruikt en het wordt weer leeg.
+func (p *Paar) StelLeegNa(dagen int) { p.mu.Lock(); p.LeegNa = dagen; p.mu.Unlock() }
+
+// nietMeerLeeg: het systeem kende deze map niet meer. Lege bestanden zijn dan weg zonder dat iemand ze weggooide. Vergeten we ze, dan zetten
+// we ze opnieuw klaar; anders zou het lijken of ze in de cloud ook weg mogen.
+func (p *Paar) nietMeerLeeg() {
+	for _, e := range p.g.alles {
+		if e.Hol != 0 {
+			p.g.Weg(e.ID)
+		}
+	}
+}
+
+func (r *ronde) wensen() {
+	p := r.p
+	if p.s == nil {
+		return
+	}
+	p.mu.Lock()
+	for id, hier := range p.wens {
+		p.g.ZetWens(id, hier)
+	}
+	clear(p.wens)
+	p.mu.Unlock()
+	for id, hier := range p.g.wensen {
+		n := r.mapKnoop(id)
+		if n == nil {
+			if id != p.Map && !r.zie(id) && !r.zonder[id] {
+				p.g.WensKlaar(id) // die map is er niet meer
+			}
+			continue
+		}
+		if !r.pinAlles(n, hier) {
+			p.opnieuw(p.nu().Add(10 * time.Second))
+			continue
+		}
+		p.g.WensKlaar(id)
+	}
+}
+func (r *ronde) pinAlles(n *Knoop, hier bool) bool {
+	wil := pinVast
+	if !hier {
+		wil = pinGeen
+		if n.soort == bestand && !n.leeg {
+			wil = pinLos
+		}
+	}
+	goed := !n.dicht
+	if n.soort != ander && n.pin() != wil {
+		if err := r.p.s.zetPin(r.p.padVan(n), wil); err != nil {
+			goed = false
+		} else {
+			n.vast, n.los = wil == pinVast, wil == pinLos
+		}
+	}
+	for _, k := range n.opRij() {
+		goed = r.pinAlles(k, hier) && goed
+	}
+	return goed
+}
+
+// hoortHier: heeft iemand dit, of de map waar het in staat, gekozen om altijd hier te hebben? Wat het dichtst bij staat telt.
+func (r *ronde) hoortHier(n *Knoop) bool {
+	for ; n != nil; n = n.ouder {
+		if n.vast || n.los {
+			return n.vast
+		}
+	}
+	return false
+}
+
+func (r *ronde) merk(n *Knoop) (Merk, bool) {
+	if n.merk == nil {
+		m, err := r.p.s.wie(r.p.padVan(n))
+		if err != nil || m.ID <= 0 {
+			return Merk{}, false
+		}
+		n.merk = &m
+	}
+	return *n.merk, true
+}
+func hoortErbij(m Merk, e *Basis) bool {
+	return !e.Map && (m.ID == e.ID && m.Gemaakt == e.Gemaakt || m.ID == e.Hol)
+}
+
+// hoortBij: staat er op de plek van een bestand nu een leeg bestand, dan is het alleen hetzelfde als dat in zijn merk staat. Bij een gewoon
+// bestand geldt andere inhoud als een nieuwe versie; van een leeg bestand hebben we de inhoud niet, en die is ook nog gewoon in de cloud.
+func (r *ronde) hoortBij(n *Knoop, e *Basis) bool {
+	if r.p.inodes && n.inode == e.Inode && e.Hol != 0 {
+		return true
+	}
+	m, ok := r.merk(n)
+	return ok && hoortErbij(m, e)
+}
+
+// zoekLeeg: verplaatste lege bestanden herkennen we aan hun merk.
+func (r *ronde) zoekLeeg(kwijt []*Basis) {
+	p := r.p
+	if p.s == nil {
+		return
+	}
+	for id := range p.elders {
+		if r.plek[id] == nil {
+			r.onbekend[id] = true
+		}
+	}
+	r.alles(func(n *Knoop) {
+		if !n.leeg || n.e != nil {
+			return
+		}
+		m, ok := r.merk(n)
+		if !ok {
+			return
+		}
+		e := p.g.alles[m.ID]
+		if e == nil || !hoortErbij(m, e) {
+			i := slices.IndexFunc(kwijt, func(e *Basis) bool { return e.Hol == m.ID })
+			if i < 0 {
+				return
+			}
+			e = kwijt[i]
+		}
+		if r.plek[e.ID] == nil {
+			r.zet(n, e)
+		}
+	})
+}
+
+// herken: een leeg bestand dat we niet kennen, terwijl het wel in de cloud staat. Dat is zo als ons geheugen weg was. Waar het in de cloud
+// staat telt dan: vandaar dat de plek hier (-1) nergens op lijkt.
+func (r *ronde) herken() {
+	p := r.p
+	if p.s == nil {
+		return
+	}
+	r.alles(func(n *Knoop) {
+		if !n.leeg || n.e != nil {
+			return
+		}
+		m, ok := r.merk(n)
+		if !ok || p.g.alles[m.ID] != nil {
+			return
+		}
+		if c, ok := r.rij(m.ID); ok && !c.Map && c.Gemaakt == m.Gemaakt {
+			r.zet(n, p.g.Zet(Basis{ID: c.ID, Ouder: -1, Lokaal: n.naam, Sha: m.Sha, Grootte: n.grootte, Mtime: n.mtime, Inode: n.inode, Gemaakt: c.Gemaakt, Hol: m.ID}))
+			r.n++
+		}
+	})
+}
+
+// laat: een ronde die lang duurt gaat straks verder. Dan ziet iemand in het venster hoe ver we zijn.
+func (r *ronde) laat() bool {
+	if r.p.nu().Sub(r.begin) < 15*time.Second {
+		return false
+	}
+	r.vers = true
+	return true
+}
+
+// zelfdeLeeg: een leeg bestand dat we kennen. Kwam er in de cloud een nieuwe versie, dan wordt het daar een leeg bestand van.
+func (r *ronde) zelfdeLeeg(n *Knoop, c cloud.Rij) {
+	p, e := r.p, n.e
+	if e.Hol == 0 || e.Sinds != 0 || e.Komt != "" || n.mtime != e.Mtime || n.grootte != e.Grootte || n.inode != e.Inode {
+		m, ok := r.merk(n)
+		if !ok || !hoortErbij(m, e) && e.Hol != 0 {
+			return
+		}
+		x := *e
+		x.Sha, x.Hol, x.Komt, x.Sinds, x.Mtime, x.Grootte, x.Inode = m.Sha, m.ID, "", 0, n.mtime, n.grootte, n.inode
+		n.e = p.g.Zet(x)
+		e = n.e
+	}
+	if e.Sha != c.Sha || e.Hol != c.ID || n.grootte != c.Grootte {
+		if !r.mag(sleutelID(c.ID)) || r.laat() {
+			return
+		}
+		if c.Grootte == 0 { // een bestand zonder inhoud kan niet leeg zijn
+			if klaar := r.gehaald(c, p.toon(n)); klaar != "" {
+				r.leg(n, c, klaar)
+			}
+			return
+		}
+		if err := p.s.ververs(p.padVan(n), n, merkVan(c), c.Gewijzigd); err != nil {
+			r.foutSchijf(sleutelID(c.ID), p.toon(n), err)
+			return
+		}
+		r.staatLeeg(n, c)
+		return
+	}
+	if r.hoortHier(n) {
+		if r.mag(sleutelID(c.ID)) {
+			if tekort(p.Pad, c.Grootte) {
+				r.fout(sleutelID(c.ID), p.toon(n), "schijfvol", "", 2*time.Minute)
+				return
+			}
+			r.taak(&taak{soort: vult, sleutel: sleutelID(c.ID), pad: p.padVan(n), toon_: p.toon(n), grootte: n.grootte, knoop: n, rij: c, merk: merkVan(c)})
+		}
+	} else if !n.afgevinkt && !r.laat() {
+		p.s.vink(p.padVan(n), n, merkVan(c))
+	}
+}
+
+// staatLeeg legt vast dat hier nu een leeg bestand van c staat.
+func (r *ronde) staatLeeg(n *Knoop, c cloud.Rij) {
+	p := r.p
+	d, err := p.kijk(p.padVan(n))
+	if err != nil || !d.leeg {
+		r.vers = true
+		return
+	}
+	n.grootte, n.mtime, n.inode, n.cloudstand, n.merk = d.grootte, d.mtime, d.inode, d.cloudstand, nil
+	n.ouder.kinderen[p.sleutel(n.naam)] = n
+	x := basisVan(c, n)
+	if e := n.e; e != nil {
+		x.Ouder, x.Naam, x.Lokaal, x.Nog = e.Ouder, e.Naam, e.Lokaal, e.Nog
+	}
+	x.Hol = c.ID
+	r.zet(n, p.g.Zet(x))
+}
+
+// zetKlaar maakt een leeg bestand.
+func (r *ronde) zetKlaar(m *Knoop, c cloud.Rij) {
+	p := r.p
+	if r.laat() {
+		return
+	}
+	naam, bez := r.vrijVoor(m, c, nil)
+	if bez != nil {
+		r.vers = true
+		return
+	}
+	n := &Knoop{ouder: m, naam: naam, soort: bestand}
+	if err := p.s.maak(p.padVan(n), merkVan(c), c.Gewijzigd); err != nil {
+		r.foutSchijf(sleutelID(c.ID), p.toon(n), err)
+		return
+	}
+	r.staatLeeg(n, c)
+}
+
+// leegOpPlek: in de cloud komt iets nieuws, en hier staat onder die naam een leeg bestand dat we niet kennen.
+func (r *ronde) leegOpPlek(n *Knoop, c cloud.Rij) {
+	p := r.p
+	m, ok := r.merk(n)
+	if !ok || p.boom.Heeft(m.ID) {
+		return // dat krijgt eerst zijn inhoud (wees), en dan zijn het twee gewone bestanden
+	}
+	r.zet(n, p.g.Zet(Basis{ID: c.ID, Ouder: c.Ouder, Naam: c.Naam, Lokaal: n.naam, Sha: m.Sha, Grootte: n.grootte, Mtime: n.mtime, Inode: n.inode, Gemaakt: c.Gemaakt, Hol: m.ID}))
+	r.zelfdeLeeg(n, c)
+}
+
+// wees: een leeg bestand waarvan we niet weten waar het in de cloud hoort. Kan de inhoud er nog bij, dan halen we die en is het daarna een
+// gewoon nieuw bestand. Anders blijft het staan met de uitleg erbij.
+func (r *ronde) wees(n *Knoop) {
+	p := r.p
+	pad := p.toon(n)
+	if !r.mag(sleutelPad(pad)) {
+		return
+	}
+	m, ok := r.merk(n)
+	if !ok {
+		r.fout(sleutelPad(pad), pad, "leeg", "", time.Hour)
+		return
+	}
+	r.taak(&taak{soort: vult, sleutel: sleutelPad(pad), pad: p.padVan(n), toon_: pad, grootte: n.grootte, knoop: n, merk: m, wees: true})
+}
+
+// vol: een gewoon bestand dat hier en in de cloud hetzelfde is.
+func (r *ronde) vol(n *Knoop, c cloud.Rij) {
+	p, e := r.p, n.e
+	if !r.hoortHier(n) && n.grootte > 0 && (n.los || p.oud(n)) {
+		r.maakLeeg(n)
+		return
+	}
+	if n.los && n.grootte == 0 {
+		p.s.zetPin(p.padVan(n), pinGeen)
+	}
+	if e.Hol != 0 || e.Sinds == 0 { // iemand opende het, of het staat hier net
+		x := *e
+		x.Hol, x.Sinds = 0, p.nu().Unix()
+		n.e = p.g.Zet(x)
+	}
+	if (!n.gemerkt || !n.afgevinkt) && !r.laat() {
+		p.s.vink(p.padVan(n), n, merkVan(c)) // lukt het niet, dan de volgende keer
+	}
+}
+
+// oud: niemand gebruikte dit zolang als iemand koos. Windows houdt lang niet altijd bij wanneer iets gelezen is; dan telt wanneer het
+// binnenkwam of veranderde.
+func (p *Paar) oud(n *Knoop) bool {
+	p.mu.Lock()
+	dagen := p.LeegNa
+	p.mu.Unlock()
+	if dagen <= 0 || n.e.Sinds == 0 {
+		return false
+	}
+	laatst := max(n.e.Sinds, n.gelezen/1e9)
+	return p.nu().Unix()-laatst > int64(dagen)*24*3600
+}
+
+// maakLeeg zet het leegmaken in de rij. Eerst schrijven we op dat het leeg kan zijn (zie nietMeerLeeg).
+func (r *ronde) maakLeeg(n *Knoop) {
+	p, e := r.p, n.e
+	if p.nietLeeg[e.ID].After(p.nu()) {
+		return
+	}
+	if e.Hol != e.ID {
+		x := *e
+		x.Hol = e.ID
+		n.e = p.g.Zet(x)
+		e = n.e
+	}
+	r.taak(&taak{soort: leegt, sleutel: "leeg " + sleutelID(e.ID), pad: p.padVan(n), toon_: p.toon(n), grootte: n.grootte, knoop: n, merk: Merk{ID: e.ID, Gemaakt: e.Gemaakt, Sha: e.Sha, Grootte: n.grootte}})
+}
+
+func (p *Paar) vul(ctx context.Context, t *taak) error {
+	err := p.s.vul(ctx, t.pad)
+	if err == nil {
+		t.gedaan.Store(t.grootte)
+		return nil
+	}
+	return p.luik.waarom(t.merk.ID, err)
+}
+func (p *Paar) nietGelukt(t *taak, u uitslag) {
+	if t.soort == leegt { // bijvoorbeeld omdat iemand het net open heeft
+		p.nietLeeg[t.merk.ID] = p.nu().Add(time.Minute)
+		if errors.Is(u.err, errAndersDan) { // de inhoud veranderde, maar de datum niet: dan rekenen we hem opnieuw uit en gaat hij naar de cloud
+			if e := p.g.alles[t.merk.ID]; e != nil {
+				x := *e
+				x.Mtime = 0
+				p.g.Zet(x)
+			}
+			delete(p.hashes, p.afdruk2(t))
+		}
+		return
+	}
+	var f *cloud.Fout
+	switch {
+	case !errors.As(u.err, &f):
+		p.foutSchijf(t.sleutel, t.toon_, u.err)
+	case t.wees:
+		p.misser(t.sleutel, t.toon_, "leeg", "", 30*time.Minute)
+	default:
+		p.foutCloud(t.sleutel, t.toon_, u.err)
+	}
+}
+
+// ruimLeeg: wat in de cloud weg is ging hier net naar de verborgen map. Een leeg bestand heeft daar geen zin: openen kan niet meer.
+func (p *Paar) ruimLeeg(n *Knoop, pad string) {
+	if p.s == nil {
+		return
+	}
+	leeg := false
+	for _, k := range n.kinderen {
+		p.ruimLeeg(k, filepath.Join(pad, k.naam))
+		leeg = true
+	}
+	if n.soort == bestand && n.leeg {
+		d, err := p.kijk(pad)
+		leeg = err == nil && d.leeg
+	}
+	if leeg {
+		os.Remove(pad) // een map waar nog iets in zit blijft
+	}
+}
+
+// tel wat er in het venster komt.
+func (r *ronde) tel() {
+	p := r.p
+	p.toe.Leeg, p.toe.LeegBytes, p.toe.Vast = 0, 0, []int64{}
+	if p.s == nil {
+		return
+	}
+	if r.wortel.vast {
+		p.toe.Vast = append(p.toe.Vast, p.Map)
+	}
+	r.alles(func(n *Knoop) {
+		if n.leeg {
+			p.toe.Leeg++
+			p.toe.LeegBytes += n.grootte
+		}
+		if n.soort == mapje && n.vast && n.e != nil && !r.hoortHier(n.ouder) {
+			p.toe.Vast = append(p.toe.Vast, n.e.ID)
+		}
+	})
+	for id, hier := range p.g.wensen {
+		p.toe.Vast = slices.DeleteFunc(p.toe.Vast, func(x int64) bool { return x == id })
+		if hier {
+			p.toe.Vast = append(p.toe.Vast, id)
+		}
+	}
+}
+
+type pin uint8
+
+// Dezelfde nummers als Windows (CF_PIN_STATE).
+const (
+	pinGeen pin = iota
+	pinVast     // altijd op dit apparaat
+	pinLos      // ruimte vrijmaken
+)
+
+func (c cloudstand) pin() pin {
+	switch {
+	case c.vast:
+		return pinVast
+	case c.los:
+		return pinLos
+	}
+	return pinGeen
 }

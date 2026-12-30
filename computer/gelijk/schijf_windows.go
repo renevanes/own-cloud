@@ -101,7 +101,7 @@ func leesMap(pad string) ([]ding, error) {
 			i := (*mapInfo)(p)
 			naam := windows.UTF16ToString(unsafe.Slice(&i.Naam[0], i.NaamLengte/2))
 			if naam != "." && naam != ".." {
-				d := ding{naam: naam, grootte: i.Einde, mtime: i.Geschreven.Nanoseconds(), inode: i.ID}
+				d := ding{naam: naam, grootte: i.Einde, mtime: i.Geschreven.Nanoseconds(), inode: i.ID, cloudstand: cloudstand{gelezen: i.Gelezen.Nanoseconds()}}
 				d.aanvullen(i.Kenmerken, i.Ea) // bij een koppeling staat in Ea welke soort
 				uit = append(uit, d)
 			}

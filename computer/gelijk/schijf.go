@@ -26,17 +26,19 @@ type Knoop struct {
 	inode   uint64
 	dicht   bool // map die we niet konden lezen: wat erin zit weten we niet
 	cloudstand
+	merk     *Merk // van een leeg bestand, als we het lazen
 	kinderen map[string]*Knoop
 	e        *Basis
 }
 
 // cloudstand is wat het systeem zelf bijhoudt over een bestand dat bij een cloud hoort (zie leeg.go).
 type cloudstand struct {
-	leeg      bool // de inhoud staat alleen in de cloud
-	gemerkt   bool // het systeem weet welk bestand in de cloud dit is
-	afgevinkt bool // en dat het hier hetzelfde is
-	vast      bool // iemand koos "altijd op dit apparaat"
-	los       bool // iemand koos "ruimte vrijmaken"
+	leeg      bool  // de inhoud staat alleen in de cloud
+	gemerkt   bool  // het systeem weet welk bestand in de cloud dit is
+	afgevinkt bool  // en dat het hier hetzelfde is
+	vast      bool  // iemand koos "altijd op dit apparaat"
+	los       bool  // iemand koos "ruimte vrijmaken"
+	gelezen   int64 // wanneer iemand het bestand voor het laatst las, voor zover het systeem dat bijhoudt
 }
 
 func (n *Knoop) in(m *Knoop) bool {
@@ -71,6 +73,14 @@ type ding struct {
 // lees leest alles onder een map. Alleen als de bovenste map zelf niet te lezen is, is dat een fout.
 func (p *Paar) lees() (*Knoop, error) {
 	w := &Knoop{soort: mapje, kinderen: map[string]*Knoop{}}
+	clear(p.elders)
+	if p.s != nil {
+		d, err := p.kijk(p.Pad)
+		if err != nil {
+			return nil, err
+		}
+		w.cloudstand = d.cloudstand
+	}
 	if err := p.leesIn(w, p.Pad, 0); err != nil {
 		return nil, err
 	}
@@ -89,7 +99,13 @@ func (p *Paar) leesIn(n *Knoop, pad string, diep int) error {
 		return nil
 	}
 	for _, d := range dingen {
+		if p.s != nil {
+			p.s.bekijk(filepath.Join(pad, d.naam), &d)
+		}
 		if Negeer(d.naam) {
+			if p.s != nil && d.naam != EigenMap {
+				p.zoekLeeg(filepath.Join(pad, d.naam), d, diep)
+			}
 			continue
 		}
 		k := &Knoop{ouder: n, naam: d.naam, soort: d.soort, grootte: d.grootte, mtime: d.mtime, inode: d.inode, cloudstand: d.cloudstand}
@@ -104,6 +120,33 @@ func (p *Paar) leesIn(n *Knoop, pad string, diep int) error {
 		n.kinderen[p.sleutel(d.naam)] = k
 	}
 	return nil
+}
+
+// zoekLeeg kijkt in wat we verder negeren of er een leeg bestand zit: iemand gaf het zo'n naam, of zette het in zo'n map. De inhoud is er dan
+// alleen nog in de cloud, dus daar mag het niet weg.
+func (p *Paar) zoekLeeg(pad string, d ding, diep int) {
+	if d.leeg {
+		if m, err := p.s.wie(pad); err == nil {
+			p.elders[m.ID] = true
+		}
+	}
+	if d.soort != mapje || diep > 200 {
+		return
+	}
+	dingen, _ := leesMap(pad)
+	for _, k := range dingen {
+		p.s.bekijk(filepath.Join(pad, k.naam), &k)
+		p.zoekLeeg(filepath.Join(pad, k.naam), k, diep+1)
+	}
+}
+
+// kijk is als kijk, en ziet ook of een bestand leeg is.
+func (p *Paar) kijk(pad string) (ding, error) {
+	d, err := kijk(pad)
+	if err == nil && p.s != nil {
+		p.s.bekijk(pad, &d)
+	}
+	return d, err
 }
 
 // sleutel: welke namen op deze schijf hetzelfde zijn.
