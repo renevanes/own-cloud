@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.366",
+    "date": "2026-12-30",
+    "changes": [
+      "Zoek je iets in Tickets of Apparaten en tik je meteen door naar een ander scherm, dan blijft dat scherm niet meer leeg"
+    ]
+  },
+  {
     "version": "1.365",
     "date": "2026-12-30",
     "changes": [
