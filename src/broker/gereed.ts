@@ -92,7 +92,8 @@ export const PUNTEN: Punt[] = [
       ];
     } },
   { id: "cyber", titel: "De Cyberbeveiligingswet", uitleg: "Een klein bedrijf valt meestal buiten deze wet. Dat geldt niet als je domeinnamen registreert of zelf DNS aanbiedt. Laat nakijken wat voor jou geldt en zet het antwoord hieronder.",
-    feiten: (ctx) => ctx.cfg.openprovider.username ? [{ ok: true, tekst: "Let op: je verkoopt domeinnamen. Dan is aanmelden bij het NCSC waarschijnlijk verplicht, hoe klein je ook bent" }] : [] },
+    feiten: (ctx) => [...(ctx.cfg.openprovider.username ? [{ ok: true, tekst: "Let op: je verkoopt domeinnamen. Dan is aanmelden bij het NCSC waarschijnlijk verplicht, hoe klein je ook bent" }] : []),
+      { ok: true, tekst: "Let op: breng je de software zelf uit, dan geldt ook de Cyber Resilience Act. Het dossier daarvoor staat bij elke versie op GitHub, en de verklaring moet getekend zijn voor 11 december 2027" }] },
   { id: "hulp", titel: "Hulp, vervanging en datalekken", uitleg: "Leg vast hoe snel je antwoordt en wie je vervangt, en oefen één keer een datalek.",
     feiten: (ctx, backup) => {
       const a = getSetting<Afspraken>(ctx.db, "afspraken");

@@ -18,12 +18,12 @@ mail.{$DOMAIN} {
 	respond "eigen-cloud mail" 200
 }
 
-# Hier zoeken mailprogramma's hun instellingen. Wijzen deze namen niet naar je server, dan gebeurt er niets.
-autoconfig.{$DOMAIN}, autodiscover.{$DOMAIN} {
+# Hier zoeken mailprogramma's hun instellingen, en andere mailservers het beleid voor veilige mail. Wijzen deze namen niet naar je server, dan gebeurt er niets.
+autoconfig.{$DOMAIN}, autodiscover.{$DOMAIN}, mta-sts.{$DOMAIN} {
 	tls {
 		on_demand
 	}
-	@vraag path /mail/config-v1.1.xml /.well-known/autoconfig/mail/config-v1.1.xml /.well-known/client-autoconfig.xml /autodiscover/autodiscover.xml
+	@vraag path /mail/config-v1.1.xml /.well-known/autoconfig/mail/config-v1.1.xml /.well-known/client-autoconfig.xml /autodiscover/autodiscover.xml /.well-known/mta-sts.txt
 	handle @vraag {
 		reverse_proxy app:3000
 	}

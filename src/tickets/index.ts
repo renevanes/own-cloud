@@ -5,7 +5,7 @@
  * - Iedereen in de cloud meldt en volgt zijn eigen tickets. Wie achter een loket zit ziet alles van dat loket (basis.ts). De eigenaar regelt de loketten, maar
  *   leest niet mee bij een loket met een eigen groep waar hij niet in zit.
  * - Een storing, een vraag, een probleem (de oorzaak achter meer storingen) en een wijziging zijn allemaal tickets, met dezelfde schermen.
- * - Er gaat nooit iets naar buiten: geen mail, geen openbare pagina. Een klant antwoord je gewoon in de mail.
+ * - Wie geen account heeft, zoals een klant, meldt iets met een link of een mail, als de eigenaar dat bij een loket openzet (buiten.ts, paginas.ts, post.ts).
  */
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { integer, list, object, string } from "../apiContract.js";
@@ -29,6 +29,8 @@ import { registreerVertrek } from "../vertrek/index.js";
 import { kijker, zoekWijzer } from "../wegwijzer/index.js";
 import { csv } from "../werk/basis.js";
 import { achter, begin, behandelaars, behandelt, DEEL, fout, IS_OPEN, isOpen, keuzes, lezers, loket, loketten, magZien, mijnLoketten, naam, OPEN, rij, SOORTEN, STANDEN, ticketsAan, ticketsDicht, TICKETS_FEATURE, wieIs, zetKeuze, zichtSql, zie, type Keuze, type Soort, type Stand, type Ticket } from "./basis.js";
+import { buitenDicht, buitenVan, klantVan, maakBuiten } from "./buiten.js";
+import { buitenRoutes, contact } from "./buitenroutes.js";
 import { csvRijen, cijfers } from "./cijfers.js";
 import { dingenBij, goed, kiesbaar, zoekDing } from "./dingen.js";
 import { aanMij, beslistOver, geefAkkoord, maakTicket, melderZegt, trekAkkoordIn, vraagAkkoord, wijzig, zegIets, type Ding, type Nieuw, type Wijzig } from "./opslag.js";
@@ -49,7 +51,7 @@ registreerVertrek({ id: DEEL, naam: "Tickets", eigen: true, wissen: (wie) => {
   db.prepare("DELETE FROM ticket_bijlagen WHERE van = ?").run(wie);
 } });
 
-const WAAR = "instr(plat(concat_ws(' ', t.id, t.titel, t.tekst, t.oplossing)), ?)";
+const WAAR = "instr(plat(concat_ws(' ', t.id, t.titel, t.tekst, t.oplossing, (SELECT concat_ws(' ', b.naam, b.mail, b.telefoon) FROM ticket_buiten b WHERE b.ticket_id = t.id))), ?)";
 zoekbron({ soort: DEEL, zakelijk: true, titel: "Tickets", icoon: "hulp", zoek(me, woorden, aantal, vanaf) {
   if (!ticketsAan(me)) return { totaal: 0, items: [] };
   const w = perWoord(WAAR, woorden), waar = `${zichtSql(me)} AND ${w.sql}`, n = db.prepare(`SELECT COUNT(*) FROM tickets t WHERE ${waar}`).pluck().get(...w.params) as number;
@@ -57,29 +59,31 @@ zoekbron({ soort: DEEL, zakelijk: true, titel: "Tickets", icoon: "hulp", zoek(me
 } });
 
 // ───────── Laten zien ─────────
-type Gelezen = Ticket & { gezien: number | null; laatst: number | null };
+type Gelezen = Ticket & { gezien: number | null; laatst: number | null; klant: string | null; verdacht: number | null };
+/** Wie het meldde. Zonder account heeft iemand geen nummer, wel een naam. */
+const melderVan = (t: Ticket, klant: string | null | undefined) => (t.melder === null && klant ? { id: null, naam: klant, buiten: true } : wieIs(t.melder));
 /** Het laatste wat een ander erbij schreef: is dat nieuwer dan de laatste keer dat je keek, dan valt het op in de lijst. */
-const nieuwSql = (ik: number) => `(SELECT g.tijd FROM ticket_gezien g WHERE g.ticket_id = t.id AND g.user_id = ${ik}) AS gezien, (SELECT MAX(r.tijd) FROM ticket_regels r WHERE r.ticket_id = t.id AND r.wie IS NOT ${ik} AND (r.soort <> 'notitie' OR t.loket IN (${mijnLoketten(ik).join(",") || "-1"}) OR t.wie = ${ik})) AS laatst`;
-const kort = (ik: number, nu: number) => (t: Gelezen) => ({ id: t.id, titel: t.titel, soort: t.soort, stand: t.stand, voorrang: t.voorrang, loket: loket(t.loket)?.naam ?? "", melder: wieIs(t.melder), wie: t.wie === null ? null : wieIs(t.wie), gemaakt: t.gemaakt, gewijzigd: t.gewijzigd, klaarVoor: t.klaar_voor, laat: isOpen(t.stand) && ((t.klaar_voor !== null && t.klaar_voor < nu) || (t.reageer_voor !== null && t.reageer_voor < nu)),
+const nieuwSql = (ik: number) => `(SELECT g.tijd FROM ticket_gezien g WHERE g.ticket_id = t.id AND g.user_id = ${ik}) AS gezien, (SELECT MAX(r.tijd) FROM ticket_regels r WHERE r.ticket_id = t.id AND r.wie IS NOT ${ik} AND (r.soort <> 'notitie' OR t.loket IN (${mijnLoketten(ik).join(",") || "-1"}) OR t.wie = ${ik})) AS laatst, (SELECT b.naam FROM ticket_buiten b WHERE b.ticket_id = t.id) AS klant, (SELECT b.verdacht FROM ticket_buiten b WHERE b.ticket_id = t.id) AS verdacht`;
+const kort = (ik: number, nu: number) => (t: Gelezen) => ({ id: t.id, titel: t.titel, soort: t.soort, stand: t.stand, voorrang: t.voorrang, loket: loket(t.loket)?.naam ?? "", melder: melderVan(t, t.klant), ...(t.verdacht ? { verdacht: true } : {}), wie: t.wie === null ? null : wieIs(t.wie), gemaakt: t.gemaakt, gewijzigd: t.gewijzigd, klaarVoor: t.klaar_voor, laat: isOpen(t.stand) && ((t.klaar_voor !== null && t.klaar_voor < nu) || (t.reageer_voor !== null && t.reageer_voor < nu)),
   akkoord: t.akkoord, plan: t.plan_van ? { van: t.plan_van, tot: t.plan_tot } : null, nieuw: t.laatst !== null && t.laatst > (t.gezien ?? 0) && (t.melder === ik || t.wie === ik || t.gezien !== null) });
 
 function heel(ik: number, t: Ticket) {
-  const helpt = behandelt(ik, t), l = loket(t.loket), wachten = beslistOver(t.id), r = regels(), open = isOpen(t.stand), mijn = t.melder === ik || t.door === ik;
+  const helpt = behandelt(ik, t), l = loket(t.loket), wachten = beslistOver(t.id), r = regels(), open = isOpen(t.stand), mijn = t.melder === ik || t.door === ik, b = buitenVan(t.id);
   const bijlagen = (db.prepare("SELECT * FROM ticket_bijlagen WHERE ticket_id = ? ORDER BY id").all(t.id) as Bijlage[]).filter((b) => helpt || !b.intern).map((b) => ({ id: b.id, regel: b.regel_id, naam: b.naam, grootte: b.grootte, soort: b.soort, kijk: b.kijk, er: erNog(b as never, b.van) }));
   const zicht = (w: string, ...p: unknown[]) => (db.prepare(`SELECT id, titel, stand FROM tickets t WHERE ${w} AND ${zichtSql(ik)} ORDER BY id`).all(...p) as { id: number; titel: string; stand: Stand }[]);
   return {
     id: t.id, titel: t.titel, tekst: t.tekst, soort: t.soort, stand: t.stand, gevolg: t.gevolg, haast: t.haast, voorrang: t.voorrang, loket: { id: t.loket, naam: l?.naam ?? "" }, keuze: t.keuze === null ? null : keuzes(true).find((k) => k.id === t.keuze)?.naam ?? null, bron: t.bron,
-    melder: wieIs(t.melder), door: t.door === null ? null : wieIs(t.door), wie: t.wie === null ? null : wieIs(t.wie), gemaakt: t.gemaakt, gewijzigd: t.gewijzigd, opgelost: t.opgelost, gesloten: t.gesloten, oplossing: t.oplossing, cijfer: t.cijfer,
+    melder: melderVan(t, b?.naam), door: t.door === null ? null : wieIs(t.door), wie: t.wie === null ? null : wieIs(t.wie), gemaakt: t.gemaakt, gewijzigd: t.gewijzigd, opgelost: t.opgelost, gesloten: t.gesloten, oplossing: t.oplossing, cijfer: t.cijfer,
     reageerVoor: t.reageer_voor, klaarVoor: t.klaar_voor, staatStil: open && t.wacht_sinds !== null, sluitOp: t.stand === "opgelost" && r.sluitNa && t.opgelost ? t.opgelost + r.sluitNa * 864e5 : null,
     akkoord: t.akkoord ? { stand: t.akkoord, wie: wachten.map(naam), door: t.akkoord_door === null ? null : naam(t.akkoord_door), op: t.akkoord_op, reden: t.akkoord_reden } : null,
     plan: { van: t.plan_van, tot: t.plan_tot, risico: t.risico, terugweg: t.terugweg },
     regels: (db.prepare("SELECT id, soort, wie, tekst, gegevens, tijd FROM ticket_regels WHERE ticket_id = ? ORDER BY tijd, id").all(t.id) as { id: number; soort: string; wie: number | null; tekst: string; gegevens: string; tijd: number }[]).filter((x) => helpt || x.soort !== "notitie")
-      .map((x) => ({ id: x.id, soort: x.soort, wie: wieIs(x.wie), ik: x.wie === ik, tekst: x.tekst, tijd: x.tijd, ...(x.soort === "stap" ? { stap: leesStap(JSON.parse(x.gegevens) as Stap) } : {}) })),
+      .map((x) => { const g = JSON.parse(x.gegevens) as Stap & { buiten?: number; naam?: string; mail?: string }; return { id: x.id, soort: x.soort, wie: g.buiten ? { id: null, naam: g.naam || b?.naam || null, buiten: true } : wieIs(x.wie), ik: x.wie === ik, tekst: x.tekst, tijd: x.tijd, ...(helpt && g.mail ? { mail: g.mail } : {}), ...(x.soort === "stap" ? { stap: leesStap(g) } : {}) }; }),
     bijlagen, stappen: db.prepare("SELECT id, tekst, klaar FROM ticket_stappen WHERE ticket_id = ? ORDER BY volgorde, id").all(t.id) as { id: number; tekst: string; klaar: number | null }[],
     dingen: dingenBij(ik, t.id), hoortBij: t.hoort_bij ? zicht("t.id = ?", t.hoort_bij)[0] ?? null : null, eronder: zicht("t.hoort_bij = ?", t.id), genoemd: verwijzingenNaar(ik, DEEL, String(t.id)),
     volgers: (db.prepare("SELECT user_id FROM ticket_mensen WHERE ticket_id = ? AND rol = 'volgt'").pluck().all(t.id) as number[]).map(wieIs), volg: !!db.prepare("SELECT 1 FROM ticket_mensen WHERE ticket_id = ? AND user_id = ?").get(t.id, ik),
     mag: { helpen: helpt, beslissen: aanMij(ik, t), zeggen: t.stand !== "dicht" || helpt, melder: mijn, wissen: ik === OWNER_ID && helpt },
-    ...(helpt && l ? { behandelaars: behandelaars(l).map(wieIs) } : {}),
+    ...(helpt && l ? { behandelaars: behandelaars(l).map(wieIs) } : {}), ...(helpt && l && b ? { buiten: contact(ik, t, b) } : {}),
   };
 }
 interface Bijlage { id: number; ticket_id: number; regel_id: number | null; van: number; soort: "bestand" | "foto"; ding: number; naam: string; grootte: number; kijk: string; intern: number }
@@ -89,7 +93,8 @@ const leesStap = (s: Stap) => { const n = (x: unknown) => (x == null ? null : s.
 
 const nr = integer(1), ja = { type: "boolean" }, leeg = (n: object) => ({ ...n, type: ["integer", "null"] }), drie = integer(1, 3), dingen = list(object({ soort: string(40), id: string(80) }, ["soort", "id"]), 20), mee = list(object({ soort: { enum: ["bestand", "foto"] }, id: nr }, ["soort", "id"]), 20);
 type Id = { Params: { id: string } };
-const nieuwBody = { titel: string(200), tekst: string(20_000), loket: nr, soort: { enum: SOORTEN }, keuze: leeg(nr), gevolg: drie, haast: drie, antwoorden: list(string(2000), 10), dingen, voor: nr, wie: leeg(nr), hoort_bij: leeg(nr), bijlagen: mee, bron: { enum: ["", "mail", "probleem", "api"] } };
+const nieuwBody = { titel: string(200), tekst: string(20_000), loket: nr, soort: { enum: SOORTEN }, keuze: leeg(nr), gevolg: drie, haast: drie, antwoorden: list(string(2000), 10), dingen, voor: nr, wie: leeg(nr), hoort_bij: leeg(nr), bijlagen: mee, bron: { enum: ["", "mail", "probleem", "api"] },
+  buiten: object({ naam: { ...string(100), minLength: 1 }, mail: string(200), telefoon: string(40), klant: string(60) }, ["naam"]) };
 const wijzigBody = { titel: string(200), soort: { enum: SOORTEN }, loket: nr, wie: leeg(nr), gevolg: drie, haast: drie, voorrang: integer(1, 4), stand: { enum: STANDEN }, hoort_bij: leeg(nr), plan_van: leeg(integer()), plan_tot: leeg(integer()), risico: leeg(drie), terugweg: string(5000), oplossing: string(20_000), ook: ja };
 
 export async function ticketRoutes(app: FastifyInstance) {
@@ -131,8 +136,11 @@ export async function ticketRoutes(app: FastifyInstance) {
   });
   app.get<{ Querystring: { soort: string; q?: string } }>("/api/tickets/dingen", { schema: { querystring: object({ soort: string(40), q: string(200) }, ["soort"]) } }, async (req) => ({ items: await zoekDing(uid(req), req.query.soort, req.query.q ?? "") }));
 
-  app.post<{ Body: Nieuw & { bijlagen?: Mee[]; bron?: "" | "mail" | "probleem" | "api" } }>("/api/tickets", { schema: { body: object(nieuwBody, ["titel"]) } }, async (req) => {
-    begin(); const ik = uid(req), { bijlagen, bron, ...n } = req.body, t = maakTicket(ik, { ...n, dingen: goed(ik, n.dingen ?? []) }, { bron: bron ?? "" });
+  app.post<{ Body: Nieuw & { bijlagen?: Mee[]; bron?: "" | "mail" | "probleem" | "api"; buiten?: { naam: string; mail?: string; telefoon?: string; klant?: string } } }>("/api/tickets", { schema: { body: object(nieuwBody, ["titel"]) } }, async (req) => {
+    begin(); const ik = uid(req), { bijlagen, bron, buiten: w, ...n } = req.body, dingen_ = goed(ik, n.dingen ?? []);
+    // Voor iemand zonder account: alleen achter het loket, want die krijgt er een eigen pagina bij.
+    const voorKlant = () => { const why = buitenDicht(); if (why) throw fout(503, why); const l = loket(n.loket ?? keuzes().find((k) => k.id === n.keuze)?.loket ?? loketten()[0].id); if (!l || l.weg || !mijnLoketten(ik).includes(l.id)) throw fout(403, "Voor een ander melden kan wie achter het loket zit"); return maakBuiten(l, { naam: w!.naam, mail: w!.mail ?? "", telefoon: w!.telefoon, klant: klantVan(ik, w!.klant) ?? klantVan(ik, dingen_.find((d) => d.soort === "klanten")?.id), via: "hand" }, { ...n, dingen: dingen_ }, { door: ik }); };
+    const t = w ? voorKlant() : maakTicket(ik, { ...n, dingen: dingen_ }, { bron: bron ?? "" });
     if (bijlagen?.length) hang(ik, t, bijlagen, null, false); db.prepare("INSERT OR REPLACE INTO ticket_gezien (ticket_id, user_id, tijd) VALUES (?,?,?)").run(t.id, ik, Date.now()); return heel(ik, rij(t.id)!);
   });
   app.get<Id>("/api/tickets/:id", async (req) => heel(uid(req), zie(uid(req), id(req))));
@@ -188,6 +196,8 @@ export async function ticketRoutes(app: FastifyInstance) {
     const ik = uid(req), b = db.prepare("SELECT * FROM ticket_bijlagen WHERE id = ?").get(id(req)) as Bijlage | undefined, t = b && zie(ik, b.ticket_id); if (!b || !t || (b.intern && !behandelt(ik, t))) throw fout(404, "Deze bijlage is er niet meer");
     return stuur(req, reply, b as never, b.van, req.params.hoe, !!req.query.download);
   });
+
+  buitenRoutes(app, id, toon);
 
   // ───────── Cijfers ─────────
   const periode = object({ dagen: integer(7, 1100), loket: nr });

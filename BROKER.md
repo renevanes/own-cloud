@@ -1452,7 +1452,11 @@ meldt. Per datalek staat er wat je voor wanneer doet:
 |---|---|---|
 | Je klanten | 48 uur | Dat belooft de verwerkersovereenkomst |
 | Autoriteit Persoonsgegevens | 72 uur | AVG artikel 33, voor gegevens waar je zelf over gaat (klantgegevens, facturen) |
-| ENISA (meldpunt van de Cyber Resilience Act) | 24 uur | Alleen als iemand een fout in de app of software misbruikt, en alleen voor wie de software uitbrengt |
+| NCSC, eerste melding (Cyber Resilience Act, artikel 14) | 24 uur | Alleen als iemand een fout in de app of software misbruikt, of als er iets ernstig misging bij het maken of uitgeven. Alleen voor wie de software uitbrengt |
+| NCSC, aanvulling | 72 uur | Wat je dan weet, en wat gebruikers zelf kunnen doen |
+| NCSC, eindverslag | 14 dagen nadat het herstel uit is, of bij een voorval een maand na de aanvulling | De oorzaak, hoe erg het was en wat je deed |
+
+Bij de meldingen aan het NCSC staat een tekst klaar met wat ze willen weten. Is de eerste melding niet nodig, dan vervallen de andere twee.
 
 Alleen het bericht aan klanten verstuurt de Dienst zelf, na je bevestiging. Een oefening gaat nooit naar klanten.
 
@@ -1471,7 +1475,8 @@ Uitgezocht op 24-12-2026, geen juridisch advies. Laat het nakijken.
   van DNS via deSEC en gratis adressen als DNS-dienst telt.
 - **Cyber Resilience Act**: geldt voor wie een app of software uitbrengt die bij een betaalde dienst hoort. Sinds 11-09-2026 moet
   een misbruikte fout binnen 24 uur worden gemeld. Kleine bedrijven krijgen geen boete voor het missen van die 24 uur. Vanaf
-  11-12-2027 komt er meer bij: een risicoanalyse, technische documentatie, een CE-markering en een einddatum voor updates.
+  11-12-2027 komt er meer bij: een risicoanalyse, technische documentatie, een CE-markering en een einddatum voor updates. Die papieren maakt elke versie van
+  Eigen Cloud zelf ([cra/LEESMIJ.md](cra/LEESMIJ.md)). Breng je Eigen Cloud onder je eigen naam uit of pas je hem aan, dan kun je zelf de maker zijn. Laat dat nakijken.
 
 Bronnen: [NCTV-brochure](https://www.nctv.nl/site/binaries/site-content/collections/documents/2026/03/18/informatiebrochure-cyberbeveiligingswet/26-0814-informatiebrochure-cyberbeveiligingswet-2026.pdf),
 [Vereniging van Registrars](https://www.verenigingvanregistrars.nl/dossiers/cyberbeveiligingswet/),

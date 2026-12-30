@@ -16,12 +16,10 @@ import { mailSettings, ownAddress } from "./mail/instellingen.js";
 import { domain } from "./adres.js";
 import type { OpslagFout } from "./cluster/opslagfout.js";
 import { neemtOver } from "./cluster/stemmers.js";
+import { gmailMode } from "./gmail/stand.js";
+import { stsRecords } from "./mailklaar/beleid.js"; import { stsCheck } from "./mailklaar/gezond.js";
 
-/** Gmail-koppeling: "naast" = proefperiode, mail komt nog bij Google binnen. */
-export function gmailMode(): "uit" | "naast" | "vangnet" {
-  const m = getSetting("gmail_mode");
-  return m === "naast" || m === "vangnet" ? m : "uit";
-}
+export { gmailMode };
 
 /**
  * Gezondheidscontroles met automatisch herstel. Werkt op een losse server en in een cluster;
@@ -149,6 +147,7 @@ export function expectedRecords(info: Pick<ClusterInfo, "ips4" | "ips6">): DnsRe
   recs.push({ sub: "", type: "TXT", values: [txt(`v=spf1 a:mail.${d}${extra ? " " + extra : ""} -all`)], ttl: 3600 });
   const pub = dkimPublic();
   if (pub) recs.push({ sub: `${dkimSelector()}._domainkey`, type: "TXT", values: [txt(`v=DKIM1; k=rsa; p=${pub}`)], ttl: 3600 });
+  recs.push(...stsRecords(info)); // alleen als de eigenaar dat aanzette (mailklaar/beleid.ts)
   // Extra records uit de beheerconsole: de DKIM-sleutel van de mail-relay bij Scaleway (TXT), en het adres van de
   // Eigen Cloud Dienst van een aanbieder (A/AAAA, bijv. dienst.<domein>). Een lege A/AAAA-waarde haalt het record weg.
   // Records die de cloud zelf beheert (cloud, mail, apex, DKIM, DMARC) kunnen niet overschreven worden.
@@ -258,6 +257,8 @@ export async function runChecks(cluster: ClusterInfo | null): Promise<Check[]> {
     checks.push({ id: "dns.dmarc", group: "Mail", title: "Beleid tegen vervalsing (DMARC)", status: dmarc ? "ok" : "warn",
       detail: dmarc ?? "Geen DMARC-record", fix: dmarc ? undefined : dnsFix, manual: dmarc || auto ? undefined : manualFor("_dmarc", "TXT").map((m) => ({ ...m, value: unquote(m.value) })) });
 
+    const sts = await stsCheck(d, net.resolver, mxOk, dnsFix); if (sts) checks.push(sts);
+
     // Reverse DNS
     if (cluster?.ips4.length) {
       const bad: string[] = [];
@@ -286,8 +287,9 @@ export async function runChecks(cluster: ClusterInfo | null): Promise<Check[]> {
 
   // Mail van buiten is nooit ingericht (geen MX, SPF, DKIM-sleutel of relay): een keuze, geen storing. Dus geen rood; de regels
   // blijven staan voor wie mail wil aanzetten. Beheert de cloud de DNS zelf, dan horen ze er te zijn en blijft het een probleem.
-  const by = (id: string) => checks.find((c) => c.id === id);
-  if (d && !auto && !trial && !relay && !dkimPublic() && by("dns.mx")?.detail === NO_MX && by("dns.spf")?.detail === NO_SPF) {
+  // Een sleutel die alvast klaarligt (mailklaar) telt niet zolang mail naar buiten dicht is.
+  const by = (id: string) => checks.find((c) => c.id === id), nietIngericht = !dkimPublic() || (getSetting("mail_out") ?? (relay ? "on" : "off")) !== "on";
+  if (d && !auto && !trial && !relay && nietIngericht && by("dns.mx")?.detail === NO_MX && by("dns.spf")?.detail === NO_SPF) {
     for (const id of ["dns.mx", "dns.spf", "dns.dkim", "dns.dmarc", "dns.ptr", "mail.relay"]) {
       const c = by(id);
       if (c && c.status !== "ok") { c.status = "skip"; c.detail = "Mail van en naar buiten staat nog uit. Dit is pas nodig als je die aanzet."; }
@@ -295,7 +297,7 @@ export async function runChecks(cluster: ClusterInfo | null): Promise<Check[]> {
   }
 
   // Naast Gmail komt en gaat mail nog via Google: ook dan is ontbrekende inrichting geen storing.
-  if (d && !auto && trial && (!relay || getSetting("gmail_send") === "1") && !dkimPublic() && by("dns.mx")?.status === "ok") {
+  if (d && !auto && trial && (!relay || getSetting("gmail_send") === "1") && nietIngericht && by("dns.mx")?.status === "ok") {
     for (const id of ["dns.dkim", "dns.dmarc", "dns.ptr", "mail.relay"]) {
       const c = by(id);
       if (c && c.status !== "ok") { c.status = "skip"; c.detail = "Zolang je Eigen Cloud naast Gmail gebruikt, is dit nog niet nodig. Regel het voordat je overstapt."; delete c.fix; delete c.manual; }

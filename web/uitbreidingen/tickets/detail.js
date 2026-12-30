@@ -20,6 +20,7 @@ export function maakDetail(ctx) {
   // ───────── Hoe het ervoor staat ─────────
   function stand(t) {
     const m = t.mag, ak = t.akkoord, naam = ak?.door ? esc(ak.door) : "", mij = mijn(t) || (m.melder && !m.helpen);
+    if (t.buiten?.verdacht) return ctx.buiten.spam(t);
     if (m.beslissen) return `<section class="tk-stand" data-let><p><b>Geef jij hier akkoord op?</b>${t.melder ? `<small>${heet(t.melder)} vraagt dit aan.</small>` : ""}</p><div class="tk-knoppen">${knop("goed", "vink", "Akkoord", "primary")}${knop("nee", "sluit", "Niet akkoord")}</div></section>`;
     if (t.stand === "opgelost" && m.melder) return `<section class="tk-stand" data-goed><p><b>Is het opgelost?</b><small>${t.sluitOp ? `Hoor je niets te melden, dan sluiten we het op ${ctx.dag(t.sluitOp)}.` : "Laat het even weten."}</small></p><div class="tk-knoppen">${knop("klopt", "vink", "Ja, het is klaar", "primary")}${knop("heropen", "herhaal", "Nee, nog niet")}</div></section>`;
     if (t.stand === "dicht" && m.melder && t.cijfer === null && t.opgelost && mijn(t)) return `<section class="tk-stand"><p><b>Ben je goed geholpen?</b></p><div class="tk-knoppen">${knop("tevreden", "vink", "Ja")}${knop("ontevreden", "sluit", "Kon beter")}</div></section>`;
@@ -32,9 +33,9 @@ export function maakDetail(ctx) {
 
   // ───────── Het verloop ─────────
   function regel(t, r) {
-    const ik = r.wie.id === me().id, wie = ik ? "Jij" : heet(r.wie); if (r.soort === "stap" && r.stap.oplossing) return `<li class="tk-zegt" data-goed><small>${icoon("vink", "klein")}${ik ? "Opgelost door jou" : `Opgelost door ${wie}`} · ${moment(r.tijd)}</small><p>${esc(r.stap.oplossing)}</p></li>`;
+    const ik = r.wie.id === me().id, wie = ik ? "Jij" : heet(r.wie); if (r.soort === "stap" && r.stap.oplossing) return `<li class="tk-zegt" data-goed><small>${icoon("vink", "klein")}${ik ? "Opgelost door jou" : `Opgelost door ${wie}`} · ${moment(r.tijd)}${r.mail ? ` · ${ctx.buiten.gemaild(r.mail)}` : ""}</small><p>${esc(r.stap.oplossing)}</p></li>`;
     if (r.soort === "stap") { const z = stapZin(heet(r.wie), r.stap, esc); return z ? `<li class="tk-stap"><span>${z}</span><time>${moment(r.tijd)}</time></li>` : ""; }
-    return `<li class="tk-zegt" ${r.ik ? "data-ik" : ""} ${r.soort === "notitie" ? "data-notitie" : ""}><small>${r.soort === "notitie" ? `${icoon("slot", "klein")}${r.ik ? "Jouw notitie" : `Notitie van ${wie}`}` : wie} · ${moment(r.tijd)}</small>${r.tekst ? `<p>${esc(r.tekst)}</p>` : ""}${bijlagen(t.bijlagen.filter((b) => b.regel === r.id))}</li>`;
+    return `<li class="tk-zegt" ${r.ik ? "data-ik" : ""} ${r.soort === "notitie" ? "data-notitie" : ""}><small>${r.soort === "notitie" ? `${icoon("slot", "klein")}${r.ik ? "Jouw notitie" : `Notitie van ${wie}`}` : wie} · ${moment(r.tijd)}${r.mail ? ` · ${ctx.buiten.gemaild(r.mail)}` : ""}</small>${r.tekst ? `<p>${esc(r.tekst)}</p>` : ""}${bijlagen(t.bijlagen.filter((b) => b.regel === r.id))}</li>`;
   }
   function verloop(t) {
     const l = t.regels.map((r) => regel(t, r)).filter(Boolean), weg = alles ? 0 : Math.max(0, l.length - TONEN);
@@ -44,7 +45,7 @@ export function maakDetail(ctx) {
     if (!t.mag.zeggen || (KLAAR.includes(t.stand) && !t.mag.helpen)) return ""; const c = typt(t), h = t.mag.helpen; if (KLAAR.includes(t.stand)) c.daarna = "";
     return `<form class="tk-schrijf" id="tkSchrijf"><label class="sr" for="tkTekst">${c.intern ? "Notitie" : "Antwoord"}</label><textarea id="tkTekst" name="tekst" rows="2" maxlength="20000" ${c.intern ? "data-notitie" : ""} placeholder="${c.intern ? "Alleen voor wie achter het loket zit" : c.daarna === "opgelost" ? "Bijvoorbeeld wat je hebt gedaan" : h && !mijn(t) ? "Bijvoorbeeld een vraag aan de melder" : "Bijvoorbeeld wat er nog bij komt"}">${esc(c.tekst)}</textarea>
       <span class="tk-dingen tk-mee">${mee(c)}</span>${t.eronder.length && c.daarna === "opgelost" ? `<label class="check"><input type="checkbox" name="ook" ${c.ook ? "checked" : ""}> Ook wat eronder hangt oplossen</label>` : ""}
-      <div class="tk-knoppen"><button type="button" class="ghost icoonknop" data-doe="mee" aria-label="Bestand erbij">${icoon("bijlage")}</button>${h ? `<select name="daarna" aria-label="Wat er gebeurt">${[["", "Antwoord"], ["intern", "Notitie, alleen intern"], ...(open(t) ? [["wacht", "Vraag, wacht op de melder"], ["extern", "Antwoord, wacht op een ander"], ["opgelost", "Oplossing, zet op opgelost"]] : [])].map(([w, n]) => `<option value="${w}" ${w === (c.intern ? "intern" : c.daarna) ? "selected" : ""}>${n}</option>`).join("")}</select>` : ""}<span class="grow"></span><button class="primary">${icoon("verzonden")}Versturen</button></div><p class="error" role="alert"></p></form>`;
+      <div class="tk-knoppen"><button type="button" class="ghost icoonknop" data-doe="mee" aria-label="Bestand erbij">${icoon("bijlage")}</button>${h ? `<select name="daarna" aria-label="Wat er gebeurt">${[["", "Antwoord"], ["intern", "Notitie, alleen intern"], ...(open(t) ? [["wacht", "Vraag, wacht op de melder"], ["extern", "Antwoord, wacht op een ander"], ["opgelost", "Oplossing, zet op opgelost"]] : [])].map(([w, n]) => `<option value="${w}" ${w === (c.intern ? "intern" : c.daarna) ? "selected" : ""}>${n}</option>`).join("")}</select>` : ""}<span class="grow"></span><button class="primary">${icoon("verzonden")}Versturen</button></div><p class="error" role="alert"></p>${t.buiten && !c.intern ? ctx.buiten.komtAan(t) : ""}</form>`;
   }
   const mee = (c) => c.bijlagen.map((b, i) => `<span class="tk-ding">${icoon("bijlage", "klein")}<span>${esc(b.naam)}</span><button type="button" class="ghost icoonknop" data-doe="meeWeg" data-i="${i}" aria-label="Weghalen">${icoon("sluit", "klein")}</button></span>`).join("");
 
@@ -65,8 +66,8 @@ export function maakDetail(ctx) {
       ${t.mag.melder && open(t) ? rij("nietNodig", "vink", "Ik heb het niet meer nodig") : ""}${t.mag.wissen ? rij("wis", "prullenbak", "Ticket verwijderen", "danger") : ""}</ul>`;
   }
   const html = (t) => { laatst = JSON.stringify(t); return `<article class="tk-toon"><div class="tk-hoofd"><h2>${esc(t.titel)}</h2>${stand(t)}${t.tekst ? `<p class="tk-tekst">${esc(t.tekst)}</p>` : ""}${bijlagen(t.bijlagen.filter((b) => b.regel === null))}${verloop(t)}${schrijf(t)}</div>
-    <aside class="tk-rechts"><details class="fold" data-nofold data-vak="gegevens" ${vouw.gegevens ? "open" : ""}><summary>Gegevens en planning</summary>${gegevens(t)}</details><details class="fold" data-nofold data-vak="meer" ${vouw.meer ? "open" : ""}><summary>Meer doen</summary>${meer(t)}</details></aside></article>`; };
-  const vouw = { gegevens: !matchMedia("(max-width: 900px)").matches, meer: false };
+    <aside class="tk-rechts">${t.buiten ? `<details class="fold" data-nofold data-vak="wie" data-teken="persoon" ${vouw.wie ? "open" : ""}><summary>Wie het meldde</summary>${ctx.buiten.contact(t)}</details>` : ""}<details class="fold" data-nofold data-vak="gegevens" ${vouw.gegevens ? "open" : ""}><summary>Gegevens en planning</summary>${gegevens(t)}</details><details class="fold" data-nofold data-vak="meer" ${vouw.meer ? "open" : ""}><summary>Meer doen</summary>${meer(t)}</details></aside></article>`; };
+  const breed = !matchMedia("(max-width: 900px)").matches, vouw = { wie: breed, gegevens: breed, meer: false };
 
   // ───────── Na het tekenen ─────────
   function klaar(t) {

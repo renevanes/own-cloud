@@ -22,7 +22,7 @@ import { datumIn } from "./voorstellen.js";
 
 export interface Ding { id: string; naam: string; detail: string; /** Hier zou ik eerst naar kijken. */ let: string | null; naar: string; /** De eigenaar zelf: die kan niet weg. */ vast?: true }
 export interface Groep { id: string; naam: string; dingen: Ding[] }
-const WAT: Record<string, string> = { calendar: "Een agenda", album: "Een album", file: "Een bestand of map", tasklist: "Een takenlijst", note: "Een notitie", addressbook: "Een adresboek", wiki: "Een ruimte in de wiki", ontvangen: "Een map om iets in te zetten", boeken: "Een boekingspagina", vragen: "Een vragenlijst", bestellen: "Een bestelformulier", klantpagina: "Een klantpagina", tekenen: "Een document om te tekenen", keuken: "Een keukenscherm", nabestaande: "Toegang voor een nabestaande" };
+const WAT: Record<string, string> = { calendar: "Een agenda", album: "Een album", file: "Een bestand of map", tasklist: "Een takenlijst", note: "Een notitie", addressbook: "Een adresboek", wiki: "Een ruimte in de wiki", ontvangen: "Een map om iets in te zetten", boeken: "Een boekingspagina", vragen: "Een vragenlijst", bestellen: "Een bestelformulier", melden: "Een formulier om iets te melden", klantpagina: "Een klantpagina", tekenen: "Een document om te tekenen", keuken: "Een keukenscherm", nabestaande: "Toegang voor een nabestaande" };
 
 /** Alles waarmee iemand of iets in deze cloud kan. `t` vertaalt wat van ons is, namen blijven zoals ze zijn. */
 export function wieErbijKan(t: T, taal: string, nu = Date.now()): Groep[] {

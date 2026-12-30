@@ -13,7 +13,11 @@ kijkt of ze gelijk zijn). Bij elke uitgave zit `softwarelijst.cdx.json`: alle on
 Alleen de nieuwste versie krijgt herstel. De app, clouds en diensten werken zichzelf bij; clouds van klanten bij een aanbieder
 krijgen een herstel voor een ernstige fout meteen (BROKER.md, "Rustige updates").
 
-**Voor wie de software uitbrengt:** wordt een fout misbruikt, dan geldt sinds 11-09-2026 de Cyber Resilience Act: melden binnen
-24 uur, aanvullen binnen 72 uur. Leg het vast in het beheer van de Dienst, bij Datalekken (BROKER.md, "Datalekken").
+Is een lek gedicht en het herstel uit, dan staat op de [pagina Veiligheid](https://renevanes.github.io/own-cloud/veiligheid.html) wat het was, in welke
+versies het zat en wat je moet doen. Wil je daar met je naam bij, zeg dat dan.
+
+**Voor wie de software uitbrengt:** wordt een fout misbruikt, dan geldt sinds 11-09-2026 de Cyber Resilience Act: melden bij het NCSC binnen
+24 uur, aanvullen binnen 72 uur, en een eindverslag. Leg het vast in het beheer van de Dienst, bij Datalekken (BROKER.md, "Datalekken"). Hoe de papieren voor
+deze wet bij elke versie gemaakt worden staat in [cra/LEESMIJ.md](cra/LEESMIJ.md).
 
 *English: please report security issues by email to support@esape.nl, not in a public issue.*

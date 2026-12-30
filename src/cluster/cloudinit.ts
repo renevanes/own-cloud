@@ -636,7 +636,7 @@ export function caddyfile(c: ClusterConfig, andere: string[] = [], mailnamen: st
 const doorgeven = (namen: string[], andere: string[]) => `${namen.map((n) => `http://${n}`).join(", ")} {\n\t@door {\n\t\tpath /.well-known/acme-challenge/*\n\t\tnot header X-Eigen-Door *\n\t}\n\thandle @door {\n\t\treverse_proxy ${andere.map((ip) => `${ip}:80`).join(" ")} {\n\t\t\theader_up X-Eigen-Door 1\n\t\t}\n\t}\n\thandle /.well-known/acme-challenge/* {\n\t\trespond 404\n\t}\n\thandle {\n\t\tredir https://{host}{uri} permanent\n\t}\n}\n`;
 
 /**
- * De namen waar mailprogramma's hun instellingen zoeken (src/mailprogramma/namen.ts). Alleen die paar adressen; de cloud zelf is er niet
+ * De namen waar mailprogramma's hun instellingen zoeken, en andere mailservers het beleid voor veilige mail (src/mailprogramma/namen.ts). Alleen die paar adressen; de cloud zelf is er niet
  * te openen. Het certificaat komt pas bij de eerste vraag, en alleen als de cloud zegt dat de naam hierheen wijst. Zo kost een naam die
  * niemand gebruikt niets, en raakt de grens van Let's Encrypt niet op. Altijd over poort 80: een domein van een klant staat niet in onze DNS.
  */
@@ -646,7 +646,7 @@ function mailprogrammas(alle: string[], andere: string[]): { kop: string; blok: 
   const tls = andere.length ? "\t\ton_demand\n\t\tissuer acme {\n\t\t\tdisable_tlsalpn_challenge\n\t\t}\n" : "\t\ton_demand\n";
   return {
     kop: "\ton_demand_tls {\n\t\task http://127.0.0.1:3000/mailprogramma/mag\n\t}\n",
-    blok: `${andere.length ? doorgeven(namen, andere) : ""}${namen.join(", ")} {\n\ttls {\n${tls}\t}\n\trequest_body {\n\t\tmax_size 64KB\n\t}\n\t@vraag path /mail/config-v1.1.xml /.well-known/autoconfig/mail/config-v1.1.xml /.well-known/client-autoconfig.xml /autodiscover/autodiscover.xml\n\thandle @vraag {\n\t\treverse_proxy 127.0.0.1:3000\n\t}\n\thandle {\n\t\trespond 404\n\t}\n}\n`,
+    blok: `${andere.length ? doorgeven(namen, andere) : ""}${namen.join(", ")} {\n\ttls {\n${tls}\t}\n\trequest_body {\n\t\tmax_size 64KB\n\t}\n\t@vraag path /mail/config-v1.1.xml /.well-known/autoconfig/mail/config-v1.1.xml /.well-known/client-autoconfig.xml /autodiscover/autodiscover.xml /.well-known/mta-sts.txt\n\thandle @vraag {\n\t\treverse_proxy 127.0.0.1:3000\n\t}\n\thandle {\n\t\trespond 404\n\t}\n}\n`,
   };
 }
 

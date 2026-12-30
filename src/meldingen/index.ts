@@ -10,7 +10,7 @@ import { seintje, type Doel } from "../push.js";
 import { keuze, lees, stilOp } from "./instellingen.js";
 import { magApp } from "../rechten/stand.js";
 import { vrijVanWerk } from "./werktijd.js";
-import { soort } from "./soorten.js";
+import { soort, techniek, voorWie } from "./soorten.js";
 import { vertaalBericht } from "../taal/berichten.js";
 import { taalVoor } from "../taal/gebruiker.js";
 import { kindStil } from "../gezin/stil.js";
@@ -45,6 +45,8 @@ export interface Bericht {
   vertaald?: boolean;
   /** Er staat niets in van mensen zelf; dan vertalen we ook korte teksten ("Eigen domein"). */
   eigen?: boolean;
+  /** Alleen voor de eigenaar, ook al krijgt wie het technisch beheer doet deze soort anders ook. */
+  nietDelen?: boolean;
 }
 /** Nog niet gezien (voor in een WHERE op meldingen m). */
 export const OPEN_SQL = "m.gelezen IS NULL AND (m.bericht IS NULL OR EXISTS (SELECT 1 FROM messages b WHERE b.id = m.bericht AND b.is_read = 0 AND b.folder = 'inbox'))";
@@ -53,8 +55,10 @@ export const OPEN_SQL = "m.gelezen IS NULL AND (m.bericht IS NULL OR EXISTS (SEL
 export function meld(userId: number, soortId: string, b: Bericht, now = Date.now()): boolean {
   const s = soort(soortId);
   if (!s) throw new Error(`Onbekende soort melding: ${soortId}`);
+  // Wat de eigenaar over de techniek hoort, hoort wie het technisch beheer doet ook. Het opent dan zijn eigen scherm.
+  if (s.eigenaar && s.techniek && userId === OWNER_ID && !b.nietDelen) for (const id of techniek.wie()) meld(id, soortId, { ...b, link: "instellingen/techniek" }, now);
   try {
-    if (!runtime.isLeader() || blocked() || getUser(userId)?.status !== "active" || (s.eigenaar && userId !== OWNER_ID) || isSchaduw(userId) || !magApp(userId, s.onderdeel)) return false;
+    if (!runtime.isLeader() || blocked() || getUser(userId)?.status !== "active" || !voorWie(s, userId) || isSchaduw(userId) || !magApp(userId, s.onderdeel)) return false;
     const taal = b.vertaald ? "nl" : taalVoor(userId), los = { los: !!b.eigen }, titel = vertaalBericht(taal, b.titel, los), tekst = vertaalBericht(taal, b.tekst ?? "", los);
     const i = lees(userId), k = keuze(i, s), aan = i.aan || !!b.proef;
     const telefoon = aan && k.telefoon, computer = aan && k.computer;
