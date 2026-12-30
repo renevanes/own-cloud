@@ -174,6 +174,7 @@ app.post<{ Body: { adres: string } }>("/__test/dropbox-ja", async (req) => ({ co
 // Een melding van een onderdeel naar keuze.
 const { meld } = await import("../../src/meldingen/index.js");
 app.post<{ Body: { soort: string; titel: string; tekst: string; link: string } }>("/__test/melding", async (req) => ({ ok: !!meld(1, req.body.soort, req.body) }));
+app.post("/__test/verplaatsen", async () => { const { bericht } = await import("../../src/opslag/vanzelfronde.js"); return { ok: !!meld(1, "cloud.verplaatsen", { ...bericht(Date.now() + 7 * 864e5, 38e9), link: "instellingen/opslagsoorten", sleutel: "opslag:vanzelf" }) }; });
 // Een mail aan meerdere mensen, met een bijlage en een eigen antwoordadres.
 app.post("/__test/nieuwsbrief", async () => { const id = await storeRawMessage(Buffer.from(["From: Tuinwinkel <nieuws@tuin.test>", "To: owner@browser.test", "Subject: Winteraanbieding", `Message-ID: <nieuws-${Date.now()}@browser.test>`, "List-Unsubscribe: <https://tuin.test/afmelden>", "Content-Type: text/plain", "", "Alles voor de tuin.", ""].join("\r\n"))); await leesNieuwsbrieven(); await leesNieuwsbrieven(); return { id }; });
 // Binnengekomen zoals van een vreemde: met de proefzin gaat hij naar Spam.

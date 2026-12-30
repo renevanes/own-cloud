@@ -72,6 +72,7 @@ import { onderdelenRonde } from "./onderdelen/ronde.js";
 import { begin, magLeiden } from "./opvolging.js";
 import { bewaardeServers, onthoudOude, oudeRonde } from "./oudeservers.js";
 import { prijsRonde } from "./prijzen.js";
+import { vanzelfRonde } from "../opslag/vanzelfronde.js";
 import { profielRonde, schijfNu } from "./profiel.js";
 import { toetsRonde } from "./toets/ronde.js";
 import { verbruikRonde } from "./verbruik.js";
@@ -532,6 +533,7 @@ export class ClusterService {
     if (this.due("ingreep", 5 * 60_000)) void ingreepRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("onderhoud:", (e as Error).message); });
     if (this.due("telefoon", TELT_MS)) telBereik(this);
     if (this.due("onderdelen", 60_000)) void onderdelenRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("onderdelen:", (e as Error).message); });
+    if (this.due("vanzelf", process.env.CLUSTER_FAST === "1" ? 3000 : 3600e3)) void vanzelfRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("zelf ruimte maken:", (e as Error).message); });
     if (this.due("prijzen", 60_000)) void prijsRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("prijzen:", (e as Error).message); });
     if (this.due("verbruik", 3600e3)) void verbruikRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("verbruik:", (e as Error).message); });
     if (this.due("verkeer", 3600e3)) void verkeerRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("netwerkverkeer:", (e as Error).message); });

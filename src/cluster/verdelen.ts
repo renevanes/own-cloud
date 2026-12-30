@@ -2,17 +2,19 @@
  * Voert uit wat lagen.ts zegt: grote bestanden die lang niet open waren van de schijf van de server halen, en ze in de werkopslag in een
  * goedkopere klasse zetten. Elke dataserver doet zijn eigen schijf; de opslag doet alleen de leider.
  *
- * Er wordt nooit iets gewist wat niet nog op twee andere plekken staat, waarvan één die het meteen teruggeeft. Dat wordt vlak ervoor in de
- * lijst van elke opslag nagekeken. Wat van de schijf ging staat in <data>/elders.json van die server: anders haalt hij het bij de
+ * Er wordt nooit iets gewist wat niet nog op twee verschillende plekken buiten de server staat, met een inhoud die klopt (goedekopie.ts). Vlak voor
+ * het wissen wordt dat nog eens gevraagd, en ook of iemand het intussen opende of iets anders koos. Bij twijfel blijft het staan. Wat van de schijf ging staat in <data>/elders.json van die server: anders haalt hij het bij de
  * volgende start allemaal weer op.
  */
 import fs from "node:fs";
 import path from "node:path";
 import { kijkHier, pakUit, staatHier, wisHier } from "../ingepakt.js";
 import { opties } from "../opslag/opties.js";
+import { leesVanzelf, vanzelfNu } from "../opslag/vanzelf.js";
 import { gearchiveerd, gekozen, gekozenVoor, type Gekozen } from "../opslag/vast.js";
 import { encryptedSize } from "./crypto.js";
-import { NOG_EVEN, SERVER_MIN, SOORTEN, TEMPO, klasse, laagVan, magVanServer, rijp, soortVan, telOp, tempoBij, teVerplaatsen, type Gebruik, type Keuzes, type Laag, type Lijsten, type Soort, type Tempo, type TempoVan } from "./lagen.js";
+import { nakijker, staatErNog } from "./goedekopie.js";
+import { NOG_EVEN, SERVER_MIN, SOORTEN, STANDAARD, TEMPO, klasse, laagVan, plekkenVan, rijp, soortVan, telOp, tempoBij, teVerplaatsen, type Gebruik, type Keuzes, type Laag, type Lijsten, type Soort, type Tempo, type TempoVan } from "./lagen.js";
 import type { ClusterService } from "./service.js";
 import { InArchief, type ObjectStore } from "./stores.js";
 
@@ -51,10 +53,14 @@ export function kennis(svc: Pick<ClusterService, "db">) {
     klein: new Map(heeft(db, "opslag_klein") ? db.prepare("SELECT rel, bytes FROM opslag_klein").raw().all() as [string, number][] : []),
   };
 }
-/** Per bestand hoe snel het goedkoper mag: de eigen keuze voor die soort, en anders het profiel. Is er niets gekozen, dan gebeurt hier niets. */
-export function tempo(svc: Instellingen & Partial<Pick<ClusterService, "db">>, zelf = vasteVan(svc)): TempoVan {
+/**
+ * Per bestand hoe snel het goedkoper mag. Wat iemand voor dit bestand of deze map koos gaat voor, dan de keuze voor die soort, dan "uit", dan het profiel,
+ * en pas als dat er allemaal niet is de standaard. undefined laat alles zoals het is: uit haalt dus niets terug. `vanzelf`: doet de standaard mee?
+ */
+export function tempo(svc: Instellingen & Partial<Pick<ClusterService, "db">>, zelf = vasteVan(svc), vanzelf = vanzelfNu(svc)): TempoVan {
   const p = profielTempo(svc), k = keuzes(svc), een = eenKopie(svc);
-  if (p === undefined && !k && !zelf.size) return () => undefined;
+  const uit = leesVanzelf(svc)?.stand === "uit", rest = uit ? undefined : p !== undefined ? p : vanzelf ? STANDAARD : k ? null : undefined;
+  if (p === undefined && !k && !zelf.size && !rest) return () => undefined;
   return (rel) => {
     const s = soortVan(rel), v = zelf.get(rel);
     if (een || !s) return null;
@@ -65,7 +71,7 @@ export function tempo(svc: Instellingen & Partial<Pick<ClusterService, "db">>, z
       // Zelf goedkoop gekozen: de dag erna al van de server, tenzij het intussen gebruikt wordt. Gearchiveerd: meteen.
       return v.wijze === "archief" ? { dagen: NOG_EVEN, backup, sinds: v.sinds ?? 0 } : { dagen: 1, backup };
     }
-    return p === undefined && !k ? undefined : tempoBij(k?.[s], p ?? null);
+    const eigen = k?.[s]; return eigen && eigen.wijze !== "profiel" ? tempoBij(eigen, null) : rest;
   };
 }
 /** Voor één bestand dat nu naar de opslag gaat: ook een keuze die net is gemaakt telt al. */
@@ -115,12 +121,10 @@ export async function lijsten(svc: Pick<ClusterService, "stores">): Promise<Lijs
   return uit;
 }
 
-/** Maakt ruimte op de schijf van deze server. Geeft terug hoeveel bestanden er weg zijn. */
-export async function vanServer(svc: ClusterService, tempoVan: TempoVan, l: Lijsten, nu: number, weet = kennis(svc)): Promise<number> {
-  const slim = opties((k) => svc.getSetting(k)).slim;
-  const rels = new Set(await svc.referencedBlobs());
-  const wacht = new Set(svc.db!.prepare("SELECT rel FROM blob_queue").pluck().all() as string[]);
-  const kan: { rel: string; abs: string; size: number; /** Zoveel ruimte komt er vrij. */ vrij: number; op: number; stand: number; oud: boolean; diep: boolean }[] = [];
+interface Kan { rel: string; abs: string; size: number; /** Zoveel ruimte komt er vrij. */ vrij: number; op: number; st: fs.Stats; oud: boolean; tempo: Tempo }
+/** Wat er van de schijf van deze server mag volgens de keuzes, het langst niet gebruikt eerst. */
+async function kiesUit(svc: ClusterService, tempoVan: TempoVan, nu: number, weet: ReturnType<typeof kennis>): Promise<Kan[]> {
+  const slim = opties((k) => svc.getSetting(k)).slim, rels = new Set(await svc.referencedBlobs()), wacht = new Set(svc.db!.prepare("SELECT rel FROM blob_queue").pluck().all() as string[]), kan: Kan[] = [];
   let n = 0;
   for (const rel of rels) {
     if (++n % 200 === 0) await new Promise((r) => setImmediate(r));
@@ -131,22 +135,55 @@ export async function vanServer(svc: ClusterService, tempoVan: TempoVan, l: Lijs
     if (h && h.size >= SERVER_MIN) {
       // Wat mensen openden staat in de database; de schijf weet alleen wanneer iets of iemand het las.
       const g = weet.gebruik.get(rel), schijf = Math.max(h.st.atimeMs, h.st.mtimeMs);
-      kan.push({ rel, abs, size: h.size, vrij: h.st.nlink > 1 ? 0 : h.st.size, op: g?.laatst ?? (t.sinds !== undefined ? 0 : schijf), stand: h.st.atimeMs, oud: rijp(t, h.size, g, schijf, nu, slim), diep: !!t.diep });
+      kan.push({ rel, abs, size: h.size, vrij: h.st.nlink > 1 ? 0 : h.st.size, op: g?.laatst ?? (t.sinds !== undefined ? 0 : schijf), st: h.st, oud: rijp(t, h.size, g, schijf, nu, slim), tempo: t });
     }
   }
-  const ruimte = schijf(svc.dataDir), weg: string[] = [], vers = kan.length && heeft(svc.db!, "bestand_gebruik") ? svc.db!.prepare("SELECT laatst FROM bestand_gebruik WHERE rel = ?").pluck() : null;
-  let tekort = ruimte ? ruimte.totaal * KRAP - ruimte.vrij : 0;
-  for (const b of kan.sort((a, z) => a.op - z.op)) {
-    const krap = tekort > 0 && nu - b.op >= DAG;
-    if (!b.oud && !krap) continue;
-    if (!magVanServer(l, b.rel, encryptedSize(b.size), weet.klein.get(b.rel), b.diep)) continue;
-    // Net nog geopend, of intussen teruggehaald? Dan blijft hij.
-    if (kijkHier(b.abs)?.st.atimeMs !== b.stand || ((vers?.get(b.rel) as number | undefined) ?? 0) > (weet.gebruik.get(b.rel)?.laatst ?? 0)) continue;
-    wisHier(b.abs);
-    weg.push(b.rel);
-    tekort -= b.vrij;
+  return kan.sort((a, z) => a.op - z.op);
+}
+const tekortNu = (svc: ClusterService) => { const r = schijf(svc.dataDir); return r ? r.totaal * KRAP - r.vrij : 0; };
+/** Is de server bijna vol, dan mag ook wat pas een dag niet open was. */
+const eerder = (b: Kan, tekort: number, nu: number) => tekort > 0 && nu - b.op >= DAG;
+
+/** Hoeveel bytes de standaard nu van deze server zou halen. Er verandert niets: dit is voor het bericht vooraf. */
+export async function zouVrijmaken(svc: ClusterService, nu = Date.now()): Promise<number> {
+  const l = await lijsten(svc), weet = kennis(svc), configs = new Map(svc.stores.map((s) => [s.name, s.config])); let tekort = tekortNu(svc), som = 0;
+  for (const b of await kiesUit(svc, tempo(svc, vasteVan(svc), true), nu, weet)) {
+    if (!b.oud && !eerder(b, tekort, nu)) continue;
+    if (new Set(plekkenVan(l, configs, b.rel, encryptedSize(b.size), weet.klein.get(b.rel)).filter((p) => p.direct).map((p) => p.plek)).size < 2) continue;
+    som += b.vrij; tekort -= b.vrij;
   }
-  return weg.length ? (svc.elders.bewaar(weg), weg.length) : 0;
+  return som;
+}
+
+/** Zo vaak bewaren wat er weg is. Gaat het daartussen mis, dan haalt de server bij de volgende start een paar bestanden te veel op. */
+const PER_KEER = 50;
+/** Maakt ruimte op de schijf van deze server. Geeft terug hoeveel bestanden er weg zijn. */
+export async function vanServer(svc: ClusterService, tempoVan: TempoVan, l: Lijsten, nu: number, weet = kennis(svc), rust?: () => Promise<void>): Promise<number> {
+  const kan = await kiesUit(svc, tempoVan, nu, weet), kijk = nakijker(svc, l, { rust }), begin = Date.now();
+  let tekort = tekortNu(svc), weg: string[] = [], n = 0;
+  /** Zonder pauze ertussen gevraagd en gewist: niemand kan er nog tussen komen. */
+  const magNog = (b: Kan) => {
+    const db = svc.db, h = kijkHier(b.abs); if (!db || !h) return false;
+    const { atimeMs, mtimeMs, size } = b.st; if (h.st.atimeMs !== atimeMs || h.st.mtimeMs !== mtimeMs || h.st.size !== size) return false;
+    if (db.prepare("SELECT 1 FROM blob_queue WHERE rel = ?").get(b.rel)) return false;
+    const g = heeft(db, "bestand_gebruik") ? db.prepare("SELECT laatst, dagen FROM bestand_gebruik WHERE rel = ?").get(b.rel) as Gebruik | undefined : undefined;
+    if ((g?.laatst ?? 0) > (weet.gebruik.get(b.rel)?.laatst ?? 0)) return false;
+    const t = tempoNu(svc, b.rel); if (!t || (b.tempo.diep && !t.diep)) return false;
+    return eerder(b, tekort, nu) || rijp(t, b.size, g, Math.max(atimeMs, mtimeMs), nu + Date.now() - begin, opties((k) => svc.getSetting(k)).slim);
+  };
+  try {
+    for (const b of kan) {
+      const krap = eerder(b, tekort, nu);
+      if (!b.oud && !krap) continue;
+      const goed = await kijk.waarGoed({ rel: b.rel, grootte: encryptedSize(b.size), klein: weet.klein.get(b.rel), mtime: b.st.mtimeMs }, b.tempo, krap);
+      if (!goed || !(await staatErNog(goed, b.rel)) || !magNog(b)) continue;
+      wisHier(b.abs);
+      weg.push(b.rel); n++;
+      tekort -= b.vrij;
+      if (weg.length >= PER_KEER) { svc.elders.bewaar(weg); weg = []; }
+    }
+  } finally { if (weg.length) svc.elders.bewaar(weg); }
+  return n;
 }
 
 /** Zet oude bestanden in de werkopslag in de zuinige klasse (of het archief, als iemand dat koos), of terug naar gewoon. Geeft terug of er nog meer te doen is. */
@@ -193,7 +230,7 @@ function perSoort(l: Map<string, { size: number; klasse?: string }>) {
 }
 
 /** Eén ronde. Geeft terug wat er nu staat, en of er nog werk ligt; null als er niets te doen valt. */
-export async function verdeelRonde(svc: ClusterService, nu = Date.now()): Promise<{ stand: VerdeelStand; meer: boolean } | null> {
+export async function verdeelRonde(svc: ClusterService, nu = Date.now(), rust?: () => Promise<void>): Promise<{ stand: VerdeelStand; meer: boolean } | null> {
   vergeetVaste(svc); // een bestand dat net in een vaste map kwam, telt meteen mee
   const t = tempo(svc), per = SOORTEN.map((s) => tempoSoort(svc, s)), zelf = vasteVan(svc), gekozen = per.some((x) => x !== undefined) || zelf.size > 0;
   // Zonder keuze verandert er niets; de leider kijkt dan alleen hoeveel er staat.
@@ -207,17 +244,19 @@ export async function verdeelRonde(svc: ClusterService, nu = Date.now()): Promis
   const l = await lijsten(svc), leider = svc.raft.isLeader();
   const aan = !eenKopie(svc) && (per.some(Boolean) || [...zelf.values()].some((v) => v.wijze === "goedkoop" || gearchiveerd(v.wijze))), weet = kennis(svc);
   // Een opslag geeft geen antwoord: dan niets overzetten. Ruimte maken op de server gaat door, met alleen de kopieën die er nu echt zijn.
-  if (l.size !== svc.stores.length) { if (aan && l.size) await vanServer(svc, t, l, nu, weet); return null; }
-  if (aan) await vanServer(svc, t, l, nu, weet);
+  if (l.size !== svc.stores.length) { if (aan && l.size) await vanServer(svc, t, l, nu, weet, rust); return null; }
+  if (aan) await vanServer(svc, t, l, nu, weet, rust);
+  // De standaard maakt alleen ruimte op de server; in de opslag verandert er dan niets.
+  const ook = aan && (per.some((x) => x && !x.alleenServer) || [...zelf.values()].some((v) => v.wijze === "goedkoop" || gearchiveerd(v.wijze)));
   const refs = new Set(await svc.referencedBlobs());
   if (leider) ruimKennis(svc, weet, refs);
   svc.elders.bewaar([], (rel) => refs.has(rel));
   const ooit = svc.getSetting("lagen_ooit") === "1";
   let meer = false;
-  if (leider && (aan || ooit)) {
-    if (aan && !ooit) svc.setSettingRaw("lagen_ooit", "1");
+  if (leider && (ook || ooit)) {
+    if (ook && !ooit) svc.setSettingRaw("lagen_ooit", "1");
     meer = await inOpslag(svc, t, l, nu, weet, refs);
-    if (!aan && !meer && svc.raft.isLeader() && !svc.stores.some((s) => teVerplaatsen(() => null, s.config, l, () => null, nu, undefined, false, (rel) => refs.has(rel)).length)) svc.setSettingRaw("lagen_ooit", "");
+    if (!ook && !meer && svc.raft.isLeader() && !svc.stores.some((s) => teVerplaatsen(() => null, s.config, l, () => null, nu, undefined, false, (rel) => refs.has(rel)).length)) svc.setSettingRaw("lagen_ooit", "");
   }
   let bytes = 0;
   for (const rel of svc.elders.lijst) bytes += Math.max(0, ...[...l.values()].map((x) => x.get(rel)?.size ?? 0));

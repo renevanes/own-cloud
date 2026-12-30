@@ -23,10 +23,15 @@ export interface Tempo {
   sinds?: number;
   /** Zelf in het diepe archief gezet: elke kopie mag in de klasse waar lezen uren duurt. */
   diep?: boolean;
+  /** Alleen van de schijf van de server. In welke klasse het in de opslag staat blijft zoals het is, dus daar komen geen kosten bij. */
+  alleenServer?: boolean;
 }
 
 /** Per trede van `opslag` in het profiel; null = alles direct bij de hand. */
 export const TEMPO: (Tempo | null)[] = [null, { dagen: 365, backup: "gewoon" }, { dagen: 90, backup: "zuinig" }, { dagen: 30, backup: "archief" }];
+
+/** Wat je cloud uit zichzelf doet voor wie niets koos (opslag/vanzelf.ts). Hetzelfde object, zodat te zien is dat het de standaard is. */
+export const STANDAARD: Tempo = { dagen: 90, backup: "gewoon", alleenServer: true };
 
 /** Kleinere bestanden blijven op de server: ze nemen weinig ruimte in, en ophalen zou elke mail traag maken. */
 export const SERVER_MIN = 1024 ** 2;
@@ -69,10 +74,12 @@ export function wachtdagen(dagen: number, grootte: number, g: Gebruik | undefine
 
 /** Wat zelf gearchiveerd is en toch weer open was, blijft nog zoveel dagen op de server. */
 export const NOG_EVEN = 7;
+/** Zoveel dagen wacht dit bestand met dit tempo. De standaard is beloofd als drie maanden, dus die gaat ook voor een groot bestand nooit sneller. */
+export const wachtVoor = (t: Tempo, grootte: number, g: Gebruik | undefined, slim: boolean) => Math.max(t.alleenServer ? t.dagen : 0, wachtdagen(t.dagen, grootte, g, slim));
 /** Mag dit nu naar zijn goedkope plek? `laatst`: wat we van mensen weten; `anders`: wat de schijf of de opslag zegt. */
 export function rijp(t: Tempo, grootte: number, g: Gebruik | undefined, anders: number, nu: number, slim: boolean): boolean {
   if (t.sinds !== undefined) { const op = g?.laatst ?? 0; return op <= t.sinds || nu - op >= t.dagen * 864e5; }
-  return nu - (g?.laatst ?? anders) >= wachtdagen(t.dagen, grootte, g, slim) * 864e5;
+  return nu - (g?.laatst ?? anders) >= wachtVoor(t, grootte, g, slim) * 864e5;
 }
 
 interface Klasse { naam: string; /** Euro per GB per maand, of null als we hem niet zeker weten. */ prijs: number | null; regios?: string[] }
@@ -92,7 +99,7 @@ const KLASSEN: Record<string, Partial<Record<Exclude<Laag, "gewoon">, Klasse>>> 
 const TERUG: Record<string, number> = { scaleway: 0.009 };
 export const terugPrijs = (s: Plek) => TERUG[aanbieder(s) ?? ""] ?? null;
 
-export type Plek = Pick<StoreConfig, "name" | "purpose" | "region" | "endpoint" | "zuinig">;
+export type Plek = Pick<StoreConfig, "name" | "purpose" | "region" | "endpoint" | "zuinig"> & Partial<Pick<StoreConfig, "type" | "eigen">>;
 /** Bij welke aanbieder een opslag hoort. Het adres telt mee: 'tweede-opslag' zegt zelf niet waar hij staat. */
 export function aanbieder(s: Plek): string | null {
   const host = (() => { try { return new URL(s.endpoint ?? "").host; } catch { return ""; } })();
@@ -100,6 +107,17 @@ export function aanbieder(s: Plek): string | null {
   if (host.endsWith(".ovh.net") || s.name.startsWith("ovh-")) return "ovh";
   if (host.endsWith(".amazonaws.com") || s.name.startsWith("aws-")) return "aws";
   return null;
+}
+/**
+ * Waar een opslag staat: twee met hetzelfde antwoord kunnen samen uitvallen, en tellen dus als één plek. De archiefklasse van Scaleway staat altijd
+ * in Parijs, welke stad je ook koos (https://www.scaleway.com/en/docs/object-storage/faq/, 30-12-2026). Een map op de server zelf is altijd dezelfde plek.
+ */
+export function plekVan(s: Plek, laag: Laag = "gewoon"): string {
+  if (s.eigen) return `eigen/${s.eigen}`;
+  if (s.type === "fs") return "schijf";
+  const id = aanbieder(s), host = (() => { try { return new URL(s.endpoint ?? "").hostname; } catch { return ""; } })();
+  const wie = id ?? (/^[\d.:[\]a-f]+$/i.test(host) ? host : host.split(".").slice(-2).join(".")) ?? "";
+  return `${wie || s.name}/${id === "scaleway" && laag === "archief" ? "fr-par" : s.region ?? ""}`;
 }
 /** De prijzen van nu uit de eigen prijslijst (prijzen.ts), per "aanbieder/regio". Ontbreekt er een, dan geldt de vaste prijs hierboven. */
 const vanNu = new Map<string, Partial<Record<Laag, number>>>();
@@ -149,6 +167,14 @@ export function kopieen(lijsten: Lijsten, rel: string, grootte: number, /** Zo g
   return { aantal, direct };
 }
 
+/** Waar dit bestand met de goede grootte staat: in welke opslag, op welke plek, en of het meteen te lezen is. */
+export function plekkenVan(lijsten: Lijsten, configs: Map<string, Plek>, rel: string, grootte: number, klein?: number): { naam: string; plek: string; direct: boolean; at?: number }[] {
+  return [...lijsten].flatMap(([naam, l]) => {
+    const o = l.get(rel), c = configs.get(naam); if (!c || !o || (o.size !== grootte && o.size !== klein)) return [];
+    const laag = laagVan(o.klasse); return [{ naam, plek: plekVan(c, laag), direct: laag !== "archief", ...(o.at ? { at: o.at } : {}) }];
+  });
+}
+
 /** Mag dit bestand van de schijf van de server? Er moeten twee andere kopieën zijn, en minstens één die meteen leest (tenzij iemand zelf diep koos). */
 export function magVanServer(lijsten: Lijsten, rel: string, grootte: number, klein?: number, diep = false) {
   const k = kopieen(lijsten, rel, grootte, klein);
@@ -167,7 +193,7 @@ export function teVerplaatsen(tempo: TempoVan, s: Plek, lijsten: Lijsten, gebrui
     if (!doetMee(rel) || o.size < KLASSE_MIN || o.size > KLASSE_MAX) continue;
     const laag = laagVan(o.klasse), t = tempo(rel), doel: Laag = t?.diep && klasse(s, "archief") ? "archief" : "zuinig";
     if (laag === "archief") { if (!t?.diep && nodig(rel)) uit.push({ rel, naar: "gewoon", grootte: o.size }); continue; }
-    if (t === undefined) continue;
+    if (t === undefined || t?.alleenServer) continue;
     if (!t) { if (laag === "zuinig") uit.push({ rel, naar: "gewoon", grootte: o.size }); continue; }
     if (laag === doel || !o.at || !rijp(t, o.size, gebruik?.(rel), Math.max(o.at, gebruikt(rel) ?? 0), nu, slim)) continue;
     // De zuinige klasse staat bij Scaleway in één gebouw. Daarom alleen als het ook nog ergens anders staat.
