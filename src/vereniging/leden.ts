@@ -41,7 +41,8 @@ export function soortBij(alle: Soort[], geboren: string | null, op = dagHier()):
 // ───────── Erbij en wijzigen ─────────
 const TEKST = ["voor", "tussen", "achter", "mail", "telefoon", "ouder", "oudermail", "oudertelefoon", "straat", "postcode", "plaats", "land", "tenaam", "mandaat", "notitie"] as const, DAGEN = ["geboren", "sinds", "mandaat_op"] as const;
 export type LidIn = Partial<Pick<Lid, (typeof TEKST)[number] | "geboren" | "sinds" | "mandaat_op" | "soort_id" | "teams" | "iban" | "wijze" | "velden"> & { nieuws: boolean; nummer: number }>;
-const adres = (s: string) => /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(s);
+/** Eén gewoon mailadres. Elk deel achter de @ apart, zodat een lange rare tekst niet eindeloos zoekt. */
+export const adres = (s: string) => /^[^\s@<>,;]+@[^\s@<>,;.]+(?:\.[^\s@<>,;.]+)+$/.test(s);
 /** Een postcode zoals hij hoort: 1234 AB. Een andere blijft zoals hij is. */
 export const postcode = (s: string) => { const m = /^(\d{4})\s*([a-z]{2})$/i.exec(s.trim()); return m ? `${m[1]} ${m[2].toUpperCase()}` : s.trim(); };
 /** De invoer nagekeken en netjes; alleen wat meekomt. `streng` uit: bij het inlezen van een lijst valt weg wat niet klopt, in plaats van een fout. */
