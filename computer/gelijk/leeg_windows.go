@@ -619,10 +619,34 @@ type slot uintptr
 
 func opSlot(pad string) (slot, error) {
 	var h slot
-	if err := hr(cfOpen, adres(tekst(lang(pad))), 1|2, adres(&h)); err != nil {
+	doe := func() error { return hr(cfOpen, adres(tekst(lang(pad))), 1|2, adres(&h)) }
+	err := doe()
+	if errors.Is(err, windows.ERROR_CANNOT_BREAK_OPLOCK) && laatLos(pad) {
+		err = doe()
+	}
+	if err != nil {
 		return 0, &os.PathError{Op: "open", Path: pad, Err: err}
 	}
 	return h, nil
+}
+
+// laatLos: iets op de achtergrond van Windows houdt een bestand soms vast, en laat het pas los als iemand het gewoon opent. Het slot hierboven
+// vraagt dat niet, en zou dus blijven wachten. Dit leest niets, dus er komt ook geen inhoud binnen.
+func laatLos(pad string) bool {
+	klaar := make(chan bool, 1)
+	go func() {
+		h, err := windows.CreateFile(tekst(lang(pad)), windows.GENERIC_READ, 0, nil, windows.OPEN_EXISTING, windows.FILE_FLAG_BACKUP_SEMANTICS|windows.FILE_FLAG_OPEN_REPARSE_POINT, 0)
+		if err == nil {
+			windows.CloseHandle(h)
+		}
+		klaar <- err == nil
+	}()
+	select {
+	case goed := <-klaar:
+		return goed
+	case <-time.After(5 * time.Second): // wie het vasthoudt antwoordt niet; later nog eens
+		return false
+	}
 }
 func (h slot) dicht() { cfClose.Call(uintptr(h)) }
 func (h slot) met(doe func(windows.Handle) error) error {
