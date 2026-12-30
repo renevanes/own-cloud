@@ -20,6 +20,7 @@ van tevoren te kiezen: het bestand is voor iedereen hetzelfde en er zit niets ge
 | `bouw.sh` | Maakt het bestand uit Raspberry Pi OS Lite of Debian 13, met hun eigen controlegetal |
 | `proef.sh`, `proefklaar.sh`, `test/kastje/proef.ts` | Zet het echte bestand aan in een nagebootst kastje en doet alles wat iemand thuis doet |
 | `proef-kopie.sh`, `test/kastje/kopie.ts` | Hetzelfde met een nagebootste computer van vijftien jaar oud, die een kopie bewaart van een cloud die er al is |
+| `test/toestel/kastje.ts`, `test/toestel/kastje-huis.sh` | De echte app op een nagebootste telefoon en het echte bestand samen op één netwerk, met twee echte clouds: vinden, aanmelden, en wat er misgaat bij een ander certificaat, een verlopen code of een kastje dat al van een ander is (`.github/workflows/kastje-app.yml`) |
 | `src/kastjes` | Het deel in die cloud: aanmelden, de taak, en wat het kastje vertelt |
 | `uitgeven.sh` | Zet de bestanden bij de uitgave `kastje` op GitHub |
 | `src/kastje`, `web/kastje`, `web/features/kastje.js` | Het deel in de cloud: de eerste start, en het scherm Je kastje |
