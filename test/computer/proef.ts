@@ -216,7 +216,7 @@ test("pas ophalen als je iets opent: alles staat er, en de inhoud komt bij het o
   fs.appendFileSync(plek("onderweg.txt"), ", en thuis verder"); await tot("bewerkt in de cloud", async () => (await daar()).get("onderweg.txt")?.sha256 === sha("in de trein, en thuis verder"));
   await pc("ruimte", { paar, hoe: "vrij" }); await leeg("weer leeg", (x) => x === n);
   await stopCloud(); assert.throws(() => fs.readFileSync(plek("onderweg.txt")), "zonder verbinding is dat een fout, en geen leeg bestand"); assert.equal(String(lees("Altijd hier/mee.txt")), "ook in de trein"); await startCloud();
-  await tot("weer verbinding", async () => (await pc("stand")).staat === "online");  assert.equal(String(lees("onderweg.txt")), "in de trein, en thuis verder"); await gelijk("alles klopt", 120);
+  await tot("weer verbinding", async () => (await pc("stand")).staat === "online"); assert.equal(String(lees("onderweg.txt")), "in de trein, en thuis verder"); await gelijk("alles klopt", 120);
   await leeg("alles gelezen is alles binnen", (x) => x === 0);
 });
 
