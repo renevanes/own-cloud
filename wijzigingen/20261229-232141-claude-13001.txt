@@ -1,0 +1,2 @@
+Beheer kan je cloud nu ergens anders laten verdergaan zoals hij op een eerder moment was, ook als er daarna iets over je back-ups heen is geschreven of is gewist.
+Is er ingebroken in je cloud, dan kies je in Beheer Er is ingebroken. Je kiest een moment van ervoor, ziet tot wanneer je alles terugkrijgt, en je cloud begint daar op een andere plek.

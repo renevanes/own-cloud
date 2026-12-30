@@ -4,7 +4,7 @@
  */
 import crypto from "node:crypto";
 import { deriveKey, openJson, sealJson } from "./crypto.js";
-import { keysFor, type ClusterConfig, type Member } from "./config.js";
+import { keysFor, startvak, type ClusterConfig, type Member } from "./config.js";
 import { makeProvider } from "./providers.js";
 import { makeStore, S3Store, type ObjectStore, type StoreConfig } from "./stores.js";
 import { imageUrls, userData } from "./cloudinit.js";
@@ -136,7 +136,7 @@ export async function provisionFirstNode(c: ClusterConfig, opts: { vernieuw?: (n
     ...(opts.oefening ? { providers: {}, oefening: opts.oefening.deel } : {}),
   };
   delete (nodeCfg as { console?: unknown }).console;
-  await store.put(key, sealJson(deriveKey(Buffer.from(token, "hex"), "bootstrap"), nodeCfg, "bootstrap"));
+  await store.put(key, sealJson(deriveKey(Buffer.from(token, "hex"), "bootstrap"), nodeCfg, startvak(nodeCfg)));
   // Vanaf nu gaat een oude cloud die terugkomt op slot.
   await schrijfOpvolging(stores, manifest, { nr: opvolging, node: nodeId });
   if (c.domain && prov.setPtr) await prov.setPtr(info, `mail.${c.domain}`).catch(() => {});

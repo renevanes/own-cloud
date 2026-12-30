@@ -37,6 +37,23 @@ test("kiezen waar je cloud verdergaat als alles weg is", async ({ page }) => {
   // Zonder ja gebeurt er niets.
   let vraag = ""; page.once("dialog", (d) => { vraag = d.message(); void d.dismiss(); }); await page.getByRole("button", { name: "Hier verder" }).click(); await expect.poll(() => vraag).toContain("6,49"); expect(gevraagd).toBeNull();
   page.once("dialog", (d) => void d.accept()); await page.getByRole("button", { name: "Hier verder" }).click(); await expect.poll(() => gevraagd).toEqual({ id: "hetzner", plek: "hel1", maat: "cx22" }); await expect(page).not.toHaveURL(/verder/); await expect(page.locator("h1")).not.toHaveText("Waar gaat je cloud verder?");
+  // Met een back-up van een eerder moment: eerst zien tot waar je dan komt.
+  let toen: unknown = null, uitslag: object = { tot: null, oudste: gezien, stil: [] };
+  await page.route("**/api/verder/moment", (r) => { toen = r.request().postDataJSON(); return r.fulfill({ json: uitslag }); });
+  const kies = async () => { await page.getByLabel("Aanbieder").selectOption("scaleway"); await bekijk.click(); await expect(page.getByLabel("Plek")).toBeVisible(); };
+  await page.goto(`${beheer}/#verder`); await kies(); await expect(page.locator("[name=wanneer]")).toBeHidden(); await page.getByLabel("Plek").selectOption("hel1");
+  await page.getByLabel("Welke back-up").selectOption("eerder"); await expect(page.locator("[name=wanneer]")).toBeVisible(); await expect(page.getByLabel("Plek"), "je keuze blijft staan").toHaveValue("hel1"); await past(page, "moment");
+  const hier = page.getByRole("button", { name: "Hier verder" }), msg = page.locator("#f .msg"); gevraagd = null;
+  await hier.click(); await expect(msg).toContainText("Kies eerst een datum"); expect(toen).toBeNull();
+  await page.locator("[name=wanneer]").fill("2026-12-20T14:30"); const moment = await page.evaluate(() => new Date("2026-12-20T14:30").getTime());
+  await hier.click(); await expect(msg).toContainText("De oudste is van"); expect(toen).toEqual({ moment }); expect(gevraagd).toBeNull(); await past(page, "moment-te-vroeg");
+  uitslag = { tot: moment - 5000, oudste: 1, stil: [] }; page.once("dialog", (d) => { vraag = d.message(); void d.accept(); }); await hier.click();
+  await expect.poll(() => gevraagd).toEqual({ id: "hetzner", plek: "hel1", maat: "cx22", moment }); expect(vraag).toContain("Je krijgt alles tot en met"); expect(vraag).toContain("6,49"); await expect(page).not.toHaveURL(/verder/);
+  // Is er ingebroken, dan kan het ook terwijl je cloud nog draait, en altijd met een moment van ervoor.
+  await page.unroute("**/api/verder"); await page.route("**/api/verder", (r) => { if (r.request().method() === "POST") { gevraagd = r.request().postDataJSON(); return r.fulfill({ json: { ok: true } }); } return r.fulfill({ json: { toestand: "draait", gezien, opslag: [], aanbieders: [{ id: "scaleway", naam: "Scaleway", land: "FR", sleutel: true, was: true, velden, hulp: "", account: "" }] } }); });
+  await page.goto(`${beheer}/#verder`); await expect(page.locator(".lead")).toContainText("Je cloud draait gewoon"); await past(page, "draait"); await page.getByRole("button", { name: "Er is ingebroken in mijn cloud" }).click();
+  await expect(page.locator(".lead")).toContainText("Zet je servers eerst uit"); await past(page, "inbraak"); await kies(); await expect(page.getByLabel("Welke back-up")).toHaveCount(0); await page.locator("[name=wanneer]").fill("2026-12-20T14:30"); await past(page, "inbraak-plek");
+  gevraagd = null; page.once("dialog", (d) => void d.accept()); await hier.click(); await expect.poll(() => gevraagd).toEqual({ id: "hetzner", plek: "fsn1", maat: "cx22", moment, inbraak: true }); await expect(page).not.toHaveURL(/verder/);
   // Draait je cloud gewoon, dan valt er niets te kiezen.
   await page.unroute("**/api/verder"); await page.route("**/api/verder", (r) => r.fulfill({ json: { toestand: "draait", gezien: null, opslag: [], aanbieders: [] } })); await page.goto(`${beheer}/#verder`);
   await expect(page.locator(".lead")).toContainText("Je cloud draait gewoon"); await expect(page.locator("#f")).toHaveCount(0);
