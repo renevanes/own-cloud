@@ -1,0 +1,10 @@
+{
+ "Ligt klaar. Dit werkt zodra je mail hier binnenkomt.": "Ready to use. This works once your mail arrives here.",
+ "In je DNS staat nog een oudere regel. Andere mailservers merken je wijziging daardoor later.": "Your DNS still has an older line. Other mail servers will notice your change later because of that.",
+ "Op proef: andere mailservers melden wat er misgaat, en bezorgen altijd": "On trial: other mail servers report what goes wrong, and always deliver",
+ "Streng: wie jou mailt, bezorgt alleen over een veilige verbinding": "Strict: whoever mails you only delivers over a secure connection",
+ "De regel hiervoor staat nog niet in je DNS": "The line for this isn't in your DNS yet",
+ "Andere mailservers meldden de afgelopen week {0} keer dat het niet veilig lukte. Wat er misging staat bij Klaar voor mail naar buiten.": "In the past week other mail servers reported {0} times that it didn't work securely. What went wrong is under Ready for outgoing mail.",
+ "_mta-sts.{0}": "_mta-sts.{0}",
+ "Mail naar jou over een veilige verbinding": "Mail to you over a secure connection"
+}

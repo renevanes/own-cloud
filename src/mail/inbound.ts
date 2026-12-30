@@ -12,6 +12,7 @@ import { bewaarOordeel } from "./spam/nieuw.js";
 import { dicht } from "./spam/stand.js";
 import { houdTegen } from "../gezin/kinderen.js";
 import { bijWie } from "../groepen/post.js";
+import { zonderVerslagen } from "../mailklaar/verslagen.js";
 import crypto from "node:crypto";
 import { runtime } from "../cluster/runtime.js";
 
@@ -63,9 +64,11 @@ export function mailboxesFor(recipients: string[] | null, door?: number): number
 
 /** Slaat een inkomend bericht op bij elke ontvanger. Geeft de nieuwe bericht-id's terug. */
 export async function deliverInbound(input: Buffer, direct: Verbinding & { recipients?: string[]; local?: boolean; door?: number } = {}): Promise<number[]> {
-  const { raw, recipients, van } = splitEnvelope(input), connection = direct.ip || direct.local ? direct : { ...direct, ...van, recipients: direct.recipients ?? recipients ?? undefined };
+  const { raw, recipients: alle, van } = splitEnvelope(input), connection = direct.ip || direct.local ? direct : { ...direct, ...van, recipients: direct.recipients ?? alle ?? undefined };
   const out: number[] = [];
   const [scan, sender] = await Promise.all([scanMail(raw, connection), checkSender(raw, connection)]);
+  const recipients = await zonderVerslagen(raw, alle, connection, sender);
+  if (alle?.length && !recipients?.length) return out; // het was alleen een verslag van een andere mailserver
   const details = [...scan.details, ...senderDetails(sender)];
   // Our first Received header changes on an SMTP retry; the sender's bytes provide the stable fallback identity.
   const firstLine = raw.indexOf("\n");
@@ -90,7 +93,7 @@ export async function deliverInbound(input: Buffer, direct: Verbinding & { recip
     if (folder === "inbox" && !place.isRead) notify.push({ userId, id });
     if (!runtime.featuresBlocked()) db.prepare("INSERT OR REPLACE INTO mail_security VALUES (?,?,?,?,?)").run(id, scan.status, scan.score, scan.action, JSON.stringify(details));
     if (oordeel && !dicht()) bewaarOordeel(id, userId, oordeel);
-    out.push(id);
+    out.push(id); mailEvents.emit("binnen", id, connection.local ? () => true : echt);
     // Het antwoord van een gast telt alleen als de afzender bewezen echt is; anders zou een ander namens hem kunnen antwoorden.
     if (folder !== "spam") await noteReply(raw, userId, (from) => genuine(from, { sender, envelopeSender: connection.sender, local: connection.local })).catch((e) => console.error("antwoord van gast:", (e as Error).message));
     // Een antwoord dat niet lukt mag het aannemen van mail nooit tegenhouden.

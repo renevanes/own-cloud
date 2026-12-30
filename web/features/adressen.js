@@ -7,7 +7,7 @@ import { icoon } from "/shared/iconen.js";
 function maak({ api, esc, section }) {
   const root = section("adressen", "Domeinen en adressen");
   let d = null;
-  const UITLEG = { code: "Bewijs dat het domein van jou is", mx: "Mail ontvangen", spf: "Versturen mag vanaf jouw cloud", dkim: "Handtekening onder je mail", dmarc: "Beleid tegen vervalsing", outlook: "Outlook stelt zichzelf in", thunderbird: "Thunderbird stelt zichzelf in" };
+  const UITLEG = { code: "Bewijs dat het domein van jou is", mx: "Mail ontvangen", spf: "Versturen mag vanaf jouw cloud", dkim: "Handtekening onder je mail", dmarc: "Beleid tegen vervalsing", outlook: "Outlook stelt zichzelf in", thunderbird: "Thunderbird stelt zichzelf in", sts: "Mail alleen over een veilige verbinding", "sts-web": "Waar het beleid daarvoor staat", tlsrpt: "Verslagen van andere mailservers" };
 
   function venster(titel, html) {
     const dialog = document.createElement("dialog"); dialog.className = "dlg groep-dlg"; document.body.append(dialog); dialog.onclose = () => dialog.remove();

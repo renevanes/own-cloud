@@ -1,6 +1,7 @@
 import { icoon } from "/shared/iconen.js";
 import { deelScherm, leeg } from "/shared/deelscherm.js";
 import { schermHoogte } from "/shared/schermhoogte.js";
+import { maakBuiten } from "./tickets/buiten.js";
 import { maakCijfers } from "./tickets/cijfers.js";
 import { maakDetail } from "./tickets/detail.js";
 import { hoeWerktHet, maakInstellen } from "./tickets/instellen.js";
@@ -22,14 +23,14 @@ export function createTickets(kit) {
   /** Een mens, of de cloud zelf. */
   const heet = (w) => (w === null || w.naam === null ? "Iemand die weg is" : w.id === 0 ? "Je cloud" : esc(w.naam));
   const ctx = { ds, zet, api, esc, me, melding, delen, dlg, ga, vak, $, st, knop, heet, probeer, dag, teken: (o) => teken(o), vervang: (sub) => { history.replaceState(history.state, "", `#deel/tickets/${sub}`); return show(sub); } };
-  const melden = maakMelden(ctx), detail = maakDetail(ctx), cijfers = maakCijfers(ctx), instellen = maakInstellen(ctx);
+  ctx.buiten = maakBuiten(ctx); const melden = maakMelden(ctx), detail = maakDetail(ctx), cijfers = maakCijfers(ctx), instellen = maakInstellen(ctx);
   $(".tk-erbij").onclick = () => ga("nieuw");
 
   // ───────── De lijsten ─────────
   const merk = (t) => (t.akkoord === "gevraagd" ? "Wacht op akkoord" : STAND[t.stand]);
   /** Eén regel. `mijn`: gezien door wie het meldde; anders door wie het oplost, met de tijd die er nog is. */
   function regel(t, mijn) {
-    const sub = mijn ? [t.akkoord === "gevraagd" ? "Wacht op akkoord" : VOORMIJ[t.stand], dag(t.gewijzigd)] : [t.voorrang === 1 ? `<span class="tk-merk">${VOORRANG[1]}</span>` : "", heet(t.melder), t.stand === "nieuw" ? "" : merk(t), t.wie && t.wie.id !== me().id ? esc(t.wie.naam) : ""];
+    const sub = mijn ? [t.akkoord === "gevraagd" ? "Wacht op akkoord" : VOORMIJ[t.stand], dag(t.gewijzigd)] : [t.verdacht ? `<span class="tk-merk">Lijkt op spam</span>` : "", t.voorrang === 1 ? `<span class="tk-merk">${VOORRANG[1]}</span>` : "", heet(t.melder), t.stand === "nieuw" ? "" : merk(t), t.wie && t.wie.id !== me().id ? esc(t.wie.naam) : ""];
     const rechts = mijn ? "" : t.klaarVoor && !["opgelost", "dicht"].includes(t.stand) ? `<span class="tk-tijd" ${t.laat ? "data-laat" : ""}>${nog(t.klaarVoor)}</span>` : "";
     const nu = mijn && ["wacht", "opgelost"].includes(t.stand);
     return `<li><a class="file-row" href="#deel/tickets/${t.id}" ${t.nieuw ? "data-nieuw" : ""}><span class="tegel" ${!mijn && t.voorrang < 3 ? `data-voorrang="${t.voorrang}"` : ""}>${icoon(TEKEN[t.soort])}</span><span class="grow"><b>${esc(t.titel)}</b><small>${nu ? `<span class="tk-nu">${sub[0]}</span> · ${sub[1]}` : sub.filter(Boolean).join(" · ")}</small></span>${t.nieuw ? `<i class="tk-stip" role="img" aria-label="Er is iets nieuws"></i>` : ""}${rechts}</a></li>`;
@@ -87,7 +88,7 @@ export function createTickets(kit) {
   vak.addEventListener("click", async (e) => {
     const b = e.target.closest("[data-doe],[data-blad],[data-zeef]"); if (!b || b.closest("[data-eigen]")) return; const d = b.dataset;
     if (d.blad) { ds.blad += Number(d.blad); return teken(); } if (d.zeef) { st.filter = d.zeef; ds.blad = 0; return teken(); }
-    b.disabled = true; await probeer(() => (doe[d.doe] ?? detail.doe[d.doe] ?? melden.doe[d.doe] ?? cijfers.doe[d.doe] ?? instellen.doe[d.doe])?.(d, b)); if (b.isConnected) b.disabled = false;
+    b.disabled = true; await probeer(() => (doe[d.doe] ?? detail.doe[d.doe] ?? melden.doe[d.doe] ?? cijfers.doe[d.doe] ?? instellen.doe[d.doe] ?? ctx.buiten.doe[d.doe])?.(d, b)); if (b.isConnected) b.disabled = false;
   });
   vak.addEventListener("input", (e) => { if (e.target.name === "q" && e.target.closest(".tk-zeef")) { clearTimeout(klok); klok = setTimeout(async () => { st.q = e.target.value.trim(); ds.blad = 0; const n = ds.past(66, 390), r = await probeer(() => haal({ van: st.filter === "klaar" ? "loket" : st.filter, stand: st.filter === "klaar" ? "klaar" : "open", ...(st.loket ? { loket: st.loket } : {}), ...(st.q ? { q: st.q } : {}) }, n)), el = $(".tk-rest"); if (r && el) el.innerHTML = rest(r, n); }, 250); } });
   vak.addEventListener("change", (e) => { if (e.target.name === "loket" && e.target.closest(".tk-zeef")) { st.loket = Number(e.target.value); ds.blad = 0; teken(); } });

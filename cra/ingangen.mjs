@@ -33,6 +33,8 @@ export const WEB = [
     adressen: ["/dav", "/.well-known/caldav", "/.well-known/carddav"] },
   { id: "mailinstellen", deel: "server", naam: "Mailprogramma's stellen zichzelf in", slot: "Geeft alleen de naam van de server en de poorten. Inloggen gaat altijd met een app-wachtwoord.", risicos: ["teveel"],
     adressen: ["/autodiscover", "/mail/config-v1.1.xml", "/mailprogramma/mag", "/.well-known/autoconfig", "/.well-known/client-autoconfig.xml"] },
+  { id: "mailbeleid", deel: "server", naam: "Andere mailservers lezen hoe ze mail aan deze cloud bezorgen", slot: "Staat uit tot de eigenaar het klaarzet. Vaste tekst met de naam van de mailserver, en een grens per bezoeker.", risicos: ["teveel", "onderweg"],
+    adressen: ["/.well-known/mta-sts.txt"] },
   { id: "andere-cloud", deel: "server", naam: "Delen met een andere cloud", slot: "Staat uit tot iemand het gebruikt. Elke deling heeft een eigen sleutel, en elk verzoek wordt opnieuw nagekeken.", risicos: ["koppeling", "springplank", "invoer"],
     adressen: ["/ocm", "/ocm-provider", "/.well-known/ocm"] },
   { id: "meebeslissen", deel: "server", naam: "Een telefoon die meebeslist bij een storing", slot: "Een eigen sleutel die alleen kan stemmen.", risicos: ["uitval", "sleutels"], adressen: ["/scheids/lijn"] },

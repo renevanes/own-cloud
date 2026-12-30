@@ -189,6 +189,7 @@ export const VOLGT = [
   ["bedrijfover", "gebruikers", "Is alles overgezet, dan geef je iedereen een uitnodiging. Die maak je bij Gebruikers.", "gebruikers"],
   ["bedrijfover", "adressen", "Zet je daarna je domein over, dan komt nieuwe mail op je oude adressen in je eigen cloud.", "adressen"],
   ["adressen", "mail", "Staat je domein goed, dan kies je bij Mailadres en verzenden hoe mail naar buiten gaat."],
+  ["mailklaar", "mail", "Is alles nagekeken bij Klaar voor mail naar buiten, dan zet je mail aan bij Mailadres en verzenden."],
 
   // Een cloud met meer mensen inrichten. Je bedrijf inrichten laat zijn eigen stappen zelf al zien
   ["gebruikers", "groepen", "Staan je mensen erin, dan zet je ze bij elkaar in een groep met een eigen map en agenda."],

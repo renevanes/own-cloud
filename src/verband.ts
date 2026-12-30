@@ -18,6 +18,8 @@ import { buitenstem } from "./zekerheid/meebeslist.js";
 import { laatstGelukt } from "./cluster/testuitslag.js";
 import { db } from "./db.js";
 import { nogTeDoen } from "./doen.js";
+import { mailOutOpen } from "./mail/slot.js";
+import { laatste } from "./mailklaar/nakijken.js";
 import { alleGroepen, gast } from "./groepen/index.js";
 import { keuzesNu } from "./inrichten/index.js";
 import { heeftTweedeStap } from "./security/eisen.js";
@@ -59,6 +61,8 @@ export function nuVan(me: number): Record<string, string> {
   uit.gebruikers = mensen === 1 ? "Alleen jij" : `${mensen} mensen`;
   if (groepen) uit.groepen = groepen === 1 ? "1 groep" : `${groepen} groepen`;
   if (gasten) uit.gasten = gasten === 1 ? "1 gast" : `${gasten} gasten`;
+  const nagekeken = laatste(), teDoen = nagekeken?.punten.filter((p) => p.stand === "mis").length; uit.mailklaar = !nagekeken ? "Nog niet nagekeken" : teDoen ? (teDoen === 1 ? "1 punt te doen" : `${teDoen} punten te doen`) : "Alles klaar";
+  uit.mail = mailOutOpen() ? "Mail naar buiten aan" : "Mail naar buiten dicht";
   if (!svc?.db || !runtime.enabled) return uit;
   const v = voorkeur(svc);
   uit.profiel = Object.values(svc.cfg.providers).some((x) => x.api) ? "Via je aanbieder" : PROFIELEN.find((x) => x.id === v?.profiel)?.naam ?? "Nog niet gekozen";

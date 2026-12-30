@@ -7,6 +7,7 @@ import { db, getSetting } from "../db.js";
 import { zonderDomein } from "../adres.js";
 import { config } from "../config.js";
 import { net } from "../health.js";
+import { stsNamen } from "../mailklaar/beleid.js";
 import { mailDomain } from "../users.js";
 
 export const PROGRAMMAS = { thunderbird: "autoconfig", outlook: "autodiscover" } as const;
@@ -20,8 +21,8 @@ export function mailDomeinen(): string[] {
   const extra = db.prepare("SELECT domein FROM domeinen WHERE bewezen IS NOT NULL ORDER BY gemaakt, domein").pluck().all() as string[];
   return [...new Set([mailDomain(), ...config.mailDomains, ...extra])].filter((d) => d && !zonderDomein(d));
 }
-/** Alle namen waar de webserver op let. Leeg als de eigenaar dit uitzette. */
-export const mailnamen = () => (zoektZelf() ? mailDomeinen().flatMap((d) => Object.values(PROGRAMMAS).map((p) => `${p}.${d}`)) : []);
+/** Alle namen waar de webserver op let: die voor mailprogramma's, tenzij de eigenaar dat uitzette, en die van het beleid voor veilige mail (src/mailklaar). */
+export const mailnamen = () => [...(zoektZelf() ? mailDomeinen().flatMap((d) => Object.values(PROGRAMMAS).map((p) => `${p}.${d}`)) : []), ...stsNamen()];
 
 // ───────── Wijst de naam hierheen? ─────────
 

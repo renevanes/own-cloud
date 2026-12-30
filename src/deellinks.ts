@@ -6,9 +6,10 @@ import type { FastifyInstance } from "fastify";
 import { dagHier } from "./dag.js";
 import { db } from "./db.js";
 import { requireAuth, uid } from "./auth.js";
+import { OWNER_ID } from "./users.js";
 import { linksVan } from "./bestanden/linkslot.js";
 
-export interface Deellink { soort: "bestand" | "album" | "ontvangen" | "boeken" | "offerte" | "uren" | "vragen" | "klant" | "bestellen" | "tekenen" | "geheim"; naam: string; tot: number | null; aantal: number; slot: boolean; weg: string }
+export interface Deellink { soort: "bestand" | "album" | "ontvangen" | "boeken" | "offerte" | "uren" | "vragen" | "klant" | "bestellen" | "melden" | "tekenen" | "geheim"; naam: string; tot: number | null; aantal: number; slot: boolean; weg: string }
 
 export function mijnDeellinks(me: number, nu = Date.now()): Deellink[] {
   type Rij = { id: string; van: number; naam: string; tot: number; aantal: number; slot: number };
@@ -24,6 +25,9 @@ export function mijnDeellinks(me: number, nu = Date.now()): Deellink[] {
       .map((p) => ({ soort: "boeken" as const, naam: p.titel, tot: null, aantal: p.aantal, slot: false, weg: `/api/boeken/${p.id}` })),
     ...(db.prepare("SELECT f.id, f.titel, (SELECT COUNT(*) FROM bestellingen b WHERE b.formulier_id=f.id AND b.status!='verdacht') AS aantal FROM bestelformulieren f WHERE f.user_id=? AND f.aan=1 ORDER BY f.gemaakt").all(me) as { id: string; titel: string; aantal: number }[])
       .map((f) => ({ soort: "bestellen" as const, naam: f.titel, tot: null, aantal: f.aantal, slot: false, weg: `/api/bestelformulieren/${f.id}` })),
+    // Het formulier van een loket (src/tickets/buiten.ts) hoort bij de cloud, en staat dus bij de eigenaar.
+    ...(me !== OWNER_ID ? [] : db.prepare("SELECT l.id, l.naam, (SELECT COUNT(*) FROM tickets t JOIN ticket_buiten x ON x.ticket_id=t.id WHERE t.loket=l.id AND x.via IN ('link','klant')) AS aantal FROM ticket_loket_buiten b JOIN ticket_loketten l ON l.id=b.loket WHERE l.weg=0 AND (b.link=1 OR b.klantpagina=1) ORDER BY l.id").all() as { id: number; naam: string; aantal: number }[])
+      .map((l) => ({ soort: "melden" as const, naam: l.naam, tot: null, aantal: l.aantal, slot: false, weg: `/api/toegang/melden/${l.id}` })),
     ...(db.prepare("SELECT id, nummer, geldig_tot FROM offertes WHERE user_id=? AND status='open' AND token IS NOT NULL AND geldig_tot>=? ORDER BY geldig_tot").all(me, dagHier(nu)) as { id: string; nummer: string; geldig_tot: string }[])
       .map((o) => ({ soort: "offerte" as const, naam: o.nummer, tot: Date.parse(`${o.geldig_tot}T23:59:59Z`), aantal: 0, slot: false, weg: `/api/offertes/${o.id}/link` })),
     ...(db.prepare("SELECT u.id, u.gemaakt, k.naam FROM urenbriefjes u JOIN klanten k ON k.id = u.klant_id WHERE u.user_id=? AND u.status='open' AND u.token IS NOT NULL AND u.gemaakt>? ORDER BY u.gemaakt DESC").all(me, nu - 60 * 864e5) as { id: string; naam: string; gemaakt: number }[])

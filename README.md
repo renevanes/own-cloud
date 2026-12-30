@@ -171,9 +171,12 @@ docker compose up -d --build
 docker compose exec app node dist/setPassword.js   # je inlogwachtwoord instellen
 ```
 
-Open `https://cloud.jouwdomein.nl` en log in. Caddy haalt automatisch certificaten op. Na de eerste start van Caddy éénmalig `docker compose restart app`, zodat de mailserver het certificaat voor STARTTLS oppakt (en daarna eens per maand, bijv. via cron).
+Open `https://cloud.jouwdomein.nl` en log in. Caddy haalt automatisch certificaten op, en de mailserver pakt een nieuw certificaat binnen een minuut op.
 
-Test je mail-setup met [mail-tester.com](https://www.mail-tester.com) — streef naar 10/10.
+Kijk bij Mijn cloud, Domein en mail, **Klaar voor mail naar buiten** na of alles goed staat (`src/mailklaar`): de handtekening, de versleuteling, je IP-adres en
+je DNS. Er gaat dan geen bericht weg. Daar liggen ook de regels klaar voor MTA-STS (andere mailservers bezorgen alleen over een veilige verbinding bij jou) en
+TLS-RPT (hun verslagen daarover). Pas daarna zet je mail naar buiten aan, bij Mailadres en verzenden. Test hem dan met
+[mail-tester.com](https://www.mail-tester.com) en streef naar 10/10.
 
 ### 4. Je Google-data verhuizen
 

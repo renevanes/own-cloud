@@ -1,5 +1,4 @@
 import crypto from "node:crypto";
-import dns from "node:dns/promises";
 import fs from "node:fs";
 import nodemailer from "nodemailer";
 import { config } from "../config.js";
@@ -9,7 +8,7 @@ import { extraAdressen, extraDomein, wieHeeft } from "../domeinen/index.js";
 import { postvakOpAdres } from "../postvakken/toegang.js";
 import { assertMailOut } from "./slot.js";
 import { verstuur } from "./streng.js";
-import { bestemmingen, naarAdres } from "./bestemming.js";
+import { weg } from "./bestemming.js"; import { eisVan, nietVeilig } from "./mtasts.js";
 import { vertaalBericht } from "../taal/berichten.js";
 import { taalVoor } from "../taal/gebruiker.js";
 import { mailSettings, ownAddress } from "./instellingen.js";
@@ -63,7 +62,7 @@ export function senderFor(userId: number, van?: string): { from: string; relay: 
   return { from: display, relay };
 }
 
-function envelopeFrom(from: string) {
+export function envelopeFrom(from: string) {
   const m = /<([^>]+)>/.exec(from);
   return m ? m[1] : from;
 }
@@ -136,17 +135,19 @@ export async function deliverDirect(raw: Buffer, recipients: string[], from = ma
   }
   const errors: string[] = [];
   for (const [domain, rcpts] of byDomain) {
-    let mxs = (await dns.resolveMx(domain).catch(() => [])).sort((a, b) => a.priority - b.priority).map((m) => m.exchange);
+    let mxs = (await weg.mx(domain).catch(() => [])).sort((a, b) => a.priority - b.priority).map((m) => m.exchange);
     if (!mxs.length) mxs = [domain];
+    // Vraagt dit domein zelf om een veilige verbinding, dan alleen zo, en alleen bij de servers die het noemt.
+    const eis = await eisVan(domain), onveilig = () => nietVeilig(domain);
     let ok = false;
     let lastError: Error | undefined;
     // Elke server op elk van zijn adressen. Is een server niet te vinden, dan gaat dat als fout de lijst in en komt de volgende.
     const plekken: { host: string; adres: string | null; fout?: Error }[] = [];
-    for (const host of mxs) try { plekken.push(...(await bestemmingen(host)).map((adres) => ({ host, adres }))); } catch (e) { plekken.push({ host, adres: null, fout: e as Error }); }
+    for (const host of mxs) try { if (eis && !eis.mag(host)) throw onveilig(); plekken.push(...(await weg.bestemmingen(host)).map((adres) => ({ host, adres }))); } catch (e) { plekken.push({ host, adres: null, fout: e as Error }); }
     for (const { host, adres, fout } of plekken) {
       try {
         if (!adres) throw fout;
-        const delivered = await verstuur({ ...naarAdres(host, adres), name: config.hostname, secure: false, connectionTimeout: 20000 }, { envelope: { from: envelopeFrom(from), to: rcpts }, raw });
+        const delivered = await verstuur({ ...weg.naarAdres(host, adres), name: config.hostname, secure: false, connectionTimeout: 20000 }, { envelope: { from: envelopeFrom(from), to: rcpts }, raw }, eis ? onveilig : undefined);
         if (!delivered.accepted?.length) throw Object.assign(new Error("Ontvanger niet geaccepteerd"), { responseCode: 550 });
         ok = true;
         break;
