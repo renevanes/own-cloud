@@ -179,6 +179,8 @@ export function techniekRoutes(app: FastifyInstance) {
     },
     ...Object.fromEntries(HERSTEL.map((h) => [h, async () => { if (!clusterHealth.fix) throw fout(400, "Dit kan niet vanzelf bij deze cloud"); try { return { bericht: await clusterHealth.fix(h) }; } catch (e) { throw fout(502, (e as Error).message); } }])),
   };
+  // Opzoeken in deze lijst en nergens anders: een naam die er niet in staat doet dus niets.
+  const doen = new Map(Object.entries(DOE));
   const kies = (keuze: "door" | "terug") => { try { kiesProef(eis(), keuze); } catch (e) { throw fout(409, (e as Error).message); } };
   async function geefAntwoord(id: string | undefined, ja: boolean): Promise<Gedaan> {
     const svc = eis(), v = vragen(svc).find((x) => x.id === id && magAntwoorden(x));
@@ -190,9 +192,11 @@ export function techniekRoutes(app: FastifyInstance) {
 
   app.post<{ Body: Opdracht }>("/api/techniek/doe", {
     preHandler: [requireTechniek, requireStap],
-    schema: { body: object({ wat: { type: "string", enum: Object.keys(DOE) }, server: string(80), versie: string(20), vraag: string(200), soort: { type: "string", enum: ["data", "witness"] }, size: string(80), schijf: { type: ["integer", "null"], minimum: 1, maximum: 100_000 }, bedrag: { type: "number", minimum: 0, maximum: 100_000 } }, ["wat"]) },
+    schema: { body: object({ wat: { type: "string", enum: [...doen.keys()] }, server: string(80), versie: string(20), vraag: string(200), soort: { type: "string", enum: ["data", "witness"] }, size: string(80), schijf: { type: ["integer", "null"], minimum: 1, maximum: 100_000 }, bedrag: { type: "number", minimum: 0, maximum: 100_000 } }, ["wat"]) },
   }, async (req, reply) => {
-    const wie = persoon(req), { wat } = req.body, r = await DOE[wat](req.body, wie, reply); opnieuw();
+    const wie = persoon(req), { wat } = req.body, doe = doen.get(wat);
+    if (!doe) throw fout(400, "Dit kan niet vanzelf bij deze cloud");
+    const r = await doe(req.body, wie, reply); opnieuw();
     if (wat !== "kijken") schrijf(wie, { soort: "techniek-doet", over: OWNER_ID, detail: r.over ? `${wat}|${r.over}` : wat });
     if (r.meld && wie !== OWNER_ID) meld(OWNER_ID, "cloud.techniek", { titel: r.meld[0], tekst: r.meld[1], link: LINK });
     return { ok: true, bericht: r.bericht };
