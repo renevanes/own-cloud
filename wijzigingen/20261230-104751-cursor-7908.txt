@@ -1,2 +1,0 @@
-Neemt iemand de mail van een ander over, dan heeft je reserveserver nu meteen precies hetzelfde. Eerst miste die soms labels, geblokkeerde afzenders, wat het spamfilter leerde en wie een gesprek op zich nam.
-Je servers kijken na deze update één keer of ze in zulke gegevens gelijk zijn en vullen aan wat er mist. Je hoeft niets te doen.
