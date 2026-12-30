@@ -29,10 +29,10 @@ type Basis struct {
 	Sinds   int64  `json:"u,omitempty"` // zo lang staat de inhoud hier al, in seconden; alleen als er lege bestanden kunnen zijn
 }
 
-// wens: alles in deze map hoort op deze computer te staan, of juist pas als iemand het opent.
+// wens is wat iemand in het venster koos voor een map, zolang het nog niet gedaan is.
 type wens struct {
-	ID   int64 `json:"i"`
-	Hier bool  `json:"a,omitempty"`
+	ID  int64 `json:"i"`
+	Hoe Hoe   `json:"a,omitempty"`
 }
 
 type regel struct {
@@ -51,7 +51,7 @@ type geheugen struct {
 	f       *os.File
 	alles   map[int64]*Basis
 	in      map[int64]map[int64]*Basis
-	wensen  map[int64]bool
+	wensen  map[int64]Hoe
 	hoogst  int64 // het hoogste nummer dat de cloud ooit uitdeelde
 	wacht   bytes.Buffer
 	regels  int
@@ -76,7 +76,7 @@ func openGeheugen(pad string) (*geheugen, error) {
 	return g, g.schrijfHeel()
 }
 func (g *geheugen) leeg() {
-	g.alles, g.in, g.wensen, g.hoogst, g.bestand = map[int64]*Basis{}, map[int64]map[int64]*Basis{}, map[int64]bool{}, 0, 0
+	g.alles, g.in, g.wensen, g.hoogst, g.bestand = map[int64]*Basis{}, map[int64]map[int64]*Basis{}, map[int64]Hoe{}, 0, 0
 }
 func (g *geheugen) lees(b []byte) bool {
 	s := bufio.NewScanner(bytes.NewReader(b))
@@ -110,7 +110,7 @@ func (g *geheugen) lees(b []byte) bool {
 		case v.Hoogst > 0:
 			g.hoogst = v.Hoogst
 		case v.Wens != nil:
-			g.wensen[v.Wens.ID] = v.Wens.Hier
+			g.wensen[v.Wens.ID] = v.Wens.Hoe
 		case v.Klaar > 0:
 			delete(g.wensen, v.Klaar-1)
 		}
@@ -162,9 +162,9 @@ func (g *geheugen) Weg(id int64) {
 		g.noteer(regel{Weg: id})
 	}
 }
-func (g *geheugen) ZetWens(id int64, hier bool) {
-	g.wensen[id] = hier
-	g.noteer(regel{Wens: &wens{id, hier}})
+func (g *geheugen) ZetWens(id int64, hoe Hoe) {
+	g.wensen[id] = hoe
+	g.noteer(regel{Wens: &wens{id, hoe}})
 }
 func (g *geheugen) WensKlaar(id int64) {
 	delete(g.wensen, id)
@@ -216,8 +216,8 @@ func (g *geheugen) schrijfHeel() error {
 	for _, e := range g.alles {
 		w.Encode(regel{Zet: e})
 	}
-	for id, hier := range g.wensen {
-		w.Encode(regel{Wens: &wens{id, hier}})
+	for id, hoe := range g.wensen {
+		w.Encode(regel{Wens: &wens{id, hoe}})
 	}
 	f, err := os.OpenFile(g.pad+".nieuw", os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
 	if err != nil {

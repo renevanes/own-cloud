@@ -42,6 +42,7 @@ type taak struct {
 	start   time.Time
 	merk    Merk
 	wees    bool // een leeg bestand dat we niet kennen
+	buiten  bool // en dat niet meer in onze map staat
 	gedaan  atomic.Int64
 	af      bool
 }

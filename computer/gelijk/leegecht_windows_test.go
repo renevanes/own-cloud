@@ -1,7 +1,144 @@
 package gelijk
 
+import (
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"golang.org/x/sys/windows"
+)
+
 // Op Windows doen de proeven het met het echte werk.
 func proefLuik(k Keuze, w Wolk) (*Luik, error) {
-	return OpenLuik(k, "1.0", func() Wolk { return w }, func() {})
+	return OpenLuik(k, Bord{"Eigen Cloud", "1.0", `%SystemRoot%\system32\imageres.dll,-1043`}, func() Wolk { return w }, func() {})
 }
 func geschreven(string) {}
+
+// ander laat een ander programma iets doen. Dat is het echte werk: wijzelf mogen een leeg bestand niet eens lezen.
+func ander(t *testing.T, opdracht string, a ...any) string {
+	t.Helper()
+	c := exec.Command("powershell", "-NoProfile", "-NonInteractive", "-Command", "$ErrorActionPreference='Stop'; "+fmt.Sprintf(opdracht, a...))
+	b, err := c.CombinedOutput()
+	if err != nil {
+		t.Fatalf("%s: %v %s", c.Args[4], err, b)
+	}
+	return strings.TrimSpace(string(b))
+}
+func vrij(t *testing.T, pad string) (n uint64) {
+	if err := windows.GetDiskFreeSpaceEx(tekst(pad), &n, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
+func TestEchtOpenen(t *testing.T) {
+	x := nieuweProef(t)
+	for _, n := range []string{"brief.txt", "Uit/een.txt", "Uit/diep/twee.txt", "los eruit.txt", "Map/a.txt", "Map/b.txt", "bin.txt", "Binmap/c.txt", "blijft.txt"} {
+		x.c.schrijf(n, "inhoud van "+n)
+	}
+	x.maakLicht()
+	x.gelijk()
+	leeg := func(wil bool, namen ...string) {
+		t.Helper()
+		for _, n := range namen {
+			if x.isLeeg(n) != wil {
+				t.Fatalf("%s: leeg hoort %v te zijn", n, wil)
+			}
+		}
+	}
+	leeg(true, "brief.txt", "Uit/diep/twee.txt", "Map/a.txt")
+	lees := func(rel string) string { t.Helper(); return ander(t, "[IO.File]::ReadAllText('%s')", x.naar(rel)) }
+	if _, err := os.ReadFile(x.naar("brief.txt")); err == nil {
+		t.Fatal("zelf horen we een leeg bestand niet te lezen")
+	}
+	if s := lees("brief.txt"); s != "inhoud van brief.txt" {
+		t.Fatalf("geopend: %q", s)
+	}
+	x.gelijk()
+	leeg(false, "brief.txt")
+
+	// Bewerken, en daarna weer leeg: het is dan de nieuwe versie die binnenkomt, ook al is die langer.
+	ander(t, "[IO.File]::WriteAllText('%s', 'een heel stuk langer dan wat er eerst in stond')", x.naar("brief.txt"))
+	x.gelijk()
+	x.p.Kies(0, Vrijmaken)
+	x.gelijk()
+	leeg(true, "brief.txt")
+	if s := lees("brief.txt"); s != "een heel stuk langer dan wat er eerst in stond" {
+		t.Fatalf("na het bewerken: %q", s)
+	}
+
+	// Wat iemand in Verkenner kiest zijn kenmerken: P is altijd hier, U is ruimte vrijmaken.
+	ander(t, "attrib +P -U '%s' /D", x.naar("Map"))
+	x.gelijk()
+	leeg(false, "Map/a.txt", "Map/b.txt")
+	x.p.Kies(0, Vrijmaken)
+	x.gelijk()
+	leeg(false, "Map/a.txt")
+	ander(t, "attrib -P +U '%s' /D; attrib -P +U '%s'; attrib -P +U '%s'", x.naar("Map"), x.naar("Map/a.txt"), x.naar("Map/b.txt"))
+	x.gelijk()
+	leeg(true, "Map/a.txt", "Map/b.txt")
+
+	// Uit de map halen: daar hoort alles compleet aan te komen, en pas dan gaat het in de cloud weg.
+	buiten := t.TempDir()
+	ander(t, "Move-Item '%s' '%s'; Move-Item '%s' '%s'", x.naar("los eruit.txt"), buiten, x.naar("Uit"), buiten)
+	x.gelijk()
+	for _, n := range []string{"los eruit.txt", "Uit/een.txt", "Uit/diep/twee.txt"} {
+		if b, err := os.ReadFile(filepath.Join(buiten, filepath.FromSlash(n))); err != nil || string(b) != "inhoud van "+n {
+			t.Fatalf("buiten de map: %s %q %v", n, b, err)
+		}
+		if x.c.vind(n) != nil {
+			t.Fatalf("%s hoort in de cloud weg te zijn", n)
+		}
+	}
+	// Naar de prullenbak van Windows, zoals Verkenner dat doet.
+	ander(t, "Add-Type -AssemblyName Microsoft.VisualBasic; [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile('%s', 'OnlyErrorDialogs', 'SendToRecycleBin'); [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteDirectory('%s', 'OnlyErrorDialogs', 'SendToRecycleBin')", x.naar("bin.txt"), x.naar("Binmap"))
+	x.gelijk()
+	if x.c.vind("bin.txt") != nil || x.c.vind("Binmap") != nil {
+		t.Fatal("weggegooid hoort weg te zijn")
+	}
+
+	// Niet meer bij een cloud: wat er stond blijft, wat leeg was gaat weg, en in de cloud verandert niets.
+	x.valUit()
+	x.luik.Sluit()
+	x.doe(MaakGewoon(x.k))
+	if b, err := os.ReadFile(x.naar("brief.txt")); err != nil || len(b) != 46 {
+		t.Fatalf("%q %v", b, err)
+	}
+	if _, err := os.Stat(x.naar("blijft.txt")); err == nil {
+		t.Fatal("een leeg bestand hoort weg te zijn")
+	}
+	was := len(x.c.plat())
+	x.open()
+	x.gelijk()
+	leeg(true, "blijft.txt")
+	if len(x.c.plat()) != was {
+		t.Fatal("in de cloud mag er niets weg zijn")
+	}
+}
+
+func TestHonderdGigabyte(t *testing.T) {
+	x := nieuweProef(t)
+	for i := range 2000 {
+		id := x.c.schrijf(fmt.Sprintf("Films %d/deel %d.mp4", i%20, i), fmt.Sprint(i))
+		r := x.c.rijen[id]
+		r.Grootte = 50_000_000
+		x.c.rijen[id] = r
+	}
+	x.maakLicht()
+	voor := vrij(t, x.pad)
+	for range 5 {
+		x.doe(x.ronde())
+	}
+	if s := x.p.Toestand(); s.Leeg != 2000 || s.LeegBytes != 100_000_000_000 || !s.Gelijk {
+		t.Fatalf("%+v", s)
+	}
+	if d, err := os.Stat(x.naar("Films 3/deel 3.mp4")); err != nil || d.Size() != 50_000_000 {
+		t.Fatal(d, err)
+	}
+	if na := vrij(t, x.pad); na+50_000_000 < voor {
+		t.Fatalf("100 GB zichtbaar kost %d MB", (voor-na)/1e6)
+	}
+}

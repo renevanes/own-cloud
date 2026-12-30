@@ -3,61 +3,28 @@ name: Verken lege bestanden
 on:
   push:
     branches: [claude/project-thread-e13uos]
-    paths: ["computer/gelijk/*windows*", ".github/workflows/verken-leeg.yml"]
+    paths: ["computer/**", ".github/workflows/verken-leeg.yml"]
 permissions:
   contents: read
 concurrency: { group: verken-leeg, cancel-in-progress: true }
 jobs:
   verken:
     runs-on: windows-11-arm
-    timeout-minutes: 12
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        wat: [echt, verhalen, rest]
     defaults:
       run: { shell: bash }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - run: cd computer && go test -count=1 -timeout 5m -run 'TestVerkenKort' -v ./gelijk
-      - if: always()
-        name: Wat Windows zelf in het register zet
-        shell: powershell
-        run: |
-          Add-Type -AssemblyName System.Runtime.WindowsRuntime
-          [Windows.Storage.Provider.StorageProviderSyncRootManager,Windows.Storage.Provider,ContentType=WindowsRuntime] | Out-Null
-          [Windows.Storage.Provider.StorageProviderSyncRootInfo,Windows.Storage.Provider,ContentType=WindowsRuntime] | Out-Null
-          [Windows.Storage.StorageFolder,Windows.Storage,ContentType=WindowsRuntime] | Out-Null
-          [Windows.Security.Cryptography.CryptographicBuffer,Windows.Security.Cryptography,ContentType=WindowsRuntime] | Out-Null
-          $as = ([System.WindowsRuntimeSystemExtensions].GetMethods() | ? { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' })[0]
-          mkdir C:\proefmap | Out-Null
-          $t = $as.MakeGenericMethod([Windows.Storage.StorageFolder]).Invoke($null, @([Windows.Storage.StorageFolder]::GetFolderFromPathAsync('C:\proefmap'))); $t.Wait(); $map = $t.Result
-          $sid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
-          $i = New-Object Windows.Storage.Provider.StorageProviderSyncRootInfo
-          $i.Id = "ProefNaam!$sid!een"; $i.Path = $map; $i.DisplayNameResource = "Proef Naam"; $i.IconResource = "%SystemRoot%\system32\imageres.dll,-1043"
-          $i.HydrationPolicy = 'Full'; $i.HydrationPolicyModifier = 'None'; $i.PopulationPolicy = 'AlwaysFull'; $i.InSyncPolicy = 'Default'; $i.HardlinkPolicy = 'Allowed'; $i.Version = "1.0"; $i.ShowSiblingsAsGroup = $false; $i.AllowPinning = $true
-          $i.Context = [System.Runtime.InteropServices.WindowsRuntime.WindowsRuntimeBufferExtensions]::AsBuffer([byte[]](1,2,3))
-          $i | Format-List | Out-String
-          [Windows.Storage.Provider.StorageProviderSyncRootManager]::Register($i)
-          reg query "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\SyncRootManager" /s
-          reg query "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Desktop\NameSpace" /s
-          reg query "HKCU\Software\Classes\CLSID" /s
-          reg query "HKCU\Software\SyncEngines" /s
-      - if: always()
-        name: Een plaatje van Verkenner
-        shell: pwsh
-        run: |
-          mkdir C:\buiten | Out-Null
-          $p = Start-Process -PassThru -NoNewWindow -WorkingDirectory computer go -ArgumentList 'test','-count=1','-run','TestBeeld','-v','./gelijk' -RedirectStandardOutput beeld.log
-          foreach ($i in 1..60) { if (Test-Path "$HOME/Eigen Cloud/gewoon.txt") { break }; Start-Sleep 1 }
-          Start-Sleep 2; explorer.exe "$HOME\Eigen Cloud"; Start-Sleep 10
-          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-          function Plaat($n) {
-            $r = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $b = New-Object System.Drawing.Bitmap $r.Width, $r.Height; [System.Drawing.Graphics]::FromImage($b).CopyFromScreen($r.Location, [System.Drawing.Point]::Empty, $r.Size)
-            $b.Save("$PWD/$n.jpg", [System.Drawing.Imaging.ImageFormat]::Jpeg); $t = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD/$n.jpg"))
-            for ($i = 0; $i -lt $t.Length; $i += 4000) { "PLAAT $n " + $t.Substring($i, [Math]::Min(4000, $t.Length - $i)) }
-          }
-          Plaat een
-          $sh = New-Object -ComObject Shell.Application; $m = $sh.Namespace("$HOME\Eigen Cloud")
-          $w = $sh.Windows() | ? { $_.LocationURL -like '*Eigen*' } | Select -First 1
-          if ($w) { $w.Document.SelectItem($m.ParseName('open.txt'), 1); Start-Sleep 1; [System.Windows.Forms.SendKeys]::SendWait('+{F10}'); Start-Sleep 2; Plaat twee; [System.Windows.Forms.SendKeys]::SendWait('{ESC}') }
-          "── uit"; $sh.Namespace('C:\buiten').MoveHere($m.ParseName('uit.txt'), 20); Start-Sleep 2; $sh.Namespace('C:\buiten').MoveHere($m.ParseName('Uit'), 20); Start-Sleep 3
-          "── weg"; Get-Date; $m.ParseName('weg.bin').InvokeVerb('delete'); Start-Sleep 3; Plaat drie; [System.Windows.Forms.SendKeys]::SendWait('{ENTER}'); Start-Sleep 2
-          "── map weg"; Get-Date; $m.ParseName('WegMap').InvokeVerb('delete'); Start-Sleep 3; Plaat vier; [System.Windows.Forms.SendKeys]::SendWait('{ENTER}'); Start-Sleep 2
-          New-Item "$HOME/klaar" | Out-Null; $p.WaitForExit(30000); Get-Content beeld.log
+      - if: matrix.wat == 'echt'
+        timeout-minutes: 4
+        run: cd computer && go test -count=1 -timeout 3m -run 'TestEcht|TestHonderd' -v ./gelijk
+      - if: matrix.wat == 'verhalen'
+        timeout-minutes: 7
+        run: cd computer && time KEREN=60 go test -count=1 -timeout 6m -run 'TestWillekeurig' -v ./gelijk
+      - if: matrix.wat == 'rest'
+        timeout-minutes: 5
+        run: cd computer && go test -count=1 -timeout 4m -skip 'TestWillekeurig|TestEcht|TestHonderd' ./gelijk

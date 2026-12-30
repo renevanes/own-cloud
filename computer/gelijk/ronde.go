@@ -131,8 +131,8 @@ func (p *Paar) Ronde(ctx context.Context) (straks time.Duration, err error) {
 		p.taken = nil
 	}
 	for k, m := range p.mis {
-		// Of we een map mogen lezen zien we elke ronde opnieuw; daar hoeven we niet op te wachten.
-		over := !m.Tot.After(p.nu()) || m.Code == "nietlezen" && r.stop == nil
+		// Of we een map mogen lezen en of een leeg bestand er nog staat zien we elke ronde opnieuw; daar hoeven we niet op te wachten.
+		over := !m.Tot.After(p.nu()) || (m.Code == "nietlezen" || m.Code == "leeg") && r.stop == nil
 		if over && !m.net && p.loopt[k] == nil && !slices.ContainsFunc(p.taken, func(t *taak) bool { return t.sleutel == k }) {
 			delete(p.mis, k) // opnieuw geprobeerd en gelukt, of niet meer nodig
 		}
@@ -301,7 +301,7 @@ func (r *ronde) zoekThuis() {
 	}
 	r.zoekLeeg(kwijt)
 	for _, x := range opPlek {
-		if r.plek[x.e.ID] == nil && x.k.e == nil {
+		if r.plek[x.e.ID] == nil && x.k.e == nil && !r.buiten(x.e) {
 			r.zet(x.k, x.e)
 		}
 	}
@@ -624,7 +624,7 @@ func (r *ronde) mappenHierheen(id int64, m *Knoop) {
 			case bez != nil && bez.e == nil:
 				r.opzij(bez)
 			case bez != nil: // maakt zo plaats, tenzij het zelf in deze map moet
-				if bc, ok := r.rij(bez.e.ID); ok && (cloudWeg(bez.e, bc) || !p.schrijven) && !r.loopt(bez) {
+				if bc, ok := r.rij(bez.e.ID); (ok && (cloudWeg(bez.e, bc) || !p.schrijven) || !ok && r.moetEruit(bez)) && !r.loopt(bez) {
 					r.klemHier = append(r.klemHier, bez)
 				}
 			default:
@@ -646,6 +646,16 @@ func (r *ronde) mappenHierheen(id int64, m *Knoop) {
 		}
 		r.mappenHierheen(c.ID, r.plek[c.ID])
 	}
+}
+
+// moetEruit: deze map gaat hier weg, maar er zit nog iets in dat ergens anders heen moet.
+func (r *ronde) moetEruit(m *Knoop) bool {
+	for _, k := range m.kinderen {
+		if k.e != nil && r.zie(k.e.ID) || r.moetEruit(k) {
+			return true
+		}
+	}
+	return false
 }
 
 // vrijVoor kiest de naam op deze computer voor iets uit de cloud. Staat daar al iets dat plaats kan maken, dan geeft het dat terug.
@@ -1055,7 +1065,7 @@ func (r *ronde) magWegInCloud(id int64, n *int) int {
 			}
 		case c.Sha != e.Sha:
 			return houden
-		case r.misschien[c.ID]:
+		case r.misschien[c.ID] || r.buiten(e):
 			uit = wachten
 		default:
 			*n++
@@ -1146,7 +1156,7 @@ func (r *ronde) gooiWeg() {
 				wat = r.magWegInCloud(c.ID, &n)
 			} else if c.Sha != e.Sha {
 				wat = houden
-			} else if r.misschien[c.ID] {
+			} else if r.misschien[c.ID] || r.buiten(e) {
 				wat = wachten
 			}
 			switch {
@@ -1578,6 +1588,9 @@ func (r *ronde) nieuwHier(n *Knoop) {
 			}
 			return
 		case t == nil: // nieuw aan beide kanten; nieuwInCloud vergelijkt ze
+			if m, ok := r.leegMerk(n); ok && p.boom.Heeft(m.ID) {
+				r.wees(n)
+			}
 			return
 		case r.onbekend[t.ID]:
 			return
@@ -1766,7 +1779,7 @@ func (r *ronde) sha(n *Knoop) (string, bool) {
 	}
 	if n.leeg { // de inhoud lezen we nooit zelf; in het merk staat welke het is
 		m, ok := r.merk(n)
-		return m.Sha, ok && n.e != nil && hoortErbij(m, n.e)
+		return m.Sha, ok
 	}
 	if !r.stil(n) {
 		return "", false

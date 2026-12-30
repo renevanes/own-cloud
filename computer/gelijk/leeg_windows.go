@@ -8,11 +8,11 @@ import (
 	"errors"
 	"hash"
 	"io"
-	"io/fs"
 	"log"
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"syscall"
@@ -20,6 +20,7 @@ import (
 	"unsafe"
 
 	"golang.org/x/sys/windows"
+	"golang.org/x/sys/windows/registry"
 
 	"eigencloud/computer/cloud"
 )
@@ -45,6 +46,8 @@ var (
 	cfPin        = cldapi.NewProc("CfSetPinState")
 	cfInfo       = cldapi.NewProc("CfGetPlaceholderInfo")
 	cfRootInfo   = cldapi.NewProc("CfGetSyncRootInfoByPath")
+	cfRevert     = cldapi.NewProc("CfRevertPlaceholder")
+	openByID     = windows.NewLazySystemDLL("kernel32.dll").NewProc("OpenFileById")
 	cfState      = cldapi.NewProc("CfGetPlaceholderStateFromAttributeTag")
 	laatZien     = windows.NewLazySystemDLL("ntdll.dll").NewProc("RtlSetProcessPlaceholderCompatibilityMode")
 )
@@ -94,11 +97,6 @@ type (
 		vlaggen       uint64 // alleen de onderste helft telt
 		vanaf, lengte int64
 	}
-	cfNaar struct {
-		grootte uint32
-		vlaggen uint64
-		pad     *uint16
-	}
 	cfDoe struct {
 		grootte, soort  uint32
 		verbinding      int64
@@ -112,11 +110,6 @@ type (
 		uitslag       uint32
 		inhoud        *byte
 		vanaf, lengte int64
-	}
-	cfJa struct {
-		grootte, _ uint32
-		vlaggen    uint32
-		uitslag    uint32
 	}
 	cfOpnieuw struct {
 		grootte    uint32
@@ -195,7 +188,7 @@ func windowsTijd(ms int64) int64     { return ms*10_000 + pasNaUnix }
 var aanbieder = windows.GUID{Data1: 0x6a5d2c1e, Data2: 0x3f4b, Data3: 0x4c8a, Data4: [8]byte{0x9b, 0x1e, 0xe1, 0x6e, 0xc1, 0x0d, 0x21, 0x74}}
 
 // 4: geef ons het hele pad. 8: lezen we zelf per ongeluk een leeg bestand, dan is dat een fout en komt niet alles binnen.
-var zelfNiet uintptr = 4 | 8
+const zelfNiet = 4 | 8
 
 type windowsSchil struct {
 	luik *Luik
@@ -217,8 +210,6 @@ var (
 	nummer  atomic.Uint64
 )
 
-var zonderVerhuis uint32 = 11
-
 func terugroepen() {
 	doe := func(f func(*windowsSchil, *cfVraag, unsafe.Pointer)) uintptr {
 		return syscall.NewCallback(func(v *cfVraag, a unsafe.Pointer) uintptr {
@@ -231,38 +222,53 @@ func terugroepen() {
 	tafel = []cfTerug{
 		{0, doe(func(s *windowsSchil, v *cfVraag, a unsafe.Pointer) { s.gevraagd(v, (*cfStuk)(a)) })},
 		{2, doe(func(s *windowsSchil, v *cfVraag, _ unsafe.Pointer) { s.afgebroken(v) })},
-		{zonderVerhuis, doe(func(s *windowsSchil, v *cfVraag, a unsafe.Pointer) { s.verhuist(v, (*cfNaar)(a)) })},
 		{0xFFFFFFFF, 0},
 	}
 }
 
+// KanLeeg: Windows 10 van 2017 en nieuwer.
+func KanLeeg() bool { return cfConnect.Find() == nil }
+
 // OpenLuik meldt de map aan bij Windows en gaat vragen om inhoud beantwoorden.
-func OpenLuik(k Keuze, versie string, wolk func() Wolk, nieuws func()) (*Luik, error) {
-	if cfConnect.Find() != nil {
+func OpenLuik(k Keuze, b Bord, wolk func() Wolk, nieuws func()) (*Luik, error) {
+	if !KanLeeg() {
 		return nil, ErrKanNietLeeg
 	}
+	if err := Klopt(k); err != nil {
+		return nil, err
+	}
 	eenKeer.Do(terugroepen)
+	naam, err := verkennerNaam(k)
+	if err != nil {
+		return nil, err
+	}
+	if van := wortelVan(k.Pad); van != "" && van != naam {
+		return nil, ErrAnderBaas
+	} else if van == "" {
+		if err := zetNieuw(k); err != nil {
+			return nil, err
+		}
+	}
 	l := maakLuik(wolk, nieuws)
 	s := &windowsSchil{luik: l, pad: k.Pad, loopt: map[[2]int64]context.CancelCauseFunc{}, nr: uintptr(nummer.Add(1))}
-	l.s, l.Nieuw = s, !aangemeld(k.Pad)
-	id := []byte(k.ID)
-	reg := cfRegistratie{naam: tekst("Eigen Cloud"), versie: tekst(versie), wortel: &id[0], wortelLengte: uint32(len(id)), aanbieder: aanbieder}
+	l.s = s
+	id := []byte(naam)
+	reg := cfRegistratie{naam: tekst(b.Naam), versie: tekst(b.Versie), wortel: &id[0], wortelLengte: uint32(len(id)), aanbieder: aanbieder}
 	reg.grootte = uint32(unsafe.Sizeof(reg))
 	// Een bestand komt altijd in zijn geheel (2). Zelf leegmaken mag Windows niet: dat doen wij, na onze eigen controle.
 	regels := cfRegels{vullen: 2, opsommen: 3, harde: 1}
 	regels.grootte = uint32(unsafe.Sizeof(regels))
 	waar := tekst(lang(k.Pad))
-	err := hr(cfRegister, adres(waar), adres(&reg), adres(&regels), 1|4)
+	err = hr(cfRegister, adres(waar), adres(&reg), adres(&regels), 1|4)
 	if errors.Is(err, windows.ERROR_INVALID_PARAMETER) { // een oudere Windows 10 kent het laatste veld nog niet
 		regels.grootte -= 4
 		err = hr(cfRegister, adres(waar), adres(&reg), adres(&regels), 1|4)
 	}
 	if err != nil {
-		log.Printf("aanmelden bij Windows: %v", err)
 		if errors.Is(err, cloudAlBaas) || errors.Is(err, windows.ERROR_ACCESS_DENIED) {
-			return nil, ErrAnderBaas
+			return nil, errors.Join(ErrAnderBaas, err)
 		}
-		return nil, ErrKanNietLeeg
+		return nil, errors.Join(ErrKanNietLeeg, err)
 	}
 	luiken.Store(s.nr, s)
 	if err := hr(cfConnect, adres(waar), adres(&tafel[0]), s.nr, zelfNiet, adres(&s.key)); err != nil {
@@ -270,24 +276,89 @@ func OpenLuik(k Keuze, versie string, wolk func() Wolk, nieuws func()) (*Luik, e
 		return nil, err
 	}
 	runtime.KeepAlive(id)
+	if err := verkenner(k, naam, b); err != nil {
+		log.Printf("Verkenner: %v", err) // dan mist alleen het menu met "ruimte vrijmaken" daar
+	}
 	return l, nil
 }
 
-func aangemeld(pad string) bool {
-	var nr int64
-	return hr(cfRootInfo, adres(tekst(lang(pad))), 0, adres(&nr), 8, 0) == nil
+// wortelVan zegt onder welke naam deze map, of een map erboven, al bij Windows aangemeld is.
+func wortelVan(pad string) string {
+	buf := make([]uint64, 1024) // CF_SYNC_ROOT_STANDARD_INFO, met achteraan de naam die de eigenaar meegaf
+	var n uint32
+	if hr(cfRootInfo, adres(tekst(lang(pad))), 1, adres(&buf[0]), uintptr(len(buf)*8), adres(&n)) != nil {
+		return ""
+	}
+	b := unsafe.Slice((*byte)(unsafe.Pointer(&buf[0])), len(buf)*8)
+	const lengte, naam = 1052, 1056
+	k := *(*uint32)(unsafe.Pointer(&b[lengte]))
+	if k == 0 || int(k) > len(b)-naam {
+		return "?"
+	}
+	return string(b[naam : naam+k])
+}
+
+// Hier kijkt Verkenner welke mappen bij een cloud horen. Dan krijgt een bestand een teken (in de cloud, op dit apparaat) en in zijn menu
+// "Altijd behouden op dit apparaat" en "Ruimte vrijmaken". Iedereen mag hier zijn eigen mappen bij zetten.
+const verkennerSleutel = `SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\SyncRootManager`
+
+func persoon() (string, error) {
+	u, err := windows.GetCurrentProcessToken().GetTokenUser()
+	if err != nil {
+		return "", err
+	}
+	return u.User.Sid.String(), nil
+}
+func verkennerNaam(k Keuze) (string, error) {
+	wie, err := persoon()
+	return "EigenCloud!" + wie + "!" + k.ID, err
+}
+func verkenner(k Keuze, naam string, b Bord) error {
+	wie, err := persoon()
+	if err != nil {
+		return err
+	}
+	s, _, err := registry.CreateKey(registry.LOCAL_MACHINE, verkennerSleutel+`\`+naam, registry.SET_VALUE|registry.CREATE_SUB_KEY)
+	if err != nil {
+		return err
+	}
+	defer s.Close()
+	w, _, err := registry.CreateKey(s, "UserSyncRoots", registry.SET_VALUE)
+	if err != nil {
+		return err
+	}
+	defer w.Close()
+	if err := errors.Join(s.SetExpandStringValue("DisplayNameResource", b.Naam), s.SetExpandStringValue("IconResource", b.Icoon), s.SetDWordValue("Flags", 34), w.SetStringValue(wie, k.Pad)); err != nil {
+		return err
+	}
+	verkennerKijk(k.Pad)
+	return nil
+}
+func verkennerKijk(pad string) {
+	windows.NewLazySystemDLL("shell32.dll").NewProc("SHChangeNotify").Call(0x1000, 5, adres(tekst(pad)), 0) // deze map is veranderd
 }
 
 // MaakGewoon meldt de map af. Wat leeg was gaat weg van deze computer (het staat in de cloud), de rest wordt een gewoon bestand.
-func MaakGewoon(pad string) error {
-	if cfUnregister.Find() != nil {
+func MaakGewoon(k Keuze) error {
+	if !KanLeeg() {
 		return nil
 	}
-	err := hr(cfUnregister, adres(tekst(lang(pad))))
-	if errors.Is(err, cloudGeenWortel) || errors.Is(err, fs.ErrNotExist) {
-		return nil
+	naam, err := verkennerNaam(k)
+	if err != nil {
+		return err
 	}
-	return err
+	if wortelVan(k.Pad) == naam {
+		if err := zetNieuw(k); err != nil { // stopt dit halverwege, dan mag wat al weg is niet op weggooien lijken
+			return err
+		}
+		if err := hr(cfUnregister, adres(tekst(lang(k.Pad)))); err != nil {
+			return err
+		}
+	}
+	registry.DeleteKey(registry.LOCAL_MACHINE, verkennerSleutel+`\`+naam+`\UserSyncRoots`)
+	registry.DeleteKey(registry.LOCAL_MACHINE, verkennerSleutel+`\`+naam)
+	verkennerKijk(k.Pad)
+	return nil
 }
 
 func (s *windowsSchil) sluit() {
@@ -310,9 +381,8 @@ func (s *windowsSchil) gevraagd(v *cfVraag, a *cfStuk) {
 	var m Merk
 	err := json.Unmarshal(unsafe.Slice(v.merk, v.merkLengte), &m)
 	pad := windows.UTF16PtrToString(v.volume) + windows.UTF16PtrToString(v.pad)
-	d := &aanWindows{doe: cfDoe{verbinding: v.verbinding, sleutel: v.sleutel, vraag: v.vraag}, grootte: v.bestandGrootte, van: a.vanaf, tot: a.vanaf + a.lengte}
+	d := &aanWindows{doe: cfDoe{verbinding: v.verbinding, sleutel: v.sleutel, vraag: v.vraag}, grootte: m.Grootte, van: a.vanaf, tot: a.vanaf + a.lengte}
 	d.doe.grootte = uint32(unsafe.Sizeof(d.doe))
-	log.Printf("PROEF gevraagd %s: bestand %d, vanaf %d, lengte %d, merk %d", pad, v.bestandGrootte, a.vanaf, a.lengte, m.Grootte)
 	ctx, stop := context.WithCancelCause(context.Background())
 	k := [2]int64{v.sleutel, v.vraag}
 	s.mu.Lock()
@@ -491,19 +561,6 @@ func (d *aanWindows) opnieuw(m Merk, gewijzigd int64) error {
 	p.grootte = uint32(unsafe.Sizeof(p))
 	d.doe.soort = 3
 	return hr(cfExecute, adres(&d.doe), adres(&p))
-}
-
-// verhuist: een bestand gaat naar een andere plek. Binnen de map mag dat gewoon. Gaat een leeg bestand eruit, dan moet de inhoud eerst binnen
-// zijn: buiten de map weet Windows niet meer bij wie het moet zijn.
-func (s *windowsSchil) verhuist(v *cfVraag, a *cfNaar) {
-	log.Printf("PROEF verhuist %x %s naar %s", a.vlaggen&0xFFFFFFFF, windows.UTF16PtrToString(v.pad), windows.UTF16PtrToString(a.pad))
-	doe := cfDoe{soort: 7, verbinding: v.verbinding, sleutel: v.sleutel, vraag: v.vraag}
-	doe.grootte = uint32(unsafe.Sizeof(doe))
-	p := cfJa{}
-	p.grootte = uint32(unsafe.Sizeof(p))
-	if err := hr(cfExecute, adres(&doe), adres(&p)); err != nil {
-		log.Printf("verhuizen: %v", err)
-	}
 }
 
 // ───────── Wij doen iets ─────────
@@ -688,4 +745,43 @@ func (s *windowsSchil) zetPin(pad string, wil pin) error {
 	}
 	defer windows.CloseHandle(h)
 	return hr(cfPin, uintptr(h), uintptr(wil), 0, 0)
+}
+
+// waar zoekt een bestand op zijn nummer; dat blijft gelijk zolang het op dezelfde schijf staat.
+func (s *windowsSchil) waar(nummer uint64) (string, Merk, bool) {
+	hier, err := open(s.pad, windows.FILE_READ_ATTRIBUTES)
+	if err != nil {
+		return "", Merk{}, false
+	}
+	defer windows.CloseHandle(hier)
+	wat := struct {
+		grootte, soort uint32
+		nummer, _      uint64
+	}{grootte: 24, nummer: nummer}
+	r, _, _ := openByID.Call(uintptr(hier), adres(&wat), windows.FILE_READ_ATTRIBUTES, windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE|windows.FILE_SHARE_DELETE, 0, windows.FILE_FLAG_BACKUP_SEMANTICS|windows.FILE_FLAG_OPEN_REPARSE_POINT)
+	h := windows.Handle(r)
+	if h == windows.InvalidHandle || h == 0 {
+		return "", Merk{}, false
+	}
+	defer windows.CloseHandle(h)
+	buf := make([]uint16, 33000)
+	n, err := windows.GetFinalPathNameByHandle(h, &buf[0], uint32(len(buf)), 0)
+	if err != nil || int(n) >= len(buf) {
+		return "", Merk{}, false
+	}
+	pad := strings.TrimPrefix(windows.UTF16ToString(buf[:n]), `\\?\`)
+	if strings.HasPrefix(pad, `UNC\`) {
+		pad = `\\` + pad[4:]
+	}
+	if d, err := kijk(pad); err != nil || !d.leeg || d.inode != nummer {
+		return "", Merk{}, false
+	}
+	m, err := s.wie(pad)
+	return pad, m, err == nil
+}
+func (s *windowsSchil) gewoon(pad string) {
+	if h, err := openVoorOns(pad); err == nil {
+		hr(cfRevert, uintptr(h), 0, 0)
+		windows.CloseHandle(h)
+	}
 }

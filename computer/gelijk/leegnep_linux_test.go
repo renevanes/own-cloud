@@ -18,6 +18,7 @@ import (
 // nepSchil doet op Linux na wat Windows met lege bestanden doet, zodat duizenden verhalen er in een paar tellen doorheen gaan. Dat het een
 // leeg bestand is staat in een kenmerk van het bestand zelf en verhuist dus mee. Op Windows draaien dezelfde verhalen met het echte werk.
 type nepSchil struct {
+	pad  string
 	luik *Luik
 	mis  func() error
 }
@@ -41,7 +42,7 @@ func nepZet(pad string, s nepStand) error {
 
 func proefLuik(k Keuze, w Wolk) (*Luik, error) {
 	l := maakLuik(func() Wolk { return w }, func() {})
-	l.s = &nepSchil{luik: l, mis: func() error { return nil }}
+	l.s = &nepSchil{pad: k.Pad, luik: l, mis: func() error { return nil }}
 	return l, nil
 }
 
@@ -170,6 +171,18 @@ func (s *nepSchil) vul(ctx context.Context, pad string) error {
 		return errors.Join(os.WriteFile(pad, []byte(b.String()), 0o644), nepZet(pad, x), os.Chtimes(pad, d, d))
 	}
 }
+
+func (s *nepSchil) waar(nummer uint64) (pad string, m Merk, ok bool) {
+	filepath.WalkDir(s.pad+"-buiten", func(p string, _ os.DirEntry, _ error) error {
+		d, err := kijk(p)
+		if x, is := nepLees(p); err == nil && d.inode == nummer && is && x.Leeg {
+			pad, m, ok = p, x.Merk, true
+		}
+		return nil
+	})
+	return
+}
+func (s *nepSchil) gewoon(pad string) { unix.Removexattr(pad, nepKenmerk) }
 
 // Iemand schreef in dit bestand: Windows haalt het vinkje er dan af, en leeg is het niet meer.
 func geschreven(pad string) {

@@ -48,7 +48,7 @@ func nieuweProef(t testing.TB) *proef {
 		x.valUit()
 		if x.luik != nil {
 			x.luik.Sluit()
-			MaakGewoon(x.pad)
+			MaakGewoon(x.k)
 		}
 	})
 	return x
@@ -603,7 +603,7 @@ type gek struct {
 	weg map[string]bool // deze inhoud heeft iemand zelf weggedaan
 	n   int
 	log []string
-	in  bool // er wordt net iets geopend
+	in  bool // iemand is hier net bezig, dus niet nog iemand ertussendoor
 }
 
 func (g *gek) zeg(f string, a ...any) { g.log = append(g.log, fmt.Sprintf(f, a...)) }
@@ -645,6 +645,8 @@ func (g *gek) doeHier() {
 	if g.in {
 		return
 	}
+	g.in = true
+	defer func() { g.in = false }()
 	if g.p.s != nil && g.r.IntN(3) == 0 {
 		g.doeLeeg()
 		return
@@ -659,7 +661,16 @@ func (g *gek) doeHier() {
 			}
 		}
 	}
-	switch g.r.IntN(12) {
+	switch g.r.IntN(13) {
+	case 12:
+		if len(alles) > 0 { // iemand haalt het uit onze map
+			pad, naar := kies(g.r, alles), fmt.Sprintf("%s-buiten/%d", g.pad, len(g.log))
+			os.MkdirAll(g.pad+"-buiten", 0o755)
+			if err := os.Rename(g.naar(pad), naar); err != nil {
+				g.t.Fatal(err)
+			}
+			g.zeg("hier naar buiten %s", pad)
+		}
 	case 0, 1, 2:
 		pad := g.nieuwPad(mappen)
 		if g.vrijHier(pad) && !(g.venster && strings.Contains(pad, ":")) {
@@ -734,8 +745,6 @@ func (g *gek) doeHier() {
 	}
 }
 func (g *gek) opent(rel string) (string, error) {
-	g.in = true
-	defer func() { g.in = false }()
 	return g.lees(rel)
 }
 
@@ -762,9 +771,9 @@ func (g *gek) doeLeeg() {
 		if len(g.p.g.alles) > 0 && g.r.IntN(4) > 0 {
 			id = kies(g.r, slices.Sorted(maps.Keys(g.p.g.alles)))
 		}
-		hier := g.r.IntN(2) == 0
-		g.p.Hier(id, hier)
-		g.zeg("venster: %d altijd hier %v", id, hier)
+		hoe := Hoe(g.r.IntN(3))
+		g.p.Kies(id, hoe)
+		g.zeg("venster: %d kies %d", id, hoe)
 	}
 }
 func (g *gek) doeDaar() {
@@ -974,6 +983,22 @@ func willekeurig(t *testing.T, zaad uint64, praat bool) {
 	for _, v := range x.hier() {
 		er[v] = true
 	}
+	filepath.WalkDir(x.pad+"-buiten", func(pad string, d os.DirEntry, _ error) error {
+		if d == nil || d.IsDir() {
+			return nil
+		}
+		if x.p.s != nil {
+			if i, _ := x.p.kijk(pad); i.leeg {
+				if m, _ := x.p.s.wie(pad); x.c.rijen[m.ID].Sha == m.Sha {
+					er[x.c.inhoud[m.Sha]] = true
+				}
+				return nil
+			}
+		}
+		b, _ := os.ReadFile(pad)
+		er[string(b)] = true
+		return nil
+	})
 	for _, v := range x.c.plat() { // ook onder een tijdelijke naam in de cloud
 		er[v] = true
 	}

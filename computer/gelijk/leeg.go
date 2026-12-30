@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -44,6 +45,8 @@ type schil interface {
 	leeg(ctx context.Context, pad string, n *Knoop, m Merk) error
 	vul(ctx context.Context, pad string) error
 	zetPin(pad string, wil pin) error
+	waar(nummer uint64) (string, Merk, bool) // waar een leeg bestand nu staat dat uit onze map verdween
+	gewoon(pad string)                       // het hoort niet meer bij een cloud
 	sluit()
 }
 
@@ -53,13 +56,15 @@ var (
 	errAndersDan   = errors.New("de inhoud is hier anders dan in de cloud")
 )
 
+// Bord is hoe Verkenner over onze map vertelt.
+type Bord struct{ Naam, Versie, Icoon string }
+
 // Luik haalt de inhoud van een leeg bestand op het moment dat iemand het opent. Het staat los van het gelijk houden en blijft dus ook tijdens
 // een pauze open.
 type Luik struct {
 	wolk   func() Wolk
 	nieuws func() // er is iets geopend
 	s      schil
-	Nieuw  bool // het systeem kende deze map nog niet
 
 	mu     sync.Mutex
 	open   map[int64]*opening
@@ -113,12 +118,28 @@ func (l *Luik) waarom(id int64, err error) error {
 
 // ───────── In de ronde ─────────
 
-// Hier: alles in deze map (of p.Map: alles) hoort altijd op deze computer te staan, of juist pas als iemand het opent. Dat staat daarna op de
-// mappen en bestanden zelf, op dezelfde manier als in Verkenner. Bestaat de map hier nog niet, dan gebeurt het zodra hij er is.
-func (p *Paar) Hier(id int64, hier bool) { p.mu.Lock(); p.wens[id] = hier; p.mu.Unlock() }
+// Hoe iemand een map op deze computer wil hebben.
+type Hoe uint8
+
+const (
+	BijOpenen Hoe = iota // de inhoud komt pas als iemand een bestand opent
+	AltijdHier
+	Vrijmaken // één keer: alles leeg wat niet altijd hier hoort te zijn
+)
+
+// Kies hoe een map (of p.Map: alles) hier staat. Dat komt op de mappen en bestanden zelf te staan, op dezelfde manier als in Verkenner.
+// Bestaat de map hier nog niet, dan gebeurt het zodra hij er is.
+func (p *Paar) Kies(id int64, hoe Hoe) { p.mu.Lock(); p.wens[id] = min(hoe, Vrijmaken); p.mu.Unlock() }
 
 // StelLeegNa: zoveel dagen niet gebruikt en het wordt weer leeg.
 func (p *Paar) StelLeegNa(dagen int) { p.mu.Lock(); p.LeegNa = dagen; p.mu.Unlock() }
+
+// Kent het systeem deze map niet (meer), dan staat dit bestand in onze verborgen map tot we daar rekening mee hielden.
+const nieuwBij = "nieuw"
+
+func zetNieuw(k Keuze) error {
+	return os.WriteFile(filepath.Join(k.Pad, EigenMap, nieuwBij), nil, 0o644)
+}
 
 // nietMeerLeeg: het systeem kende deze map niet meer. Lege bestanden zijn dan weg zonder dat iemand ze weggooide. Vergeten we ze, dan zetten
 // we ze opnieuw klaar; anders zou het lijken of ze in de cloud ook weg mogen.
@@ -136,12 +157,12 @@ func (r *ronde) wensen() {
 		return
 	}
 	p.mu.Lock()
-	for id, hier := range p.wens {
-		p.g.ZetWens(id, hier)
+	for id, hoe := range p.wens {
+		p.g.ZetWens(id, hoe)
 	}
 	clear(p.wens)
 	p.mu.Unlock()
-	for id, hier := range p.g.wensen {
+	for id, hoe := range p.g.wensen {
 		n := r.mapKnoop(id)
 		if n == nil {
 			if id != p.Map && !r.zie(id) && !r.zonder[id] {
@@ -149,20 +170,22 @@ func (r *ronde) wensen() {
 			}
 			continue
 		}
-		if !r.pinAlles(n, hier) {
+		if !r.pinAlles(n, hoe) {
 			p.opnieuw(p.nu().Add(10 * time.Second))
 			continue
 		}
 		p.g.WensKlaar(id)
 	}
 }
-func (r *ronde) pinAlles(n *Knoop, hier bool) bool {
-	wil := pinVast
-	if !hier {
+func (r *ronde) pinAlles(n *Knoop, hoe Hoe) bool {
+	wil := n.pin()
+	switch {
+	case hoe == AltijdHier:
+		wil = pinVast
+	case n.soort == bestand && !n.leeg && (hoe == BijOpenen || !r.hoortHier(n)):
+		wil = pinLos
+	case hoe == BijOpenen:
 		wil = pinGeen
-		if n.soort == bestand && !n.leeg {
-			wil = pinLos
-		}
 	}
 	goed := !n.dicht
 	if n.soort != ander && n.pin() != wil {
@@ -173,7 +196,7 @@ func (r *ronde) pinAlles(n *Knoop, hier bool) bool {
 		}
 	}
 	for _, k := range n.opRij() {
-		goed = r.pinAlles(k, hier) && goed
+		goed = r.pinAlles(k, hoe) && goed
 	}
 	return goed
 }
@@ -197,6 +220,12 @@ func (r *ronde) merk(n *Knoop) (Merk, bool) {
 		n.merk = &m
 	}
 	return *n.merk, true
+}
+func (r *ronde) leegMerk(n *Knoop) (Merk, bool) {
+	if !n.leeg {
+		return Merk{}, false
+	}
+	return r.merk(n)
 }
 func hoortErbij(m Merk, e *Basis) bool {
 	return !e.Map && (m.ID == e.ID && m.Gemaakt == e.Gemaakt || m.ID == e.Hol)
@@ -281,7 +310,7 @@ func (r *ronde) zelfdeLeeg(n *Knoop, c cloud.Rij) {
 	p, e := r.p, n.e
 	if e.Hol == 0 || e.Sinds != 0 || e.Komt != "" || n.mtime != e.Mtime || n.grootte != e.Grootte || n.inode != e.Inode {
 		m, ok := r.merk(n)
-		if !ok || !hoortErbij(m, e) && e.Hol != 0 {
+		if !ok {
 			return
 		}
 		x := *e
@@ -373,6 +402,7 @@ func (r *ronde) wees(n *Knoop) {
 	p := r.p
 	pad := p.toon(n)
 	if !r.mag(sleutelPad(pad)) {
+		p.mis[sleutelPad(pad)].net = true // het staat er nog
 		return
 	}
 	m, ok := r.merk(n)
@@ -431,8 +461,37 @@ func (r *ronde) maakLeeg(n *Knoop) {
 	r.taak(&taak{soort: leegt, sleutel: "leeg " + sleutelID(e.ID), pad: p.padVan(n), toon_: p.toon(n), grootte: n.grootte, knoop: n, merk: Merk{ID: e.ID, Gemaakt: e.Gemaakt, Sha: e.Sha, Grootte: n.grootte}})
 }
 
+// buiten: een leeg bestand dat hier weg is kan uit onze map gehaald zijn, los of met de map waar het in zat. Dan krijgt het daar eerst zijn
+// inhoud, en pas daarna mag het in de cloud weg. In de prullenbak hoeft dat niet: de cloud heeft een eigen prullenbak.
+func (r *ronde) buiten(e *Basis) bool {
+	p := r.p
+	if p.s == nil || e.Hol == 0 || e.Map || !p.inodes {
+		return false
+	}
+	pad, m, ok := p.s.waar(e.Inode)
+	if !ok || !hoortErbij(m, e) || strings.Contains(strings.ToLower(pad), `\$recycle.bin\`) {
+		return false
+	}
+	sl := "buiten " + sleutelID(e.ID)
+	switch {
+	case !r.mag(sl) || onderMap(pad, p.Pad):
+	case tekort(filepath.Dir(pad), e.Grootte):
+		r.fout(sl, pad, "schijfvol", "", 2*time.Minute)
+	case !slices.ContainsFunc(r.taken, func(t *taak) bool { return t.sleutel == sl }):
+		r.taak(&taak{soort: vult, sleutel: sl, pad: pad, toon_: pad, grootte: e.Grootte, knoop: &Knoop{soort: bestand, inode: e.Inode, grootte: e.Grootte, mtime: e.Mtime}, merk: m, wees: true, buiten: true})
+	}
+	return true
+}
+func onderMap(pad, map_ string) bool {
+	r, err := filepath.Rel(strings.ToLower(map_), strings.ToLower(pad))
+	return err == nil && r != ".." && !strings.HasPrefix(r, ".."+string(filepath.Separator))
+}
+
 func (p *Paar) vul(ctx context.Context, t *taak) error {
 	err := p.s.vul(ctx, t.pad)
+	if err == nil && t.buiten {
+		p.s.gewoon(t.pad)
+	}
 	if err == nil {
 		t.gedaan.Store(t.grootte)
 		return nil
@@ -501,9 +560,12 @@ func (r *ronde) tel() {
 			p.toe.Vast = append(p.toe.Vast, n.e.ID)
 		}
 	})
-	for id, hier := range p.g.wensen {
+	for id, hoe := range p.g.wensen {
+		if hoe == Vrijmaken {
+			continue
+		}
 		p.toe.Vast = slices.DeleteFunc(p.toe.Vast, func(x int64) bool { return x == id })
-		if hier {
+		if hoe == AltijdHier {
 			p.toe.Vast = append(p.toe.Vast, id)
 		}
 	}

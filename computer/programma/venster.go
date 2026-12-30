@@ -255,6 +255,7 @@ func (p *Programma) wegen() http.Handler {
 		Pad    string
 		Zonder []int64
 		Nieuw  string // maak in de cloud eerst een map met deze naam
+		Licht  bool   // de inhoud pas ophalen als iemand een bestand opent
 	}) (any, error) {
 		if in.Nieuw != "" {
 			p.mu.Lock()
@@ -269,13 +270,28 @@ func (p *Programma) wegen() http.Handler {
 			}
 			in.Map = r.ID
 		}
-		return nil, p.Erbij(in.Map, in.Pad, in.Zonder)
+		return nil, p.Erbij(in.Map, in.Pad, in.Zonder, in.Licht)
 	}))
 	m.HandleFunc("POST /api/zonder", post(p, false, func(_ context.Context, in struct {
 		Paar   string
 		Zonder []int64
 	}) (any, error) {
 		return nil, p.Zonder(in.Paar, in.Zonder)
+	}))
+	m.HandleFunc("POST /api/ruimte", post(p, false, func(_ context.Context, in struct {
+		Paar   string
+		Map    int64
+		Hoe    string
+		LeegNa *int
+	}) (any, error) {
+		if in.LeegNa != nil {
+			return nil, p.LeegNa(in.Paar, *in.LeegNa)
+		}
+		hoe, ok := map[string]gelijk.Hoe{"openen": gelijk.BijOpenen, "hier": gelijk.AltijdHier, "vrij": gelijk.Vrijmaken}[in.Hoe]
+		if !ok {
+			return nil, errors.New("vraag")
+		}
+		return nil, p.Ruimte(in.Paar, in.Map, hoe)
 	}))
 	m.HandleFunc("POST /api/eraf", post(p, false, func(_ context.Context, in struct{ Paar string }) (any, error) { return nil, p.Eraf(in.Paar) }))
 	m.HandleFunc("POST /api/beslis", post(p, false, func(_ context.Context, in struct {
@@ -390,11 +406,14 @@ func (p *Programma) alles() any {
 		if l := p.lopers[k.ID]; l != nil {
 			s.Toestand, s.Loopt = l.paar.Toestand(), true
 		}
+		if l := p.luiken[k.ID]; l != nil {
+			s.Nu = append(l.Opent(), s.Nu...)
+		}
 		paren = append(paren, s)
 	}
 	return map[string]any{
 		"staat": p.staat, "fout": p.fout, "cloud": p.inst.Cloud, "computer": p.inst.Computer, "wie": p.inst.Wie, "versie": p.Versie, "paren": paren,
-		"pauze": p.inst.Pauze, "gepauzeerd": p.pauze(), "thuis": systeem.Thuis(), "teken": string(filepath.Separator), "systeem": systeem.Soort, "bijwerkbaar": p.Bijwerker != nil,
+		"pauze": p.inst.Pauze, "gepauzeerd": p.pauze(), "thuis": systeem.Thuis(), "teken": string(filepath.Separator), "systeem": systeem.Soort, "bijwerkbaar": p.Bijwerker != nil, "kanLicht": gelijk.KanLeeg(),
 		"instellingen": map[string]any{"vraag": p.inst.Vraag, "bewaar": p.inst.Bewaar, "taal": p.inst.Taal, "mee": p.inst.Mee, "bijwerken": p.inst.Bijwerk},
 	}
 }

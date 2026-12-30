@@ -82,7 +82,7 @@ type Paar struct {
 	wek   chan struct{}
 	keus  [2]map[int64]bool // antwoord op de vraag: deze mogen weg
 	terug [2]bool
-	wens  map[int64]bool // zie Hier
+	wens  map[int64]Hoe // zie Kies
 	toe   Toestand
 	lijst []Gebeurtenis
 }
@@ -209,16 +209,19 @@ func schrijfMerk(k Keuze) error {
 	return os.WriteFile(waar, b, 0o644)
 }
 
-// IsLicht zegt of er in deze map lege bestanden kunnen zijn. Dat staat in de map zelf: raken de instellingen kwijt, dan weten we het nog.
-func IsLicht(k Keuze) bool {
-	m, err := leesMerk(k.Pad)
-	return err == nil && m.Licht == k.ID
-}
+// Klopt zegt of op deze plek nog onze map staat.
+func Klopt(k Keuze) error { return (&Paar{Keuze: k, gekeken: true}).onzeMap() }
+
+// LichtVan geeft de naam van het paar waar deze map met lege bestanden bij hoort. Dat staat in de map zelf: raken de instellingen kwijt, dan
+// weten we het nog.
+func LichtVan(pad string) string { m, _ := leesMerk(pad); return m.Licht }
+func IsLicht(k Keuze) bool       { return k.ID != "" && LichtVan(k.Pad) == k.ID }
 
 // Vergeet haalt het merkteken weg: de map is daarna een gewone map. Wat het programma daar bewaarde (weg) blijft staan als er iets in zit.
 func Vergeet(k Keuze) {
 	os.RemoveAll(filepath.Join(k.Pad, EigenMap, "deel"))
 	os.Remove(filepath.Join(k.Pad, EigenMap, "paar.json"))
+	os.Remove(filepath.Join(k.Pad, EigenMap, nieuwBij))
 	os.Remove(filepath.Join(k.Pad, EigenMap, "weg"))
 	os.Remove(filepath.Join(k.Pad, EigenMap, "onderweg"))
 	os.Remove(filepath.Join(k.Pad, EigenMap))
@@ -231,11 +234,16 @@ func Open(k Keuze, gegevens string, w Wolk, regels func() Regels, luik *Luik) (*
 	if err != nil {
 		return nil, err
 	}
-	p := &Paar{systeem: runtime.GOOS, Keuze: k, wolk: w, regels: regels, nu: time.Now, g: g, boom: cloud.NieuweBoom(), park: &Knoop{}, hashes: map[afdruk]string{}, vermist: map[int64]time.Time{}, mis: map[string]*Misser{}, loopt: map[string]*taak{}, wek: make(chan struct{}, 1), elders: map[int64]bool{}, nietLeeg: map[int64]time.Time{}, wens: map[int64]bool{}}
+	p := &Paar{systeem: runtime.GOOS, Keuze: k, wolk: w, regels: regels, nu: time.Now, g: g, boom: cloud.NieuweBoom(), park: &Knoop{}, hashes: map[afdruk]string{}, vermist: map[int64]time.Time{}, mis: map[string]*Misser{}, loopt: map[string]*taak{}, wek: make(chan struct{}, 1), elders: map[int64]bool{}, nietLeeg: map[int64]time.Time{}, wens: map[int64]Hoe{}}
 	if luik != nil {
 		p.luik, p.s = luik, luik.s
-		if luik.Nieuw {
+		if _, err := os.Lstat(p.eigen(nieuwBij)); err == nil {
 			p.nietMeerLeeg()
+			if err := g.Bewaar(); err != nil {
+				g.Sluit()
+				return nil, err
+			}
+			os.Remove(p.eigen(nieuwBij))
 		}
 	}
 	p.toe.Eerst = g.hoogst == 0
@@ -284,7 +292,7 @@ func (p *Paar) Toestand() Toestand {
 	slices.Reverse(t.Net)
 	t.Nu = nil
 	for _, x := range p.loopt {
-		if x.soort != rekent && !x.af {
+		if x.soort != rekent && x.soort != vult && x.soort != leegt && !x.af { // wat gevuld wordt weet het luik
 			t.Nu = append(t.Nu, x.toon())
 		}
 	}
