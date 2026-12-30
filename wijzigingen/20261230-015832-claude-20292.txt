@@ -1,4 +1,0 @@
-De kopie op je telefoon blijft bruikbaar als er iets misgaat in je cloud. Verdwijnt of verandert er ineens veel, dan laat de telefoon alles staan en vraagt hij het eerst aan jou.
-De kopie op je telefoon weghalen of kleiner maken vraagt de telefoon nu zelf. Je kunt hem ook nog dertig dagen versleuteld bewaren.
-Haal je je cloud terug van je NAS, dan kies je zelf van welke dag. Bijvoorbeeld van vlak voor een inbraak.
-Bij Kopie thuis lees je per merk NAS hoe je momentopnamen aanzet. Dan blijft ook staan wat later wordt overschreven.

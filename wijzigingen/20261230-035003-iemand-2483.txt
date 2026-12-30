@@ -1,1 +1,0 @@
-Wiki: bij een trage verbinding komen de knoppen boven een pagina pas als de pagina er is. Eerst deden ze dan even niets.

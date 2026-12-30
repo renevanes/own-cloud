@@ -1,1 +1,0 @@
-Bij de oefening zonder je servers beslist je opslag voortaan mee dat de reserve het mag overnemen, zonder derde server. In de uitslag bij Back-uptests staat of dat lukte. Zo weet je of je zonder derde server kunt. Kan je opslag het niet, dan gaat de oefening gewoon door zoals eerst
