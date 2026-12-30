@@ -94,7 +94,7 @@ final class FactuurRun {
     /** Waar je zelf aan het inloggen was. Zolang je daar nog bent, wachten we langer (een code, een controle of je een mens bent). */
     private String inlogHost = "";
     private final FactuurVerslag verslag = new FactuurVerslag();
-    private int pwPogingen, userPogingen, codePogingen, inlogKlikken, stil, menuPogingen, terug;
+    private int pwPogingen, userPogingen, codePogingen, inlogKlikken, stil, menuPogingen, terug, gekeken;
     private long codeSinds, wachtTot, knopSinds, afrondenSinds;
 
     private FactuurRun(Context c, CloudApi api, Map<String, Object> site, FactuurSites.Gegevens geheim, WebView zicht, Klaar klaar) {
@@ -404,7 +404,10 @@ final class FactuurRun {
             if (!lijst.ontvangen() && !tweede && bezig.get() == 0 && nu - knopSinds > 3000 && lijstUrl != null && !lijstUrl.equals(web.getUrl()) && FactuurRegels.eigenSite(web.getUrl(), domeinen)) {
                 tweede = true;
                 knopSinds = nu;
-                js("__fr.eerste(" + FactuurRegels.js(tekst("knoppen")) + "," + lijst.downloadToken + ")", v -> verslag.factuurpagina(web.getUrl(), v));
+                js("__fr.eerste(" + FactuurRegels.js(tekst("knoppen")) + "," + lijst.downloadToken + ")", v -> {
+                    verslag.factuurpagina(web.getUrl(), v);
+                    if ("geen".equals(v) && ++gekeken < 5) tweede = false; // die pagina laadt misschien nog
+                });
                 straks(800);
                 return;
             }
@@ -440,6 +443,7 @@ final class FactuurRun {
         }
         knopSinds = nu;
         tweede = false;
+        gekeken = 0;
         Number i = Json.num(knop, "i");
         js("__fr.klik(" + (i == null ? -1 : i.intValue()) + "," + FactuurRegels.js(sl) + "," + lijst.downloadToken + ")", v -> {
             if (fase != Fase.DOWNLOAD) return;
