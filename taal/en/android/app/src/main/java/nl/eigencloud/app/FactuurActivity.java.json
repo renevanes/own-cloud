@@ -1,8 +1,13 @@
 {
-  "Je cloud is nu niet bereikbaar. Probeer het straks nog eens.": "Your cloud cannot be reached right now. Try again later.",
-  "Er worden al facturen opgehaald. Probeer het over een paar minuten nog eens.": "Invoices are already being downloaded. Try again in a few minutes.",
-  "Dit lukte niet. In je cloud zie je wat je kunt doen. Ga terug om dit te sluiten.": "This did not work. Your cloud shows what you can do. Go back to close this.",
-  "Klaar. Er waren geen nieuwe facturen.": "Done. There were no new invoices.",
-  "Klaar. Eén nieuwe factuur staat in je cloud.": "Done. One new invoice is in your cloud.",
-  "Klaar. {0} nieuwe facturen staan in je cloud.": "Done. {0} new invoices are in your cloud."
+ "Verslag bekijken": "View report",
+ "Zo ging het": "How it went",
+ "Hier staan ook de namen van knoppen op de website. Kijk of er niets bij zit wat je niet wilt delen.": "This also lists the names of buttons on the website. Check that it contains nothing you do not want to share.",
+ "Je cloud is nu niet bereikbaar. Probeer het straks nog eens.": "Your cloud cannot be reached right now. Try again later.",
+ "Er worden al facturen opgehaald. Probeer het over een paar minuten nog eens.": "Invoices are already being downloaded. Try again in a few minutes.",
+ "Dit lukte niet. In je cloud zie je wat je kunt doen. Ga terug om dit te sluiten.": "This did not work. Your cloud shows what you can do. Go back to close this.",
+ "Klaar. Er waren geen nieuwe facturen.": "Done. There were no new invoices.",
+ "{0} nieuwe facturen staan in je cloud, maar niet alles lukte.": "{0} new invoices are in your cloud, but not everything worked.",
+ "Klaar. Eén nieuwe factuur staat in je cloud.": "Done. One new invoice is in your cloud.",
+ "Eén nieuwe factuur staat in je cloud, maar niet alles lukte.": "One new invoice is in your cloud, but not everything worked.",
+ "Klaar. {0} nieuwe facturen staan in je cloud.": "Done. {0} new invoices are in your cloud."
 }

@@ -1,0 +1,3 @@
+Facturen ophalen bij KPN, Ziggo en Cursor: je tikt de website aan in Werk, bij Leveranciers, en logt in. Daarna haalt de app op je telefoon je facturen elke maand op.
+Je hoeft geen wachtwoord in de app te zetten om facturen op te halen. Je kunt ook zelf inloggen op de website; de app gaat verder zolang de website je ingelogd houdt.
+Lukt het ophalen bij een website niet, dan kun je na het meekijken een verslag bekijken en kopiëren om door te geven. Je ziet eerst zelf wat erin staat.

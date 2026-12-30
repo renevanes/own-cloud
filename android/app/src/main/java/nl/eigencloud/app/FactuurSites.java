@@ -66,6 +66,16 @@ final class FactuurSites {
         return new Gegevens(gebruiker == null ? "" : gebruiker, wachtwoord == null ? "" : wachtwoord, d);
     }
 
+    /** Je logt bij deze website zelf in: alleen onthouden dat hij op deze telefoon hoort. Een wachtwoord dat er al staat blijft. */
+    static void zelf(Context c, String id, List<String> domeinen) { if (van(c, id) == null) zet(c, id, new Gegevens("", "", domeinen)); }
+
+    /** De websites waar je zelf inlogt, omdat er geen wachtwoord op deze telefoon staat. */
+    static List<Object> zonder(Context c) {
+        List<Object> uit = new ArrayList<>();
+        for (Object id : bekend(c)) { Gegevens g = van(c, String.valueOf(id)); if (g != null && g.wachtwoord.isEmpty()) uit.add(id); }
+        return uit;
+    }
+
     /** Van welke websites deze telefoon de gegevens heeft. */
     static synchronized List<Object> bekend(Context c) {
         List<Object> uit = new ArrayList<>();

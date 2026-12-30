@@ -71,7 +71,7 @@ final class WebtaakBlad {
     WebtaakBlad(Context c, WebView zicht, boolean breed, Baas baas) {
         this.c = c;
         this.baas = baas;
-        WebtaakRegels.proef = (c.getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
+        proef(c);
         web = zicht != null ? zicht : new WebView(Clouds.telefoon(c));
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -132,6 +132,9 @@ final class WebtaakBlad {
         if (code == null) try { code = lees(c, "www/webtaak-robot.js") + "\n;" + lees(c, "www/webtaak-voordoen.js"); } catch (IOException e) { return ""; }
         return code;
     }
+
+    /** De proefversie van de app (test/toestel) mag naar een nagebootste website op de telefoon zelf. */
+    static void proef(Context c) { WebtaakRegels.proef = (c.getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0; }
 
     static String lees(Context c, String pad) throws IOException {
         try (InputStream in = c.getAssets().open(pad)) { return new String(Bytes.readAll(in), StandardCharsets.UTF_8); }

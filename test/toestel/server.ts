@@ -28,7 +28,8 @@ app.post("/__test/opslag", async () => {
   return { masterKey };
 });
 /** Webtaken (src/webtaken): de nagebootste website staat op localhost, en een taak is meteen aan de beurt. */
-(await import("../../src/webtaken/stappen.js")).open.test = true;
+(await import("../../src/webtaken/stappen.js")).open.test = true; (await import("../../src/inkoop/websites.js")).proef.localhost = true;
+app.post<{ Body: { id: string } }>("/__test/website-beurt", async (req) => { const { db } = await import("../../src/db.js"); db.prepare("UPDATE inkoop_websites SET geprobeerd = NULL, gelukt = NULL WHERE id = ?").run(req.body.id); return { ok: true }; });
 app.post<{ Body: { id: string } }>("/__test/webtaak-beurt", async (req) => { const { db } = await import("../../src/db.js"); db.prepare("UPDATE webtaken SET gewijzigd = 0, geprobeerd = NULL, gelukt = NULL WHERE id = ?").run(req.body.id); return { ok: true }; });
 await app.listen({ port: Number(process.env.TOESTEL_POORT), host: "127.0.0.1" });
 process.on("SIGTERM", () => process.exit(0));

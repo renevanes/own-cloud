@@ -91,13 +91,20 @@
     if (k) { try { k.click(); } catch (e) { } return true; }
     return false;
   }
-  /** "Onthoud dit apparaat" aanvinken: dan vraagt de website de volgende keer minder vaak om een code. */
+  /** "Onthoud dit apparaat" aanvinken: dan vraagt de website de volgende keer minder vaak om een code. Geeft hoeveel vinkjes er aan gingen. */
   function onthoud(){
-    alle('input[type="checkbox"]').forEach(c => {
-      const p = c.parentElement, eenInOuder = p && p.querySelectorAll('input[type="checkbox"]').length === 1;
-      const lab = (c.labels && c.labels[0] ? c.labels[0].innerText : '') + ' ' + (c.closest('label') ? c.closest('label').innerText : '') + ' ' + (c.getAttribute('aria-label') || '') + ' ' + (eenInOuder ? p.innerText : '');
-      if (!c.checked && /onthoud|vertrouw|remember|trust/i.test(lab) && zichtbaar(c.closest('label') || c)) (c.closest('label') || c).click();
+    const re = /onthoud|vertrouw|remember|trust|ingelogd blijven|blijf ingelogd|stay (signed|logged) in|keep me (signed|logged) in/i;
+    let n = 0;
+    alle('input[type="checkbox"], [role="checkbox"]').forEach(c => {
+      const echt = c.tagName === 'INPUT', p = c.parentElement, eenInOuder = p && p.querySelectorAll('input[type="checkbox"], [role="checkbox"]').length === 1;
+      // In een webcomponent (KPN) staat de tekst naast het vakje, buiten de component.
+      const huis = c.getRootNode() && c.getRootNode().host, eigen = huis && alle('input[type="checkbox"], [role="checkbox"]', huis.shadowRoot).length === 1;
+      const lab = [c.labels && c.labels[0] ? c.labels[0].innerText : '', c.closest('label') ? c.closest('label').innerText : '', c.getAttribute('aria-label') || '', echt ? '' : c.innerText, eenInOuder ? p.innerText : '',
+        eigen ? (huis.innerText || '') + ' ' + (huis.getAttribute('label') || '') : ''].join(' ');
+      if ((echt ? c.checked : c.getAttribute('aria-checked') === 'true') || !re.test(lab) || !(zichtbaar(c.closest('label') || c) || (eigen && zichtbaar(huis)))) return;
+      (c.closest('label') || c).click(); n++;
     });
+    return n;
   }
   function inlogEl(){
     const re = /^(inloggen|log ?in|aanmelden|sign ?in|direct inloggen|mijn ?[a-z]+( zakelijk)? inloggen)$/i;
@@ -140,6 +147,11 @@
       return true;
     }) || null;
   }
+  /** Het menu of de voet van de website zelf: "Download" is daar de app van de leverancier, geen factuur. */
+  function inMenu(e){
+    const l = ouders(e);
+    return l.some(n => n.matches('nav, [role="navigation"], [role="banner"], [role="contentinfo"]')) || (l.some(n => n.matches('footer, header')) && !l.some(n => n.matches('main, article, section, li, tr, dialog, [role="main"], [role="row"], [role="dialog"]')));
+  }
   function knopSleutel(e){
     const rij = ouders(e).find(n => n.matches('tr, [role="row"], li, article')) || e.parentElement || e;
     const s = [e.getAttribute('href') || '', tekstVan(e), (rij.innerText || '').replace(/\s+/g, ' ').trim()].join('\n');
@@ -149,6 +161,7 @@
     return (h >>> 0).toString(16);
   }
 
+  const eigen = cfg => !(cfg && Array.isArray(cfg.domeinen)) || ((location.protocol === 'https:' || cfg.proef) && cfg.domeinen.some(d => location.hostname === d || location.hostname.endsWith('.' + d)));
   function zet(el, v){
     el.focus();
     const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
@@ -174,7 +187,7 @@
     /** Veld invullen. Een code in losse vakjes (één cijfer per vak) wordt verdeeld. */
     vul(soort, waarde, cfg){
       // Alleen op de eigen website(s) van de leverancier, met https (de pagina kan intussen ergens anders zijn)
-      if (cfg && Array.isArray(cfg.domeinen) && !(location.protocol === 'https:' && cfg.domeinen.some(d => location.hostname === d || location.hostname.endsWith('.' + d)))) return 'andere website';
+      if (!eigen(cfg)) return 'andere website';
       const v = velden(cfg); const el = v[soort === 'wachtwoord' ? 'pw' : soort === 'gebruiker' ? 'user' : 'code'];
       if (!el) return 'geen veld';
       if (soort === 'code') onthoud();
@@ -220,7 +233,7 @@
       const re = new RegExp(patroon, 'i'), uit = [], gehad = new Set();
       alle('[data-fr]').forEach(e => e.removeAttribute('data-fr'));
       alle('a, button, [role="button"], [role="link"], [download]').forEach(e => {
-        if (!beschikbaar(e) || uit.length >= max) return;
+        if (!beschikbaar(e) || uit.length >= max || inMenu(e)) return;
         const href = e.tagName === 'A' ? (e.getAttribute('href') || '') : '';
         // KPN gebruikt ook tekstloze links met <kpn-icon name="kpn:ui:file-pdf">.
         const svg = Array.from(e.querySelectorAll('title, [aria-label], [name], [icon], [data-icon], use'))
@@ -261,6 +274,25 @@
       try { el.scrollIntoView({ block: 'center' }); } catch (x) { }
       el.click();
       return tekstVan(el).slice(0, 80) || 'meer';
+    },
+    /** Je typt de code zelf: alleen het vinkje om dit apparaat te onthouden zet de app aan. */
+    onthoud(cfg){ return eigen(cfg) ? String(onthoud()) : 'andere website'; },
+    /** Op een pagina met één factuur: de eerste downloadknop. */
+    eerste(patroon, token){
+      const l = JSON.parse(this.knoppen(patroon, 1));
+      return l.length ? this.klik(0, l[0].sleutel, token) : 'geen';
+    },
+    /** Voor het verslag dat iemand zelf kan doorgeven: hoe de knoppen heten. Cijfers en mailadressen gaan eruit, tekst buiten knoppen gaat nooit mee. */
+    wat(){
+      const gehad = new Set();
+      alle('a, button, [role="button"], [role="link"], [role="tab"], [role="menuitem"]').forEach(e => {
+        if (!zichtbaar(e) || gehad.size >= 60) return;
+        const plaatjes = Array.from(e.querySelectorAll('[name], [data-icon]')).map(x => x.getAttribute('name') || x.getAttribute('data-icon')).join(' ');
+        const t = ((tekstVan(e) || (plaatjes ? 'plaatje ' + plaatjes : '')) || 'zonder tekst').split(/\s+/).map((w) => (w.includes('@') ? '(mailadres)' : w)).join(' ').replace(/\d/g, '#').slice(0, 40).trim();
+        gehad.add((e.tagName === 'A' ? 'link: ' : 'knop: ') + t);
+      });
+      const vakken = alle('iframe').filter(zichtbaar).map(f => { try { return 'venster: ' + new URL(f.src).hostname; } catch (e) { return 'venster'; } });
+      return Array.from(gehad).concat(vakken.slice(0, 5)).join('\n');
     },
     /** Een inlogknop of -link op een startpagina zonder velden (dan eerst daarop klikken). */
     inlogKnop(){

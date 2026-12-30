@@ -38,10 +38,7 @@ final class FactuurRegels {
 
     /** Staat dit adres op een website van de leverancier, met https? Alleen daar vult de app iets in. */
     static boolean eigenSite(String url, List<String> domeinen) {
-        String h = host(url);
-        if (h.isEmpty()) return false;
-        for (String d : domeinen) if (!d.isEmpty() && (h.equals(d) || h.endsWith("." + d))) return true;
-        return false;
+        return WebtaakRegels.hoortBij(WebtaakRegels.host(url), domeinen); // een adres zonder https telt nergens, behalve in de proefversie van de app
     }
 
     /** https://naam[:poort] van een adres dat {@link #eigenSite} goedkeurde. */
@@ -50,8 +47,17 @@ final class FactuurRegels {
         return m != null && m.find() ? "https://" + m.group(1).toLowerCase(Locale.ROOT).replaceAll(":443$", "") : null;
     }
 
+    /**
+     * De pdf bij een factuurpagina van Stripe, waar veel (Amerikaanse) diensten hun facturen laten staan: hetzelfde kenmerk op een ander adres
+     * (hosted_invoice_url en invoice_pdf in docs.stripe.com/api/invoices/object). Null als het zo'n pagina niet is.
+     */
+    static String stripePdf(String url) {
+        Matcher m = url == null ? null : Pattern.compile("(?i)^https://(?:invoice\\.stripe\\.com/i|pay\\.stripe\\.com/invoice)/(acct_[a-z0-9]+/[a-z0-9_,%-]+)(?:/pdf)?/?(?:\\?s=([a-z]+))?(?:[?&#].*)?$").matcher(url.trim());
+        return m != null && m.matches() ? "https://pay.stripe.com/invoice/" + m.group(1) + "/pdf?s=" + (m.group(2) == null ? "ap" : m.group(2)) : null;
+    }
+
     /** Invullen, maar alleen als de pagina in dezelfde stap nog op de website staat die net is nagekeken. */
-    static String vulJs(String soort, String waarde, String cfg, String url) { return vulOp(herkomst(url), soort, waarde, cfg); }
+    static String vulJs(String soort, String waarde, String cfg, String url) { return vulOp(WebtaakRegels.herkomst(url), soort, waarde, cfg); }
 
     static String vulOp(String h, String soort, String waarde, String cfg) {
         if (h == null) return js(ANDERE);
@@ -99,7 +105,8 @@ final class FactuurRegels {
 
     /** Haalt een pdf op. Alleen waar als er echt een pdf is aangenomen; een foutpagina of een rondje doorsturen telt niet. */
     static boolean haal(String url, String disposition, String referer, String agent, Bron bron) throws IOException {
-        return vraag(url, referer, agent, "application/pdf,*/*", bron, (h, u) -> {
+        String stripe = stripePdf(url);
+        return vraag(stripe == null ? url : stripe, referer, agent, "application/pdf,*/*", bron, (h, u) -> {
             byte[] b;
             try (InputStream in = h.getInputStream()) { b = lees(in); }
             return isPdf(b) && bron.neem(b, naamVan(h, disposition, u));

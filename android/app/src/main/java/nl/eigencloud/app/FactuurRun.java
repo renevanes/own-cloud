@@ -86,8 +86,15 @@ final class FactuurRun {
     private volatile Fase fase = Fase.LADEN;
     private volatile boolean gestopt;
     private volatile String stand = "";
-    private boolean geladen, codeBezig, zelf, naarGeladen, lijstBegonnen;
-    private int pwPogingen, userPogingen, codePogingen, inlogKlikken, stil, menuPogingen, terug;
+    private boolean geladen, codeBezig, zelf, naarGeladen, lijstBegonnen, onthouden, tweede, zeker;
+    /** Hij stopt hiermee, en kijkt alleen nog even hoe de knoppen heten. */
+    private String eindigt;
+    /** Je bent binnen geweest: dan hoeft deze telefoon er niet opnieuw naar te vragen. */
+    volatile boolean ingelogd;
+    /** Waar je zelf aan het inloggen was. Zolang je daar nog bent, wachten we langer (een code, een controle of je een mens bent). */
+    private String inlogHost = "";
+    private final FactuurVerslag verslag = new FactuurVerslag();
+    private int pwPogingen, userPogingen, codePogingen, inlogKlikken, stil, menuPogingen, terug, gekeken;
     private long codeSinds, wachtTot, knopSinds, afrondenSinds;
 
     private FactuurRun(Context c, CloudApi api, Map<String, Object> site, FactuurSites.Gegevens geheim, WebView zicht, Klaar klaar) {
@@ -100,7 +107,8 @@ final class FactuurRun {
         // Alleen wat je cloud nu zegt én wat je zelf zag bij het opschrijven van je wachtwoord.
         for (Object d : Json.listAt(site, "alleDomeinen")) if (d instanceof String && (geheim == null || geheim.domeinen.contains(d))) mag.add((String) d);
         this.domeinen = mag;
-        this.cfg = Json.stringify(Json.obj("domeinen", new ArrayList<Object>(mag)));
+        WebtaakBlad.proef(this.c);
+        this.cfg = Json.stringify(Json.obj("domeinen", new ArrayList<Object>(mag), "proef", WebtaakRegels.proef));
         this.zichtbaar = zicht != null;
         this.web = zicht != null ? zicht : new WebView(Clouds.telefoon(this.c));
         this.klaar = klaar;
@@ -121,6 +129,15 @@ final class FactuurRun {
     }
 
     String stand() { return Taal.t(c, stand); }
+
+    /** Je bent zelf aan het inloggen: dan kun je zeggen dat het klaar is. */
+    boolean wachtOpJou() { return zelf && fase == Fase.INLOG; }
+
+    void ikBenIngelogd() { if (wachtOpJou()) { zeker = true; binnen(); wachtTot = 0; } }
+
+    List<String> domeinen() { return domeinen; }
+
+    String verslag() { return verslag.tekst(BuildConfig.VERSION_NAME); }
 
     @SuppressLint("SetJavaScriptEnabled")
     private void begin() {
@@ -160,7 +177,7 @@ final class FactuurRun {
     // ───────── De beslissingen ─────────
 
     private void tik() {
-        if (fase == Fase.KLAAR) return;
+        if (fase == Fase.KLAAR || eindigt != null) return;
         long nu = System.currentTimeMillis();
         if (gestopt) { einde("gestopt"); return; }
         pagina = web.getUrl() == null ? "" : web.getUrl();
@@ -181,6 +198,7 @@ final class FactuurRun {
         if (fase == Fase.KLAAR) return;
         Map<String, Object> st = kaart(antwoord);
         if (!st.containsKey("url")) { straks(1500); return; } // de pagina is er nog niet
+        verslag.pagina(web.getUrl(), st);
         if (fase == Fase.LADEN && (geladen || "complete".equals(Json.str(st, "klaar")))) fase = Fase.INLOG;
         if (fase == Fase.INLOG) inlog(st);
         else if (fase == Fase.NAAR) naar(st);
@@ -212,7 +230,14 @@ final class FactuurRun {
     private void inlog(Map<String, Object> st) {
         long nu = System.currentTimeMillis();
         boolean pw = waar(st, "pw"), user = waar(st, "user"), code = waar(st, "code");
-        if ((pw || user || code) && zelf) { stil = 0; return; } // jij bent bezig
+        // Ook als je de code zelf intypt: dan vraagt de website er de volgende keer minder vaak om.
+        if (code && !pw && !onthouden && FactuurRegels.eigenSite(web.getUrl(), domeinen)) { onthouden = true;
+            js("__fr.onthoud(" + cfg + ")", n -> {
+                verslag.vinkjes(n);
+                if (zelf && n.matches("[1-9]\\d*")) stand = "Vul zelf de code in. Het vinkje om dit apparaat te onthouden staat aan, dan vraagt de website er minder vaak om.";
+            });
+        }
+        if ((pw || user || code) && zelf) { stil = 0; inlogHost = WebtaakRegels.host(web.getUrl()); return; } // jij bent bezig
         if ((pw || user || code) && !FactuurRegels.eigenSite(web.getUrl(), domeinen)) { zelfDoen("domein"); return; }
         if (code && !pw) { stil = 0; code(nu); return; }
         if (pw || user) {
@@ -244,12 +269,15 @@ final class FactuurRun {
             return;
         }
         if (!"complete".equals(Json.str(st, "klaar"))) return;
-        if (++stil >= (waar(st, "uit") ? 1 : 2)) {
-            fase = Fase.NAAR;
-            stil = 0;
-            zelf = false;
-            stand = "Ingelogd. Naar de facturen…";
-        }
+        if (++stil >= (waar(st, "uit") ? 1 : zelf && WebtaakRegels.host(web.getUrl()).equals(inlogHost) ? 8 : 2)) binnen();
+    }
+
+    private void binnen() {
+        fase = Fase.NAAR;
+        stil = 0;
+        zelf = false;
+        ingelogd = true;
+        stand = "Ingelogd. Naar de facturen…";
     }
 
     private void code(long nu) {
@@ -295,15 +323,31 @@ final class FactuurRun {
 
     private void naar(Map<String, Object> st) {
         long nu = System.currentTimeMillis();
-        if ((waar(st, "pw") || waar(st, "user")) && pwPogingen < 2) { fase = Fase.INLOG; naarGeladen = false; return; } // toch uitgelogd
+        if ((waar(st, "pw") || waar(st, "user") && !zeker) && pwPogingen < 2) { fase = Fase.INLOG; naarGeladen = false; return; } // toch uitgelogd
         String url = tekst("facturen");
         if (!url.isEmpty()) {
-            if (!naarGeladen) { naarGeladen = true; web.loadUrl(url); wachtTot = nu + 6000; } else fase = Fase.ZOEK;
+            if (!naarGeladen) { naarGeladen = true; web.loadUrl(url); wachtTot = nu + 6000; return; }
+            // Staat er nog niets, dan laadt de lijst nog of zit hij achter een tabblad op deze pagina.
+            js("__fr.tel(" + FactuurRegels.js(tekst("knoppen")) + ")", n -> {
+                if (fase != Fase.NAAR) return;
+                if (!n.isEmpty() && !"0".equals(n)) { fase = Fase.ZOEK; return; }
+                if (++menuPogingen > 3) naarMenu(true);
+            });
             return;
         }
+        naarMenu(false);
+    }
+
+    private void naarMenu(boolean opPagina) {
         js("__fr.menu(" + FactuurRegels.js(tekst("menu")) + ")", r -> {
             if (fase != Fase.NAAR) return;
-            if (r.isEmpty()) { if (++menuPogingen >= 5) einde("menu"); return; }
+            verslag.menu(!r.isEmpty());
+            if (r.isEmpty()) {
+                if (++menuPogingen < 5 && !opPagina) return;
+                // Geen menu, maar misschien staan de facturen al op deze pagina.
+                js("__fr.tel(" + FactuurRegels.js(tekst("knoppen")) + ")", n -> { if (fase != Fase.NAAR) return; if (opPagina || !n.isEmpty() && !"0".equals(n)) fase = Fase.ZOEK; else einde("menu"); });
+                return;
+            }
             fase = Fase.ZOEK;
             wachtTot = System.currentTimeMillis() + 6000;
         });
@@ -319,6 +363,7 @@ final class FactuurRun {
             if (fase != Fase.ZOEK) return;
             Map<String, Object> s = kaart(r);
             FactuurLijst.Stap stap = lijst.bekijk(s, System.currentTimeMillis());
+            verslag.lijst(web.getUrl(), s);
             switch (stap) {
                 case WACHT:
                     stand = "Wachten tot de lijst er is…";
@@ -355,6 +400,17 @@ final class FactuurRun {
     private void volgendeKnop() {
         long nu = System.currentTimeMillis();
         if (knopSinds > 0) { // wat leverde de vorige klik op?
+            // De knop opende een pagina over één factuur: daar staat de echte downloadknop.
+            if (!lijst.ontvangen() && !tweede && bezig.get() == 0 && nu - knopSinds > 3000 && lijstUrl != null && !lijstUrl.equals(web.getUrl()) && FactuurRegels.eigenSite(web.getUrl(), domeinen)) {
+                tweede = true;
+                knopSinds = nu;
+                js("__fr.eerste(" + FactuurRegels.js(tekst("knoppen")) + "," + lijst.downloadToken + ")", v -> {
+                    verslag.factuurpagina(web.getUrl(), v);
+                    if ("geen".equals(v) && ++gekeken < 5) tweede = false; // die pagina laadt misschien nog
+                });
+                straks(800);
+                return;
+            }
             if (!lijst.ontvangen() && (bezig.get() > 0 || nu - knopSinds < 30_000)) { straks(500); return; }
             if (!lijst.ontvangen()) mis.incrementAndGet();
             knopSinds = 0;
@@ -363,7 +419,7 @@ final class FactuurRun {
         // Eerst terug naar de lijst, ook na de laatste knop van een pagina.
         String hier = web.getUrl();
         if (lijstUrl != null && hier != null && !hier.equals(lijstUrl)) {
-            if (++terug > 50) { lijst.fout = "herstel"; lijstFout(); return; }
+            if (++terug > 2 * lijst.max + 20) { lijst.fout = "herstel"; lijstFout(); return; }
             if (web.canGoBack()) web.goBack(); else web.loadUrl(lijstUrl);
             lijst.herstel(nu);
             fase = Fase.ZOEK;
@@ -380,12 +436,14 @@ final class FactuurRun {
         knopVan.put(lijst.downloadToken, sl);
         stand = "Factuur " + lijst.aantal + " ophalen…";
         if (href != null && !href.isEmpty()) {
-            if (FactuurRegels.eigenSite(href, domeinen)) haal(href, null, lijstUrl, lijst.downloadToken); else mis.incrementAndGet();
+            if (FactuurRegels.eigenSite(href, domeinen) || FactuurRegels.stripePdf(href) != null) haal(href, null, lijstUrl, lijst.downloadToken); else mis.incrementAndGet();
             lijst.index++;
             straks(300);
             return;
         }
         knopSinds = nu;
+        tweede = false;
+        gekeken = 0;
         Number i = Json.num(knop, "i");
         js("__fr.klik(" + (i == null ? -1 : i.intValue()) + "," + FactuurRegels.js(sl) + "," + lijst.downloadToken + ")", v -> {
             if (fase != Fase.DOWNLOAD) return;
@@ -425,15 +483,17 @@ final class FactuurRun {
 
     private interface Taak { boolean doe() throws IOException; }
 
+    private static boolean probeer(Taak t) { try { return t.doe(); } catch (IOException | RuntimeException e) { return false; } } // telt als mislukt
+
     private void werk(int token, Taak t) {
         if (net.isShutdown()) return;
         bezig.incrementAndGet();
         net.execute(() -> {
-            boolean ok = false;
-            try { ok = t.doe(); } catch (IOException | RuntimeException e) { /* telt als mislukt */ }
+            boolean ok = probeer(t);
             String sl = knopVan.get(token);
             if (ok && sl != null && !sl.isEmpty()) gedaan.add(sl);
             if (!ok) mis.incrementAndGet();
+            main.post(() -> verslag.download(ok));
             lijst.resultaat(token);
             bezig.decrementAndGet();
         });
@@ -455,10 +515,16 @@ final class FactuurRun {
 
     // ───────── Klaar ─────────
 
-    void stop() { gestopt = true; main.post(this::tik); }
+    void stop() { gestopt = true; main.post(() -> { if (eindigt != null) einde(eindigt); else tik(); }); }
 
     private void einde(String reden) {
         if (fase == Fase.KLAAR) return;
+        if (zichtbaar && !reden.isEmpty() && !"gestopt".equals(reden) && eindigt == null) { // eerst nog kijken hoe de knoppen hier heten
+            eindigt = reden;
+            js("__fr.wat()", knoppen -> { verslag.gestopt(reden, lijst.fout, web.getUrl(), knoppen); einde(reden); });
+            main.postDelayed(() -> einde(reden), 3000);
+            return;
+        }
         fase = Fase.KLAAR;
         gestopt = true;
         main.removeCallbacksAndMessages(null);
@@ -507,9 +573,14 @@ final class FactuurRun {
         @Override public void onPageFinished(WebView v, String url) { geladen = true; js("0", null); }
 
         /** Geen andere apps openen en geen onversleutelde pagina's. */
-        @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return !"https".equalsIgnoreCase(r.getUrl().getScheme()); }
+        @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+            String u = r.getUrl().toString();
+            if (fase == Fase.DOWNLOAD && r.isForMainFrame() && FactuurRegels.stripePdf(u) != null) { opDownload(u, null); return true; } // de pdf zelf, zonder die pagina
+            return !"https".equalsIgnoreCase(r.getUrl().getScheme()) && WebtaakRegels.host(u).isEmpty();
+        }
 
         @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {
+            eindigt = "website"; // aan deze pagina is niets meer te vragen
             einde("website");
             if (zichtbaar && v.getParent() instanceof ViewGroup) { ((ViewGroup) v.getParent()).removeView(v); v.destroy(); }
             return true; // anders stopt de hele app

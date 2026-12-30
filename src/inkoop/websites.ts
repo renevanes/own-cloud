@@ -35,7 +35,7 @@ const ZELF = new Set<Reden>(["gegevens", "geweigerd", "code", "domein"]);
 
 interface Opzet { adres: string; facturen: string; domeinen: string[]; menu: string; knoppen: string; meer: string; max: number; code: "zelf" | "mail" }
 interface Rij { id: string; user_id: number; naam: string; opzet: string; schema: "week" | "maand" | "uit"; dag: number; vanaf: string; gehad: string; geprobeerd: number | null; gelukt: number | null; reden: Reden; nieuw: number; volledig: number; gemaakt: number; gewijzigd: number }
-const STANDAARD: Opzet = { adres: "", facturen: "", domeinen: [], menu: "facturen|factuur|invoices", knoppen: "download|\\bpdf\\b|\\.pdf",
+const STANDAARD: Opzet = { adres: "", facturen: "", domeinen: [], menu: "facturen|factuur|invoices", knoppen: "download|\\bpdf\\b|\\.pdf|invoice\\.stripe|pay\\.stripe",
   meer: "toon meer|meer tonen|meer facturen|meer laden|laad meer|oudere facturen|alle facturen|bekijk meer|show more|load more", max: 50, code: "zelf" };
 
 // ───────── Adressen ─────────
@@ -49,9 +49,12 @@ export function hoofddomein(host: string): string {
   const h = host.toLowerCase().replace(/\.$/, ""), d = h.split("."); if (d.length <= 2 || /^[\d.]+$/.test(h)) return h;
   const twee = d.slice(-2).join("."), gedeeld = GEDEELD.find((g) => h.endsWith(`.${g}`)); return gedeeld ? h : d.slice(TWEE.test(twee) ? -3 : -2).join(".");
 }
+/** Alleen in de proef op een nagebootste telefoon (test/toestel): dan staat de leverancier op localhost, zonder slot. */
+export const proef = { localhost: false };
 export function adresGoed(s: string): string {
   const t = s.trim(); let u: URL;
   try { u = new URL(/^[a-z]+:\/\//i.test(t) ? t : `https://${t}`); } catch { throw fail(400, "Dit adres klopt niet. Vul het in zoals het in de browser staat."); }
+  if (proef.localhost && u.hostname === "localhost") return u.href;
   if (u.protocol !== "https:" || u.username || u.password) throw fail(400, "Alleen een veilig adres kan, dat begint met https.");
   if (!/^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/i.test(u.hostname)) throw fail(400, "Dit adres klopt niet. Vul het in zoals het in de browser staat.");
   return u.href;

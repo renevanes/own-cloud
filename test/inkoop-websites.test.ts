@@ -36,6 +36,12 @@ test("adressen: alleen https, en het domein waar ingevuld mag worden is niet te 
   for (const x of ["github.io", "co.uk"]) assert.throws(() => domeinGoed(x), x);
 });
 
+test("de websites die we kennen zijn zo toe te voegen, elk met zijn eigen adressen", async () => {
+  const { voorbeelden } = await doe("GET", B); assert.deepEqual(voorbeelden.map((v: { naam: string }) => v.naam), ["KPN", "KPN Zakelijk", "Ziggo", "Ziggo Factuurinzicht", "Cursor"]);
+  for (const { naam, adres, facturen, domeinen, menu, knoppen } of voorbeelden) { const w = await doe("POST", B, { naam, adres, facturen, domeinen, menu, knoppen }); assert.equal(w.alleDomeinen.length, domeinen.length + 1, naam); assert.equal(w.schema, "maand"); await doe("DELETE", `${B}/${w.id}`); }
+  assert.throws(() => adresGoed("http://localhost:4000/"), "localhost kan alleen in de proef op een toestel");
+});
+
 test("het vaste moment, ook in een korte maand en over het jaar heen", () => {
   const t = (s: string) => Date.parse(`${s}T12:00:00Z`), d = (n: number) => new Date(n).toISOString().slice(0, 10);
   assert.equal(d(moment("maand", 5, t("2026-03-10"))), "2026-03-05"); assert.equal(d(moment("maand", 5, t("2026-01-02"))), "2025-12-05");
