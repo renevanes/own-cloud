@@ -1,4 +1,0 @@
-Tickets heeft een storingsdienst. Per loket kies je wie er om de beurt oproepbaar is, per week of per dag. Komt er een storing met haast binnen als het loket dicht is, dan krijgt die persoon een oproep. Pakt niemand het op, dan gaat de oproep naar de volgende op de lijst.
-Je ziet wie er wanneer dienst heeft, neemt een beurt of een deel ervan van een collega over, en je beurten staan vanzelf in je agenda.
-Op je telefoon gebeurt er niets tot je het seintje bij een oproep zelf aanzet.
-De cloud waarschuwt als iemand vaker oproepbaar is dan de wet toestaat.

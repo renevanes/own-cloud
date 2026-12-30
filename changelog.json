@@ -1,5 +1,18 @@
 [
   {
+    "version": "1.359",
+    "date": "2026-12-30",
+    "changes": [
+      "Tickets heeft een storingsdienst. Per loket kies je wie er om de beurt oproepbaar is, per week of per dag. Komt er een storing met haast binnen als het loket dicht is, dan krijgt die persoon een oproep. Pakt niemand het op, dan gaat de oproep naar de volgende op de lijst.",
+      "Je ziet wie er wanneer dienst heeft, neemt een beurt of een deel ervan van een collega over, en je beurten staan vanzelf in je agenda.",
+      "Op je telefoon gebeurt er niets tot je het seintje bij een oproep zelf aanzet.",
+      "De cloud waarschuwt als iemand vaker oproepbaar is dan de wet toestaat.",
+      "Je eigen cloud kan nu thuis draaien op een kastje, zoals een Raspberry Pi of een kleine computer. Zet het kant-en-klare bestand op een kaartje, sluit het kastje aan en kies in de app Ja, een kastje thuis. Je hebt geen aanbieder, geen domeinnaam en geen technische kennis nodig. De stappen staan op de site, bij Een kastje thuis",
+      "Op je kastje kies je een USB-schijf voor je back-up, onder Mijn cloud bij Je kastje. Gaat het kastje stuk, dan ga je met die schijf en je herstelsleutel verder op een nieuw kastje",
+      "Tik je heel snel op de naam van een app, dan staan de instellingen van die app altijd in het menu. Soms ontbraken ze."
+    ]
+  },
+  {
     "version": "1.358",
     "date": "2026-12-30",
     "changes": [
