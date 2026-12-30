@@ -23,6 +23,7 @@ import path from "node:path";
 import { request } from "../verkeer.js";
 import { config } from "../config.js";
 import { VERSION, compareVersions } from "../version.js";
+import { uitgaveDag } from "../uitgavedag.js";
 import { apparaat } from "../processor.js";
 import { parseRef, RUSTIG, rustigeLijn } from "./rustig.js";
 import { keurVersie, NietEcht, resolveImage, vanOns, zoekImage, type Echt } from "./uitgave.js";
@@ -827,6 +828,7 @@ export function updateSummary(svc: ClusterService) {
   const job = openUpdateJob(svc), opdracht = j<S>(job?.params);
   return {
     current: VERSION(),
+    uitgave: uitgaveDag(),
     latest: latestKnown(svc),
     available: updateAvailable(svc)?.version ?? null,
     rustig: rustigeLijn(svc),
