@@ -154,8 +154,8 @@ async function step(name: string, fn: () => Promise<void>) {
     try { console.log("  scherm:", screen().map((x) => x.text).join(" | ").slice(0, 1500)); shot(`fout-${failed.length}`); } catch { /* scherm bezet */ }
     try { console.log("  logboek:", adb("logcat", "-d", "-t", "600", "chromium:I", "*:W").split("\n").filter((l) => /eigencloud|FATAL|Process:|Exception|:CONSOLE/i.test(l) && !/app_process|ziparchive|hidden method|InputManager|FrameTracker|CPU variant/.test(l)).slice(-12).join("\n    ")); } catch { /* te druk */ }
     // Wat de pagina zelf laat zien, en waar hij nog op wacht: `screen` is soms leeg als Android het druk heeft.
-    try { console.log("  pagina:", await within(page.evaluate(() => { const t = (el: Element | null) => (el && !(el as HTMLElement).hidden ? (el as HTMLElement).innerText.replace(/\s+/g, " ").slice(0, 400) : "verborgen");
-      return JSON.stringify({ adres: location.href, stand: document.readyState, login: t(document.querySelector("#login")), app: t(document.querySelector("#app")), vragen: performance.getEntriesByType("resource").slice(-12).map((r) => `${new URL(r.name).pathname} ${Math.round(r.startTime)}+${Math.round(r.duration)}`), nu: Math.round(performance.now()) }); }), 5000, "pagina")); } catch (e2) { console.log("  pagina: geen antwoord,", (e2 as Error).message.slice(0, 200)); }
+    try { console.log("  pagina:", await within(page.evaluate(() => { const [login, app] = ["#login", "#app"].map((s) => { const el = document.querySelector<HTMLElement>(s); return el && !el.hidden ? el.innerText.replace(/\s+/g, " ").slice(0, 400) : "verborgen"; }); // geen functie met een naam: die kent de pagina niet
+      return JSON.stringify({ adres: location.href, stand: document.readyState, login, app, vragen: performance.getEntriesByType("resource").slice(-12).map((r) => `${new URL(r.name).pathname} ${Math.round(r.startTime)}+${Math.round(r.duration)}`), nu: Math.round(performance.now()) }); }), 5000, "pagina")); } catch (e2) { console.log("  pagina: geen antwoord,", (e2 as Error).message.slice(0, 200)); }
     // Waarom loopt een taak op de achtergrond niet? Android noemt per taak waar hij nog op wacht.
     try { console.log("  taken:", sh(`dumpsys jobscheduler ${PKG} | grep -E '^ +JOB #|Unsatisfied constraints|Ready:|Minimum latency|Backoff'`).split("\n").map((l) => l.trim()).join(" | ").slice(0, 3500)); } catch { /* te druk */ }
     try { open(); console.log("  app:", JSON.stringify(await info()).slice(0, 1500)); } catch { /* geen app open */ }
@@ -949,8 +949,8 @@ await step("Facturen van een leverancier: één keer zelf inloggen met een code,
     await w.locator("[name=code]").waitFor(); await until("onthouden staat aan", () => w.evaluate(() => (document.querySelector("mijn-vinkje") as any)?.checked)); await w.locator("[name=code]").fill("48213"); await w.locator("form button").click();
     await keer(3, "de eerste drie facturen"); need(site.onthouden, "de website kreeg niet te horen dat hij dit apparaat mag onthouden"); need(site.log.some((l) => l === "GET /factuur/2"), `de factuur met een eigen pagina is overgeslagen: ${site.log.join(" / ")}`);
     await until("de app weet dat je hier zelf inlogt", () => page.evaluate((id) => JSON.parse((window as any).EigenPhone.websites()).zonder.includes(id), s.id));
-    // Een maand later, zonder dat er iemand kijkt.
-    site.stand.maand = 4; await api("POST", "/__test/website-beurt", { id: s.id }); sh(`cmd jobscheduler run -f ${PKG} 7301`); await keer(4, "de factuur van een maand later"); need(site.log.filter((l) => l === "GET /pdf/1.pdf").length === 1, "een oude factuur is nog een keer opgehaald");
+    // Een maand later, zonder dat er iemand kijkt. Bij een knop vraagt eerst de pagina en dan de app om de pdf: tel dus wat er daarna nog bij komt.
+    const eerder = site.log.length; site.stand.maand = 4; await api("POST", "/__test/website-beurt", { id: s.id }); sh(`cmd jobscheduler run -f ${PKG} 7301`); await keer(4, "de factuur van een maand later"); const daarna = site.log.slice(eerder); need(daarna.includes("GET /pdf/4.pdf") && !daarna.some((l) => /pdf\/[123]\.pdf|factuur\/2/.test(l)), `een oude factuur is nog een keer opgehaald: ${daarna.join(" / ")}`);
   } finally { await site.sluit(); await api("PUT", "/api/gebruik", { onderdelen: { werk: false } }).catch(() => {}); }
 });
 
