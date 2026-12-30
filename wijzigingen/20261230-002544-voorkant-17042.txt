@@ -1,3 +1,0 @@
-Het inlogscherm is mooier: een landschap over het hele scherm met een groet en de datum, in de kleur en de stijl die je zelf koos. De foto loopt mee met de dag.
-In de app zie je diezelfde foto meteen bij het starten: op het slot met je vingerafdruk en zolang je cloud nog opent, in plaats van een leeg scherm.
-Bij Thema en stijl kies je zelf de foto bij het inloggen: in de kleur van je thema, in gewone kleuren of geen foto. Een foto van jezelf staat er nooit, want op dat scherm ben je nog niet ingelogd.
