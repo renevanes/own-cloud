@@ -128,10 +128,10 @@ try {
   await tik(/^Sluiten$/); await naarKastjes(); await tik(/^Zoeken$/); const rij = page.locator("[data-sec=kastjes]:not(a) li", { hasText: code });
   await wacht("bij het zoeken staat er ook dat het van een ander is", 60, async () => /hoort al bij een andere cloud/.test(await rij.innerText()) && !await rij.locator("button").count()); foto("5-zoeken-van-een-ander");
 
-  // ── Die haalt het weg, het is weer van niemand, en dan lukt het
+  // ── Die haalt het weg en het is weer van niemand. De app vraagt het vanzelf bij het openen, en nu lukt het
   await bij(ANDER, "DELETE", `/api/kastjes/${(await kastjesVan(ANDER))[0].id}`); await wacht("het kastje is weer van niemand", 180, async () => (await stand())?.vrij === true);
-  await wacht("de app is klaar met zoeken", 60, async () => page.locator("[data-zoek]").isEnabled()); const stop = await neemOp("app-en-kastje"); await tik(/^Zoeken$/); await zegt(/Is dit van jou\?/); await slaap(1500);
-  await tik(/^Ja, van mij$/); await zegt(/Wat gaat dit kastje doen\?/, 90); const [k] = await kastjesVan(MIJN); assert.equal(k.vinger, vinger); assert.equal(k.rol, null, "zonder taak mag het nog nergens bij"); await zegt(/ST9320325AS.*Windows/); foto("6-taak-kiezen");
+  await open(); await page.locator("#app").waitFor(); const stop = await neemOp("app-en-kastje"); await zegt(/Is dit van jou\?/); await slaap(1500);
+  await tik(/^Ja, van mij$/); await zegt(/Wat gaat dit kastje doen\?/, 90); const [k] = await kastjesVan(MIJN); assert.equal(k.vinger, vinger); assert.equal(k.rol, null, "zonder taak mag het nog nergens bij"); await zegt(/ST9320325AS.*Windows/); await slaap(1500); assert.match(page.url(), /#instellingen\/kastjes$/, "de app staat nu bij Kastjes thuis"); foto("6-taak-kiezen");
   await page.locator("#kastjeDlg [name=password]").fill(PW); await tik(/^Verder$/); await zegt(/Mag deze schijf leeg\?.*ST9320325AS/); foto("7-schijf-wissen"); await slaap(1000); await tik(/^Ja, wis deze schijf$/);
   await wacht("de kopie is compleet", 420, async () => (await kastjesVan(MIJN))[0].stand.kopie?.heel); await wacht("en dat staat in de app", 90, async () => /De kopie is bij/.test(await page.locator("[data-sec=kastjes]:not(a)").innerText())); await page.locator(".kastje-een").scrollIntoViewIfNeeded(); foto("8-de-kopie-is-bij"); await slaap(1500); await stop(); await doosFoto("kastje-scherm-klaar");
   zeg("klaar"); goed = true;

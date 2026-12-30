@@ -1,6 +1,7 @@
 import { test, expect, type APIRequestContext, type Browser } from "@playwright/test";
 import { ADRES } from "./adres.js";
 import { schermen } from "../helpers/hoogte.js";
+import { vensterDicht } from "../helpers/vensterdicht.js";
 
 const GB = 1e9, V = "ab".repeat(32), W = "cd".repeat(32), X = "ef".repeat(32), ID = "k-1a2b3c4d";
 const SCHIJF = { id: "5VE0ABCD", naam: "ST9320325AS", bytes: 320 * GB, inhoud: "Windows", van: null as string | null, zelf: false, slecht: false }, STICK = { id: "stick", naam: "SanDisk Ultra", bytes: 32 * GB, inhoud: "", van: null, zelf: true, slecht: false };
@@ -85,8 +86,8 @@ test("een kastje van een ander: de app zegt het, en vraagt niet nog eens na nee"
   await dlg.getByRole("button", { name: "Ja, van mij" }).click(); await expect(dlg.getByRole("alert")).toContainText("Dit kastje hoort al bij een andere cloud. Diegene kan niet bij jouw gegevens."); await beeld("10-net-te-laat");
   await expect(dlg.getByRole("button", { name: "Probeer opnieuw" })).toHaveCount(0); await dlg.getByRole("button", { name: "Sluiten" }).click(); await expect(root).toContainText("Dit kastje hoort al bij een andere cloud");
   // Na nee vraagt de app het niet nog eens, maar hier kan het nog.
-  await context.addInitScript((k) => { (window as any).netwerk = [k]; }, VRIJ); await page.reload(); await expect(dlg).toContainText("Is dit van jou?"); await dlg.getByRole("button", { name: "Nee" }).click(); await expect(dlg).toBeHidden();
-  await expect.poll(() => page.evaluate(async () => (await import("/shared/lade.js" as string)).haal("kastje-nee", []))).toEqual([V]); await page.reload(); await expect(root).toContainText("Dit kastje is nog van niemand."); await expect(dlg).toBeHidden();
+  await context.addInitScript((k) => { (window as any).netwerk = [k]; }, VRIJ); await vensterDicht(page); await page.reload(); await expect(dlg).toContainText("Is dit van jou?"); await dlg.getByRole("button", { name: "Nee" }).click(); await expect(dlg).toBeHidden();
+  await expect.poll(() => page.evaluate(async () => (await import("/shared/lade.js" as string)).haal("kastje-nee", []))).toEqual([V]); await vensterDicht(page); await page.reload(); await expect(root).toContainText("Dit kastje is nog van niemand."); await expect(dlg).toBeHidden();
   await root.getByRole("button", { name: "Van mij" }).click(); await expect(dlg).toContainText("Is dit van jou?"); expect(fouten).toEqual([]); await context.close();
 });
 
