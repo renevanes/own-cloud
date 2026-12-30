@@ -1,4 +1,5 @@
 import { icoon } from "/shared/iconen.js";
+import { periodeKeuze } from "/shared/periodekeuze.js";
 import { phoneScreen } from "./fold.js";
 import { melding } from "./melding.js";
 
@@ -8,7 +9,6 @@ import { melding } from "./melding.js";
  */
 const TITEL = "Een bedrijf overzetten", ENTRA = "https://entra.microsoft.com/#view/Microsoft_AAD_IAM/StartboardApplicationsMenuBlade/~/AppAppsPreview";
 const DEEL = { mail: "Mail", agenda: "Agenda's", contacten: "Contacten", taken: "Taken", bestanden: "Bestanden in OneDrive" }, MIST = { ...DEEL, bestanden: "Bestanden en gedeelde schijven", mensen: "De lijst met mensen" };
-const JAREN = [1, 3, 5, 10];
 
 function maak({ api, esc, section, metTerugknop, houdBij }, delen) {
   const root = section("bedrijfover", TITEL), mijn = section("overgezet", "Wat is overgezet"), dlg = document.createElement("dialog"); dlg.className = "dlg"; dlg.id = "bedrijfoverDlg"; document.body.append(dlg);
@@ -114,11 +114,13 @@ function maak({ api, esc, section, metTerugknop, houdBij }, delen) {
     $("form").onsubmit = (e) => { e.preventDefault(); const w = e.target.doel.value; void bewaar(async () => { await doe("kies", { schijven: [{ id: s.id, ...(w === "nieuw" || w === "niet" ? { doel: w } : { doel: "groep", groep: Number(w) }) }] }, "PUT"); schijvenLijst(); }); };
   }
   function delenKeuze() {
-    const { delen: d, mist } = data.stand, jaar = (n) => { const t = new Date(); t.setFullYear(t.getFullYear() - n); return t.toLocaleDateString("sv-SE"); }, past = JAREN.find((n) => jaar(n) === d.vanaf);
+    const { delen: d, mist } = data.stand;
     open(`${kop("Wat komt er mee")}<form class="form"><fieldset><legend>Van iedereen die meekomt</legend>${Object.entries(DEEL).map(([id, naam]) => `<label class="check"><input type="checkbox" name="${id}" ${d[id] ? "checked" : ""}><span>${esc(naam)}${mist.includes(id) ? "<br><small>Microsoft gaf hier geen toestemming voor.</small>" : ""}</span></label>`).join("")}</fieldset>
-      <label>Hoe ver terug voor mail<select name="vanaf"><option value="">Alles</option>${JAREN.map((n) => `<option value="${jaar(n)}" ${past === n ? "selected" : ""}>${n === 1 ? "Het laatste jaar" : `De laatste ${n} jaar`}</option>`).join("")}${d.vanaf && !past ? `<option value="${d.vanaf}" selected>Vanaf ${dag(Date.parse(d.vanaf))}</option>` : ""}</select><small>Oudere mail blijft bij Microsoft staan.</small></label>
+      <div data-periode></div><small>Oudere mail blijft bij Microsoft staan.</small>
       <p class="error" role="alert"></p><div class="row"><span class="grow"></span><button class="primary">Opslaan</button></div></form>`);
-    $("form").onsubmit = (e) => { e.preventDefault(); const f = e.target.elements, nu = { ...Object.fromEntries(Object.keys(DEEL).map((id) => [id, f[id].checked])), vanaf: f.vanaf.value || null };
+    const mail = periodeKeuze($("[data-periode]"), { label: "Hoe ver terug voor mail", periode: d.vanaf ?? "alles", since: data.stand.stand === "loopt" ? (d.vanaf ? Date.parse(d.vanaf) : null) : undefined });
+    $("form").onsubmit = (e) => { e.preventDefault(); let vanaf; try { vanaf = mail.vanaf(); } catch (err) { $("form > .error").textContent = err.message; return; }
+      const f = e.target.elements, nu = { ...Object.fromEntries(Object.keys(DEEL).map((id) => [id, f[id].checked])), vanaf };
       if (data.stand.stand === "loopt" && d.agenda && !nu.agenda && !confirm("De agenda's die al hier zijn, gaan dan weer weg. Doorgaan?")) return;
       void bewaar(async () => { await doe("kies", { delen: nu }, "PUT"); dlg.close(); }); };
   }

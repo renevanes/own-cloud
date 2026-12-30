@@ -681,6 +681,7 @@ dialog::backdrop { background: rgb(8 16 13 / .45); }
 
 .form { display: grid; gap: 16px; max-width: 620px; }
 .narrow-form { max-width: 380px; }
+.periode { display: grid; gap: 10px; } .overzetten-dlg .periode { margin: 10px 0 14px; } .periode > :is(small, p) { margin: 0; }
 [data-sec="kosten"] :is(.error, .form-msg):empty { display: none; }
 .kosten-kop { max-width: 480px; margin-bottom: 12px; }
 .kosten-kop p { margin: 4px 0; }

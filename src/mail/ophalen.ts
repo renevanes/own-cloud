@@ -31,6 +31,8 @@ export interface BoxState {
   lowUid?: number;
   /** Vanaf welke dag (ms) er gekopieerd is; leeg = alles. */
   since?: number | null;
+  /** Na een langere periode: alles vanaf dit moment was al langs, dus het archief hoeft alleen nog van daarvoor. */
+  tot?: number;
   /** In welk postvak de mail kwam (ontbreekt = 1). Na een andere keuze gaat alles nog eens langs, zodat het mee verhuist. */
   into?: number;
   total?: number;
@@ -64,6 +66,15 @@ export { storageFull };
 const labelsOf = (o: PullOptions, m: FetchMessageObject) => [...new Set([...(m.labels ?? []), ...(o.ownLabel ? [o.ownLabel] : [])])];
 /** Het begin van de dag, zoveel dagen terug. */
 export const sinceDays = (days: number) => { const d = new Date(Date.now() - days * 864e5); d.setUTCHours(0, 0, 0, 0); return d.getTime(); };
+/**
+ * Een andere periode gekozen. Korter: er hoeft niets, en wat er al is blijft. Langer: alleen de oudere mail nog, zodat wat je hier
+ * intussen definitief weggooide niet terugkomt. Twee dagen overlap, omdat een aanbieder een dag anders kan laten beginnen.
+ */
+export function anderePeriode(s: BoxState, since: number | null): BoxState {
+  const was = s.since ?? null;
+  if (was === null || (since !== null && since >= was)) return { ...s, since };
+  return { ...s, since, lowUid: s.lastUid + 1, ...(boxDone(s) ? { tot: was + 2 * 864e5 } : {}) };
+}
 export const boxDone = (s: BoxState | null | undefined) => !!s && (s.lowUid ?? 1) <= 1;
 
 export interface ImapLogin { host: string; port: number; secure: boolean; servername?: string; user: string; password?: string; accessToken?: string }
@@ -99,8 +110,7 @@ export async function pullBox(client: ImapFlow, o: PullOptions): Promise<void> {
     let state: BoxState;
     if (o.state && o.state.uidValidity === uidValidity && (o.state.into ?? OWNER_ID) === (o.into ?? OWNER_ID)) {
       state = { ...o.state, lowUid: o.state.lowUid ?? 1 };
-      // Een andere periode gekozen: het archief opnieuw langs. Wat er al staat, wordt overgeslagen.
-      if ((state.since ?? null) !== o.since) state = { ...state, since: o.since, lowUid: state.lastUid + 1 };
+      if ((state.since ?? null) !== o.since) state = anderePeriode(state, o.since);
     } else {
       // Nieuw, of door de andere kant opnieuw genummerd: vanaf het begin (dubbele berichten worden overgeslagen).
       const last = box.uidNext ? Number(box.uidNext) - 1 : Math.max(0, ...((await client.search({ all: true }, { uid: true })) || []));
@@ -112,9 +122,9 @@ export async function pullBox(client: ImapFlow, o: PullOptions): Promise<void> {
     const nowModseq = box.highestModseq ? String(box.highestModseq) : undefined;
 
     const period = o.since === null ? {} : { since: new Date(o.since) };
-    const find = async (uid: string) => ((await client.search({ uid, ...period }, { uid: true })) || []);
+    const find = async (uid: string, voor: { before?: Date } = {}) => ((await client.search({ uid, ...period, ...voor }, { uid: true })) || []);
     const newer = (await find(`${state.lastUid + 1}:*`)).filter((u) => u > state.lastUid).sort((a, b) => a - b);
-    let older = boxDone(state) ? [] : (await find(`1:${state.lowUid! - 1}`)).filter((u) => u < state.lowUid!).sort((a, b) => b - a);
+    let older = boxDone(state) ? [] : (await find(`1:${state.lowUid! - 1}`, state.tot === undefined ? {} : { before: new Date(state.tot) })).filter((u) => u < state.lowUid!).sort((a, b) => b - a);
     if (!boxDone(state)) state.total = o.since === null ? box.exists ?? 0 : (await find("1:*")).length;
     const report = () => { const total = Math.max(state.total ?? 0, older.length); o.progress?.(total - older.length, total); };
     report();
@@ -132,7 +142,7 @@ export async function pullBox(client: ImapFlow, o: PullOptions): Promise<void> {
       report();
       stopped = o.stop();
     }
-    if (!older.length) state.lowUid = 1;
+    if (!older.length) { state.lowUid = 1; delete state.tot; }
     if (nowModseq) state.modseq = nowModseq;
     o.save(state);
   } finally {

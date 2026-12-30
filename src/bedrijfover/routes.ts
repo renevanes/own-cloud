@@ -9,6 +9,7 @@ import { alleGroepen } from "../groepen/index.js";
 import { fout, veldenVan, type Rij } from "../koppelingen/basis.js";
 import { maak } from "../koppelingen/index.js";
 import { dienst } from "../koppelingen/basis.js";
+import { leesPeriode } from "../mail/periode.js";
 import { plat } from "../plat.js";
 import { allePostvakken, postvak } from "../postvakken/toegang.js";
 import { checkRateLimit } from "../security/rateLimit.js";
@@ -102,7 +103,7 @@ export function bedrijfOverRoutes(app: FastifyInstance) {
   app.put<{ Body: Kies }>("/api/bedrijfover/kies", { ...eigenaar, schema: { body: object({ delen, alles: object({ mensen: janee, schijven: janee }),
     mensen: { type: "array", maxItems: 100, items: object({ id: integer(1), doel: { enum: ["niet", "nieuw", "bestaand", "postvak"] }, lokaal: string(64), wie: integer(1) }, ["id", "doel"]) },
     schijven: { type: "array", maxItems: 100, items: object({ id: integer(1), doel: { enum: ["niet", "nieuw", "groep"] }, groep: integer(1) }, ["id", "doel"]) } }) } }, async (req) => {
-    const o = nuBezig("kiezen", "loopt"), b = req.body, id = o.koppeling_id;
+    const o = nuBezig("kiezen", "loopt"), b = req.body, id = o.koppeling_id; if (b.delen?.vanaf) leesPeriode(b.delen.vanaf);
     db.transaction(() => {
       // Iedereen of niemand: wie hier al is blijft bij zichzelf, en wie daar niet kan inloggen kies je apart.
       if (b.alles?.mensen !== undefined) db.prepare(`UPDATE bedrijf_over_mens SET doel = ${b.alles.mensen ? "CASE WHEN user_id IS NOT NULL THEN 'bestaand' ELSE 'nieuw' END" : "'niet'"} WHERE koppeling_id = ? AND stand = '' ${b.alles.mensen ? "AND uit=0 AND doel='niet'" : ""}`).run(id);

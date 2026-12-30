@@ -9,7 +9,8 @@ import { OWNER_ID } from "../users.js";
 import { maakPostvak } from "../postvakken/routes.js";
 import { postvakVoor } from "../postvakken/toegang.js";
 import { APP_ID, microsoftAppId, pollLogin, startLogin } from "./microsoft.js";
-import { sinceDays } from "./ophalen.js";
+import { kiesPeriode, periodeVan, type PeriodeVraag } from "./periode.js";
+import { schatBron } from "./schatting.js";
 
 const EMAIL = /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i;
 const HOST = /^(?=.{4,253}$)([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/i;
@@ -19,7 +20,7 @@ const clean = (provider: string, p: string) => (["gmail", "yahoo", "fastmail", "
 const view = (b: Bron) => {
   const s = stand(b.id);
   return {
-    id: b.id, provider: b.provider, address: b.address, host: b.provider === "anders" ? b.host : undefined, on: b.on, days: b.days, since: b.since, folder: b.folder, folders: b.folders, apart: !!b.postvak, once: !!b.once, login: hasLogin(b),
+    id: b.id, provider: b.provider, address: b.address, host: b.provider === "anders" ? b.host : undefined, on: b.on, days: b.days, since: b.since, periode: periodeVan(b), folder: b.folder, folders: b.folders, apart: !!b.postvak, once: !!b.once, login: hasLogin(b),
     status: { running: isBusy(b.id), imported: s.counts.imported, failed: s.counts.failed, lastRun: s.lastRun, lastOk: s.lastOk, error: s.error, finished: s.finished ?? null, loginAgain: !!s.loginAgain, progress: s.progress },
   };
 };
@@ -64,9 +65,10 @@ export function kopieRoutes(app: FastifyInstance) {
     return { ...overview(), added: b.id };
   });
 
-  app.patch<{ Params: { id: string }; Body: { on?: boolean; apart?: boolean; once?: boolean; members?: number[]; days?: number; folder?: string; password?: string } }>("/api/mail-kopie/:id", async (req) => {
-    const { on, apart, once, members, days, folder, password } = req.body;
+  app.patch<{ Params: { id: string }; Body: { on?: boolean; apart?: boolean; once?: boolean; members?: number[]; folder?: string; password?: string } & PeriodeVraag }>("/api/mail-kopie/:id", async (req) => {
+    const { on, apart, once, members, days, periode, folder, password } = req.body;
     let b = need(req.params.id);
+    kiesPeriode({ days, periode }, b); // klopt de periode niet, dan verandert er niets
     if (folder && !b.folders.includes(folder)) throw bad("Deze map bestaat niet");
     if (password) {
       if (aanbieder(b.provider)?.login !== "wachtwoord") throw bad("Bij Microsoft log je opnieuw in");
@@ -78,14 +80,20 @@ export function kopieRoutes(app: FastifyInstance) {
     const change = (x: Bron): Bron => ({
       ...x, user: b.user, password: b.password, folders: b.folders, on: on ?? x.on, folder: folder ?? x.folder, once: once ?? x.once,
       ...(moves ? { postvak: box, was: x.postvak ?? OWNER_ID } : {}),
-      // Zolang je dezelfde periode houdt, schuift de begindag niet mee.
-      ...(days !== undefined && days !== x.days ? { days, since: days ? sinceDays(days) : null } : {}),
+      ...kiesPeriode({ days, periode }, x),
     });
     need(b.id);
     saveBronnen(bronnen().map((x) => (x.id === b.id ? change(x) : x)));
     if (password || on) clearError(b.id);
     if (bron(b.id)?.on) void kickKopie([b.id]);
     return overview();
+  });
+
+  /** Hoeveel mail een andere periode of map oplevert, voordat je hem kiest. */
+  app.post<{ Params: { id: string }; Body: PeriodeVraag & { folder?: string } }>("/api/mail-kopie/:id/schatting", async (req) => {
+    const b = need(req.params.id), folder = req.body.folder ?? b.folder, { since } = kiesPeriode(req.body, b);
+    if (folder && !b.folders.includes(folder)) throw bad("Deze map bestaat niet");
+    try { return await schatBron(b, { since, folder }); } catch (e) { throw (e as { statusCode?: number }).statusCode ? e : bad(friendly(e, b)); }
   });
 
   // Alleen het kopiëren stopt; wat er al staat blijft staan.

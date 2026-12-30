@@ -8,6 +8,7 @@ import { mijnPostvakken } from "../postvakken/toegang.js";
 import { getUser, mailDomain, OWNER_ID } from "../users.js";
 import { AANBIEDERS, aanbieder } from "./aanbieders.js";
 import { bronnen, isBusy, stand } from "./kopie.js";
+import { periodeVan } from "./periode.js";
 import { mailOutOpen } from "./slot.js";
 import { microsoftAppId } from "./microsoft.js";
 import { zoekAanbieder } from "./zoekserver.js";
@@ -28,10 +29,10 @@ export function sources() {
   const own = (address: string) => { const d = address.split("@")[1]; return !AANBIEDERS.some((a) => a.domains.includes(d)); };
   const all = bronnen().map((b) => {
     const s = stand(b.id);
-    return { id: b.id, provider: b.provider, address: b.address, on: b.on, once: !!b.once, finished: s.finished ?? null, days: b.days, running: isBusy(b.id), imported: s.counts.imported, failed: s.counts.failed,
+    return { id: b.id, provider: b.provider, address: b.address, on: b.on, once: !!b.once, finished: s.finished ?? null, days: b.days, since: b.since, periode: periodeVan(b), running: isBusy(b.id), imported: s.counts.imported, failed: s.counts.failed,
       progress: s.progress, error: s.error, complete: !!s.progress && s.progress.done >= s.progress.total };
   });
-  if (g.mode !== "uit") all.unshift({ id: "gmail", provider: "gmail", address: g.address, on: true, once: false, finished: null, days: g.scope.days, running: isRunning(), imported: gs.counts.imported, failed: gs.counts.failed,
+  if (g.mode !== "uit") all.unshift({ id: "gmail", provider: "gmail", address: g.address, on: true, once: false, finished: null, days: g.scope.days, since: g.scope.since, periode: periodeVan(g.scope), running: isRunning(), imported: gs.counts.imported, failed: gs.counts.failed,
     progress: gs.initialSync, error: gs.error, complete: g.mode === "vangnet" || (!!gs.lastOk && (!gs.initialSync || gs.initialSync.done >= gs.initialSync.total)) });
   return all.map((s) => ({ ...s, name: aanbieder(s.provider)?.name.replace(/ \(.*/, "") ?? "", ownDomain: own(s.address), plan: plans[s.id] ?? null }));
 }
@@ -55,7 +56,7 @@ export function mailStartRoutes(app: FastifyInstance) {
     return {
       address: getUser(me)?.address ?? "", domain: mailDomain(), owner,
       empty: !db.prepare(`SELECT 1 FROM messages WHERE user_id IN (${boxes.map(() => "?").join(",")}) LIMIT 1`).get(...boxes),
-      ...(owner ? { sources: sources(), gmailFree: gmailConfig().mode === "uit", providers: AANBIEDERS.map(({ host: _h, ...a }) => a), microsoftReady: !!microsoftAppId() } : { sources: [] }),
+      ...(owner ? { /** Zo weet het scherm dat deze server een eigen periode begrijpt. */ eigenPeriode: true, sources: sources(), gmailFree: gmailConfig().mode === "uit", providers: AANBIEDERS.map(({ host: _h, ...a }) => a), microsoftReady: !!microsoftAppId() } : { sources: [] }),
     };
   };
   app.get("/api/mail-start", async (req) => view(uid(req)));
