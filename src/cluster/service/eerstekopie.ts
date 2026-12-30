@@ -36,6 +36,18 @@ export function eersteDieLukt(wegen: (() => Promise<void>)[], teLang: number): P
   });
 }
 
+/** Waar zodra één van deze waar is. Gaat er een mis, dan telt dat pas als de rest nee zegt. */
+export async function eenVan(vragen: Promise<boolean>[]): Promise<boolean> {
+  const uit = await new Promise<PromiseSettledResult<boolean>[] | true>((klaar) => {
+    for (const v of vragen) v.then((ja) => { if (ja) klaar(true); }, () => {});
+    void Promise.allSettled(vragen).then(klaar);
+  });
+  if (uit === true) return true;
+  const mis = uit.find((x) => x.status === "rejected");
+  if (mis) throw mis.reason;
+  return false;
+}
+
 export class EersteKopie {
   private banen = 0;
   private inGeheugen = 0;
