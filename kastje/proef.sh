@@ -20,8 +20,9 @@ else
   L=$(losetup -fP --show "$P"); udevadm settle; e2fsck -fy "${L}p2" >/dev/null || [ $? -le 2 ]; resize2fs "${L}p2"; M=$(mktemp -d); mount "${L}p2" "$M"; mount "${L}p1" "$M/boot/firmware"; export ADRES=https://127.0.0.1
   # Het netwerk is dat van deze machine: daar mag het hokje niets aan veranderen, en wachten op een eigen adres heeft geen zin.
   for d in NetworkManager NetworkManager-wait-online systemd-networkd systemd-networkd-wait-online; do ln -sf /dev/null "$M/etc/systemd/system/$d.service"; done
+  # Wat het hokje op zijn scherm zet moet iemand lezen (read-only), anders blijft het bij het afsluiten hangen.
   # Bij een herstart stopt het hokje met code 133; dan zetten we het weer aan, zoals een echt kastje dat zelf doet.
-  hokje() { while :; do systemd-nspawn -q --keep-unit --boot -D "$M" --machine=kastje --capability=all --system-call-filter="add_key keyctl bpf" --bind=/dev/fuse --console=passive --kill-signal=SIGRTMIN+3 >> "$UIT/serieel.log" 2>&1 || true; sleep 1; done; }
+  hokje() { while :; do systemd-nspawn -q --keep-unit --boot -D "$M" --machine=kastje --capability=all --system-call-filter="add_key keyctl bpf" --bind=/dev/fuse --console=read-only --kill-signal=SIGRTMIN+3 >> "$UIT/serieel.log" 2>&1 || true; sleep 1; done; }
   hokje &
 fi
 BAAN=$!; trap 'kill $BAAN 2>/dev/null || true' EXIT

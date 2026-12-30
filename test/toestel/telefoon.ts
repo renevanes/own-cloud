@@ -1163,6 +1163,9 @@ await step("Slot op de app: ook dicht als je meteen terug bent, en open na een b
       if (snel > 1) break;
       sh("logcat -b events -c");
       sh(`input keyevent KEYCODE_HOME; ${tel} am start -n ${PKG}/.MainActivity --es hash '#agenda'`);
+      await sleep(1500);
+      // Op een drukke machine gaat Android soms pas ná het openen naar het beginscherm. Dan zegt deze keer niets over snel terug, maar het slot hoort er wel op.
+      if (!voorop().includes(PKG)) { open(); await until("op slot na het beginscherm", opSlot, 15_000); await typ(); await los(); continue; }
       await until("op slot na meteen terug", opSlot, 15_000);
       if (/^paused resume/.test(verloop("weg en terug"))) snel++;
       await typ(); await los();
