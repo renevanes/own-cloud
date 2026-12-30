@@ -44,7 +44,7 @@ async function stopProgramma() {
 }
 
 /** Wat het programma zelf opschreef; ook als het na het bijwerken een ander proces is. */
-const logboek = () => { try { return fs.readFileSync(path.join(gegevens, "logboek.txt"), "utf8").slice(-9000); } catch { return uitvoer.slice(-3000); } };
+const logboek = () => { try { return fs.readFileSync(path.join(gegevens, "logboek.txt"), "utf8").slice(-3000); } catch { return uitvoer.slice(-3000); } };
 
 /** Wacht tot iets klopt; zegt anders wat er wel was. */
 async function tot<T>(wat: string, kijk: () => Promise<T> | T, sec = 60): Promise<T> {
