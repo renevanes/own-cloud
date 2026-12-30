@@ -1,0 +1,39 @@
+# TIJDELIJK: gaat voor het samenvoegen weer weg.
+name: Verken lege bestanden
+on:
+  push:
+    branches: [claude/project-thread-e13uos]
+    paths: [".github/workflows/verken-leeg.yml"]
+permissions:
+  contents: read
+concurrency: { group: verken-leeg-duur, cancel-in-progress: true }
+jobs:
+  verken:
+    runs-on: windows-11-arm
+    timeout-minutes: 16
+    strategy:
+      fail-fast: false
+      matrix:
+        wat: [echt, cloud]
+    defaults:
+      run: { shell: bash }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - if: matrix.wat == 'echt'
+        timeout-minutes: 5
+        run: cd computer && go test -count=1 -timeout 3m -run 'TestTijdelijk' -v ./gelijk
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        if: matrix.wat != 'echt'
+        with: { node-version: 26, cache: npm }
+      - if: matrix.wat != 'echt'
+        run: |
+          npm ci --ignore-scripts || npm ci --ignore-scripts
+          npm install -g node-gyp@latest
+          cd node_modules/better-sqlite3 && node-gyp rebuild
+      - if: matrix.wat != 'echt'
+        timeout-minutes: 9
+        run: |
+          npx tsx scripts/computer-scherm.ts; export GOARCH=amd64 PROEF_SYSTEEM=windows-amd64
+          for V in 1.1 1.2; do go -C computer build -tags proef -ldflags "-X main.versie=$V" -o "../.proef/eigen-$V.exe" .; done
+          unset GOARCH
+          PROGRAMMA="$PWD/.proef/eigen-1.1.exe" PROGRAMMA2="$PWD/.proef/eigen-1.2.exe" npx tsx --test test/computer/proef.ts

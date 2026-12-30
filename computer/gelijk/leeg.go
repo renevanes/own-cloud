@@ -509,12 +509,12 @@ type uitstel struct {
 	tot  time.Time
 }
 
+var wieHeeft = func(string) string { return "" }
+
 func (p *Paar) nietGelukt(t *taak, u uitslag) {
 	if t.soort == leegt { // bijvoorbeeld omdat iemand het net open heeft
 		w := p.nietLeeg[t.merk.ID]
-		if w.keer == 0 {
-			log.Printf("ruimte vrijmaken, %s: %v", t.toon_, u.err)
-		}
+		log.Printf("TIJDELIJK ruimte vrijmaken, %s: %v %d %s", t.toon_, u.err, w.keer, wieHeeft(t.pad))
 		p.nietLeeg[t.merk.ID] = uitstel{keer: w.keer + 1, tot: p.nu().Add(min(5*time.Second<<min(2*w.keer, 10), 15*time.Minute))}
 		if errors.Is(u.err, errAndersDan) { // de inhoud veranderde, maar de datum niet: dan rekenen we hem opnieuw uit en gaat hij naar de cloud
 			if e := p.g.alles[t.merk.ID]; e != nil {
