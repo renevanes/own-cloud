@@ -7,6 +7,7 @@
 import type { FastifyInstance } from "fastify";
 import { purgeAppbackups } from "./appbackups/routes.js";
 import { installAutomatisch } from "./automatisch/gebeurd.js";
+import { ineensRonde } from "./ineens/index.js"; import { installIneens } from "./ineens/tellen.js";
 import { automatischRonde } from "./automatisch/uitvoeren.js";
 import { bedrijfRonde } from "./bedrijfover/index.js";
 import { purgeLinks } from "./bestanden/delen.js";
@@ -78,7 +79,7 @@ import { ruimWiki } from "./wiki/index.js";
 import { weekRonde } from "./werk/week.js";
 
 export function vasteRondes(app: FastifyInstance) {
-  installSeintjes(); installAutomatisch();
+  installSeintjes(); installAutomatisch(); installIneens();
   for (const start of [startDruk, startGdrive, startInpakken]) { const stop = start(); app.addHook("onClose", async () => stop()); }
 
   app.addHook("onClose", () => stopScanner());
@@ -108,7 +109,7 @@ export function vasteRondes(app: FastifyInstance) {
   elke(app, 30 * SEC, "bedrijf overzetten", () => bedrijfRonde());
   elke(app, 30 * SEC, "bijhouden", () => bijhoudenRonde());
   elke(app, MIN, "ondertekende pdf's", () => tekenRonde());
-  elke(app, MIN, "geheimen met een link", () => geheimRonde());
+  elke(app, MIN, "geheimen met een link", () => geheimRonde()); elke(app, MIN, "ineens veel", () => ineensRonde());
   elke(app, MIN, "archief", async () => { await terugRonde(); await zwaarRonde("kleinefotos", () => beeldRonde()); }); elke(app, UUR, "regels voor het archief", () => regelRonde());
   elke(app, MIN, "agenda volgen", () => volgRonde());
   elke(app, 5 * MIN, "boekhouden", () => drainBoekhouden());

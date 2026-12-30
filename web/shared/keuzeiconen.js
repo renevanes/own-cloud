@@ -36,7 +36,7 @@ export const TEKENS = {
   bijlage: ["Met bijlage", "Heeft een bijlage", "Waarschuwen als je een bijlage vergeet"],
   archief: ["Oude bestanden", "Bestanden die je lang niet opent", "Na archiveren of verwijderen", "Archief", "In het archief"],
   prullenbak: ["Opruimen", "Weghalen", "Altijd eerst vragen of het weg mag", "Mag nu weg", "Wat er weg ging"],
-  terugdraai: ["Versturen nog ongedaan maken", "Terug in de tijd", "Na een storing vanzelf terug naar je hoofdcloud", "Terug naar een eerdere versie", "Iets weggegooid of gehackt", "Eerdere keren", "Teruggehaald"],
+  terugdraai: ["Versturen nog ongedaan maken", "Ineens veel veranderd", "Er is ineens veel weg", "Er is ineens veel veranderd", "Bezig met terugzetten", "Terug in de tijd", "Na een storing vanzelf terug naar je hoofdcloud", "Terug naar een eerdere versie", "Iets weggegooid of gehackt", "Eerdere keren", "Teruggehaald"],
   wekker: ["Later terugzien en later versturen", "Op tijd terugzien", "Herinnering", "Seintje als je elkaar lang niet sprak", "Mail die je later wilde zien", "Herinnering aan een afspraak", "Herinnering aan een taak"],
   links: ["Naar links vegen"],
   rechts: ["Naar rechts vegen"],
@@ -93,7 +93,7 @@ export const TEKENS = {
 
   // Veiligheid
   beveiligd: ["Beveiliging", "Zekerheid", "Is dat veilig?", "Tweede inlogstap", "Een tweede inlogstap is voor iedereen verplicht", "Zonder tweede inlogstap", "Wat goed staat", "Afzender controleren", "Beheerder", "Extra veilig", "Zo werkt afsluiten", "Je tweede inlogstap", "Bericht over je beveiliging", "Bewijs dat het domein van jou is", "Beleid tegen vervalsing", "Instellingen veiliger zetten", "Datalekken voorkomen", "Veilige verbinding eisen", "Mail alleen over een veilige verbinding"],
-  "let-op": ["Wat beter kan", "Wat is het risico?", "Wat voor voorval is het?", "Kan het mensen schaden?", "Is er een groot risico voor mensen?", "Risico's", "Voorvallen en datalekken", "Voorvallen", "Er is iets mis met je cloud", "Een regel lukt niet", "Een van je servers valt weg", "Een nummer ontbreekt", "Niet alles ging mee", "Deze ontbreken nog", "Overgeslagen", "Dit ging niet mee", "Wat er nog meer aandacht vraagt", "Staat nog uit", "Nieuws over lekken lezen", "Er gaat iets mis"],
+  "let-op": ["Wat beter kan", "Je bestanden worden onleesbaar gemaakt", "Wat is het risico?", "Wat voor voorval is het?", "Kan het mensen schaden?", "Is er een groot risico voor mensen?", "Risico's", "Voorvallen en datalekken", "Voorvallen", "Er is iets mis met je cloud", "Een regel lukt niet", "Een van je servers valt weg", "Een nummer ontbreekt", "Niet alles ging mee", "Deze ontbreken nog", "Overgeslagen", "Dit ging niet mee", "Wat er nog meer aandacht vraagt", "Staat nog uit", "Nieuws over lekken lezen", "Er gaat iets mis"],
   atoom: ["Bestand tegen quantumcomputers?"],
   inloggen: ["Inloggen en toegang", "Wie erbij kan", "Ook op het inlogscherm en bij gedeelde links", "Inloggen", "Inloggen goedkeuren", "Zelf aanmelden bij Microsoft"],
   gesprek: ["Chat", "Een gesprek voor jou", "Reactie bij een taak", "Vraag van een klant", "Een vraag van je kind", "Je cloud vraagt of iets mag"],

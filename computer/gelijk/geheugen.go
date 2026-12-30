@@ -25,6 +25,7 @@ type Basis struct {
 	Komt    string `json:"k,omitempty"` // deze inhoud zijn we aan het sturen; komt het antwoord nooit aan, dan herkennen we hem
 	Gaat    bool   `json:"d,omitempty"` // we vragen de cloud net om dit weg te gooien
 	Nog     bool   `json:"w,omitempty"` // de cloud heeft tijdelijk een andere naam; de echte moet er nog heen
+	Vraagt  string `json:"v,omitempty"` // kreeg samen met veel andere ineens een andere inhoud: "?" wacht op een antwoord, "nee" moet weer worden zoals het was
 }
 
 type regel struct {

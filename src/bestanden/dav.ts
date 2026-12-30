@@ -14,7 +14,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { XMLParser, XMLValidator } from "fast-xml-parser";
 import { db } from "../db.js";
 import { visitorKey } from "../net.js";
-import { appCredentialFor } from "../security/appCredentials.js";
+import { appCredential } from "../security/appCredentials.js";
 import { strafpunt } from "../security/blokkade.js";
 import { checkRateLimit } from "../security/rateLimit.js";
 import { reserveSpace, spoolUpload } from "../work.js";
@@ -23,6 +23,8 @@ import { addFile, change, childByName, createFolder, overwrite, pathOf, copyTree
 import { bestandErbij } from "../delen/erbij.js";
 import { slotOp } from "../bewaartermijn/vast.js";
 import { magDaarheen } from "../kluis/plek.js";
+import { alsProgramma, type Programma } from "../ineens/door.js";
+import { tegengehouden } from "../ineens/index.js";
 import { gezien } from "./gezien.js";
 import { sendContent } from "./stuur.js";
 import { blocked, fail, getFile, rommel, type FileRow } from "./basis.js";
@@ -32,7 +34,7 @@ import { blocked, fail, getFile, rommel, type FileRow } from "./basis.js";
  * `basis` = daar begint alles, en erbuiten bestaat niets; is dat één bestand, dan ligt het met `inMap` in een map waar verder niets in staat.
  * `extra` zegt meer over elk ding: een vast nummer, en voor een map een versie. Zonder rij gaat het over die map om één bestand.
  */
-export interface Ingang { root: string; user: number; basis?: FileRow; inMap?: boolean; extra?: (f: FileRow | null) => Record<string, string> }
+export interface Ingang { root: string; user: number; programma?: Programma; basis?: FileRow; inMap?: boolean; extra?: (f: FileRow | null) => Record<string, string> }
 const ROOT = "/dav/files/", SHARED = "Gedeeld met mij";
 const METHODS = ["OPTIONS", "GET", "HEAD", "PROPFIND", "PROPPATCH", "PUT", "DELETE", "MKCOL", "COPY", "MOVE", "LOCK", "UNLOCK"];
 const MAX_XML = 256 * 1024;
@@ -204,9 +206,9 @@ export const bestandenDavRoutes = (app: FastifyInstance) => davRoutes(app, ["/da
   const h = req.headers.authorization ?? "";
   if (!h.startsWith("Basic ") || h.length > 2048) return null;
   const text = Buffer.from(h.slice(6), "base64").toString("utf8"), colon = text.indexOf(":");
-  const user = colon > 0 ? appCredentialFor(text.slice(0, colon), text.slice(colon + 1), "bestanden") : null;
-  if (user === null) { strafpunt(req.ip, 1, h); checkRateLimit(`dav:${visitorKey(req.ip)}`, 60); return null; } // alleen mislukte pogingen
-  return { root: ROOT, user };
+  const c = colon > 0 ? appCredential(text.slice(0, colon), text.slice(colon + 1)) : null;
+  if (!c?.scopes.includes("bestanden")) { strafpunt(req.ip, 1, h); checkRateLimit(`dav:${visitorKey(req.ip)}`, 60); return null; } // alleen mislukte pogingen
+  return { root: ROOT, user: c.id, programma: { soort: "wachtwoord", id: c.sleutel, naam: c.naam, user: c.id } };
 });
 /** `wie` zegt bij welke bestanden dit verzoek hoort; null = niet ingelogd. */
 export async function davRoutes(app: FastifyInstance, urls: string[], wie: (req: FastifyRequest) => Ingang | null) {
@@ -246,9 +248,13 @@ export async function davRoutes(app: FastifyInstance, urls: string[], wie: (req:
     if (method === "OPTIONS") return reply.code(200).header("Content-Length", "0").send();
     const waar = wie(req);
     if (!waar) return reply.code(401).header("WWW-Authenticate", 'Basic realm="Eigen Cloud", charset="UTF-8"').send("Gebruik een app-wachtwoord voor Bestanden.");
+    return waar.programma ? alsProgramma(waar.programma, () => doe(req, reply, method, waar)) : doe(req, reply, method, waar);
+  };
+  const doe = async (req: FastifyRequest, reply: FastifyReply, method: string, waar: Ingang) => {
     const { user, root } = waar;
     const reading = ["GET", "HEAD", "PROPFIND"].includes(method), why = reading ? null : blocked();
     if (why) return reply.code(503).header("Retry-After", "30").send(why);
+    const stop = reading ? null : tegengehouden(waar.basis?.user_id ?? user); if (stop) return reply.code(423).type("text/plain; charset=utf-8").send(stop);
     const segments = segmentsOf(root, req.url), last = segments.at(-1) ?? "";
 
     if (rommel(last)) {
