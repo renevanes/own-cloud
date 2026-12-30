@@ -13,7 +13,7 @@ const root = path.resolve(import.meta.dirname, "../..");
 
 export interface Harness { base: string; cfg: ClusterConfig; first: { http: number; smtp: number; cl: number; dir: string; pid: number } }
 
-export async function startFirstNode(base: string, policy: Partial<ClusterConfig["policy"]> = {}, stores?: ClusterConfig["stores"], dns?: ClusterConfig["dns"], providers?: ClusterConfig["providers"]): Promise<Harness> {
+export async function startFirstNode(base: string, policy: Partial<ClusterConfig["policy"]> = {}, stores?: ClusterConfig["stores"], dns?: ClusterConfig["dns"], providers?: ClusterConfig["providers"], extra: Partial<ClusterConfig> = {}): Promise<Harness> {
   fs.mkdirSync(base, { recursive: true });
   const [http, smtp, cl] = [await freePort(), await freePort(), await freePort()];
   const dir = path.join(base, "first");
@@ -32,6 +32,7 @@ export async function startFirstNode(base: string, policy: Partial<ClusterConfig
     selfInfo: { provider: "manual" },
     policy: { ...DEFAULT_POLICY, minDataNodes: 2, witnesses: 1, autoHeal: true, autoReplaceAfterMin: 0.15, drillEveryDays: 999, segmentEverySec: 1,
       placement: [{ provider: "local", region: "ams", size: "s", country: "NL" }, { provider: "local", region: "fra", size: "s", country: "DE" }], ...policy },
+    ...extra,
   };
   fs.writeFileSync(path.join(dir, "data", "cluster.json"), JSON.stringify(cfg, null, 2));
   const log = fs.openSync(path.join(dir, "node.log"), "a");

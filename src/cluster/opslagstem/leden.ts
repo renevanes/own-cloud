@@ -20,6 +20,9 @@ export const OPSLAG_FEATURE = "opslag-scheids-v1";
 const SLEUTEL = "opslag_scheids";
 export const opslagAan = (svc: Pick<ClusterService, "getSetting">) => svc.getSetting(SLEUTEL) === "1";
 export const zetOpslagAan = (svc: Pick<ClusterService, "setSettingRaw">, aan: boolean) => { svc.setSettingRaw(SLEUTEL, aan ? "1" : ""); kort = null; };
+/** De eigenaar wil het opnieuw proberen: elke server doet de proef dan nog eens als die eerder mislukte, en wacht niet tot morgen. */
+export const vraagProef = (svc: Pick<ClusterService, "setSettingRaw">) => svc.setSettingRaw("opslag_proef", String(Date.now()));
+export const proefGevraagd = (svc: Pick<ClusterService, "getSetting">) => Number(svc.getSetting("opslag_proef")) || 0;
 export const stemId = (naam: string) => `opslag-${naam}`;
 
 /** `soort`: een map of schijf, geen opslag waar je dit aan kunt vragen. `belofte`: de aanbieder zegt niet dat dit altijd klopt. `reserve`: staat op dezelfde plek als je reserve. */

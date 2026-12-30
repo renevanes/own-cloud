@@ -114,7 +114,8 @@ Het staat uit tot de eigenaar een telefoon koppelt bij Meebeslissen.
 ## Je eigen opslag beslist mee
 
 Ook je eigen opslag kan de derde stem zijn (`src/cluster/opslagstem`): dan is er geen derde server nodig, en hoeft er geen telefoon aan te staan. In de opslag ligt één klein versleuteld
-bestand (`stem.enc`) met wie de leiding heeft, in welke termijn en wie er meestemmen. Het staat uit tot de eigenaar het aanzet bij Meebeslissen.
+bestand (`stem.enc`) met wie de leiding heeft, in welke termijn en wie er meestemmen. Het staat uit tot de eigenaar het aanzet bij Meebeslissen, of tot hij bij een
+aanbieder een pakket zonder derde server neemt (BROKER.md, *Een pakket zonder derde server*).
 
 - **Hoe een opslag kan stemmen.** Een opslag kan niet nadenken, maar bijna elke S3-opslag kan "schrijf dit alleen als er nog staat wat ik las" (`If-Match` en `If-None-Match`). De server die
   een stem vraagt past zelf de regels van een scheidsrechter toe op wat er staat, en schrijft het onder die voorwaarde terug. Schrijven er twee tegelijk, dan lukt het er één.
@@ -123,6 +124,7 @@ bestand (`stem.enc`) met wie de leiding heeft, in welke termijn en wie er meeste
   terwijl de opslag meestemt, dan valt die opslag af; opnieuw neerzetten kan alleen de leider, en alleen als de opslag niet meetelt.
 - **Twee keer bewezen.** De aanbieder moet het in zijn uitleg beloven (`beloofd.ts`, met bron en datum; nu AWS, Exoscale, OVHcloud, Scaleway en UpCloud), en elke server probeert het zelf op
   een eigen proefbestand (`proef.ts`): ook met acht tegelijk. Dat gebeurt bij het aanzetten en daarna elke week. Gaat er één ding mis, dan doet die opslag niet mee, en het scherm zegt waarom.
+  Na een dag probeert elke server het opnieuw, na een uur als hij alleen te traag was, en meteen als de eigenaar hem weer aanzet.
   Een back-up op een eigen machine doet hetzelfde (`src/opslag/s3.ts`) en hoeft alleen de proef te halen. Een map op een server kan niet meedoen.
 - **Welke opslag** (`plaats.ts`). Je cloud kiest zelf: het liefst een plek waar geen server staat, anders bij de hoofdserver. Nooit bij de reserve: valt die plek uit, dan zijn er twee van de
   drie stemmen tegelijk weg en staat een gezonde hoofdserver stil. Wisselt de leiding, dan wisselt zo nodig de opslag mee. Is er ook een telefoon gekoppeld, dan gaat de opslag voor.

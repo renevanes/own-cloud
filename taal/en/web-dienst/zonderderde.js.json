@@ -1,0 +1,18 @@
+{
+ "Dat is minder dan nu, met de witness erbij.": "That is less than now, with the witness.",
+ "Nieuwe klanten krijgen geen witness meer. Hun servers met gegevens beslissen samen.": "New customers no longer get a witness. Their data servers decide together.",
+ "Zonder derde server": "Without a third server",
+ "Nieuwe klanten krijgen geen witness meer. Valt er een server uit, dan bevestigt hun opslag dat de andere het mag overnemen.": "New customers no longer get a witness. If a server fails, their storage confirms that the other one may take over.",
+ "Wie al klant is houdt zijn servers.": "Existing customers keep their servers.",
+ "De servers met gegevens kunnen samen beslissen, zonder witness.": "The data servers can decide together, without a witness.",
+ "De cloud werkt dan door als er een server uitvalt, en ook als alles in één stad uitvalt.": "The cloud then keeps working if a server fails, and also if everything in one city fails.",
+ "Zonder derde server?": "Without a third server?",
+ "De cloud werkt dan door als er een server uitvalt.": "The cloud then keeps working if a server fails.",
+ "Bewaard voor nieuwe klanten": "Saved for new customers",
+ "Dit pakket heeft zijn witness nodig. De opslag kan hier niet meebeslissen, want die staat bij dezelfde aanbieder als een van de servers.": "This plan needs its witness. The storage can't help decide here, because it is with the same provider as one of the servers.",
+ "De prijs blijft {0} tot je hem zelf aanpast. Welke prijs erbij past, staat daarna bij Prijs en herziening.": "The price stays {0} until you change it yourself. After this, Price and review shows which price fits.",
+ "Zonder derde server: de opslag beslist mee bij een storing.": "Without a third server: the storage helps decide when something fails.",
+ "De cloud werkt dan door als er een server uitvalt, en ook als alles bij één aanbieder uitvalt.": "The cloud then keeps working if a server fails, and also if everything at one provider fails.",
+ "De opslag kan meebeslissen in plaats van de witness.": "The storage can help decide instead of the witness.",
+ "Dat scheelt je ongeveer {0} per klant per maand (excl. btw).": "That saves you about {0} per customer per month (excl. VAT)."
+}

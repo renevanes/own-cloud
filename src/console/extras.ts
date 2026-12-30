@@ -264,6 +264,7 @@ export async function dienstChangeBundle(c: AdminConfig, bundle: string, localKi
   // Een andere bundel kan ook servers bij een andere aanbieder hebben (UpCloud of Hetzner via de Dienst).
   for (const p of kit.providers ?? []) c.providers[p.id] = { ...p.fields };
   c.policy = { ...c.policy, placement: kit.placement, minDataNodes: kit.policy.minDataNodes, witnesses: kit.policy.witnesses };
+  c.console.opslagBeslist = kit.opslagBeslist;
   // Bij het pakket hoort ook een aantal gebruikers.
   c.console.maxUsers = kit.users ?? c.console.maxUsers;
   c.console.dienst = { ...c.console.dienst, bundle, serversAanpassen: true };
@@ -305,6 +306,8 @@ export interface Kit {
   storage: KitStoreInput[];
   placement: Placement[];
   policy: { minDataNodes: number; witnesses: number };
+  /** Er is geen derde server: je opslag beslist mee. Ontbreekt bij andere pakketten en bij oudere diensten. */
+  opslagBeslist?: true;
   dns: { type: "desec"; name: string; token: string; zone: string; api: string; acme?: { username: string; password: string; subdomain: string; server_url: string }; transferCode?: string };
   mailRelay: { host: string; port: number; user: string; password: string; secure: boolean } | null;
   spfExtra: string;
@@ -329,9 +332,10 @@ export async function dienstApply(c: AdminConfig, addStore: AddStoreFn, localKit
   if (!d?.token || !d.orderId) throw new Error("Er is nog geen bestelling");
   const kit = localKit((await dienst(`/v1/orders/${d.orderId}/kit`, { token: d.token, base: baseOf(c) })) as Kit, d.orderId);
   if (kit.domain !== c.domain) throw new Error(`Het pakket is voor ${kit.domain}, niet voor ${c.domain}`);
-  const results = await applyKit(c, kit, addStore);
+  const had = c.console.done ? c.policy.witnesses : 0, results = await applyKit(c, kit, addStore);
   // De overdrachtscode van een gratis adres (adressendienst) hoort bij de klant: nodig om over te stappen.
-  c.console.dienst = { ...d, applied: true, ...(kit.dns.transferCode ? { transferCode: kit.dns.transferCode } : {}) };
+  // Draait je cloud al en is er in dit pakket geen derde server meer, dan gaat die weg zodra je opslag het kan (bundel.ts).
+  c.console.dienst = { ...d, applied: true, ...(kit.opslagBeslist && had ? { serversAanpassen: true } : {}), ...(kit.dns.transferCode ? { transferCode: kit.dns.transferCode } : {}) };
   return { ok: true, stores: results, nameservers: kit.nameservers, delegated: kit.delegated };
 }
 
@@ -348,6 +352,7 @@ export async function applyKit(c: AdminConfig, kit: Kit, addStore: AddStoreFn) {
     if (!r.ok) throw new Error(`Opslag ${r.name} klaarzetten lukte niet: ${r.steps.filter((x) => !x.ok).map((x) => x.label + (x.detail ? ` (${x.detail})` : "")).join(", ")}`);
   }
   c.policy = { ...DEFAULT_POLICY, ...c.policy, placement: kit.placement, minDataNodes: kit.policy.minDataNodes, witnesses: kit.policy.witnesses };
+  c.console.opslagBeslist = kit.opslagBeslist;
   c.console.preset = "dienst";
   c.console.maxUsers = kit.users ?? 0;
   c.dns = [{ type: "desec", name: "dienst", token: kit.dns.token, zone: kit.dns.zone, api: kit.dns.api, ...(kit.dns.acme ? { acme: kit.dns.acme } : {}) }];

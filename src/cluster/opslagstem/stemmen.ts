@@ -20,13 +20,15 @@ export interface Omgeving {
   telt: (id: string) => boolean;
   /** Deze opslag deed het eerst goed en nu niet meer. */
   afgekeurd?: (id: string, naam: string) => void;
+  /** Wanneer de eigenaar voor het laatst om een nieuwe proef vroeg (Date.now()). */
+  gevraagd?: () => number;
 }
 interface Rij { id: string; opslag: ObjectStore; stem: Opslagstem; /** Sinds wanneer hij steeds te bereiken is; 0 = nu niet. */ sinds: number; goed: number; mis: number; volgende: number; bezig: boolean }
-interface Gemeten { uitslag: Uitslag; tot: number }
+interface Gemeten { uitslag: Uitslag; tot: number; op: number }
 
 /** Zoveel hartslagen (500 ms) tussen twee kijkjes. */
 export const RITME = { kijk: 120 };
-const UUR = 3600e3, OPNIEUW = { goed: 7 * 24 * UUR, slecht: 24 * UUR };
+const UUR = 3600e3, OPNIEUW = { goed: 7 * 24 * UUR, slecht: 24 * UUR, /** Een druk moment, geen gebrek. */ traag: UUR };
 /** Bijna elke aanbieder rekent met versies, dus een eigen vaste naam per server en niet elke keer een nieuwe. */
 const proefbestand = (server: string) => `stemproef/${server}.txt`;
 export const kanVoorwaardelijk = (s: ObjectStore): s is ObjectStore & Voorwaardelijk => !!s.leesMet && !!s.zetAls;
@@ -48,11 +50,11 @@ export class Opslagstemmen implements Telefoonlijnen {
   async meet(s: ObjectStore, opnieuw = false): Promise<Uitslag> {
     if (!kanVoorwaardelijk(s)) return { goed: false, reden: "weigert" };
     const k = kenmerk(s.config), was = this.gemeten.get(k);
-    if (was && !opnieuw && this.klok() < was.tot) return was.uitslag;
+    if (was && !opnieuw && this.klok() < was.tot && (was.uitslag.goed || was.op >= (this.o.gevraagd?.() ?? 0))) return was.uitslag;
     let uitslag: Uitslag;
     try { uitslag = await proef(s, proefbestand(this.o.zelf), this.o.tijden().lease / 4); }
     catch (e) { if (!was || opnieuw) throw e; was.tot = this.klok() + UUR; return was.uitslag; } // hij was goed en is er nu even niet: later nog eens
-    this.gemeten.set(k, { uitslag, tot: this.klok() + (uitslag.goed ? OPNIEUW.goed : OPNIEUW.slecht) });
+    this.gemeten.set(k, { uitslag, op: Date.now(), tot: this.klok() + OPNIEUW[uitslag.goed ? "goed" : uitslag.reden === "traag" ? "traag" : "slecht"] });
     if (was?.uitslag.goed && !uitslag.goed) this.o.afgekeurd?.(`opslag-${s.name}`, s.name);
     return uitslag;
   }
