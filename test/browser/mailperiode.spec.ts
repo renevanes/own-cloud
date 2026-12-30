@@ -22,6 +22,10 @@ test("overstappen: vaste periodes, een eigen aantal of een begindag, met uitleg 
   await kies.selectOption("alles"); await expect(gevolg).toContainText("Ongeveer 4 mails", { timeout: 15_000 });
   await page.context().route("**/schatting", (r) => r.fulfill({ json: { mails: 84_000, bytes: 41e9, vrij: 22e9 } }));
   await kies.selectOption("10j"); await expect(gevolg).toContainText("Dat past misschien niet"); expect(await past()).toBe(true); await foto(page, "waarschuwing");
+  // Met meer servers telt die met de minste ruimte. Zegt er een niets, dan staat er niet dat het past.
+  const kan = async (naam: string, json: object, ...zinnen: string[]) => { await page.context().unroute("**/schatting"); await page.context().route("**/schatting", (r) => r.fulfill({ json: { mails: 84_000, bytes: 41e9, ...json } })); await kies.selectOption("5j"); await kies.selectOption("10j"); for (const z of zinnen) await expect(gevolg).toContainText(z); expect(await past()).toBe(true); await foto(page, naam); };
+  await kan("kleinste", { vrij: 22e9, server: "Server Praag" }, "De minste ruimte is er op Server Praag: 22 GB vrij.", "maak eerst ruimte op Server Praag");
+  await kan("onbekend", { vrij: 900e9, server: "Server Amsterdam", onbekend: ["Server Helsinki"] }, "Server Helsinki zegt nu niet hoeveel er vrij is. Of het daar past is dus niet zeker.");
   await page.context().unroute("**/schatting"); await page.context().route("**/schatting", (r) => r.fulfill({ status: 404, json: { error: "x" } }));
   await kies.selectOption("5j"); await expect(gevolg).toHaveText("Een lange periode kan veel ruimte en tijd kosten."); await page.context().unroute("**/schatting");
 

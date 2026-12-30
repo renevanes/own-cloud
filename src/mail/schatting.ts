@@ -1,5 +1,6 @@
 import type { ImapFlow } from "imapflow";
 import { connectGmail, gmailConfig, readStatus } from "../gmail/sync.js";
+import { runtime } from "../cluster/runtime.js";
 import { OWNER_ID } from "../users.js";
 import { boundedWork, vrijeRuimte } from "../work.js";
 import { connect, hasLogin, heleMappen, stand, type Bron } from "./kopie.js";
@@ -9,8 +10,22 @@ import { opgehaald } from "./telling.js";
  * Hoeveel mail een andere periode oplevert, voordat iemand hem kiest. Het aantal klopt; de grootte is een schatting uit een
  * steekproef, want elk bericht nagaan duurt bij een groot postvak te lang. Er komt geen mail zelf over de lijn.
  */
-export interface Schatting { mails: number; bytes: number; vrij: number }
+export interface Schatting {
+  mails: number; bytes: number;
+  /** Wat er nog bij kan: op de server met de minste ruimte, want elke server bewaart alles, en binnen de ruimte van het account. */
+  vrij: number;
+  /** De server die `vrij` bepaalt. Weggelaten bij één server, of als de ruimte van het account minder is. */ server?: string;
+  /** Servers die niet zeggen hoeveel er vrij is. Dan is nooit zeker of het past. */ onbekend?: string[];
+}
 const STEEKPROEF = 200;
+
+/** Kan er op elke server met je gegevens nog zoveel bij? De kleinste telt. */
+export async function plaats(): Promise<Pick<Schatting, "vrij" | "server" | "onbekend">> {
+  const vrij = vrijeRuimte(OWNER_ID), servers = (await runtime.ruimtes()) ?? [];
+  if (servers.length < 2) return { vrij };
+  const onbekend = servers.filter((s) => !s.ruimte).map((s) => s.naam), [krapst] = servers.filter((s) => s.ruimte).sort((a, b) => a.ruimte!.vrij - b.ruimte!.vrij);
+  return { ...(krapst && krapst.ruimte!.vrij <= vrij ? { vrij: krapst.ruimte!.vrij, server: krapst.naam } : { vrij }), ...(onbekend.length ? { onbekend } : {}) };
+}
 
 /** Het stuk dat er nog bij komt; null = niets. Is de vorige keuze al binnen, dan telt alleen wat ouder is. */
 export function erbij(klaar: boolean, was: number | null, nieuw: number | null): { since: number | null; tot: number | null } | null {
@@ -37,11 +52,11 @@ async function meet(client: ImapFlow, paden: string[], stuk: { since: number | n
 }
 
 async function schat(stuk: ReturnType<typeof erbij>, verbind: () => Promise<ImapFlow>, paden: (client: ImapFlow) => Promise<string[]>): Promise<Schatting> {
-  const vrij = vrijeRuimte(OWNER_ID);
-  if (!stuk) return { mails: 0, bytes: 0, vrij };
+  const ruimte = await plaats();
+  if (!stuk) return { mails: 0, bytes: 0, ...ruimte };
   return boundedWork("schatting", 1, async () => {
     const client = await verbind();
-    try { return { ...(await meet(client, await paden(client), stuk)), vrij }; } finally { await client.logout().catch(() => client.close()); }
+    try { return { ...(await meet(client, await paden(client), stuk)), ...ruimte }; } finally { await client.logout().catch(() => client.close()); }
   }, 3);
 }
 /** Wil de aanbieder ons even niet, dan kloppen we hiervoor niet nog eens aan. */

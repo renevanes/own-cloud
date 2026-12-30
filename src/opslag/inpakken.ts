@@ -14,7 +14,8 @@ import { db, getSetting } from "../db.js";
 import { adem, zwaarRonde } from "../druk.js";
 import { koppel, pakIn, zelfde } from "../ingepakt.js";
 import { opties } from "./opties.js";
-import { vergeet, wisResten } from "./schijf.js";
+import { oudeDatabases, vergeet, wisResten } from "./schijf.js";
+import { meetRonde } from "./stand.js";
 
 const WEEK = 7 * 864e5, KLEINST = 8 * 1024, GROOTST = 2 * 1024 ** 3;
 const TEKST = ["txt", "csv", "tsv", "log", "md", "json", "xml", "html", "htm", "svg", "ics", "vcf", "rtf", "eml", "mbox", "sql", "ps", "eps", "doc", "xls", "ppt", "msg", "bmp", "tif", "tiff", "wav", "psd"];
@@ -94,15 +95,23 @@ export async function inpakRonde(budget = 60_000, now = Date.now()) {
  * Drukt de eigenaar op opruimen, dan halen de andere servers hun eigen resten weg. De leider zet het tijdstip in de instellingen
  * (index.ts); elke server onthoudt in een eigen bestand tot waar hij is.
  */
-export const VEEG = "opslag_veeg";
-export async function veegMee(now = Date.now()): Promise<number> {
-  const gevraagd = Number(getSetting(VEEG)) || 0, bestand = pad("opslag-veeg");
-  let gedaan = 0; try { gedaan = Number(fs.readFileSync(bestand, "utf8")) || 0; } catch { /* nog nooit */ }
+export const VEEG = "opslag_veeg", VEEG_OUD = "opslag_veeg_oud";
+async function veeg(sleutel: string, bestand: string, doe: (gevraagd: number) => Promise<number>): Promise<number> {
+  const gevraagd = Number(getSetting(sleutel)) || 0;
+  let gedaan = 0; try { gedaan = Number(fs.readFileSync(pad(bestand), "utf8")) || 0; } catch { /* nog nooit */ }
   if (gevraagd <= gedaan) return 0;
-  const n = await wisResten(now);
-  fs.writeFileSync(bestand, String(gevraagd));
+  const n = await doe(gevraagd);
+  fs.writeFileSync(pad(bestand), String(gevraagd));
   return n;
 }
+/** Alleen wat al oud genoeg was toen de eigenaar erom vroeg. */
+export function wisOud(gevraagd: number): number {
+  const l = oudeDatabases(gevraagd);
+  for (const o of l) fs.rmSync(o.map, { recursive: true, force: true });
+  if (l.length) vergeet();
+  return l.reduce((n, o) => n + o.bytes, 0);
+}
+export const veegMee = async (now = Date.now()): Promise<number> => await veeg(VEEG, "opslag-veeg", () => wisResten(now)) + await veeg(VEEG_OUD, "opslag-veeg-oud", async (t) => wisOud(t));
 
 /** Niet wachten op het volgende uur. */
 export const snelInpakken = () => zwaarRonde("inpakken", () => inpakRonde());
@@ -110,7 +119,8 @@ export const snelInpakken = () => zwaarRonde("inpakken", () => inpakRonde());
 export function startInpakken(): () => void {
   const t: NodeJS.Timeout[] = [], fout = (e: unknown) => console.error("opslag:", (e as Error).message);
   t.push(setInterval(() => void veegMee().catch(fout), 5 * 60_000), setTimeout(() => {
-    void zwaarRonde("inpakken", () => inpakRonde()).catch(fout); t.push(setInterval(() => void zwaarRonde("inpakken", () => inpakRonde()).catch(fout), 3600_000)); t.at(-1)!.unref();
+    const ronde = async () => { await zwaarRonde("inpakken", () => inpakRonde()); await meetRonde(); };
+    void ronde().catch(fout); t.push(setInterval(() => void ronde().catch(fout), 3600_000)); t.at(-1)!.unref();
   }, 10 * 60_000));
   for (const x of t) x.unref();
   return () => { for (const x of t) clearTimeout(x); };

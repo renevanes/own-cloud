@@ -34,6 +34,8 @@ import { afdruk, standVan, type Beheer } from "./beheerstand.js";
 import { metEigen, opslagRonde, uitDeApp } from "./eigenopslag.js";
 import { stilRonde } from "./stil.js";
 import { schijfRonde } from "./schijfwacht.js";
+import { opslagplekken, ruimtes, standen } from "./schijfstand.js";
+import { schijfstand } from "../opslag/stand.js";
 import { ruimExtraOp } from "./extraserver.js";
 import { terugRonde } from "./terug.js";
 import { ingreepRonde } from "../onderhoud/ingreep.js";
@@ -274,6 +276,8 @@ export class ClusterService {
     runtime.usersBlocked = () => updates.usersBlocked(this);
     runtime.featuresBlocked = () => updates.featuresBlocked(this);
     runtime.featureMissing = (name) => updates.featureMissing(this, name);
+    runtime.ruimtes = () => ruimtes(this);
+    runtime.schijven = async (vers) => ({ servers: await standen(this, vers), opslag: opslagplekken(this) });
     runtime.nieuwSlot = () => updates.nieuwSlot(this);
     // Stand van de Gmail-koppeling veranderd: MX wel/niet publiceren.
     gmailHooks.changed = () => { this.dnsDirty = true; };
@@ -848,6 +852,8 @@ export class ClusterService {
       }
       case "nodeInfo":
         return { ...updates.localNodeInfo(), ...(this.slot?.eigen ? { eigenSleutel: true } : {}), mist: this.ontbreekt(), kwijt: this.kwijt().length, alleenHier: this.db ? this.kopie.aantal() : 0 };
+      case "schijfstand":
+        return this.db ? schijfstand(!!m.vers) : {};
       case "verkeer":
         return meterstand();
       case "mailKlaar":

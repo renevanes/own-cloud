@@ -89,6 +89,10 @@ test("de reserve moet terughalen maar heeft geen ruimte: hij wacht, de cloud wer
 
   schijf(1e9);
   await waitFor("de leider weet het van de reserve", () => { const i = readDb(dirA, (d) => d.prepare("SELECT value FROM settings WHERE key='node_info'").pluck().get() as string); return !!i && JSON.parse(i)[r.id]?.ruimte?.vrij === 1e9; }, 30_000);
+  // Het overzicht bij Opslag vraagt het hem zelf: hoeveel er vrij is, en waar zijn schijf vol mee staat.
+  const vraag = async () => (await api(url, "/api/opslag/servers", { token })).json.servers as { id: string; ruimte: { vrij: number }; stand: { schijf: { delen: { id: string; bytes: number }[] } | null } }[];
+  const klein = await waitFor("de reserve heeft zijn schijf gemeten", async () => { const s = (await vraag()).find((x) => x.id === r.id); return s?.stand?.schijf && s; }, 60_000);
+  assert.equal(klein.ruimte.vrij, 1e9); assert.ok(klein.stand.schijf!.delen.some((d) => d.id === "database" && d.bytes > 0)); assert.equal((await vraag()).length, readDb(dirA, (d) => d.prepare("SELECT COUNT(*) FROM nodes WHERE kind = 'data'").pluck().get()));
   fs.writeFileSync(path.join(dirB, "restore-pending"), "{}");
   const kind = execFileSync("ps", ["-eo", "pid=,ppid=,pgid="], { encoding: "utf8" }).split("\n").map((l) => l.trim().split(/\s+/).map(Number)).filter(([pid, , pg]) => pg === pidOf(h, r.id) && pid !== pg);
   for (const [pid] of kind) { try { process.kill(pid, "SIGABRT"); } catch { /* al weg */ } }
