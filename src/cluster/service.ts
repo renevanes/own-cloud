@@ -44,6 +44,7 @@ import { Lijnen } from "./telefoon/lijn.js";
 import { plekNaam } from "../zekerheid/opslagplek.js"; import { opslagLeden, opslagstand, proefGevraagd, stembronnen } from "./opslagstem/leden.js"; import { Opslagstemmen, samen } from "./opslagstem/stemmen.js";
 import { vastRonde } from "./vastwacht.js";
 import { testHier } from "./backuptestreserve.js";
+import { gelijkRonde, sleutelsHier, type Vraag as Sleutelvraag } from "./sleutelherstel.js";
 import { runJobs, autoHeal, createJob, choosePlacement, type JobType } from "./jobs.js";
 import { backupRonde } from "./backupronde.js";
 import { programmaRonde } from "./programmaronde.js";
@@ -508,6 +509,7 @@ export class ClusterService {
       return;
     }
     await runJobs(this);
+    if (this.due("gelijk", process.env.CLUSTER_FAST === "1" ? 2000 : 10 * 60_000)) void gelijkRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("servers vergelijken:", (e as Error).message); });
     if (this.due("getuigesleutel", process.env.CLUSTER_FAST === "1" ? 2000 : 60_000)) await stap("sleutel", "Je scheidsrechter een eigen sleutel geven", () => sleutelRonde(this));
     if (this.due("heal", 5_000)) await stap("herstel", "Kapotte servers vervangen", () => autoHeal(this));
     if (this.due("terug", 5_000)) await stap("terug", "De leiding teruggeven", () => terugRonde(this));
@@ -842,6 +844,8 @@ export class ClusterService {
         return logboekVoor(m.heeft);
       case "backuptest":
         return testHier(this, { opdracht: String(m.opdracht), store: String(m.store), verwacht: Number(m.verwacht) || 0, stop: m.stop === true });
+      case "sleutels":
+        return sleutelsHier(this, m.vraag as Sleutelvraag);
       case "kwijt":
         return { lijst: this.kwijt() };
       case "applyUpdate": {

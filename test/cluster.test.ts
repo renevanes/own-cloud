@@ -136,6 +136,17 @@ test("de slak: vermenigvuldigen, repliceren, failover, zelfherstel, fencing, bac
     assert.ok(onFollower, "staat direct op de volger");
   });
 
+  await t.test("3b. servers die nog verschilden van vroeger worden één keer nagekeken en weer gelijk", async () => {
+    const hoofd = path.join(h.first.dir, "data"), reserve = nodeDirs(h)[follower.id], schrijf = (map: string, sql: string) => { const d = new Database(path.join(map, "eigen-cloud.sqlite"), { timeout: 10_000 }); try { d.transaction(() => d.exec(sql)).immediate(); } finally { d.close(); } };
+    const nagekeken = () => readDb(hoofd, (db) => (db.prepare("SELECT value FROM settings WHERE key = 'sleutels_gelijk'").pluck().get() as string | undefined)?.includes(follower.id));
+    await waitFor("de eerste keer nagekeken", nagekeken);
+    const stil = (sql: string) => `UPDATE _repl_meta SET applying = 1; ${sql}; UPDATE _repl_meta SET applying = 0`;
+    schrijf(hoofd, stil("INSERT INTO mail_labels VALUES (1, 'Alleen op de hoofdserver', 1)")); schrijf(reserve, stil("INSERT INTO mail_labels VALUES (1, 'Alleen op de reserve', 2)"));
+    schrijf(hoofd, "DELETE FROM settings WHERE key = 'sleutels_gelijk'");
+    await waitFor("opnieuw nagekeken", nagekeken);
+    for (const map of [hoofd, reserve]) assert.deepEqual(readDb(map, (db) => db.prepare("SELECT name, created FROM mail_labels ORDER BY created").raw().all()), [["Alleen op de hoofdserver", 1], ["Alleen op de reserve", 2]]);
+  });
+
   let photoRel = "";
   await t.test("4. foto-upload: bestand wordt naar volger en opslag gekopieerd (versleuteld)", async () => {
     const img = await sharp({ create: { width: 64, height: 64, channels: 3, background: "#e76f51" } }).jpeg().toBuffer();
