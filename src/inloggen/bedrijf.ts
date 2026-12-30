@@ -12,7 +12,7 @@ import { createToken, passwordHashOf, requireAuth, requireOwner, setSessionCooki
 import { object, string } from "../apiContract.js";
 import { open, seal } from "../cluster/crypto.js";
 import { runtime } from "../cluster/runtime.js";
-import { config } from "../config.js";
+import { slotsleutel } from "../slotsleutel.js";
 import { db } from "../db.js";
 import { visitorKey } from "../net.js";
 import { postvak } from "../postvakken/toegang.js";
@@ -36,7 +36,7 @@ export function eis() {
   const why = runtime.featuresBlocked() ?? (kan() ? null : "Je servers worden nog bijgewerkt. Dit kan zodra alle dataservers de nieuwste versie draaien.");
   if (why) throw fout(503, why);
 }
-const sleutel = () => crypto.createHash("sha256").update(`bedrijfslogin:${config.sessionSecret}`).digest();
+const sleutel = () => slotsleutel("bedrijfslogin");
 export const dicht = (iets: unknown, wat: string) => seal(sleutel(), JSON.stringify(iets), wat).toString("base64url");
 export function openen<T>(tekst: string | undefined, wat: string): T | null { try { return JSON.parse(open(sleutel(), Buffer.from(String(tekst), "base64url"), wat).toString()) as T; } catch { return null; } }
 const willekeurig = () => crypto.randomBytes(32).toString("base64url");

@@ -6,6 +6,7 @@ import { checklist } from "../koppelen.js";
 import { bewaarLogin, cloudConfig, type CloudInput } from "../nieuwekluis.js";
 import { haalOp, vergeetOpgehaald, voegToe } from "../ophalen.js";
 import { bezig, stand, startLaunch } from "../starten.js";
+import { laatsteStand } from "../nieuwesleutels.js";
 import type { AdminConfig } from "../vault.js";
 import * as verder from "../verder.js";
 import type { Kluis, Routes } from "./basis.js";
@@ -53,18 +54,18 @@ export function startRoutes(s: Routes, k: Kluis) {
     const c = k.cfg();
     // Veranderde je in de cloud nog iets nadat deze kluis voor het laatst open was? Met een oude sleutel lukt starten misschien niet.
     if (await uitKopie(c).catch(() => false)) k.bewaar();
-    const m = await readManifest(c);
+    const m = await laatsteStand(c);
     if (bezig()) return reply.code(409).send({ error: "Er wordt al gestart" });
     try { await verder.moetWeg(k, m, "Je cloud is al wakker"); } catch (e) { return reply.code(409).send({ error: (e as Error).message }); }
     const t = m?.topology?.find((x) => x.kind === "data");
     const first = t ? { provider: t.provider, region: t.region, size: t.size } : c.policy.placement.find((p) => p.kind !== "witness")!;
-    return startLaunch(k, c, { ...first, ...(m?.schijf ? { disk: m.schijf } : {}) }, (m?.term ?? 0) + 1, c.console.opslagNieuw || nogDoorgeven(c) ? { settings: {} } : undefined, !!m && m.state !== "asleep");
+    return startLaunch(k, c, { ...first, ...(m?.schijf ? { disk: m.schijf } : {}) }, (m?.term ?? 0) + 1, c.console.opslagNieuw || nogDoorgeven(c) ? { settings: {} } : undefined, (!!m || !!c.herkomst) && m?.state !== "asleep");
   });
 
   // Ergens anders verder: je cloud is weg of slaapt, en jij kiest de plek.
   const net = async (reply: { code(n: number): { send(b: unknown): unknown } }, werk: () => Promise<unknown>) => { try { return await werk(); } catch (e) { return reply.code(400).send({ error: (e as Error).message }); } };
   s.get("/api/verder", (_req, reply) => net(reply, () => verder.overzicht(k)));
-  s.post<{ Body: { id?: string; velden?: Record<string, unknown> } }>("/api/verder/plekken", (req, reply) => net(reply, () => verder.plekken(k, req.body?.id ?? "", req.body?.velden)));
+  s.post<{ Body: { id?: string; velden?: Record<string, unknown>; inbraak?: boolean; nieuw?: boolean } }>("/api/verder/plekken", (req, reply) => net(reply, () => verder.plekken(k, req.body?.id ?? "", req.body?.velden, !!req.body?.inbraak, !!req.body?.nieuw)));
   s.post<{ Body: { moment?: unknown } }>("/api/verder/moment", (req, reply) => net(reply, () => verder.moment(k, req.body?.moment)));
   s.post<{ Body: Parameters<typeof verder.ga>[1] }>("/api/verder", (req, reply) => net(reply, () => verder.ga(k, req.body ?? {})));
 }

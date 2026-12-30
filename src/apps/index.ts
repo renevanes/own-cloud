@@ -11,7 +11,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { geldt } from "../beleid/index.js";
 import { registreerInstelling } from "../beleid/lijst.js";
-import { config } from "../config.js";
+import { slotsleutel } from "../slotsleutel.js";
 import { openJson, sealJson } from "../cluster/crypto.js";
 import { runtime } from "../cluster/runtime.js";
 import { db } from "../db.js";
@@ -85,7 +85,7 @@ export function zetInLijst(id: string, aan: boolean) {
 // ───────── Van iemand ─────────
 
 export interface Rij { id: string; user_id: number; naam_id: string; pakket: string; rechten: string; geheimen: string; gemaakt: number }
-const kluis = () => crypto.createHash("sha256").update(`apps:${config.sessionSecret}`).digest();
+const kluis = () => slotsleutel("apps");
 const dicht = (id: string, g: Record<string, string>) => sealJson(kluis(), g, `app:${id}`).toString("base64");
 const geheimenVan = (r: Rij) => openJson<Record<string, string>>(kluis(), Buffer.from(r.geheimen, "base64"), `app:${r.id}`);
 export const vanMij = (userId: number) => db.prepare("SELECT * FROM apps WHERE user_id = ? ORDER BY gemaakt, id").all(userId) as Rij[];

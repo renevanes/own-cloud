@@ -103,8 +103,8 @@ test("een onderzoek naar de risico's hoort bij een verwerking, en beantwoordt da
 });
 
 test("bewijs per maand: vanzelf, en te zien als er later iets aan veranderd is", async () => {
-  // Vanaf de tiende: op de 30e van een maand valt 32 dagen later soms nog in de volgende maand, en 33 dagen later al in die erna.
-  const nu = new Date().setDate(10); setSetting("compliance_ronde", ""); await complianceRonde(nu); assert.ok(isErAl(nu)); await complianceRonde(nu + 32 * DAG); await complianceRonde(nu + 33 * DAG); const m = maanden(); assert.equal(m.length, 2); assert.ok(m.every((x) => x.klopt)); assert.ok(m[0].inhoud.onderwerpen.length > 20);
+  const v = new Date(), nu = Date.UTC(v.getUTCFullYear(), v.getUTCMonth(), 1, 12); // vanaf de eerste, anders valt 33 dagen later soms twee maanden verder
+  setSetting("compliance_ronde", ""); await complianceRonde(nu); assert.ok(isErAl(nu)); await complianceRonde(nu + 32 * DAG); await complianceRonde(nu + 33 * DAG); const m = maanden(); assert.equal(m.length, 2); assert.ok(m.every((x) => x.klopt)); assert.ok(m[0].inhoud.onderwerpen.length > 20);
   await complianceRonde(nu + 1500 * DAG); assert.deepEqual([maanden().length, maanden()[0].klopt], [1, true], "na het opruimen rekent hij door"); await complianceRonde(nu + 1540 * DAG);
   const eerste = maanden()[0]; db.prepare("UPDATE compliance_bewijs SET inhoud = replace(inhoud, 'jij', 'goed') WHERE maand = ?").run(eerste.maand); assert.ok(maanden().some((x) => !x.klopt)); assert.match(String(dossier(await alles(), { t: (x) => x, taal: "nl", mensen: false }).find((x) => /Bewijs per maand/.test(x.naam))!.inhoud), /Nee/); setSetting("compliance_ronde", "");
 });

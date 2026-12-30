@@ -7,6 +7,7 @@ import { bedrijfOpen } from "./bedrijfinrichten.js";
 import { nogVoor } from "./compliance/akkoord.js";
 import { teDoen } from "./compliance/stand.js";
 import { nogOpen } from "./inrichten/index.js";
+import { nogNaInbraak } from "./nainbraak/index.js";
 import { noodhulpVraagt } from "./noodhulp/index.js";
 import { openPunten } from "./overzetten.js";
 import { punten } from "./security/veiligheid.js";
@@ -48,6 +49,8 @@ function alles(userId: number): Ding[] {
   if (naloop?.opnieuw) uit.push({ id: "cloud:compliance", soort: "cloud", titel: "Tijd om je afspraken na te lopen", uitleg: naloop.opnieuw === 1 ? "Eén afspraak bij Compliance is langer geleden nagekeken dan je wilde." : `${naloop.opnieuw} afspraken bij Compliance zijn langer geleden nagekeken dan je wilde.`, naar: "compliance", weg: true });
   const veilig = nogVoor(userId);
   if (veilig) uit.push({ id: "mij:veiligwerken", soort: "mij", titel: veilig.afspraken ? "Lees de afspraken over veilig werken" : "Doe de lessen over veilig werken", uitleg: veilig.afspraken ? "Zeg daarna of je akkoord gaat. Het kost een paar minuten." : veilig.lessen === 1 ? "Nog één korte les van een minuut." : `Nog ${veilig.lessen} korte lessen van een minuut.`, naar: "veiligwerken", weg: !veilig.afspraken });
+  const inbraak = userId === OWNER_ID ? nogNaInbraak() : null;
+  if (inbraak !== null) uit.unshift({ id: "veilig:inbraak", soort: "veilig", titel: "Maak je nieuwe start af", uitleg: inbraak === 0 ? "Alles na de inbraak is gedaan. Sluit de lijst af." : inbraak === 1 ? "Na de inbraak staat er nog één ding open." : `Na de inbraak staan er nog ${inbraak} dingen open.`, naar: "inbraak", weg: false });
   const helper = userId === OWNER_ID && noodhulpVraagt();
   if (helper) uit.unshift({ id: "veilig:noodhulp", soort: "veilig", titel: `${helper} wil je helpen met het beheer`, uitleg: "Zeg ja of nee. Reageer je niet, dan gaat het beheer na 7 dagen vanzelf open.", naar: "noodhulp", weg: false });
   uit.push(...wachtOpJou(userId));

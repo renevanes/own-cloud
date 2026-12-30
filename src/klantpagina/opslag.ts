@@ -9,7 +9,7 @@ import crypto from "node:crypto";
 import { linkHooguit, nieuweLink, type Slot } from "../bestanden/linkslot.js";
 import { openJson, sealJson } from "../cluster/crypto.js";
 import { runtime } from "../cluster/runtime.js";
-import { config } from "../config.js";
+import { slotsleutel } from "../slotsleutel.js";
 import { db } from "../db.js";
 import { registreerVertrek } from "../vertrek/index.js";
 
@@ -58,7 +58,7 @@ export function wisKlantpagina(klant: string) {
 
 // ───────── De link ─────────
 
-const sleutel = () => crypto.createHash("sha256").update(`klantpagina:${config.sessionSecret}`).digest();
+const sleutel = () => slotsleutel("klantpagina");
 export const actief = (p: Pick<Pagina, "token_hash" | "expires">, nu = Date.now()) => !!p.token_hash && p.expires > nu;
 /** Het geheime deel van de link, zodat je hem nog eens kunt kopiëren. null: hij is er niet, of hij is niet meer te lezen (dan kan een nieuwe). */
 export function tokenVan(p: Pagina): string | null {

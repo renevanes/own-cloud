@@ -3,6 +3,7 @@ import { adminProof, clusterStatus, sendJob } from "../../cluster/admin.js";
 import { keysFor } from "../../cluster/config.js";
 import { rpc } from "../../cluster/transport.js";
 import { bekend, budget, kosten, status } from "../overzicht.js";
+import { isOver } from "../nieuwesleutels.js";
 import { stand } from "../starten.js";
 import type { Kluis, Routes } from "./basis.js";
 
@@ -11,7 +12,9 @@ export function overzichtRoutes(s: Routes, k: Kluis) {
   s.get("/api/status", async () => {
     // Staat het overzicht open, dan halen we af en toe op wat er in de cloud zelf veranderde (gelijk.ts).
     if (k.cfg().console.done && Date.now() - gelijkOp > 5 * 60_000) { gelijkOp = Date.now(); k.save(); }
-    return status(k.cfg(), stand(), k.appUrl(k.cfg()));
+    const r = await status(k.cfg(), stand(), k.appUrl(k.cfg()));
+    if (isOver(k.nu(), r.live)) k.save();
+    return r;
   });
 
   // ── Kosten en budget (zie costs.ts) ──
