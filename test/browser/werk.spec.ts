@@ -53,3 +53,21 @@ test("zonder het onderdeel is er geen Werk in de app", async ({ page, request })
   await page.goto("/#werk"); await page.reload(); await expect(page.locator("#meerApp [data-erbij=werk]")).toBeVisible(); // je kunt hem hier meteen toevoegen
   await page.locator('[data-tab="meer"]').click(); await expect(page.locator('#meerList a[href="#taken"]')).toBeVisible(); await expect(page.locator('#meerList a[href="#werk"]')).toHaveCount(0);
 });
+
+test("Jira eerst nakijken en daarna opnemen in de maandstaat", async ({ page, request }) => {
+  const klant = await (await request.post("/api/klanten", { headers: auth, data: { naam: "Werkplaats", tarief: 9500 } })).json();
+  await page.goto(`/#werk/klant/${klant.id}`);
+  await page.locator('#werkVak [data-blok="projecten"]').click();
+  await page.locator('[data-doe="jira"]').click();
+  const dlg = page.locator("#werkDlg");
+  await dlg.locator("input[name=site]").fill("team.atlassian.net");
+  const buffer = Buffer.from(JSON.stringify({ worklogs: [{ id: "72", started: "2026-03-04T12:00:00", timeSpentSeconds: 3600, issueId: "123" }] }));
+  await dlg.locator("input[type=file]").setInputFiles({ name: "werk.json", mimeType: "application/json", buffer });
+  await dlg.locator(".primary").click(); await expect(dlg.locator("[data-proef]")).toContainText("1:00");
+  expect((await (await request.get("/api/uren", { headers: auth })).json()).totaal).toBe(0);
+  await dlg.locator(".primary").click(); await expect(dlg).toBeHidden();
+  await page.locator('[data-doe="maandstaat"]').click();
+  await dlg.locator("input[type=month]").fill("2026-03");
+  await expect(dlg.locator("[data-cijfers]")).toContainText("95,00");
+  await dlg.locator("[name=kosten]").fill("40"); await expect(dlg.locator("[data-cijfers]")).toContainText("55,00");
+});

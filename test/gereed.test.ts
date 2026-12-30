@@ -154,6 +154,18 @@ test("klaar voor klanten", { timeout: 60_000 }, async (t) => {
     db.prepare("UPDATE orders SET paid_at = 1, status = 'cancelled' WHERE id = ?").run(id);
     db.prepare("UPDATE steps SET state = 'done' WHERE order_id = ?").run(id);
     db.prepare("INSERT INTO refunds (id, payment_id, order_id, amount, created_at) VALUES ('r', 'p', ?, '24.95', 1)").run(id);
+    db.prepare("UPDATE orders SET mollie_payment_id = 'p' WHERE id = ?").run(id);
+    db.prepare("INSERT OR REPLACE INTO payments (id,order_id,status,amount,updated_at) VALUES ('p',?,'paid','24.95',1)").run(id);
+    const proefKlaar = async () => (await call("POST", "/v1/admin/gereed/punt/klantweg", eigenaar, { klaar: true, bewijs: "Zelf geprobeerd en gezien" })).status;
+    for (const status of [null, "queued", "failed", "canceled", "pending"]) {
+      db.prepare("UPDATE refunds SET status = ? WHERE id = 'r'").run(status);
+      assert.equal(await proefKlaar(), 409);
+    }
+    db.prepare("UPDATE refunds SET status='refunded', amount='24.94' WHERE id='r'").run();
+    assert.equal(await proefKlaar(), 409);
+    db.prepare("UPDATE refunds SET amount='24.95',order_id='ander' WHERE id='r'").run();
+    assert.equal(await proefKlaar(), 409);
+    db.prepare("UPDATE refunds SET order_id=? WHERE id='r'").run(id);
     for (const s of SOORTEN) db.prepare("INSERT INTO legal_docs (kind, version, body, created_at) VALUES (?, 1, 'Een nagekeken tekst.', 1)").run(s);
     let laatste: any;
     for (const p of PUNTEN) {

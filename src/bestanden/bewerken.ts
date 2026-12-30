@@ -15,7 +15,7 @@ import { addFile, uploadDir } from "./store.js";
 import { blocked, fail, type FileRow } from "./basis.js";
 import { gezien } from "./gezien.js";
 
-const KAN = /\.(docx|xlsx|xlsm|pdf|txt|md|csv|log|ini|json|ya?ml)$/i;
+const KAN = /\.(docx|pptx|xlsx|xlsm|pdf|txt|md|csv|log|ini|json|ya?ml)$/i;
 /** Groter wordt te traag op een telefoon. */
 const MAX = 25 * 1024 ** 2, MAX_PDF = 60 * 1024 ** 2;
 

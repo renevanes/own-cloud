@@ -7,6 +7,8 @@ import { maakOverstapvenster, overstapRij } from "./overstapoefening.js";
 import { kiesProef, weggegooid } from "./weggegooid.js";
 
 /** Back-uptests (src/zekerheid/backuptests.ts): de vijf vragen (backupdoelen.js), de proef die nu loopt, en alle volledige proeven tot nu toe. */
+import { herstelmetingen } from "/shared/herstelmetingen.js";
+
 const PER_PAGINA = 4;
 const duur = (ms) => { const m = Math.round(ms / 60_000); return m < 1 ? "minder dan een minuut" : m === 1 ? "1 minuut" : m < 120 ? `${m} minuten` : `${Math.floor(m / 60)} uur en ${m % 60} minuten`; };
 const CHIP = { goed: `<span class="sv-merk goed">Gelukt</span>`, leeg: `<span class="sv-merk matig">Leeg</span>`, mis: `<span class="sv-merk slecht">Mislukt</span>` };
@@ -36,12 +38,14 @@ function maak({ api, esc, section, houdBij }) {
   }
   const naam = (p) => `${vlag(p.land)} ${esc(p.naam)}`;
   /** Het hele verslag van één plek, in het venster. */
+  const titels = { contacten: "Contacten", taken: "Taken", notities: "Notities", kluis: "Kluis", wiki: "Wikipagina’s", chat: "Chatberichten", tickets: "Tickets", facturen: "Facturen", apparaten: "Apparaten", klanten: "Klanten", uren: "Urenregels", offertes: "Offertes", inkoop: "Inkoop", leden: "Leden", papieren: "Papieren", ritten: "Ritten", onkosten: "Onkosten", webtaken: "Webtaken", vragenlijsten: "Vragenlijsten" };
   function verslag(p) {
     const i = p.inhoud, n = p.nagekeken, regels = [
       n && (n.mis || n.stil ? `Je cloud keek ze daarna zelf nog eens na. Nog niet goed: ${nf(n.mis + n.stil)}.` : "Je cloud keek ze daarna zelf nog eens na. Nu staat alles goed in deze back-up."),
       n?.hersteld && `Opnieuw neergezet: ${nf(n.hersteld)}.`,
       p.weg && "Je cloud gebruikt deze opslagplaats niet meer.",
       i && !p.leeg && `Terug te halen: ${nf(i.mails)} mails, ${nf(i.afspraken)} afspraken, ${nf(i.fotos)} foto's en ${nf(i.bestanden)} bestanden.`,
+      ...Object.entries(i?.extra ?? {}).filter(([k]) => Object.hasOwn(titels, k)).map(([k, aantal]) => `${titels[k]} · ${nf(aantal)}`),
       p.archief && `Niet nagekeken: ${nf(p.archief)} bestanden in het archief van de aanbieder. Die zijn er wel, maar nu niet te lezen.`,
       p.tot && `Bijgewerkt tot ${esc(moment(p.tot))}.`,
       p.duur !== null && (p.bytes ? `De test duurde ${duur(p.duur)}, voor ${bytes(p.bytes)}.` : `De test duurde ${duur(p.duur)}.`),
@@ -96,6 +100,19 @@ function maak({ api, esc, section, houdBij }) {
     return mislukt ? `${nf(aantal)} keer getest, waarvan ${nf(mislukt)} keer mislukt.` : `${nf(aantal)} keer getest, nooit mislukt.`;
   }
 
+  function vergelijk(lijst) {
+    const gem = (a) => a.reduce((s, v) => s + v, 0) / a.length;
+    const soorten = { hier: "In je cloud", buiten: "Buiten je cloud", oefening: "Overname oefenen" };
+    const rijen = herstelmetingen(lijst).map((r) => {
+      const n = r.goed + r.mislukt;
+      const regels = [soorten[r.soort], esc(moment(r.laatste)), n > 0 && `${r.goed} van ${n} gelukt (${Math.round(100 * r.goed / n)}%)`,
+        r.leeg > 0 && `${r.leeg} leeg`, r.tijden.length > 0 && `Gemiddelde testduur ${duur(gem(r.tijden))}`,
+        r.achterstand.length > 0 && `Oudste herstelpunt bij de proef ${duur(Math.max(...r.achterstand))} oud`,
+        r.kosten.length > 0 && `Gemiddeld ${geld(gem(r.kosten))} per oefening`];
+      return `<li><span class="grow"><b>${esc([r.naam, r.land].filter(Boolean).join(" · "))}${r.weg ? " (vroeger)" : ""}</b><small>${regels.filter(Boolean).join(" · ")}</small></span></li>`;
+    });
+    return rijen.length ? `<h3 data-teken="herhaal">Opslagplaatsen vergelijken</h3><p>Gebaseerd op de getoonde proeven, per naam en land. Meer laten zien neemt ook oudere metingen mee. Lege kopieën tellen niet mee voor het slagingspercentage.</p><ul class="feature-list">${rijen.join("")}</ul>` : "<p>Van deze test is alleen bewaard of hij lukte.</p>";
+  }
   function teken(melding = "", fout = false) {
     if (!d.cluster) { root.innerHTML = `<h2>Back-uptests</h2><p>Deze cloud draait op één losse server. Back-ups maken en testen regel je daar zelf.</p><p><a href="#instellingen/gegevens">Je gegevens nu downloaden</a></p>`; return; }
     // Begint of eindigt er een volledige proef, dan staat meteen open waar het nu om gaat.
@@ -109,7 +126,7 @@ function maak({ api, esc, section, houdBij }) {
       <p class="form-msg ${fout ? "error" : "ok"}" role="status">${esc(melding)}</p>
       ${d.bezig ? `${bezig()}<h3 data-teken="herhaal">Oefeningen</h3>${doelRijen(d.doelen.filter(isOefening), esc, stap)}` : ""}
       ${tests.length ? `<h3 data-state="${nf(d.aantal)}">Volledige proeven</h3>
-        <p class="muted">${telling()}</p>
+        <p class="muted">${telling()} <button type="button" class="link" data-vergelijk>Vergelijken</button></p>
         <ul class="meer-group">${tests.slice(0, toon).map(testRij).join("")}</ul>${d.aantal > toon ? `<button type="button" class="ghost" data-meer>Meer laten zien</button>` : ""}` : ""}
       <h3>Hoe het werkt</h3>
       <ul>
@@ -123,6 +140,10 @@ function maak({ api, esc, section, houdBij }) {
   }
 
   root.addEventListener("click", async (e) => {
+    if (e.target.closest("[data-vergelijk]")) {
+      dialog.innerHTML = `${vergelijk(tests.slice(0, toon))}<div class="row"><button type="button" class="ghost" data-close>Sluiten</button></div>`;
+      dialog.showModal(); return;
+    }
     const b = e.target.closest("[data-test], [data-meer], [data-doel], [data-overstap]"); if (!b) return;
     if ("overstap" in b.dataset) return overstap.open();
     if (b.dataset.doel) return venster.open(d.doelen.find((x) => x.id === b.dataset.doel));

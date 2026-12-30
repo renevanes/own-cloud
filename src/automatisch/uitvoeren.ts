@@ -61,7 +61,7 @@ function feitBij(r: Regel, over: string): Feit | null {
   const [id, rest] = over.split("/"), als = r.als;
   if (als.soort === "mail") {
     const m = db.prepare(`SELECT ${BERICHT_SQL} FROM messages WHERE id = ? AND user_id IN (${mijnPostvakken(r.user_id).join(",")}) AND folder IN ('inbox','archive')`).get(Number(id)) as Mail | undefined;
-    return m && pastBij(als.voorwaarden, m) ? vanMail(m) : null;
+    return m && pastMail(als, m) ? vanMail(m) : null;
   }
   if (als.soort === "bestand") {
     const f = getFile(Number(id));
@@ -105,7 +105,7 @@ export function proef(userId: number, als: Als, nu = Date.now()): { straks: bool
   if (als.soort === "tijd") return { straks: true, items: [{ naam: "", op: moment(als, nu, instellingen(userId).tz, 1) }] };
   if (als.soort === "afspraak") return { straks: true, items: kort(afspraken(userId, als, nu, nu + 60 * DAG)) };
   const kijk = <T>(rijen: Iterable<T>, past: (x: T) => boolean, maak: (x: T) => Feit) => { for (const x of rijen) if (past(x)) { uit.push(maak(x)); if (uit.length === 3) break; } };
-  if (als.soort === "mail") kijk(db.prepare(`SELECT ${BERICHT_SQL} FROM messages WHERE id IN (SELECT id FROM messages WHERE user_id = ? AND folder IN ('inbox','archive') ORDER BY date DESC, id DESC LIMIT 500) ORDER BY date DESC, id DESC`).iterate(userId) as Iterable<Mail>, (m) => pastBij(als.voorwaarden, m), vanMail);
+  if (als.soort === "mail") kijk(db.prepare(`SELECT ${BERICHT_SQL} FROM messages WHERE id IN (SELECT id FROM messages WHERE user_id = ? AND folder IN ('inbox','archive') ORDER BY date DESC, id DESC LIMIT 500) ORDER BY date DESC, id DESC`).iterate(userId) as Iterable<Mail>, (m) => pastMail(als, m), vanMail);
   if (als.soort === "bestand") kijk(db.prepare("SELECT * FROM files WHERE user_id = ? AND is_folder = 0 AND deleted_at IS NULL ORDER BY created DESC LIMIT 500").all(userId) as FileRow[], (f) => bestandPast(als, f), vanBestand);
   if (als.soort === "taak") kijk(db.prepare("SELECT id, title, list_id, done_at FROM tasks WHERE user_id = ? AND done_at IS NOT NULL AND deleted_at IS NULL ORDER BY done_at DESC LIMIT 500").all(userId) as Taak[], (t) => taakPast(als, t), vanTaak);
   return { straks: false, items: kort(uit) };
@@ -231,14 +231,41 @@ const uit = (r: Regel) => getUser(r.user_id)?.status !== "active";
 const boodschap = (e: unknown) => ((e as { statusCode?: number }).statusCode ? (e as Error).message : "Er ging iets mis. Probeer het later opnieuw.");
 
 let lopend = false;
+// Dezelfde wachtrij overleeft een herstart. Een goedkeuring geldt voor precies één bestaande rij.
+// Bij wijzigen of uitzetten van de regel verdwijnen openstaande aanvragen automatisch.
+const AKKOORD_NODIG = Number.MAX_SAFE_INTEGER, TOEGESTAAN = 0;
+export function terBeslissing(r: Regel) {
+  if (r.als.soort !== "mail" || !r.als.akkoord || !r.aan || uit(r)) return [];
+  const lijst = db.prepare("SELECT id, over, tijd FROM automatisch_rij WHERE regel_id = ? AND volgende = ? ORDER BY tijd LIMIT 20").all(r.id, AKKOORD_NODIG) as { id: string; over: string; tijd: number }[];
+  return lijst.map((b) => {
+    const f = feitBij(r, b.over);
+    return { id: b.id, tijd: b.tijd, naam: f?.naam ?? null, van: f?.van };
+  });
+}
+export function beslis(r: Regel, id: string, ja: boolean) {
+  const why = dicht(); if (why) throw fout(why, 409);
+  if (r.als.soort !== "mail" || !r.als.akkoord || !r.aan || uit(r)) throw fout("Deze regel staat uit", 409);
+  const w = "WHERE id = ? AND regel_id = ? AND user_id = ? AND volgende = ? AND tijd >= ?";
+  const sql = ja ? `UPDATE automatisch_rij SET volgende = ${TOEGESTAAN} ${w}` : `DELETE FROM automatisch_rij ${w}`;
+  if (!db.prepare(sql).run(id, r.id, r.user_id, AKKOORD_NODIG, Date.now() - 7 * DAG).changes) throw fout("Deze aanvraag is niet meer in behandeling.", 409);
+}
 export async function automatischRonde(nu = Date.now()) {
   if (lopend || !runtime.isLeader() || dicht()) return;
   lopend = true;
   try {
-    for (const b of db.prepare("SELECT * FROM automatisch_rij WHERE volgende <= ? ORDER BY tijd, rowid LIMIT 100").all(nu) as { id: string; regel_id: string; over: string; poging: number }[]) {
+    db.prepare("DELETE FROM automatisch_rij WHERE volgende = ? AND tijd < ?").run(AKKOORD_NODIG, nu - 7 * DAG);
+    for (const b of db.prepare("SELECT * FROM automatisch_rij WHERE volgende <= ? ORDER BY tijd, rowid LIMIT 100").all(nu) as { id: string; regel_id: string; over: string; poging: number; tijd: number; volgende: number }[]) {
       if (!runtime.isLeader()) return;
       const weg = () => db.prepare("DELETE FROM automatisch_rij WHERE id = ?").run(b.id), r = regelMet(b.regel_id), f = r?.aan && !uit(r) ? feitBij(r, b.over) : null;
       if (!r || !f) { weg(); continue; }
+      if (r.als.soort === "mail" && !b.poging && b.volgende !== TOEGESTAAN) {
+        const na = b.tijd + (r.als.wacht ?? 0) * MIN;
+        if (nu < na || r.als.akkoord) {
+          db.prepare("UPDATE automatisch_rij SET volgende = ? WHERE id = ?").run(nu < na ? na : AKKOORD_NODIG, b.id);
+          if (nu >= na) meld(r.user_id, "automatisch.melding", { titel: r.naam, tekst: "Een mail wacht op je akkoord.", link: "instellingen/automatisch", sleutel: `akkoord:${r.id}` });
+          continue;
+        }
+      }
       if (teVaak(r, nu)) continue;
       try { await voerUit(r, f, nu); weg(); } catch (e) {
         if (!runtime.isLeader()) return;
@@ -265,4 +292,9 @@ let geruimd = 0;
 function vastMoment(r: Regel, als: Extract<Als, { soort: "tijd" }>, nu: number): Feit[] {
   const op = moment(als, nu, instellingen(r.user_id).tz, -1);
   return op > r.sinds && nu - op < 12 * UUR ? [{ sleutel: String(op), naam: r.naam, op, link: "instellingen/automatisch" }] : [];
+}
+
+/** De proef en de uitvoering gebruiken dezelfde voorwaarden. */
+function pastMail(als: Extract<Als, { soort: "mail" }>, m: Mail) {
+  return als.eenVan ? als.voorwaarden.some((v) => pastBij([v], m)) : pastBij(als.voorwaarden, m);
 }

@@ -11,7 +11,7 @@ export function createBoekhouden({ api, esc, zeg, rij, venster, dlg, ga, teken, 
   /** De regel op het scherm Geld. */
   async function regel() {
     s = await api("/api/boekhouden");
-    const sub = !s.koppelingen.length ? "Koppel Exact Online of Moneybird" : !s.keuze ? "Kies vanaf wanneer" : s.fouten.length ? (s.fouten.length === 1 ? "Eén factuur lukte niet" : `${s.fouten.length} facturen lukten niet`) : open_() ? `${facturen(open_())} om over te zetten` : "Alles staat erin";
+    const sub = !s.koppelingen.length ? "Koppel Exact Online of Moneybird" : !s.keuze ? "Kies vanaf wanneer" : s.controle ? "Gepauzeerd wegens een afwijkend bedrag" : s.fouten.length ? (s.fouten.length === 1 ? "Eén factuur lukte niet" : `${s.fouten.length} facturen lukten niet`) : open_() ? `${facturen(open_())} om over te zetten` : "Alles staat erin";
     return rij('data-gdoe="boekhouden"', s.keuze ? pakket() : "Boekhoudpakket", sub, "", s.fouten?.length ? "let-op" : "stekker");
   }
   async function open() {
@@ -24,9 +24,15 @@ export function createBoekhouden({ api, esc, zeg, rij, venster, dlg, ga, teken, 
   }
   function toon() {
     const stuk = (f, sub) => rij(`data-stuk="${f.soort === "inkoop" ? "inkoop" : "facturen"}/${esc(f.id)}"`, [esc(f.naam), esc(f.nummer)].filter(Boolean).join(" · "), sub, "", "let-op"), let_ = [...s.fouten.map((f) => stuk(f, esc(f.fout))), ...s.anders.map((f) => stuk(f, "Hier gewijzigd nadat hij was overgezet. Pas hem daar ook aan."))];
-    venster(`<h3>${pakket()}</h3><p id="boekStand" role="status">${open_() ? `${facturen(open_())} om over te zetten. ` : "Alles staat erin. "}${s.over ? `Al overgezet: ${s.over}.` : ""}</p>
+    const c = s.controle, bedrag = (n) => (n / 100).toLocaleString("nl-NL", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const check = c ? `<p role="alert">Overzetten gepauzeerd bij factuur ${esc(c.nummer)}. Hier ${bedrag(c.hier)} ${esc(c.valuta)}, in het pakket ${bedrag(c.daar)} ${esc(c.valuta)}. Controleer en corrigeer de boeking in je pakket voordat je verdergaat.</p><button type="button" class="primary" data-controle>Gecontroleerd en hervatten</button>` : "";
+    venster(`<h3>${pakket()}</h3>${check}<p id="boekStand" role="status">${open_() ? `${facturen(open_())} om over te zetten. ` : "Alles staat erin. "}${s.over ? `Al overgezet: ${s.over}.` : ""}</p>
       ${let_.length ? `<ul class="file-list">${let_.slice(0, 5).join("")}</ul>${let_.length > 5 ? `<p class="muted">Nog ${let_.length - 5} meer. Die zie je als deze klaar zijn.</p>` : ""}` : ""}
-      <div class="row-actions">${open_() ? '<button type="button" class="primary" data-stuur>Nu overzetten</button>' : ""}<button type="button" class="ghost" data-instel>Instellen</button></div>`);
+      <div class="row-actions">${!c && open_() ? '<button type="button" class="primary" data-stuur>Nu overzetten</button>' : ""}<button type="button" class="ghost" data-instel>Instellen</button></div>`);
+    if (c) $("[data-controle]", dlg).onclick = () => probeer(async () => {
+      s = await api("/api/boekhouden/controle", { method: "POST", body: { id: c.id } });
+      toon(); await teken();
+    });
     $("[data-instel]", dlg).onclick = instellen;
     for (const b of dlg.querySelectorAll("[data-stuk]")) b.onclick = () => { dlg.close(); ga(b.dataset.stuk); };
     const k = $("[data-stuur]", dlg); if (k) k.onclick = () => { k.disabled = true; probeer(stuur).finally(() => { k.disabled = false; }); };
@@ -38,10 +44,11 @@ export function createBoekhouden({ api, esc, zeg, rij, venster, dlg, ga, teken, 
       for (;;) {
         const r = await api("/api/boekhouden/stuur", { method: "POST" }); s = r.stand; gedaan += r.gedaan; mis = r.mis; wacht = r.wacht;
         const el = $("#boekStand"); if (el) el.textContent = `Bezig. Nog ${open_()} te gaan.`;
-        if (wacht || !r.gedaan || !open_() || !dlg.open) break;
+        if (s.controle || wacht || !r.gedaan || !open_() || !dlg.open) break;
       }
     } finally { bezig = false; }
     if (dlg.open) toon(); await teken();
+    if (s.controle) return;
     if (wacht) zeg("Je boekhoudpakket vraagt even te wachten. Ga over een paar minuten verder."); else if (mis) zeg("Niet alles lukte. Bij elke factuur staat waarom."); else if (gedaan) zeg(gedaan === 1 ? "Eén factuur overgezet." : `${gedaan} facturen overgezet.`);
   }
   /** Op welke rekening iets komt: alleen vragen als er iets te kiezen is. */

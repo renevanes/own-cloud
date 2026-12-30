@@ -3,7 +3,7 @@
   <div class="woorden">
     <h1>Je eigen cloud, voor thuis en je werk</h1>
     <p class="inleiding">Je mail, agenda, foto's, bestanden en administratie in één app. Alles staat op plekken die jij kiest, en valt er één uit, dan neemt een andere het over.</p>
-    <p class="knoppen"><a class="knop" href="#film">Bekijk de uitleg (1 minuut)</a> <a class="knop stil" href="prijzen.html">Zelf doen of laten doen</a></p>
+    <p class="knoppen"><a class="knop" href="#film">Bekijk de uitleg (1 minuut)</a> <a class="knop stil" href="#proberen">Zelf proberen</a> <a class="knop stil" href="prijzen.html">Zelf doen of laten doen</a></p>
   </div>
   <div class="proef" id="proef">
     <h2>Probeer het: zet een cloud uit</h2>
@@ -29,6 +29,25 @@
   </div>
 </div></section>
 
+<section class="vak proeftuin" id="proberen" hidden>
+  <div>
+    <h2>Wat wil je uitproberen?</h2>
+    <p>Kies een voorbeeld. Je werkt met verzonnen gegevens in deze pagina. Er wordt niets verstuurd of betaald.</p>
+    <div class="proefkeuze" role="group" aria-label="Kies een voorbeeld">
+      <button type="button" aria-pressed="true">Voor mezelf</button>
+      <button type="button" aria-pressed="false">Gezin</button>
+      <button type="button" aria-pressed="false">Vereniging</button>
+      <button type="button" aria-pressed="false">Zelfstandige</button>
+      <button type="button" aria-pressed="false">Bedrijf</button>
+    </div>
+  </div>
+  <div class="proefkaart">
+    <div aria-live="polite" aria-atomic="true">
+      <small></small><h3></h3><p></p><progress max="2" value="0" aria-label="Voortgang"></progress>
+    </div>
+    <div class="knoppen"><button type="button" class="knop" data-stap></button><button type="button" data-reset>Opnieuw</button></div>
+  </div>
+</section>
 <section class="vak app-deel">
   <div class="tekst">
     <h2>Alles wat je van een cloud verwacht</h2>

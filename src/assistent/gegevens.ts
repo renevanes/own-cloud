@@ -19,7 +19,8 @@ import { werkRegels } from "./werk.js";
 import { streek } from "../taal/index.js";
 import { calendarAccessSql, notitieAccessSql, photoAccessSql, takenAccessSql } from "../delen/toegang.js";
 
-export const SOORTEN = ["agenda", "taken", "mail", "notities", "contacten", "bestanden", "fotos", "werk"] as const;
+export const EXTRA = ["wiki", "tickets", "apparaten", "papieren"] as const;
+export const SOORTEN = ["agenda", "taken", "mail", "notities", "contacten", "bestanden", "fotos", "werk", ...EXTRA] as const;
 export type Soort = (typeof SOORTEN)[number];
 /** "app" is de weg naar een scherm of instelling: geen gegevens van jou, dus daar is geen schakelaar voor. */
 type Plek = Soort | "app";
@@ -27,7 +28,7 @@ export interface Bron extends Zoekresultaat { soort: Plek }
 interface Regel { soort: Plek; tekst: string; gewicht: number; volgorde: number; bron: Bron }
 
 const DAG = 864e5;
-const KOP: Record<Plek, string> = { agenda: "Agenda", taken: "Taken", mail: "Mail", notities: "Notities", contacten: "Contacten", bestanden: "Bestanden", fotos: "Foto's", werk: "Klanten, uren en facturen", app: "Waar je dit in de app vindt" };
+const KOP: Record<Plek, string> = { agenda: "Agenda", taken: "Taken", mail: "Mail", notities: "Notities", contacten: "Contacten", bestanden: "Bestanden", fotos: "Foto's", werk: "Klanten, uren en facturen", wiki: "Wiki", tickets: "Tickets", apparaten: "Apparaten", papieren: "Papieren", app: "Waar je dit in de app vindt" };
 const DAGEN = ["zondag", "maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag"];
 // Woorden die in bijna elke vraag staan en dus niets zeggen over waar het antwoord te vinden is.
 const LEEG = new Set(`de het een en of maar want dus dat die dit deze er hier daar is was zijn waren ben bent wordt worden werd heb hebt heeft had hebben ik je jij jouw u uw mij mijn me we wij ons onze ze zij hun hem haar hij
@@ -172,6 +173,10 @@ export async function verzamel(me: number, vraag: string, o: { tz: string; ruimt
   }
 
   // ───────── Op woorden, in alles wat aan staat ─────────
+  // Tickets en apparaten horen bij de hele organisatie, dus niet in een privéomgeving.
+  if (o.omgeving && !omgevingen(me).some((x) => x.id === o.omgeving && x.soort === "bedrijf")) {
+    mag.delete("tickets"); mag.delete("apparaten");
+  }
   const raak = new Map<string, { soort: Soort; item: Zoekresultaat; punten: number }>();
   for (const w of woorden) for (const soort of SOORTEN) {
     if (soort === "werk" || !mag.has(soort)) continue;
@@ -197,6 +202,11 @@ export async function verzamel(me: number, vraag: string, o: { tz: string; ruimt
     if (soort === "notities") erbij(soort, id, () => notitie(id, gewicht, lengte, item));
     if (soort === "taken") erbij(soort, id, () => { const t = db.prepare(`SELECT id,title,note,due,done_at FROM tasks t WHERE id = ? AND ${takenAccessSql("t")} AND deleted_at IS NULL`).get(id, me, me) as Taak | undefined; return t ? taak(t, gewicht) : null; });
     if (soort === "agenda") erbij(soort, `${id}@${item.datum}`, () => { const e = db.prepare(`SELECT e.*, '' AS agenda FROM events e WHERE e.id = ? AND ${calendarAccessSql("e")}`).get(id, me, me) as (EventRow & { agenda: string }) | undefined; return e ? afspraak(e, item.datum ?? e.start, gewicht) : null; });
+    if (soort === "wiki" || soort === "tickets" || soort === "apparaten" || soort === "papieren") {
+      // Alleen wat de zoekbron met de rechten van deze persoon liet zien. Geen extra detailvragen.
+      const tekst = [item.titel, item.sub, typeof item.tekst === "string" ? item.tekst : ""].filter(Boolean).join(" · ");
+      erbij(soort, item.id, () => ({ tekst: stuk(tekst, woorden, lengte), gewicht, volgorde: -(item.datum ?? 0), bron: { ...item, soort } }));
+    }
     if (soort === "contacten") erbij(soort, item.id, () => ({ tekst: [item.titel, item.sub].filter(Boolean).join(", "), gewicht, volgorde: 0, bron: { ...item, soort } }));
     if (soort === "bestanden") erbij(soort, id, () => {
       const inhoud = item.isMap ? "" : stuk(herkendeTekst(id), woorden, lengte), raakInhoud = woorden.some((w) => plat(inhoud).includes(w.length > 6 ? w.replace(/(en|s)$/, "") : w));

@@ -1,3 +1,4 @@
+import { controleerGeld } from "/shared/geldcontrole.js";
 import { createBoekhouden } from "./boekhouden.js";
 import { createGeldJaar } from "./geldjaar.js";
 import { icoon } from "/shared/iconen.js";
@@ -22,7 +23,7 @@ export function createGeld({ api, esc, st, zeg, kiesBedrijf, leeg, rij, venster,
     const [g, pakket] = await Promise.all([api(`/api/geld?vandaag=${vandaag()}`), st.bedrijven.length && !st.bedrijf ? "" : boek.regel()]), laat = (n) => (n === 1 ? "waarvan één te laat" : `waarvan ${n} te laat`), b = g.btw;
     return `<ul class="file-list" id="geldLijst">${rij('data-gdoe="ontvangen"', "Te ontvangen", g.ontvangen.aantal ? [facturen(g.ontvangen.aantal), g.ontvangen.laat ? laat(g.ontvangen.laat) : ""].filter(Boolean).join(", ") : "Alles is betaald", g.ontvangen.aantal ? euro(g.ontvangen.bedrag) : "", "ophalen")}
       ${rij('data-gdoe="betalen"', "Te betalen", g.betalen.aantal ? [facturen(g.betalen.aantal), g.betalen.laat ? laat(g.betalen.laat) : ""].filter(Boolean).join(", ") : "Niets te betalen", g.betalen.aantal ? euro(g.betalen.bedrag) : "", "betaal")}
-      ${b ? eigen(g, b) : rij('data-gdoe="kies"', "Btw, bank en je jaar", "Dit gaat per bedrijf. Kies er eerst een.", "", "kosten")}${pakket}</ul>`;
+      ${b ? eigen(g, b) : rij('data-gdoe="kies"', "Btw, bank en je jaar", "Dit gaat per bedrijf. Kies er eerst een.", "", "kosten")}${b ? rij('data-gdoe="controle"', "Kosten controleren", "Dubbele facturen, prijsstijgingen en bijbehorende papieren", "", "kosten") : ""}${pakket}</ul>`;
   }
   /** Wat altijd over één bedrijf gaat. */
   const eigen = (g, b) => `${b.kor ? "" : rij('data-gdoe="btw"', "Btw", `Kwartaal ${b.kwartaal}, ${b.gedaan ? "aangifte gedaan" : `uiterlijk ${dagTekst(b.voor)}`}`, heel(b.saldo), "kosten")}
@@ -127,7 +128,29 @@ export function createGeld({ api, esc, st, zeg, kiesBedrijf, leeg, rij, venster,
       <label>Mailadres van je boekhouder<input type="email" name="mail" maxlength="200" value="${esc(a.mail)}" autocomplete="off"></label><p class="muted">Vanaf de tiende staat alles bij elkaar en krijg je een melding. De mail verstuur je zelf.</p>`, { bewaar: async (f) => { await api("/api/aanleveren/keuze", { method: "PUT", body: { per: f.per.value, mail: f.mail.value } }); return () => probeer(() => aanleveren(k)); } });
   }
 
+  async function controle() {
+    const dag = vandaag(), [a, r, p] = await Promise.all([api(`/api/abonnementen?vandaag=${dag}`), api("/api/inkoop?wat=goed&aantal=200"), api("/api/papieren?sorteer=eind&aantal=200").catch(() => null)]);
+    const { dubbel, laat, kosten } = controleerGeld(r.items, a.items, p?.items ?? [], dag);
+    const factuur = (i) => rij(`data-rekening="${i.id}"`, esc(i.leverancier), esc([i.nummer, i.datum].filter(Boolean).join(" · ")), munt(i.incl, i.valuta));
+    const form = venster(`<h3 data-teken="kosten">Kosten controleren</h3>
+      <p class="note">De controle gebruikt maximaal 200 goedgekeurde facturen en 200 papieren. Controleer zelf of de voorgestelde papieren erbij horen.</p>
+      ${p ? "" : '<p class="note">Papieren zijn nu niet beschikbaar.</p>'}
+      <h4 data-teken="let-op">Mogelijk dubbel · ${dubbel.length}</h4>${dubbel.map((groep) => `<ul class="file-list">${groep.map(factuur).join("")}</ul>`).join("")}
+      <h4 data-teken="klok">Na de vervaldatum · ${laat.length}</h4><ul class="file-list">${laat.map(factuur).join("")}</ul>
+      <h4 data-teken="kosten">Vaste kosten · ${kosten.length}</h4><p>${euro(a.perJaar)} per jaar voor rekeningen in euro’s.</p>
+      <ul class="file-list">${kosten.map((i) => {
+        const tekst = [i.duurder && `Duurder, voorheen ${munt(i.vorige, i.valuta)}`, i.mist ? "Verwachte factuur ontbreekt" : `Volgende rond ${dagTekst(i.volgende)}`].filter(Boolean).join(" · ");
+        const links = i.documenten.map((d) => `<li><a class="file-row" href="#deel/papieren/${d.id}"><span class="grow">${esc(d.titel || d.naam)}${d.eind ? `<small>${dagTekst(d.eind)}</small>` : ""}</span></a></li>`);
+        return rij(`data-rekening="${i.factuur}"`, esc(i.naam), tekst, munt(i.bedrag, i.valuta)) + links.join("");
+      }).join("")}</ul>`);
+    form.onclick = (e) => {
+      const knop = e.target.closest("[data-rekening]");
+      if (knop) { dlg.close(); ga(`inkoop/${knop.dataset.rekening}`); }
+      if (e.target.closest("a")) dlg.close();
+    };
+  }
   const DOE = {
+    controle,
     kies: () => kiesBedrijf(teken), boekhouden: () => boek.open(), aanleveren: () => aanleveren(), ontvangen: () => ga("facturen/open"), betalen: () => ga("betalen"), btw: () => ga("btw"), jaar: () => ga("jaar"), bank: () => ga("bank"), nakijken: () => ga("inkoop"), concepten: () => ga("facturen/concept"),
     gedaan: async () => { await zetGedaan(true); zeg("Genoteerd.", () => zetGedaan(false)); await teken(); }, nietgedaan: async () => { await zetGedaan(false); await teken(); },
     lees: () => { const i = $("#bankBestand"); i.onchange = () => { const f = i.files[0]; if (f) probeer(() => lees(f)); }; i.click(); },

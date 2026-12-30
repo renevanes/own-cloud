@@ -74,7 +74,7 @@ async function lees(w: Werk): Promise<Gelezen> {
     const meld = () => { gemeld = Date.now(); parentPort!.postMessage({ verkeer: neemTelling() } satisfies Bericht); parentPort!.postMessage({ voortgang: { gedaan: stand.overgeslagen + Math.max(0, begonnen - TEGELIJK), van, ...(begonnen > TEGELIJK ? { eerder: stand.overgeslagen } : {}) } } satisfies Bericht); };
     const volgende = () => { begonnen++; if (Date.now() - gemeld >= 1000) meld(); return door(); };
     const blobs = await verifyRestoredBlobs(db, st, Buffer.from(w.blobs), undefined, TEGELIJK, volgende, stand);
-    return { seq: r.seq, lastTs: r.lastTs, inhoud: telInhoud(db), leeg: !blobs.total && !heeftInhoud(db), blobs, eerder: stand.overgeslagen, duur: { database, bestanden: Date.now() - begin - database, gewacht: 0, eerder: stand.eerderMs } };
+    return { seq: r.seq, lastTs: r.lastTs, inhoud: telInhoud(db, true), leeg: !blobs.total && !heeftInhoud(db), blobs, eerder: stand.overgeslagen, duur: { database, bestanden: Date.now() - begin - database, gewacht: 0, eerder: stand.eerderMs } };
   } finally { db.close(); }
 }
 

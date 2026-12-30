@@ -86,6 +86,13 @@ test("storingen: wachten, geen antwoord, een pdf die niet meekomt, en geen dubbe
 
 test("een totaal dat niet klopt of steeds dezelfde fout: we stoppen op tijd", async () => {
   await factuur([{}]); await factuur([{}]); staat().storing = "anders"; let r = await stuur(); assert.equal(r.gedaan, 1); assert.equal(r.stand.verkoop, 1); assert.match(r.stand.fouten[0].fout, /totaal is in je boekhoudpakket anders/);
+  assert.ok(r.stand.controle.id);
+  assert.equal((await stuur()).gedaan, 0);
+  await doe("PUT", "/api/boekhouden", { koppeling: kop, vanaf: DAG, vanzelf: true });
+  await drainBoekhouden(); await drainBoekhouden();
+  assert.equal((await doe("GET", "/api/boekhouden")).verkoop, 1);
+  await doe("POST", "/api/boekhouden/controle", { id: "verouderd" }, 409);
+  await doe("POST", "/api/boekhouden/controle", { id: r.stand.controle.id });
   staat().storing = ""; await stuur(); for (let i = 0; i < 6; i++) await factuur([{}]);
   staat().storing = "weigert"; r = await stuur(); assert.equal(r.mis, 5); staat().storing = ""; r = await stuur(); assert.equal(r.gedaan, 6);
   // Geen rechten: niet elke vijf minuten opnieuw, want dan blokkeert Exact de app. De aanmelding zelf blijft goed.
