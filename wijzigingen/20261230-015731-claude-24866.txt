@@ -1,1 +1,0 @@
-Beheer kan je servers bij UpCloud nu ook echt een eigen account geven, dat niet bij je back-ups kan. UpCloud weigerde dat eerst.
