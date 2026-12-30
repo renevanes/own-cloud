@@ -1,7 +1,7 @@
 /**
  * Terug naar een eerder moment: elke opslagplaats krijgt een gat (gat.ts) van dat moment tot nu, en hier staat hoe je dat maakt en tot waar je dan komt.
  */
-import { listSnapshots, pad } from "./keten.js";
+import { listAlle, pad } from "./keten.js";
 import { makeStore, type StoreConfig } from "./stores.js";
 
 const SECONDE = 1000;
@@ -21,11 +21,11 @@ export async function totWaar(stores: StoreConfig[]): Promise<Bereikbaar> {
   const uit: Bereikbaar = { tot: null, term: 0, oudste: null, stil: [] };
   await Promise.all(stores.map(async (c) => {
     try {
-      const s = makeStore(c), [toen, alles] = await Promise.all([listSnapshots(s), listSnapshots(makeStore({ ...c, over: undefined }))]);
+      const s = makeStore(c), [er, alles] = await Promise.all([listAlle(s), listAlle(makeStore({ ...c, over: undefined }))]), toen = er.sort((a, b) => b.seq - a.seq || b.ts - a.ts);
       for (const x of alles) uit.oudste = Math.min(uit.oudste ?? Infinity, x.ts);
       if (!toen[0]) return;
       // Alleen de tijd van de opslag zelf. De losse wijzigingen beginnen net na de laatste volledige back-up.
-      const map = "db/segments/", l = [...(await s.list("db/snapshots/")).filter((o) => o.key === toen[0].key), ...await s.list(map, map + pad(toen[0].seq))];
+      const map = "db/segments/", l = [...(await s.list(toen[0].key)).filter((o) => o.key === toen[0].key), ...await s.list(map, map + pad(toen[0].seq))];
       for (const o of l) { uit.tot = Math.max(uit.tot ?? 0, o.at ?? 0); uit.term = Math.max(uit.term, toen[0].term, Number(/-(\d+)\.seg$/.exec(o.key)?.[1] ?? 0)); }
     } catch { uit.stil.push(c.name); }
   }));

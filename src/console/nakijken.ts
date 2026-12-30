@@ -32,6 +32,7 @@ export interface Plek {
   /** Het laatste wat erin kwam en de laatste volledige back-up, volgens de aanbieder. */ nieuwste: number | null; vol: number | null;
   /** Zoveel bestanden zag Beheer; `alles`: meer zijn er niet. */ bekeken: number; alles: boolean;
   geopend: number; kapot: number; gewist: number; /** Vanaf dan is er iets mis. */ sinds: number | null;
+  /** Tot dan staat er een back-up die niemand kan weghalen (src/cluster/langslot.ts). */ slot?: number;
 }
 export interface Uitslag { at: number; plekken: Plek[]; mis: boolean; /** Het vroegste moment waarop er bij een van de plekken iets misging. */ sinds: number | null }
 
@@ -110,6 +111,7 @@ export async function kijkBij(c: ClusterConfig, st: StoreConfig, x: { slaapt: bo
     } else if (kies.size && ![...gezien.values()].some((v) => v !== null)) throw new Error("Er is wel een lijst, maar geen bestand te lezen.");
     for (const v of gezien.values()) if (v !== null) { p.geopend++; if (!v) p.kapot++; }
 
+    for (const o of opTijd((await s.list("db/los/")).map((x) => ({ ...x, eerder: 0 }))).reverse().slice(0, 5)) { const tot = await s.vastTot(o.key); if (tot && tot > x.nu) { p.slot = tot; break; } }
     if (vast && weg.length) { p.punten.push("gewist"); p.gewist = weg.length; eerder(weg[0].at); }
     // Een back-up waar je cloud nog bij kan om te wissen. Staat alles er een tijd op slot, dan is het ook goed.
     if (p.back && !vast && !(await s.slotDagen().catch(() => 0))) p.punten.push("los");

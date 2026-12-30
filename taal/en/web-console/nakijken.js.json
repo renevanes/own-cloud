@@ -19,6 +19,7 @@
  "Er zijn zeker {0} bestanden gewist. Je cloud kan hier niets wissen, dus dat is bij de aanbieder zelf gedaan.": "At least {0} files were deleted. Your cloud can't delete anything here, so that was done at the provider itself.",
  "Alle {0} bestanden staan er. Beheer opende er {1}, en die zijn goed.": "All {0} files are there. Management opened {1} of them, and they are fine.",
  "Je cloud kan hier zelf nog wissen. <a>Zet hem op slot</a>.": "Your cloud itself can still delete here. <a>Lock it</a>.",
+ "Er staat een back-up op slot die niemand kan weghalen, tot {0}.": "There is a locked backup that nobody can remove, until {0}.",
  "Nagekeken: {0}. Beheer keek rechtstreeks in je opslag, buiten je servers om.": "Checked: {0}. Management looked straight into your storage, without going through your servers.",
  "Kijk eerst of je cloud draait en of je aanbieder een storing meldt.": "First check whether your cloud is running and whether your provider reports an outage.",
  "Er klopt iets niet aan je back-ups. <a>Bekijken</a>": "Something is wrong with your backups. <a>View</a>",

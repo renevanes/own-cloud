@@ -12,7 +12,7 @@
  */
 import { ketenStand, listChain, type Keten, type SegmentRef } from "./keten.js";
 import { MAP, kanRuilen, kies, naamVan, soortNaam, stuk, telWijzigingen, type Schema, type Stuk } from "./bewaarschema.js";
-import { InArchief, type ObjectStore } from "./stores.js";
+import { InArchief, type ObjectStore, type Slot } from "./stores.js";
 
 /** Zoveel losse wijzigingen hooguit per keer; de rest volgt de dag erna. Een cloud maakt er op een dag nooit meer dan ongeveer 17.000. */
 const PER_KEER = 40_000;
@@ -63,7 +63,7 @@ export async function dunUit(store: ObjectStore, schema: Schema, nu = Date.now()
  * Een back-up nog eens neerzetten onder een andere naam, soort opslag of slot. Bij de aanbieder zelf als dat kan, anders via deze server. Staat hij nu in het
  * archief, dan zegt de fout dat (InArchief).
  */
-export async function zetNeer(van: ObjectStore, key: string, naar: ObjectStore, doel: string, size: number, o: { klasse?: string; slotTot?: number } = {}) {
+export async function zetNeer(van: ObjectStore, key: string, naar: ObjectStore, doel: string, size: number, o: { klasse?: string; slotTot?: Slot } = {}) {
   if (van === naar && van.kopieer && size <= 5 * 1024 ** 3) try { return await van.kopieer(key, doel, o.klasse, o.slotTot); } catch (e) { if (e instanceof InArchief) throw e; }
   const body = await van.get(key); if (!body) throw new Error(`${van.name}: ${key} staat er niet meer`);
   await naar.put(doel, body, size, o.klasse, o.slotTot);

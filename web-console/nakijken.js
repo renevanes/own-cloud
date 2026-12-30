@@ -47,6 +47,7 @@ function plek(p, r) {
   if (!heeft("stil")) {
     if (p.nieuwste && !heeft("oud")) zin.push(`Bijgewerkt tot ${time(p.nieuwste)}.`);
     if (!heeft("kapot") && p.geopend) zin.push(p.alles ? `Alle ${getal(p.bekeken)} bestanden staan er. Beheer opende er ${p.geopend}, en die zijn goed.` : `Beheer bekeek ${getal(p.bekeken)} bestanden en opende er ${p.geopend}. Die zijn goed.`);
+    if (p.slot) zin.push(`Er staat een back-up op slot die niemand kan weghalen, tot ${new Date(p.slot).toLocaleDateString("nl-NL", { day: "numeric", month: "long", year: "numeric" })}.`);
     if (heeft("los")) zin.push(r.opslot ? `Je cloud kan hier zelf nog wissen. <a href="#opslot">Zet hem op slot</a>.` : "Je cloud kan hier zelf nog wissen.");
   }
   return `<li><span class="flag">${FLAGS[p.land] ?? icoon("opslag")}</span><b>${esc(p.naam)}</b><span class="sub">${mis.map((t) => `<span class="msg err" role="alert">${esc(t)}</span>`).join(" ")} ${zin.join(" ")}</span></li>`;
