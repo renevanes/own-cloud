@@ -28,7 +28,19 @@ export function seal(key: Buffer, data: Buffer | string, aad?: string): Buffer {
   return Buffer.concat([Buffer.from([1]), nonce, ct, c.getAuthTag()]);
 }
 
+/** Sleutels van eerder: wat met een ervan op slot ging, gaat met deze sleutel ook nog open (slotsleutel.ts). */
+const eerder = new WeakMap<Buffer, Buffer[]>();
+export const ookMet = (key: Buffer, vorige: Buffer[]) => { if (vorige.length) eerder.set(key, vorige); };
+
 export function open(key: Buffer, buf: Buffer, aad?: string): Buffer {
+  const vorige = eerder.get(key);
+  if (!vorige) return openMet(key, buf, aad);
+  try { return openMet(key, buf, aad); } catch (e) {
+    for (const v of vorige) try { return openMet(v, buf, aad); } catch { /* de volgende */ }
+    throw e;
+  }
+}
+function openMet(key: Buffer, buf: Buffer, aad?: string): Buffer {
   if (buf.length < 29 || buf[0] !== 1) throw new Error("Ongeldig versleuteld bericht");
   const d = crypto.createDecipheriv("aes-256-gcm", key, buf.subarray(1, 13));
   if (aad) d.setAAD(Buffer.from(aad));

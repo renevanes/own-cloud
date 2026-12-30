@@ -11,7 +11,7 @@ import { addFile, cleanName, freeName, uploadDir } from "../bestanden/store.js";
 import { open, seal } from "../cluster/crypto.js";
 import { runtime } from "../cluster/runtime.js";
 import { FEATURES } from "../cluster/updates.js";
-import { config } from "../config.js";
+import { slotsleutel } from "../slotsleutel.js";
 import { db } from "../db.js";
 import { registreerOnderdeel } from "../gebruik/index.js";
 import { adminMap, mapVoor } from "../inkoop/index.js";
@@ -70,7 +70,7 @@ export const vraagtJa = (r: Rij) => stappenVan(r).some((s) => "vraag" in s && s.
 
 // ───────── Ingelogd blijven ─────────
 
-const sleutel = () => crypto.createHash("sha256").update(`webtaken:${config.sessionSecret}`).digest(), bij = (me: number, site: string) => `webtaak:${me}:${site}`;
+const sleutel = () => slotsleutel("webtaken"), bij = (me: number, site: string) => `webtaak:${me}:${site}`;
 export function bewaarSessie(me: number, adres: string, s: Sessie, nu = Date.now()) {
   const site = siteVan(adres), tekst = JSON.stringify(s); if (tekst.length > 1_000_000) return;
   db.prepare("INSERT INTO webtaak_sessies (user_id, site, inhoud, gemaakt, gebruikt) VALUES (?,?,?,?,?) ON CONFLICT(user_id, site) DO UPDATE SET inhoud = excluded.inhoud, gebruikt = excluded.gebruikt").run(me, site, seal(sleutel(), tekst, bij(me, site)).toString("base64"), nu, nu);

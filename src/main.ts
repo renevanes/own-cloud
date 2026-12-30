@@ -50,10 +50,10 @@ async function restoreIfNeeded(cfg: import("./cluster/config.js").ClusterConfig)
     fs.copyFileSync(marker, path.join(dir, "reden.json"));
     console.warn(`📦 Oude database bewaard in ${dir}`);
   }
-  const { makeStore } = await import("./cluster/stores.js");
+  const { voorHerstel } = await import("./cluster/herkomst.js");
   const { restoreFromAny, listSnapshots } = await import("./cluster/backup.js");
   const { keysFor } = await import("./cluster/config.js");
-  const stores = cfg.stores.map(makeStore);
+  const stores = voorHerstel(cfg);
   const keys = keysFor(cfg);
 
   if (fs.existsSync(dbFile)) {
@@ -106,7 +106,7 @@ async function restoreIfNeeded(cfg: import("./cluster/config.js").ClusterConfig)
       break;
     }
     // Alleen leeg beginnen als elke opslag zegt dat er niets is; geen antwoord is iets anders (undefined): dan wachten we.
-    if (cfg.bootstrapLeader && r === null) { console.log("Geen back-up gevonden: nieuw, leeg cluster."); break; }
+    if (cfg.bootstrapLeader && r === null && !cfg.herkomst?.length) { console.log("Geen back-up gevonden: nieuw, leeg cluster."); break; }
     if (attempt % 10 === 1) console.log("Wachten op een snapshot in de opslag…");
     await new Promise((res) => setTimeout(res, 3000));
   }
@@ -174,6 +174,7 @@ async function main() {
     process.env.SESSION_SECRET ||= deriveKey(keys.master, "session").toString("hex");
     process.env.ICAL_TOKEN ||= deriveKey(keys.master, "ical").toString("hex").slice(0, 32);
   }
+  if (cfg.vorigeGeheimen?.length) process.env.SESSION_SECRET_VORIGE = cfg.vorigeGeheimen.join(",");
   for (const [k, v] of Object.entries(cfg.appEnv)) process.env[k] ??= v;
   // Een tijdelijke server van een oefening haalt hier eerst je cloud terug en doet daarna het netwerk dicht.
   const oefening = cfg.oefening ? await (await import("./cluster/oefening/server.js")).begin(cfg, cfgFile, DATA_DIR) : null;

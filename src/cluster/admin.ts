@@ -149,7 +149,7 @@ export async function provisionFirstNode(c: ClusterConfig, opts: { vernieuw?: (n
 export const kluisVan = (h: { sleutel: string; at: number }) => ({ id: crypto.createHash("sha256").update(h.sleutel).digest("hex").slice(0, 20), at: h.at });
 /** Zonder wat alleen in de kluis van de eigenaar hoort: de sleutel op zijn blad (console/herstelsleutel.ts) en zijn sterke sleutels (console/sterk.ts). */
 export function zonderSterk<T extends ClusterConfig>(c: T): T {
-  const { herstel, herstelNieuw: _n, sterk: _s, ...console } = (c as { console?: Record<string, unknown> }).console ?? {}, h = herstel as { sleutel: string; at: number } | undefined;
+  const { herstel, herstelNieuw: _n, sterk: _s, vorige: _v, nieuweStart: _w, ...console } = (c as { console?: Record<string, unknown> }).console ?? {}, h = herstel as { sleutel: string; at: number } | undefined;
   return "console" in c ? { ...c, console: { ...console, ...(h ? { kluisVan: kluisVan(h) } : {}) } } : c;
 }
 

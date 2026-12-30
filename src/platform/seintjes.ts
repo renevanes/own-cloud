@@ -8,7 +8,7 @@
  * Wat er veranderde staat klaar in seintjes_rij (veranderd.ts); de leider verstuurt het (seintjesRonde).
  */
 import crypto from "node:crypto";
-import { config } from "../config.js";
+import { slotsleutel } from "../slotsleutel.js";
 import { db } from "../db.js";
 import { runtime } from "../cluster/runtime.js";
 import { openJson, sealJson } from "../cluster/crypto.js";
@@ -36,7 +36,7 @@ registreerSoort({ id: "cloud.seintje", onderdeel: "cloud", naam: "Seintjes komen
 // ───────── Bewaren ─────────
 
 export interface Rij { id: string; user_id: number; naam: string; adres: string; soorten: string; geheim: string; sleutel_id: string | null; aan: number; gemaakt: number; gelukt: number | null; mis_sinds: number | null; fout: string | null }
-const kluis = () => crypto.createHash("sha256").update(`seintjes:${config.sessionSecret}`).digest();
+const kluis = () => slotsleutel("seintjes");
 const verzegel = (id: string, geheim: string) => sealJson(kluis(), geheim, `seintje:${id}`).toString("base64");
 const geheimVan = (r: Rij) => openJson<string>(kluis(), Buffer.from(r.geheim, "base64"), `seintje:${r.id}`);
 

@@ -1,0 +1,2 @@
+Is er ingebroken in je cloud, dan kun je in Beheer nu met alles nieuw beginnen: nieuwe sleutels, een nieuwe opslag en een nieuw wachtwoord. Aan de sleutels van je oude servers en opslag heeft een inbreker dan niets meer.
+Je cloud haalt zelf alles uit je oude opslag over. In Beheer zie je hoeveel er nog komt, en daarna is de oude opslag niet meer nodig.

@@ -37,7 +37,7 @@ export function lopend(svc: ClusterService, nu = Date.now()): Lopend | null {
 
 /** Elke tien minuten, op de leider. Wacht nergens op. */
 export function backupRonde(svc: ClusterService, nu = Date.now()) {
-  if (!svc.db || bezig.has(svc) || svc.getSetting("cluster_mode") === "sleeping" || !svc.stores.length || lopendeTest(svc.db) || update(svc)) return;
+  if (!svc.db || bezig.has(svc) || svc.getSetting("cluster_mode") === "sleeping" || !svc.stores.length || lopendeTest(svc.db) || update(svc) || svc.cfg.herkomst?.length) return; // staat nog niet alles in de nieuwe opslag, dan valt er niets te testen
   for (const doel of ["compleet", "heel"] as const) if (volgende(svc, doel) <= nu) return void doe(svc, doel, true);
   const b = beurt(svc);
   if (b && b.at <= nu) return void createJob(svc, "drill", { stores: [b.store] });

@@ -1,0 +1,17 @@
+{
+ "Nieuw wachtwoord voor je cloud": "New password for your cloud",
+ "Je cloud zet alles in je nieuwe opslag.": "Your cloud is putting everything in your new storage.",
+ "Er komen nog {0} bestanden over uit je vorige opslag.": "{0} more files are coming over from your previous storage.",
+ "{0} Laat je oude opslag staan tot dit klaar is.": "{0} Leave your old storage in place until this is done.",
+ "Er komt nog 1 bestand over uit je vorige opslag.": "1 more file is coming over from your previous storage.",
+ "{0} in {1} wordt klaargezet. {2} Houd Beheer open.": "{0} in {1} is being prepared. {2} Keep Management open.",
+ "De twee wachtwoorden zijn niet hetzelfde.": "The two passwords are not the same.",
+ "Hier komt alles in te staan, op slot met een nieuwe sleutel. Je oude opslag blijft zoals hij is.": "Everything goes in here, locked with a new key. Your old storage stays as it is.",
+ "Je nieuwe opslag staat klaar. Kies nu een wachtwoord dat je nog nergens gebruikt. Iedereen moet straks opnieuw inloggen.": "Your new storage is ready. Now choose a password you do not use anywhere yet. Everyone will have to log in again.",
+ "Trek bij je aanbieders de oude sleutels in.": "Revoke the old keys at your providers.",
+ "Vervang de sleutels die je cloud nog heeft, zoals die van je domein.": "Replace the keys your cloud still has, such as the one for your domain.",
+ "Druk een nieuw herstelblad af. Op het oude staat je oude opslag.": "Print a new recovery sheet. The old one shows your old storage.",
+ "Wat er daarna nog moet": "What is left to do afterwards",
+ "Een nieuw wachtwoord": "A new password",
+ "Een nieuwe opslag": "New storage"
+}

@@ -232,6 +232,8 @@ export async function doFetchBlob(cluster: ClusterService, rel: string, van?: st
   // En anders bij elke andere server: een vorige leider kan iets hebben wat nog nergens anders staat.
   const rest = servers.filter((m) => !eerst.includes(m)), vanaf = sources.length;
   sources.push(...rest.map(bij));
+  // Kreeg je cloud nieuwe sleutels, dan kan het nog alleen in de vorige opslag staan (herkomst.ts).
+  for (const s of cluster.bronnen) sources.push(() => s.get(`blobs/${rel}`));
   let archief = false, onzeker = !cluster.stores.length, stuk = false;
   for (const [i, src] of sources.entries()) {
     let open = false;
