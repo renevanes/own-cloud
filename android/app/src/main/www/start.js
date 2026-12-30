@@ -6,6 +6,9 @@
   var info = {};
   try { info = JSON.parse(phone.info()) || {}; } catch (e) { info = {}; }
 
+  // De foto bovenaan: dezelfde als op het slot (startfoto.js zet hem neer).
+  if (info.voorkant) { $("#startFoto").dataset.hoe = info.voorkant.hoe; $("#startFoto").dataset.foto = info.voorkant.foto; }
+
   var clouds = [];
   try { clouds = JSON.parse(phone.clouds()) || []; } catch (e) { clouds = []; }
 
@@ -62,7 +65,7 @@
     $("#offline").hidden = id !== "offline";
     $("#about").hidden = id !== "about";
     $(".foot").hidden = id === "about";
-    $("#beeldmerk").style.display = id === "about" ? "none" : "";
+    $("#beeldmerk").style.display = $("#startFoto").style.display = id === "about" ? "none" : "";
     window.scrollTo(0, 0);
   }
   show(location.hash === "#over" ? "about" : home);

@@ -1,5 +1,7 @@
 import { FOTOS } from "/shared/achterfotos.js";
+import { diep, EIS, getallen, GROOT, inKleur, licht, meng, nodig, WIT } from "/shared/fotokleur.js";
 import { icoon } from "/shared/iconen.js";
+import { deelVan } from "/shared/voorkant.js";
 import { melding } from "./melding.js";
 
 /**
@@ -14,16 +16,8 @@ import { melding } from "./melding.js";
  * Kiezen doe je op #meer/foto. Wie niets kiest krijgt een foto die met de dag meeloopt. Een foto van jezelf kan ook (src/eigenfoto.ts): van dit apparaat, of met "Achter de app" bij een foto
  * in Foto's. Die is alleen van jou en komt dus van een ander adres; de cloud zoekt er de kleuren bij, en de rest gaat hetzelfde.
  */
-const lineair = (n) => { const s = n / 255; return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; }, licht = ([r, g, b]) => 0.2126 * lineair(r) + 0.7152 * lineair(g) + 0.0722 * lineair(b);
-const WIT = [255, 255, 255];
-const contrast = (a, b) => { const [x, y] = [licht(a), licht(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); }, meng = (a, b, deel) => a.map((n, i) => n + (b[i] - n) * deel);
-/** Hoe goed een regel te lezen moet zijn (de norm is 4,5 en voor grote letters 3, met wat over), en hoe groot de vakjes zijn waarin we de foto bekijken: ongeveer zo groot als een letter. */
-const EIS = 5.4, GROOT = 3.6, VAK = 8, FIJN = 2;
-
-/** Een heel donkere tint van de foto zelf: zo blijft een blauwe lucht blauw waar er schaduw op ligt, in plaats van grijs. */
-function diep(kleuren) { const som = [0, 1, 2].map((i) => kleuren.reduce((n, k) => n + k[i], 0) / kleuren.length), laagst = Math.min(...som) * 0.8, kaal = som.map((n) => n - laagst), top = Math.max(1, ...kaal); return kaal.map((n) => Math.round((n / top) * 58)); }
-/** Hoeveel schaduw er nodig is om een letter op deze kleur te lezen. Een letter kan half doorzichtig zijn: `dicht`. */
-function nodig(k, [letter, dicht], tint, eis) { let a = 0; for (; a < 0.94; a += 0.02) { const grond = meng(k, tint, a); if (contrast(grond, meng(grond, letter, dicht)) >= eis) break; } return a; }
+/** Hoe groot de vakjes zijn waarin we de foto bekijken: ongeveer zo groot als een letter. */
+const VAK = 8, FIJN = 2;
 
 const NAMEN = { matterhorn: "Matterhorn", sherburne: "Lake Sherburne", stenenmeer: "Stil meer", nevelberg: "Nevel", avondrood: "Half Dome", duin: "Duin", quiraing: "Quiraing", pastelzee: "Pastelzee", zonnester: "Eerste licht", sterrennacht: "Sterrennacht", aarde: "De aarde" };
 /** De vier van de dag, op volgorde: samen zijn ze het plaatje van "Met de dag mee". */
@@ -37,21 +31,18 @@ function maak({ api, esc }, delen) {
   const [klein, groot] = vlak.children, schaduw = document.createElement("canvas"); vlak.append(schaduw); let staat = "", hoe = null, straks = 0, randen = null, eigen = null;
   groot.onload = () => { vlak.classList.add("klaar"); letters(); };
   /** Welk deel van de dag het is, voor een foto die met de dag meeloopt. */
-  const deel = (uur = new Date().getHours()) => (uur < 5 || uur >= 21 ? "nacht" : uur < 9 ? "ochtend" : uur < 17 ? "dag" : "avond");
+  const deel = () => deelVan(new Date().getHours());
   /** De foto bij een keuze; zonder keuze een die bij dit deel van de dag past. */
   const van = (id) => (id === "eigen" ? eigen : null) ?? FOTOS.find((f) => f.id === id) ?? FOTOS.find((f) => f.deel === deel());
   const donker = () => getComputedStyle(document.documentElement).colorScheme.includes("dark"), /** Hoe de stijl de foto wil: vol, donker, tint, vak, of null als hij er geen heeft. */ soort = () => { const a = delen.thema.pakket()?.opbouw?.achter; return a?.startsWith("foto") ? a.slice(5) || "vol" : null; };
   /** In het vak van `zicht`, of achter alles. Dat vak wordt opnieuw gemaakt als de opbouw verandert. */
   function plaats() { const thuis = soort() === "vak" ? document.querySelector("#tab-vandaag [data-stuk=zicht]") : document.body; if (thuis ? vlak.parentElement !== thuis : vlak.isConnected) if (thuis) thuis.prepend(vlak); else vlak.remove(); }
-  /** Een kleur uit de opmaak, als drie getallen. */
-  const getallen = (kleur) => { const t = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d"); t.fillStyle = kleur; t.fillRect(0, 0, 1, 1); return [...t.getImageData(0, 0, 1, 1).data]; };
   /** De foto zoals hij nu op het scherm staat, in vakjes. */
   function bekijk(plaatje, breed, hoog) {
     const doek = document.createElement("canvas"), t = doek.getContext("2d", { willReadFrequently: true }), maat = Math.max(breed / plaatje.naturalWidth, hoog / plaatje.naturalHeight), b = plaatje.naturalWidth * maat, h = plaatje.naturalHeight * maat; doek.width = breed; doek.height = hoog; t.imageSmoothingQuality = "high";
-    t.drawImage(plaatje, (breed - b) / 2, (hoog - h) / 2, b, h); const { data } = t.getImageData(0, 0, breed, hoog); const [licht, diep] = hoe.tint ? [...vlak.querySelectorAll("i")].map((el) => getallen(getComputedStyle(el).backgroundColor)) : [];
+    t.drawImage(plaatje, (breed - b) / 2, (hoog - h) / 2, b, h); const { data } = t.getImageData(0, 0, breed, hoog); const lagen = hoe.tint ? [...vlak.querySelectorAll("i")].map((el) => getallen(getComputedStyle(el).backgroundColor)) : [];
     return (x, y) => {
-      const i = (y * breed + x) * 4, k = [data[i] * hoe.dim, data[i + 1] * hoe.dim, data[i + 2] * hoe.dim]; if (!hoe.tint) return k;
-      const grijs = 0.2126 * k[0] + 0.7152 * k[1] + 0.0722 * k[2]; return diep.map((d, n) => 255 - (255 - (grijs * licht[n]) / 255) * (255 - d) / 255); // hetzelfde als de twee lagen in achterfoto.css: eerst maal de lichte kleur, dan de donkere erbij
+      const i = (y * breed + x) * 4, k = [data[i] * hoe.dim, data[i + 1] * hoe.dim, data[i + 2] * hoe.dim]; return hoe.tint ? inKleur(k, ...lagen) : k;
     };
   }
   /** Kijkt waar er letters op de foto staan (de stijl zegt dat met `--op-foto: ja`) en legt daar schaduw onder waar dat nodig is. Die loopt zo langzaam weg dat je er geen rand aan ziet. Een knop heeft zijn eigen ondergrond en telt niet mee. */

@@ -74,19 +74,18 @@
   <link rel="stylesheet" href="shared/verbonden.css">
   <link rel="stylesheet" href="shared/googleknop.css">
   <link rel="stylesheet" href="shared/omgevingen.css">
+  <link rel="stylesheet" href="shared/voorkant.css">
   <link rel="stylesheet" href="shared/skins.css">
   <link rel="stylesheet" href="shared/kaders.css">
 </head>
 <body>
   <section id="login" class="login" hidden>
     <form id="loginForm" class="card">
-      <i data-merk></i>
-      <h1>Eigen Cloud</h1>
-      <p class="muted">Je mail, agenda en foto's, in eigen beheer.</p>
+      <div class="card-kop"><i data-merk></i><div><h1>Eigen Cloud</h1><p class="muted">Je mail, agenda en foto's, in eigen beheer.</p></div></div>
       <p id="loginDicht" class="note" role="status" hidden></p>
       <p id="loginApp" hidden><a class="btn ghost" data-openapp href="#"><i data-icoon="telefoon"></i>Openen in de Eigen Cloud-app</a></p>
-      <input type="text" id="loginUser" placeholder="E-mailadres" autocomplete="username" autocapitalize="none" spellcheck="false" hidden>
-      <input type="password" id="password" placeholder="Wachtwoord" autocomplete="current-password" required>
+      <input type="text" id="loginUser" placeholder="E-mailadres" aria-label="E-mailadres" autocomplete="username" autocapitalize="none" spellcheck="false" hidden>
+      <input type="password" id="password" placeholder="Wachtwoord" aria-label="Wachtwoord" autocomplete="current-password" required>
       <label id="loginFactor" hidden>Tweede inlogcode of herstelcode<input id="loginCode" autocomplete="one-time-code" maxlength="100"></label>
       <button class="primary">Inloggen</button>
       <button type="button" class="ghost" id="telefoonLogin" hidden><i data-icoon="telefoon"></i>Inloggen met je telefoon</button>
@@ -100,12 +99,11 @@
 
   <section id="invite" class="login" hidden>
     <form id="inviteForm" class="card">
-      <i data-merk></i>
-      <h1>Welkom</h1>
+      <div class="card-kop"><i data-merk></i><h1>Welkom</h1></div>
       <p id="inviteWho" class="muted"></p>
-      <input type="text" id="inviteAddress" autocomplete="username" readonly hidden>
-      <input type="password" name="password" placeholder="Kies een wachtwoord" autocomplete="new-password" minlength="10" required>
-      <input type="password" name="again" placeholder="Nog een keer" autocomplete="new-password" minlength="10" required>
+      <input type="text" id="inviteAddress" aria-label="Je adres" autocomplete="username" readonly hidden>
+      <input type="password" name="password" placeholder="Kies een wachtwoord" aria-label="Kies een wachtwoord" autocomplete="new-password" minlength="10" required>
+      <input type="password" name="again" placeholder="Nog een keer" aria-label="Nog een keer" autocomplete="new-password" minlength="10" required>
       <small class="muted">Minstens 10 tekens.</small>
       <button class="primary">Wachtwoord instellen</button>
       <p id="inviteError" class="error" role="alert"></p>

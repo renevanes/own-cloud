@@ -27,7 +27,7 @@ final class Rand implements Application.ActivityLifecycleCallbacks {
     @SuppressWarnings("deprecation") // onBackPressed: elk scherm heeft er zijn eigen, en die blijft voor oudere telefoons
     public void onActivityPostCreated(Activity a, Bundle b) {
         if (Build.VERSION.SDK_INT >= 36) a.getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, a::onBackPressed);
-        if (Build.VERSION.SDK_INT < 35) return;
+        if (Build.VERSION.SDK_INT < 35 || a instanceof SlotActivity) return; // het slot is een foto van rand tot rand (Voorkant)
         View inhoud = a.findViewById(android.R.id.content);
         inhoud.setOnApplyWindowInsetsListener((v, alles) -> {
             Insets vrij = alles.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
@@ -39,7 +39,7 @@ final class Rand implements Application.ActivityLifecycleCallbacks {
 
     /** De schermen die je thema laten zien. De andere hebben eigen kleuren, of zijn van een ander. */
     private static boolean metThema(Activity a) {
-        return a instanceof MainActivity || a instanceof KluisActivity || a instanceof ConsoleActivity || a instanceof OnPhoneActivity || a instanceof GmailActivity;
+        return a instanceof MainActivity || a instanceof KluisActivity || a instanceof ConsoleActivity || a instanceof OnPhoneActivity || a instanceof GmailActivity || a instanceof SlotActivity;
     }
 
     /** De balken van de telefoon in de kleur van het scherm, met donkere knoppen op een lichte achtergrond en andersom. */
@@ -47,13 +47,14 @@ final class Rand implements Application.ActivityLifecycleCallbacks {
     static void kleur(Activity a) {
         // Deze drie hebben geen eigen achtergrond: je ziet de app eronder.
         if (Build.VERSION.SDK_INT < 30 || a instanceof ShareActivity || a instanceof OpenActivity || a instanceof WidgetKeuze) return;
+        Voorkant voor = a instanceof SlotActivity ? ((SlotActivity) a).voorkant : a instanceof MainActivity ? ((MainActivity) a).voorhang : null;
         String thema = metThema(a) ? Prefs.str(a, Prefs.THEMA) : null;
         boolean nacht = (a.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES; // kan intussen gewisseld zijn
-        Integer eigen = ThemaRegel.achtergrond(thema, nacht), grond = a instanceof MainActivity ? ((MainActivity) a).grond : null;
+        Integer eigen = ThemaRegel.achtergrond(thema, nacht), grond = voor != null ? voor.onder() : a instanceof MainActivity ? ((MainActivity) a).grond : null;
         int kleur = grond != null ? grond : eigen == null ? a.getColor(R.color.bg) : eigen;
         // Je stijl geldt in de webapp helemaal, ook de kleur van de bovenbalk. De andere schermen zitten in de app zelf en hebben daar de achtergrond.
         // En staat er een lucht boven aan je dag (web/stukken/lucht.js), dan loopt die door achter de statusbalk; een foto achter de app (web/features/achterfoto.js) ook onderaan.
-        Integer lucht = a instanceof MainActivity ? ((MainActivity) a).lucht : null, boven = lucht != null ? lucht : a instanceof MainActivity ? ThemaRegel.boven(thema, nacht) : null;
+        Integer lucht = voor != null ? voor.boven() : a instanceof MainActivity ? ((MainActivity) a).lucht : null, boven = lucht != null ? lucht : voor == null && a instanceof MainActivity ? ThemaRegel.boven(thema, nacht) : null;
         a.getWindow().setBackgroundDrawable(boven == null ? new ColorDrawable(kleur) : new Tweekleurig(kleur, boven, a.getWindow().getDecorView()));
         if (Build.VERSION.SDK_INT < 35) {
             a.getWindow().setStatusBarColor(boven == null ? kleur : boven);

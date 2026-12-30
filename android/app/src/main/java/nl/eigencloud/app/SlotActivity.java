@@ -3,27 +3,26 @@ package nl.eigencloud.app;
 import android.app.Activity;
 import android.app.KeyguardManager;
 import android.content.Intent;
+import android.content.res.Configuration;
 import android.hardware.biometrics.BiometricManager;
 import android.hardware.biometrics.BiometricPrompt;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.CancellationSignal;
-import android.view.Gravity;
 import android.view.View;
-import android.widget.Button;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.ScrollView;
 import android.widget.TextView;
 
 /**
  * Het slot van de app ({@link Appslot}): vraagt meteen om je vingerafdruk of gezicht, en anders om de pincode, het patroon of het
- * wachtwoord van je telefoon. Ligt over het scherm heen waar je was; dat blijft precies zoals het stond.
+ * wachtwoord van je telefoon. Ligt over het scherm heen waar je was; dat blijft precies zoals het stond. Hoe het eruitziet staat in {@link Voorkant}.
  */
 public final class SlotActivity extends Activity {
     private static final int REQ_SCHERMSLOT = 1;
 
     private TextView fout;
+    /** De foto met de groet; {@link Rand} geeft de balken van de telefoon dezelfde kleuren. */
+    Voorkant voorkant;
     /** Net in beeld gekomen: vanzelf vragen. Breek je af, dan niet meteen weer; daar is de knop voor. */
     private boolean vanzelf;
     private CancellationSignal bezig;
@@ -38,7 +37,15 @@ public final class SlotActivity extends Activity {
     protected void onStart() {
         super.onStart();
         vanzelf = true;
+        if (voorkant.verlopen()) setContentView(scherm());
         verder();
+    }
+
+    /** De telefoon werd licht of donker, of ging op zijn kant. */
+    @Override
+    public void onConfigurationChanged(Configuration c) {
+        super.onConfigurationChanged(c);
+        setContentView(scherm());
     }
 
     @Override
@@ -74,9 +81,11 @@ public final class SlotActivity extends Activity {
     /** Niet (meer) op slot, bijvoorbeeld omdat de schermvergrendeling van de telefoon weg is: door naar de app. */
     private void verder() { if (!isFinishing() && !Appslot.dicht(this)) finish(); }
 
+    @SuppressWarnings("deprecation") // de opvolger is er pas vanaf Android 14
     private void open() {
         Appslot.ontgrendeld();
         finish();
+        overridePendingTransition(0, android.R.anim.fade_out);
     }
 
     private void stop() {
@@ -91,7 +100,7 @@ public final class SlotActivity extends Activity {
 
     private void vraag() {
         vanzelf = false;
-        fout.setText("");
+        meld("");
         if (Build.VERSION.SDK_INT < 29) { schermslot(); return; }
         stop();
         CancellationSignal s = bezig = new CancellationSignal();
@@ -105,7 +114,7 @@ public final class SlotActivity extends Activity {
                 @Override public void onAuthenticationError(int code, CharSequence melding) {
                     if (bezig != s) return;
                     bezig = null;
-                    if (code != BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED && code != BiometricPrompt.BIOMETRIC_ERROR_CANCELED) fout.setText(melding);
+                    if (code != BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED && code != BiometricPrompt.BIOMETRIC_ERROR_CANCELED) meld(melding);
                 }
             });
         } catch (RuntimeException e) { // een telefoon die deze vraag niet kent
@@ -124,7 +133,7 @@ public final class SlotActivity extends Activity {
         try {
             startActivityForResult(i, REQ_SCHERMSLOT);
         } catch (RuntimeException e) {
-            fout.setText(Taal.t(this, "Je telefoon kan het ontgrendelscherm niet openen. Probeer het opnieuw."));
+            meld(Taal.t(this, "Je telefoon kan het ontgrendelscherm niet openen. Probeer het opnieuw."));
         }
     }
 
@@ -135,42 +144,21 @@ public final class SlotActivity extends Activity {
         if (result == RESULT_OK) open();
     }
 
-    private int dp(int n) { return Math.round(n * getResources().getDisplayMetrics().density); }
-
     private View scherm() {
-        LinearLayout l = new LinearLayout(this);
-        l.setOrientation(LinearLayout.VERTICAL);
-        l.setGravity(Gravity.CENTER);
-        l.setPadding(dp(32), dp(32), dp(32), dp(32));
-        ImageView logo = new ImageView(this);
-        logo.setImageDrawable(getApplicationInfo().loadIcon(getPackageManager()));
-        l.addView(logo, new LinearLayout.LayoutParams(dp(80), dp(80)));
-        TextView kop = new TextView(this);
-        kop.setText(Taal.t(this, "Eigen Cloud is op slot"));
-        kop.setTextAppearance(android.R.style.TextAppearance_Material_Headline);
-        kop.setGravity(Gravity.CENTER);
-        kop.setPadding(0, dp(20), 0, dp(12));
-        if (Build.VERSION.SDK_INT >= 28) kop.setAccessibilityHeading(true);
-        l.addView(kop);
-        fout = new TextView(this);
-        fout.setTextSize(16);
-        fout.setGravity(Gravity.CENTER);
-        fout.setPadding(0, 0, 0, dp(12));
-        fout.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        l.addView(fout);
-        l.addView(knop("Ontgrendelen", android.R.attr.buttonStyle, v -> vraag()));
-        l.addView(knop("Pincode, patroon of wachtwoord", android.R.attr.borderlessButtonStyle, v -> schermslot()));
-        ScrollView sv = new ScrollView(this);
-        sv.setFillViewport(true);
-        sv.addView(l);
-        return sv;
+        String stond = fout == null ? "" : fout.getText().toString();
+        TextView[] regel = new TextView[1];
+        voorkant = new Voorkant(this);
+        voorkant.gemeten(() -> Rand.kleur(this));
+        LinearLayout vel = voorkant.vel("Eigen Cloud is op slot", regel);
+        fout = regel[0];
+        meld(stond);
+        vel.addView(voorkant.knop("Ontgrendelen", R.drawable.vingerafdruk, true, v -> vraag()));
+        vel.addView(voorkant.knop("Pincode, patroon of wachtwoord", 0, false, v -> schermslot()));
+        return voorkant;
     }
 
-    private Button knop(String tekst, int stijl, View.OnClickListener tik) {
-        Button b = new Button(this, null, stijl);
-        b.setText(Taal.t(this, tekst));
-        b.setAllCaps(false);
-        b.setOnClickListener(tik);
-        return b;
+    private void meld(CharSequence zin) {
+        fout.setText(zin);
+        fout.setVisibility(zin.length() == 0 ? View.GONE : View.VISIBLE);
     }
 }
