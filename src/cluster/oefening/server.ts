@@ -28,6 +28,7 @@ import { makeStore, type ObjectStore } from "../stores.js";
 import { telInhoud } from "../testuitslag.js";
 import { alleVerwijzingen } from "../verwijzingen.js";
 import { alsProefcloud } from "./proefcloud.js";
+import { sleutelVanLid } from "../transport.js";
 import { pakUit, PLEKVAK, VAK, verpak, type Lid, type Melding } from "./soort.js";
 
 const snel = () => process.env.CLUSTER_FAST === "1";
@@ -104,7 +105,7 @@ async function haalTerug(cfg: ClusterConfig, cfgFile: string, dataDir: string, m
 function startGetuige(cfg: ClusterConfig, dataDir: string, poort: number, { id, token }: { id: string; token: string }) {
   const map = path.join(dataDir, "getuige"), file = path.join(map, "cluster.json");
   fs.mkdirSync(map, { recursive: true });
-  writeClusterConfig(file, { ...cfg, nodeId: id, kind: "witness", masterKey: undefined, clusterKey: keysFor(cfg).cluster.toString("hex"), clusterPort: poort, advertise: { clusterUrl: `${cfg.advertise.clusterUrl}/getuige` },
+  writeClusterConfig(file, { ...cfg, nodeId: id, kind: "witness", masterKey: undefined, clusterKey: sleutelVanLid(keysFor(cfg).cluster, id)!.toString("hex"), eigenSleutel: true, clusterPort: poort, advertise: { clusterUrl: `${cfg.advertise.clusterUrl}/getuige` },
     bootstrapLeader: false, joinToken: token, stores: [], providers: {}, dns: [], appEnv: {}, oefening: { rol: "getuige" } });
   let kind: ReturnType<typeof spawn> | undefined;
   const start = () => {

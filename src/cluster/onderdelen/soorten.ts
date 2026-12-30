@@ -26,7 +26,7 @@ export const FEITEN = [
   "ipv4", "ipv6", "prive", "omgekeerd", "datacenter", "besturing", "start", "beveiligd", "versleuteld", "back-ups", "firewall", "regels", "bereik", "snelheid",
   "bron", "wis-mee", "vast-adres", "records", "naamservers", "vingerafdruk", "omschrijving", "verkeer-inbegrepen", "stand-daar",
   // Wat je cloud zelf weet.
-  "rol", "versie", "status", "mail-open", "fw-stand", "eigen-machine", "cloudadres", "doel", "adres", "map", "bezet", "uitgever", "geldig-van", "geldig-tot", "namen",
+  "rol", "stemsleutel", "versie", "status", "mail-open", "fw-stand", "eigen-machine", "cloudadres", "doel", "adres", "map", "bezet", "uitgever", "geldig-van", "geldig-tot", "namen",
   // Van een eigen apparaat; behalve wat het doet pas opgezocht als je kijkt (routes.ts).
   "taken", "gezien", "bereikbaar", "kopie-tot",
 ] as const;

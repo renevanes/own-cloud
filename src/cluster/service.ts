@@ -20,7 +20,8 @@ import { INBRAAK, sluitAf } from "../nainbraak/start.js";
 import { bronnen, herkomstRonde, nogOver } from "./herkomst.js";
 import { makeStore, type ObjectStore, type StoreConfig } from "./stores.js";
 import { RaftNode, type DataLog } from "./raft.js";
-import { bewijsKop, getBewezen, kopBewezen, openMsg, rpc, sealMsg, verifyGet } from "./transport.js"; import { magZonder, Ouderen } from "./bewezen.js";
+import { bewijsKop, getBewezen, kopBewezen, lidKop, rpc, sealMsg, verifyGet } from "./transport.js"; import { magZonder, Ouderen } from "./bewezen.js";
+import { Getuigeslot, magLid, sleutelRonde, sleutelVoorNieuwe, vanAnder, type Binnen } from "./getuigesleutel.js";
 import { makeProvider, type Provider } from "./providers.js";
 import { caddyfile } from "./cloudinit.js";
 import { geremd, volg } from "../druk.js";
@@ -105,6 +106,8 @@ export const perServer = <T extends { server_id: string | null; status: string }
 export class ClusterService {
   raft!: RaftNode;
   keys: Keys;
+  /** Alleen bij een scheidsrechter: zijn eigen sleutel (getuigesleutel.ts). */
+  private slot: Getuigeslot | null;
   stores: ObjectStore[];
   /** De opslag van voor je nieuwe sleutels, alleen om te lezen (herkomst.ts). Leeg zodra alles over is. */
   bronnen: ObjectStore[];
@@ -159,6 +162,7 @@ export class ClusterService {
 
   constructor(public cfg: ClusterConfig, private cfgFile: string, readonly dataDir: string) {
     this.keys = keysFor(cfg);
+    this.slot = cfg.kind === "witness" ? new Getuigeslot(cfg, cfgFile, this.keys.cluster) : null;
     this.elders = new Elders(dataDir);
     this.eerst = new BestandEerst({
       db: () => this.db, dataDir, veilig: this.safeBlobs, open: () => this.kopie.open(), haast: () => this.kopie.start(),
@@ -215,7 +219,7 @@ export class ClusterService {
     setInterval(() => void this.loop(), 1000);
     volgAlles(this);
     setInterval(() => volgAlles(this), 60_000);
-    if (this.db) startDelen({ self: this.self, members: () => this.raft.servers, vraag: (m, bericht) => rpc(this.keys.cluster, m.clusterUrl, bericht, 8000) });
+    if (this.db) startDelen({ self: this.self, members: () => this.raft.servers, vraag: (m, bericht) => rpc(this.keys.cluster, m.clusterUrl, bericht, 8000, m) });
     if (this.db) setInterval(() => this.brengWeg(), 1000);
     if (this.db) setInterval(() => void vastRonde(this), 30_000);
     if (this.cfg.joinToken) void this.joinLoop();
@@ -278,12 +282,12 @@ export class ClusterService {
     app.addContentTypeParser("application/octet-stream", { parseAs: "buffer" }, (_r, body, done) => done(null, body));
     const ouderen = new Ouderen(this.keys.cluster, () => this.raft.servers.filter((m) => m.kind === "data" && m.id !== this.self.id));
     app.post("/cluster/rpc", async (req, reply) => {
-      let msg: { type: string } & Record<string, unknown>;
-      try { msg = openMsg(this.keys.cluster, req.body as Buffer); } catch { return reply.code(401).send("geweigerd"); }
-      if (this.keys.master && !magZonder(msg.type) && !kopBewezen(this.keys.cluster, req.body as Buffer, req.headers) && !(await ouderen.er())) return reply.code(403).send("alleen voor servers met je gegevens");
+      const body = req.body as Buffer; let b: Binnen;
+      try { b = this.slot ? this.slot.open(body) : vanAnder(this.keys.cluster, body, req.headers); } catch { return reply.code(401).headers(lidKop(this.slot?.eigen ? this.self.id : undefined)).send("geweigerd"); }
+      if (this.keys.master && (b.lid ? !magLid(b) : !magZonder(b.m.type) && !kopBewezen(this.keys.cluster, body, req.headers) && !(await ouderen.er()))) return reply.code(403).send("alleen voor servers met je gegevens");
       try {
-        const uit = sealMsg(this.keys.cluster, await this.raft.handle(msg) ?? {});
-        return reply.headers({ "content-type": "application/octet-stream", ...bewijsKop(this.keys.cluster, uit) }).send(uit);
+        const uit = sealMsg(b.key, (this.slot && b.m.type === "eigenSleutel" ? this.slot.krijg(b.m.sleutel) : await this.raft.handle(b.m)) ?? {});
+        return reply.headers({ "content-type": "application/octet-stream", ...bewijsKop(b.key, uit) }).send(uit);
       } catch (e) {
         return reply.code(500).send((e as Error).message);
       }
@@ -500,6 +504,7 @@ export class ClusterService {
       return;
     }
     await runJobs(this);
+    if (this.due("getuigesleutel", process.env.CLUSTER_FAST === "1" ? 2000 : 60_000)) await stap("sleutel", "Je scheidsrechter een eigen sleutel geven", () => sleutelRonde(this));
     if (this.due("heal", 5_000)) await stap("herstel", "Kapotte servers vervangen", () => autoHeal(this));
     if (this.due("terug", 5_000)) await stap("terug", "De leiding teruggeven", () => terugRonde(this));
     if (this.due("extraserver", process.env.CLUSTER_FAST === "1" ? 1000 : 30_000)) await stap("extraserver", "De extra server opruimen", () => ruimExtraOp(this));
@@ -822,7 +827,7 @@ export class ClusterService {
         };
       }
       case "nodeInfo":
-        return { ...updates.localNodeInfo(), mist: this.ontbreekt(), kwijt: this.kwijt().length, alleenHier: this.db ? this.kopie.aantal() : 0 };
+        return { ...updates.localNodeInfo(), ...(this.slot?.eigen ? { eigenSleutel: true } : {}), mist: this.ontbreekt(), kwijt: this.kwijt().length, alleenHier: this.db ? this.kopie.aantal() : 0 };
       case "verkeer":
         return meterstand();
       case "logboek":
@@ -910,7 +915,7 @@ export class ClusterService {
 
   private async joinLoop() {
     for (;;) {
-      for (const seed of this.raft.servers.filter((s) => s.id !== this.self.id)) {
+      for (const seed of this.raft.servers.filter((s) => s.kind === "data" && s.id !== this.self.id)) {
         try {
           const r = await rpc<{ ok: boolean }>(this.keys.cluster, seed.clusterUrl, { type: "join", nodeId: this.self.id, token: this.cfg.joinToken }, 3000);
           if (r.ok) {
@@ -1030,7 +1035,7 @@ export class ClusterService {
     if (node.kind === "witness") {
       // Alleen wat hij nodig heeft om te stemmen. Komt er iets bij in de configuratie, dan krijgt hij dat dus niet vanzelf.
       const { cluster, nodeId, kind, clusterPort, advertise, seeds, bootstrapLeader, domain, apiServername, image, policy } = base;
-      return { cluster, nodeId, kind, clusterPort, advertise, seeds, bootstrapLeader, joinToken, domain, apiServername, image, policy, clusterKey: this.keys.cluster.toString("hex"), stores: [], providers: {}, dns: [], appEnv: {} };
+      return { cluster, nodeId, kind, clusterPort, advertise, seeds, bootstrapLeader, joinToken, domain, apiServername, image, policy, ...sleutelVoorNieuwe(this, node.id), stores: [], providers: {}, dns: [], appEnv: {} };
     }
     return base;
   }
