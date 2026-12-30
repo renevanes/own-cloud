@@ -12,7 +12,7 @@ import { composeVCard, parseVCard } from "../dav.js";
 import { db, getSetting, setSetting } from "../db.js";
 import { binnenIn } from "../omgevingen/binnen.js";
 import { contactWeg, magWijzigen } from "./boeken.js";
-import { belSleutel, mailSleutel, naamSleutel, woorden, type VanTelefoon } from "./bron.js";
+import { adresSleutel, belSleutel, mailSleutel, naamSleutel, woorden, type VanTelefoon } from "./bron.js";
 import { fotoVan, metFoto } from "./foto.js";
 import { dagVan, detailsVan, maakKaart, metDetails, regelsVan, vanzelf, type Adres, type Details, type Waarde } from "./kaart.js";
 
@@ -30,7 +30,6 @@ interface Rij { toestel: string; sleutel: string; contact_id: string; nieuw: num
 const MAX_KAART = 256 * 1024;
 const LEEG: Details = { emails: [], phones: [], adressen: [], verjaardag: "", bedrijf: "", notitie: "", groepen: [] };
 const kort = (s: string | Buffer) => crypto.createHash("sha256").update(s).digest("hex").slice(0, 16);
-const adresSleutel = (a: Adres) => woorden([a.straat, a.postbus, a.postcode, a.plaats].join(" ")).join("");
 const gelijk = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 /** Een kaart zonder echte naam heet naar zijn nummer of adres. */
 const naamloos = (naam: string) => /^[\d\s()+-]+$|@/.test(naam);

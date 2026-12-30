@@ -637,7 +637,9 @@ public final class MainActivity extends Scherm {
                     "calendarIn", Json.obj("on", Prefs.flag(c, Prefs.CALENDAR_IN), "last", Prefs.num(c, "calendarIn.last"), "agendas", Prefs.num(c, "calendarIn.agendas"),
                             "count", Prefs.num(c, "calendarIn.count"), "error", Prefs.str(c, "calendarIn.error")),
                     "contacts", Json.obj("on", Prefs.flag(c, Prefs.CONTACTS), "permitted", ContactsSync.permitted(c), "last", Prefs.num(c, "contacts.last"),
-                            "count", Prefs.num(c, "contacts.count"), "error", Prefs.str(c, "contacts.error")),
+                            "count", Prefs.num(c, "contacts.count"), "let", Prefs.str(c, "contacts.let"),
+                            // Een oudere cloud laat alleen "error" zien.
+                            "error", Prefs.str(c, "contacts.error") != null ? Prefs.str(c, "contacts.error") : Prefs.str(c, "contacts.let")),
                     "contactsIn", Json.obj("on", Prefs.flag(c, Prefs.CONTACTS_IN), "gekozen", TelefoonContacten.gekozen(c), "last", Prefs.num(c, "contactsIn.last"), "count", Prefs.num(c, "contactsIn.count"),
                             "hierWeg", Prefs.num(c, "contactsIn.hierWeg"), "error", Prefs.str(c, "contactsIn.error")),
                     "notify", Json.obj("all", Prefs.flag(c, Prefs.NOTIFY), "mail", Prefs.flag(c, Prefs.NOTIFY_MAIL), "health", Prefs.flag(c, Prefs.NOTIFY_HEALTH), "tasks", Prefs.flag(c, Prefs.NOTIFY_TASKS), "permitted", Notify.allowed(c)),

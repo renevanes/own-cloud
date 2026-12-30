@@ -57,3 +57,32 @@ test("contacten uit Google en andere accounts op de telefoon: aanzetten, kiezen,
   await zet({ error: "Je cloud was niet bereikbaar" }); await expect(blok.locator(".warn")).toContainText("Je cloud was niet bereikbaar");
   expect(fouten).toEqual([]); await context.close();
 });
+
+test("wat alleen op de telefoon staat zie je bij Contacten, en uitzetten vraagt dan eerst of je het kwijt wilt", async ({ browser, request }) => {
+  const { token } = await (await request.post(`${URL}/__test/reset`)).json(), LET = "Bij 1 contact staat iets dat alleen op deze telefoon blijft en niet naar je cloud gaat: een website";
+  const context = await browser.newContext({ viewport: { width: 390, height: 780 } });
+  await context.addCookies([{ name: "session", value: token, url: URL }]);
+  await context.addInitScript((tekst) => {
+    const w = window as any, uit = { on: false, permitted: true, last: 0, count: 0 };
+    w.contacten = { on: true, permitted: true, last: Date.now(), count: 12, let: tekst, error: tekst };
+    w.EigenPhone = {
+      info: () => JSON.stringify({ version: "1.0", backgroundLogin: true, backup: { photos: false }, calendar: uit, contacts: w.contacten, notify: { all: true, permitted: true }, updates: { on: false, status: {} } }),
+      set: (flag: string, on: boolean) => { if (flag === "contacts") w.contacten.on = on; window.dispatchEvent(new CustomEvent("eigenphone", { detail: { type: "changed", flag } })); },
+    };
+  }, LET);
+  const page = await context.newPage(), fouten: string[] = []; page.on("pageerror", (e) => fouten.push(e.message));
+  await page.goto(`${URL}/#instellingen/telefoon`);
+  const blok = page.locator("#phoneApp details", { has: page.locator("[data-flag=contacts]") }), schakel = page.locator("label.switch", { has: page.locator("[data-flag=contacts]") });
+  await blok.locator("summary").first().click();
+  await expect(blok.locator(".phone-state.warn")).toHaveText(LET); await expect(blok).toContainText("12 contacten · bijgewerkt vandaag");
+  if (process.env.BEELD) await page.screenshot({ path: `${process.env.BEELD}/alleen-op-telefoon.png` });
+  let vraag = ""; page.once("dialog", (d) => { vraag = d.message(); void d.dismiss(); });
+  await schakel.click(); expect(vraag).toContain("een website"); await expect(page.locator("[data-flag=contacts]")).toBeChecked(); expect(await page.evaluate(() => (window as any).contacten.on)).toBe(true);
+  page.once("dialog", (d) => void d.accept()); await schakel.click(); await expect.poll(() => page.evaluate(() => (window as any).contacten.on)).toBe(false);
+
+  // Een echte fout staat ernaast, en zonder iets bijzonders vraagt uitzetten niets.
+  const zet = (o: object) => page.evaluate((x) => { const w = window as any; Object.assign(w.contacten, x); window.dispatchEvent(new CustomEvent("eigenphone", { detail: { type: "changed" } })); }, o);
+  await zet({ on: true, error: "Je cloud was niet bereikbaar" }); await expect(blok.locator(".phone-state.warn")).toHaveText(["Je cloud was niet bereikbaar", LET]);
+  await zet({ let: null, error: null }); await expect(blok.locator(".phone-state.warn")).toHaveCount(0); await schakel.click(); await expect.poll(() => page.evaluate(() => (window as any).contacten.on)).toBe(false);
+  expect(fouten).toEqual([]); await context.close();
+});

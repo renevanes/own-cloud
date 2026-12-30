@@ -1,24 +1,35 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Wat de contacten-app van de telefoon bij een contact van Eigen Cloud mag invullen: naam, één telefoonnummer en één
-  mailadres, precies wat de cloud bewaart. Zonder dit bestand zijn de contacten in de contacten-app alleen te lezen.
-  De naamdelen en "photo" zijn verplicht voor de contacten-app; een foto bewaart de cloud niet.
+  Wat de contacten-app van de telefoon bij een contact van Eigen Cloud laat invullen: precies wat je cloud bewaart (src/contacten/kaart.ts).
+  Zonder dit bestand zijn de contacten in de contacten-app alleen te lezen. De naamdelen en "photo" zijn verplicht voor de contacten-app.
+  Een bedrijf staat er niet bij: de contacten-app vraagt dan ook om een functie, en daar heeft de cloud geen plek voor. Een bedrijf uit je cloud
+  is wel te zien. Vult een andere app toch iets in wat hier niet staat, dan blijft het op de telefoon (ContactSamen.java).
+  Een soort of kenmerk dat Android niet kent maakt alle contacten van dit account alleen-lezen: wijzig hier niets zonder proef op een toestel.
 -->
 <ContactsAccountType xmlns:android="http://schemas.android.com/apk/res/android">
     <EditSchema>
         <DataKind kind="name" maxOccurs="1" supportsDisplayName="true" supportsPrefix="true" supportsMiddleName="true"
             supportsSuffix="true" supportsPhoneticFamilyName="true" supportsPhoneticMiddleName="true" supportsPhoneticGivenName="true" />
         <DataKind kind="photo" maxOccurs="1" />
-        <DataKind kind="phone" maxOccurs="1">
+        <DataKind kind="phone">
             <Type type="mobile" />
             <Type type="home" />
             <Type type="work" />
             <Type type="other" />
         </DataKind>
-        <DataKind kind="email" maxOccurs="1">
-            <Type type="other" />
+        <DataKind kind="email">
             <Type type="home" />
             <Type type="work" />
+            <Type type="other" />
         </DataKind>
+        <DataKind kind="postal" needsStructured="true">
+            <Type type="home" />
+            <Type type="work" />
+            <Type type="other" />
+        </DataKind>
+        <DataKind kind="event" dateWithTime="false">
+            <Type type="birthday" maxOccurs="1" yearOptional="true" />
+        </DataKind>
+        <DataKind kind="note" maxOccurs="1" />
     </EditSchema>
 </ContactsAccountType>

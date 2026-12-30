@@ -325,6 +325,44 @@ await step("Contacten: uit Google en van de telefoon zelf vanzelf naar de cloud,
   await until("ophalen uit", async () => !(await info()).contactsIn.on);
 });
 
+await step("Contacten: wat je op de telefoon toevoegt gaat allemaal mee, en wat je cloud niet kent blijft staan", async () => {
+  const RAUW = "content://com.android.contacts/raw_contacts", DATA = "content://com.android.contacts/data", SOORT = "vnd.android.cursor.item/";
+  const foto = async (kleur: string) => (await sharp({ create: { width: 200, height: 200, channels: 3, background: kleur } }).jpeg().toBuffer()).toString("base64");
+  const { id } = await api("POST", "/api/contacts", { name: "Dora Draad", foto: await foto("#aa3377"), details: { phones: [{ waarde: "0611111111", soort: "cell" }, { waarde: "0301111111", soort: "work" }], notitie: "uit de cloud", bedrijf: "Bakker" } });
+  const dora = async () => (await api("GET", "/api/contacts")).find((x: any) => x.id === id);
+  await reopen();
+  const raw = await until("contact op de telefoon", () => /_id=(\d+)/.exec(rows(RAUW, "_id:sourceid", `sourceid='${id}' AND deleted=0`)[0] ?? "")?.[1]);
+  const op = (soort: string) => rows(DATA, "data1", `raw_contact_id=${raw} AND mimetype='${SOORT}${soort}'`).map((r) => r.replace(/^.*?data1=/, "")).sort();
+  need(op("phone_v2").join() === "0301111111,0611111111" && op("note")[0] === "uit de cloud" && op("organization")[0] === "Bakker" && op("photo").length === 1, "niet alles uit de cloud staat op de telefoon: " + JSON.stringify([op("phone_v2"), op("note"), op("organization")]));
+
+  // Zoals een contacten-app het opslaat, ook een die zich niet aan onze lijst met velden houdt.
+  const erbij = (soort: string, ...velden: string[]) => sh(`content insert --uri ${DATA} --bind raw_contact_id:l:${raw} --bind mimetype:s:${SOORT}${soort} ${velden.map((v) => `--bind ${v}`).join(" ")}`);
+  erbij("phone_v2", "data1:s:0622222222", "data2:i:1"); erbij("email_v2", "data1:s:dora@thuis.test", "data2:i:1"); erbij("email_v2", "data1:s:dora@werk.test", "data2:i:2");
+  erbij("postal-address_v2", "data2:i:1", `data4:s:${q("Dorpsstraat 1")}`, "data7:s:Utrecht", `data9:s:${q("3511 AA")}`); erbij("contact_event", "data1:s:1985-04-12", "data2:i:3"); erbij("website", "data1:s:dora.test", "data2:i:7");
+  sh(`content update --uri ${DATA} --bind data1:s:${q("op de telefoon")} --where ${q(`raw_contact_id=${raw} AND mimetype='${SOORT}note'`)}`);
+  sh(`content update --uri ${RAUW}/${raw} --bind starred:i:1`);
+  await reopen();
+  const c = await until("alles in de cloud", async () => { const x = await dora(); return x?.details.verjaardag && x; });
+  const d = c.details; need(JSON.stringify([d.phones.map((x: any) => x.waarde), d.emails.map((x: any) => x.waarde), d.adressen.length, d.adressen[0]?.straat, d.adressen[0]?.plaats, d.adressen[0]?.postcode, d.verjaardag, d.notitie, d.bedrijf, c.foto])
+    === JSON.stringify([["0611111111", "0301111111", "0622222222"], ["dora@thuis.test", "dora@werk.test"], 1, "Dorpsstraat 1", "Utrecht", "3511 AA", "1985-04-12", "op de telefoon", "Bakker", true]), "in de cloud ontbreekt iets: " + JSON.stringify(d));
+  const stil = () => /starred=1, dirty=0/.test(rows(RAUW, "starred:dirty", `_id=${raw} AND deleted=0`)[0] ?? "");
+  await until("verwerkt, en nog steeds dezelfde favoriet", stil);
+  need(op("website")[0] === "dora.test", "de website is van de telefoon verdwenen");
+  await until("de app zegt wat er alleen op de telefoon staat", async () => /website/.test((await info()).contacts.let ?? ""));
+  need(!/website/.test(JSON.stringify(await dora())), "de cloud kent nu websites: laat de app die dan ook sturen");
+
+  // En terug: een wijziging in de cloud komt erbij, zonder dat er op de telefoon iets anders weggaat.
+  await api("PUT", `/api/contacts/${id}`, { name: "Dora de Draad", revision: c.revision, details: { phones: d.phones.slice(1), adressen: [...d.adressen, { straat: "Kade 2", postcode: "", plaats: "Zeist", regio: "", land: "", postbus: "", extra: "", soort: "work" }] } });
+  await reopen();
+  await until("de wijziging uit de cloud op de telefoon", () => op("name")[0] === "Dora de Draad" && op("phone_v2").join() === "0301111111,0622222222" && op("postal-address_v2").length === 2);
+  need(op("website").length === 1 && op("note")[0] === "op de telefoon" && op("contact_event")[0] === "1985-04-12" && op("email_v2").length === 2 && op("photo").length === 1 && stil(), "er ging iets van de telefoon weg");
+  const stand = (await dora()).revision; await reopen(); await sleep(5000); need((await dora()).revision === stand, "de app stuurt elke ronde hetzelfde contact");
+
+  // Dezelfde contacten-app als hieronder: wat er nu in te vullen is, is op de foto te zien.
+  sh(`am start -a android.intent.action.EDIT -d ${RAUW}/${raw} -t vnd.android.cursor.item/raw_contact`); await sleep(4000); shot("contact-wijzigen"); sh("input keyevent KEYCODE_BACK"); sh("input keyevent KEYCODE_HOME");
+  await reopen(); await phoneSection("Contacten"); shot("contacten-alleen-hier");
+});
+
 await step("Contacten: nieuw contact maken in de contacten-app zelf", async () => {
   sh("am start -a android.intent.action.INSERT -t vnd.android.cursor.dir/contact -e name 'Bram Telefoon' -e phone 0687654321");
   await sleep(4000); shot("contacten-app");
