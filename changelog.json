@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.350",
+    "date": "2026-12-30",
+    "changes": [
+      "Bij UpCloud kan je cloud aan een back-up alleen nog iets toevoegen. Wissen kan alleen jij, met je eigen sleutel in Beheer",
+      "Staat je back-up er al, dan zet je hem in Beheer op slot: bij Opslag, Back-up op slot zetten",
+      "Je servers bij UpCloud krijgen daarbij een eigen account, dat niet bij je opslag kan",
+      "Back-ups opruimen in Beheer haalt nu ook weg wat er van een oefening bleef staan"
+    ]
+  },
+  {
     "version": "1.349",
     "date": "2026-12-30",
     "changes": [
