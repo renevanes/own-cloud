@@ -698,9 +698,30 @@ de soort (gegevens of witness), de regio bij Scaleway, UpCloud of Hetzner en het
 (`GET /v1/admin/placement`: per aanbieder de regio's uit de adapter in de registry en `fetchSizes` met de sleutel van de
 Dienst, 10 minuten bewaard; UpCloud geeft geen prijzen door), plus de
 plek van de werkkopie en de back-up. `PUT /v1/admin/bundles/:id {placement, storage}` controleert: bekende regio's,
-formaten die er te koop zijn, één server of minstens twee met gegevens (elk ≥ 2 GB geheugen) en een witness, hooguit 9
+formaten die er te koop zijn, één server of minstens twee met gegevens (elk ≥ 2 GB geheugen), zo nodig een witness, hooguit 9
 servers, werkkopie en back-up op verschillende plekken. De aantallen in `includes` volgen de servers; ontbrekende
 formaten in de kostentabel krijgen de live prijs. Een wijziging geldt voor nieuwe bestellingen.
+
+### Een pakket zonder derde server
+
+Bij twee servers met gegevens en geen witness beslist de opslag van de klant mee wie de baas is (CLUSTER.md, *Je eigen opslag beslist mee*). Bij drie of meer servers met gegevens hebben die
+samen al een meerderheid en voegt een witness niets toe. Bij Aanbod staat per pakket of het kan en wat het scheelt, met de knop *Zonder derde server* (`src/broker/scheids.ts`):
+
+| Pakket (Hetzner) | Scheelt per klant per maand, excl. btw | Wat mag uitvallen, nu en dan |
+|---|---|---|
+| Compleet | € 5,99 | een server, of alles in één stad; dat blijft zo |
+| Ruim | € 13,05 | een server, of alles in één stad; dat blijft zo |
+
+- **Niets gaat vanzelf.** De standaardpakketten houden hun witness tot de eigenaar kiest. De prijs verandert ook niet: bij *Prijs en herziening* staat daarna welke prijs past als de vergoeding gelijk blijft.
+- **Het moet kunnen.** De opslag van klanten staat bij Scaleway. Staat een van de twee servers daar ook en de andere niet, dan kan een storing bij Scaleway twee van de drie stemmen tegelijk weghalen.
+  Zo'n pakket weigert het beheer (`keurScheids`). `vangtOp` rekent per pakket uit wat er weg mag vallen.
+- **Voor nieuwe klanten.** Wie er al was houdt zijn servers en kan ze ook vervangen: de serverproxy, de bewaker en de servers bij OVHcloud kijken naar het pakket van nu én dat van toen hij het nam
+  (`src/broker/plaatsen.ts`). Stapt hij zelf over op zo'n pakket, of geeft de Dienst hem na opschorten nieuwe toegang, dan gaat zijn witness weg zodra zijn opslag heeft laten zien dat hij het kan (`pasServersAan`).
+- **In de cloud van de klant.** Het pakket zegt `opslagBeslist: true`; Beheer geeft dat door als de instelling `opslag_scheids`. De klant kan het zelf wijzigen bij Meebeslissen, en dan blijft dat zo. Een cloud met een
+  versie van voor 1.340 doet er niets mee.
+- **Wat je opgeeft.** Is de opslag een keer onbereikbaar, dan werken de clouds door, maar neemt een reserve het zolang niet vanzelf over. Dat geldt dan voor alle klanten met zo'n pakket tegelijk.
+- **Tests**: `test/dienst-zonderderde.test.ts` (regels, beheer en bestaande klanten), `test/zonderderde-cloud.test.ts` (echte servers: een nieuwe cloud, en een die zijn derde server kwijtraakt) en
+  `test/browser/zonderderde.spec.ts`. Alleen met nagebootste aanbieders en opslag.
 
 ### Servers bij UpCloud en Hetzner
 

@@ -10,6 +10,7 @@ import { type Desec } from "./apis.js";
 import { type OrderRow, getOrder, getCustomer, orderState, patchState, setStatus, event, sha256 } from "./db.js";
 import { type Ctx, bundleOf, extraStap, setStep, getSteps, withLock } from "./context.js";
 import { mailKlant, trySend } from "./mail.js";
+import { opslagBeslist } from "./scheids.js";
 import { ensureServerToken, hasProvider, providerName, proxiedIn, proxyUrl } from "./servers.js";
 
 export interface Kit {
@@ -26,6 +27,8 @@ export interface Kit {
   storage: { offer: "scaleway"; region: string; accessKey: string; secretKey: string; purpose: "replica" | "backup"; zuinig?: boolean }[];
   placement: { provider: string; region: string; size: string; country: string; kind: "data" | "witness" }[];
   policy: { minDataNodes: number; witnesses: number };
+  /** Er is geen derde server: de opslag beslist mee bij een storing (scheids.ts). */
+  opslagBeslist?: true;
   dns: {
     type: "desec"; name: string; token: string; zone: string; api: string; acme: { username: string; password: string; subdomain: string; server_url: string };
     /** Gratis adres via de adressendienst: hiermee neemt een andere aanbieder het adres over (overstappen). */
@@ -351,6 +354,7 @@ export function saveKit(ctx: Ctx, orderId: string): Kit {
     storage: b.storage.map((x) => ({ offer: "scaleway" as const, region: x.region, accessKey: s.apiKey!.accessKey, secretKey: s.apiKey!.secretKey, purpose: x.purpose, ...(x.zuinig ? { zuinig: true } : {}) })),
     placement: b.placement.map((p) => ({ provider: p.provider, region: p.region, size: p.size, country: p.country, kind: p.kind })),
     policy: { minDataNodes: b.includes.dataServers, witnesses: b.includes.witnesses },
+    ...(opslagBeslist(b.placement) ? { opslagBeslist: true as const } : {}),
     dns: {
       type: "desec", name: "dienst", token: s.dnsToken, zone: o.domain, api: `${ctx.cfg.publicUrl}/v1/desec`,
       acme: { username: o.id, password: s.dnsToken, subdomain: "_acme", server_url: `${ctx.cfg.publicUrl}/v1/acme-dns` },

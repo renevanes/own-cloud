@@ -257,7 +257,7 @@ export async function prepareStore(cfg: StoreConfig): Promise<StepResult[]> {
 }
 
 /** Stuurt gewijzigde beheerinstellingen naar het draaiende cluster (ondertekend). */
-type ConsolePart = { budget?: number | null; catalog?: Parameters<typeof serverPrices>[0]; mailRelay?: string; spfExtra?: string; alertEmail?: string; extraDns?: unknown[]; maxUsers?: number; dienst?: { url?: string; orderId?: string; applied?: boolean; hulp?: string };
+type ConsolePart = { budget?: number | null; catalog?: Parameters<typeof serverPrices>[0]; mailRelay?: string; spfExtra?: string; alertEmail?: string; extraDns?: unknown[]; maxUsers?: number; opslagBeslist?: boolean; dienst?: { url?: string; orderId?: string; applied?: boolean; hulp?: string };
   aanbieder?: { url?: string; removed?: boolean; dnsRemove?: string[]; server?: { ipv4?: string; ipv6?: string } | null; adressen?: { host?: string }; dns?: { zone: string } } };
 
 /**
@@ -304,6 +304,8 @@ export function consoleSettings(c: ClusterConfig & { console?: ConsolePart }, de
   if (con.alertEmail) settings.alert_email = con.alertEmail;
   // Abonnement bij een aanbieder: hoeveel gebruikers, en waar de cloud zijn technische gezondheid meldt.
   settings.max_users = String(con.maxUsers ?? 0);
+  // Een pakket zonder derde server. Bij een pakket mét blijft de keuze zoals hij was: staat er een derde server, dan beslist de opslag toch niet mee.
+  if (con.opslagBeslist) settings.opslag_scheids = "1";
   const token = c.dns.find((d) => d.type === "desec" && d.name === "dienst")?.token;
   const url = (con.dienst?.url || defaultDienst).replace(/\/$/, "");
   // Alleen hulp van een aanbieder (src/console/hulp.ts): wel melden of het goed gaat, verder blijft het je eigen cloud.

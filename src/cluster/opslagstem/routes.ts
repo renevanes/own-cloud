@@ -7,7 +7,7 @@ import { runtime } from "../runtime.js";
 import type { ClusterService } from "../service.js";
 import { stand } from "../telefoon/routes.js";
 import { FEATURES } from "../updates.js";
-import { kandidaten, opslagAan, OPSLAG_FEATURE, zetOpslagAan } from "./leden.js";
+import { kandidaten, opslagAan, OPSLAG_FEATURE, vraagProef, zetOpslagAan } from "./leden.js";
 
 FEATURES.push(OPSLAG_FEATURE);
 
@@ -25,6 +25,7 @@ export function opslagstemRoutes(app: FastifyInstance, kern: () => ClusterServic
       if (!l.length) throw fout(409, "Geen van je opslagplaatsen kan meebeslissen. Bij elke opslag staat waarom.");
       const uit = await Promise.all(l.map((k) => svc.opslagstemmen.meet(k.opslag, true).catch(() => null)));
       if (!uit.some((u) => u?.goed)) throw fout(409, uit.some((u) => u === null) ? "Je opslag gaf geen antwoord bij de test. Probeer het straks nog eens." : "Je opslag kwam niet goed door de test. Bij elke opslag staat waarom.");
+      vraagProef(svc);
     }
     if (aan !== opslagAan(svc)) {
       zetOpslagAan(svc, aan);

@@ -8,6 +8,7 @@ import { gereedschap, rerender } from "./navigatie.js";
 import { ovhServers } from "./ovhservers.js";
 import { opslagAanbod } from "./ruimte.js";
 import { api } from "./sessie.js";
+import { derdeVak, koppelDerde } from "./zonderderde.js";
 
 export async function aanbod() {
   const r = await api("/v1/admin/bundles");
@@ -18,7 +19,7 @@ export async function aanbod() {
     <div class="row"><label>Gebruikers inbegrepen<input name="users" type="number" min="1" max="1000" value="${b.includes.users}"></label>
       <label>Prijs per extra gebruiker (€ p/m, leeg = niet te koop)<input name="extra" value="${esc(b.extraUserMonthly?.value ?? "")}" inputmode="decimal"></label>
       <label>Opslag (GB)<input name="storageGb" type="number" min="0" value="${b.includes.storageGb}"></label></div>
-    <p class="hint">Servers: ${b.placement.map((p) => `${esc(p.size)} (${p.provider && p.provider !== "scaleway" ? `${esc(PROVIDER_NAME[p.provider] ?? p.provider)} ` : ""}${esc(p.region)})`).join(", ")}. Geschatte kosten ${b.cost ? euro(b.cost.total) : "onbekend"} per maand; marge ${euro(b.margin)} excl. btw.</p>
+    <p class="hint">Servers: ${b.placement.map((p) => `${esc(p.size)} (${p.provider && p.provider !== "scaleway" ? `${esc(PROVIDER_NAME[p.provider] ?? p.provider)} ` : ""}${esc(p.region)})`).join(", ")}. Geschatte kosten ${b.cost ? euro(b.cost.total) : "onbekend"} per maand; marge ${euro(b.margin)} excl. btw.</p>${derdeVak(b)}
     <div class="row"><button class="btn primary">Opslaan</button><button type="button" class="btn" data-place="${esc(b.id)}">Servers en opslag wijzigen</button>${b.orders ? "" : `<button type="button" class="btn danger" data-del="${esc(b.id)}">Verwijderen</button>`}</div><p class="msg"></p>
     <div class="placement" id="pl-${esc(b.id)}" hidden></div></form>`;
   root.innerHTML = `<h1>Aanbod</h1><p class="lead">Je bundels en prijzen. Een nieuwe prijs geldt voor nieuwe bestellingen; bestaande klanten houden hun bedrag tot ze zelf iets wijzigen, of tot je het herziet bij <a class="link" href="#/prijs">Prijs en herziening</a>.</p>
@@ -39,6 +40,7 @@ export async function aanbod() {
       try { await api(`/v1/admin/bundles/${f.dataset.id}`, { method: "PUT", body }); toast("Opgeslagen"); rerender(); } catch (err) { setMsg(f.querySelector(".msg"), err.message); }
     });
   });
+  koppelDerde(r.bundles);
   let options = null;
   $$("[data-place]").forEach((btn) => btn.onclick = () => busy(btn, async () => {
     const b = r.bundles.find((x) => x.id === btn.dataset.place);
@@ -85,7 +87,7 @@ function placementEditor(box, b, o) {
   const draw = () => {
     const total = rows.reduce((n, r) => (n === null || priceOf(r) === null ? null : n + priceOf(r)), 0);
     box.innerHTML = `<h4 style="margin:6px 0 0">Servers en opslag</h4>
-      <p class="hint">Formaten en prijzen (per maand, excl. btw) komen live van de aanbieder.${errors.length ? ` Prijzen ophalen lukte niet bij ${errors.join("; ")}; je kunt de formaten zelf intypen.` : ""}${later.length ? ` ${later.join(" en ")} kun je kiezen zodra je het token van je Dienst invult (Aanbieder worden → Accounts).` : ""} Eén server is het goedkoopst, maar valt die uit, dan is de cloud even weg. Met twee servers met gegevens en een witness neemt de ander het over. Een server met gegevens heeft ${o.rules.dataRamGb} GB geheugen of meer. Een wijziging geldt voor nieuwe bestellingen.</p>
+      <p class="hint">Formaten en prijzen (per maand, excl. btw) komen live van de aanbieder.${errors.length ? ` Prijzen ophalen lukte niet bij ${errors.join("; ")}; je kunt de formaten zelf intypen.` : ""}${later.length ? ` ${later.join(" en ")} kun je kiezen zodra je het token van je Dienst invult (Aanbieder worden → Accounts).` : ""} Eén server is het goedkoopst, maar valt die uit, dan is de cloud even weg. Met twee servers met gegevens neemt de ander het over. Een witness bevestigt dat, of zonder witness de opslag. Een server met gegevens heeft ${o.rules.dataRamGb} GB geheugen of meer. Een wijziging geldt voor nieuwe bestellingen.</p>
       <div class="fields">${rows.map((row, i) => {
         const sizes = sizesOf(row);
         return `<div class="row prow" data-i="${i}">

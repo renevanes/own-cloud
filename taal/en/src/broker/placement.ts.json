@@ -8,15 +8,15 @@
  "{0}: vul eerst het {1}-token van de Dienst in": "{0}: first enter the {1} token of the Service",
  "{0}: kies een regio van {1}": "{0}: choose a region of {1}",
  "{0}: kies een formaat": "{0}: choose a size",
+ "Kies één server met gegevens, of minstens twee": "Choose one data server, or at least two",
  "{0}: formaat {1} bestaat niet in {2}": "{0}: size {1} does not exist in {2}",
  "{0}: een server met gegevens heeft minstens 2 GB geheugen nodig ({1} heeft {2} GB)": "{0}: a server with data needs at least 2 GB of memory ({1} has {2} GB)",
- "Een bundel heeft een witness nodig: die beslist mee bij een storing": "A plan needs a witness: it has a vote during an outage",
  "Kies waar de opslag komt": "Choose where the storage goes",
  "{0}: kies Scaleway, UpCloud, Hetzner of OVHcloud": "{0}: choose Scaleway, UpCloud, Hetzner or OVHcloud",
  "{0}: koppel eerst je account bij OVHcloud": "{0}: connect your OVHcloud account first",
  "Kies een plek voor de opslag": "Choose a place for the storage",
  "Opslag is een werkkopie of een back-up": "Storage is a working copy or a backup",
  "Kies één plek voor de werkkopie en één voor de back-up": "Choose one place for the working copy and one for the backup",
- "Zet de back-up op een andere plek dan de werkkopie": "Put the backup in a different place than the working copy",
- "Kies één server met gegevens, of minstens twee met een witness erbij": "Choose one server with data, or at least two with a witness as well"
+ "Kies één server met gegevens, of minstens twee. Een witness erbij helpt pas vanaf twee": "Choose one data server, or at least two. Adding a witness only helps from two",
+ "Zet de back-up op een andere plek dan de werkkopie": "Put the backup in a different place than the working copy"
 }
