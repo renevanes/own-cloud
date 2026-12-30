@@ -438,7 +438,7 @@ func (p *Programma) werkBij() {
 		}
 		// Niet midden in het sturen van een groot bestand.
 		for i := 0; i < 60 && p.ctx.Err() == nil; i++ {
-			if f, n := p.Kort(); f != "bezig" || n == 0 {
+			if f, n := p.Kort(); (f != "bezig" || n == 0) && !p.opent() {
 				break
 			}
 			select {
@@ -572,6 +572,7 @@ func (p *Programma) Eraf(paar string) error {
 		return err
 	}
 	p.ruimOp()
+	p.porren()
 	return nil
 }
 

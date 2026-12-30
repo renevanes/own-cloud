@@ -18,7 +18,8 @@ const OPHALEN = {
 };
 const UITLEG = `<details class="files-uitleg"><summary>Zo werkt het</summary><ul>
   <li>Wat je in de map zet, wijzigt of weggooit, gebeurt ook in je cloud. En andersom.</li>
-  <li>Alles staat ook op je computer zelf. Zonder internet werk je door, en daarna wordt het vanzelf gelijk.</li>
+  <li>Wat op je computer staat werkt ook zonder internet. Daarna wordt het vanzelf gelijk.</li>
+  <li>Weinig ruimte op je Windows-computer? Kies dan Pas ophalen als je iets opent. Je ziet al je bestanden, en de inhoud komt pas als je er een opent.</li>
   <li>Is een bestand aan twee kanten gewijzigd? Dan blijven beide versies staan.</li>
   <li>Gaan er veel bestanden tegelijk weg, dan vraagt het programma eerst of dat klopt.</li>
   <li>Je kiest zelf welke mappen meedoen, en kunt ook een map toevoegen die al op je computer staat.</li>
@@ -43,7 +44,7 @@ export function openComputer({ api, esc, dialog, open, houdBij }) {
   const lijst = () => computers.map((c) => `<li>${icoon("computer")}<span class="grow"><b>${esc(c.naam)}</b><small>${esc(hoe(c))}</small></span><button type="button" class="ghost" data-los="${esc(c.id)}" aria-label="${esc(c.naam)} loskoppelen">Loskoppelen</button></li>`).join("");
   function begin() {
     const w = OPHALEN[soort](arm);
-    open(`<h3>Een map op je computer</h3><p>Een klein programma houdt mappen op je computer gelijk met je cloud. Ook zonder internet kun je erbij.</p>
+    open(`<h3>Een map op je computer</h3><p>Een klein programma houdt mappen op je computer gelijk met je cloud.</p>
       <ul class="feature-list" id="computerLijst">${lijst()}</ul>
       ${dicht ? `<p class="note">${esc(dicht)}</p>` : `<div class="files-soort" role="group" aria-label="Soort computer">${Object.entries(SOORT).map(([id, naam]) => `<button type="button" class="ghost" data-soort="${id}" aria-pressed="${id === soort}">${naam}</button>`).join("")}</div>
       <div class="row">${w.knoppen.map(([pakket, tekst], i) => `<a class="btn ${i ? "ghost" : "primary"}" href="/api/security/computers/programma?soort=${pakket}">${tekst}</a>`).join("")}</div>

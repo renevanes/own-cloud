@@ -123,7 +123,7 @@ type Misser struct {
 
 // Gebeurtenis voor de lijst met wat er net gebeurde.
 type Gebeurtenis struct {
-	Wat  string `json:"wat"` // gehaald, gestuurd, weg-hier, weg-cloud, verplaatst, versies, leeg
+	Wat  string `json:"wat"` // gehaald, gestuurd, weg-hier, weg-cloud, verplaatst, versies
 	Pad  string `json:"pad"`
 	Tijd int64  `json:"tijd"`
 }

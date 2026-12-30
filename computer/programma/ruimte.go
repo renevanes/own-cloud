@@ -102,7 +102,7 @@ func (p *Programma) houdStil(paar string) (verder func()) {
 	if oud != nil {
 		<-oud
 	}
-	return func() { p.mu.Lock(); delete(p.bezet, paar); p.begin(); p.mu.Unlock(); p.porren() }
+	return func() { p.mu.Lock(); delete(p.bezet, paar); p.begin(); p.mu.Unlock() }
 }
 
 // herstelLuiken: is de plek van een lichte map weg, dan gaat het luik dicht. Komt de plek terug, dan begint alles opnieuw.
@@ -189,6 +189,18 @@ func (p *Programma) maakLicht(k gelijk.Keuze) error {
 	return nil
 }
 
+// opent: komt er nu iets binnen omdat iemand het opende?
+func (p *Programma) opent() bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	for _, l := range p.luiken {
+		if len(l.Opent()) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
 // LeegNa: wat iemand zoveel dagen niet gebruikte wordt weer leeg. 0 = nooit.
 func (p *Programma) LeegNa(paar string, dagen int) error {
 	p.mu.Lock()
@@ -233,6 +245,9 @@ func (p *Programma) ruimOp() {
 	}
 }
 
+// ErrNogBezig: het programma stopt nog niet.
+var ErrNogBezig = errors.New("nogbezig")
+
 // MaakAllesGewoon is voor als het programma van de computer gaat: zonder dit programma gaan lege bestanden niet open.
 func MaakAllesGewoon() error {
 	d, err := systeem.Gegevens()
@@ -246,7 +261,7 @@ func MaakAllesGewoon() error {
 	}
 	licht := slices.DeleteFunc(append(i.Paren, i.Opruimen...), func(k gelijk.Keuze) bool { return !k.Licht && !gelijk.IsLicht(k) })
 	if len(licht) > 0 && !systeem.Alleen(time.Minute) { // het draait nog, en zou dan denken dat iemand alles weggooit
-		return errors.New(systeem.Naam + " is nog bezig. Probeer het zo nog een keer.")
+		return ErrNogBezig
 	}
 	for _, k := range licht {
 		err = errors.Join(err, gelijk.MaakGewoon(k))

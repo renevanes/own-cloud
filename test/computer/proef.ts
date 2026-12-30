@@ -182,6 +182,39 @@ test("vanzelf bijwerken, en verder met dezelfde mappen", { skip: !PROGRAMMA2 && 
   fs.writeFileSync(plek("na het bijwerken.txt"), "y"); await gelijk("gelijk na bijwerken", 90);
 });
 
+const windows = { skip: process.platform !== "win32" && "alleen op Windows" };
+/** Hoeveel er alleen in de cloud staat, als alles verder gelijk is. */
+const leeg = (wat: string, wil: (n: number, p: { bestanden: number; leegBytes: number }) => boolean, sec = 90) => tot(wat, async () => { const p = (await pc("stand")).paren[0]; return p.gelijk && !p.wachten && wil(p.leeg, p) ? p : null; }, sec);
+
+test("pas ophalen als je iets opent: alles staat er, en de inhoud komt bij het openen", windows, async () => {
+  const wil = hierNu(), paar = (await pc("stand")).paren[0].id, ander = await cloudMap("Altijd hier"); await stuur("mee.txt", "ook in de trein", ander); await gelijk("alles hier");
+  await pc("ruimte", { paar, hoe: "openen" }); await leeg("alles leeg", (n) => n === [...wil.values()].filter((s) => s !== "map" && s !== sha("")).length + 1);
+  assert.equal(fs.statSync(plek("Ander/film.bin")).size, 21_000_000, "de grootte staat er gewoon bij");
+  await pc("ruimte", { paar, map: ander, hoe: "hier" }); const n = (await leeg("één map altijd hier", (n, p) => n < p.bestanden && fs.existsSync(plek("Altijd hier/mee.txt")))).leeg;
+  await stuur("Brief Jan.txt", "nieuw in de cloud", undefined, (await daar()).get("Wérk & co/Brief Jan.txt")!.id);
+  await tot("de nieuwe versie bij het openen", () => fs.readFileSync(plek("Wérk & co/Brief Jan.txt"), "utf8") === "nieuw in de cloud"); await leeg("geteld", (x) => x === n - 1);
+  await pc("pauze", { minuten: 60 }); assert.equal(sha(fs.readFileSync(plek("Ander/film.bin"))), wil.get("Ander/film.bin"), "ook tijdens een pauze"); await pc("pauze", { minuten: 0 });
+  fs.appendFileSync(plek("onderweg.txt"), ", en thuis verder"); await tot("bewerkt in de cloud", async () => (await daar()).get("onderweg.txt")?.sha256 === sha("in de trein, en thuis verder"));
+  await pc("ruimte", { paar, hoe: "vrij" }); await leeg("weer leeg", (x) => x === n);
+  await stopCloud(); assert.throws(() => fs.readFileSync(plek("onderweg.txt")), "zonder verbinding is dat een fout, en geen leeg bestand"); assert.equal(fs.readFileSync(plek("Altijd hier/mee.txt"), "utf8"), "ook in de trein"); await startCloud();
+  await tot("weer verbinding", async () => (await pc("stand")).staat === "online"); assert.equal(fs.readFileSync(plek("onderweg.txt"), "utf8"), "in de trein, en thuis verder"); await gelijk("alles klopt", 120);
+});
+
+test("het programma weg, of niet aan: in de cloud verandert er niets", windows, async () => {
+  const paar = (await pc("stand")).paren[0].id, was = await daar(); await pc("ruimte", { paar, hoe: "vrij" }); const { leeg: n } = await leeg("weer leeg", (x) => x > 0);
+  await stopProgramma(); assert.throws(() => fs.readFileSync(plek("daarna.txt"))); fs.renameSync(hier, `${hier} weg`); await startProgramma(); await tot("de map is weg", async () => (await pc("stand")).paren[0].fout?.startsWith("mapweg"));
+  fs.renameSync(`${hier} weg`, hier); await leeg("weer terug", (x) => x === n); assert.equal(fs.readFileSync(plek("daarna.txt"), "utf8"), "x");
+  if (process.env.CI) { // op een gewone computer zou dit het echte programma weghalen
+    execFileSync(PROGRAMMA, ["--verwijder", "--stil"], { env: { ...process.env, EIGEN_CLOUD_GEGEVENS: gegevens, EIGEN_CLOUD_THUIS: thuis } });
+    assert.ok(!fs.existsSync(plek("onderweg.txt")) && fs.existsSync(plek("daarna.txt")), "wat leeg was gaat hier weg, de rest blijft"); await startProgramma(); await leeg("staat er weer", (x) => x >= n - 1);
+  }
+  assert.deepEqual([...(await daar()).keys()].sort(), [...was.keys()].sort());
+  // Stoppen met de map, en opnieuw beginnen op een andere plek: meteen licht.
+  await pc("eraf", { paar }); assert.ok(!fs.existsSync(plek("onderweg.txt")) && fs.existsSync(plek("daarna.txt")) && !fs.existsSync(plek(".eigencloud/paar.json")));
+  fs.renameSync(hier, `${hier} oud`); await pc("erbij", { map: 0, pad: hier, zonder: [], licht: true }); await leeg("vanaf het begin leeg", (x) => x >= n); await gelijk("na openen gelijk", 120);
+  assert.deepEqual([...(await daar()).keys()].sort(), [...was.keys()].sort());
+});
+
 test("loskoppelen: alles blijft staan en de sleutel werkt niet meer", async () => {
   const was = hierNu(); await pc("los", {}); assert.equal((await pc("stand")).staat, "los"); assert.deepEqual(hierNu(), was); assert.equal((await web("GET", "/api/security/computers")).computers.length, 0);
 });

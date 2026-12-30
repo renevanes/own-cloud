@@ -154,8 +154,6 @@ func (p *Paar) verwerk() error {
 					p.boom.Zet(u.rij)
 					p.gebeurd("gestuurd", t.toon_)
 				}
-			case leegt:
-				p.gebeurd("leeg", t.toon_)
 			}
 		}
 		p.mu.Lock()

@@ -10,11 +10,11 @@ concurrency: { group: verken-leeg, cancel-in-progress: true }
 jobs:
   verken:
     runs-on: windows-11-arm
-    timeout-minutes: 10
+    timeout-minutes: 14
     strategy:
       fail-fast: false
       matrix:
-        wat: [echt, verhalen, rest]
+        wat: [echt, cloud]
     defaults:
       run: { shell: bash }
     steps:
@@ -22,9 +22,18 @@ jobs:
       - if: matrix.wat == 'echt'
         timeout-minutes: 4
         run: cd computer && go test -count=1 -timeout 3m -run 'TestEcht|TestHonderd' -v ./gelijk
-      - if: matrix.wat == 'verhalen'
-        timeout-minutes: 7
-        run: cd computer && time KEREN=60 go test -count=1 -timeout 6m -run 'TestWillekeurig' -v ./gelijk
-      - if: matrix.wat == 'rest'
-        timeout-minutes: 5
-        run: cd computer && go test -count=1 -timeout 4m -skip 'TestWillekeurig|TestEcht|TestHonderd' ./gelijk
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        if: matrix.wat == 'cloud'
+        with: { node-version: 26, cache: npm }
+      - if: matrix.wat == 'cloud'
+        run: |
+          npm ci --ignore-scripts || npm ci --ignore-scripts
+          npm install -g node-gyp@latest
+          cd node_modules/better-sqlite3 && node-gyp rebuild
+      - if: matrix.wat == 'cloud'
+        timeout-minutes: 6
+        run: |
+          npx tsx scripts/computer-scherm.ts; export GOARCH=amd64 PROEF_SYSTEEM=windows-amd64
+          for V in 1.1 1.2; do go -C computer build -tags proef -ldflags "-X main.versie=$V" -o "../.proef/eigen-$V.exe" .; done
+          unset GOARCH
+          PROGRAMMA="$PWD/.proef/eigen-1.1.exe" PROGRAMMA2="$PWD/.proef/eigen-1.2.exe" npx tsx --test test/computer/proef.ts

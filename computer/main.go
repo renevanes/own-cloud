@@ -273,7 +273,7 @@ func verwijder(stil bool) {
 	programma.Stop()
 	if err := programma.MaakAllesGewoon(); err != nil {
 		if !stil {
-			systeem.Zeg(systeem.Naam, err.Error())
+			systeem.Zeg(systeem.Naam, zeg("Verwijderen lukt nog niet. Sluit de bestanden uit je map met Eigen Cloud en probeer het nog een keer.", "Removing does not work yet. Close the files from your Eigen Cloud folder and try again.")+"\n\n"+err.Error())
 		}
 		os.Exit(1)
 	}
