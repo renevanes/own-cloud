@@ -1,0 +1,2 @@
+Elke scheidsrechter (de kleine server die alleen beslist welke server de baas is) krijgt een eigen sleutel. Daarmee kan hij alleen stemmen, en leest hij niets van wat je andere servers elkaar sturen. Dit gaat vanzelf: je huidige scheidsrechter krijgt zijn sleutel na ongeveer een week, als je cloud niet meer terug kan naar een versie die dit nog niet kende.
+Tik je bij Mijn cloud op je scheidsrechter, dan zie je nu wat hij kan en of hij al een eigen sleutel heeft.
