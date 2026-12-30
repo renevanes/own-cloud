@@ -91,7 +91,7 @@ Nagekeken op 28-12-2026. Bij een nieuwe uitgave: pas `src/compliance/normen.ts` 
 
 | Norm | Wat er is |
 |---|---|
-| Cyber Resilience Act | Een vast adres voor meldingen op elke cloud en op de Dienst (`/.well-known/security.txt`), de afspraken in [SECURITY.md](SECURITY.md), een lijst van alle onderdelen bij elke uitgave (`softwarelijst.cdx.json`, CycloneDX), ondertekende versies en gratis updates die vanzelf gaan. Vanaf 11-12-2027 horen daar een risicoanalyse, een technisch dossier, een CE-markering en een einddatum voor updates bij |
+| Cyber Resilience Act | Een vast adres voor meldingen op elke cloud en op de Dienst (`/.well-known/security.txt`), de afspraken in [SECURITY.md](SECURITY.md), een lijst van alle onderdelen bij elke uitgave (`softwarelijst.cdx.json`, CycloneDX), ondertekende versies en gratis updates die vanzelf gaan. Bij elke versie hoort een technisch dossier met de risicoanalyse, de uitslagen van de proeven en het verschil met de vorige versie. Zie [cra/LEESMIJ.md](cra/LEESMIJ.md). De verklaring is nog niet getekend; dat moet voor 11-12-2027, en pas daarna hoort er een CE-markering bij |
 | Data Act | Maandelijks opzegbaar, 30 dagen bewaren na het einde, alles mee in gewone bestanden en niets rekenen voor overstappen. Zo staat het ook in de voorbeeldvoorwaarden (`src/broker/juridisch.ts`) |
 | OWASP ASVS 5.0 | Geen certificaat, wel de lijst waarmee iemand van buiten de app kan nalopen |
 | EN 301 549 (WCAG 2.2 AA) | Een proef meet bij elke wijziging op elk scherm of alles een naam heeft, groot genoeg is en met het toetsenbord werkt (`test/helpers/voorlezen.ts`), en of tekst leesbaar is in elk thema. Een onderzoek met mensen die een schermlezer gebruiken vervangt dat niet |

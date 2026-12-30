@@ -196,6 +196,8 @@ en `kern/OVERSTAPPEN.md`.
   Eigen Cloud een certificaat heeft of aan een norm "voldoet", en zet open zwakke plekken nooit in deze openbare repository.
 - **Rollende updates.** Servers met verschillende versies draaien tegelijk: nieuwe instellingen moeten oude servers
   kunnen negeren, nieuwe tabellen volgen de migratieregels (RELEASE-1.17.md).
+- **Papieren voor de Cyber Resilience Act** (`cra/LEESMIJ.md`): een nieuw adres zonder inloggen, een nieuwe poort of toestemming zet je in `cra/ingangen.mjs`, een nieuw soort gevaar in
+  `cra/risicos.mjs`, en een lek dat is opgelost én uitgegeven in `cra/lekken.json`. `test/cra.test.ts` zegt het als er iets mist.
 - **Aanbieders beoordelen** (`src/cluster/toets`): criteria en feiten staan in gewone lijsten, elk feit met datum en bron; een score volgt uit een vaste regel en vult niemand in. Een criterium of voorval
   erbij: AANBIEDERS-TOETSEN.md.
 - **Externe API's** (aanbieders, Mollie, deSEC, …): volg de officiële documentatie en test tegen een nagebootste API

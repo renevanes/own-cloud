@@ -17,4 +17,7 @@ export default {
   uitleg_klein: "Valt hij uit, dan staat je cloud stil tot hij hersteld is. Je back-ups blijven.",
   uitleg_compleet: "Valt een server uit, dan neemt de andere het over.",
   uitleg_ruim: "Drie kopieën van je gegevens, voor een gezin of een klein bedrijf.",
+  updates_tot: "Er komen veiligheidsupdates tot en met {0}.", updates_schuift: "Elk jaar komt er een jaar bij.",
+  geen_lekken: "Er is nog geen lek dat hier hoort te staan.", lek_versies: "Zat in versie {0}, opgelost in versie {1} op {2}. Ernst: {3}.",
+  ernst_laag: "laag", ernst_gemiddeld: "gemiddeld", ernst_hoog: "hoog", ernst_kritiek: "kritiek",
 };

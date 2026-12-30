@@ -1,0 +1,3 @@
+Op de openbare site staat een pagina Veiligheid en updates: hoe Eigen Cloud veilig blijft, wat je zelf doet, waar je een gevaarlijke fout meldt en welke lekken zijn opgelost. In de app kom je er via Servers, Software.
+Bij elke versie komt op GitHub vanzelf een technisch dossier te staan, zoals de Europese wet voor veilige software dat vraagt. Een jurist kan het zo nakijken.
+Voor aanbieders: bij Datalekken staan de drie meldingen aan het NCSC met de juiste termijnen, en een tekst die je kunt overnemen.
