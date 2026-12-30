@@ -51,6 +51,21 @@ test("maken en wijzigen met alle gegevens; een oud scherm of telefoon zonder det
   schoon();
 });
 
+test("wat de Android-app stuurt komt letterlijk zo terug, en alleen wat meegaat verandert", async () => {
+  // Kwam er iets anders terug, dan ziet de app dat als iets wat de cloud niet bewaarde (ContactSamen.java).
+  const adres = { straat: "Laan 2; achter, links", postbus: "Postbus 7", extra: "3 hoog", plaats: "'s-Hertogenbosch", regio: "NB\\Noord", postcode: "5211 AA", land: "Nederland", soort: "home" };
+  const details = { emails: [{ waarde: "a+b@x.test", soort: "work" }, { waarde: "c@x.test", soort: "cell" }], phones: [{ waarde: "+31 6-12 34;ext=5", soort: "cell" }, { waarde: "*21*0612#,,3", soort: "" }, { waarde: "+31 6-12 34;ext=5", soort: "work" }],
+    adressen: [adres, { ...adres, straat: "één regel\ntwee", postbus: "", soort: "" }], verjaardag: "--02-29", bedrijf: "Bakker, Zn; BV \\ co", notitie: "Regel 1\n\n  - twee; drie, vier\\n vijf 🎂\tzes:zeven" };
+  const { id } = ok(await call("POST", "/api/contacts", { name: "Dora; Draad, \\ 🎂", details }));
+  let c = (await alle())[0]; assert.deepEqual([c.name, c.details], ["Dora; Draad, \\ 🎂", { ...details, groepen: [] }]);
+  ok(await call("PUT", `/api/contacts/${id}`, { name: c.name, revision: c.revision, details: { groepen: ["Familie"] } }));
+  ok(await call("PUT", `/api/contacts/${id}`, { name: c.name, revision: c.revision + 1, details: { phones: details.phones.slice(1) } }));
+  c = (await alle())[0]; assert.deepEqual(c.details, { ...details, phones: details.phones.slice(1), groepen: ["Familie"] });
+  // Een oudere cloud weigert wat hij niet kent met 400; daarop stuurt de app het opnieuw zonder dat. Hetzelfde geldt voor een veld dat nog moet komen.
+  ok(await call("PUT", `/api/contacts/${id}`, { name: c.name, revision: c.revision, details: { bijnaam: "D" } }), 400);
+  schoon();
+});
+
 test("dubbele contacten: zelfde persoon wel, een gezin met één nummer niet", async () => {
   importVCards([kaart("FN:Anna de Vries", "TEL:0612345678", "EMAIL:anna@x.test", "BDAY:1985-04-12"), kaart("FN:Vries, Anna de", "TEL:020 1234567"), kaart("FN:+31612345678", "TEL:+31 6 12345678"),
     kaart("FN:Piet Bos", "TEL:030-7654321"), kaart("FN:Els Bos", "TEL:0307654321"), kaart("FN:Jan Smit", "BDAY:1950-01-01"), kaart("FN:Jan Smit", "BDAY:1980-05-05")].join(""), 1);

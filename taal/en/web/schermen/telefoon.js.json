@@ -1,6 +1,7 @@
 {
  "App": "App",
  "Je hebt de nieuwste versie.": "You have the latest version.",
+ "{0}.\n\nZet je dit uit, dan ben je dat kwijt. Toch uitzetten?": "{0}.\n\nIf you turn this off, you lose that. Turn it off anyway?",
  "Foto's en video's": "Photos and videos",
  "Agenda": "Calendar",
  "Meldingen": "Notifications",
@@ -31,7 +32,6 @@
  "In twee richtingen: wat je in de agenda-app maakt, wijzigt of verwijdert in de agenda Eigen Cloud, staat binnen een kwartier ook in je cloud. Een herhalende afspraak wijzig je hier.": "Both ways: what you create, change or delete in the Eigen Cloud calendar in the calendar app is also in your cloud within fifteen minutes. Change a repeating appointment here.",
  "{0} afspraken · bijgewerkt {1}": "{0} appointments · updated {1}",
  "In de contacten-app van je telefoon": "In your phone's contacts app",
- "In twee richtingen, onder het account Eigen Cloud: wat je daar maakt, wijzigt of verwijdert, staat binnen een kwartier ook in je cloud. Per contact gaan naam, mailadres en telefoonnummer mee.": "Both ways, under the Eigen Cloud account: what you create, change or delete there is also in your cloud within fifteen minutes. For each contact, the name, email address and phone number are included.",
  "{0} contacten · bijgewerkt {1}": "{0} contacts · updated {1}",
  "Widgets": "Widgets",
  "Je agenda en taken op het beginscherm van je telefoon. Taken vink je daar meteen af.": "Your calendar and tasks on your phone's home screen. You can tick off tasks right there.",
@@ -66,6 +66,7 @@
  "versie {0}": "version {0}",
  "Versie {0} wordt opgehaald en geïnstalleerd…": "Downloading and installing version {0}…",
  "Stopwatch erbij": "Add stopwatch",
+ "In twee richtingen, onder het account Eigen Cloud: wat je daar maakt, wijzigt of verwijdert, staat binnen een kwartier ook in je cloud. Naam, foto, mailadressen, nummers, adressen, verjaardag, bedrijf en notitie gaan mee.": "Both ways, under the Eigen Cloud account: what you create, change or delete there is in your cloud within fifteen minutes too. Name, photo, email addresses, numbers, addresses, birthday, company and note are included.",
  "De app kijkt elk kwartier, en meteen als je hem opent. Meldingen hoeven hiervoor niet aan.": "The app checks every fifteen minutes, and right away when you open it. Notifications don't have to be on for this.",
  "Zonder tik vanaf Android 12, na de eerste keer. Gebruik je de app, dan wacht hij tot je klaar bent.": "Without a tap from Android 12, after the first time. If you're using the app, it waits until you're done.",
  "Ook via mobiele data": "On mobile data too",

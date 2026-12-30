@@ -41,6 +41,8 @@ export function renderPhone() {
   const stuck = b.state === "verbinding weg" ? "Je cloud was even niet bereikbaar; de app probeert het straks weer" : /^(Log opnieuw|Je cloud heeft)/.test(b.state ?? "") ? b.stateText ?? b.state : "";
   const backupLine = !b.photos ? "" : b.blocker ? `<p class="phone-state warn">${esc(b.blocker)}${b.pending > 0 ? ` · nog ${b.pending} te gaan` : ""}</p>`
     : `<p class="phone-state${stuck ? " warn" : ""}">${stuck ? `${esc(stuck)} · ` : ""}${b.pending > 0 ? `Nog ${b.pending} te gaan · ` : b.failed ? "" : "Alles staat erin · "}laatste back-up ${when(b.last)}${b.failed ? ` · ${b.failed} ${b.failed === 1 ? "bestand kon" : "bestanden konden"} niet mee` : ""}</p>`;
+  // De app zet "let" ook in "error", voor een cloud van voor 30-12-2026.
+  const contactFout = i.contacts?.error && i.contacts.error !== i.contacts.let ? i.contacts.error : "";
   box.innerHTML = `
     ${features.wissel.uitleg()}
     ${i.backgroundLogin ? "" : `<p class="note">Log hier één keer in en sluit de app niet af met uitloggen: dan kan de app op de achtergrond je foto's, agenda en mail bijwerken.</p>`}
@@ -69,8 +71,8 @@ export function renderPhone() {
     ${i.contacts ? `<div class="phone-block">
       <h3>Contacten</h3>
       ${features.telefooncontacten.blok(i.contactsIn, sw, when)}
-      ${sw("contacts", i.contacts.on, "In de contacten-app van je telefoon", "In twee richtingen, onder het account Eigen Cloud: wat je daar maakt, wijzigt of verwijdert, staat binnen een kwartier ook in je cloud. Per contact gaan naam, mailadres en telefoonnummer mee.")}
-      ${i.contacts.on ? `<p class="phone-state${i.contacts.error ? " warn" : ""}">${i.contacts.error ? esc(i.contacts.error) : `${i.contacts.count} contacten · bijgewerkt ${when(i.contacts.last)}`}</p>` : ""}
+      ${sw("contacts", i.contacts.on, "In de contacten-app van je telefoon", "In twee richtingen, onder het account Eigen Cloud: wat je daar maakt, wijzigt of verwijdert, staat binnen een kwartier ook in je cloud. Naam, foto, mailadressen, nummers, adressen, verjaardag, bedrijf en notitie gaan mee.")}
+      ${i.contacts.on ? `<p class="phone-state${contactFout ? " warn" : ""}">${contactFout ? esc(contactFout) : `${i.contacts.count} contacten · bijgewerkt ${when(i.contacts.last)}`}</p>${i.contacts.let ? `<p class="phone-state warn">${esc(i.contacts.let)}</p>` : ""}` : ""}
     </div>` : ""}
     ${typeof phone.widget === "function" ? `<div class="phone-block">
       <h3>Widgets</h3>
@@ -119,6 +121,8 @@ export function renderPhone() {
   }
   box.querySelectorAll("[data-flag]").forEach((el) => el.onchange = () => {
     if (el.dataset.flag === "backupPhotos" && el.checked && !b.last && !phoneAskScope) { phoneAskScope = true; return renderPhone(); }
+    // Uitzetten haalt de contacten onder Eigen Cloud van de telefoon; wat niet in de cloud staat is dan weg.
+    if (el.dataset.flag === "contacts" && !el.checked && i.contacts.let && !confirm(`${i.contacts.let}.\n\nZet je dit uit, dan ben je dat kwijt. Toch uitzetten?`)) { el.checked = true; return; }
     phone.set(el.dataset.flag, el.checked);
   });
   box.querySelectorAll("[data-scope]").forEach((el) => el.onclick = () => { phoneAskScope = false; phone.backupFrom(el.dataset.scope); phone.set("backupPhotos", true); });

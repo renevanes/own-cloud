@@ -180,6 +180,7 @@ final class Zelfcontrole {
         if (mis == null && uit) mis = Prefs.str(c, "contacts.error");
         if (mis != null) return fout("contacten", mis);
         if (!uit) return vers ? ZelfRegels.deel("contacten", "goed", "heen", "n", Prefs.num(c, "contactsIn.count")) : ZelfRegels.deel("contacten", "later", "bezig");
-        return ZelfRegels.gelijk("contacten", ContactsSync.inCloud(c, api), ContactsSync.hier(c), ContactsSync.wacht(c), vers);
+        Map<String, String> hier = ContactsSync.hier(c);
+        return ZelfRegels.gelijk("contacten", ContactsSync.inCloud(c, api, hier.keySet()), hier, ContactsSync.wacht(c), vers);
     }
 }

@@ -205,7 +205,7 @@ final class TelefoonContacten {
                 if (k.heet().isEmpty()) continue;
                 sleutels.add(k.sleutel);
                 if (k.hash().equals(bekend.get(k.sleutel))) continue;
-                String eerder = "r:" + k.rij, foto = k.fotoMerk.isEmpty() ? null : foto(cr, k);
+                String eerder = "r:" + k.rij, foto = k.fotoMerk.isEmpty() ? null : foto(cr, k.rij);
                 stapel.add(k.voorCloud(!eerder.equals(k.sleutel) && bekend.containsKey(eerder) ? eerder : null, foto));
                 zwaar += foto == null ? 0 : foto.length();
                 if (stapel.size() >= STAPEL || zwaar >= STAPEL_BYTES) { verstuur(api, pad, rekening, omgeving, stapel); stapel = new ArrayList<>(); zwaar = 0; }
@@ -277,10 +277,10 @@ final class TelefoonContacten {
     private static int getal(Cursor c, int i) { return c.isNull(i) ? 0 : c.getInt(i); }
 
     /** De foto in base64, klein gemaakt zoals het scherm dat ook doet. null als hij niet te lezen is: het contact zelf gaat dan gewoon mee. */
-    private static String foto(ContentResolver cr, Kaart k) {
+    static String foto(ContentResolver cr, long rij) {
         try {
-            Bitmap b = plaatje(cr, Uri.withAppendedPath(ContentUris.withAppendedId(RawContacts.CONTENT_URI, k.rij), RawContacts.DisplayPhoto.CONTENT_DIRECTORY));
-            if (b == null) b = klein(cr, k.rij);
+            Bitmap b = plaatje(cr, Uri.withAppendedPath(ContentUris.withAppendedId(RawContacts.CONTENT_URI, rij), RawContacts.DisplayPhoto.CONTENT_DIRECTORY));
+            if (b == null) b = klein(cr, rij);
             if (b == null) return null;
             float schaal = Math.min(1f, FOTO / (float) Math.max(b.getWidth(), b.getHeight()));
             if (schaal < 1f) b = Bitmap.createScaledBitmap(b, Math.max(1, Math.round(b.getWidth() * schaal)), Math.max(1, Math.round(b.getHeight() * schaal)), true);

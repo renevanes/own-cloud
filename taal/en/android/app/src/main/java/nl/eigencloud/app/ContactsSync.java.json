@@ -1,5 +1,9 @@
 {
+ "Bij {0} contacten staat iets dat alleen op deze telefoon blijft en niet naar je cloud gaat: {1}": "{0} contacts have something that stays on this phone only and does not go to your cloud: {1}",
+ "Bij 1 contact staat iets dat alleen op deze telefoon blijft en niet naar je cloud gaat: {0}": "1 contact has something that stays on this phone only and does not go to your cloud: {0}",
  "Een wijziging op de telefoon kon niet naar je cloud: {0}": "A change on the phone could not be sent to your cloud: {0}",
+ "Een contact dat je op de telefoon verwijderde, staat nog in je cloud: {0}": "A contact you deleted on the phone is still in your cloud: {0}",
+ "Een contact kon niet naar je cloud. Het blijft op je telefoon staan: {0}": "A contact could not be sent to your cloud. It stays on your phone: {0}",
  "Onverwacht antwoord van /api/contacts": "Unexpected response from /api/contacts",
  "Contacten bijwerken op de telefoon mislukt: {0}": "Updating the contacts on the phone failed: {0}"
 }

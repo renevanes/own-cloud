@@ -151,6 +151,18 @@ test("de app ziet welke contacten al onder Google op die telefoon staan", async 
   await ronde([]); assert.deepEqual(await bekend(), []);
 });
 
+test("met alles=1 is een contact pas bekend als alles ervan op de telefoon staat", async () => {
+  const bekend = async (alles: boolean) => (await alle(`?toestel=${PIXEL}${alles ? "&alles=1" : ""}`)).some((c) => c.bekend);
+  const adres = { straat: "Dorpsstraat 1", postcode: "3511 AA", plaats: "Utrecht", regio: "", land: "", postbus: "", extra: "", soort: "home" };
+  const vol: C = { ...ANNA, bel: ["0612345678", "0201234567"], verjaardag: "1985-04-12", bedrijf: "Bakker", notitie: "een\ntwee", adressen: [adres] };
+  await ronde([vol]); assert.deepEqual([await bekend(false), await bekend(true)], [true, true]);
+  const begin = (await een(ANNA.naam)).details;
+  for (const d of [{ phones: [...begin.phones, { waarde: "0301111111", soort: "" }] }, { emails: [...begin.emails, { waarde: "b@x.test", soort: "" }] }, { adressen: [adres, { ...adres, straat: "Kade 2" }] }, { verjaardag: "1985-04-13" }, { bedrijf: "Slager" }, { notitie: "van hier" }]) {
+    await wijzig(await een(ANNA.naam), d); assert.deepEqual([await bekend(false), await bekend(true)], [true, false], Object.keys(d)[0]);
+    await wijzig(await een(ANNA.naam), begin); assert.equal(await bekend(true), true);
+  }
+});
+
 test("foto: komt mee, volgt een nieuwe foto daar, en een foto die je hier koos blijft", async () => {
   const sharp = (await import("sharp")).default, foto = async (k: string) => (await sharp({ create: { width: 40, height: 40, channels: 3, background: k } }).jpeg().toBuffer()).toString("base64");
   const [rood, blauw, groen] = await Promise.all(["#f00", "#00f", "#0f0"].map(foto)), nu = async (naam = "Anna de Vries") => { const r = await call("GET", `/api/contacts/${(await een(naam)).id}/foto`); return r.statusCode === 200 ? r.rawPayload.toString("base64") : null; };

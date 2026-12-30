@@ -302,12 +302,15 @@ function netteDetails(d: Partial<Details>): Partial<Details> {
 
 export function contactRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAuth);
-  app.get<{ Querystring: { toestel?: string } }>("/api/contacts", async (req) => {
-    const daar = typeof req.query.toestel === "string" ? opTelefoon(uid(req), req.query.toestel) : null;
+  app.get<{ Querystring: { toestel?: string; alles?: string } }>("/api/contacts", async (req) => {
+    const daar = typeof req.query.toestel === "string" ? opTelefoon(uid(req), req.query.toestel, req.query.alles === "1") : null;
     const me = uid(req), boeken = new Map(mijnBoeken(me).map((b) => [b.id, b]));
     // boek = het adresboek waar het in staat; kijken = je mag het niet wijzigen; bekend = staat al op de telefoon die dit vraagt.
     return (db.prepare(`SELECT id,name,email,phone,revision,updated,vcard,b.boek_id AS boek FROM contacts c LEFT JOIN contact_boek b ON b.contact_id=c.id WHERE ${contactAccessSql("c")} ORDER BY name`).all(me, me) as { id: string; name: string; email: string; phone: string; vcard: string; boek: number | null }[])
-      .map(({ vcard, boek, ...c }) => ({ ...c, details: detailsVan(vcard), ...(achternaamVan(vcard) ? { achternaam: achternaamVan(vcard) } : {}), ...(heeftFoto(vcard) ? { foto: true } : {}), ...(daar?.(c) ? { bekend: true } : {}), ...(boek ? { boek, ...(boeken.get(boek)?.schrijven === false ? { kijken: true } : {}) } : {}) }));
+      .map(({ vcard, boek, ...rij }) => {
+        const c = { ...rij, details: detailsVan(vcard) };
+        return { ...c, ...(achternaamVan(vcard) ? { achternaam: achternaamVan(vcard) } : {}), ...(heeftFoto(vcard) ? { foto: true } : {}), ...(daar?.(c) ? { bekend: true } : {}), ...(boek ? { boek, ...(boeken.get(boek)?.schrijven === false ? { kijken: true } : {}) } : {}) };
+      });
   });
   app.get("/api/contacts/export.vcf", async (req, reply) => {
     reply.type("text/vcard; charset=utf-8").header("Content-Disposition", 'attachment; filename="contacten.vcf"');
