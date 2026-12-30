@@ -2,8 +2,10 @@
  "Ongeldige sleutel": "Invalid key",
  "De sleutel geeft geen toegang": "The key gives no access",
  "Buckets opvragen mislukt: {0}": "Fetching buckets failed: {0}",
+ "{0}: zegt niet hoe laat het is": "{0}: does not say what time it is",
  "Geen toegang tot deze bucket (bestaat hij al bij iemand anders, of klopt de sleutel niet?)": "No access to this bucket (does it already belong to someone else, or is the key wrong?)",
  "Bucket controleren mislukt: {0}": "Checking the bucket failed: {0}",
+ "{0}: {1} was er toen niet": "{0}: {1} did not exist at that time",
  "{0}: {1} heeft geen merk": "{0}: {1} has no tag",
  "Bucket aanmaken mislukt: {0} {1}": "Creating the bucket failed: {0} {1}",
  "{0}: {1} kreeg geen merk": "{0}: {1} got no tag",
@@ -12,5 +14,6 @@
  "Bucket verwijderen mislukt: {0}": "Deleting the bucket failed: {0}",
  "Download mislukt: {0}": "Download failed: {0}",
  "{0}: {1} staat in het archief": "{0}: {1} is in the archive",
+ "{0}: kent geen versies": "{0}: does not know versions",
  "Standard": "Standard"
 }

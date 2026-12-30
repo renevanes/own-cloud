@@ -7,6 +7,7 @@ import { pipeline } from "node:stream/promises";
 import { grens } from "../grens.js";
 import { metBron } from "../stroom.js";
 import { request } from "../verkeer.js";
+import { geldig, inGat, vergeleken, type Gat } from "./gat.js";
 
 export interface StoreConfig {
   name: string;
@@ -26,6 +27,8 @@ export interface StoreConfig {
   eigen?: string;
   /** Gekoppeld in de app (aanbiederroutes.ts). De beheerconsole kent hem niet; stuurt die zijn lijst, dan blijft hij staan. */
   uitApp?: boolean;
+  /** Wat er in deze tijden in de opslag kwam telt niet mee: je cloud ging terug naar een moment van ervoor (gat.ts). */
+  over?: Gat[];
   /** Bestanden in deze back-up komen meteen in de goedkopere soort opslag, als de aanbieder die heeft (lagen.ts). Zo rekende de Dienst je pakket. */
   zuinig?: boolean;
   // fs (NAS, USB-schijf, tests)
@@ -62,6 +65,8 @@ export interface ObjectStore {
   oudeVersies?(): Promise<{ klasse?: string; size: number }[]>;
   /** Alles in een map echt weg, ook de oude versies, of alleen de bestanden in `alleen`. Wat op slot staat blijft tot het slot eraf is; false = dat kan nu nog niet. */
   wisVersies?(prefix: string, alleen?: Set<string>): Promise<boolean>;
+  /** Hoe laat het bij de opslag zelf is (ms). */
+  klok?(): Promise<number>;
   /** Een object uit het archief laten halen; het is na een paar uur weer te lezen. */
   uitArchief?(key: string, dagen: number): Promise<void>;
   /** De inhoud met het merk van deze versie (`etag`, zonder aanhalingstekens), of null als het object er niet is. */
@@ -116,16 +121,17 @@ export class FsStore implements ObjectStore {
     const dirfd = fs.openSync(path.dirname(f), "r");
     try { fs.fsyncSync(dirfd); } finally { fs.closeSync(dirfd); }
   }
+  /** Een gewone map heeft geen oude versies: wat in een gat kwam is er dan gewoon niet. */
+  private telt(key: string, at: number) { return vergeleken(key) || !inGat(this.config.over, at); }
+  private er(key: string) { const f = this.p(key); return fs.existsSync(f) && (!this.config.over || this.telt(key, fs.statSync(f).mtimeMs)); }
   async get(key: string) {
-    const f = this.p(key);
-    return fs.existsSync(f) ? fs.createReadStream(f) : null;
+    return this.er(key) ? fs.createReadStream(this.p(key)) : null;
   }
   async getBuffer(key: string) {
-    const f = this.p(key);
-    return fs.existsSync(f) ? fs.readFileSync(f) : null;
+    return this.er(key) ? fs.readFileSync(this.p(key)) : null;
   }
   async head(key: string) {
-    return fs.existsSync(this.p(key));
+    return this.er(key);
   }
   async list(prefix: string, na?: string) {
     const base = path.join(this.map(), prefix);
@@ -138,7 +144,7 @@ export class FsStore implements ObjectStore {
         if (e.isDirectory()) walk(full);
         else if (!e.name.endsWith(".tmp")) {
           const key = path.relative(this.dir, full).split(path.sep).join("/");
-          if (key.startsWith(prefix) && (!na || key > na)) { const st = fs.statSync(full); out.push({ key, size: st.size, at: st.mtimeMs }); }
+          if (key.startsWith(prefix) && (!na || key > na)) { const st = fs.statSync(full); if (this.telt(key, st.mtimeMs)) out.push({ key, size: st.size, at: st.mtimeMs }); }
         }
       }
     };
@@ -169,13 +175,16 @@ const hmac = (k: Buffer | string, d: string) => crypto.createHmac("sha256", k).u
 
 /** Op slot tot die dag. GOVERNANCE: alleen de eigenaar kan het bij de aanbieder zelf nog openbreken. */
 const opSlot = (tot?: number): Record<string, string> => (tot ? { "x-amz-object-lock-mode": "GOVERNANCE", "x-amz-object-lock-retain-until-date": new Date(tot).toISOString() } : {});
-interface Versie { key: string; id: string; /** Een merkteken dat het bestand gewist is, zonder inhoud. */ weg: boolean; /** De versie die nu geldt. */ nu: boolean; size: number; klasse?: string }
+interface Versie { key: string; id: string; /** Een merkteken dat het bestand gewist is, zonder inhoud. */ weg: boolean; /** De versie die nu geldt. */ nu: boolean; size: number; klasse?: string; /** Wanneer hij erin kwam, volgens de opslag. */ at?: number }
+/** Deze opslag bewaart geen oude versies, of laat ze niet zien. */
+class GeenVersies extends Error {}
 const tijd = (ms: number) => grens(Math.max(1, Math.round(ms)));
 /** Het merk van een versie zonder aanhalingstekens: bij lezen en schrijven zet niet elke aanbieder ze er op dezelfde manier omheen. */
 const kaalMerk = (h: string | string[] | undefined) => String(h ?? "").replace(/^W\//, "").replace(/^"|"$/g, "");
 const ontsnap = (s: string) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&");
+const tijdIn = (xml: string) => Date.parse(/<LastModified>([^<]+)<\/LastModified>/.exec(xml)?.[1] ?? "") || undefined;
 /** Het antwoord op ListObjectVersions, met de volledige sleutels. */
-const versiesIn = (xml: string): Versie[] => [...xml.matchAll(/<(Version|DeleteMarker)>([\s\S]*?)<\/\1>/g)].map((m) => ({ key: ontsnap(/<Key>([\s\S]*?)<\/Key>/.exec(m[2])?.[1] ?? ""), id: /<VersionId>([\s\S]*?)<\/VersionId>/.exec(m[2])?.[1] ?? "", weg: m[1] === "DeleteMarker", nu: /<IsLatest>true</.test(m[2]), size: Number(/<Size>(\d+)<\/Size>/.exec(m[2])?.[1] ?? 0), klasse: /<StorageClass>([^<]+)</.exec(m[2])?.[1] }));
+const versiesIn = (xml: string): Versie[] => [...xml.matchAll(/<(Version|DeleteMarker)>([\s\S]*?)<\/\1>/g)].map((m) => ({ key: ontsnap(/<Key>([\s\S]*?)<\/Key>/.exec(m[2])?.[1] ?? ""), id: /<VersionId>([\s\S]*?)<\/VersionId>/.exec(m[2])?.[1] ?? "", weg: m[1] === "DeleteMarker", nu: /<IsLatest>true</.test(m[2]), size: Number(/<Size>(\d+)<\/Size>/.exec(m[2])?.[1] ?? 0), klasse: /<StorageClass>([^<]+)</.exec(m[2])?.[1], at: tijdIn(m[2]) }));
 
 export class S3Store implements ObjectStore {
   readonly name: string;
@@ -251,7 +260,13 @@ export class S3Store implements ObjectStore {
     } finally { if (tmp) fs.rmSync(tmp, { force: true }); }
   }
   async get(key: string) {
-    const r = await this.req("GET", key);
+    let r = await this.req("GET", key);
+    if (this.over && this.twijfel(r)) {
+      await r.body.dump();
+      const v = await this.versieVan(key);
+      if (!v) return null;
+      r = await this.req("GET", key, v.id ? { versionId: v.id } : {});
+    }
     if (r.statusCode === 404) { await r.body.dump(); return null; }
     if (r.statusCode >= 300) {
       const text = await r.body.text();
@@ -285,11 +300,46 @@ export class S3Store implements ObjectStore {
   async head(key: string) {
     const r = await this.req("HEAD", key);
     await r.body.dump();
+    if (this.over && this.twijfel(r)) return !!(await this.versieVan(key));
     if (r.statusCode === 404) return false;
     if (r.statusCode >= 300) throw new Error(`${this.name}: HEAD ${key} → ${r.statusCode}`);
     return true;
   }
+  /** Alleen als deze opslag een tijd heeft die niet meetelt (gat.ts). */
+  private get over() { return this.config.over?.length ? this.config.over : undefined; }
+  /** Is dit antwoord van na het moment waar je naar terugging, of is het bestand weg, dan kan er een oudere versie zijn die geldt. */
+  private twijfel(r: { statusCode: number; headers: Record<string, string | string[] | undefined> }) {
+    return r.statusCode === 404 || (r.statusCode < 300 && inGat(this.over, Date.parse(String(r.headers["last-modified"] ?? ""))));
+  }
+  /** De versie van één bestand die geldt. Zonder nummer: de opslag bewaart geen versies, en dan is het wat er nu staat. */
+  private async versieVan(key: string): Promise<{ id: string; nu: boolean } | null> {
+    const heel = this.voor + key, l: Versie[] = [];
+    try { for await (const v of this.versies(heel)) { if (v.key === heel) l.push(v); else if (v.key > heel) break; } }
+    catch (e) { if (!(e instanceof GeenVersies)) throw e; return vergeleken(key) && (await this.req("HEAD", key).then(async (r) => { await r.body.dump(); return r.statusCode < 300; })) ? { id: "", nu: true } : null; }
+    return geldig(l, this.over, key);
+  }
+  async klok() {
+    const r = await this.req("HEAD", ""); await r.body.dump();
+    const at = Date.parse(String(r.headers.date ?? ""));
+    if (!at) throw new Error(`${this.name}: zegt niet hoe laat het is`);
+    return at;
+  }
+  /** Als `list`, maar zoals het was: van elk bestand de versie die geldt. */
+  private async lijstToen(prefix: string, na?: string) {
+    const out: { key: string; size: number; klasse?: string; at?: number }[] = [], heel = this.voor + prefix;
+    let rij: Versie[] = [];
+    const klaar = () => { const v = rij.length ? geldig(rij, this.over, rij[0].key.slice(this.voor.length)) : null; if (v) out.push({ key: v.key.slice(this.voor.length), size: v.size, klasse: v.klasse, at: v.at }); rij = []; };
+    for await (const v of this.versies(heel, na && this.voor + na)) { if (rij.length && rij[0].key !== v.key) klaar(); rij.push(v); }
+    klaar();
+    return out;
+  }
   async list(prefix: string, na?: string) {
+    if (!this.over) return this.lijst(prefix, na);
+    try { return await this.lijstToen(prefix, na); }
+    catch (e) { if (!(e instanceof GeenVersies)) throw e; }
+    return (await this.lijst(prefix, na)).filter((o) => vergeleken(o.key) || !inGat(this.over, o.at));
+  }
+  private async lijst(prefix: string, na?: string) {
     const out: { key: string; size: number; klasse?: string; at?: number }[] = [];
     let token: string | undefined;
     do {
@@ -303,7 +353,7 @@ export class S3Store implements ObjectStore {
         const k = /<Key>([\s\S]*?)<\/Key>/.exec(m[1])?.[1] ?? "";
         const size = Number(/<Size>(\d+)<\/Size>/.exec(m[1])?.[1] ?? 0);
         out.push({ key: ontsnap(k).slice(this.voor.length), size,
-          klasse: /<StorageClass>([^<]+)<\/StorageClass>/.exec(m[1])?.[1], at: Date.parse(/<LastModified>([^<]+)<\/LastModified>/.exec(m[1])?.[1] ?? "") || undefined });
+          klasse: /<StorageClass>([^<]+)<\/StorageClass>/.exec(m[1])?.[1], at: tijdIn(m[1]) });
       }
       token = /<IsTruncated>true<\/IsTruncated>/.test(xml) ? /<NextContinuationToken>([\s\S]*?)<\/NextContinuationToken>/.exec(xml)?.[1] : undefined;
     } while (token);
@@ -318,7 +368,9 @@ export class S3Store implements ObjectStore {
   /** Bij de aanbieder zelf overzetten, zonder de inhoud op te halen: een kopie over zichzelf heen in de nieuwe klasse. */
   zetKlasse(key: string, klasse: string) { return this.kopieer(key, key, klasse); }
   async kopieer(van: string, naar: string, klasse?: string, slotTot?: number) {
-    const bron = `/${this.config.bucket}/${encKey(this.voor + van)}`;
+    const v = this.over ? await this.versieVan(van) : null;
+    if (this.over && !v) throw new Error(`${this.name}: ${van} was er toen niet`);
+    const bron = `/${this.config.bucket}/${encKey(this.voor + van)}${v?.id && !v.nu ? `?versionId=${enc(v.id)}` : ""}`;
     const r = await this.req("PUT", naar, {}, Buffer.alloc(0), undefined, { "x-amz-copy-source": bron, "x-amz-metadata-directive": "COPY", ...(klasse ? { "x-amz-storage-class": klasse } : {}), ...opSlot(slotTot) });
     const text = await r.body.text();
     if (/InvalidObjectState|ObjectNotInActiveTier/.test(text)) throw new InArchief(`${this.name}: ${van} staat in het archief`);
@@ -341,10 +393,11 @@ export class S3Store implements ObjectStore {
     const text = await r.body.text();
     return r.statusCode >= 300 || /<Status>/.test(text);
   }
-  /** Alle versies onder een volledig pad, ook de oude. */
-  private async *versies(heel: string): AsyncGenerator<Versie> {
-    for (let q: Record<string, string> | null = { versions: "", prefix: heel }; q;) {
+  /** Alle versies onder een volledig pad, ook de oude; per bestand de nieuwste eerst. `na`: alleen wat in de volgorde daarna komt. */
+  private async *versies(heel: string, na?: string): AsyncGenerator<Versie> {
+    for (let q: Record<string, string> | null = { versions: "", prefix: heel, ...(na ? { "key-marker": na } : {}) }; q;) {
       const r = await this.req("GET", "", q), xml = await r.body.text(), deel = (naam: string) => ontsnap(new RegExp(`<${naam}>([\\s\\S]*?)</${naam}>`).exec(xml)?.[1] ?? "");
+      if ([400, 403, 405, 501].includes(r.statusCode)) throw new GeenVersies(`${this.name}: kent geen versies`);
       if (r.statusCode >= 300) throw new Error(`${this.name}: versies opvragen → ${r.statusCode}`);
       yield* versiesIn(xml);
       const sleutel = deel("IsTruncated") === "true" && deel("NextKeyMarker"), versie = deel("NextVersionIdMarker");

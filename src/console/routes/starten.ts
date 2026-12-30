@@ -65,5 +65,6 @@ export function startRoutes(s: Routes, k: Kluis) {
   const net = async (reply: { code(n: number): { send(b: unknown): unknown } }, werk: () => Promise<unknown>) => { try { return await werk(); } catch (e) { return reply.code(400).send({ error: (e as Error).message }); } };
   s.get("/api/verder", (_req, reply) => net(reply, () => verder.overzicht(k)));
   s.post<{ Body: { id?: string; velden?: Record<string, unknown> } }>("/api/verder/plekken", (req, reply) => net(reply, () => verder.plekken(k, req.body?.id ?? "", req.body?.velden)));
-  s.post<{ Body: { id?: string; plek?: string; maat?: string } }>("/api/verder", (req, reply) => net(reply, () => verder.ga(k, req.body ?? {})));
+  s.post<{ Body: { moment?: unknown } }>("/api/verder/moment", (req, reply) => net(reply, () => verder.moment(k, req.body?.moment)));
+  s.post<{ Body: Parameters<typeof verder.ga>[1] }>("/api/verder", (req, reply) => net(reply, () => verder.ga(k, req.body ?? {})));
 }
