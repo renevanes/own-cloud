@@ -15,7 +15,9 @@ if [ "$SOORT" = pc ]; then
 else
   # Zonder eigen netwerk, en zonder de regels van Docker: het hokje deelt het netwerk met deze machine, waar ook een Docker draait.
   "$HIER/proefklaar.sh" "$P" 2 localhost:5000 '{"bridge":"none","iptables":false,"ip6tables":false}'
-  L=$(losetup -fP --show "$P"); udevadm settle; M=$(mktemp -d); mount "${L}p2" "$M"; mount "${L}p1" "$M/boot/firmware"; export ADRES=https://127.0.0.1
+  # Op een echt kaartje neemt het kastje zelf de hele ruimte in gebruik (ruimte.sh); in een hokje kan dat niet, dus doen we het hier.
+  truncate -s 24G "$P"; growpart "$P" 2
+  L=$(losetup -fP --show "$P"); udevadm settle; e2fsck -fy "${L}p2" >/dev/null || [ $? -le 2 ]; resize2fs "${L}p2"; M=$(mktemp -d); mount "${L}p2" "$M"; mount "${L}p1" "$M/boot/firmware"; export ADRES=https://127.0.0.1
   # Het netwerk is dat van deze machine: daar mag het hokje niets aan veranderen, en wachten op een eigen adres heeft geen zin.
   for d in NetworkManager NetworkManager-wait-online systemd-networkd systemd-networkd-wait-online; do ln -sf /dev/null "$M/etc/systemd/system/$d.service"; done
   # Bij een herstart stopt het hokje met code 133; dan zetten we het weer aan, zoals een echt kastje dat zelf doet.

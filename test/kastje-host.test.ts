@@ -16,7 +16,7 @@ const HOST = path.resolve(import.meta.dirname, "../kastje/host"), KAN = ["python
 const APP = `ghcr.io/renevanes/eigen-cloud@sha256:${"a".repeat(64)}`, CADDY = `ghcr.io/renevanes/eigen-caddy@sha256:${"b".repeat(64)}`, SCHIJF = "1f2e3d4c-aaaa-bbbb-cccc-0123456789ab";
 const opruimen: (() => void)[] = []; after(() => opruimen.forEach((f) => f()));
 
-function kastje(o: { zonderInternet?: number } = {}) {
+function kastje(o: { mislukt?: number; met?: string } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "kastjehost-")), bin = path.join(root, "bin"), log = path.join(root, "gedaan.log"), p = (...x: string[]) => path.join(root, ...x);
   for (const m of ["bin", "avahi", "mounts", "er"]) fs.mkdirSync(p(m));
   const nep = (naam: string, inhoud: string) => fs.writeFileSync(path.join(bin, naam), `#!/bin/bash\n${inhoud}\n`, { mode: 0o755 });
@@ -37,10 +37,10 @@ esac`);
   ] }));
   schijf(false);
   // Docker zelf: een image ophalen over zijn socket, met voortgang per laag.
-  let mis = o.zonderInternet ?? 0; const gehaald: string[] = [], sock = p("docker.sock");
+  let mis = o.mislukt ?? 0; const gehaald: string[] = [], sock = p("docker.sock");
   const docker = http.createServer((q, s) => {
     const u = new URL(q.url!, "http://docker"), naam = u.searchParams.get("fromImage")!; gehaald.push(`${naam}:${u.searchParams.get("tag")}`);
-    if (mis-- > 0) { s.statusCode = 500; return void s.end(JSON.stringify({ message: "dial tcp: lookup ghcr.io: no such host" })); }
+    if (mis-- > 0) { s.statusCode = 500; return void s.end(JSON.stringify({ message: o.met ?? "dial tcp: lookup ghcr.io: no such host" })); }
     s.write(`${JSON.stringify({ status: "Downloading", id: "laag1", progressDetail: { current: 40, total: 100 } })}\n`);
     setTimeout(() => { fs.writeFileSync(p("er", naam.endsWith("eigen-cloud") ? "app" : "caddy"), ""); s.end(`${JSON.stringify({ status: "Pull complete", id: "laag1" })}\n`); }, 300);
   }).listen(sock);
@@ -75,9 +75,15 @@ test("de eerste keer: ophalen met voortgang, vaste versies, en een scherm met ee
 });
 
 test("zonder internet wacht het kastje, en gaat het daarna vanzelf verder", { skip: !KAN }, async () => {
-  const k = kastje({ zonderInternet: 1 }); k.start();
+  const k = kastje({ mislukt: 1 }); k.start();
   await waitFor("zegt dat er geen internet is", () => /"internet"/.test(k.lees("web", "wacht", "stand.json")) && /Wachten op internet/.test(k.lees("scherm.txt")), 20_000, 50);
   await waitFor("toch klaar", () => fs.existsSync(k.p("brug", "stand.json")), 30_000, 100); await k.stop();
+});
+
+test("een te klein kaartje heet geen storing van het internet", { skip: !KAN }, async () => {
+  const k = kastje({ mislukt: 9, met: "failed to extract layer: write /var/lib/containerd/x: no space left on device" }); k.start();
+  await waitFor("zegt dat het niet past", () => /"vol"/.test(k.lees("web", "wacht", "stand.json")) && /minstens 64 GB/.test(k.lees("scherm.txt")), 20_000, 50);
+  assert.ok(k.lees("web", "wacht", "wacht.html").includes("vol:")); await k.stop();
 });
 
 test("een schijf kiezen, eruit trekken en weer terug", { skip: !KAN }, async () => {

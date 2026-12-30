@@ -276,8 +276,9 @@ def begin(scherm):
                 break
             except Exception as e:  # geen internet, of de registry hapert: straks weer
                 zeg("ophalen lukt nog niet:", e)
-                wachtstand("internet")
-                scherm.zet(fase="internet")
+                fase = "vol" if "no space left" in str(e).lower() else "internet"
+                wachtstand(fase)
+                scherm.zet(fase=fase)
                 time.sleep(pauze)
                 pauze = min(60, pauze * 2)
         zet_compose({k: vaste(v) for k, v in b.items()})
@@ -454,6 +455,8 @@ class Scherm:
             r += ["  Geen netwerk. Steek een netwerkkabel in je kastje en in je router."]
         elif s["fase"] == "internet":
             r += ["  Wachten op internet. Dat is alleen de eerste keer nodig."]
+        elif s["fase"] == "vol":
+            r += ["  Je cloud past niet op dit kaartje of deze schijf. Neem er een van minstens 64 GB."]
         elif s["fase"] == "ophalen":
             r += [f"  Je cloud wordt opgehaald: {s.get('deel', 0)}%", "  Dit duurt de eerste keer 5 tot 20 minuten. Laat het kastje aan staan."]
         elif s["fase"] == "starten":
