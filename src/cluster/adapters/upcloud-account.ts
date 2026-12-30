@@ -27,6 +27,7 @@ export async function serverAccount(velden: Record<string, string>, cluster: str
       username, password, first_name: "Eigen", last_name: "Cloud", email: d.email, phone: d.phone, currency: d.currency ?? "EUR", language: d.language ?? "en", timezone: d.timezone ?? "Europe/Amsterdam",
       allow_api: "yes", allow_gui: "no", roles: { role: ["technical"] },
       server_access: { server: [{ uuid: "*", storage: "yes" }] }, storage_access: { storage: ["*"] }, network_access: { network: ["*"] }, tag_access: { tag: [] },
+      ip_filters: { ip_filter: [] }, // zonder weigert UpCloud het; leeg is overal vandaan
     } }) });
     try {
       // Een nieuw account werkt soms pas na even wachten.

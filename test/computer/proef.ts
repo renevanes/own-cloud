@@ -146,8 +146,9 @@ test("veel tegelijk veranderd: eerst vragen; en houdt de cloud deze computer teg
   const foto = (i: number) => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from(`foto ${i} `.repeat(300))]), naam = (i: number) => plek(`Beelden/${i}.jpg`), ruis = () => crypto.randomBytes(3000);
   fs.mkdirSync(plek("Beelden")); for (let i = 0; i < 60; i++) fs.writeFileSync(naam(i), foto(i));
   await gelijk("beelden"); const paar = (await pc("stand")).paren[0].id, wolk = async () => { const d = await daar(); return Array.from({ length: 60 }, (_, i) => d.get(`Beelden/${i}.jpg`)?.sha256).filter((s, i) => s === sha(foto(i))).length; };
-  // In één keer, want op een trage schijf ziet het programma ze anders in stukjes voorbijkomen en is de cloud eerder dan de vraag.
-  await pc("pauze", { minuten: -1 }); for (let i = 0; i < 60; i++) fs.writeFileSync(naam(i), ruis()); await pc("pauze", { minuten: 0 });
+  // In één keer, want op een trage schijf ziet het programma ze anders in stukjes voorbijkomen en is de cloud eerder dan de vraag. Wat net nog geschreven
+  // werd laat het twee tellen liggen (`rustig` in ronde.go), dus daar wachten we ook op.
+  await pc("pauze", { minuten: -1 }); for (let i = 0; i < 60; i++) fs.writeFileSync(naam(i), ruis()); await new Promise((r) => setTimeout(r, 2500)); await pc("pauze", { minuten: 0 });
   const v = await tot("vraag", async () => { const x = (await pc("stand")).paren[0].vragen?.[0]; return x?.aantal === 60 && x; }); assert.equal(v.richting, 2); assert.equal(await wolk(), 60, "in de cloud is er nog niets veranderd");
   await pc("beslis", { paar, richting: 2, weg: false }); await gelijk("teruggezet"); for (let i = 0; i < 60; i++) assert.ok(fs.readFileSync(naam(i)).equals(foto(i)), `foto ${i}`);
   // Wie nooit vragen wil: dan houdt de cloud het tegen.
