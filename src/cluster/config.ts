@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import { deriveKey, parseKey } from "./crypto.js";
-import { metBewijs } from "./transport.js";
+import { alsLid, metBewijs } from "./transport.js";
 import type { Oefening } from "./oefening/soort.js";
 import type { Herkomst } from "./herkomst.js";
 import type { StoreConfig } from "./stores.js";
@@ -74,8 +74,12 @@ export interface ClusterConfig {
   kind: "data" | "witness";
   /** Hoofdsleutel (hex) — alleen op data-nodes en je eigen beheer-CLI. */
   masterKey?: string;
-  /** Clustersleutel (hex) — voor witnesses die de hoofdsleutel niet krijgen. */
+  /** Alleen bij een witness, die de hoofdsleutel niet krijgt: zijn eigen sleutel (hex), of nog de clustersleutel van alle servers (getuigesleutel.ts). */
   clusterKey?: string;
+  /** `clusterKey` is alleen van deze witness. */
+  eigenSleutel?: boolean;
+  /** De clustersleutel die hij eerst had, tot het eerste bericht met zijn eigen sleutel binnen is. */
+  vorigeSleutel?: string;
   clusterPort: number;
   advertise: { clusterUrl: string; apiUrl?: string; ipv4?: string; ipv6?: string };
   seeds: Member[];
@@ -164,12 +168,12 @@ export interface Keys {
   manifest?: Buffer;
 }
 
-export function keysFor(c: Pick<ClusterConfig, "masterKey" | "clusterKey">): Keys {
+export function keysFor(c: Pick<ClusterConfig, "masterKey" | "clusterKey" | "eigenSleutel"> & Partial<Pick<ClusterConfig, "nodeId">>): Keys {
   if (c.masterKey) {
     const m = parseKey(c.masterKey);
-    return { master: m, cluster: metBewijs(deriveKey(m, "cluster"), deriveKey(m, "cluster-gegevens")), db: deriveKey(m, "db"), blobs: deriveKey(m, "blobs"), manifest: deriveKey(m, "manifest") };
+    return { master: m, cluster: metBewijs(deriveKey(m, "cluster"), deriveKey(m, "cluster-gegevens"), (id) => deriveKey(m, `getuige:${id}`)), db: deriveKey(m, "db"), blobs: deriveKey(m, "blobs"), manifest: deriveKey(m, "manifest") };
   }
-  if (c.clusterKey) return { cluster: parseKey(c.clusterKey) };
+  if (c.clusterKey) { const k = parseKey(c.clusterKey); return { cluster: c.eigenSleutel && c.nodeId ? alsLid(k, c.nodeId) : k }; }
   throw new Error("Geen sleutel in clusterconfiguratie");
 }
 

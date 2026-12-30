@@ -64,7 +64,7 @@ export function fakeS3() {
         if (!b) return err(404, "NoSuchBucket");
         if (req.method === "GET" && u.searchParams.get("list-type") === "2") {
           const pfx = u.searchParams.get("prefix") ?? "";
-          const items = [...b.objects].filter(([k, vs]) => k.startsWith(pfx) && k > (u.searchParams.get("start-after") ?? "") && vs[vs.length - 1]?.body).map(([k, vs]) => `<Contents><Key>${esc(k)}</Key><Size>${vs[vs.length - 1].body!.length}</Size><StorageClass>${vs[vs.length - 1].klasse ?? "STANDARD"}</StorageClass><LastModified>${new Date(vs[vs.length - 1].at ?? Date.now()).toISOString()}</LastModified></Contents>`);
+          const items = [...b.objects].filter(([k, vs]) => k.startsWith(pfx) && k > (u.searchParams.get("start-after") ?? "") && vs[vs.length - 1]?.body).sort(([x], [y]) => (x < y ? -1 : 1)).slice(0, Number(u.searchParams.get("max-keys") ?? Infinity)).map(([k, vs]) => `<Contents><Key>${esc(k)}</Key><Size>${vs[vs.length - 1].body!.length}</Size><StorageClass>${vs[vs.length - 1].klasse ?? "STANDARD"}</StorageClass><LastModified>${new Date(vs[vs.length - 1].at ?? Date.now()).toISOString()}</LastModified></Contents>`);
           return send(200, `<ListBucketResult>${items.join("")}<IsTruncated>false</IsTruncated></ListBucketResult>`);
         }
         if (req.method === "GET" && u.searchParams.has("object-lock")) return b.lock ? send(200, `<ObjectLockConfiguration><ObjectLockEnabled>Enabled</ObjectLockEnabled>${b.retentionDays ? `<Rule><DefaultRetention><Mode>GOVERNANCE</Mode><Days>${b.retentionDays}</Days></DefaultRetention></Rule>` : ""}</ObjectLockConfiguration>`) : err(404, "ObjectLockConfigurationNotFoundError");
@@ -72,7 +72,7 @@ export function fakeS3() {
         if (req.method === "GET" && u.searchParams.has("versions")) {
           if (st.geenVersies.has(bucketName)) return err(501, "NotImplemented");
           const vanaf = u.searchParams.get("key-marker"), na = u.searchParams.get("version-id-marker"), alle = [...b.objects].filter(([k]) => k.startsWith(u.searchParams.get("prefix") ?? "")).sort(([x], [y]) => (x < y ? -1 : 1)).flatMap(([k, vs]) => vs.map((v, i) => ({ k, v, nu: i === vs.length - 1 })).reverse());
-          const begin = vanaf ? alle.findIndex((x) => x.k > vanaf || (x.k === vanaf && x.v.id === na)) : 0, van = begin < 0 ? alle.length : begin + Number(alle[begin]?.k === vanaf), blad = alle.slice(van, van + st.versiesPerBlad), meer = van + blad.length < alle.length;
+          const begin = vanaf ? alle.findIndex((x) => x.k > vanaf || (x.k === vanaf && x.v.id === na)) : 0, van = begin < 0 ? alle.length : begin + Number(alle[begin]?.k === vanaf), blad = alle.slice(van, van + Math.min(st.versiesPerBlad, Number(u.searchParams.get("max-keys") ?? Infinity))), meer = van + blad.length < alle.length;
           const items = blad.map(({ k, v, nu }) => { const kop = `<Key>${esc(k)}</Key><VersionId>${v.id}</VersionId><IsLatest>${nu}</IsLatest><LastModified>${new Date(v.at ?? Date.now()).toISOString()}</LastModified>`; return v.body ? `<Version>${kop}<Size>${v.body.length}</Size><StorageClass>${v.klasse ?? "STANDARD"}</StorageClass></Version>` : `<DeleteMarker>${kop}</DeleteMarker>`; });
           return send(200, `<ListVersionsResult><IsTruncated>${meer}</IsTruncated>${meer ? `<NextKeyMarker>${blad.at(-1)!.k}</NextKeyMarker><NextVersionIdMarker>${blad.at(-1)!.v.id}</NextVersionIdMarker>` : ""}${items.join("")}</ListVersionsResult>`);
         }
@@ -118,6 +118,9 @@ export function fakeS3() {
       const cur = u.searchParams.has("versionId") && req.method !== "DELETE" ? vs.find((x) => x.id === u.searchParams.get("versionId")) : vs[vs.length - 1];
       if (req.method === "POST" && u.searchParams.has("restore")) { if (!cur?.body) return err(404, "NoSuchKey"); if ((cur.terug ?? 0) > Date.now()) return err(409, "RestoreAlreadyInProgress"); cur.terug = Date.now() + st.terugMs; return send(202); }
       if (req.method === "GET" && cur?.body && dicht(cur)) return err(403, "InvalidObjectState");
+      // Een stuk vanaf het begin.
+      const tot = req.method === "GET" && cur?.body ? /^bytes=0-(\d+)$/.exec(req.headers.range ?? "")?.[1] : undefined;
+      if (tot) { res.writeHead(206); return void res.end(cur!.body!.subarray(0, Number(tot) + 1)); }
       if (req.method === "GET" || req.method === "HEAD") return cur?.body ? (res.writeHead(200, { etag: `"${merk(cur.body)}"`, "last-modified": new Date(cur.at ?? Date.now()).toUTCString(), ...(cur.lockedUntil ? { "x-amz-object-lock-mode": "GOVERNANCE", "x-amz-object-lock-retain-until-date": new Date(cur.lockedUntil).toISOString() } : {}) }), res.end(req.method === "GET" ? cur.body : undefined)) : err(404, "NoSuchKey");
       if (req.method === "DELETE") {
         if (st.nietWissen.has(bucketName) && !(wie && st.eigenaar.has(wie))) return err(403, "AccessDenied");

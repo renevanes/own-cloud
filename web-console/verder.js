@@ -15,6 +15,10 @@ const ZIN = {
   leeg: "In je opslag staat geen back-up, of geen enkele opslag antwoordt. Zonder back-up kan je cloud niet verder.",
 };
 const kop = (lead, inhoud) => `<section class="center" style="max-width:620px"><h1>Waar gaat je cloud verder?</h1><p class="lead">${lead}</p>${inhoud}</section>`;
+/** Een moment dat Beheer al vond (nakijken.js): dan meteen verder als na een inbraak, met die tijd al ingevuld. */
+let tip = null;
+export const vanVoor = (ms) => { tip = ms; goHash("verder"); };
+const inVeld = (ms) => new Date(ms - new Date(ms).getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 const terugKnop = `<button type="button" class="btn quiet" id="back">Terug</button>`;
 
 export async function renderVerder() {
@@ -22,6 +26,8 @@ export async function renderVerder() {
   let r; const weg = () => location.hash !== "#verder"; // wie intussen naar een ander scherm ging, krijgt dit er niet overheen
   try { r = await api("/api/verder"); if (weg()) return; } catch (e) { if (weg()) return; root.innerHTML = kop(esc(e.message), `<div class="actions">${terugKnop}</div>`); $("#back").onclick = () => goHash(""); return; }
   Object.assign(keuze, { inbraak: false, eerder: false, wanneer: "", nieuw: !!r.nieuw });
+  const van = tip; tip = null;
+  if (van && r.toestand !== "leeg" && r.aanbieders.length) { keuze.wanneer = inVeld(van); return ingebroken(r); }
   if (["draait", "dicht", "leeg"].includes(r.toestand)) {
     const kan = r.toestand !== "leeg" && r.aanbieders.length > 0;
     root.innerHTML = kop(ZIN[r.toestand], `<div class="actions">${terugKnop}${kan ? `<button type="button" class="btn quiet" id="inbraak">Er is ingebroken in mijn cloud</button>` : ""}</div>`); $("#back").onclick = () => goHash("");
@@ -70,7 +76,7 @@ function plek(r, p, nu = p.plekken[0].id) {
       <label>Plek<select name="plek">${p.plekken.map((y) => `<option value="${esc(y.id)}" ${y.id === nu ? "selected" : ""}>${esc(y.plaats)}, ${esc(land.of(y.land))}</option>`).join("")}</select></label>
       <fieldset class="radios"><legend>Grootte</legend>${x.maten.map((m, i) => `<label class="check"><input type="radio" name="maat" value="${esc(m.size)}" ${i === gewoon ? "checked" : ""}> <span>${m.schijf ? `${m.ram} GB geheugen, ${m.schijf} GB schijf, ${prijs(m)}` : `${m.ram} GB geheugen, ${prijs(m)}`}</span></label>`).join("")}</fieldset>
       ${keuze.inbraak ? "" : `<label>Welke back-up<select name="welke"><option value="">De laatste</option><option value="eerder" ${keuze.eerder ? "selected" : ""}>Van voor een moment dat ik kies</option></select></label>`}
-      <label id="wanneer" ${keuze.eerder ? "" : "hidden"}>Van voor<input type="datetime-local" name="wanneer" value="${esc(keuze.wanneer)}"><small class="muted">Kies een moment voordat er iets misging, liever iets te vroeg dan te laat.</small></label>
+      <label id="wanneer" ${keuze.eerder ? "" : "hidden"}>Van voor<input type="datetime-local" name="wanneer" value="${esc(keuze.wanneer)}"><small class="muted">Kies een moment voordat er iets misging, liever iets te vroeg dan te laat.${keuze.inbraak && !keuze.wanneer ? ` Weet je niet wanneer? <a href="#nakijken">Kijk je back-ups na</a>.` : ""}</small></label>
       <details class="adv"><summary>Wat er gebeurt</summary><ul>${keuze.eerder ? `<li>Je cloud wordt zoals hij toen was. Wat daarna in je opslag kwam telt niet mee, maar blijft er wel staan.</li><li>Komt je oude cloud terug, dan gaat die op slot. Weggooien doe je zelf.</li>` : r.toestand !== "slaapt" ? `<li>Je cloud haalt de laatste back-up terug. Wat daarna nog veranderde, kan weg zijn.</li><li>Komt je oude cloud terug, dan gaat die op slot. Weggooien doe je zelf.</li>` : `<li>Je cloud haalt alles terug uit je opslag.</li>`}<li>Je adres gaat vanzelf mee als je cloud je DNS bijhoudt. Anders zie je straks welk adres je aanpast.</li></ul></details>
       <p class="msg" role="status"></p>
       <div class="actions" style="margin:0"><button class="btn primary">Hier verder</button><button type="button" class="btn quiet" id="back">Terug</button></div>

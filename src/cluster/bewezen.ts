@@ -1,12 +1,15 @@
 /**
- * Wat een server met je gegevens van een ander aanneemt. Een scheidsrechter beslist mee wie de leider is, en neemt mail aan als je servers er even niet zijn. Wijzigingen,
+ * Wat een server met je gegevens van een ander aanneemt. Een scheidsrechter beslist mee wie de leider is, en antwoordt alleen op wat je servers hem vragen. Wijzigingen, mail,
  * bestanden, updates en de vraag om een stem komen alleen van een server die je gegevens zelf heeft, of van Beheer: die sturen het bewijs mee uit transport.ts.
  */
 import type { Member } from "./config.js";
 import { vraagMet } from "./transport.js";
 
-/** Mag zonder dat bewijs: aansluiten (met een eigen, eenmalige code), mail doorgeven, vragen hoe het gaat, en wat Beheer zelf al ondertekent (verifyAdminProof). */
-const VRIJ = new Set(["join", "deliverMail", "status", "clusterSummary", "nodeInfo", "adminJob", "adminConfig", "beheerStand", "setPolicy"]);
+/**
+ * Mag met de clustersleutel zonder dat bewijs: aansluiten (met een eigen, eenmalige code), vragen hoe het gaat, en wat Beheer zelf al ondertekent (verifyAdminProof); een
+ * Beheer van een oudere versie stuurt het bewijs nog niet mee. Een scheidsrechter met een eigen sleutel mag alleen aansluiten (getuigesleutel.ts).
+ */
+const VRIJ = new Set(["join", "status", "clusterSummary", "adminJob", "adminConfig", "beheerStand", "setPolicy"]);
 export const magZonder = (type: string) => VRIJ.has(type);
 
 /**

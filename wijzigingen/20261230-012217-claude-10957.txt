@@ -1,0 +1,2 @@
+Beheer kijkt nu elke week je back-ups na, rechtstreeks bij je aanbieder en buiten je servers om. Het opent een paar bestanden en zegt het als er iets kapot of gewist is
+Is er iets mis met je back-ups, dan wijst Beheer aan vanaf wanneer, en kan je cloud met een knop verder met een back-up van voor dat moment
