@@ -136,6 +136,8 @@ public final class MainActivity extends Scherm {
         event(Json.obj("type", "changed")); // bijv. terug uit de instelling "onbekende apps installeren"
         Map<String, Object> webtaak = WebtaakActivity.terug();
         if (webtaak != null) event(webtaak);
+        String website = FactuurActivity.terug();
+        if (website != null) event(Json.obj("type", "website", "id", website));
         UpdateCheck.resumed(this);
         ScheidsDienst.luister(this::event);
         ScheidsDienst.start(this);
@@ -788,7 +790,7 @@ public final class MainActivity extends Scherm {
         public String websites() {
             if (!trusted()) return "null";
             FactuurRun r = FactuurRun.LOPEND.get();
-            return Json.stringify(Json.obj("bekend", FactuurSites.bekend(MainActivity.this), "bezig", r == null ? null : Json.obj("id", r.id, "stand", r.stand())));
+            return Json.stringify(Json.obj("bekend", FactuurSites.bekend(MainActivity.this), "zonder", FactuurSites.zonder(MainActivity.this), "bezig", r == null ? null : Json.obj("id", r.id, "stand", r.stand())));
         }
 
         /** Het venster voor je gebruikersnaam en wachtwoord. De pagina krijgt ze niet te zien, alleen dat het klaar is. */

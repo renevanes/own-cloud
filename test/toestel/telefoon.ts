@@ -937,6 +937,24 @@ await step("Webtaken: iets voordoen op een website, en daarna doet de telefoon h
 });
 
 voor(3);
+await step("Facturen van een leverancier: één keer zelf inloggen met een code, en daarna haalt de telefoon ze zelf op", async () => {
+  const { nepLeverancier } = await import("../helpers/nep-leverancier.js"), site = await nepLeverancier(), adres = `http://localhost:${site.poort}`, dlg = page.locator("#werkDlg");
+  const website = () => until("de website in de app", async () => { for (const w of device.webViews()) for (const p of (await w.page()).context().pages()) if (!p.isClosed() && p.url().startsWith(adres)) return p; return null; });
+  const stand = async () => (await api("GET", "/api/inkoop-websites")).items[0], keer = async (n: number, wat: string) => { try { await until(wat, async () => { const s = await stand(); return s.gelukt && s.aantal === n; }, 150_000); } catch (e) { const s = await stand(); throw new Error(`${(e as Error).message}; reden: ${s.reden}, aantal: ${s.aantal}, website: ${site.log.slice(-8).join(" / ")}, scherm: ${screen().map((x) => x.text).join(" | ").slice(0, 600)}`); } };
+  try {
+    adb("reverse", `tcp:${site.poort}`, `tcp:${site.poort}`); await api("PUT", "/api/gebruik", { onderdelen: { werk: true } }); const s = await api("POST", "/api/inkoop-websites", { naam: "Voorbeeld Telecom", adres: `${adres}/` });
+    await page.reload(); await page.locator("#app").waitFor(); await page.evaluate(() => { location.hash = "#werk/inkoop/websites"; }); await page.locator(`[data-website="${s.id}"]`).click(); await dlg.locator("[data-w=kijk]").click();
+    // Geen wachtwoord in de app: je logt zelf in op de website. Het vinkje om de telefoon te onthouden zet de app aan.
+    const w = await website(); w.setDefaultTimeout(20_000); await w.locator("[name=email]").fill("jan@huis.test"); await until("de knop om verder te gaan", () => ziet(/^Ik ben ingelogd$/i)); await w.locator("form button").click();
+    await w.locator("[name=code]").waitFor(); await until("onthouden staat aan", () => w.evaluate(() => (document.querySelector("mijn-vinkje") as any)?.checked)); await w.locator("[name=code]").fill("48213"); await w.locator("form button").click();
+    await keer(3, "de eerste drie facturen"); need(site.onthouden, "de website kreeg niet te horen dat hij dit apparaat mag onthouden"); need(site.log.some((l) => l === "GET /factuur/2"), `de factuur met een eigen pagina is overgeslagen: ${site.log.join(" / ")}`);
+    await until("de app weet dat je hier zelf inlogt", () => page.evaluate((id) => JSON.parse((window as any).EigenPhone.websites()).zonder.includes(id), s.id));
+    // Een maand later, zonder dat er iemand kijkt.
+    site.stand.maand = 4; await api("POST", "/__test/website-beurt", { id: s.id }); sh(`cmd jobscheduler run -f ${PKG} 7301`); await keer(4, "de factuur van een maand later"); need(site.log.filter((l) => l === "GET /pdf/1.pdf").length === 1, "een oude factuur is nog een keer opgehaald");
+  } finally { await site.sluit(); await api("PUT", "/api/gebruik", { onderdelen: { werk: false } }).catch(() => {}); }
+});
+
+voor(3);
 await step("Terugvegen: een veeg vanaf de rand gaat één stap terug, en pas vanaf Vandaag de app uit", async () => {
   // De echte veeg van Android 10 en hoger; de terugknop loopt daarna langs dezelfde weg.
   sh("cmd overlay enable com.android.internal.systemui.navbar.gestural"); await sleep(3000);

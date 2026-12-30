@@ -55,8 +55,16 @@ public final class FactuurRegelsTest {
         check(FactuurRegels.naamUit("attachment; filename=\"../../x\"").indexOf('/') < 0 && FactuurRegels.naamUit(null).isEmpty(), "geen mappen in een naam");
         check("F-2026.pdf".equals(FactuurRegels.naamUitAdres("https://x.nl/a/F-2026.pdf?t=1")) && FactuurRegels.naamUitAdres("https://x.nl/download").isEmpty(), "naam uit het adres");
 
+        String kenmerk = "acct_1Ab/live_YWNjdF8xQWI,x-_0200a", pdf = "https://pay.stripe.com/invoice/" + kenmerk + "/pdf?s=";
+        check((pdf + "ap").equals(FactuurRegels.stripePdf("https://invoice.stripe.com/i/" + kenmerk + "?s=ap")) && (pdf + "il").equals(FactuurRegels.stripePdf("https://invoice.stripe.com/i/" + kenmerk + "?s=il&x=1")), "factuurpagina van Stripe");
+        check((pdf + "ap").equals(FactuurRegels.stripePdf("https://invoice.stripe.com/i/" + kenmerk)) && (pdf + "ap").equals(FactuurRegels.stripePdf(pdf + "ap")), "zonder vraagdeel, en de pdf zelf");
+        for (String fout : new String[]{null, "", "http://invoice.stripe.com/i/" + kenmerk, "https://invoice.stripe.com.kwaad.test/i/" + kenmerk, "https://kwaad.test/?https://invoice.stripe.com/i/" + kenmerk, "https://billing.stripe.com/p/session/x", "https://invoice.stripe.com/i/acct_1Ab/../x"})
+            check(FactuurRegels.stripePdf(fout) == null, "geen factuurpagina: " + fout);
+
         Website w = new Website();
         check(w.haal() && w.pdfs == 1 && "F2026.pdf".equals(w.naam), "een pdf");
+        Website stripe = new Website();
+        check(FactuurRegels.haal("https://invoice.stripe.com/i/" + kenmerk + "?s=ap", null, null, "test", stripe) && stripe.open.get(0).getURL().toString().equals(pdf + "ap"), "de pdf achter de factuurpagina");
         w.code = 404; check(!w.haal(), "404");
         w.code = 200; w.inhoud = "<html>Inloggen</html>"; check(!w.haal() && w.pdfs == 1, "een inlogpagina is geen pdf");
         w.code = 302; w.locatie = "http://leverancier.test/f.pdf"; int voor = w.open.size(); check(!w.haal() && w.open.size() == voor + 1, "niet verder zonder https");

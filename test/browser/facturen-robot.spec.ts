@@ -1,6 +1,7 @@
 /** De robot die facturen ophaalt (android/app/src/main/assets/facturen-robot.js) tegen een nagebootste leverancier. In de app roept FactuurRun.java hem aan. */
 import fs from "node:fs";
 import { test, expect, type Page } from "@playwright/test";
+import { lijst, MENU, VINKJE } from "../helpers/nep-leverancier.js";
 
 const ROBOT = fs.readFileSync("android/app/src/main/assets/facturen-robot.js", "utf8"), PATROON = "download|\\bpdf\\b|\\.pdf", MEER = "toon meer|meer tonen", PDF = "%PDF-1.4\n% factuur\n";
 const MAG = JSON.stringify({ domeinen: ["leverancier.test"] });
@@ -59,4 +60,34 @@ test("een pdf die de pagina zelf maakt komt met naam en nummer bij de app", asyn
   await r.js(`__fr.klik(0, ${JSON.stringify(s.knoppen[0].sleutel)}, 7)`); await expect.poll(() => page.evaluate("window.uit.length")).toBe(1);
   const [sleutel, data, naam, nummer] = (await page.evaluate("window.uit[0]")) as [string, string, string, number]; expect([sleutel, naam, nummer]).toEqual(["__SLEUTEL__", "Factuur 2026-10.pdf", 7]); expect(Buffer.from(data.split(",")[1], "base64").toString()).toBe(PDF);
   expect(await r.js("__fr.klik(99)")).toBe("weg");
+});
+
+test("zelf inloggen: het vinkje in een webcomponent gaat aan, en andere vinkjes niet", async ({ page }) => {
+  await zet(page, `${VINKJE}<input name=code inputmode=numeric><mijn-vinkje id=a>Onthoud dit apparaat</mijn-vinkje><mijn-vinkje id=b>Stuur me reclame</mijn-vinkje><label><input type=checkbox id=c> Blijf ingelogd</label><div role=checkbox aria-checked=false id=d onclick="this.setAttribute('aria-checked','true')">Vertrouw deze browser</div>`);
+  const r = robot(page); expect(await r.js(`__fr.onthoud(${MAG})`)).toBe("3"); expect(await r.js(`__fr.onthoud(${MAG})`)).toBe("0");
+  expect(await page.evaluate("[a.checked, b.checked, c.checked, d.getAttribute('aria-checked')]")).toEqual([true, false, true, "true"]);
+  expect(await r.js('__fr.onthoud({ domeinen: ["kpn.com"] })')).toBe("andere website");
+});
+
+test("facturen achter een plaatje of op een eigen pagina, en nooit de app van de leverancier", async ({ page }) => {
+  await zet(page, VINKJE + MENU + lijst(3)); const r = robot(page), s = await r.lijst();
+  expect(s.knoppen.map((k: { href: string; tekst: string }) => k.href || k.tekst)).toEqual(["https://mijn.leverancier.test/pdf/3.pdf", "Pdf bekijken", "Download"]);
+  await page.evaluate((m) => { document.body.innerHTML = `${m}<main><h1>Factuur van € 42,35</h1><button onclick="window.pdf = 1">Download pdf</button><button onclick="window.pdf = 2">Betalen</button></main>`; }, MENU);
+  expect(await r.js(`__fr.eerste(${JSON.stringify(PATROON)}, 4)`)).toBe("ok"); expect(await page.evaluate("window.pdf")).toBe(1);
+  await page.setContent(`${MENU}<main>Geen facturen</main>`); expect(await r.js(`__fr.eerste(${JSON.stringify(PATROON)}, 5)`)).toBe("geen");
+});
+
+test("Cursor: facturen die bij Stripe staan, of achter het tabblad Invoices", async ({ page }) => {
+  const { VOORBEELDEN } = await import("../../src/inkoop/websiteVoorbeelden.js"), v = VOORBEELDEN.find((x) => x.naam === "Cursor")!, js = JSON.stringify;
+  const stripe = (n: number) => `https://invoice.stripe.com/i/acct_1Ab/live_${n}?s=ap`, balk = `<header><a href="/download">Download</a></header><nav><a href="#">Usage</a><a href="#">Billing &amp; Invoices</a></nav>`;
+  await zet(page, `${balk}<main><h2>Invoices</h2><table>${[3, 2, 1].map((n) => `<tr><td>${n} dec 2026</td><td>$20.00</td><td><a target=_blank href="${stripe(n)}">View</a></td></tr>`).join("")}</table><a href="#">Manage in Stripe</a></main>`);
+  const r = robot(page), knoppen = async () => JSON.parse(await r.js(`__fr.knoppen(${js(v.knoppen)}, 50)`)) as { href: string; tekst: string }[];
+  expect((await knoppen()).map((k) => k.href)).toEqual([3, 2, 1].map(stripe));
+  await page.setContent(`${balk}<main><button role=tab>Plan</button><button role=tab onclick="document.getElementById('v').innerHTML = '<button>Download</button><button>Download</button>'">Invoices</button><div id=v></div></main>`);
+  expect(await r.js(`__fr.tel(${js(v.knoppen)})`)).toBe("0"); expect(await r.js(`__fr.menu(${js(v.menu)})`)).toBe("Invoices"); expect(await r.js(`__fr.tel(${js(v.knoppen)})`)).toBe("2");
+});
+
+test("het verslag noemt hoe de knoppen heten, en niets van wat er verder staat", async ({ page }) => {
+  await zet(page, `${VINKJE}<main><p>Jansen, € 42,35</p><a href="/x">Factuur 2026-12 van jan@huis.test</a><a href="/y"><mijn-plaatje name="ui:file-pdf"></mijn-plaatje></a><button>Betalen</button></main>`);
+  expect(await robot(page).js("__fr.wat()")).toBe("link: Factuur ####-## van (mailadres)\nlink: plaatje ui:file-pdf\nknop: Betalen");
 });
