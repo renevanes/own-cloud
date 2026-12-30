@@ -34,7 +34,7 @@ jobs:
       # De cloud zoals hij in dit voorstel staat, op een eigen plek: het bestand haalt hem straks daar op, net als een echt kastje bij ghcr.io.
       - name: De cloud klaarzetten
         run: |
-          docker run -d --name plek -p 127.0.0.1:5000:5000 registry:2
+          docker run -d --name plek --network host -e REGISTRY_HTTP_ADDR=127.0.0.1:5000 registry:2   # niet via docker0: de Docker in het hokje van de Pi haalt die weg
           docker build -q -t localhost:5000/renevanes/eigen-cloud:latest .
           docker pull -q ghcr.io/renevanes/eigen-caddy:latest && docker tag ghcr.io/renevanes/eigen-caddy:latest localhost:5000/renevanes/eigen-caddy:latest
           docker push -q localhost:5000/renevanes/eigen-cloud:latest; docker push -q localhost:5000/renevanes/eigen-caddy:latest
