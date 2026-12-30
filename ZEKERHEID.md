@@ -41,7 +41,12 @@ het nieuwste dat wel klopt.
 **Wat later overschreven wordt.** Een back-up op een eigen machine zet de vorige inhoud 30 dagen opzij (`.oud`), en `kopiemap.ts` kiest daaruit de versie die echt
 klopt. Een NAS doet dat niet uit zichzelf. Daarom staat bij de stappen per merk ook hoe je momentopnamen aanzet; terughalen kan dan uit de map in zo'n momentopname.
 
-**Nieuwe sleutels** (Bij een inbraak): de NAS krijgt dan een nieuw wachtwoord en een nieuwe lege map. De oude map gaat alleen open met het oude herstelblad.
+**Op een kastje thuis.** Een kastje (kastje/LEESMIJ.md) kan hetzelfde doen zonder NAS. De eigenaar zegt in de app dat het kastje van hem is en kiest in de cloud wat het gaat doen
+(`src/kastjes`). Aanmelden geeft nog nergens toegang toe; pas na die keuze, met zijn wachtwoord, mag het kastje bij de versleutelde kopie (`/api/thuiskastje/…`) en bij niets anders.
+Het geheim van het kastje hangt niet aan het wachtwoord van de eigenaar, zoals bij een NAS: na een nieuw wachtwoord loopt de kopie door. Weghalen werkt meteen; de versleutelde kopie blijft op de schijf staan.
+Wat in de cloud weg of anders is, bewaart het kastje zo lang als bij Regels staat (`kastje-bewaren`), en nooit korter dan dertig dagen: dat bewaakt het kastje zelf, ook als iemand de cloud overneemt.
+
+**Nieuwe sleutels** (Bij een inbraak): een kastje meld je opnieuw aan; het begint dan in een nieuwe map en laat de oude staan. De NAS krijgt een nieuw wachtwoord en een nieuwe lege map. De oude map gaat alleen open met het oude herstelblad.
 
 Synology, QNAP en TrueNAS: de stappen komen uit hun eigen documentatie (ophalen nagekeken op 25-12-2026, momentopnamen op 30-12-2026) en zijn niet op een echte
 NAS geprobeerd. Tests: `test/zekerheid.test.ts` en `test/terughalen-moment.test.ts`.

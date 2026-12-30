@@ -22,6 +22,7 @@
  "Drie jaar": "Three years",
  "Vijf jaar": "Five years",
  "Drie maanden": "Three months",
+ "Voor een kastje met een kopie van je cloud. Wat je in je cloud weggooit of verandert, blijft daar nog zo lang staan. Kiest iemand later korter, dan geldt dat alleen voor wat daarna weggaat. Minder dan 30 dagen neemt het kastje niet aan.": "For a home box with a copy of your cloud. What you delete or change in your cloud stays there for this long. If someone later chooses a shorter time, that only applies to what is deleted after that. The home box doesn't accept less than 30 days.",
  "Hoe lang een nieuwe link werkt": "How long a new link works",
  "Hoe lang je ziet wat er aan je servers veranderde": "How long you see what changed on your servers",
  "Dit staat klaar als je iets met een link deelt. Per link kun je iets anders kiezen.": "This is filled in when you share something with a link. You can choose something else for each link.",
@@ -46,7 +47,6 @@
  "Altijd": "Always",
  "De tijd telt vanaf het einde van het boekjaar. De Belastingdienst vraagt een administratie zeven jaar te bewaren.": "The time counts from the end of the financial year. The Dutch tax office requires records to be kept for seven years.",
  "100 ontvangers": "100 recipients",
- "Zeven jaar": "Seven years",
  "Hoe lang afgesloten tickets blijven": "How long closed tickets stay",
  "Tot iemand het leegt": "Until someone empties it",
  "Daarna gaan de diensten van toen vanzelf weg. Een werkgever moet de uren een jaar kunnen laten zien.": "After that, those old shifts are removed automatically. An employer must be able to show the hours for a year.",
@@ -69,5 +69,6 @@
  "Een week": "A week",
  "Hoe lang gegevens van oud-leden blijven": "How long details of former members stay",
  "Hoe lang verplaatsen naar een andere omgeving terug kan": "How long a move to another space can be undone",
+ "Hoe lang je kastje thuis bewaart wat weg is": "How long your home box keeps what was deleted",
  "Zo lang staat bij Verplaatsen wat je van werk naar privé bracht, of andersom, met een knop om het terug te zetten.": "For this long, Move shows what you brought from work to private, or the other way round, with a button to put it back."
 }

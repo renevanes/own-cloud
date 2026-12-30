@@ -42,6 +42,7 @@ export const WEB = [
     adressen: ["/ocm", "/ocm-provider", "/.well-known/ocm"] },
   { id: "meebeslissen", deel: "server", naam: "Een telefoon die meebeslist bij een storing", slot: "Een eigen sleutel die alleen kan stemmen.", risicos: ["uitval", "sleutels"], adressen: ["/scheids/lijn"] },
   { id: "server-erbij", deel: "server", naam: "Een eigen server die zich bij de cloud aansluit", slot: "Alleen met een code die de eigenaar net maakte. Hij laat één server toe en verloopt na twee uur.", risicos: ["sleutels", "gehackt"], adressen: ["/api/aansluiten"] },
+  { id: "kastje-erbij", deel: "server", naam: "Een kastje thuis dat zich aanmeldt, zegt hoe het gaat en de versleutelde kopie ophaalt", slot: "Aanmelden kan alleen met een code die de eigenaar net maakte: voor één kastje, tien minuten geldig. Daarna heeft het kastje een eigen geheim. Bij de kopie mag het pas als de eigenaar dat met zijn wachtwoord kiest, en intrekken werkt meteen. Een grens per bezoeker.", risicos: ["sleutels", "invoer", "schijf"], adressen: ["/api/thuiskastje"] },
   { id: "vangithub", deel: "server", naam: "Onderhoud vanaf GitHub", slot: "Alleen met een verklaring van GitHub zelf of met een bewijs van de hoofdsleutel.", risicos: ["bouwstraat", "sleutels"], adressen: ["/api/onderhoud/github", "/api/beheer/extra-backup"] },
 
   // Een kastje thuis (kastje/LEESMIJ.md), zolang er nog geen cloud op staat. Daarna gelden de adressen hierboven.

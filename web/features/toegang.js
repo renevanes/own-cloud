@@ -168,6 +168,9 @@ export function createToegang({ api, esc, me, section }) {
       case "veilig-beheer-code": return `${a} maakte een code om de cloud in Beheer te zetten`;
       case "veilig-beheer-bij": return `${a} haalde de cloud op in Beheer op een telefoon of computer`;
       case "veilig-server-bij": return `${a} maakte een opdracht om een eigen server toe te voegen`;
+      case "veilig-kastje-bij": return `${r.detail} meldde zich aan bij de cloud`;
+      case "veilig-kastje-rol": return `${a} liet ${r.detail} een kopie van de cloud bewaren`;
+      case "veilig-kastje-weg": return `${a} haalde ${r.detail} weg uit de cloud`;
       case "veilig-scheids-bij": return `${a} liet de telefoon ${r.detail} meebeslissen als een server uitvalt`;
       case "veilig-scheids-weg": return `${a} haalde de telefoon ${r.detail} weg bij het meebeslissen`;
       case "veilig-opslagstem-aan": return `${a} liet je eigen opslag meebeslissen als een server uitvalt`;

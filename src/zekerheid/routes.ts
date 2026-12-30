@@ -12,6 +12,8 @@ import type { ClusterService } from "../cluster/service.js";
 import { HOOFD } from "../cluster/updates.js";
 import { gast } from "../groepen/index.js";
 import { OWNER_ID } from "../users.js";
+import { kopieVers } from "../kastjes/gezond.js";
+import { kastjes } from "../kastjes/leden.js";
 import { opslagPlek } from "./opslagplek.js";
 import { buitenstem } from "./meebeslist.js";
 import { blijftWerken, gevolgenVan, nietsKwijt, type Plek } from "./plekken.js";
@@ -42,7 +44,9 @@ export function zekerheidRoutes(app: FastifyInstance) {
     const svc = clusterService(), now = Date.now();
     if (!svc?.db) return { cluster: false, plekken: [] };
     const plekken = plekkenVan(svc, now), thuis = thuisStand();
-    if (thuis.aan) plekken.push({ soort: "thuis", stad: null, land: null, cloud: null, naam: "thuis", werkt: !thuis.verlopen && !!thuis.heel && now - thuis.heel < VERS_MS });
+    // Een NAS en een kastje staan allebei thuis: dat is één plek.
+    const opKastje = kastjes().filter((k) => k.rol === "kopie");
+    if (thuis.aan || opKastje.length) plekken.push({ soort: "thuis", stad: null, land: null, cloud: null, naam: "thuis", werkt: thuis.aan && !thuis.verlopen && !!thuis.heel && now - thuis.heel < VERS_MS || opKastje.some((k) => kopieVers(k, now)) });
     const mee = buitenstem(svc); if (mee) plekken.push(mee.plek);
     // Alleen de eigenaar ziet welke server het precies is, en kan daar naar de gegevens.
     const eigenaar = uid(req) === OWNER_ID, wijst = eigenaar ? [...svc.nodes("status = 'ready'").map((n) => n.id), ...svc.cfg.stores.map((s) => s.name)] : [];

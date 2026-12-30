@@ -10,6 +10,7 @@ import type { FastifyInstance } from "fastify";
 import { integer, object, string } from "../apiContract.js";
 import { passwordHashOf, requireAuth, requireOwner, uid, verifyPassword } from "../auth.js";
 import { runtime } from "../cluster/runtime.js";
+import { allesWeg } from "../kastjes/leden.js";
 import { db, getSetting, setSetting } from "../db.js";
 import { gmailConfig } from "../gmail/sync.js";
 import { regels } from "../inlogregels.js";
@@ -66,7 +67,7 @@ export function draagCloudOver(naar: number) {
     db.prepare("DELETE FROM settings WHERE key=?").run(`storage_limit:${naar}`);
     // Inlogsleutels van de vorige eigenaar bij Google of Microsoft, het adres voor waarschuwingen en de kopie thuis blijven niet achter.
     db.prepare("DELETE FROM settings WHERE key='alert_email' OR substr(key,1,6)='gmail_' OR substr(key,1,10)='mailkopie_'").run();
-    db.prepare("DELETE FROM app_credentials WHERE scopes=?").run(JSON.stringify(["thuiskopie"]));
+    db.prepare("DELETE FROM app_credentials WHERE scopes=?").run(JSON.stringify(["thuiskopie"])); allesWeg(); // ook een kastje staat bij de vorige eigenaar thuis
     // Facturen uit de mail halen staat bij de eigenaar vanzelf aan. Voor allebei blijft het zoals het was.
     for (const [id, aan] of [[oud.id, true], [naar, false]] as const) {
       let k: Record<string, unknown> = {}; try { k = JSON.parse(getSetting(`inkoop:${id}`) ?? "{}"); } catch { /* dan de gewone */ }
