@@ -71,6 +71,8 @@ ernaast de lijst van wat erin zit met een controlegetal. Elke zes uur een ronde;
 - **Wat weg is.** Verdwijnt iets uit de cloud of verandert het, dan gaat het hier opzij met een einddatum. Hoelang kiest de eigenaar bij Regels; het kastje zelf houdt
   minstens dertig dagen aan, en een einddatum kan alleen naar achteren. Is er ineens meer dan 30% weg, dan is het een half jaar. Weet het kastje niet zeker hoe laat het
   is, dan gaat er niets weg.
+- **De tijd.** Een oude computer met een lege batterij weet niet hoe laat het is. Zet de tijdserver hem niet goed, dan vraagt het kastje het aan drie vaste sites, en
+  twee daarvan moeten het eens zijn (`tijd_zeker` in `basis.py`). Nooit aan de cloud: wie die overneemt kon de bewaartijd anders laten verlopen.
 - **De database.** Naar elke dag van die tijd kun je terug: elke week een volledige back-up, met alle wijzigingen ertussen.
 - **Vol.** Dan komt er niets nieuws bij, en zegt Gezondheid hoeveel er te weinig is. Er gaat nooit iets weg wat nog niet over zijn datum is, en de laatste volledige
   kopie dus ook niet. Past niet alles, dan gaat de nieuwste back-up van de database voor.
