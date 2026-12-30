@@ -1,0 +1,11 @@
+{
+ "Mail van en naar buiten werkt niet op een kastje thuis. Mail uit je andere postvakken kun je wel laten ophalen.": "Sending and receiving mail directly does not work on a home box. You can still have mail fetched from your other mailboxes.",
+ "Alles staat nu alleen op je kastje. Steek een USB-schijf in je kastje en kies hem bij Je kastje.": "Everything is only on your home box now. Plug a USB drive into the box and choose it under Your home box.",
+ "Back-up op een schijf": "Backup on a drive",
+ "Back-up op een eigen plek": "Backup in its own place",
+ "Je back-up staat op de schijf aan je kastje. Brand of diefstal kan allebei tegelijk treffen: zet daarom ook een kopie op je telefoon, bij Kopie thuis.": "Your backup is on the drive attached to your home box. Fire or theft can hit both at once, so also keep a copy on your phone, under Home copy.",
+ "Zodra er iets in je cloud staat, probeert je kastje vanzelf of alles van de schijf terug te halen is.": "As soon as there is something in your cloud, your home box automatically checks that everything can be restored from the drive.",
+ "De schijf zit er niet aan, of je kastje kan er niet bij. Steek hem er weer in.": "The drive is not connected, or your home box cannot reach it. Plug it in again.",
+ "Schijf voor je back-up": "Drive for your backup",
+ "Je kastje werkt bij jou thuis, zonder eigen domein. Dit is pas nodig als je er ook onderweg bij wilt.": "Your home box works in your home, without its own domain. You only need this if you also want to reach it when you are out."
+}

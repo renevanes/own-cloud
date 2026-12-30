@@ -137,7 +137,7 @@ export const HEET: Record<string, string> = {
   "veilig-mail-open": "Mail naar buiten open", "veilig-mail-dicht": "Mail naar buiten dicht", "veilig-links-open": "Delen met een link aan", "veilig-links-dicht": "Delen met een link uit", "veilig-cloud-bij": "Sleutel van aanbieder ingevuld", "veilig-cloud-weg": "Sleutel van aanbieder weggehaald", "veilig-beheer-code": "Code gemaakt om je cloud in Beheer te zetten", "veilig-beheer-bij": "Cloud opgehaald in Beheer", "veilig-server-bij": "Opdracht voor een eigen server gemaakt", "veilig-server-herstart": "Server opnieuw gestart", "veilig-server-groter": "Server groter gemaakt", "veilig-resten-weg": "Iets ongebruikts weggehaald bij een aanbieder",
 };
 /** Gewoon inloggen op een bekend apparaat staat er niet in: dat zegt een ander niets. */
-const VEILIG = ["nieuw", "mislukt", "geblokkeerd", "wachtwoord", "tweestap-aan", "tweestap-uit", "mail-open", "mail-dicht", "links-open", "links-dicht", "cloud-bij", "cloud-weg", "beheer-code", "beheer-bij", "server-bij", "server-herstart", "server-groter", "resten-weg", "scheids-bij", "scheids-weg", "opslagstem-aan", "opslagstem-uit"];
+const VEILIG = ["nieuw", "mislukt", "geblokkeerd", "wachtwoord", "tweestap-aan", "tweestap-uit", "mail-open", "mail-dicht", "links-open", "links-dicht", "cloud-bij", "cloud-weg", "beheer-code", "sleutel-bekeken", "beheer-bij", "server-bij", "server-herstart", "server-groter", "resten-weg", "scheids-bij", "scheids-weg", "opslagstem-aan", "opslagstem-uit"];
 
 export interface Logregel { at: number; soort: string; wie: string; /** Deed iemand dit die geen gebruiker is? */ buiten: boolean; over: string | null; detail: string; aantal: number }
 /** `over`: alleen regels over deze persoon (zijn eigen regels mag iedereen lezen). */

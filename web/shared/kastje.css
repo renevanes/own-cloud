@@ -1,0 +1,6 @@
+/* Je kastje (features/kastje.js): de herstelsleutel in groepen om over te schrijven, en de controlecode. */
+.kastje-code, .kastje-sleutel li { font-family: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace; letter-spacing: .04em; white-space: nowrap; }
+.kastje-sleutel { margin: 12px 0; padding: 12px 12px 12px 2.6em; display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5em, 1fr)); gap: 8px 1.8em; background: var(--sunk); border-radius: var(--radius); }
+.kastje-sleutel li { font-weight: 600; font-size: 17px; }
+.kastje-sleutel li::marker { color: var(--muted); font: 500 var(--fs-small) var(--font); }
+.kastje-schijven { margin-top: 10px; }

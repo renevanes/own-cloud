@@ -112,6 +112,8 @@ export interface ClusterConfig {
   herkomst?: Herkomst[];
   /** De geheimen van voor de nieuwe sleutels (hex), om open te maken wat er toen in de database op slot ging (slotsleutel.ts). */
   vorigeGeheimen?: string[];
+  /** Alleen op een kastje thuis (kastje/config.ts). */
+  kastje?: { sleutel?: string };
   /** Extra omgevingsvariabelen voor de app (MAIL_DOMAINS, MAIL_FROM, SMTP_RELAY, …). */
   appEnv: Record<string, string>;
   policy: Policy;

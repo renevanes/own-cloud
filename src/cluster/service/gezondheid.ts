@@ -17,6 +17,7 @@ import { request } from "../../verkeer.js";
 import { VERSION } from "../../version.js";
 import { ips } from "./dns.js";
 import { telefoonGezond } from "../telefoon/leden.js";
+import { opKastje } from "../../kastje/host.js";
 import { opslagGezond } from "../../zekerheid/meebeslist.js";
 import type { ClusterService } from "../service.js";
 
@@ -40,6 +41,7 @@ export function healthInfo(cluster: ClusterService): health.ClusterInfo {
     lastDrill: mis.length ? { ts: Math.max(...mis.map((p) => p.laatst!.at)), ok: false, message: drill!.message } : laatst ? { ts: laatst, ok: true, message: "" } : drill ? { ts: drill.ts, ok: false, leeg: drill.oordeel === "leeg", message: drill.message } : null,
     recovery: cluster.recoveryInfo(),
     drillEveryDays: ritme(cluster, "terug"),
+    kastje: opKastje(),
     eenBackup: voorkeur(cluster)?.kopie === 0,
     oude: oudeStaanBij(cluster),
     dataReady: ready.filter((n) => n.kind === "data").length,

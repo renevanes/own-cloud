@@ -1,0 +1,1 @@
+{ "app": "ghcr.io/renevanes/eigen-cloud:latest", "caddy": "ghcr.io/renevanes/eigen-caddy:latest" }

@@ -1,0 +1,7 @@
+[Unit]
+Description=Eigen Cloud bijwerken
+[Service]
+Type=oneshot
+EnvironmentFile=/opt/eigen/update.env
+ExecStart=/opt/eigen/host/eigen-update.sh
+ExecStartPost=-/opt/eigen/host/ververs.sh

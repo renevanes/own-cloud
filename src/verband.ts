@@ -65,6 +65,7 @@ export function nuVan(me: number): Record<string, string> {
   const p = plekken(svc), thuis = thuisStand();
   uit.zekerheid = p.alles; uit.nodes = p.servers; const nas = thuis.aan && !thuis.verlopen, mobiel = telefoonKopieen().length > 0; uit.thuiskopie = nas && mobiel ? "Op je NAS en je telefoon" : nas ? "Op je NAS" : mobiel ? "Op je telefoon" : "Staat uit"; uit.backuptests = getest(laatstGelukt(svc.db)); uit.backups = blijft(keuzes(svc).standaard.alles);
   const mee = buitenstem(svc), derde = svc.nodes("status = 'ready' AND kind = 'witness'").length; uit.meebeslissen = mee?.wie === "opslag" ? (mee.stemt ? "Je opslag beslist mee" : "Je opslag beslist nu niet mee") : mee ? (mee.stemt ? "Je telefoon beslist mee" : "Je telefoon is niet bereikbaar") : derde ? "Een scheidsrechter beslist mee" : "Niemand";
+  if (svc.cfg.kastje) uit.kastje = svc.cfg.stores.length ? "Back-up op een schijf" : "Nog geen back-up";
   const los = losse(svc); if (los !== null) uit.onderdelen = los === 0 ? "Alles in gebruik" : los === 1 ? "1 ding misschien onnodig" : `${los} dingen misschien onnodig`;
   if (p.clouds) uit.clouds = p.clouds === 1 ? "1 in gebruik" : `${p.clouds} in gebruik`;
   return uit;

@@ -5,6 +5,7 @@
  * De lijst komt uit de schermen zelf (lezen.ts), de soorten meldingen uit src/meldingen en losse handelingen uit hulp.ts. Hij wordt
  * bij de eerste zoekvraag gemaakt en blijft in het geheugen. Je zoekt altijd in alle talen tegelijk; je ziet je eigen taal.
  */
+import { opKastje } from "../kastje/host.js";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -90,7 +91,7 @@ function* maak(): Generator<void, Alles> {
   // In het menu staat hoe een scherm heet, in welke lijst het staat en voor wie het is. Zelfde plek in elke taal: [lijst, nummer].
   const BEGIN = "instellingen/begin", rij = new Map<string, [string, number]>();
   for (const [id, m] of Object.entries(nl.menu)) m.regels.forEach((r, i) => { if (r.sec && !r.ook) rij.set(r.sec, [id, i]); });
-  const eigen = (als: string[] = []) => als.filter((a): a is Als => ["eigenaar", "kosten", "logboek", "app", "browser", "veiligwerken"].includes(a));
+  const eigen = (als: string[] = []) => als.filter((a): a is Als => ["eigenaar", "kosten", "logboek", "app", "browser", "veiligwerken", "kastje", "gehuurd"].includes(a));
   const alsKop = (v: Taalversie, scherm: string, kop: string) => [kop, ...(v.rauw.find((r) => r.scherm === scherm && r.soort === "kop" && r.titel === kop)?.anders ?? [])].join("\n");
   /** De weg naar een lijst: "Instellingen", "Mijn cloud", "Mensen". Bij de instellingen van een app begint hij bij die app zelf. */
   const lijstPad = (v: Taalversie, id: string): string[] => {
@@ -201,7 +202,7 @@ export const wijzers = (k: Kijker) => (alles().lijst.get(k.taal) ?? alles().lijs
 // ───────── Zoeken ─────────
 
 /** Veilig werken kan de eigenaar vast bekijken voordat het aanstaat; de uitleg voor iedereen hoort er dan nog niet bij. */
-const mag = (w: Wijzer, k: Kijker) => !(w.recht && k.magNiet?.includes(w.recht)) && !(w.deel && !k.delen?.includes(w.deel)) && !(w.zonder && k.delen?.includes(w.zonder)) && magApp(/^#meer\/([a-z-]+)$/.exec(w.naar)?.[1], k) && !(w.als.includes("eigenaar") && !k.eigenaar) && !(w.als.includes("kosten") && !k.kosten) && !(w.als.includes("logboek") && !k.logboek) && !(w.als.includes("browser") && k.app) && !(w.als.includes("veiligwerken") && !samenAan() && !(k.eigenaar && w.soort !== "hulp")) && !staatUit(/^#([a-z-]+)/.exec(w.naar)?.[1] ?? "");
+const mag = (w: Wijzer, k: Kijker) => !(w.recht && k.magNiet?.includes(w.recht)) && !(w.deel && !k.delen?.includes(w.deel)) && !(w.zonder && k.delen?.includes(w.zonder)) && magApp(/^#meer\/([a-z-]+)$/.exec(w.naar)?.[1], k) && !(w.als.includes("eigenaar") && !k.eigenaar) && !(w.als.includes("kosten") && !k.kosten) && !(w.als.includes("logboek") && !k.logboek) && !(w.als.includes("browser") && k.app) && !(w.als.includes("veiligwerken") && !samenAan() && !(k.eigenaar && w.soort !== "hulp")) && !w.als.includes(opKastje() ? "gehuurd" : "kastje") && !staatUit(/^#([a-z-]+)/.exec(w.naar)?.[1] ?? "");
 /** Een app die er in deze cloud niet is, of die een ander voor je dichthoudt, komt niet in beeld. */
 function magApp(id: string | undefined, k: Kijker) { return !id || id === "anderen" || !!k.kiesbaar?.includes(id); }
 /** Woorden die in elke vraag kunnen staan en niets zeggen over welke instelling iemand zoekt. */

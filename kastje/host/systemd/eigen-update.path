@@ -1,0 +1,6 @@
+[Unit]
+Description=Eigen Cloud: kijken of er een nieuwe versie klaarstaat
+[Path]
+PathModified=/opt/eigen/data/update-request.json
+[Install]
+WantedBy=multi-user.target

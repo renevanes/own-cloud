@@ -23,7 +23,7 @@ export const MAX_ROWS = 300, MAX_FAILED = 100;
 export const ONDERHOUD = "Mijn cloud (GitHub)";
 
 export type Soort = "login" | "nieuw" | "onderhoud" | "mislukt" | "geblokkeerd" | "wachtwoord" | "tweestap-aan" | "tweestap-uit" | "passkey-bij" | "passkey-weg" | "telefoon-bij" | "telefoon-weg" | "telefoon-nee"
-  | "app-bij" | "app-weg" | "sleutel-bij" | "sleutel-weg" | "uitgelogd" | "toestel-dicht" | "mail-open" | "mail-dicht" | "links-open" | "links-dicht" | "cloud-bij" | "cloud-weg" | "beheer-code" | "beheer-bij" | "server-bij" | "scheids-bij" | "scheids-weg" | "opslagstem-aan" | "opslagstem-uit" | "server-herstart" | "server-groter" | "resten-weg" | "bedrijf-bij" | "bedrijf-weg";
+  | "app-bij" | "app-weg" | "sleutel-bij" | "sleutel-weg" | "uitgelogd" | "toestel-dicht" | "mail-open" | "mail-dicht" | "links-open" | "links-dicht" | "cloud-bij" | "cloud-weg" | "beheer-code" | "beheer-bij" | "server-bij" | "scheids-bij" | "scheids-weg" | "opslagstem-aan" | "opslagstem-uit" | "server-herstart" | "server-groter" | "resten-weg" | "sleutel-bekeken" | "bedrijf-bij" | "bedrijf-weg";
 export interface Regel { id: string; at: number; soort: Soort; ip: string; apparaat: string; detail: string; aantal: number }
 
 /** "Chrome op Windows" in plaats van de lange naam die een browser over zichzelf opgeeft. */

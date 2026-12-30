@@ -10,6 +10,7 @@ import { bewakingControles } from "./bewaking.js";
 import { programmaCheck } from "./cluster/programmaronde.js";
 import { clusterService } from "./cluster/routes.js";
 import { telefoonKopieCheck } from "./zekerheid/telefoonkopie.js";
+import { kastjeControles } from "./kastje/gezond.js";
 import { thuisCheck } from "./zekerheid/thuiskopie.js";
 import { bereikCheck } from "./meldingen/bereik.js";
 import { mailSettings, ownAddress } from "./mail/instellingen.js";
@@ -86,6 +87,8 @@ export interface ClusterInfo {
   lastDrill: { ts: number; ok: boolean; /** Er viel niets terug te halen: geen fout, maar ook geen bewijs. */ leeg?: boolean; message: string } | null;
   recovery?: { kwijt?: { aantal: number; wat: string } | null; pendingBlobs: number; /** Daarvan nog maar op één server. */ alleenHier?: number; oldestPendingAt: number | null; verified: boolean; verifiedAt: number | null };
   drillEveryDays: number;
+  /** Draait deze cloud op een kastje thuis (src/kastje)? */
+  kastje?: boolean;
   /** Koos de eigenaar in het profiel bewust voor één back-up? */
   eenBackup?: boolean;
   dataReady: number;
@@ -395,6 +398,7 @@ export async function runChecks(cluster: ClusterInfo | null): Promise<Check[]> {
     else if (e && e.van > 0 && e.na === e.van) checks.push({ ...echt, status: "ok", detail: e.van === 1 ? "Je server draait een versie die echt van Eigen Cloud is" : "Al je servers draaien een versie die echt van Eigen Cloud is" });
   }
   checks.push(...(cluster.costs ?? []));
+  if (cluster.kastje) kastjeControles(checks, cluster.stores.length, !cluster.lastDrill || !!cluster.lastDrill.leeg);
   return checks;
 }
 

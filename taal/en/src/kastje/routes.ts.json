@@ -1,0 +1,10 @@
+{
+ "Je kastje is uitgezet in de app": "Your home box was turned off in the app",
+ "Van deze cloud kent het kastje de herstelsleutel niet. Die staat op het herstelblad dat je eerder maakte.": "The home box does not know the recovery key of this cloud. It is on the recovery sheet you made earlier.",
+ "Deze schijf zit niet meer aan je kastje. Kijk of de stekker goed vastzit.": "This drive is no longer connected to your home box. Check that the plug is firmly in place.",
+ "Je kastje start net op. Probeer het zo nog eens.": "Your home box is just starting up. Try again in a moment.",
+ "Je back-up gaat voortaan naar de schijf aan je kastje": "From now on your backup goes to the drive on your home box",
+ "Er gaat geen back-up meer naar de schijf aan je kastje": "Backups no longer go to the drive on your home box",
+ "Je kastje is opnieuw gestart in de app": "Your home box was restarted in the app",
+ "Deze cloud draait niet op een kastje.": "This cloud does not run on a home box."
+}

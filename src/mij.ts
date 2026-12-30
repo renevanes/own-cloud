@@ -10,6 +10,7 @@ import { gebruik, onderdelenAan, schermenVan, uitbreidbaar } from "./gebruik/ind
 import { heeftRegels } from "./beleid/index.js";
 import { gast, groepenVan } from "./groepen/index.js";
 import { eigenaarGevraagd } from "./eigenaar/index.js";
+import { opKastje } from "./kastje/host.js";
 import { heeftKinderen } from "./gezin/stil.js";
 import { overgezet } from "./bedrijfover/routes.js";
 import { bewaarDagen, KORTST } from "./prullenbak.js";
@@ -44,6 +45,7 @@ export const overMij = (id: number, persoon: number) => ({
   ...(samenAan() && !gast(persoon) ? { veiligwerken: true } : {}),
   ...(vertrekGevraagd(id) ? { vertrek: true } : {}),
   ...(eigenaarGevraagd(id) ? { eigenaarGevraagd: true } : {}),
+  ...(id === OWNER_ID && opKastje() ? { kastje: true } : {}),
   ...(heeftRegels(id) ? { regels: true } : {}),
   ...(overgezet(persoon) ? { overgezet: true } : {}),
   ...((niet) => (niet.length ? { magNiet: niet } : {}))(magNiet(persoon)),

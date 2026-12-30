@@ -14,8 +14,9 @@ interface Omgeving { waarden: Map<string, Plek | null>; ouder: Omgeving | null }
 /** Leest een bestand uit web/, of geeft null als het er niet is. */
 export type Lees = (bestand: string) => string | null;
 
-/** `als`: alleen voor de eigenaar, wie kosten of het logboek ziet, in de app, of juist in een browser; `veiligwerken`: als de eigenaar dat aanzette. */
-export type Als = "eigenaar" | "kosten" | "logboek" | "app" | "browser" | "veiligwerken";
+/** `als`: alleen voor de eigenaar, wie kosten of het logboek ziet, in de app, of juist in een browser; `veiligwerken`: als de eigenaar dat aanzette;
+ * `kastje` en `gehuurd`: op een kastje thuis, of juist op servers bij een aanbieder. */
+export type Als = "eigenaar" | "kosten" | "logboek" | "app" | "browser" | "veiligwerken" | "kastje" | "gehuurd";
 export interface Ruw { scherm: string; soort: "scherm" | "kop" | "keuze" | "knop"; kop: string; titel: string; uitleg: string; als: Als[]; naar?: string;
   /** Hoe de titel ook kan luiden, bijvoorbeeld als iets al aan staat. */
   anders?: string[] }

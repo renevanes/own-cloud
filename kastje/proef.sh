@@ -1,0 +1,26 @@
+#!/bin/bash
+# De proef met het echte bestand voor het kastje: aanzetten in een nagebootste computer (pc) of in een eigen hokje op een ARM-machine (pi), en dan alles doen
+# wat iemand thuis doet (test/kastje/proef.ts). Alleen voor GitHub Actions; als root.   kastje/proef.sh pi|pc <map met het bestand>
+set -euo pipefail
+SOORT=$1; UIT=$2; HIER="$(cd "$(dirname "$0")" && pwd)"; export BEELDEN="$UIT/beelden"; mkdir -p "$BEELDEN"; P="$UIT/$SOORT-proef.img"
+cp --sparse=always "$UIT/$SOORT.img" "$P"
+if [ "$SOORT" = pc ]; then
+  "$HIER/proefklaar.sh" "$P" 1 10.0.2.2:5000; truncate -s 24G "$P" # een grotere schijf dan het bestand: het kastje hoort die zelf in gebruik te nemen
+  USB="$UIT/usb.img"; truncate -s 9G "$USB"; echo 'type=7' | sfdisk -q "$USB"; L=$(losetup -fP --show "$USB"); udevadm settle; mkfs.exfat -L Reisschijf "${L}p1" >/dev/null; losetup -d "$L"
+  export USB QMP="$UIT/qmp.sock" ADRES=https://127.0.0.1:8443
+  qemu-system-x86_64 -machine q35,accel=kvm -cpu host -smp 4 -m 4096 -bios /usr/share/ovmf/OVMF.fd -display none -vga std -serial "file:$UIT/serieel.log" -qmp "unix:$QMP,server,nowait" \
+    -drive "file=$P,format=raw,if=none,id=sys,cache=unsafe" -device ich9-ahci,id=sata -device ide-hd,drive=sys,bus=sata.0,bootindex=1 \
+    -netdev user,id=net,hostfwd=tcp:127.0.0.1:8443-:443,hostfwd=tcp:127.0.0.1:8080-:80 -device e1000e,netdev=net \
+    -device qemu-xhci,id=usb -drive "file=$USB,format=raw,if=none,id=usbdata" -device usb-storage,id=usbschijf,drive=usbdata,bus=usb.0 &
+else
+  # Zonder eigen netwerk, en zonder de regels van Docker: het hokje deelt het netwerk met deze machine, waar ook een Docker draait.
+  "$HIER/proefklaar.sh" "$P" 2 localhost:5000 '{"bridge":"none","iptables":false,"ip6tables":false}'
+  L=$(losetup -fP --show "$P"); udevadm settle; M=$(mktemp -d); mount "${L}p2" "$M"; mount "${L}p1" "$M/boot/firmware"; export ADRES=https://127.0.0.1
+  # Bij een herstart stopt het hokje met code 133; dan zetten we het weer aan, zoals een echt kastje dat zelf doet.
+  hokje() { while :; do systemd-nspawn -q --keep-unit --boot -D "$M" --machine=kastje --capability=all --system-call-filter="add_key keyctl bpf" --bind=/dev/fuse --console=passive --kill-signal=SIGRTMIN+3 >> "$UIT/serieel.log" 2>&1 || true; sleep 1; done; }
+  hokje &
+fi
+BAAN=$!; trap 'kill $BAAN 2>/dev/null || true' EXIT
+goed=0; (cd "$HIER/.." && npx tsx test/kastje/proef.ts) || goed=1
+[ "$goed" = 0 ] || { tail -c 4000 "$UIT/serieel.log" || true; [ "$SOORT" = pc ] || journalctl -D "$M/var/log/journal" --no-pager -n 150 || true; }
+exit $goed

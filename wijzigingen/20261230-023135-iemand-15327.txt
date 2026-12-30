@@ -1,0 +1,1 @@
+Je cloud is klaar om thuis op een kastje te draaien, zoals een Raspberry Pi of een kleine computer. Het bestand waarmee je zelf begint, en het koppelen in de app, komen in een volgende versie
