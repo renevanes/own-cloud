@@ -2,7 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { meet, meetVenster, volgLaden } from "../helpers/kaders.js";
 import { schermen } from "../helpers/hoogte.js";
 import { ADRES } from "./adres.js";
-import { inTaal } from "./toestel.js";
+import { inTaal, naarRust } from "./toestel.js";
 import { vensterDicht } from "../helpers/vensterdicht.js";
 
 const fouten: string[] = [];
@@ -46,6 +46,17 @@ test("apparaten: erbij zetten, geven, melden dat iets stuk is en weer innemen", 
   await vak.getByRole("button", { name: "Wegbrengen voor reparatie" }).click(); await dlg.locator("[name=reden]").fill("Nieuw scherm"); await dlg.locator("button.primary").click(); await vensterDicht(page); await expect(vak.locator(".ap-stand")).toContainText("Is in reparatie"); await vak.getByRole("button", { name: "Terug van reparatie" }).click(); await expect(vak.locator(".ap-stand")).toContainText("Is bij Sanne <b>");
   await vak.getByRole("button", { name: "Aan iemand anders geven" }).click(); await beeld(page, "geven"); await dlg.getByLabel("Tim").check(); await dlg.locator("button.primary").click(); await vensterDicht(page); await expect(vak.locator(".ap-stand")).toContainText("Is bij Tim"); await vak.getByText("Wat ermee gebeurde").click(); await expect(vak.locator(".ap-verloop")).toContainText("brengt het weg voor reparatie: Nieuw scherm");
   await vak.getByRole("button", { name: "Is terug, op voorraad" }).click(); await expect(vak.locator(".ap-stand")).toContainText("Ligt op voorraad"); await sanne.goto("/#deel/apparaten"); await expect(haar).toContainText("Er staat nog geen apparaat op jouw naam"); await sanne.context().close(); expect(fouten).toEqual([]);
+});
+
+test("apparaten: Van mij opent ook als er niets op jouw naam staat, wie snel verder tikt blijft waar hij is, en in het Engels blijft de app te vinden", async ({ page, request }) => {
+  await page.addInitScript(volgLaden); await request.post("/__test/reset"); await login(page); await stuur(page, "PUT", "/api/gebruik", { soort: "bedrijf" }); await stuur(page, "POST", "/api/apparaten", { naam: "Printer hal", soort: "printer", plek: "Hal", user_id: null, stand: "gebruik" });
+  await page.goto("/#deel/apparaten"); await page.reload(); const vak = page.locator("[data-deel=apparaten]"), deel = (naam: string) => vak.locator(".ds-delen a", { hasText: naam }); await expect(vak.locator(".file-row")).toHaveCount(1); await expect(deel("Alle apparaten")).toHaveAttribute("aria-current", "page");
+  await deel("Van mij").click(); await expect(vak).toContainText("Er staat nog geen apparaat op jouw naam"); await expect(deel("Van mij")).toHaveAttribute("aria-current", "page"); await deel("Alle apparaten").click(); await expect(vak.locator(".file-row")).toHaveCount(1);
+  // De cloud antwoordt traag, en je bent al ergens anders.
+  let laat = () => {}; const straks = new Promise<void>((r) => { laat = r; }); await naarRust(page, "#agenda"); await page.context().route("**/api/apparaten/stand", async (r) => { await straks; await r.fallback(); });
+  const vraag = page.waitForRequest("**/api/apparaten/stand"), klaar = page.waitForResponse("**/api/apparaten/stand"); await page.evaluate(() => { location.hash = "#deel/apparaten"; }); await vraag; await naarRust(page, "#notities"); laat(); await (await klaar).finished(); await page.evaluate(() => (window as any).stil()); expect(await page.evaluate(() => location.hash)).toBe("#notities");
+  // Soort gebruik leest opnieuw welke apps aan staan. In het Engels is de naam van deze app ook een gewoon woord.
+  const en = await inTaal(page, "en"); await naarRust(en, "#instellingen/gebruik"); await expect(en.locator(".settings-sec[data-sec=gebruik] [value=bedrijf]")).toBeChecked(); await en.evaluate(() => { location.hash = "#deel/apparaten"; }); await expect(en.locator("[data-deel=apparaten] .file-row")).toHaveCount(1); await en.context().close();
 });
 
 test("apparaten: alles past op een smalle telefoon, ook met lange namen en in het Engels", async ({ browser, request }) => {
