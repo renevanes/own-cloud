@@ -31,7 +31,7 @@ test("acht bestanden wachten samen op een trage schijf, en tellen pas als ze vas
   const klem = t.mock.method(fs, "fsyncSync");
 
   const m = { id: "n-a", kind: "data", clusterUrl: `http://127.0.0.1:${(srv.address() as AddressInfo).port}` };
-  const svc: any = { dataDir: map, db, fetchQueue: new Set(inhoud.keys()), fetchPause: 0, inArchief: new Map(), fetching: new Map(), zoektocht: new Zoektocht(), stores: [], keys: { cluster: key, blobs: key }, self: { id: "n-b" },
+  const svc: any = { dataDir: map, db, fetchQueue: new Set(inhoud.keys()), fetchPause: 0, inArchief: new Map(), fetching: new Map(), zoektocht: new Zoektocht(), stores: [], bronnen: [], keys: { cluster: key, blobs: key }, self: { id: "n-b" },
     elders: { terug: () => false, has: () => false }, raft: { role: "follower", members: [m], leader: () => m, isLeader: () => false, peers: new Map() }, getSetting: () => undefined, due: () => false };
   const klaar: number[] = []; svc.fetchBlob = (rel: string) => fetchBlob(svc, rel).then((ok) => { klaar.push(vast); return ok; });
   await fetchSome(svc);
