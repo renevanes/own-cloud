@@ -13,7 +13,7 @@ const STANDAARD = { letters: "ja" };
 /** Na de g: de letter, een spatie en de naam. In het Engels staan er andere letters voor. */
 const NAAR = {
   vandaag: "v Vandaag", mail: "m Mail", agenda: "a Agenda", fotos: "f Foto's", bestanden: "b Bestanden", taken: "t Taken", notities: "n Notities", contacten: "c Contacten",
-  "deel/chat": "h Chat", thuis: "g Gezin", werk: "w Werk", assistent: "s Assistent", meldingen: "l Meldingen", meer: "e Meer", instellingen: "i Instellingen",
+  "deel/chat": "h Chat", "deel/wiki": "k Wiki", thuis: "g Gezin", werk: "w Werk", assistent: "s Assistent", meldingen: "l Meldingen", meer: "e Meer", instellingen: "i Instellingen",
 };
 /** Hoe een toets heet in het overzicht. */
 const NAAM = { Escape: "Esc", ArrowLeft: "←", ArrowRight: "→" };

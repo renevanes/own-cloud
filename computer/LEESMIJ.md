@@ -18,7 +18,9 @@ werkt door zonder verbinding. Geschreven in Go: één bestand, niets extra's te 
 1. **Nooit iets overschrijven of weggooien wat het programma niet kende.** Elke opdracht aan de cloud zegt wat er volgens ons stond; is dat
    anders, dan weigert de cloud en kijken we opnieuw. Op de schijf net zo: vlak voor het vervangen kijken we of het bestand nog hetzelfde is.
 2. **Aan twee kanten gewijzigd: beide blijven staan.** Die van de computer krijgt "(andere versie van Laptop 2026-12-27)" in de naam.
-3. **Veel tegelijk weg: eerst vragen.** Standaard vanaf 50 bestanden. Is de hele map weg, dan is dat nooit een opdracht: we stoppen en zeggen het.
+3. **Veel tegelijk weg of anders: eerst vragen.** Standaard vanaf 50 bestanden, in beide richtingen. Bij een andere inhoud telt elk bestand één keer per
+   uur; wie zegt dat het klopt, hoeft dat uur niet weer te antwoorden. Een vraag blijft staan na opnieuw starten (`Vraagt` in `geheugen.go`). Is de hele map
+   weg, dan is dat nooit een opdracht: we stoppen en zeggen het. Houdt de cloud alles van deze computer tegen (`src/ineens`), dan proberen we het elke minuut.
 4. **Wat hier weggaat omdat het in de cloud weg is, blijft nog een maand in `.eigencloud/weg`.** In de cloud is er de prullenbak.
 5. **Een wachtwoord komt nooit in dit programma.** Koppelen gaat via de browser (`src/computers/koppelen.ts`); de computer krijgt een eigen
    sleutel die alleen bij bestanden kan. Op Windows staat die op slot met het account (DPAPI), elders in een bestand dat alleen jij leest.

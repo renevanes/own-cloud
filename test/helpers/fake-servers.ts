@@ -137,7 +137,9 @@ export function fakeServers(token = "dienst-token", extra: { bucket?: (naam: str
     if (p === "/upc/account/sub" && c.method === "POST") {
       const s = c.body.sub_account;
       if (!s.username || !s.password || !s.email || !s.phone || accounts.has(s.username)) return [400, { error: { error_code: "INVALID", error_message: "invalid" } }];
-      accounts.set(s.username, s); return [201, { account: { username: s.username } }];
+      // De echte API weigert het zonder deze lijst, ook al noemt de documentatie hem niet verplicht (gezien op 30-12-2026).
+      if (!Array.isArray(s.ip_filters?.ip_filter)) return [400, { error: { error_code: "IP_FILTERS_INVALID", error_message: "The attribute ip_filters has an invalid value." } }];
+      accounts.set(s.username, s); return [204, null];
     }
     if ((m = /^\/upc\/account\/sub\/([a-z0-9]+)$/.exec(p)) && c.method === "DELETE") return accounts.delete(m[1]) ? [204, null] : [404, { error: { error_message: "not found" } }];
     // Alleen Frankfurt heeft een prijs; elders is hij onbekend.

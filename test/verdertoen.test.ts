@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
-import { api, servers, waitFor } from "./helpers/cluster.js";
+import { api, inOpslag, servers, waitFor } from "./helpers/cluster.js";
 
 const base = fs.mkdtempSync(path.join(os.tmpdir(), "verdertoen-"));
 Object.assign(process.env, { EIGEN_CONSOLE_LOCAL: "1", EIGEN_VAULT: path.join(base, "kluis.json"), CLUSTER_FAST: "1", EIGEN_AANBIEDERS_URL: "http://127.0.0.1:1/" });
@@ -31,7 +31,8 @@ test("ingebroken: verder op een andere plek, zoals het voor de inbraak was", { s
   const inloggen = async (url: string) => (await waitFor("inloggen", async () => { const r = await api(url, "/api/login", { method: "POST", body: { password: "mijn-cloud-wachtwoord" } }); return r.status === 200 && r; })).json.token as string;
   const token = await inloggen(eerst.appUrl), schrijf = async (titel: string) => assert.equal((await api(eerst.appUrl, "/api/notities", { method: "POST", token, body: { titel, tekst: "x" } })).status, 200);
   const titels = async (url: string, tk: string) => (await api(url, "/api/notities", { token: tk })).json.items.map((n: { titel: string }) => n.titel).sort();
-  await schrijf("Van mij"); await wacht(6000); const moment = Date.now(); await wacht(1500); await schrijf("Van de inbreker"); await wacht(6000);
+  // De opslag kent alleen hele seconden, dus het moment ligt ruim een seconde na wat er nog in moet staan.
+  await schrijf("Van mij"); await inOpslag(eerst.appUrl, token); await wacht(1500); const moment = Date.now(); await wacht(1500); await schrijf("Van de inbreker"); await inOpslag(eerst.appUrl, token);
   assert.deepEqual(await titels(eerst.appUrl, token), ["Van de inbreker", "Van mij"]);
 
   // Zonder dat je zegt dat er is ingebroken begint er niets naast een cloud die gewoon draait.
@@ -47,6 +48,6 @@ test("ingebroken: verder op een andere plek, zoals het voor de inbraak was", { s
   const tokenNa = await inloggen(na.appUrl); assert.deepEqual(await titels(na.appUrl, tokenNa), ["Van mij"]); assert.equal(alle().length, oud + 1, "de oude servers blijven staan");
   // De oude cloud neemt niets meer aan, en de nieuwe gaat gewoon door, ook na een herstart en met de back-up van nu.
   await waitFor("de oude cloud gaat op slot", async () => (await api(eerst.appUrl, "/api/notities", { method: "POST", token, body: { titel: "Te laat", tekst: "x" } }).catch(() => ({ status: 503 }))).status !== 200, 90_000);
-  assert.equal((await api(na.appUrl, "/api/notities", { method: "POST", token: tokenNa, body: { titel: "Van daarna", tekst: "x" } })).status, 200); await wacht(7000);
+  assert.equal((await api(na.appUrl, "/api/notities", { method: "POST", token: tokenNa, body: { titel: "Van daarna", tekst: "x" } })).status, 200); await inOpslag(na.appUrl, tokenNa); await wacht(1500);
   const later = await goed("POST", "/api/verder/moment", { moment: Date.now() }); assert.ok(later.tot > b.tot + 10_000, "wat de nieuwe cloud bewaart telt weer mee"); assert.deepEqual(await titels(na.appUrl, tokenNa), ["Van daarna", "Van mij"]);
 });

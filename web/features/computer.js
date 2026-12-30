@@ -21,7 +21,7 @@ const UITLEG = `<details class="files-uitleg"><summary>Zo werkt het</summary><ul
   <li>Wat op je computer staat werkt ook zonder internet. Daarna wordt het vanzelf gelijk.</li>
   <li>Weinig ruimte op je Windows-computer? Kies dan Pas ophalen als je iets opent. Je ziet al je bestanden, en de inhoud komt pas als je er een opent.</li>
   <li>Is een bestand aan twee kanten gewijzigd? Dan blijven beide versies staan.</li>
-  <li>Gaan er veel bestanden tegelijk weg, dan vraagt het programma eerst of dat klopt.</li>
+  <li>Gaan er veel bestanden tegelijk weg of veranderen ze, dan vraagt het programma eerst of dat klopt.</li>
   <li>Je kiest zelf welke mappen meedoen, en kunt ook een map toevoegen die al op je computer staat.</li>
   <li>De computer krijgt een eigen sleutel, die alleen bij je bestanden kan.</li></ul></details>`;
 

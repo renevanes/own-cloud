@@ -13,16 +13,16 @@ import { melding } from "./melding.js";
 const SOORT = { bericht: "Mail", afspraak: "Afspraken", taak: "Taken", contact: "Contacten", notitie: "Notities", bestand: "Bestanden en mappen", foto: "Foto's", album: "Albums" };
 const BEELD = { bericht: "mail", afspraak: "agenda", taak: "taken", contact: "contacten", notitie: "notitie", bestand: "map", foto: "foto", album: "foto" };
 /** Wat in zijn geheel kan. Een map en een album staan ook tussen de losse dingen; de andere kent de server als geheel (src/omgevingen/geheel.ts). */
-const HEEL = { postvak: "Postvakken", agenda: "Agenda's", takenlijst: "Takenlijsten", adresboek: "Adresboeken", bestand: "Mappen", album: "Albums", elders: "In een andere cloud of dienst", groep: "Groepen" };
-const EEN = { agenda: "Agenda", takenlijst: "Takenlijst", adresboek: "Adresboek", bestand: "Map", album: "Album", elders: "Andere cloud of dienst", groep: "Groep" };
-const HEEL_BEELD = { postvak: "mail", agenda: "agenda", takenlijst: "taken", adresboek: "contacten", bestand: "map", album: "foto", elders: "wolk", groep: "personen" };
+const HEEL = { postvak: "Postvakken", agenda: "Agenda's", takenlijst: "Takenlijsten", adresboek: "Adresboeken", bestand: "Mappen", album: "Albums", elders: "In een andere cloud of dienst", groep: "Groepen", wiki: "Wikiruimtes" };
+const EEN = { agenda: "Agenda", takenlijst: "Takenlijst", adresboek: "Adresboek", bestand: "Map", album: "Album", elders: "Andere cloud of dienst", groep: "Groep", wiki: "Wikiruimte" };
+const HEEL_BEELD = { postvak: "mail", agenda: "agenda", takenlijst: "taken", adresboek: "contacten", bestand: "map", album: "foto", elders: "wolk", groep: "personen", wiki: "wiki" };
 /** Wat je ook kunt kopiëren. Een mail, foto of album blijft er één: je ziet hem alleen ergens anders. */
 const KOPIE = new Set(["afspraak", "taak", "contact", "notitie", "bestand"]);
 /** Waar het in komt, en wat er gebeurt als er in die omgeving nog geen is. */
 const PLEK = { afspraak: "agenda", taak: "takenlijst", contact: "adresboek", bestand: "bestand" };
 const KOMT = { afspraak: "Krijgt daar een nieuwe agenda", taak: "Krijgt daar een nieuwe lijst", contact: "Krijgt daar een nieuw adresboek" };
 const UITLEG = { bericht: "Het hele gesprek gaat mee, ook nieuwe antwoorden. De mail blijft in hetzelfde postvak.", album: "Je eigen foto's uit dit album gaan mee.", map: "Alles in de map gaat mee.", reeks: "De hele reeks gaat mee.",
-  postvak: "Alle mail gaat mee, ook wat er nog bij komt. Je adres blijft hetzelfde.", agenda: "Alle afspraken gaan mee, ook nieuwe.", takenlijst: "Alle taken gaan mee, ook nieuwe.", adresboek: "Alle contacten gaan mee, ook nieuwe.", groep: "Alles van deze groep gaat mee." };
+  postvak: "Alle mail gaat mee, ook wat er nog bij komt. Je adres blijft hetzelfde.", agenda: "Alle afspraken gaan mee, ook nieuwe.", takenlijst: "Alle taken gaan mee, ook nieuwe.", adresboek: "Alle contacten gaan mee, ook nieuwe.", groep: "Alles van deze groep gaat mee.", wiki: "Alle pagina's gaan mee, ook nieuwe." };
 const TIJD = { "": "Altijd", maand: "Laatste 30 dagen", jaar: "Dit jaar", vorig: "Vorig jaar", ouder: "Ouder dan vorig jaar", zelf: "Zelf kiezen" };
 /** Bij deze aanbieders heeft iedereen een adres: dan zegt het deel na het apenstaartje niets over een bedrijf. */
 const IEDEREEN = /^(gmail|googlemail|outlook|hotmail|live|msn|icloud|me|mac|yahoo|proton|protonmail|pm|gmx|aol|ziggo|kpnmail|kpnplanet|planet|hetnet|home|xs4all|casema|upcmail|chello|telfort|tele2|solcon|zonnet|quicknet|online|caiway|zeelandnet)\.[a-z.]+$/;

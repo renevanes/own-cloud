@@ -37,7 +37,8 @@ microfoon=mic rekenblad=file-spreadsheet presentatie=presentation tegels=layout-
 munt=coins spaarpot=piggy-bank paraplu=umbrella bliksem=zap altijd=infinity kroon=crown lamp=lightbulb meter=gauge
 lagen=layers hand=hand hart=heart taal=languages letters=a-large-small sorteer=arrow-down-a-z gereedschap=wrench hamer=gavel medaille=award
 handtekening=signature zandloper=hourglass werk=briefcase-business route=route dubbel=combine schemer=sun-moon minder=trending-down
-vlag=flag atoom=atom verloop=chart-line hoeken=square-round-corner verband=waypoints kopjes=heading""".split()
+vlag=flag atoom=atom verloop=chart-line hoeken=square-round-corner verband=waypoints kopjes=heading wiki=library-big
+citaat=text-quote code=code doorhalen=strikethrough genummerd=list-ordered inspringen=list-indent-increase uitspringen=list-indent-decrease streep=separator-horizontal inhoud=table-of-contents omlaag=chevron-down omhoog=arrow-up sjabloon=layout-template min=minus""".split()
 # Getekend voor Eigen Cloud: dit staat niet in Lucide.
 EIGEN = {"samenvatten": '<path d="M4 5h16"/><path d="M4 10h16"/><path d="M4 15h9"/><path d="m17 15 1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1z"/>'}
 # Een vlak achter de lijnen (klasse v), dat alleen te zien is bij een stijl die het kleurt: de hoeveelste vorm van de tekening zelf, of een eigen vorm.

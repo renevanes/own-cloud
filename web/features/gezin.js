@@ -37,13 +37,13 @@ export function createGezin({ api, esc, me, cloudalbums, omgevingen, reloadShare
   // ───────── Uitnodigingen ─────────
 
   let invites = [];
-  const boxes = { calendar: ["#calInvites", "de agenda"], album: ["#photoInvites", "het album"], tasklist: ["#taskInvites", "de takenlijst"], note: ["#noteInvites", "de notitie"], addressbook: ["#contactInvites", "het adresboek"] };
+  const boxes = { calendar: ["#calInvites", "de agenda"], album: ["#photoInvites", "het album"], tasklist: ["#taskInvites", "de takenlijst"], note: ["#noteInvites", "de notitie"], addressbook: ["#contactInvites", "het adresboek"], wiki: ["#wikiInvites", "de wikiruimte"] };
   /** Openstaande uitnodigingen ophalen en boven de agenda en de foto's tonen. */
   async function refresh() {
     const all = await api("/api/sharing").catch(() => null); if (!all || !me()) return;
     invites = all.filter((s) => s.member_id === me().id && s.status === "invited");
     for (const [kind, [box, what]] of Object.entries(boxes)) {
-      const el = document.querySelector(box), mine = invites.filter((s) => s.kind === kind);
+      const el = document.querySelector(box), mine = invites.filter((s) => s.kind === kind); if (!el) continue; // een app uit de winkel is er pas als je hem opent
       el.innerHTML = mine.map((s) => `<div class="uitnodig-balk"><span class="grow"><b>${esc(s.owner)}</b> wil ${what} <b>${esc(s.name)}</b> met je delen.</span><span><button type="button" class="ghost" data-nee="${esc(s.id)}">Nee</button><button type="button" class="primary" data-ja="${esc(s.id)}">Aannemen</button></span></div>`).join("");
       el.onclick = async (e) => {
         const b = e.target.closest("[data-ja],[data-nee]"); if (!b) return;
@@ -195,4 +195,4 @@ export function createGezin({ api, esc, me, cloudalbums, omgevingen, reloadShare
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */
-export const onderdeel = { maak: (c, delen) => createGezin({ ...c, cloudalbums: () => delen.cloudalbums, omgevingen: () => delen.omgevingen, afdruk: () => delen.agendaafdruk.kies(), aangenomen: async (soort) => { await ({ tasklist: delen.taken, note: delen.notities, addressbook: delen.contacts })[soort]?.ververs(); } }) };
+export const onderdeel = { maak: (c, delen) => createGezin({ ...c, cloudalbums: () => delen.cloudalbums, omgevingen: () => delen.omgevingen, afdruk: () => delen.agendaafdruk.kies(), aangenomen: async (soort) => { await ({ tasklist: delen.taken, note: delen.notities, addressbook: delen.contacts, wiki: delen.uitbreidingen })[soort]?.ververs(); } }) };

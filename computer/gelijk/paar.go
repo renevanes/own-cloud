@@ -31,7 +31,7 @@ type Wolk interface {
 
 // Regels die iemand zelf kan kiezen.
 type Regels struct {
-	Vraag    int    // vanaf zoveel bestanden tegelijk weggooien vragen we eerst; 0 = nooit vragen
+	Vraag    int    // vanaf zoveel bestanden tegelijk weggooien of veranderen vragen we eerst; 0 = nooit vragen
 	Bewaar   int    // zoveel dagen blijft hier staan wat het programma weghaalde
 	Computer string // staat in de naam van een andere versie
 	Engels   bool
@@ -70,6 +70,10 @@ type Paar struct {
 	vermist   map[int64]time.Time
 	mis       map[string]*Misser
 	recent    [2][]tel
+	over      [2]map[int64]time.Time // deze bestanden kregen net een andere inhoud, en dat ging gewoon door
+	vrij      [2]time.Time           // tot dan hoeven we over andere inhoud niet weer te vragen
+	tegen     time.Time              // tot dan laten we de cloud met rust: hij houdt alles van deze computer tegen
+	houdt     bool
 	straks    time.Time
 	opgeruimd time.Time
 	elders    map[int64]bool      // leeg bestand op een plek die we negeren
@@ -80,8 +84,8 @@ type Paar struct {
 	taken []*taak
 	klaar []uitslag
 	wek   chan struct{}
-	keus  [2]map[int64]bool // antwoord op de vraag: deze mogen weg
-	terug [2]bool
+	keus  [4]map[int64]bool // antwoord op de vraag: deze mogen weg, of deze andere inhoud mag door
+	terug [4]bool
 	wens  map[int64]Hoe // zie Kies
 	toe   Toestand
 	lijst []Gebeurtenis
@@ -97,13 +101,15 @@ type tel struct {
 	n       int
 }
 
-// Richting van weggooien.
+// Richting van weggooien, en van een andere inhoud.
 const (
-	InCloud = 0 // hier weggegooid, moet ook in de cloud weg
-	Hier    = 1 // in de cloud weggegooid, moet ook hier weg
+	InCloud       = 0 // hier weggegooid, moet ook in de cloud weg
+	Hier          = 1 // in de cloud weggegooid, moet ook hier weg
+	AndersInCloud = 2 // hier veranderd, moet ook in de cloud veranderen
+	AndersHier    = 3 // in de cloud veranderd, moet ook hier veranderen
 )
 
-// Vraag: er is zoveel weggegooid dat we eerst willen weten of dat klopt.
+// Vraag: er is zoveel weggegooid of veranderd dat we eerst willen weten of dat klopt.
 type Vraag struct {
 	Richting    int      `json:"richting"`
 	Aantal      int      `json:"aantal"`
@@ -300,11 +306,11 @@ func (p *Paar) Toestand() Toestand {
 	return t
 }
 
-// Beslis is het antwoord op een Vraag: ja = ook weg, nee = zet terug.
+// Beslis is het antwoord op een Vraag: ja = ook weg of ook veranderen, nee = zet terug.
 func (p *Paar) Beslis(richting int, ja bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if richting != InCloud && richting != Hier {
+	if richting < InCloud || richting > AndersHier {
 		return
 	}
 	for _, v := range p.toe.Vragen {

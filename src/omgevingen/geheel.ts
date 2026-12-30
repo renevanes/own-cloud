@@ -15,7 +15,7 @@ import { plekVan, zetPlek, type Omgeving } from "./index.js";
 import { naarPlek, plekNu, plekTerug, type Stap } from "./leg.js";
 
 /** Mappen en albums gaan al in hun geheel (kiezen.ts), want daarvan staat er een in de lijst met losse dingen. */
-export const HEEL = ["postvak", "agenda", "takenlijst", "adresboek", "elders", "groep"] as const;
+export const HEEL = ["postvak", "agenda", "takenlijst", "adresboek", "wiki", "elders", "groep"] as const;
 export type Heel = (typeof HEEL)[number];
 export const isHeel = (soort: string): soort is Heel => (HEEL as readonly string[]).includes(soort);
 

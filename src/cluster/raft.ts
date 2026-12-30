@@ -1,6 +1,6 @@
 import { watWasTraag } from "../tragevragen.js";
 import fs from "node:fs";
-import { rpc, sleutelVoor } from "./transport.js";
+import { rpc } from "./transport.js";
 import { ConflictError, type Entry } from "./changelog.js";
 import { timings, type Member } from "./config.js";
 import { bevestigdOp, meerderheid, metTelefoon, stemmers, voorbij, type EerdereGroep } from "./stemmers.js";
@@ -171,7 +171,7 @@ export class RaftNode {
 
   /** Een bericht aan een ander lid. Een telefoon is niet te bellen: die hangt zelf aan de lijn, en heeft soms even nodig om wakker te worden. Je opslag ook niet (opslagstem/). */
   private vraag<T>(m: Member, bericht: unknown): Promise<T> {
-    if (!m.telefoon) return rpc<T>(sleutelVoor(this.key, m.kind), m.clusterUrl, bericht, this.t.rpcTimeout);
+    if (!m.telefoon) return rpc<T>(this.key, m.clusterUrl, bericht, this.t.rpcTimeout, m);
     return this.hooks.telefoons ? this.hooks.telefoons.vraag<T>(m.id, bericht, 3 * this.t.rpcTimeout) : Promise.reject(new Error("geen lijn met een telefoon"));
   }
 

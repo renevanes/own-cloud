@@ -145,6 +145,7 @@ function allowed(path, c) {
   if (c.notes && /^\/api\/(notities(?:\/\d+)?|taken(?:\/(?:\d+|lijsten))?)$/.test(path)) return true;
   if (c.work && /^\/api\/(klanten(?:\/[0-9a-f-]{36})?|uren(?:\/(?:klok|inzicht|voorstellen))?|ritten|facturen|inkoop)$/.test(path)) return true;
   if (c.chat && /^\/api\/chat(?:\/\d+|\/bijlage\/\d+\/klein)?$/.test(path)) return true;
+  if (c.wiki && /^\/api\/wiki(?:\/(?:ruimtes|paginas)\/\d+|\/bijlage\/\d+\/klein)?$/.test(path)) return true;
   if (c.files && /^\/api\/bestanden(?:\/\d+|\/gedeeld)?$/.test(path)) return true;
   return c.photos && /^\/api\/photos(?:\/(?:summary|tags|map|\d+\/(?:thumb|annotations)))?$/.test(path);
 }
@@ -452,7 +453,7 @@ self.addEventListener("message", (event) => {
         const user = await session(), current = await config();
         if (current?.identity !== identity(user)) await clear(!current || zelfde(current, user)); // wachtende wijzigingen van een ander gooit werkBij weg
         const choices = message.choices ?? {};
-        await table("meta", "put", { identity: identity(user), enabled: true, mail: !!choices.mail, calendar: !!choices.calendar, contacts: !!choices.contacts, notes: !!choices.notes, photos: !!choices.photos, work: !!choices.work, files: !!choices.files, chat: !!choices.chat, queue: !!choices.queue }, "config");
+        await table("meta", "put", { identity: identity(user), enabled: true, mail: !!choices.mail, calendar: !!choices.calendar, contacts: !!choices.contacts, notes: !!choices.notes, photos: !!choices.photos, work: !!choices.work, files: !!choices.files, chat: !!choices.chat, wiki: !!choices.wiki, queue: !!choices.queue }, "config");
         // Seed the account identity needed when reopening the shell offline.
         await rememberUser(user);
         value = { ok: true };

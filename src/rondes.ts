@@ -7,6 +7,7 @@
 import type { FastifyInstance } from "fastify";
 import { purgeAppbackups } from "./appbackups/routes.js";
 import { installAutomatisch } from "./automatisch/gebeurd.js";
+import { ineensRonde } from "./ineens/index.js"; import { installIneens } from "./ineens/tellen.js";
 import { automatischRonde } from "./automatisch/uitvoeren.js";
 import { bedrijfRonde } from "./bedrijfover/index.js";
 import { purgeLinks } from "./bestanden/delen.js";
@@ -72,10 +73,11 @@ import { stop as stopScanner } from "./virus/clamav.js";
 import { drainVirus, teDoen, virusRonde } from "./virus/ronde.js";
 import { ruimVondsten } from "./virus/routes.js";
 import { contactRonde } from "./werk/klanten.js";
+import { ruimWiki } from "./wiki/index.js";
 import { weekRonde } from "./werk/week.js";
 
 export function vasteRondes(app: FastifyInstance) {
-  installSeintjes(); installAutomatisch();
+  installSeintjes(); installAutomatisch(); installIneens();
   for (const start of [startDruk, startGdrive, startInpakken]) { const stop = start(); app.addHook("onClose", async () => stop()); }
 
   app.addHook("onClose", () => stopScanner());
@@ -105,7 +107,7 @@ export function vasteRondes(app: FastifyInstance) {
   elke(app, 30 * SEC, "bedrijf overzetten", () => bedrijfRonde());
   elke(app, 30 * SEC, "bijhouden", () => bijhoudenRonde());
   elke(app, MIN, "ondertekende pdf's", () => tekenRonde());
-  elke(app, MIN, "geheimen met een link", () => geheimRonde());
+  elke(app, MIN, "geheimen met een link", () => geheimRonde()); elke(app, MIN, "ineens veel", () => ineensRonde());
   elke(app, MIN, "archief", async () => { await terugRonde(); await zwaarRonde("kleinefotos", () => beeldRonde()); }); elke(app, UUR, "regels voor het archief", () => regelRonde());
   elke(app, MIN, "agenda volgen", () => volgRonde());
   elke(app, 5 * MIN, "boekhouden", () => drainBoekhouden());
@@ -124,6 +126,7 @@ export function vasteRondes(app: FastifyInstance) {
   elke(app, UUR, "taken opruimen", () => purgeTaken());
   elke(app, UUR, "kluis opruimen", () => purgeKluis());
   elke(app, UUR, "chat opruimen", () => ruimChat());
+  elke(app, UUR, "wiki opruimen", () => ruimWiki());
   elke(app, UUR, "verplaatst", () => ruimVerplaatst());
   elke(app, UUR, "back-ups van apps", () => purgeAppbackups());
   elke(app, UUR, "nabestaanden", () => nabestaandenRonde());

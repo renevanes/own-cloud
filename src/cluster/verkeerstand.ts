@@ -75,7 +75,7 @@ function telBij(svc: ClusterService, r: Pick<Rij, "maand" | "soort" | "id" | "aa
     .run({ uit: 0, binnen: 0, gratis: 0, naar_opslag: 0, naar_servers: 0, ...r });
 }
 
-const vraag = (svc: ClusterService, n: NodeRow) => (n.cluster_url ? rpc<Meterstand>(svc.keys.cluster, n.cluster_url, { type: "verkeer" }, 3000) : Promise.reject(new Error("geen adres")));
+const vraag = (svc: ClusterService, n: NodeRow) => (n.cluster_url ? rpc<Meterstand>(svc.keys.cluster, n.cluster_url, { type: "verkeer" }, 3000, n) : Promise.reject(new Error("geen adres")));
 
 /** Op de leider, elk uur. Een server die niet antwoordt, of dit nog niet kent, komt de volgende keer; zijn teller loopt door. */
 export async function verkeerRonde(svc: ClusterService, nu = Date.now(), haal: (n: NodeRow) => Promise<Meterstand | null> = async (n) => (n.id === svc.self.id ? meterstand() : vraag(svc, n).catch(() => null))) {

@@ -29,7 +29,7 @@ type Instellingen struct {
 	Wie      string         `json:"wie,omitempty"`
 	Paren    []gelijk.Keuze `json:"paren,omitempty"`
 	Opruimen []gelijk.Keuze `json:"opruimen,omitempty"` // doen niet meer mee, en moeten nog een gewone map worden
-	Vraag    int            `json:"vraag"`              // vanaf zoveel bestanden tegelijk weggooien eerst vragen; 0 = nooit
+	Vraag    int            `json:"vraag"`              // vanaf zoveel bestanden tegelijk weggooien of veranderen eerst vragen; 0 = nooit
 	Bewaar   int            `json:"bewaar"`             // dagen
 	Taal     string         `json:"taal"`               // nl, en, of leeg: die van de computer
 	Mee      bool           `json:"mee"`                // meestarten

@@ -308,13 +308,13 @@ func (r *ronde) laat() bool {
 // zelfdeLeeg: een leeg bestand dat we kennen. Kwam er in de cloud een nieuwe versie, dan wordt het daar een leeg bestand van.
 func (r *ronde) zelfdeLeeg(n *Knoop, c cloud.Rij) {
 	p, e := r.p, n.e
-	if e.Hol == 0 || e.Sinds != 0 || e.Komt != "" || n.mtime != e.Mtime || n.grootte != e.Grootte || n.inode != e.Inode {
+	if e.Hol == 0 || e.Sinds != 0 || e.Komt != "" || e.Vraagt != "" || n.mtime != e.Mtime || n.grootte != e.Grootte || n.inode != e.Inode {
 		m, ok := r.merk(n)
 		if !ok {
 			return
 		}
 		x := *e
-		x.Sha, x.Hol, x.Komt, x.Sinds, x.Mtime, x.Grootte, x.Inode = m.Sha, m.ID, "", 0, n.mtime, n.grootte, n.inode
+		x.Sha, x.Hol, x.Komt, x.Vraagt, x.Sinds, x.Mtime, x.Grootte, x.Inode = m.Sha, m.ID, "", "", 0, n.mtime, n.grootte, n.inode
 		n.e = p.g.Zet(x)
 		e = n.e
 	}
@@ -402,7 +402,9 @@ func (r *ronde) wees(n *Knoop) {
 	p := r.p
 	pad := p.toon(n)
 	if !r.mag(sleutelPad(pad)) {
-		p.mis[sleutelPad(pad)].net = true // het staat er nog
+		if m := p.mis[sleutelPad(pad)]; m != nil {
+			m.net = true // het staat er nog
+		}
 		return
 	}
 	m, ok := r.merk(n)

@@ -8,14 +8,14 @@ import { regels } from "../inlogregels.js";
 export type AppScope = "caldav" | "carddav" | "mail" | "bestanden" | "thuiskopie";
 
 /** Controleert een app-wachtwoord (uit Account → Beveiliging). Geeft gebruiker en rechten, of null. */
-export function appCredential(login: string, secret: string): { id: number; scopes: string[] } | null {
+export function appCredential(login: string, secret: string): { id: number; scopes: string[]; sleutel: string; naam: string } | null {
   if (!login || !secret || login.length > 320 || secret.length > 200) return null;
   const user = findLogin(login);
   if (!user || user.status !== "active") return null;
   const hash = crypto.createHash("sha256").update(secret).digest("hex");
-  const row = db.prepare("SELECT scopes, expires, generation FROM app_credentials WHERE hash=? AND user_id=?").get(hash, user.id) as { scopes: string; expires: number; generation: number } | undefined;
+  const row = db.prepare("SELECT id, label, scopes, expires, generation FROM app_credentials WHERE hash=? AND user_id=?").get(hash, user.id) as { id: string; label: string; scopes: string; expires: number; generation: number } | undefined;
   if (!row || row.expires <= Date.now() || row.generation !== user.sessionGen) return null;
-  return { id: user.id, scopes: regels.rechten.programma(user.id, JSON.parse(row.scopes) as string[]) };
+  return { id: user.id, scopes: regels.rechten.programma(user.id, JSON.parse(row.scopes) as string[]), sleutel: row.id, naam: row.label };
 }
 
 export function appCredentialFor(login: string, secret: string, scope: AppScope): number | null {

@@ -36,6 +36,7 @@ export const DINGEN: Record<DingSoort, Kind> = {
       .all(me, me, me) as Ding[]).map((b) => ({ ...b, nieuw: b.eigenaar === me }))],
     maak: (me, o) => Number(db.prepare("INSERT INTO adresboeken (user_id, name, gemaakt) VALUES (?,?,?)").run(me, o.naam, Date.now()).lastInsertRowid),
   },
+  wiki: { lijst: (me) => db.prepare(`SELECT id, name AS naam, user_id AS eigenaar FROM wiki_ruimtes WHERE deleted_at IS NULL AND (user_id = ? OR id IN ${gedeeld("wiki")}) ORDER BY user_id != ?, name COLLATE NOCASE, id`).all(me, me, me) as Ding[] },
   album: {
     lijst: (me) => db.prepare(`SELECT id, name AS naam, user_id AS eigenaar FROM albums WHERE user_id = ? OR id IN ${gedeeld("album")} ORDER BY user_id != ?, name COLLATE NOCASE, id`).all(me, me, me) as Ding[],
     na: (me, id, omgeving) => {
