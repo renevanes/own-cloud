@@ -16,6 +16,8 @@
 .versielijst li[data-stand="stil"] svg { color: var(--danger); }
 .versielijst .versie-nr { font-variant-numeric: tabular-nums; }
 /* Is de versie echt (features/echt.js). */
+[data-sec="techniek"] .feature-list .grow { min-width: 0; overflow-wrap: anywhere; }
+[data-sec="techniek"] > :is(.form-msg, .error):empty, #techniekDlg :is(.error, .muted, [data-plek]):empty { display: none; }
 #echtheid { margin-bottom: 16px; } #echtheid .noodhulp-vak { margin-top: 16px; } #echtheid .form-msg:empty { display: none; }
 .echt-lijst { list-style: none; margin: 0 0 12px; padding: 0; }
 .echt-lijst li { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }

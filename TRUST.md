@@ -31,6 +31,11 @@ sleutel zijn onderdeel van het vertrouwensmodel. De aanbiederinterface toont
 gezondheids-, herstel- en kostengegevens volgens medewerkersrollen; deze beperking
 van de interface verandert de mogelijkheden van een beheerder met serverrechten niet.
 
+Een technisch beheerder (`src/techniek`) krijgt geen serverrechten. Die persoon werkt alleen via vaste adressen van de cloud:
+bijwerken, back-ups maken en testen, en servers starten, vervangen, vergroten, erbij zetten of weghalen. De inhoud van
+iemand, sleutels van aanbieders en het wijzigen van mensen, domein of bewaartijden horen daar niet bij. Dat dwingt de server
+af, niet het scherm. Een beheerder kan de cloud wel tijdelijk onbereikbaar maken, bijvoorbeeld door hem opnieuw te starten.
+
 Delen geeft geaccepteerde lokale gebruikers de gekozen rechten op een agenda,
 album, map of bestand. Intrekken stopt volgende serververzoeken; het verwijdert geen kopie die iemand
 eerder heeft gedownload. Hetzelfde geldt voor een eerder gemaakte export.

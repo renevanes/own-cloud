@@ -6,6 +6,7 @@
  *   logboek      ziet wie waarbij kan en wat er gebeurde, en wijzigt niets
  *   onkosten     ziet goedgekeurde onkosten en houdt bij wat er is uitbetaald (src/onkosten)
  *   tickets      helpt aan elk loket zonder eigen groep (src/tickets)
+ *   techniek     houdt de cloud draaiend: updates, back-ups en servers, en nooit bij wat iemand bewaart (src/techniek)
  *
  * Een nieuw recht: zet het hier bij Recht, met naam en uitleg bij BEHEER in src/rechten/lijst.ts, en bescherm de route met requireRecht("…").
  */
@@ -19,9 +20,9 @@ import { OWNER_ID, listUsers } from "../users.js";
 
 export { rolMet, rolVan, zetRol } from "../rechten/stand.js";
 export const ROLLEN_FEATURE = "rollen-v1";
-export type Recht = "kosten" | "logboek" | "onkosten" | "tickets";
+export type Recht = "kosten" | "logboek" | "onkosten" | "tickets" | "techniek";
 
-export const heeftRecht = (userId: number, recht: Recht) => userId === OWNER_ID || rechtVoor(userId, `recht-${recht}`)?.mag === true || helptNu(userId); // noodhulp leest mee zolang het open staat
+export const heeftRecht = (userId: number, recht: Recht) => userId === OWNER_ID || rechtVoor(userId, `recht-${recht}`)?.mag === true || (recht !== "techniek" && helptNu(userId)); // noodhulp leest mee zolang het open staat, en heeft een eigen beheer (src/noodhulp)
 
 /** Iedereen die dit nu mag: de eigenaar, en wie het mag door een rol, een groep of omdat de eigenaar het apart instelde. */
 export const metRecht = (recht: Recht) => inEenKeer(() => listUsers().filter((u) => u.owner || (u.status === "active" && rechtVoor(u.id, `recht-${recht}`)?.mag === true)).map((u) => u.id));

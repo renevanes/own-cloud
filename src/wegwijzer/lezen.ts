@@ -15,8 +15,9 @@ interface Omgeving { waarden: Map<string, Plek | null>; ouder: Omgeving | null }
 export type Lees = (bestand: string) => string | null;
 
 /** `als`: alleen voor de eigenaar, wie kosten of het logboek ziet, in de app, of juist in een browser; `veiligwerken`: als de eigenaar dat aanzette;
- * `kastje` en `gehuurd`: op een kastje thuis, of juist op servers bij een aanbieder. */
-export type Als = "eigenaar" | "kosten" | "logboek" | "app" | "browser" | "veiligwerken" | "kastje" | "gehuurd";
+ * `techniek`: de eigenaar en wie het technisch beheer doet; `beheerder`: alleen wie dat naast de eigenaar doet; `kastje` en `gehuurd`: op een kastje thuis,
+ * of juist op servers bij een aanbieder. */
+export type Als = "eigenaar" | "kosten" | "logboek" | "app" | "browser" | "veiligwerken" | "techniek" | "beheerder" | "kastje" | "gehuurd";
 export interface Ruw { scherm: string; soort: "scherm" | "kop" | "keuze" | "knop"; kop: string; titel: string; uitleg: string; als: Als[]; naar?: string;
   /** Hoe de titel ook kan luiden, bijvoorbeeld als iets al aan staat. */
   anders?: string[] }
@@ -126,7 +127,7 @@ export class Lezer {
     const { n } = p, t = (k: Knoop) => this.tekst({ ...p, n: k }, diep + 1);
     /** Een deel dat maar voor sommige mensen op het scherm staat. */
     const als = (test: Knoop, uit: string, niet = false) => {
-      const s = p.m.bron.slice(test.start, test.end), a = /^!/.test(s) ? null : /^(is)?owner\b|\.owner\b|\beigenaar\b/i.test(s) ? "eigenaar" : /\bcosts\b/.test(s) ? "kosten" : /^(app|phone)\b/.test(s) ? "app" : null;
+      const s = p.m.bron.slice(test.start, test.end), a = /^!/.test(s) ? null : /^(is)?owner\b|\.owner\b|\beigenaar\b/i.test(s) ? "eigenaar" : /\bcosts\b/.test(s) ? "kosten" : /^(app|phone)\b/.test(s) ? "app" : /^beheerder\b/.test(s) ? "beheerder" : null;
       const v = niet ? (a === "app" ? "browser" : null) : a;
       return v && uit.trim() ? `<x-als v="${v}">${uit}</x-als>` : uit;
     };

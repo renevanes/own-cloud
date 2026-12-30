@@ -210,6 +210,7 @@
  "zette onderhoud vanuit GitHub uit": "turned off maintenance from GitHub",
  "{0} haalde een bestand van het slot van de virusscanner": "{0} unlocked a file the virus scanner had locked",
  "zei ja op een vraag over onderhoud": "said yes to a maintenance question",
+ "{0} wijzigde wat het technisch beheer extra mag kosten": "{0} changed what technical management may cost extra",
  "zei nee op een vraag over onderhoud": "said no to a maintenance question",
  "{0} haalde bij {1} een recht weg: {2}": "{0} removed a permission from {1}: {2}",
  "{0} maakte een opdracht om een eigen server toe te voegen": "{0} created a command to add an own server",

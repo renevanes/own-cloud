@@ -22,6 +22,8 @@ export const WEB = [
   { id: "geheim", deel: "server", naam: "Een geheim bericht openen", slot: "De sleutel staat alleen in de link, en de cloud kent hem niet.", risicos: ["link", "sleutels"], adressen: ["/d/geheim/:token"] },
   { id: "klanten", deel: "server", naam: "Pagina's voor klanten: offertes, uren, bestellen, vragenlijsten en de klantpagina", slot: "Een lange willekeurige link per klant of formulier, met een grens op wat er binnenkomt.", risicos: ["link", "invoer", "spam"],
     adressen: ["/d/klant/:token", "/d/offerte/:token", "/d/uren/:token", "/d/bestellen/:token", "/d/bestelling/:token", "/d/vragen/:token"] },
+  { id: "tickets", deel: "server", naam: "Iets melden bij een loket zonder account, en de eigen pagina van die melding", slot: "Dicht tot de eigenaar het per loket openzet. Een lange willekeurige link, die na het oplossen vanzelf stopt. Grenzen per bezoeker, per dag en op bestanden.",
+    risicos: ["link", "invoer", "spam"], adressen: ["/d/melden/:token", "/d/ticket/:token"] },
   { id: "tekenen", deel: "server", naam: "Een stuk ondertekenen en een handtekening nagaan", slot: "Een eigen link per persoon, die verloopt en een wachtwoord kan hebben.", risicos: ["link", "invoer"], adressen: ["/d/tekenen"] },
   { id: "afspraken", deel: "server", naam: "Een afspraak maken of samen een moment kiezen", slot: "Laat alleen vrije tijden zien, en heeft een grens per bezoeker.", risicos: ["link", "spam", "teveel"], adressen: ["/d/afspraak/:token", "/d/boeking/:token", "/d/samen/:token"] },
   { id: "agenda-link", deel: "server", naam: "Een agenda volgen in een ander programma", slot: "Een lange willekeurige link die de gebruiker zelf maakt en kan intrekken.", risicos: ["link"], adressen: ["/ical/:token/agenda.ics"] },

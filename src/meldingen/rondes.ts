@@ -9,7 +9,7 @@ import type { Check, Status } from "../health.js";
 import { afgehandeld, blocked, KEEP_MS, MAX_ROWS, meld, OPEN_SQL } from "./index.js";
 import { keuze, lees, minuten, stilOp, type Instellingen } from "./instellingen.js";
 import { vrijVanWerk } from "./werktijd.js";
-import { soort } from "./soorten.js";
+import { soort, techniek } from "./soorten.js";
 import { agendaWekkers, type Wekker } from "./wekkers.js";
 import { vertaalBericht } from "../taal/berichten.js";
 import { taalVoor } from "../taal/gebruiker.js";
@@ -136,5 +136,5 @@ export function meldGezondheid(eerder: Record<string, Status>, checks: Check[]) 
   // De namen van de controles zeggen wat er goed hoort te zijn ("Genoeg servers actief"); los in een melding leest dat verkeerd om.
   const zeg = (s: string) => vertaalBericht(taalVoor(OWNER_ID), s, { los: true }), titel = "Er is iets mis met je cloud";
   for (const id of actief()) meld(id, "cloud.gezondheid", id === OWNER_ID ? { vertaald: true, titel: zeg(titel), tekst: nieuw.length > 1 ? nieuw.map((c) => zeg(c.title)).join("\n") : `${zeg(nieuw[0].title)}: ${zeg(nieuw[0].detail)}`, link: "instellingen/gezondheid" }
-    : { titel, tekst: "De eigenaar van de cloud kan zien wat er is." });
+    : techniek.wie().includes(id) ? { titel, tekst: "Bij Technisch beheer zie je wat er is.", link: "instellingen/techniek" } : { titel, tekst: "De eigenaar van de cloud kan zien wat er is." });
 }

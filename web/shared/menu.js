@@ -7,7 +7,7 @@
  *   sec   opent #instellingen/<sec>: een scherm van een onderdeel, of een lijst uit MENU zelf
  *   naar  een ander adres in de app; klik: knop om daar te gebruiken; plek: waar het scherm naartoe schuift
  *   doe   een handeling (features/menu.js)
- *   als   voor wie: eigenaar, lid (juist niet de eigenaar), kosten, logboek (eigenaar en controleur), groep (zit in een groep), kinderen (is ouder in een gezin), noodhulp (aangewezen door de eigenaar), vertrek (gevraagd om over te dragen), veiligwerken (de eigenaar zette het aan bij Compliance), gevraagd (om eigenaar te worden), regels (er geldt een regel voor je), bedrijf (eigenaar, met bedrijf als soort gebruik), klant (abonnement bij een aanbieder), cluster (servers in eigen beheer), app, browser, aanbieder, deel-<id> (dat onderdeel staat aan, src/gebruik)
+ *   als   voor wie: eigenaar, lid (juist niet de eigenaar), kosten, logboek (eigenaar en controleur), groep (zit in een groep), kinderen (is ouder in een gezin), noodhulp (aangewezen door de eigenaar), techniek (doet het technisch beheer), vertrek (gevraagd om over te dragen), veiligwerken (de eigenaar zette het aan bij Compliance), gevraagd (om eigenaar te worden), regels (er geldt een regel voor je), bedrijf (eigenaar, met bedrijf als soort gebruik), klant (abonnement bij een aanbieder), cluster (servers in eigen beheer), app, browser, aanbieder, deel-<id> (dat onderdeel staat aan, src/gebruik)
  *   kaart hier begint een nieuw blokje regels
  *   deel  welk uitklapblok bij Telefoon open gaat. Bij elke app heet die regel "Op je telefoon" (test/cloudoftelefoon.test.ts)
  *   ook   dit scherm heeft zijn vaste plek ergens anders; dit is een tweede weg erheen
@@ -55,6 +55,7 @@ export const MENU = {
     { sec: "eigenaar", naam: "Eigenaar worden", sub: "Je bent gevraagd de cloud over te nemen", icoon: "wissel", als: ["lid", "gevraagd"], ook: true },
     { sec: "iedereen", naam: "Ieders veiligheid", sub: "Wie nog geen tweede inlogstap heeft", icoon: "vingerafdruk", als: ["lid", "logboek"], ook: true },
     { sec: "noodhulp", naam: "Noodhulp", sub: "Helpen met het beheer van deze cloud", icoon: "hulp", als: ["lid", "noodhulp"], ook: true },
+    { sec: "techniek", naam: "Technisch beheer", sub: "De cloud draaiend houden, met updates en back-ups", icoon: "server", als: ["lid", "techniek"], ook: true },
     { doe: "uit", naam: "Uitloggen", icoon: "uit" },
   ] },
   veilig: { naam: "Beveiliging", onder: "ik", regels: [
@@ -135,6 +136,7 @@ export const MENU = {
     { sec: "gasten", naam: "Gasten", sub: "Iemand van buiten laten meewerken", icoon: "contacten" },
     { sec: "opslag", naam: "Limieten en spamcontrole", sub: "Ruimte per persoon", icoon: "opslag" },
     { sec: "bedrijfover", naam: "Een bedrijf overzetten", sub: "Iedereen in één keer uit Microsoft 365", icoon: "bedrijf", ook: true },
+    { sec: "techniek", naam: "Technisch beheer", sub: "Iemand anders je cloud draaiend laten houden", icoon: "server" },
     { sec: "noodhulp", naam: "Noodhulp", sub: "Wie het overneemt als jij weg bent", icoon: "hulp" },
     { sec: "eigenaar", naam: "Nieuwe eigenaar", sub: "De hele cloud aan iemand overdragen", icoon: "wissel" },
   ] },
