@@ -91,6 +91,12 @@ function vul(mail = {}) {
       const lijst = (await haal("/api/chat"))?.items ?? [];
       await samen(lijst.slice(0, 30).map((g) => [g, `/api/chat/${g.id}?aantal=40`]), async ([g, pad]) => { if (!staat(pad) || !gelijk(g, oud.get(g.id))) await haal(pad); });
     })();
+    // Elke pagina die sinds de vorige keer veranderde; de nieuwste eerst.
+    await deel("wiki", ["wiki", "omgevingen"], async (haal) => {
+      if (!c.wiki || !(await session()).onderdelen?.includes("wiki")) return; const bladen = [];
+      await samen((await haal("/api/wiki"))?.ruimtes ?? [], async (r) => bladen.push(...(await haal(`/api/wiki/ruimtes/${r.id}`))?.paginas ?? []));
+      await samen(bladen.sort((a, b) => b.op - a.op).slice(0, 400), async (p) => { const pad = `/api/wiki/paginas/${p.id}`; if ((await bewaard(pad))?.gewijzigd !== p.op) await haal(pad); });
+    })();
     // Laag voor laag, eerst de bovenste mappen.
     await deel("mappen", ["bestanden", "omgevingen"], async (haal) => {
       if (!c.files) return; const inMap = (l) => (l?.items ?? []).filter((x) => x.isMap).map((x) => x.id);

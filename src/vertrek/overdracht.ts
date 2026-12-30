@@ -53,6 +53,19 @@ function deelVerder(kind: SharedKind, van: number, naar: number) {
     werkBij(kind, id);
   }
 }
+/** Plaatjes en bestanden bij een wiki gaan met de ruimte mee, ook als de rest van Bestanden niet overgaat. */
+function wikiMee(van: number, naar: number, naam: string) {
+  deelVerder("wiki", van, naar);
+  const los = db.prepare("SELECT DISTINCT f.id, f.name FROM wiki_ruimtes r JOIN wiki_paginas p ON p.ruimte_id=r.id JOIN wiki_bijlagen b ON b.pagina_id=p.id JOIN files f ON f.id=b.file_id WHERE r.user_id=? AND f.user_id=? AND f.deleted_at IS NULL").all(van, van) as { id: number; name: string }[];
+  if (!los.length) return;
+  const map = createFolder(naar, null, freeName(naar, null, `Wiki (${naam.replace(/[/\\]/g, "-")})`, true));
+  for (const f of los) {
+    for (const t of BIJ_BESTAND) db.prepare(`UPDATE ${t} SET user_id=? WHERE file_id=?`).run(naar, f.id);
+    db.prepare("UPDATE files SET parent_id=?, name=?, user_id=? WHERE id=?").run(map.id, freeName(naar, map.id, f.name), naar, f.id);
+  }
+}
+/** Tabellen met een regel per bestand, van wie het bestand is. */
+const BIJ_BESTAND = ["file_versions", "file_text", "opslag_vast", "file_labels", "opslag_archief", "archief_nee"];
 /** "Werk" wordt "Werk (Sanne)", of met een nummer als dat al bestaat. */
 function vrijeNaam(tabel: string, gebruiker: number, naam: string, van: string) {
   const bestaat = db.prepare(`SELECT 1 FROM ${tabel} WHERE user_id=? AND name=?`);
@@ -75,7 +88,7 @@ const DOE: Record<string, (van: number, naar: number, naam: string) => void> = {
     if (!db.prepare(`${levend} LIMIT 1`).get(van)) return;
     const map = createFolder(naar, null, freeName(naar, null, `Van ${naam.replace(/[/\\]/g, "-")}`, true));
     deelVerder("file", van, naar);
-    for (const t of ["file_versions", "file_text", "opslag_vast", "file_labels", "opslag_archief", "archief_nee"]) db.prepare(`UPDATE ${t} SET user_id=? WHERE file_id IN (${levend})`).run(naar, van);
+    for (const t of BIJ_BESTAND) db.prepare(`UPDATE ${t} SET user_id=? WHERE file_id IN (${levend})`).run(naar, van);
     db.prepare("UPDATE files SET parent_id=CASE WHEN parent_id IS NULL THEN ? ELSE parent_id END, user_id=? WHERE user_id=? AND deleted_at IS NULL").run(map.id, naar, van); termijnenMee("bestanden", van, naar);
   },
   fotos(van, naar, naam) {
@@ -121,6 +134,7 @@ export function voerUit(p: Pick<Plan, "user_id" | "naar" | "delen" | "adres">): 
     }
     for (const [deel, doe] of Object.entries(DOE)) if (delen.has(deel)) doe(van, naar, u.name);
     if (delen.has("adresboeken")) deelVerder("addressbook", van, naar);
+    if (delen.has("wiki")) wikiMee(van, naar, u.name);
     draagOver(van, naar, delen);
     db.prepare("DELETE FROM vertrek WHERE user_id=? OR naar=?").run(van, van);
     deleteUserData(van);

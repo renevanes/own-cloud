@@ -84,7 +84,7 @@ const HANDELINGEN: Record<string, Regel> = {
   "DELETE /api/koppelingen/:id": { voor: (req) => db.prepare("SELECT naam FROM koppelingen WHERE id = ?").pluck().get((req.params as { id: string }).id), doe: (_r, _a, naam) => ({ soort: "koppeling-weg", detail: naam ?? "" }) },
   "POST /api/sleutels": { doe: (req) => ({ soort: "sleutel-bij", detail: body(req).naam }) },
   "DELETE /api/sleutels/:id": { voor: (req) => db.prepare("SELECT naam FROM koppelsleutels WHERE id = ? AND user_id = ?").pluck().get((req.params as { id: string }).id, persoon(req)), doe: (_r, _a, naam) => ({ soort: "sleutel-weg", detail: naam }) },
-  "DELETE /api/calendars/:id": vast("weg", "calendar"), "DELETE /api/albums/:id": vast("weg", "album"), "DELETE /api/taken/lijsten/:id": vast("weg", "tasklist"), "DELETE /api/adresboeken/:id": vast("weg", "addressbook"),
+  "DELETE /api/calendars/:id": vast("weg", "calendar"), "DELETE /api/albums/:id": vast("weg", "album"), "DELETE /api/taken/lijsten/:id": vast("weg", "tasklist"), "DELETE /api/adresboeken/:id": vast("weg", "addressbook"), "DELETE /api/wiki/ruimtes/:id": vast("weg", "wiki"),
   "DELETE /api/bestanden/prullenbak": vast("weg", "prullenbak"),
   "POST /api/virusscanner/:sha/vrij": { doe: (req) => ({ soort: body(req).vrij ? "slot-eraf" : "slot-erop" }) },
 };

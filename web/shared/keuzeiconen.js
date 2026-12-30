@@ -49,6 +49,7 @@ export const TEKENS = {
   zandloper: ["Hoe lang werkt de link?", "Werk dat nog wacht", "Al lang niet gezien", "Nog te doen", "Een taak van je cloud blijft vastzitten", "Een zware actie wacht even", "Een klantpagina verloopt bijna", "Een project is bijna aan zijn uren", "Wachttijden", "Wacht op antwoord", "Hoelang het blijft", "Tot wanneer, en stoppen"],
   herhaal: ["Herhalen", "Automatisch bijwerken", "Vanzelf doorvoeren", "Heen en terug", "Automatisch", "Vanzelf op de pagina", "Vaste afspraak", "Mijn cloud mag het advies zelf uitvoeren", "De proef die nu loopt"],
   taken: ["Taken", "Takenlijsten", "Mijn taken", "Een takenlijst", "Te doen", "Taken openen met", "Wat je van een taak ziet", "Taken maken, afvinken en verwijderen", "De volgorde van jullie winkel", "Alle klusjes", "Wat moet je zelf nog doen?", "Vragenlijsten met een link", "Onderwerpen"],
+  wiki: ["Wikiruimtes", "Wikiruimte"],
   notitie: ["Notities", "Notities openen met", "Notities zetten", "Notities zoeken op betekenis", "Notitie bij gedeelde mail"],
 
   // Foto's, bestanden en Kluis

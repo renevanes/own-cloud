@@ -22,7 +22,7 @@ FEATURES.push(ERBIJ_FEATURE);
 
 /** Pas melden als het even rustig is, maar bij een lange upload toch na een half uur. */
 const RUST = 2 * 60_000, UITERLIJK = 30 * 60_000;
-type Soort = Exclude<SharedKind, "note">;
+type Soort = Exclude<SharedKind, "note" | "wiki">;
 
 registreerSoort({ id: "fotos.erbij", onderdeel: "fotos", naam: "Nieuwe foto's in een gedeeld album", uitleg: "Een ander zette er foto's in. Meer tegelijk is één melding.", standaard: { belang: "stil" }, direct: true });
 registreerSoort({ id: "agenda.erbij", onderdeel: "agenda", naam: "Nieuwe afspraak in een gedeelde agenda", uitleg: "Een ander zette er een afspraak in.", standaard: { belang: "stil" }, direct: true });

@@ -4,7 +4,7 @@ import { db } from "../db.js";
 import { uitTeam } from "../taken/team.js";
 
 /** Zo heten ze bij de omgevingen (src/omgevingen). */
-const PLEK: Partial<Record<SharedKind, string>> = { calendar: "agenda", tasklist: "takenlijst", album: "album", note: "notitie", addressbook: "adresboek", file: "bestand" };
+const PLEK: Partial<Record<SharedKind, string>> = { calendar: "agenda", tasklist: "takenlijst", album: "album", note: "notitie", addressbook: "adresboek", file: "bestand", wiki: "wiki" };
 /** Het delen stopt omdat het ding zelf verdwijnt. */
 export function stopDelen(kind: SharedKind, id: number) {
   if (PLEK[kind]) db.prepare("DELETE FROM omgeving_plek WHERE soort=? AND ding=?").run(PLEK[kind], String(id)); // een nummer kan opnieuw gebruikt worden

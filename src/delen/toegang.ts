@@ -1,9 +1,9 @@
 /** Wie waar bij mag: wat van jezelf is en wat met je gedeeld is. */
 import { db } from "../db.js";
 
-export type SharedKind = "calendar" | "album" | "file" | "tasklist" | "note" | "addressbook";
-export const TABLE = { calendar: "calendars", album: "albums", file: "files", tasklist: "task_lists", note: "user_notes", addressbook: "adresboeken" } as const;
-const PRULLENBAK: SharedKind[] = ["file", "note"];
+export type SharedKind = "calendar" | "album" | "file" | "tasklist" | "note" | "addressbook" | "wiki";
+export const TABLE = { calendar: "calendars", album: "albums", file: "files", tasklist: "task_lists", note: "user_notes", addressbook: "adresboeken", wiki: "wiki_ruimtes" } as const;
+const PRULLENBAK: SharedKind[] = ["file", "note", "wiki"];
 export function resourceOwner(kind: SharedKind, id: unknown): number | null {
   return (db.prepare(`SELECT user_id FROM ${TABLE[kind]} WHERE id=?${PRULLENBAK.includes(kind) ? " AND deleted_at IS NULL" : ""}`).get(id) as { user_id: number } | undefined)?.user_id ?? null;
 }
