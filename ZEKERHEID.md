@@ -33,7 +33,18 @@ geen poort open. In de map staat `LEESMIJ.txt` met de opdracht om alles terug te
 herstelsleutel nodig, geen cloud en geen GitHub: het programma zelf staat in de map `programma` (CLUSTER.md, *Het programma in je eigen opslag*). De kopie thuis is een extra, geen vervanging: thuis kan er brand zijn, worden ingebroken of staat de NAS uit.
 Na zeven dagen zonder volledige kopie waarschuwt Gezondheid.
 
-Synology, QNAP en TrueNAS: de stappen komen uit hun eigen documentatie (nagekeken op 25-12-2026) en zijn niet op een echte NAS geprobeerd.
+**Terug naar een eerdere dag.** `terughalen.ts` vraagt van welke dag je cloud moet zijn, bijvoorbeeld van vlak voor een inbraak. Zonder vragen: `VOOR="20-12-2026 14:30"`.
+Dan telt alleen wat op dit apparaat toen ook al binnen was: de datum in de naam van een back-up schrijft de cloud zelf, maar wanneer hij binnenkwam houdt het
+apparaat bij. Is er niets anders, dan gaat het toch door en zegt het programma dat (`OOK_LATER=1` slaat deze vraag over). Is een deel niet te openen, dan volgt
+het nieuwste dat wel klopt.
+
+**Wat later overschreven wordt.** Een back-up op een eigen machine zet de vorige inhoud 30 dagen opzij (`.oud`), en `kopiemap.ts` kiest daaruit de versie die echt
+klopt. Een NAS doet dat niet uit zichzelf. Daarom staat bij de stappen per merk ook hoe je momentopnamen aanzet; terughalen kan dan uit de map in zo'n momentopname.
+
+**Nieuwe sleutels** (Bij een inbraak): de NAS krijgt dan een nieuw wachtwoord en een nieuwe lege map. De oude map gaat alleen open met het oude herstelblad.
+
+Synology, QNAP en TrueNAS: de stappen komen uit hun eigen documentatie (ophalen nagekeken op 25-12-2026, momentopnamen op 30-12-2026) en zijn niet op een echte
+NAS geprobeerd. Tests: `test/zekerheid.test.ts` en `test/terughalen-moment.test.ts`.
 
 ## Kopie op je telefoon
 
@@ -47,14 +58,20 @@ de eigen gegevens wil, bijvoorbeeld met één server. Het staat uit tot de eigen
 - **Hoeveel ruimte.** De eigenaar kiest een grens; het voorstel is hooguit de helft van wat er vrij is, en er blijft altijd 1 GB vrij. Past niet alles, dan
   kiest de cloud het nieuwste: eerst bestanden en bijlagen, dan kleine foto's, originele mails en grote foto's (`voorTelefoon`). Loopt de telefoon vol, dan
   geeft de kopie bij de volgende ronde ruimte terug. Past zelfs de database niet, dan blijft staan wat er stond en zegt Gezondheid het.
-- **Weggegooid in de cloud** blijft nog 30 dagen op de telefoon, zolang er ruimte is. Van de database blijven de nieuwste, een van deze week en een van ongeveer
-  een week eerder.
+- **Weggegooid in de cloud** blijft nog 30 dagen op de telefoon, zolang er ruimte is. Van de database blijven de nieuwste, een van ongeveer een week en een van
+  ongeveer een maand oud, en op zijn hoogst vijf. Dat gaat naar de klok van de telefoon, niet naar de datum die de cloud erbij zet.
+- **De telefoon gelooft de cloud niet blind** (`KopieRonde.java`). Staat er onder dezelfde naam ineens een andere inhoud, dan houdt hij 30 dagen wat hij had.
+  Is er in één keer meer dan 30 procent weg (en minstens 50 bestanden), is de database ineens meer dan de helft kleiner, of heeft de cloud andere sleutels, dan
+  raakt hij niets aan. Hij vraagt het eerst aan jou en Gezondheid zegt het ook.
+- **Weghalen vraagt de telefoon zelf** (`KopieVraag.java`): een scherm uit de cloud kan de kopie niet stilletjes weggooien of kleiner maken.
 - **Sleutels.** Na het wachtwoord en de tweede inlogcode krijgt de telefoon twee afgeleide sleutels om te lezen, nooit de herstelsleutel. Ze liggen op
   slot in de beveiligde hardware van de telefoon (`KopieSlot.java`): die geeft ze pas na je vingerafdruk, gezicht of pincode, ook aan de app zelf. Zonder
   schermvergrendeling gaat hij niet aan. Haal je die er later af, dan vervalt het slot en blijft de herstelsleutel over.
 - **Openen** kan zonder cloud en zonder internet, vanaf het startscherm van de app (`KopieActivity.java`, `www/kopie.html`). Alleen lezen, en alleen wat van de
   eigenaar is, ook al zit de hele cloud erin. De Kluis en Wachtwoordkluis gaan er niet open.
-- **Kwijt?** Afsluiten bij Toestellen, loskoppelen of de app opnieuw instellen gooit de kopie weg, zodra de telefoon verbinding heeft.
+- **Kwijt?** Afsluiten bij Toestellen, loskoppelen of de app opnieuw instellen haalt de sleutels weg, zodra de telefoon verbinding heeft. Niemand kan de kopie op de
+  telefoon dan nog openen. De versleutelde bestanden blijven nog 30 dagen staan, want dat afsluiten kan ook van een inbreker komen; de herstelsleutel opent ze
+  (startscherm van de app, "Versleutelde kopie van je vorige cloud openen"). Zelf meteen weghalen kan altijd.
 - Het is een extra, geen vervanging van de back-up: een telefoon raakt sneller stuk of kwijt dan een server. In "Waar alles staat" telt hij dus niet mee als plek.
 - **Tests**: `test/telefoonkopie.test.ts` (met de echte Java-code tegen een cloud), `KopieRegelTest.java`, `test/browser/telefoonkopie.spec.ts`. Niet geprobeerd
   op een echte telefoon.

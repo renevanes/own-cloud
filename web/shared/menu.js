@@ -153,7 +153,7 @@ export const MENU = {
     { sec: "compliance", naam: "Compliance", sub: "Klaar voor een controle, zoals ISO 27001", icoon: "goed" },
   ] },
   inrichtcloud: { naam: "Inrichten", onder: "mijncloud", als: ["eigenaar"], regels: [
-    { sec: "gebruik", naam: "Soort gebruik", sub: "Alleen, gezin, zelfstandige of bedrijf", icoon: "aanuit" },
+    { sec: "gebruik", naam: "Soort gebruik", sub: "Alleen, gezin, vereniging of bedrijf", icoon: "aanuit" },
     { sec: "huisstijl", naam: "Huisstijl", sub: "Eigen naam, logo en kleur", icoon: "palet" },
     { sec: "ondertekening", naam: "Ondertekening", sub: "Onder ieders mail, in je huisstijl", icoon: "schrijf" },
     { sec: "bedrijfinrichten", naam: "Je bedrijf inrichten", sub: "Wat er nog te doen is, stap voor stap", icoon: "taken", als: ["bedrijf"] },
@@ -183,7 +183,7 @@ export const MENU = {
     { sec: "thuiskopie", naam: "Kopie thuis", sub: "Op je NAS, of op je telefoon", icoon: "huis" },
     { naar: "nodes", plek: "#software", naam: "Je cloud bijwerken", sub: "Vanzelf, of wanneer jij het wilt", icoon: "download", als: ["cluster"] },
     { doe: "beheer", naam: "Beheer: servers en back-ups", sub: "Starten, laten slapen en wakker maken", icoon: "server", als: ["app"] },
-    { sec: "naarapp", naam: "Beheer in de app", sub: "Alles regelen, ook als je cloud weg is", icoon: "sleutel", als: ["cluster"] },
+    { sec: "naarapp", naam: "Beheer in de app", sub: "Alles regelen, ook als je cloud weg is", icoon: "sleutel", als: ["cluster", "gehuurd"] },
     { sec: "telefoon", naam: "Beheer staat in de app", sub: "Starten, slapen en sleutels", icoon: "telefoon", als: ["browser"], ook: true },
     { sec: "centraallog", naam: "Centraal logboek", sub: "Wat servers, taken en de app melden", icoon: "logboek" },
   ] },

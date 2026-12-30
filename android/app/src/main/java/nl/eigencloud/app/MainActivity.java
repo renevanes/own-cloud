@@ -643,7 +643,7 @@ public final class MainActivity extends Scherm {
                     "notify", Json.obj("all", Prefs.flag(c, Prefs.NOTIFY), "mail", Prefs.flag(c, Prefs.NOTIFY_MAIL), "health", Prefs.flag(c, Prefs.NOTIFY_HEALTH), "tasks", Prefs.flag(c, Prefs.NOTIFY_TASKS), "permitted", Notify.allowed(c)),
                     "push", Push.status(c),
                     "updates", Json.obj("on", Prefs.flag(c, Prefs.UPDATES), "status", Updater.status(c)),
-                    "kopie", cloud == null ? null : Kopie.info(c),
+                    "kopie", cloud == null ? null : Kopie.info(c), "kopieApart", !Kopie.bewaard(c).isEmpty(),
                     "fouten", Json.obj("on", Prefs.flag(c, Prefs.ERRORS), "wacht", Foutlogboek.wachtend(c)),
                     "sync", Json.obj("last", Prefs.num(c, "sync.last"), "error", Prefs.str(c, "sync.error")),
                     "slot", Json.obj("on", Prefs.flag(c, Prefs.SLOT), "kan", Appslot.kan(c), "na", SlotRegel.keuze(Prefs.num(c, Prefs.SLOT_NA))),
@@ -830,13 +830,34 @@ public final class MainActivity extends Scherm {
 
         /** Welke delen meegaan, hoeveel ruimte ze mogen nemen en hoe vaak: {delen, max, week}. */
         @JavascriptInterface
-        public void kopieKies(String json) { if (trusted()) Kopie.kies(Clouds.vast(MainActivity.this), Json.parseObject(json)); }
+        public String kopieKies(String json) {
+            if (!trusted()) return "";
+            Context c = Clouds.vast(MainActivity.this);
+            Map<String, Object> keuze = Json.parseObject(json);
+            if (Kopie.minder(c, keuze)) { main.post(() -> KopieVraag.minder(MainActivity.this, c, keuze, this::kopieAnders)); return "vraag"; }
+            Kopie.kies(c, keuze);
+            return "";
+        }
+
+        private void kopieAnders() { event(Json.obj("type", "changed", "flag", "kopie")); }
 
         @JavascriptInterface
         public void kopieNu() { if (trusted()) KopieJob.nu(MainActivity.this); }
 
         @JavascriptInterface
-        public void kopieUit() { if (trusted()) Kopie.vergeet(Clouds.vast(MainActivity.this)); }
+        public void kopieUit() {
+            if (!trusted()) return;
+            Context c = Clouds.vast(MainActivity.this);
+            main.post(() -> KopieVraag.stoppen(MainActivity.this, c, () -> event(Json.obj("type", "kopieuit"))));
+        }
+
+        /** Er was ineens veel weg: vragen of dat klopt. */
+        @JavascriptInterface
+        public void kopieAkkoord() {
+            if (!trusted()) return;
+            Context c = Clouds.vast(MainActivity.this);
+            main.post(() -> KopieVraag.akkoord(MainActivity.this, c, this::kopieAnders));
+        }
 
         /** De kopie bekijken, ook als er geen cloud is. */
         @JavascriptInterface

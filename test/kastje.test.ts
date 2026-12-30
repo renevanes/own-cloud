@@ -139,3 +139,21 @@ test("naam, adres en gezondheid zonder cloud eromheen", () => {
   const l = [check("domain", "fail"), check("mail.relay"), check("backup.snapshot"), check("backup.drill"), check("cluster.nodes", "ok")]; kastjeControles(l, 0);
   assert.deepEqual(l.map((c) => [c.id, c.status, !!c.fix]), [["domain", "skip", false], ["mail.relay", "skip", false], ["backup.schijf", "warn", false], ["cluster.nodes", "ok", true]]);
 });
+
+test("een link of adres op een scherm werkt ook buiten de app (cloudAdres, niet location.origin)", () => {
+  // Hier gaat het om de pagina zelf of om de app op deze telefoon, niet om een adres dat iemand doorgeeft.
+  const MAG = new Set(["features/apps.js", "features/naarapp.js", "features/zelfcontrole.js", "schermen/inloggen.js"]), web = path.resolve(import.meta.dirname, "../web");
+  const fout = ["features", "schermen", "uitbreidingen", "stukken"].flatMap((m) => (fs.readdirSync(path.join(web, m), { recursive: true }) as string[]).map((f) => `${m}/${f}`))
+    .filter((f) => f.endsWith(".js") && !MAG.has(f) && /\blocation\.(origin|host)\b/.test(fs.readFileSync(path.join(web, f), "utf8")));
+  assert.deepEqual(fout, [], "neem cloudAdres() uit web/shared/cloudadres.js: bij een kastje thuis staat er in de app een adres dat nergens anders werkt");
+});
+
+test("de zoekbalk noemt op een kastje geen schermen die er niet zijn, ook niet in de uitleg", async () => {
+  const { wijzers } = await import("../src/wegwijzer/index.js"), k = { eigenaar: true, kosten: true, logboek: true, app: true, taal: "nl" } as Parameters<typeof wijzers>[0], was = process.env.KASTJE;
+  const naar = () => new Set(wijzers(k).map((w) => w.naar)), gewoon = naar();
+  try {
+    process.env.KASTJE = "1"; const kast = naar();
+    for (const s of ["kosten", "profiel", "naarapp", "clouds"]) { assert.ok(gewoon.has(`#instellingen/${s}`), s); assert.ok(!kast.has(`#instellingen/${s}`), s); }
+    assert.ok(kast.has("#instellingen/kastje") && !gewoon.has("#instellingen/kastje"));
+  } finally { if (was === undefined) delete process.env.KASTJE; else process.env.KASTJE = was; }
+});

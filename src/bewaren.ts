@@ -63,6 +63,18 @@ export const chatDagen = () => cloudGeldt("chat-bewaren") as number;
 /** 0 = altijd. */
 export const buitenDagen = (userId: number) => geldt("buiten-bewaren", userId).waarde as number;
 export const roosterDagen = () => cloudGeldt("rooster-bewaren") as number;
+registreerInstelling({ id: "oudleden-bewaren", naam: "Hoe lang gegevens van oud-leden blijven", icoon: "personen", uitleg: "De tijd telt vanaf de laatste dag als lid van je vereniging. Daarna wist je cloud naam, adres en rekening. Wat iemand betaalde blijft langer, voor de boekhouding.",
+  soort: "getal", vak: "bewaren", standaard: 730, alleenCloud: true, keuzes: [[365, "Een jaar"], [730, "Twee jaar"], [1825, "Vijf jaar"], [0, "Altijd"]] });
+/** 0 = altijd. */
+export const oudledenDagen = () => cloudGeldt("oudleden-bewaren") as number;
+registreerInstelling({ id: "contributie-bewaren", naam: "Hoe lang de contributie van je vereniging blijft", icoon: "betaal", uitleg: "De tijd telt vanaf het einde van het boekjaar. De Belastingdienst vraagt een administratie zeven jaar te bewaren.",
+  soort: "getal", vak: "bewaren", standaard: 2557, alleenCloud: true, keuzes: [[2557, "Zeven jaar"], [3653, "Tien jaar"], [0, "Altijd"]] });
+/** 0 = altijd. */
+export const contributieDagen = () => cloudGeldt("contributie-bewaren") as number;
+registreerInstelling({ id: "ledenpost-bewaren", naam: "Hoe lang berichten aan leden van je vereniging blijven", icoon: "mail", uitleg: "Met de lijst van wie ze kreeg. De tijd telt vanaf het versturen.",
+  soort: "getal", vak: "bewaren", standaard: 730, alleenCloud: true, keuzes: [[365, "Een jaar"], [730, "Twee jaar"], [2557, "Zeven jaar"], [0, "Altijd"]] });
+/** 0 = altijd. */
+export const ledenpostDagen = () => cloudGeldt("ledenpost-bewaren") as number;
 /** 0 = altijd. */
 export const ticketDagen = () => cloudGeldt("tickets-bewaren") as number;
 export const logboekDagen = () => cloudGeldt("cloudlogboek") as number;

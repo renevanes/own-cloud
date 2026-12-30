@@ -280,6 +280,9 @@
   $("#dienstOwn").addEventListener("click", openProvider);
   $("#manage").addEventListener("click", function () { phone.openConsole(); });
   $("#retry").addEventListener("click", function () { phone.retry(); });
+  // Is deze telefoon losgekoppeld, dan blijft de kopie nog even staan (Kopie.java).
+  $("#kopieApart").hidden = !info.kopieApart || !!info.cloud;
+  $("#kopieApart button").addEventListener("click", function () { phone.kopieOpen(); });
 
   // ── Je cloud antwoordt niet: zelf blijven kijken en vanzelf verder gaan ──
   // De app zelf bijwerken kan dan ook: die komt van GitHub, niet van je cloud.
@@ -313,7 +316,7 @@
   if (home === "offline") {
     $("#offlineToestel").hidden = typeof phone.openOnPhone !== "function";
     // Staat er een kopie op deze telefoon (Kopie.java), dan kun je daar ook zonder cloud in kijken.
-    $("#offlineKopie").hidden = !(info.kopie && info.kopie.er);
+    $("#offlineKopie").hidden = !(info.kopie && info.kopie.er || info.kopieApart);
     $("#kopieOpenen").addEventListener("click", function () { phone.kopieOpen(); });
     offlineUpdate();
     if (phone.checkUpdate) phone.checkUpdate();

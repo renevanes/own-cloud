@@ -39,7 +39,7 @@ import { zetVink } from "./tekst.js";
 import { lijstVersies, ruimVersies, versie } from "./versies.js";
 import "./samen.js";
 
-registreerOnderdeel({ id: DEEL, naam: "Wiki", uitleg: "Pagina's met kennis die blijft, om samen te schrijven en terug te vinden.", voor: ["gezin", "zelfstandige", "bedrijf"], label: "proef", icoon: "wiki", scherm: true,
+registreerOnderdeel({ id: DEEL, naam: "Wiki", uitleg: "Pagina's met kennis die blijft, om samen te schrijven en terug te vinden.", voor: ["gezin", "vereniging", "zelfstandige", "bedrijf"], label: "proef", icoon: "wiki", scherm: true,
   kan: ["Pagina's onder elkaar, per ruimte", "Samen tegelijk schrijven, met alle eerdere versies", "Verwijzen naar taken, bestanden en andere pagina's"],
   gegevens: "Pagina's staan in je eigen cloud. Alleen met wie je een ruimte deelt kan ze lezen. Plaatjes en bestanden staan in Bestanden, in de map Wiki.",
 });

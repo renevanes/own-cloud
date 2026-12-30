@@ -35,8 +35,8 @@ function maak({ esc, me }) {
     onder: () => (!kan() ? "Account en beveiliging" : lijst().length > 1 ? hier() : "Account en je clouds"),
     /** Bovenaan Telefoon, zodat je ziet over welke cloud het gaat. */
     uitleg: () => (lijst().length > 1 ? `<p class="note">Dit zijn je keuzes voor <b>${esc(hier())}</b>. Je andere clouds hebben hun eigen keuzes; die lopen gewoon door.</p>` : ""),
-    loskoppelen: () => confirm(lijst().length > 1 ? `Deze telefoon loskoppelen van ${hier()}?\n\nDe app vergeet het adres en je inlog, en haalt de agenda en contacten van deze cloud van je telefoon, en ook de kopie van deze cloud als je die hier bewaart. De cloud zelf en je andere clouds blijven zoals ze zijn.`
-      : "Deze telefoon loskoppelen?\n\nDe app vergeet het adres en je inlog. Staat er een kopie van je cloud op deze telefoon, dan gaat die ook weg. Je cloud zelf blijft gewoon bestaan."),
+    loskoppelen: () => confirm(lijst().length > 1 ? `Deze telefoon loskoppelen van ${hier()}?\n\nDe app vergeet het adres en je inlog, en haalt de agenda en contacten van deze cloud van je telefoon. Van de kopie die je hier bewaart gaat de sleutel weg; versleuteld blijft hij nog dertig dagen staan. De cloud zelf en je andere clouds blijven zoals ze zijn.`
+      : "Deze telefoon loskoppelen?\n\nDe app vergeet het adres en je inlog. Staat er een kopie van je cloud op deze telefoon, dan gaat de sleutel daarvan weg; versleuteld blijft hij nog dertig dagen staan. Je cloud zelf blijft gewoon bestaan."),
   };
 }
 

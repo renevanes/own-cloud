@@ -5,9 +5,10 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { ONDERWEG } from "../../cluster/voorraad.js";
 import { ApiError } from "../aanroep.js";
-import { type Ctx, bundleOf } from "../context.js";
+import type { Ctx } from "../context.js";
 import type { OrderRow } from "../db.js";
 import { grensVan, meldGrens } from "../grenzen.js";
+import { plaatsenVan } from "../plaatsen.js";
 import { type OvhServer, vanOrder } from "./stand.js";
 import { formaten, heeftOvh } from "./winkel.js";
 import { geefServer, geefVrij, naamTerug, stroom } from "./werk.js";
@@ -44,7 +45,7 @@ export function ovhRoutes(app: FastifyInstance, ctx: Ctx, orderFor: (req: Fastif
     const b: any = req.body ?? {}, plek = String(b.region ?? ""), formaat = String(b.size ?? "");
     if (!NAAM.test(String(b.cluster ?? "")) || !NAAM.test(String(b.node ?? "")) || !["data", "witness"].includes(b.kind)) return fout(reply, 400, "invalid_input", "Naam of soort klopt niet");
     if (typeof b.user_data !== "string" || !b.user_data.startsWith("#!") || b.user_data.length > 32 * 1024) return fout(reply, 400, "invalid_input", "Opstartscript ontbreekt of is te groot");
-    if (!bundleOf(ctx, o.bundle)?.placement.some((p) => p.provider === "ovh" && p.region === plek && p.size === formaat)) return fout(reply, 403, "forbidden", `Deze plek hoort niet bij je bundel: ${formaat} in ${plek}`);
+    if (!plaatsenVan(ctx, o, "ovh").some((p) => p.region === plek && p.size === formaat)) return fout(reply, 403, "forbidden", `Deze plek hoort niet bij je bundel: ${formaat} in ${plek}`);
     const s = await geefServer(ctx, o, { node: String(b.node), cluster: String(b.cluster), soort: b.kind, plek, formaat, script: b.user_data });
     if (!s) return fout(reply, 503, ONDERWEG, "Je server is besteld en wordt nu geleverd");
     return reply.code(201).send({ server: toon(s) });

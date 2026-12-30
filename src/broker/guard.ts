@@ -8,6 +8,7 @@ import { type Ctx, bundleOf } from "./context.js";
 import { mailKlant, trySend } from "./mail.js";
 import { type ProjectServer, alleServers, projectServers, powerOffServer } from "./ops.js";
 import { todayNl } from "./dag.js";
+import { aantalVan } from "./plaatsen.js";
 
 export interface GuardFinding { orderId: string; domain: string; running: number; allowed: number; poweredOff: string[] }
 
@@ -20,10 +21,9 @@ export async function runGuard(ctx: Ctx): Promise<GuardFinding[]> {
   for (const fout of fouten) event(ctx.db, null, "guard-error", fout);
   for (const o of orders) {
     const st = orderState(o);
-    const b = bundleOf(ctx, o.bundle);
-    if ((!st.projectId && !st.serverTokenHash) || !b) continue;
+    if ((!st.projectId && !st.serverTokenHash) || !bundleOf(ctx, o.bundle)) continue;
     // Alle aanbieders samen (Scaleway-project, en UpCloud/Hetzner via het label van de bestelling).
-    const allowed = b.includes.dataServers + b.includes.witnesses + 1;
+    const allowed = aantalVan(ctx, o) + 1;
     if ([...(per.get(st.projectId) ?? []), ...(per.get(o.id) ?? [])].filter(draait).length <= allowed) continue;
     try {
       // Te veel: bij deze klant nog eens precies kijken, want het totaal kan net veranderd zijn.

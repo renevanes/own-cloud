@@ -1,3 +1,4 @@
+import { cloudAdres } from "/shared/cloudadres.js";
 import { icoon } from "/shared/iconen.js";
 import { keus, vink } from "/shared/deelscherm.js";
 import { kopieer } from "/shared/persoonlijk.js";
@@ -6,7 +7,7 @@ import { kopieer } from "/shared/persoonlijk.js";
 export function maakBuiten(ctx) {
   const { st, ds, dlg, zet, api, esc, melding, teken, delen } = ctx; let s = null;
   const knop = (doe, ic, tekst, klas = "ghost", data = "") => `<button type="button" class="${klas}" data-doe="${doe}" ${data}>${icoon(ic)}${tekst}</button>`;
-  const heel = (pad) => new URL(pad, location.origin).href;
+  const heel = (pad) => new URL(pad, cloudAdres()).href;
   const linkKnoppen = (adres) => `${knop("linkKopie", "kopieer", "Link kopiëren", "ghost", `data-adres="${esc(adres)}"`)}${navigator.share ? knop("linkDeel", "delen", "Versturen", "ghost", `data-adres="${esc(adres)}"`) : ""}<a class="btn ghost" href="${esc(adres)}" target="_blank" rel="noopener">${icoon("oog")}Bekijken</a>`;
 
   // ───────── Voor de eigenaar: per loket ─────────

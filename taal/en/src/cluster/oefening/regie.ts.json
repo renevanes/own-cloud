@@ -1,7 +1,7 @@
 {
  "de oefening duurde langer dan {0} uur": "the exercise took longer than {0} hours",
- "De oefening zonder je servers mislukte: {0}. De rest lukte wel: alles opende, en de reserve nam het over": "The exercise without your servers failed: {0}. The rest did work: everything opened, and the standby took over",
  "De oefening zonder je servers is gelukt: alles kwam terug uit {0}, en de reserve nam het na {1} seconden over": "The exercise without your servers passed: everything was restored from {0}, and the standby took over after {1} seconds",
+ "De oefening zonder je servers mislukte: {0}. De rest lukte wel: alles opende, en de reserve nam het over": "The exercise without your servers failed: {0}. The rest did work: everything opened, and the standby took over",
  "het bestellen van een server werd onderbroken": "ordering a server was interrupted",
  "De aanbieder in {0} is losgekoppeld terwijl er een oefening liep. Kijk daar of er nog een tijdelijke server staat, want dan kost hij geld": "The provider in {0} was disconnected while an exercise was running. Check there whether a temporary server is still running, because then it costs money",
  "de laatste wijzigingen ontbraken in deze back-up": "the latest changes were missing from this backup",
@@ -10,6 +10,7 @@
  "De oefening is gestopt. De tijdelijke servers gaan weg": "The exercise was stopped. The temporary servers are being removed",
  "de reserve miste {0} bevestigde wijzigingen": "the standby was missing {0} confirmed changes",
  "de tijdelijke server kwam niet op gang": "the temporary server did not get going",
+ "De oefening zonder je servers is gelukt: alles kwam terug uit {0}, en de reserve nam het na {1} seconden over. Je opslag besliste mee, dus daar was geen derde server voor nodig": "The exercise without your servers passed: everything was restored from {0}, and the standby took over after {1} seconds. Your storage helped decide, so no third server was needed for that",
  "de reserve nam het niet over": "the standby did not take over",
  "De oefening zonder je servers mislukte: {0}": "The exercise without your servers failed: {0}",
  "de tijdelijke server liet niets meer horen": "the temporary server went silent",

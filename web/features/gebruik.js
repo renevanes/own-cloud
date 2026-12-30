@@ -4,6 +4,7 @@ import { melding } from "./melding.js";
 const SOORT = {
   alleen: ["Alleen", "Voor jezelf."],
   gezin: ["Gezin", "Samen thuis, ook met kinderen."],
+  vereniging: ["Vereniging", "Een club of stichting, met leden en een bestuur."],
   zelfstandige: ["Zelfstandige", "Werk en privé, met klanten en uren."],
   bedrijf: ["Bedrijf", "Samen met collega's."],
 };

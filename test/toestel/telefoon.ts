@@ -1083,8 +1083,9 @@ await step("Kopie op deze telefoon: ophalen, en openen met je pincode of herstel
     }, "met-pincode");
     await bekijk(async (p) => { await p.locator("summary").first().click(); await p.locator("[name=sleutel]").fill(masterKey.toUpperCase().replace(/(.{8})/g, "$1 ")); await p.locator("button[name=met]").click(); }, "met-sleutel");
 
-    // Weghalen: dan is er ook echt niets meer.
-    await page.evaluate(() => (window as any).EigenPhone.kopieUit());
+    // Weghalen vraagt de app zelf, en dan is er ook echt niets meer.
+    await page.evaluate(() => (window as any).EigenPhone.kopieUit()); need((await kopie()).er, "weg zonder dat iemand het zei");
+    await tap(/^(meteen weghalen|remove now)$/i);
     await until("de kopie is weg", async () => !(await kopie()).er && !(await kopie()).aan, 20_000);
     await until("er staat geen back-up meer op de telefoon", () => !sh(`find /data/media/0/Android/data/${PKG} /data/data/${PKG} -name '*.snap' 2>/dev/null || true`), 10_000);
   } finally { sh(`locksettings clear --old ${PIN}`); if (server) await stopCloud(); await startCloud(); }

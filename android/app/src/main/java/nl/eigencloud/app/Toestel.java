@@ -70,8 +70,9 @@ final class Toestel {
             boolean kastje = Kastje.is(hier); // straks is er geen lijn meer naar dat kastje: dan één keer proberen
             Map<String, Object> bericht = Json.obj("cloud", Clouds.naam(hier));
             try { bericht.putAll(Json.parseObject(dicht)); } catch (RuntimeException e) { /* dan zonder naam en dag */ }
-            Prefs.setStr(telefoon, BERICHT, Json.stringify(bericht));
             try { WebView w = new WebView(telefoon); w.clearCache(true); w.destroy(); } catch (RuntimeException e) { /* geen WebView op dit toestel */ }
+            if (Kopie.er(hier)) bericht.put("kopie", true);
+            Prefs.setStr(telefoon, BERICHT, Json.stringify(bericht));
             Clouds.koppelLos(telefoon, Clouds.nr(hier), () -> {
                 Prefs.setStr(telefoon, MELDEN, melden);
                 meld(telefoon);
@@ -116,7 +117,8 @@ final class Toestel {
         String wie = door == null || door.isEmpty() ? Taal.t(a, "Op " + dag + " is deze telefoon afgesloten van " + cloud + ".") : Taal.t(a, "Op " + dag + " heeft " + door + " deze telefoon afgesloten van " + cloud + ".");
         new AlertDialog.Builder(a, android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
                 .setTitle(Taal.t(a, "Deze telefoon is afgesloten"))
-                .setMessage(wie + "\n\n" + Taal.t(a, "Wat er van die cloud op deze telefoon stond, is gewist. In de cloud zelf staat alles er nog. Opnieuw verbinden kan met het adres en je wachtwoord."))
+                .setMessage(wie + "\n\n" + Taal.t(a, "Wat er van die cloud op deze telefoon stond, is gewist. In de cloud zelf staat alles er nog. Opnieuw verbinden kan met het adres en je wachtwoord.")
+                        + (b.get("kopie") == null ? "" : "\n\n" + Taal.t(a, "Alleen de versleutelde kopie blijft nog dertig dagen staan. Die gaat niet open zonder je herstelsleutel.")))
                 .setPositiveButton(Taal.t(a, "Begrepen"), null)
                 .show();
     }

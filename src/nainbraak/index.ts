@@ -13,6 +13,7 @@ import { db, getSetting, setSetting } from "../db.js";
 import { overzicht } from "../rollen/toegang.js";
 import { hasMfa } from "../security/account.js";
 import { OWNER_ID, userRow } from "../users.js";
+import { thuisGeldt } from "../zekerheid/kopiestand.js";
 import { INBRAAK, type NaInbraak } from "./start.js";
 
 export interface Punt { id: string; titel: string; uitleg: string; /** Het adres van het scherm waar je het regelt. */ naar: string | null; gedaan: boolean; /** De cloud ziet zelf wanneer het klaar is. */ vanzelf: boolean }
@@ -31,6 +32,8 @@ export function punten(s: NaInbraak): Punt[] {
   if (s.mensen.length) uit.push({ id: "mensen", titel: mensen === 1 ? "Eén persoon kan nog niet inloggen" : mensen ? `${mensen} mensen kunnen nog niet inloggen` : "Iedereen heeft een nieuw wachtwoord", uitleg: "Maak bij Gebruikers een nieuwe uitnodiging en geef die zelf door. Daarmee kiest iemand een nieuw wachtwoord.", naar: "#instellingen/gebruikers", gedaan: !mensen, vanzelf: true });
   if (s.tweestap.includes(OWNER_ID)) uit.push({ id: "tweestap", titel: "Zet je tweede inlogstap weer aan", uitleg: "De oude code kan bekend zijn, dus die geldt niet meer. Maak een nieuwe in je authenticator-app.", naar: "#instellingen/beveiliging", gedaan: hasMfa(OWNER_ID), vanzelf: true });
   zelf("aanbieder", "Trek de oude sleutels in bij je aanbieders", "Ook die van je oude opslag, zodra alles over is. Wil je de inbraak laten onderzoeken, laat de oude servers dan uit staan en gooi ze pas daarna weg.");
+  const nas = thuisGeldt();
+  if (nas.aan) uit.push({ id: "nas", titel: "Koppel je NAS opnieuw, met een nieuwe map", uitleg: "Maak bij Kopie thuis een nieuw wachtwoord en kies op je NAS een lege map. Laat de oude map staan: daar zit je cloud van voor de inbraak in. Die gaat alleen open met je oude herstelblad.", naar: "#instellingen/thuiskopie", gedaan: !nas.verlopen, vanzelf: true });
   const dns = dnsBij();
   if (dns.length) zelf("domein", "Vervang de sleutel van je domein", "Daarmee past je cloud je adressen aan. Maak een nieuwe, vul hem in bij Aanbieders en trek de oude in.", "#instellingen/clouds");
   if (domain() && (!dns.length || dns.every((d) => d.alleenAdressen))) zelf("handtekening", "Zet de nieuwe handtekening van je mail bij je domein", "Je cloud ondertekent je mail met een nieuwe sleutel. Welke regel je aanpast, staat bij Gezondheid.", "#instellingen/gezondheid");

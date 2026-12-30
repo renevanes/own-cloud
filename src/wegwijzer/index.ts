@@ -125,12 +125,14 @@ function* maak(): Generator<void, Alles> {
     if (tab !== "instellingen") return tab && `app-${tab}`;
     return sec && (p && nl.menu[p[0]].regels[p[1]].recht || `app-${nl.menu[sec]?.tab ?? (p && nl.menu[p[0]].tab) ?? sec}`);
   };
+  /** Is een scherm er op een kastje niet (of juist alleen daar), dan geldt dat voor alles wat ernaartoe gaat. */
+  const kastjeOfNiet = (naar: string) => { const p = rij.get(/^#instellingen\/([\w-]+)$/.exec(naar)?.[1] ?? ""); return p ? eigen(nl.menu[p[0]].regels[p[1]].als).filter((a) => a === "kastje" || a === "gehuurd") : []; };
   /** Zelfde plek in elke taal; `extra` telt mee bij het zoeken maar staat niet op het scherm. */
   const zet = (per: (taal: string, v: Taalversie) => Omit<Wijzer, "als" | "soort" | "naar"> & { anders?: string[] }, vast: Pick<Wijzer, "soort" | "naar" | "als">, extra = "") => {
     const w = { titel: "", plek: "", uitleg: "" }, titels: string[][] = [];
     for (const t of talen) {
       const { anders = [], ...r } = per(t, versies.get(t)!);
-      lijst.get(t)!.push({ ...r, ...vast, als: [...new Set(vast.als)], uitleg: zonderGat(r.uitleg).slice(0, 500), recht: rechtVan(vast.naar) });
+      lijst.get(t)!.push({ ...r, ...vast, als: [...new Set([...vast.als, ...kastjeOfNiet(vast.naar)])], uitleg: zonderGat(r.uitleg).slice(0, 500), recht: rechtVan(vast.naar) });
       titels.push([...new Set(splits(r.titel))].map(stam));
       w.titel += ` ${r.titel} ${anders.join(" ")}`; w.plek += ` ${r.pad.join(" ")}`; w.uitleg += ` ${r.uitleg}`;
     }
@@ -158,7 +160,7 @@ function* maak(): Generator<void, Alles> {
     if (r.soort !== "kop" && (plekken.get(r.titel)!.size > 2 || (r.soort === "knop" && !/\s/.test(r.titel)))) return;
     if (r.titel === r.kop) return;
     const sleutel = `${r.scherm}|${r.kop}|${r.titel}`, al = gezien.get(sleutel);
-    if (al !== undefined) { if (!r.als.length) for (const l of lijst.values()) l[al].als = l[al].als.filter((a) => ["eigenaar", "kosten", "logboek", "techniek"].includes(a)); return; }
+    if (al !== undefined) { if (!r.als.length) for (const l of lijst.values()) l[al].als = l[al].als.filter((a) => ["eigenaar", "kosten", "logboek", "techniek", "kastje", "gehuurd"].includes(a)); return; }
     gezien.set(sleutel, woorden.length);
     zet((_t, v) => {
       const x = v.rauw[i], kop = heel(x.kop) ? [x.kop] : [];

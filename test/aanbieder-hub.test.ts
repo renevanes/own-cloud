@@ -393,8 +393,9 @@ test("plaatsing van servers per bundel: regio's, formaten met prijzen, controles
   ]);
   const err = (p: unknown) => { try { pl.checkPlacement(p, sizes); return ""; } catch (e) { return (e as Error).message; } };
   assert.match(err([]), /één server met gegevens, of minstens twee/);
-  assert.match(err([ok[0], ok[2]]), /minstens twee met een witness/);
-  assert.match(err([ok[0], ok[1]]), /witness/);
+  assert.match(err([ok[0], ok[2]]), /minstens twee/);
+  assert.match(err([ok[2]]), /minstens twee/);
+  assert.equal(err([ok[0], ok[1]]), "", "zonder witness beslist de opslag mee");
   assert.match(err([ok[0], ok[1], { ...ok[2], region: "us-east-1" }]), /Server 3: kies een regio/);
   assert.match(err([ok[0], ok[1], { ...ok[2], size: "GROOT9" }]), /Server 3: formaat GROOT9 bestaat niet in Warschau 1/);
   assert.match(err([{ ...ok[0], size: "STARDUST1-S" }, ok[1], ok[2]]), /Server 1: een server met gegevens heeft minstens 2 GB geheugen nodig \(STARDUST1-S heeft 1 GB\)/);
@@ -427,7 +428,7 @@ test("plaatsing van servers per bundel: regio's, formaten met prijzen, controles
   assert.equal(r.json.regions[0].sizes[1].monthly, 6.42);
   r = await api("PUT", "/v1/admin/bundles/compleet", { placement: [ok[0], ok[2]] });
   assert.equal(r.status, 400);
-  assert.match(r.json.error, /minstens twee met een witness/);
+  assert.match(r.json.error, /minstens twee/);
   r = await api("PUT", "/v1/admin/bundles/compleet", { placement: [...ok, { kind: "data", region: "nl-ams-2", size: "PLAY2-MICRO" }], storage: [{ region: "nl-ams", purpose: "replica" }, { region: "pl-waw", purpose: "backup" }] });
   assert.equal(r.status, 200, JSON.stringify(r.json));
   const bundle = b.ctx.cfg.bundles.find((x) => x.id === "compleet")!;
