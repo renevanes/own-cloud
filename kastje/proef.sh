@@ -13,21 +13,23 @@ if [ "$SOORT" = pc ]; then
     -netdev user,id=net,hostfwd=tcp:127.0.0.1:8443-:443,hostfwd=tcp:127.0.0.1:8080-:80 -device e1000e,netdev=net \
     -device qemu-xhci,id=usb -drive "file=$USB,format=raw,if=none,id=usbdata" -device usb-storage,id=usbschijf,drive=usbdata,bus=usb.0 &
 else
-  # Zonder eigen netwerk, en zonder de regels van Docker: het hokje deelt het netwerk met deze machine, waar ook een Docker draait.
-  "$HIER/proefklaar.sh" "$P" 2 localhost:5000 '{"bridge":"none","iptables":false,"ip6tables":false}'
+  # Een eigen netwerk met een draadje naar deze machine, zoals een kastje aan een router. Eerst deelden ze één netwerk, en dan kon Caddy soms niet starten: op sommige
+  # machines van GitHub luistert een programma van GitHub zelf op poort 443. Verder dan deze machine komt het hokje niet: alles wat het nodig heeft staat op onze plek.
+  ip netns add kastje; ip link add kastje0 type veth peer name eth0 netns kastje; ip addr add 10.99.0.1/24 dev kastje0; ip link set kastje0 up
+  ip -n kastje link set lo up; ip -n kastje addr add 10.99.0.2/24 dev eth0; ip -n kastje link set eth0 up; ip -n kastje route add default via 10.99.0.1
+  iptables -I FORWARD -i kastje0 -j REJECT; iptables -I INPUT -i kastje0 -j ACCEPT
+  "$HIER/proefklaar.sh" "$P" 2 10.99.0.1:5000 '{"bridge":"none","iptables":false,"ip6tables":false}'
   # Op een echt kaartje neemt het kastje zelf de hele ruimte in gebruik (ruimte.sh); in een hokje kan dat niet, dus doen we het hier.
   truncate -s 24G "$P"; growpart "$P" 2
-  L=$(losetup -fP --show "$P"); udevadm settle; e2fsck -fy "${L}p2" >/dev/null || [ $? -le 2 ]; resize2fs "${L}p2"; M=$(mktemp -d); mount "${L}p2" "$M"; mount "${L}p1" "$M/boot/firmware"; export ADRES=https://127.0.0.1
-  # Het netwerk is dat van deze machine: daar mag het hokje niets aan veranderen, en wachten op een eigen adres heeft geen zin.
+  L=$(losetup -fP --show "$P"); udevadm settle; e2fsck -fy "${L}p2" >/dev/null || [ $? -le 2 ]; resize2fs "${L}p2"; M=$(mktemp -d); mount "${L}p2" "$M"; mount "${L}p1" "$M/boot/firmware"; export ADRES=https://10.99.0.2
+  # Het adres staat al vast: wachten op een adres van een router heeft in een hokje geen zin.
   for d in NetworkManager NetworkManager-wait-online systemd-networkd systemd-networkd-wait-online; do ln -sf /dev/null "$M/etc/systemd/system/$d.service"; done
   # Wat het hokje op zijn scherm zet moet iemand lezen (read-only), anders blijft het bij het afsluiten hangen.
   # Bij een herstart stopt het hokje met code 133; dan zetten we het weer aan, zoals een echt kastje dat zelf doet.
-  # Zijn poort 80 of 443 hier al bezet, dan kan de voordeur in het hokje niet open. Op een echt kastje draait er niets anders.
-  BEZET=$(ss -Hltnp '( sport = :80 or sport = :443 )'); [ -z "$BEZET" ] || { echo "Al bezet op deze machine, dus eerst vrijmaken: $BEZET"; fuser -k 80/tcp 443/tcp || true; sleep 2; ss -Hltnp '( sport = :80 or sport = :443 )'; }
-  hokje() { while :; do systemd-nspawn -q --keep-unit --boot -D "$M" --machine=kastje --capability=all --system-call-filter="add_key keyctl bpf" --bind=/dev/fuse --console=read-only --kill-signal=SIGRTMIN+3 >> "$UIT/serieel.log" 2>&1 || true; sleep 1; done; }
+  hokje() { while :; do systemd-nspawn -q --keep-unit --boot --network-namespace-path=/run/netns/kastje -D "$M" --machine=kastje --capability=all --system-call-filter="add_key keyctl bpf" --bind=/dev/fuse --console=read-only --kill-signal=SIGRTMIN+3 >> "$UIT/serieel.log" 2>&1 || true; sleep 1; done; }
   hokje &
 fi
 BAAN=$!; trap 'kill $BAAN 2>/dev/null || true' EXIT
 goed=0; (cd "$HIER/.." && npx tsx test/kastje/proef.ts) || goed=1
-[ "$goed" = 0 ] || { tail -c 4000 "$UIT/serieel.log" || true; [ "$SOORT" = pc ] || { systemctl -M kastje kill --kill-whom=main -s RTMIN+1 systemd-journald || true; sleep 2; journalctl -D "$M/var/log/journal" --no-pager -u eigen-kastje -u docker -n 120; cat "$M/opt/eigen/web/wacht/stand.json"; echo; ss -ltnp; tail -qn 15 "$M"/var/lib/docker/containers/*/*.log "$M"/var/lib/docker/containers/*/local-logs/*.log | cut -c1-600; journalctl -D "$M/var/log/journal" --no-pager -n 400 | grep -v ' containerd\[' | tail -n 80; } || true; }
+[ "$goed" = 0 ] || { tail -c 4000 "$UIT/serieel.log" || true; [ "$SOORT" = pc ] || { systemctl -M kastje kill --kill-whom=main -s RTMIN+1 systemd-journald || true; sleep 2; journalctl -D "$M/var/log/journal" --no-pager -u eigen-kastje -u docker -n 120; cat "$M/opt/eigen/web/wacht/stand.json"; echo; ip netns exec kastje ss -ltnp; tail -qn 15 "$M"/var/lib/docker/containers/*/*.log "$M"/var/lib/docker/containers/*/local-logs/*.log | cut -c1-600; journalctl -D "$M/var/log/journal" --no-pager -n 400 | grep -v ' containerd\[' | tail -n 80; } || true; }
 exit $goed
