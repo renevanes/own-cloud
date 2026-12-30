@@ -151,6 +151,15 @@ func TestEchtOpenen(t *testing.T) {
 	x.gelijk()
 	leeg(true, "Map/a.txt", "Map/b.txt")
 
+	// Altijd hier, en voor de inhoud binnen is komt er in de cloud al een nieuwe versie.
+	kenmerk(t, "+P", x.naar("Map/b.txt"))
+	x.c.schrijf("Map/b.txt", "een nieuwe versie van b")
+	x.gelijk()
+	leeg(false, "Map/b.txt")
+	if s := lees("Map/b.txt"); s != "een nieuwe versie van b" {
+		t.Fatalf("altijd hier: %q", s)
+	}
+
 	klaar("altijd hier, en weer niet")
 
 	// Uit de map halen: daar hoort alles compleet aan te komen, en pas dan gaat het in de cloud weg.

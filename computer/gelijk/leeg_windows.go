@@ -646,7 +646,9 @@ func (s *windowsSchil) ververs(pad string, n *Knoop, m Merk, gewijzigd int64) er
 	b, _ := json.Marshal(m)
 	g := opgave(m, gewijzigd)
 	g.kenmerken = 0 // zo laten
-	doe := func() error { return hr(cfUpdate, uintptr(h), adres(&g), adres(&b[0]), uintptr(len(b)), 0, 0, 2|4, 0, 0) }
+	doe := func() error {
+		return hr(cfUpdate, uintptr(h), adres(&g), adres(&b[0]), uintptr(len(b)), 0, 0, 2|4, 0, 0)
+	}
 	if err = doe(); errors.Is(err, cloudVastgezet) { // altijd hier, maar nog niet binnen: dan mag de nieuwe versie er alleen op als het even niet vaststaat
 		hr(cfPin, uintptr(h), uintptr(pinGeen), 0, 0)
 		err = doe()
