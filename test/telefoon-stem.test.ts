@@ -77,9 +77,7 @@ test("raken de servers elkaar kwijt terwijl de telefoon beide bereikt, dan blijf
 });
 
 test("in rust wordt de telefoon bijna niet gestoord", async () => {
-  // Rustiger dan de andere proeven: hoort de leider de reserve een derde van een lease niet, dan vraagt hij het terecht aan de telefoon. Met een lease van 800 ms was een
-  // drukke GitHub-machine soms zo lang stil (twee keer op 30-12-2026).
-  const n = new Net("tel-rust", { heartbeat: 150, lease: 3000, sticky: 3750, electionMin: 4500, electionMax: 6750, rpcTimeout: 1100 }); await n.erbij("a"); await n.erbij("b"); const tel = new Telefoon(n, "t"); tel.start(); await n.leider(); await meedoen(n, "t", 25_000); await wacht(500);
+  const n = new Net("tel-rust"); await n.erbij("a"); await n.erbij("b"); const tel = new Telefoon(n, "t"); tel.start(); await n.leider(); await meedoen(n, "t"); await wacht(500);
   const begin = tel.gevraagd; await wacht(4000); assert.ok(tel.gevraagd - begin <= 1, `${tel.gevraagd - begin} vragen in rust`);
 });
 
