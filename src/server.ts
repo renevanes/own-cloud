@@ -31,6 +31,7 @@ import { usersRoutes } from "./usersRoutes.js";
 import { kostenRoutes } from "./kosten.js";
 import { beleidRoutes } from "./beleid/index.js";
 import { domeinRoutes } from "./domeinen/routes.js"; import { mailprogrammas } from "./mailprogramma/index.js";
+import { mailKlaar } from "./mailklaar/routes.js";
 import { vertrekRoutes } from "./vertrek/overdracht.js";
 import { eigenaarRoutes } from "./eigenaar/index.js";
 import { gebruikscijferRoutes } from "./cijfers/index.js";
@@ -331,7 +332,7 @@ export async function buildApp() {
   await app.register(async (s) => uitbreidingRoutes(s));
   await app.register(async (s) => vertrekRoutes(s));
   await app.register(async (s) => eigenaarRoutes(s));
-  await app.register(async (s) => domeinRoutes(s)); await app.register(mailprogrammas);
+  await app.register(async (s) => domeinRoutes(s)); await app.register(mailprogrammas); await app.register(mailKlaar);
   await app.register(async (s) => beleidRoutes(s));
   await app.register(async (s) => backupsRoutes(s));
   await app.register(async (s) => bewakingRoutes(s)); await app.register(async (s) => achtergrondRoutes(s)); await app.register(async (s) => zekerheidRoutes(s)); await app.register(async (s) => verbandRoutes(s)); await app.register(async (s) => complianceRoutes(s)); await app.register(privacyPagina); await app.register(async (s) => veiligwerkenRoutes(s)); await app.register(async (s) => versleutelingRoutes(s)); await app.register(async (s) => backuptestRoutes(s)); await app.register(async (s) => centraallogRoutes(s)); await app.register(async (s) => thuiskopieRoutes(s)); await app.register(async (s) => telefoonkopieRoutes(s));

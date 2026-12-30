@@ -13,3 +13,6 @@ export async function bestemmingen(host: string, zoek: (h: string) => Promise<{ 
 }
 /** Verbinden met precies dat adres; het certificaat hoort bij de naam. */
 export const naarAdres = (host: string, adres: string) => ({ host: adres, port: 25, tls: { rejectUnauthorized: false, ...(net.isIP(host) ? {} : { servername: host }) } });
+
+/** Waar de mailservers van een domein staan, en hoe we er komen. Te vervangen in tests. */
+export const weg = { mx: (domein: string) => dns.resolveMx(domein), bestemmingen: (host: string) => bestemmingen(host), naarAdres };

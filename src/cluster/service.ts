@@ -84,7 +84,7 @@ import * as gezondheid from "./service/gezondheid.js";
 import * as bestanden from "./service/bestanden.js";
 import { EersteKopie } from "./service/eerstekopie.js";
 import * as opslag from "./service/opslag.js"; import { waaromNiet, type OpslagFout } from "./opslagfout.js";
-import * as dns from "./service/dns.js"; import { mailnamen } from "../mailprogramma/namen.js";
+import * as dns from "./service/dns.js"; import { mailnamen } from "../mailprogramma/namen.js"; import { kijkHier } from "../mailklaar/hier.js";
 import { DnsGezet } from "./dnsgezet.js";
 import * as spool from "./service/spool.js";
 
@@ -825,6 +825,8 @@ export class ClusterService {
         return { ...updates.localNodeInfo(), mist: this.ontbreekt(), kwijt: this.kwijt().length, alleenHier: this.db ? this.kopie.aantal() : 0 };
       case "verkeer":
         return meterstand();
+      case "mailKlaar":
+        return kijkHier();
       case "logboek":
         return logboekVoor(m.heeft);
       case "backuptest":

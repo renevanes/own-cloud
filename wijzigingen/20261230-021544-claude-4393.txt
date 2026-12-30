@@ -1,0 +1,4 @@
+Nieuw bij Mijn cloud, Domein en mail: Klaar voor mail naar buiten. Je cloud kijkt vooraf na of je mail straks goed aankomt, en zegt per punt wat er nog moet gebeuren. Er gaat geen bericht weg en mail blijft dicht tot jij hem aanzet.
+Je kunt eisen dat mail naar jou alleen over een veilige verbinding komt: eerst op proef, daarna streng. Andere mailservers sturen dan verslagen over hoe dat ging, en die zie je op hetzelfde scherm.
+Vraagt het domein van een ander zelf om een veilige verbinding, dan gaat je mail daar alleen nog zo naartoe.
+Je mailserver pakt een vernieuwd certificaat nu vanzelf op, zonder herstart.
