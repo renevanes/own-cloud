@@ -103,6 +103,7 @@ test("koppelen: het programma stuurt je naar je cloud, en die stuurt je terug", 
 test("wat er al was komt hier, en wat hier nieuw is komt in de cloud", async () => {
   const werk = await cloudMap("Wérk & co"), zonder = await cloudMap("Niet hier"); await cloudMap("Leeg");
   await stuur("brief.txt", "Beste Jan", werk); await stuur("groot.bin", Buffer.alloc(1000, 1), zonder);
+  if (process.platform !== "win32") { assert.equal((await pc("stand")).kanLicht, false); await assert.rejects(pc("erbij", { map: 0, pad: hier, licht: true }), /leegkanniet/); assert.deepEqual(fs.readdirSync(hier), [], "er blijft niets van achter"); }
   await pc("erbij", { map: 0, pad: hier, zonder: [zonder] });
   await tot("brief hier", () => fs.readFileSync(plek("Wérk & co/brief.txt"), "utf8") === "Beste Jan");
   assert.ok(!fs.existsSync(plek("Niet hier")));
