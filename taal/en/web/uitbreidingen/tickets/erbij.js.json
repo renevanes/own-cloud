@@ -6,6 +6,7 @@
  "Apparaat": "Device",
  "Het bestand staat erbij.": "The file has been added.",
  "Een bericht uit je eigen mail": "A message from your own mail",
+ "Iets van de lijst met apparaten": "Something from the equipment list",
  "Wiki": "Wiki",
  "Uit je lijst met apparaten en programma's": "From your list of devices and programs",
  "Waar je zelf mee bent ingelogd": "What you are signed in with",
@@ -18,6 +19,7 @@
  "Bestand erbij": "Add a file",
  "Een klant van de zaak": "A client of the business",
  "Even klaarzetten…": "Getting it ready…",
+ "Ingelogd toestel": "Signed-in device",
  "{0} bestanden staan erbij.": "{0} files have been added.",
  "Van dit apparaat": "From this device"
 }

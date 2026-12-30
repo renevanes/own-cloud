@@ -27,6 +27,7 @@ const BEHEER: Punt[] = [
   { id: "recht-logboek", soort: "beheer", naam: "Toegang en logboek bekijken", icoon: "oog", uitleg: "Wie waarbij kan en wat er gebeurde, zonder iets te wijzigen." },
   { id: "recht-onkosten", soort: "beheer", naam: "Onkosten uitbetalen", icoon: "bon", uitleg: "Goedgekeurde onkosten zien en bijhouden wat er is uitbetaald." },
   { id: "recht-tickets", soort: "beheer", naam: "Tickets oplossen", icoon: "hulp", uitleg: "Tickets zien en oplossen van elk loket zonder eigen groep." },
+  { id: "recht-apparaten", soort: "beheer", naam: "Apparaten beheren", icoon: "computer", uitleg: "Bijhouden wie welk apparaat heeft, wat het kostte en tot wanneer er garantie op zit." },
   { id: "recht-techniek", soort: "beheer", naam: "Technisch beheer", icoon: "server", uitleg: "Updates, back-ups en servers regelen. Nooit bij mail, bestanden of sleutels." },
 ];
 /** Een app uit src/gebruik alleen als hij in deze cloud aan staat; `ook`: of als hij hier in staat. */

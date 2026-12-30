@@ -1,7 +1,8 @@
 /**
- * Waar een ticket over gaat: een server, een toestel, een klant, een mail, een wikipagina of een ander ticket. We bewaren alleen de soort en het nummer
+ * Waar een ticket over gaat: een server, een apparaat, een klant, een mail, een wikipagina of een ander ticket. We bewaren alleen de soort en het nummer
  * (src/verwijzen.ts); de naam komt van het onderdeel zelf, en alleen voor wie het daar mag zien.
  */
+import { apparatenAan, leest, type Apparaat } from "../apparaten/basis.js";
 import { clusterService } from "../cluster/routes.js";
 import { naamVan } from "../cluster/onderdelen/namen.js";
 import { db } from "../db.js";
@@ -26,14 +27,18 @@ kanVerwijzen("klanten", (ik, id) => { const naam = onderdeelAan("werk", ik) ? db
 kanVerwijzen("mail", (ik, id) => { const m = db.prepare(`SELECT subject, from_name, from_addr FROM messages WHERE id = ? AND user_id IN (${mijnPostvakken(ik).join(",") || "-1"})`).get(Number(id)) as { subject: string | null; from_name: string | null; from_addr: string | null } | undefined; return m ? { titel: m.subject || "(geen onderwerp)", naar: `#mail/${Number(id)}`, icoon: "mail", sub: m.from_name || m.from_addr || "" } : null; });
 
 /** Wat iemand zelf op de lijst met apparaten en programma's zette (Compliance). Servers en toestellen kent de cloud al. */
-const bezittingen = () => (db.prepare("SELECT id, waarden FROM compliance_register WHERE soort = 'bezittingen' AND weg = 0").all() as { id: string; waarden: string }[]).map((r) => ({ id: r.id, naam: String((JSON.parse(r.waarden) as { naam?: string }).naam ?? "") })).filter((b) => b.naam && !/^(server|toestel|van)-/.test(b.id));
+const bezittingen = () => (db.prepare("SELECT id, waarden FROM compliance_register WHERE soort = 'bezittingen' AND weg = 0").all() as { id: string; waarden: string }[]).map((r) => ({ id: r.id, naam: String((JSON.parse(r.waarden) as { naam?: string }).naam ?? "") })).filter((b) => b.naam && !/^(server|toestel|van|apparaat)-/.test(b.id));
+/** Staan de apparaten in hun eigen lijst (src/apparaten), dan blijven hier de programma's over. */
+const kiesbareBezittingen = () => { const al = apparatenAan() ? new Set(db.prepare("SELECT bezit FROM apparaten WHERE bezit IS NOT NULL").pluck().all() as string[]) : null; return al ? bezittingen().filter((b) => !al.has(b.id)) : bezittingen(); };
+/** Eerst wat iemand zelf heeft; wie helpt vindt ze allemaal, en verder alleen wat van niemand in het bijzonder is. */
+const apparaten = (ik: number, past: (s: string) => boolean) => (db.prepare(`SELECT * FROM apparaten WHERE stand <> 'weg' ${leest(ik) ? "" : "AND (user_id = ? OR (user_id IS NULL AND terug = 0))"} ORDER BY user_id = ? DESC, naam LIMIT 5000`).all(...(leest(ik) ? [ik] : [ik, ik])) as Apparaat[]).filter((a) => past(`${a.naam} ${a.model} ${a.nummer} ${a.plek}${leest(ik) ? ` ${a.serie} ${a.bij}` : ""}`)).map((a) => String(a.id));
 const bezit = (id: string) => bezittingen().find((b) => b.id === id);
 
 /** Waar iemand uit kan kiezen. Wie iets meldt kiest zijn eigen toestellen en wat hij toch al ziet. */
-export const kiesbaar = (ik: number) => [...(helpt(ik) ? ["onderdelen", "bezittingen"] : []), "toestel", "wiki", "klanten", "mail", DEEL].filter((s) => kent(s) && (s !== "onderdelen" || ik === OWNER_ID) && (s !== "klanten" || onderdeelAan("werk", ik)) && (s !== "wiki" || onderdeelAan("wiki", ik)));
+export const kiesbaar = (ik: number) => [...(helpt(ik) ? ["onderdelen", "bezittingen"] : []), "apparaten", "toestel", "wiki", "klanten", "mail", DEEL].filter((s) => kent(s) && (s !== "onderdelen" || ik === OWNER_ID) && (s !== "apparaten" || apparatenAan(ik)) && (s !== "klanten" || onderdeelAan("werk", ik)) && (s !== "wiki" || onderdeelAan("wiki", ik)));
 export async function zoekDing(ik: number, soort: string, q: string): Promise<Ding[]> {
   if (!kiesbaar(ik).includes(soort)) return []; const woorden = plat(q).split(/\s+/).filter(Boolean), past = (s: string) => woorden.every((w) => plat(s).includes(w));
-  const ids = soort === "toestel" ? toestellenVan(ik).filter((t) => t.ingelogd && past(t.naam)).map((t) => t.id) : soort === "bezittingen" ? bezittingen().filter((b) => past(b.naam)).map((b) => b.id) : !woorden.length ? [] : (await zoekIn(soort, ik, woorden, 8)).items.map((i) => String(i.id));
+  const ids = soort === "toestel" ? toestellenVan(ik).filter((t) => t.ingelogd && past(t.naam)).map((t) => t.id) : soort === "apparaten" ? apparaten(ik, past) : soort === "bezittingen" ? kiesbareBezittingen().filter((b) => past(b.naam)).map((b) => b.id) : !woorden.length ? [] : (await zoekIn(soort, ik, woorden, 8)).items.map((i) => String(i.id));
   return ids.slice(0, 8).flatMap((id) => ding(ik, soort, id) ?? []);
 }
 /** Alleen wat deze persoon er zelf ook bij kan kiezen of zien. */

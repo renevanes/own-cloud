@@ -79,6 +79,7 @@
  "Oude bestanden en het testen van de back-up gaan meteen in. Je servers en je aantal back-ups veranderen pas als je het advies doorvoert.": "Old files and backup tests start right away. Your servers and number of backups only change once you carry out the advice.",
  "Tijdens het verhuizen betaal je even voor allebei.": "During the move you briefly pay for both.",
  "<b>Je cloud kost daarna ongeveer {0} per maand</b>, nu {1}.{2}": "<b>Your cloud will then cost about {0} per month</b>, now {1}.{2}",
+ "Weg": "Remove",
  "De back-up {0} bij {1} wordt niet meer gebruikt, maar kost nog geld. Gooi hem daar weg als je zeker weet dat je hem niet meer nodig hebt. Is hij beveiligd tegen wissen, dan kan dat pas na 30 dagen.{2}": "The backup {0} at {1} is no longer used, but still costs money. Delete it there once you are sure you no longer need it. If it is protected against deletion, that is only possible after 30 days.{2}",
  "Per soort gegevens kiezen, prijzen en uitleg: <a>Soorten opslag</a>.": "Choose per kind of data, see prices and how it works: <a>Storage types</a>.",
  "Opgeslagen. Er verhuist pas iets als je het advies doorvoert.": "Saved. Nothing moves until you carry out the advice.",

@@ -7,5 +7,6 @@
  "Nieuwe regel van het type A": "New record of type A",
  "Elke regel met dit adres": "Every record with this address",
  "Dat doe je bij de partij waar je je domein hebt, voor cloud.{0} en mail.{1}. Dat kan ook één regel met een sterretje zijn.": "You do that at the company where you have your domain, for cloud.{0} and mail.{1}. It can also be one record with an asterisk.",
+ "Weg": "Remove",
  "Tot het klopt gaat er niets weg en blijft alles werken. Je cloud ziet het vanzelf.": "Until it is right nothing is removed and everything keeps working. Your cloud notices by itself."
 }
