@@ -1,0 +1,23 @@
+{
+ "{0} van {1} gekozen bestanden hier": "{0} of {1} selected files are here",
+ "Ik heb een back-up getest en mijn herstelgegevens apart bewaard.": "I’ve tested a backup and stored my recovery details separately.",
+ "Laatste import": "Last import",
+ "De bestanden staan nog bij de andere dienst": "The files are still with the other service",
+ "{0} mails · {1} bestanden": "{0} emails · {1} files",
+ "Bezig of stil": "In progress or inactive",
+ "Import": "Import",
+ "Nieuwe mail en foto’s komen ook hier binnen.": "New email and photos also arrive here.",
+ "Bij betekent dat de gekozen gegevens zijn verwerkt. Controleer ook wat buiten je selectie viel. Laat beide diensten voorlopig naast elkaar werken.": "Up to date means your selected data has been processed. Check what was left out too. Keep both services running for now.",
+ "Ik heb de gekozen mappen, datums en aantallen met de bron vergeleken.": "I’ve compared the selected folders, dates and counts with the source.",
+ "Ik heb agenda’s, gedeelde links en accounts die nog van de oude dienst afhangen gecontroleerd.": "I’ve checked calendars, shared links and accounts that still depend on the old service.",
+ "Nog te controleren · {0} bronnen en {1} eigen stappen.": "Still to check · {0} sources and {1} manual steps.",
+ "Zelf controleren": "Manual checks",
+ "Ik heb enkele bestanden, oude mail en foto’s geopend.": "I’ve opened a few files, old emails and photos.",
+ "{0} gekopieerd · {1} mislukt": "{0} copied · {1} failed",
+ "Overstapcentrum": "Migration centre",
+ "Er zijn nog geen bronnen om te controleren.": "There are no sources to check yet.",
+ "Verslag downloaden": "Download report",
+ "Nakijken": "Review",
+ "Alle controles zijn afgevinkt. Beoordeel zelf of je de oude dienst kunt missen.": "All checks have been ticked off. Decide whether you still need the old service.",
+ "Niet te controleren": "Unable to check"
+}

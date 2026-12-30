@@ -104,6 +104,8 @@ test("de uitslag van een volledige proef, en de hele geschiedenis", async ({ pag
   await root.locator("summary", { hasText: "Volledige proeven" }).click(); const rijen = root.locator(".meer-group [data-test]");
   await expect(root).toContainText("25 keer getest, waarvan 1 keer mislukt."); await expect(rijen).toHaveCount(4); await expect(rijen.first()).toBeVisible();
   await expect(root.locator("details.fold[open]")).toHaveCount(1); expect(await schermen(page)).toBeLessThanOrEqual(1.3); await shot(page, "backuptests-alle");
+  await root.locator("[data-vergelijk]").click(); await expect(dlg).toContainText("Opslagplaatsen vergelijken");
+  await expect(dlg).toContainText("gelukt"); await dlg.getByRole("button", { name: "Sluiten" }).click();
   await rijen.nth(0).click(); await expect(dlg).toContainText("Proef gelukt"); await expect(dlg).toContainText("Versie 1.275. Je cloud had toen 2 servers en 3 opslagplaatsen."); await dlg.getByRole("button", { name: "Sluiten" }).click();
   await rijen.nth(3).click(); await expect(dlg).toContainText("Proef mislukt"); await expect(dlg).toContainText("78.415 bestanden nagekeken. Ontbreekt: 2. Beschadigd: 1."); await expect(dlg).toContainText("Je cloud keek ze daarna zelf nog eens na. Nu staat alles goed in deze back-up."); await expect(dlg).toContainText("Opnieuw neergezet: 2."); await expect(dlg).toContainText("Melding: socket hang up"); await expect(dlg).toContainText("Terug te halen: 76.720 mails, 812 afspraken, 1.340 foto's en 355 bestanden.");
   expect(await past(page, "#backuptestDlg")).toEqual([]); await shot(page, "backuptests-mislukt"); await dlg.getByRole("button", { name: "Sluiten" }).click();

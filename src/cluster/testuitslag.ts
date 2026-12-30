@@ -11,16 +11,29 @@ export type Oordeel = "goed" | "leeg" | "mis";
 export const NIVEAU = { goed: "info", leeg: "warn", mis: "error" } as const;
 
 /** Wat er van mensen in een cloud staat. Is dit allemaal leeg, dan valt er niets terug te halen. */
-const VAN_MENSEN = ["messages", "events", "photos", "files", "contacts", "tasks", "user_notes", "kluis_items"];
+export const INHOUD = {
+  mails: "messages", afspraken: "events", fotos: "photos", bestanden: "files", contacten: "contacts",
+  taken: "tasks", notities: "user_notes", kluis: "kluis_items", wiki: "wiki_paginas", chat: "chat_berichten",
+  tickets: "tickets", facturen: "facturen", apparaten: "apparaten", klanten: "klanten", uren: "uren",
+  offertes: "offertes", inkoop: "inkoop", leden: "vereniging_leden", papieren: "papieren",
+  ritten: "ritten", onkosten: "onkosten", webtaken: "webtaken", vragenlijsten: "vragenlijsten",
+} as const;
+const tabellen = (db: Database.Database) => new Set(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").pluck().all() as string[]);
 export function heeftInhoud(db: Database.Database): boolean {
-  const er = new Set(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").pluck().all() as string[]); // een oudere back-up kent niet elke tabel
-  return VAN_MENSEN.some((t) => er.has(t) && !!db.prepare(`SELECT 1 FROM ${t} LIMIT 1`).get());
+  const er = tabellen(db);
+  return Object.values(INHOUD).some((t) => er.has(t) && !!db.prepare(`SELECT 1 FROM ${t} LIMIT 1`).get());
 }
-/** Zoveel is er terug te halen. */
-export interface Inhoud { mails: number; afspraken: number; fotos: number; bestanden: number }
-export function telInhoud(db: Database.Database): Inhoud {
-  const tel = (t: string) => db.prepare(`SELECT COUNT(*) FROM ${t}`).pluck().get() as number;
-  return { mails: tel("messages"), afspraken: tel("events"), fotos: tel("photos"), bestanden: tel("files") };
+/** Geen inhoud of namen naar buiten sturen. Oudere proeven bevatten alleen de eerste vier aantallen. */
+export interface Inhoud { mails: number; afspraken: number; fotos: number; bestanden: number; extra?: Record<string, number> }
+export function telInhoud(db: Database.Database, uitgebreid = false): Inhoud {
+  const er = tabellen(db);
+  const tel = (t: string) => er.has(t) ? db.prepare(`SELECT COUNT(*) FROM ${t}`).pluck().get() as number : 0;
+  const r: Inhoud = { mails: tel(INHOUD.mails), afspraken: tel(INHOUD.afspraken), fotos: tel(INHOUD.fotos), bestanden: tel(INHOUD.bestanden) };
+  if (uitgebreid) {
+    const extra = Object.entries(INHOUD).filter(([k, t]) => !(k in r) && er.has(t)).map(([k, t]) => [k, tel(t)] as const).filter(([,n]) => n > 0);
+    if (extra.length) r.extra = Object.fromEntries(extra);
+  }
+  return r;
 }
 
 /** Kwam er uit deze opslag niets terug? Oudere uitslagen zeggen het alleen in een zin. */

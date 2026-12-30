@@ -3,6 +3,7 @@ import { tijd } from "/shared/weergave.js";
 import { phoneScreen } from "./fold.js";
 import { melding } from "./melding.js";
 import { zonderToetsenbord } from "./ruimte.js";
+import { jira, maandstaat } from "/shared/serviceuren.js";
 import { dagTekst, dagVan } from "./taken.js";
 import { createFacturen } from "./facturen.js";
 import { createGeld } from "./geld.js";
@@ -123,7 +124,7 @@ export function createWerk({ api, esc, me, openers, agenda }, delen) {
       open: () => `<ul class="file-list">${k.straks.map((a) => rij(`data-afspraak="${a.id}@${a.begin}"`, esc(a.titel), wanneer(a.begin, a.heleDag), "", "agenda")).join("")}${k.taken.map((t) => rij(`data-taak="${t.id}"`, esc(t.titel), t.datum ? dagTekst(t.datum) : "Zonder datum", "", "taken")).join("")}</ul>${k.straks.length + k.taken.length ? "" : leeg("taken", "Niets gepland met deze klant.")}
         <div class="row-actions"><button type="button" class="ghost" data-doe="taakerbij">Taak erbij</button><button type="button" class="ghost" data-doe="afspraakerbij">Afspraak erbij</button>${delen.tickets.aan() ? `<button type="button" class="ghost" data-doe="ticketerbij">Ticket maken</button>` : ""}</div>`,
       projecten: async () => `<ul class="file-list">${await werkuren.afsprakenHtml(k)}${k.projecten.map((p, i) => rij(`data-project="${i}"`, esc(p.naam), p.klaar ? "Klaar" : p.budget ? `${uurTekst(p.minuten)} van ${uurTekst(p.budget)} uur` : "", p.budget ? "" : uurTekst(p.minuten), "map")).join("")}</ul>${k.projecten.length ? "" : leeg("map", "Met projecten houd je uren per opdracht bij.")}
-        <div class="row-actions"><button type="button" class="ghost" data-doe="projecterbij">Project erbij</button><button type="button" class="ghost" data-doe="afspraakvast">Vaste afspraak</button><button type="button" class="ghost" data-doe="briefjes">Urenbriefjes</button></div>`,
+        <div class="row-actions"><button type="button" class="ghost" data-doe="projecterbij">Project erbij</button><button type="button" class="ghost" data-doe="afspraakvast">Vaste afspraak</button><button type="button" class="ghost" data-doe="briefjes">Urenbriefjes</button><button type="button" class="ghost" data-doe="jira">Uren uit Jira</button><button type="button" class="ghost" data-doe="maandstaat">Maandstaat</button></div>`,
       contracten: async () => { const c = await delen.tekenen.vanKlant(st.klant); return `${c.html || leeg("schrijf", "Maak een contract of kies een pdf. Je klant ondertekent met een link, zonder account.")}<div class="row-actions"><button type="button" class="ghost" data-doe="laattekenen">Iets laten ondertekenen</button></div>`; },
       facturen: () => facturen.lijst(st.klant), pagina: () => klantpagina.scherm(),
       gegevens: () => `<ul class="werk-velden">${veld("Mail", k.adressen.map(esc).join("<br>"))}${veld("Telefoon", esc(k.telefoon))}${veld("Adres", esc(k.plaats))}${veld("KVK-nummer", esc(k.kvk))}${veld("Btw-nummer", esc(k.btw))}${veld("Klantnummer", esc(k.nummer))}${veld("Uurtarief", k.tarief === null ? "" : euro(k.tarief))}${veld("Notitie", esc(k.notitie).replace(/\n/g, "<br>"))}</ul>
@@ -352,6 +353,8 @@ export function createWerk({ api, esc, me, openers, agenda }, delen) {
     $("ul", dlg).onclick = (e) => { const b = e.target.closest("[data-bedrijf]"); if (b) { dlg.close(); void probeer(async () => { await naarBedrijf(Number(b.dataset.bedrijf)); await daarna(); }); } };
   }
   const DOE = {
+    jira: () => jira({ api, esc, venster, zeg }, st.dossier),
+    maandstaat: () => maandstaat({ api, esc, venster }, st.dossier, dagVan(new Date()).slice(0, 7)),
     samen: () => samen.nakijken(), start: klokVenster, klokwijzig: klokVenster, stop, inzicht: () => inzicht(), nieuweklant: () => klantVenster(), voorstelklant: voorstelKlant, klantlijst: () => klantLijst.open(), mijnweek: () => mijnWeek.open(),
     voorstellen: () => voorstellen(verder(dagVan(new Date()), -30), dagVan(new Date())), voorstellenweek: () => voorstellen(st.week, verder(st.week, 6)),
     stil: () => { st.klanten.sort((a, b) => (a.laatst ?? 0) - (b.laatst ?? 0)); venster(`<h3>Lang niet gesproken</h3><ul class="file-list">${st.klanten.filter((k) => k.contactDagen && k.status !== "archief" && (k.laatst ?? 0) < Date.now() - k.contactDagen * DAG).slice(0, 8).map((k) => rij(`data-klant="${k.id}"`, esc(k.naam), k.laatst ? geleden(k.laatst) : "Nog geen contact")).join("")}</ul>`); $("ul", dlg).onclick = (e) => { const b = e.target.closest("[data-klant]"); if (b) { dlg.close(); ga(`klant/${b.dataset.klant}`); } }; },

@@ -43,7 +43,7 @@ const ritView = (r: RitRij) => ({ id: r.id, klant: r.klant_id, dag: r.dag, van: 
 
 const dag = { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}$" }, uuid = { type: "string", pattern: "^[0-9a-f-]{36}$" }, uuidLeeg = { ...uuid, type: ["string", "null"] }, ja = { type: "boolean" };
 type UrenBody = { klant?: string | null; project?: string | null; dag?: string; minuten?: number; tekst?: string; declarabel?: boolean; soort?: UrenSoort; bron?: string };
-const urenBody = { klant: uuidLeeg, project: uuidLeeg, dag, minuten: integer(1, MAX_DAG), tekst: string(2000), declarabel: ja, soort: { enum: UREN_SOORTEN }, bron: { type: "string", pattern: "^(agenda:\\d{1,15}@\\d{1,15}|taak:\\d{1,15})$" } };
+const urenBody = { klant: uuidLeeg, project: uuidLeeg, dag, minuten: integer(1, MAX_DAG), tekst: string(2000), declarabel: ja, soort: { enum: UREN_SOORTEN }, bron: { type: "string", pattern: "^(agenda:\\d{1,15}@\\d{1,15}|taak:\\d{1,15}|jira:[a-z0-9.-]{1,60}:\\d{1,20})$" } };
 type RitBody = { klant?: string | null; dag?: string; van?: string; naar?: string; meters?: number; retour?: boolean; tekst?: string };
 const ritBody = { klant: uuidLeeg, dag, van: string(200), naar: string(200), meters: integer(100, 5_000_000), retour: ja, tekst: string(500) };
 
@@ -56,12 +56,12 @@ function bij(me: number, klantId: string | null, projectId: string | null, soort
   const vol = p?.tarief ?? k?.tarief ?? (keuzesVan(me).tarief || null);
   return { klant: k?.id ?? null, project: p?.id ?? null, tarief: soort === "reis" && vol !== null ? Math.round((vol * keuzesVan(me).reis) / 100) : vol, samen: null };
 }
-export function voegUren(me: number, b: UrenBody): UrenRij {
+export function voegUren(me: number, b: UrenBody, inReeks = false): UrenRij {
   const soort = b.soort ?? "werk", x = bij(me, b.klant ?? null, b.project ?? null, soort), nu = Date.now(), id = crypto.randomUUID(); parseDay(b.dag!);
   if (b.bron && db.prepare("SELECT 1 FROM uren WHERE user_id = ? AND bron = ?").get(me, b.bron)) throw fail(409, "Deze uren staan er al");
   db.prepare("INSERT INTO uren (id,user_id,klant_id,project_id,dag,minuten,tekst,declarabel,tarief,bron,gemaakt,gewijzigd) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
     .run(id, me, x.klant, x.project, b.dag, b.minuten, (b.tekst ?? "").trim(), !eigen(soort) && (b.declarabel ?? !!x.klant) ? 1 : 0, x.tarief, b.bron ?? null, nu, nu);
-  zetSoort({ id, user_id: me }, soort); plaatsUur(me, "uur", id, x.klant); if (x.klant) dek(me, x.klant); if (x.samen) zetSamen(me, id, x.samen);
+  zetSoort({ id, user_id: me }, soort); plaatsUur(me, "uur", id, x.klant); if (x.klant && !inReeks) dek(me, x.klant); if (x.samen) zetSamen(me, id, x.samen);
   return urenVan(me, id);
 }
 const urenVan = (me: number, id: string): UrenRij => { const r = db.prepare(`${UREN} WHERE id = ? AND user_id = ?`).get(id, me) as UrenRij | undefined; if (!r) throw fail(404, "Deze uren bestaan niet meer"); return r; };
@@ -98,6 +98,27 @@ export function urenRoutes(app: FastifyInstance) {
   });
   /** Eén regel: zo ziet een toestel dat zonder verbinding wijzigde of er intussen iets veranderde. */
   app.get<Id>("/api/uren/:id", async (req) => view(urenVan(uid(req), req.params.id)));
+  // Alleen de gekozen regels uit de voorvertoning komen hier. Controleer bij het boeken opnieuw.
+  type Jira = { klant: string; project?: string | null; site: string; proef: boolean; items: { id: string; dag: string; minuten: number; tekst: string }[] };
+  const regel = object({ id: { type: "string", pattern: "^\\d{1,20}$" }, dag, minuten: integer(1, MAX_DAG), tekst: string(2000) }, ["id", "dag", "minuten", "tekst"]);
+  app.post<{ Body: Jira }>("/api/uren/jira", { schema: { body: object({ klant: uuid, project: uuidLeeg, site: { type: "string", pattern: "^[a-z0-9.-]{1,60}$" }, proef: ja, items: { ...list(regel, 200), minItems: 1 } }, ["klant", "site", "proef", "items"]) } }, async (req) => {
+    const me = uid(req), { klant, project, site, proef, items } = req.body;
+    bij(me, klant, project ?? null);
+    return db.transaction(() => {
+      const gezien = new Set<string>(), bestaat = db.prepare("SELECT 1 FROM uren WHERE user_id = ? AND bron = ?");
+      const nieuw = items.filter((r) => {
+        parseDay(r.dag);
+        if (gezien.has(r.id) || bestaat.get(me, `jira:${site}:${r.id}`)) return false;
+        gezien.add(r.id); return true;
+      });
+      if (!proef && nieuw.length) {
+        for (const r of nieuw) voegUren(me, { klant, project, dag: r.dag, minuten: r.minuten, tekst: r.tekst, bron: `jira:${site}:${r.id}` }, true);
+        dek(me, klant);
+      }
+      return { ids: nieuw.map((r) => r.id), minuten: nieuw.reduce((n, r) => n + r.minuten, 0), overgeslagen: items.length - nieuw.length };
+    })();
+  });
+
   app.post<{ Body: UrenBody }>("/api/uren", { schema: { body: object(urenBody, ["dag", "minuten"]) } }, async (req) => view(voegUren(uid(req), req.body)));
   app.patch<Id & { Body: UrenBody }>("/api/uren/:id", { schema: { body: object(Object.fromEntries(Object.entries(urenBody).filter(([k]) => k !== "bron"))) } }, async (req) => {
     const me = uid(req), r = urenVan(me, req.params.id), b = { ...req.body }, oud = soortVan(r.id), soort = b.soort ?? oud, bijAnder = samenBij(r.id).project ?? null; if (r.gefactureerd) throw fail(409, VAST); magNog(r.id);

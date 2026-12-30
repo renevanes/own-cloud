@@ -35,8 +35,8 @@ function maak({ api, esc, section, metTerugknop, houdBij }, delen) {
     ${s.mist.length ? `<p class="note">Microsoft gaf geen toestemming voor: ${s.mist.map((m) => esc(MIST[m])).join(", ")}. Dat komt nu niet mee.</p>` : ""}`;
   const watMee = (s) => { const l = Object.keys(DEEL).filter((d) => s.kan[d]); return `${l.length === 5 ? "Alles" : l.map((d) => DEEL[d]).join(", ") || "Niets"}${s.kan.mail && s.delen.vanaf ? `, mail vanaf ${dag(Date.parse(s.delen.vanaf))}` : ""}`; };
   function loopt(s) {
-    const nog = [s.mail.nog && mails(s.mail.nog), s.bestanden.nog && files(s.bestanden.nog)].filter(Boolean), wacht = s.mensen.wacht + s.schijven.wacht, bij = s.binnen && !nog.length;
-    return `<p role="status">${bij ? "Alles is binnen. Je cloud houdt het bij tot je het afrondt." : nog.length ? `Bezig met ophalen. Nog ${nog.join(" en ")}.` : "Bezig met kijken wat er moet komen."}</p><p class="muted">Hier staan nu ${mails(s.mail.hier)} en ${files(s.bestanden.hier)}.${s.mail.mis ? s.mail.mis === 1 ? " Bij 1 mail lukt het steeds niet." : ` Bij ${nf(s.mail.mis)} mails lukt het steeds niet.` : ""}</p>${kiesRijen(s)}
+    const nog = [s.mail.nog && mails(s.mail.nog), s.bestanden.nog && files(s.bestanden.nog)].filter(Boolean), wacht = s.mensen.wacht + s.schijven.wacht, bij = s.binnen && !nog.length && !s.uitzonderingen;
+    return `<p role="status">${s.uitzonderingen ? "Controleer de uitzonderingen voordat je afrondt." : bij ? "Alles is binnen. Je cloud houdt het bij tot je het afrondt." : nog.length ? `Bezig met ophalen. Nog ${nog.join(" en ")}.` : "Bezig met kijken wat er moet komen."}</p><p class="muted">Hier staan nu ${mails(s.mail.hier)} en ${files(s.bestanden.hier)}.${s.mail.mis ? s.mail.mis === 1 ? " Bij 1 mail lukt het steeds niet." : ` Bij ${nf(s.mail.mis)} mails lukt het steeds niet.` : ""}</p>${kiesRijen(s)}
       ${wacht ? `<p>${wacht === 1 ? "1 gekozen persoon of schijf doet nog niet mee." : `${nf(wacht)} gekozen mensen en schijven doen nog niet mee.`}</p>` : ""}<div class="row-actions">${wacht ? '<button type="button" class="primary" data-begin>Ook overzetten</button>' : ""}<button type="button" class="${bij && !wacht ? "primary" : "ghost"}" data-afronden>Afronden</button><button type="button" class="ghost" data-nu>Nu kijken</button></div>
       ${vouw("Tot wanneer, en stoppen", `<p>Je cloud mag tot ${dag(s.tot)} lezen. Daarna rondt het vanzelf af.</p><div class="row-actions"><button type="button" class="ghost" data-langer>Verlengen met 90 dagen</button><button type="button" class="ghost danger" data-stop>Meteen stoppen</button></div>`)}
       ${vouw("Wat moet je zelf nog doen?", `<ul class="feature-list"><li>Geef iedereen zijn uitnodiging. Kwijt? Maak een nieuwe bij <a href="#instellingen/gebruikers">Gebruikers</a>.</li><li>Wil je dat mail op je oude adressen voortaan hier binnenkomt? Zet dan je domein over bij <a href="#instellingen/adressen">Domeinen en adressen</a>.</li><li>Rond het pas af als er geen mail meer bij Microsoft binnenkomt.</li><li>Zeg Microsoft 365 pas op als het hier klaar is.</li></ul>`)}`;
@@ -47,10 +47,19 @@ function maak({ api, esc, section, metTerugknop, houdBij }, delen) {
     loopt,
     afronden: (s) => `<p role="status">Bezig met afronden. Je cloud kijkt overal nog één keer. ${mensen(s.mensen.klaar)} klaar, nog ${nf(s.mensen.bezig + s.schijven.bezig)} te gaan.</p>${kiesRijen(s)}<div class="row-actions"><button type="button" class="ghost" data-toch>Niet langer wachten</button></div>`,
   };
+  function verslag(s) {
+    if (!s?.gestart) return "";
+    const tekst = s.uitzonderingen ? (s.klaar ? "Afgerond met uitzonderingen" : "Er ontbreken gegevens") : "Overstapverslag";
+    return `<details${s.uitzonderingen ? " open" : ""}><summary data-teken="map">${tekst}</summary>
+      <p>Niet overgezet of niet bijgewerkt · ${mails(s.mail.mis)} · ${files(s.bestanden.mis)}. Onvolledig gecontroleerde bronnen · ${nf(s.bronnenMis ?? 0)}.</p>
+      <p>Controleer ook je keuze, de toestemmingen en de ontvangst van nieuwe mail voordat je de oude dienst opzegt.</p>
+      <button type="button" class="ghost" data-verslag>Verslag downloaden</button>
+      ${s.uitzonderingen && !s.klaar ? '<button type="button" class="ghost" data-nu>Opnieuw proberen</button>' : ""}</details>`;
+  }
   function teken() {
     const s = data.stand, bezig = s && SCHERM[s.stand];
     root.innerHTML = `<header class="sec-head"><h2>${bezig && s.naam ? `${esc(s.naam)} overzetten` : TITEL}</h2><p class="muted">Mail, agenda's, contacten, taken en bestanden van je hele bedrijf, in één keer uit Microsoft 365. Daar verandert er niets.</p></header>
-      ${data.reden ? `<p class="note">${esc(data.reden)}</p>` : ""}${bezig && s.fout ? `<p class="note">${esc(s.fout)}</p>${s.opnieuw ? `${opnieuw()}<div class="row-actions"><button type="button" class="ghost" data-nu>Opnieuw proberen</button></div>` : ""}` : ""}${data.reden ? "" : bezig ? bezig(s) : begin()}<p class="error" role="alert" data-mis></p>`;
+      ${data.reden ? `<p class="note">${esc(data.reden)}</p>` : ""}${bezig && s.fout ? `<p class="note">${esc(s.fout)}</p>${s.opnieuw ? `${opnieuw()}<div class="row-actions"><button type="button" class="ghost" data-nu>Opnieuw proberen</button></div>` : ""}` : ""}${verslag(s)}${data.reden ? "" : bezig ? bezig(s) : begin()}<p class="error" role="alert" data-mis></p>`;
   }
   /** Loopt het nog? Dan kijkt het scherm vanzelf mee. Een open blok en wat iemand typt blijven staan. */
   const kijkMee = houdBij("bedrijfover", async () => { await laad(); const s = data.stand; return ["lezen", "afronden"].includes(s?.stand) || (s?.stand === "loopt" && !s.binnen); });
@@ -132,17 +141,23 @@ function maak({ api, esc, section, metTerugknop, houdBij }, delen) {
     const v = Object.fromEntries(["tenant", "id", "geheim"].map((n) => [n, f.elements[n].value])); document.activeElement?.blur(); doe("eigen", v).catch((err) => { f.querySelector(".error").textContent = err.message; }).finally(() => { b.disabled = false; }); });
   root.addEventListener("click", (e) => {
     const b = e.target.closest("button"); if (!b) return; const heeft = (n) => n in b.dataset, s = data.stand;
+    if (heeft("verslag")) {
+      const a = document.createElement("a");
+      a.download = "overstap.json";
+      a.href = URL.createObjectURL(new Blob([JSON.stringify({ ...s, fout: undefined, op: new Date().toISOString() }, null, 2)], { type: "application/json" }));
+      a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); return;
+    }
     if (heeft("open")) return VENSTER[b.dataset.open]();
     if (heeft("inloggen")) return void knop(b, inloggen); if (heeft("proef")) return proefLijst(); if (heeft("nu")) return void knop(b, () => doe("nu")); if (heeft("langer")) return void knop(b, () => doe("langer"));
     if (heeft("begin") && confirm(`${[s.mensen.wacht && mensen(s.mensen.wacht), s.schijven.wacht && schijven(s.schijven.wacht)].filter(Boolean).join(" en ")} overzetten? Iedereen die meekomt krijgt dat hier te zien.`)) return void knop(b, () => beginnen());
-    if (heeft("afronden") && confirm(`${s.binnen ? "" : "Nog niet alles is binnen. "}Afronden? Je cloud kijkt overal nog één keer en kan daarna niet meer bij Microsoft 365. Nieuwe mail daar komt dan niet meer mee.`)) return void knop(b, () => doe("afronden"));
+    if (heeft("afronden") && confirm(`${s.uitzonderingen ? "Er zijn uitzonderingen. Wil je toch doorgaan? " : s.binnen ? "" : "Nog niet alles is binnen. "}Afronden? Je cloud kijkt overal nog één keer en kan daarna niet meer bij Microsoft 365. Nieuwe mail daar komt dan niet meer mee.`)) return void knop(b, () => doe("afronden", { gezien: !!s.uitzonderingen }));
     if (heeft("toch") && confirm("Niet langer wachten? Wat nog niet is opgehaald komt dan niet meer mee.")) return void knop(b, () => doe("afronden", { toch: true }));
     if (heeft("stop") && confirm("Stoppen? Wat al is opgehaald blijft hier staan. Je cloud kan daarna niet meer bij Microsoft 365.")) return void knop(b, () => doe("stop"));
   });
 
   // ───────── Voor ieder die meekwam ─────────
   function tekenMijn({ van }) {
-    mijn.innerHTML = `<header class="sec-head"><h2>Wat is overgezet</h2><p class="muted">De eigenaar van je cloud zet je mail en bestanden van je oude werkplek voor je over. Daar verandert er niets.</p></header>${van.map((v) => `<h3 data-teken="persoon">${esc(v.adres)}</h3><p role="status">${v.stand === "klaar" ? `Klaar sinds ${dag(v.klaar)}. Nieuwe mail op je oude adres komt niet meer vanzelf mee.` : v.mail.nog || v.bestanden?.nog ? `Bezig met ophalen. Nog ${[v.mail.nog && mails(v.mail.nog), v.bestanden?.nog && files(v.bestanden.nog)].filter(Boolean).join(" en ")}.` : "Alles is bij. Wat er nog bij komt volgt vanzelf."}</p>
+    mijn.innerHTML = `<header class="sec-head"><h2>Wat is overgezet</h2><p class="muted">De eigenaar van je cloud zet je mail en bestanden van je oude werkplek voor je over. Daar verandert er niets.</p></header>${van.map((v) => `<h3 data-teken="persoon">${esc(v.adres)}</h3><p role="status">${v.stand === "klaar" ? `Klaar sinds ${dag(v.klaar)}. Nieuwe mail op je oude adres komt niet meer vanzelf mee.` : v.mail.nog || v.bestanden?.nog ? `Bezig met ophalen. Nog ${[v.mail.nog && mails(v.mail.nog), v.bestanden?.nog && files(v.bestanden.nog)].filter(Boolean).join(" en ")}.` : "Kijk of alles klopt. Wat er nog bij komt volgt vanzelf."}</p>
       <ul class="meer-group">${[v.delen.mail && ["mail", "mail", "Mail", mails(v.mail.hier)], v.bestanden && ["bestanden", "map", "Bestanden", `${files(v.bestanden.hier)}, in de map OneDrive`], v.delen.agenda && ["agenda", "agenda", "Agenda's", v.agendas ? "Staan bij je andere agenda's" : ""], v.delen.contacten && ["contacten", "contacten", "Contacten", ""]].filter(Boolean).map(([naar, i, naam, sub]) => `<li><a class="meer-row" href="#${naar}">${icoon(i)}<span class="grow">${naam}${sub ? `<small>${sub}</small>` : ""}</span>${icoon("rechts", "chev")}</a></li>`).join("")}</ul>`).join("") || "<p>Er is niets voor je overgezet.</p>"}
       ${van.length ? vouw("Mis je iets?", '<ul class="feature-list"><li>Je eigen mappen zijn labels geworden. Je vindt die mail in Archief.</li><li>Prullenbak, ongewenste mail en concepten komen niet mee.</li><li>De nieuwste mail komt het eerst. Oudere mail volgt.</li><li>Klopt er iets niet, vraag het dan de eigenaar van deze cloud.</li></ul>') : ""}`;
   }
