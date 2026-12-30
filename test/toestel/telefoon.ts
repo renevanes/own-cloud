@@ -1102,11 +1102,12 @@ async function slotBeeld() {
   // De grond vlak boven en onder de letters; de letters zelf zijn het lichtste of het donkerste in hun eigen vak.
   const grond = stuk({ x: groet.x, x2: groet.x2, y: groet.y - 30, y2: groet.y - 2 }), letters = stuk(groet), wit = letters.at(-1)! - grond.at(-1)! > grond[0] - letters[0], letter = wit ? letters.at(-1)! : letters[0], leesbaar = contrast(letter, wit ? grond[Math.floor(grond.length * 0.98)] : grond[Math.floor(grond.length * 0.02)]);
   const foto = stuk({ x: 0, x2: beeld.width, y: datum.y2 + 20, y2: titel.y - 160 }), verschil = foto[Math.floor(foto.length * 0.95)] / Math.max(0.001, foto[Math.floor(foto.length * 0.05)]);
+  // Een effen vlak geeft precies 1; de rustigste foto (die van de ochtend) 1,2 en de andere 2 of meer.
   // Waar de letters en het icoon in de knop staan: samen in het midden.
   const vlak = stuk(knop)[Math.floor(stuk(knop).length / 2)]; let links = beeld.width, rechts = 0; for (let y = knop.y + 20; y < knop.y2 - 20; y += 2) for (let x = knop.x + 40; x < knop.x2 - 40; x++) { const i = (y * beeld.width + x) * 3; if (contrast(licht([punten[i], punten[i + 1], punten[i + 2]]), vlak) > 2.5) { links = Math.min(links, x); rechts = Math.max(rechts, x); } }
   const scheef = Math.round((links + rechts) / 2 - (knop.x + knop.x2) / 2);
   console.log(`  slot: scherm ${beeld.width}x${beeld.height}, groet ${groet.y}-${groet.y2} (${wit ? "wit" : "donker"}, ${leesbaar.toFixed(1)}), datum ${datum.y}-${datum.y2}, foto ${verschil.toFixed(1)}, titel ${titel.y}-${titel.y2}, knop ${knop.x}-${knop.x2} ${knop.y}-${knop.y2} (inhoud ${links}-${rechts}, ${scheef} uit het midden), anders ${anders.y}-${anders.y2}`);
-  need(leesbaar >= 4.5, `de groet is slecht te lezen: ${leesbaar.toFixed(2)}`); need(verschil > 1.3, "er staat geen foto op het slot"); need(groet.y > 40 && groet.y2 <= datum.y + 2 && datum.y2 < titel.y && titel.y2 < knop.y && knop.y2 <= anders.y + 2 && anders.y2 < beeld.height - 20, "op het slot staat iets over elkaar of achter een balk");
+  need(leesbaar >= 4.5, `de groet is slecht te lezen: ${leesbaar.toFixed(2)}`); need(verschil > 1.1, "er staat geen foto op het slot"); need(groet.y > 40 && groet.y2 <= datum.y + 2 && datum.y2 < titel.y && titel.y2 < knop.y && knop.y2 <= anders.y + 2 && anders.y2 < beeld.height - 20, "op het slot staat iets over elkaar of achter een balk");
   need(rechts > links && Math.abs(scheef) < 24, `de knop is scheef: ${scheef}`);
 }
 voor(2);
