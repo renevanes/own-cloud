@@ -37,7 +37,7 @@ async function thuis({ browser, request }: { browser: Browser; request: APIReque
     Object.assign(cloud.kastjes[0], { rol: v.rol, schijf: { id: SCHIJF.id, naam: SCHIJF.naam, bytes: SCHIJF.bytes } }); cloud.kastjes[0].stand.kopie = kopie({ fase: v.wissen ? "wissen" : "kijken" }); return r.fulfill({ json: { ok: true } });
   });
   const page = await context.newPage(), fouten: string[] = []; page.on("pageerror", (e) => fouten.push(e.message)); page.on("dialog", (d) => void d.accept());
-  const beeld = async (naam: string) => { if (process.env.BEELD) await page.screenshot({ path: `${process.env.BEELD}/${naam}.png` }); if (film) await page.waitForTimeout(1300); };
+  const beeld = async (naam: string) => { if (process.env.BEELD) { await page.waitForTimeout(500); await page.screenshot({ path: `${process.env.BEELD}/${naam}.png` }); } if (film) await page.waitForTimeout(1300); };
   const zie = async (stand: object, kast: object = {}) => { Object.assign(cloud.kastjes[0].stand, stand); Object.assign(cloud.kastjes[0], kast); };
   return { context, page, cloud, vragen, fouten, beeld, nieuw, zie, root: page.locator("[data-sec=kastjes]:not(a)"), dlg: page.locator("#kastjeDlg"), gedaan: () => page.evaluate(() => (window as any).gedaan) };
 }
