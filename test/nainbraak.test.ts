@@ -11,7 +11,7 @@ const { buildApp } = await import("../src/server.js");
 const { setPassword, createToken } = await import("../src/auth.js");
 const { db, getSetting, setSetting } = await import("../src/db.js");
 const { generateDkim, dkimPublic } = await import("../src/health.js");
-const { sluitAf } = await import("../src/nainbraak/start.js");
+const { sluitAf } = await import("../src/nainbraak/start.js"), { getUser } = await import("../src/users.js");
 const PW = "long-test-password";
 let app: Awaited<ReturnType<typeof buildApp>>, owner: string;
 const call = (method: string, url: string, payload?: unknown, token = owner) => app.inject({ method: method as any, url, payload: payload as any, headers: token ? { authorization: `Bearer ${token}` } : {} });
@@ -34,7 +34,7 @@ test("niemand komt nog binnen met iets van vroeger, behalve met een passkey", as
   db.prepare("INSERT INTO telefoon_sleutels (id, user_id, public_key, label, created) VALUES ('t', ?, 'p', 'Telefoon', ?)").run(timId, nu);
   for (const id of [1, sanneId]) db.prepare("INSERT INTO user_mfa (user_id, secret, recovery, updated) VALUES (?, 'geheim', '[]', ?)").run(id, nu);
   db.prepare("INSERT INTO koppelsleutels (id, user_id, naam, hash, rechten, generation, gemaakt) VALUES ('k', 1, 'Script', 'h', '[]', 0, ?)").run(nu);
-  setSetting("gmail_password", "abcdefgh"); setSetting("admin_config", JSON.stringify({ v: 1, dns: [{ type: "desec" }] })); const eigenaar = getSetting("password_hash");
+  setSetting("thuiskopie", JSON.stringify({ sinds: 5, heel: nu, backup: nu, bestanden: 9, totaal: 9 })); setSetting("gmail_password", "abcdefgh"); setSetting("admin_config", JSON.stringify({ v: 1, dns: [{ type: "desec" }] })); const eigenaar = getSetting("password_hash");
   const s = db.transaction(() => sluitAf(db, nu))(); assert.equal(s.tweestap.length, 2);
 
   for (const t of [owner, sanne, tim]) ok(await call("GET", "/api/settings", undefined, t), 401);
@@ -43,11 +43,13 @@ test("niemand komt nog binnen met iets van vroeger, behalve met een passkey", as
   assert.equal(db.prepare("SELECT COUNT(*) FROM koppelsleutels").pluck().get(), 0); assert.equal(dkimPublic(), null); generateDkim(); assert.notEqual(dkimPublic(), dkim);
 
   // De lijst: alleen wat er is, en wat de cloud zelf ziet gaat vanzelf op klaar.
-  const l = await punten(); assert.deepEqual(l.map((p) => p.id), ["mensen", "tweestap", "aanbieder", "domein", "postvakken", "datalek"]); assert.ok(l.every((p) => !p.gedaan)); assert.match(l[0].titel, /^2 mensen/); assert.match((await taak())!.uitleg, /6 dingen/);
+  const l = await punten(); assert.deepEqual(l.map((p) => p.id), ["mensen", "tweestap", "aanbieder", "nas", "domein", "postvakken", "datalek"]); assert.ok(l.every((p) => !p.gedaan)); assert.match(l[0].titel, /^2 mensen/); assert.match((await taak())!.uitleg, /7 dingen/);
+  assert.deepEqual(JSON.parse(getSetting("thuiskopie")!), { sinds: 5 }, "wat er op de NAS stond telt niet voor de nieuwe map");
   ok(await call("PUT", "/api/inbraak", { id: "mensen", gedaan: true }), 404); ok(await call("DELETE", "/api/inbraak"), 409);
   for (const id of s.mensen) { const code = new URL(ok(await call("POST", `/api/users/${id}/reset`, {})).inviteUrl).searchParams.get("uitnodiging"); assert.ok(code); db.prepare("UPDATE users SET status = 'active', password_hash = 'x' WHERE id = ?").run(id); }
   db.prepare("INSERT INTO user_mfa (user_id, secret, recovery, updated) VALUES (1, 'nieuw', '[]', ?)").run(nu);
-  assert.deepEqual((await punten()).filter((p) => p.gedaan).map((p) => p.id), ["mensen", "tweestap"]);
+  db.prepare("INSERT INTO app_credentials VALUES ('nas', 1, 'x', 'Kopie thuis', '[\"thuiskopie\"]', 1, ?, ?)").run(nu + 1e9, getUser(1)!.sessionGen);
+  assert.deepEqual((await punten()).filter((p) => p.gedaan).map((p) => p.id), ["mensen", "tweestap", "nas"]);
   for (const id of ["aanbieder", "domein", "postvakken", "datalek"]) ok(await call("PUT", "/api/inbraak", { id, gedaan: true })); assert.match((await taak())!.uitleg, /Alles na de inbraak/);
   ok(await call("PUT", "/api/inbraak", { id: "domein", gedaan: false })); assert.match((await taak())!.uitleg, /nog één ding/); ok(await call("DELETE", "/api/inbraak"), 409); ok(await call("PUT", "/api/inbraak", { id: "domein", gedaan: true }));
   assert.deepEqual(ok(await call("DELETE", "/api/inbraak")), { at: null, punten: [] }); assert.equal(await taak(), undefined);

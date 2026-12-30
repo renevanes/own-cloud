@@ -1,5 +1,53 @@
 [
   {
+    "version": "1.356",
+    "date": "2026-12-30",
+    "changes": [
+      "De kopie op je telefoon blijft bruikbaar als er iets misgaat in je cloud. Verdwijnt of verandert er ineens veel, dan laat de telefoon alles staan en vraagt hij het eerst aan jou.",
+      "De kopie op je telefoon weghalen of kleiner maken vraagt de telefoon nu zelf. Je kunt hem ook nog dertig dagen versleuteld bewaren.",
+      "Haal je je cloud terug van je NAS, dan kies je zelf van welke dag. Bijvoorbeeld van vlak voor een inbraak.",
+      "Bij Kopie thuis lees je per merk NAS hoe je momentopnamen aanzet. Dan blijft ook staan wat later wordt overschreven.",
+      "Eigen Cloud past nu ook bij een vereniging of stichting: kies bij Soort gebruik voor Vereniging, of zet de app Vereniging aan bij Meer",
+      "Houd je leden bij met soorten, teams en ouders van jonge leden, en lees je bestaande ledenlijst in één keer in",
+      "Zegt iemand op, dan rekent je cloud de laatste dag uit met de opzegtermijn van je vereniging",
+      "Geef mensen een functie in het bestuur; ieder ziet alleen wat bij die functie hoort",
+      "Laat iemand anders je cloud draaiend houden, zonder dat diegene bij je mail, bestanden of sleutels kan. Dat kies je bij Mijn cloud, Mensen, Technisch beheer, met een einddatum als je wilt.",
+      "Een technisch beheerder regelt updates, back-ups en servers. Jij kiest hoeveel dat per maand extra mag kosten, en je krijgt bericht als er iets aan je servers of kosten verandert.",
+      "Ben je aanbieder, dan kun je klanten nu een pakket zonder derde server geven. Hun opslag beslist dan mee bij een storing. Bij Aanbod staat per pakket wat dat scheelt: bij Compleet ongeveer € 5,99 per klant per maand, zonder btw. De prijs verandert niet vanzelf, en wie al klant is houdt zijn servers",
+      "Zet je je opslag opnieuw aan bij Meebeslissen, dan testen al je servers hem meteen nog een keer. Eerst kon dat een dag duren",
+      "Contributie innen: je cloud rekent per lid uit wat hij betaalt, ook in delen, voor een half jaar of met korting voor een gezin",
+      "Lees je bankafschrift in en je ziet meteen wie er betaald heeft",
+      "Wie te laat is krijgt een betaalverzoek of een brief met een QR-code, en voor je bank maak je een bestand om automatisch af te schrijven",
+      "Haperde je cloud net toen je een scherm opende, dan werkt dat scherm daarna altijd vanzelf bij.",
+      "Bij de oefening zonder je servers beslist je opslag voortaan mee dat de reserve het mag overnemen, zonder derde server. In de uitslag bij Back-uptests staat of dat lukte. Zo weet je of je zonder derde server kunt. Kan je opslag het niet, dan gaat de oefening gewoon door zoals eerst",
+      "Mail aan leden: schrijf alle leden, een team of wie te laat is met betalen, met een uitnodiging of herinnering om mee te beginnen",
+      "Zolang mail naar buiten uit staat blijft een bericht aan leden klaarstaan; je kunt dan de adressen kopiëren of brieven printen",
+      "Wisselt het bestuur van je vereniging? Je cloud zet klaar wat er nog moet gebeuren, van de KVK en de bank tot betalingen die nog uitgezocht moeten worden.",
+      "Bij elke functie in het bestuur staat wat er in een jaar terugkomt en wat goed is om te weten, zodat een opvolger het zonder hulp kan overnemen.",
+      "Gaat iemand uit het bestuur, dan blijft er een kopie van wat hij zelf met het bestuur deelde.",
+      "Wiki: bij een trage verbinding komen de knoppen boven een pagina pas als de pagina er is. Eerst deden ze dan even niets."
+    ]
+  },
+  {
+    "version": "1.355",
+    "date": "2026-12-30",
+    "changes": [
+      "Beheer kijkt nu elke week je back-ups na, rechtstreeks bij je aanbieder en buiten je servers om. Het opent een paar bestanden en zegt het als er iets kapot of gewist is",
+      "Is er iets mis met je back-ups, dan wijst Beheer aan vanaf wanneer, en kan je cloud met een knop verder met een back-up van voor dat moment",
+      "Klanten kunnen iets melden zonder account. Bij de instellingen van Tickets kies je per loket of dat kan met een link, op de klantpagina of per mail naar een extra postvak. Het staat uit tot je het aanzet.",
+      "Wie iets meldt krijgt een eigen pagina. Daar leest iemand jullie antwoorden, schrijft terug en zegt of het is opgelost. Jullie notities blijven van jullie.",
+      "Belt er iemand? Dan vul je het ticket zelf in voor iemand zonder account.",
+      "Antwoorden gaan pas per mail zodra mail naar buiten open staat. Tot die tijd zie je bij elk ticket of je antwoord aankomt.",
+      "Op de openbare site staat een pagina Veiligheid en updates: hoe Eigen Cloud veilig blijft, wat je zelf doet, waar je een gevaarlijke fout meldt en welke lekken zijn opgelost. In de app kom je er via Servers, Software.",
+      "Bij elke versie komt op GitHub vanzelf een technisch dossier te staan, zoals de Europese wet voor veilige software dat vraagt. Een jurist kan het zo nakijken.",
+      "Voor aanbieders: bij Datalekken staan de drie meldingen aan het NCSC met de juiste termijnen, en een tekst die je kunt overnemen.",
+      "Nieuw bij Mijn cloud, Domein en mail: Klaar voor mail naar buiten. Je cloud kijkt vooraf na of je mail straks goed aankomt, en zegt per punt wat er nog moet gebeuren. Er gaat geen bericht weg en mail blijft dicht tot jij hem aanzet.",
+      "Je kunt eisen dat mail naar jou alleen over een veilige verbinding komt: eerst op proef, daarna streng. Andere mailservers sturen dan verslagen over hoe dat ging, en die zie je op hetzelfde scherm.",
+      "Vraagt het domein van een ander zelf om een veilige verbinding, dan gaat je mail daar alleen nog zo naartoe.",
+      "Je mailserver pakt een vernieuwd certificaat nu vanzelf op, zonder herstart."
+    ]
+  },
+  {
     "version": "1.354",
     "date": "2026-12-30",
     "changes": [

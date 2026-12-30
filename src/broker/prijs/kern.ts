@@ -12,6 +12,7 @@ import { getBrand, hostedDoc } from "../brand.js";
 import { currentDoc } from "../juridisch.js";
 import { naVerzenden, stuurPost, uitDeRij, voorKlant } from "../post.js";
 import { type Plek, kostenVan, zetTonen } from "./kosten.js";
+import type { BundlePlacement } from "../config.js";
 import { viaOns } from "./domeinnaam.js";
 import { UserError } from "../fout.js";
 import { todayNl } from "../dag.js";
@@ -27,17 +28,18 @@ const jaarLater = (d: string) => `${Number(d.slice(0, 4)) + 1}${d.slice(4).repla
 
 // ───────── Waar een bedrag bij hoort ─────────
 
-interface Basis { bundel: string; plek: Plek; kosten: number }
+/** `servers`: waarmee zijn cloud begon bij dit pakket, als dat anders is dan waar hij nu voor betaalt. */
+interface Basis { bundel: string; plek: Plek & { servers?: BundlePlacement[] }; kosten: number }
 function lees(ctx: Ctx, o: OrderRow): Basis | null {
   const r = ctx.db.prepare("SELECT bundel, plek, kosten FROM prijs_basis WHERE order_id = ?").get(o.id) as { bundel: string; plek: string; kosten: number } | undefined;
-  return r && r.bundel === o.bundle ? { ...r, plek: JSON.parse(r.plek) as Plek } : null;
+  return r && r.bundel === o.bundle ? { ...r, plek: JSON.parse(r.plek) as Basis["plek"] } : null;
 }
 /** Het bedrag is nu gekozen (besteld, van bundel gewisseld, gebruikers erbij): vanaf hier tellen verschillen in kosten. */
 export function zetBasis(ctx: Ctx, orderId: string) {
-  const o = getOrder(ctx.db, orderId)!, b = metRuimte(ctx, o.id, bundleOf(ctx, o.bundle)), kosten = kostenVan(ctx, b);
+  const o = getOrder(ctx.db, orderId)!, b = metRuimte(ctx, o.id, bundleOf(ctx, o.bundle)), kosten = kostenVan(ctx, b), eerst = lees(ctx, o)?.plek;
   ctx.db.prepare("DELETE FROM prijs_basis WHERE order_id = ?").run(o.id);
   if (b && kosten !== null) ctx.db.prepare("INSERT INTO prijs_basis (order_id, bundel, plek, kosten, at) VALUES (?, ?, ?, ?, ?)")
-    .run(o.id, o.bundle, JSON.stringify({ placement: b.placement, storage: b.storage, includes: b.includes, domein: b.domein }), kosten, Date.now());
+    .run(o.id, o.bundle, JSON.stringify({ placement: b.placement, storage: b.storage, includes: b.includes, domein: b.domein, servers: eerst?.servers ?? eerst?.placement }), kosten, Date.now());
 }
 /** De aanbieder geeft opslag weg of neemt die terug: de kosten schuiven mee, zonder dat een herziening dat aan de klant rekent. */
 export function ruimteErbij(ctx: Ctx, orderId: string, gb: number) {
@@ -60,6 +62,8 @@ export function onthoudDomeinen(ctx: Ctx) {
 export function legVast(ctx: Ctx) { for (const o of lopend(ctx)) if (!lees(ctx, o)) zetBasis(ctx, o.id); }
 /** De servers en opslag waar deze klant voor betaalt; ook als de bundel intussen anders is samengesteld. */
 export const plekVan = (ctx: Ctx, o: OrderRow): Plek | undefined => lees(ctx, o)?.plek ?? bundleOf(ctx, o.bundle);
+/** De servers waarmee zijn cloud bij dit pakket begon. Gebruikers erbij verandert zijn prijs, niet zijn servers. */
+export const serversVan = (ctx: Ctx, o: OrderRow): BundlePlacement[] => { const p = lees(ctx, o)?.plek; return p?.servers ?? p?.placement ?? []; };
 
 /** Bij het starten. Een Dienst zonder klanten laat de verdeling zien; een bestaande aanbieder zet dat zelf aan. */
 export function startPrijs(ctx: Ctx) {

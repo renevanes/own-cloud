@@ -151,6 +151,16 @@ test("ook met alleen back-ups op slot: hij oefent, en ruimt alles op zodra het s
   svc.stores = [makeStore({ ...dicht.config, name: "nas", eigen: "NAS" })]; assert.deepEqual(await kan(svc), { waarom: "opslag" });
 });
 
+test("de opslag heeft de derde stem alleen bij een aanbieder die het belooft, en de uitslag zegt wie het was", async () => {
+  const { kanBijOefening } = await import("../src/cluster/opslagstem/leden.js"), bij = (name: string, region: string) => makeStore({ name, type: "s3", purpose: "replica", region, endpoint: "http://127.0.0.1:9", bucket: "b", accessKey: "a", secretKey: "b" });
+  assert.deepEqual([bij("scaleway-nl-ams", "nl-ams"), bij("hetzner-fsn1", "fsn1"), winkel].map((s) => kanBijOefening(svc, s)), [true, false, false]);
+  for (const scheids of ["opslag", "server", undefined] as const) {
+    db.exec("DELETE FROM cluster_events"); proef("parijs"); await beginOefening(svc, false); await ronde(); await ronde(); zeg("eerste", terug); await ronde(); await ronde(); await ronde();
+    zeg("eerste", { ...terug, tel: 41 }); zeg("reserve", { stap: "bij", scheids }); await ronde(); await ronde(); zeg("reserve", { stap: "overgenomen", tel: 41, stil: 8600 }); await ronde();
+    const [u] = uitslagen(); assert.equal(leesUitslag(u, () => ({ naam: "Parijs", land: "FR" })).oefening!.scheids, scheids ?? null); assert.equal(/geen derde server/.test(u.message), scheids === "opslag"); await opgeruimd();
+  }
+});
+
 test("een gewone server krijgt hetzelfde opstartscript als altijd", () => {
   const u = userData(svc.cfg, { nodeId: "n-2", kind: "data", bootstrapUrl: "https://x", joinToken: "t" }); assert.doesNotMatch(u, /shutdown -P/); assert.match(u, /ufw allow 443/); assert.match(u, /# eigen-caddy$/m); assert.match(u, /eigen-update\.path/); assert.match(u, /52eigen/); assert.doesNotMatch(u, /rm -f \/etc\/apt/);
 });

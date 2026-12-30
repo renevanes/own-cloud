@@ -32,7 +32,7 @@ export interface Plek {
   providers: Record<string, Record<string, string>>;
   policy: { placement: Placement[]; minDataNodes: number; witnesses: number };
   dns: DnsConfig[];
-  console: Partial<Pick<ConsoleState, "mailRelay" | "spfExtra" | "extraDns" | "maxUsers" | "dnsMode" | "nameservers" | "preset" | "quick" | "temDomainId" | "catalog" | "dienst" | "firstLaunch">>;
+  console: Partial<Pick<ConsoleState, "mailRelay" | "spfExtra" | "extraDns" | "maxUsers" | "opslagBeslist" | "dnsMode" | "nameservers" | "preset" | "quick" | "temDomainId" | "catalog" | "dienst" | "firstLaunch">>;
   /** DS-records van de nieuwe zone (eigen domein), voor bij de registrar. */
   ds?: string[];
 }
@@ -339,7 +339,7 @@ function plekVan(c: AdminConfig): Plek {
   return JSON.parse(JSON.stringify({
     stores: c.stores, providers: c.providers, dns: c.dns,
     policy: { placement: c.policy.placement, minDataNodes: c.policy.minDataNodes, witnesses: c.policy.witnesses },
-    console: { mailRelay: k.mailRelay, spfExtra: k.spfExtra, extraDns: k.extraDns, maxUsers: k.maxUsers, dnsMode: k.dnsMode, nameservers: k.nameservers, preset: k.preset, quick: k.quick, temDomainId: k.temDomainId, catalog: k.catalog, dienst: k.dienst, firstLaunch: k.firstLaunch },
+    console: { mailRelay: k.mailRelay, spfExtra: k.spfExtra, extraDns: k.extraDns, maxUsers: k.maxUsers, opslagBeslist: k.opslagBeslist, dnsMode: k.dnsMode, nameservers: k.nameservers, preset: k.preset, quick: k.quick, temDomainId: k.temDomainId, catalog: k.catalog, dienst: k.dienst, firstLaunch: k.firstLaunch },
   })) as Plek;
 }
 
@@ -350,7 +350,7 @@ function zetPlek(c: AdminConfig, p: Plek) {
   c.dns = copy.dns;
   c.policy = { ...c.policy, ...copy.policy };
   const con = c.console as unknown as Record<string, unknown>;
-  for (const k of ["mailRelay", "spfExtra", "extraDns", "maxUsers", "dnsMode", "nameservers", "preset", "quick", "temDomainId", "catalog", "dienst", "firstLaunch"] as const) {
+  for (const k of ["mailRelay", "spfExtra", "extraDns", "maxUsers", "opslagBeslist", "dnsMode", "nameservers", "preset", "quick", "temDomainId", "catalog", "dienst", "firstLaunch"] as const) {
     const v = (copy.console as Record<string, unknown>)[k];
     if (v === undefined || v === null) delete con[k]; else con[k] = v;
   }
@@ -378,7 +378,7 @@ async function doelVanKit(deps: Deps, c: AdminConfig, o: OverstapState) {
   await extras.applyKit(t, kit, (b) => deps.addStore(b, t));
   const p = plekVan(t);
   p.console = {
-    mailRelay: t.console.mailRelay ?? "", spfExtra: t.console.spfExtra ?? "", extraDns: [], maxUsers: t.console.maxUsers ?? 0,
+    mailRelay: t.console.mailRelay ?? "", spfExtra: t.console.spfExtra ?? "", extraDns: [], maxUsers: t.console.maxUsers ?? 0, opslagBeslist: t.console.opslagBeslist,
     dnsMode: "dienst", nameservers: kit.nameservers, preset: "dienst",
     dienst: { url: o.naar, email: o.email, token: o.token, orderId: o.orderId, bundle: o.bundle, applied: true, ...(kit.dns.transferCode ? { transferCode: kit.dns.transferCode } : {}) },
   };

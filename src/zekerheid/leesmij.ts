@@ -21,11 +21,19 @@ Terughalen
 
    ${OPDRACHT}
 
-4. Typ je herstelsleutel. Alles wordt gecontroleerd en uitgepakt in de lege map.
+4. Typ je herstelsleutel. Daarna vraagt het programma van welke dag. Druk op Enter voor het nieuwste. Is er iets misgegaan,
+   zoals een inbraak? Typ dan de dag waarop dat begon: je krijgt je cloud zoals hij vlak daarvoor was.
+   Alles wordt gecontroleerd en uitgepakt in de lege map.
 5. Open daarna http://het-adres-van-dit-apparaat:3000 en log in zoals je gewend bent.
 
 Wat je dan ziet is een kopie om in te kijken en uit te halen wat je nodig hebt. Hij ontvangt en verstuurt geen mail.
 Haal een keer per jaar op deze manier iets terug. Dan weet je zeker dat het werkt.
+
+Zijn er bestanden in deze map beschadigd? Maakt je NAS momentopnamen (snapshots), kies dan in stap 3 deze map in een
+momentopname van eerder. Laat de map hier staan zoals hij is.
+
+Heeft je cloud nieuwe sleutels gekregen, bijvoorbeeld na een inbraak? Wat er daarvoor al stond gaat alleen open met je
+oude herstelblad. Bewaar dat dus, en gebruik voor de nieuwe kopie een nieuwe map.
 
 Is er geen map programma, of heeft je apparaat een ARM-processor (zoals een Raspberry Pi)? Sla stap 2 dan over en zet
 in stap 3 ${IMAGE} op de plek van eigen-cloud:kopie. Dan komt het programma van internet.
@@ -39,6 +47,11 @@ HOME COPY OF YOUR EIGEN CLOUD
 
 This is an encrypted copy of your whole cloud. Nobody can read it without your recovery key (8 groups of
 8 characters). To restore it, run the two commands above with your own folders: the first loads the program from this
-copy, the second asks for your recovery key. Then open http://address-of-this-device:3000. You see a copy to look things
-up in; it does not send or receive mail. On an ARM device, skip the first command and use ${IMAGE}.
+copy, the second asks for your recovery key, and then for a day. Press Enter for the newest copy. If something went wrong,
+such as a break-in, type the day it began, like 20-12-2026: you get your cloud as it was just before that.
+Then open http://address-of-this-device:3000. You see a copy to look things up in; it does not send or receive mail.
+On an ARM device, skip the first command and use ${IMAGE}.
+If files in this folder are damaged and your NAS makes snapshots, use this folder from an earlier snapshot in the second
+command. If your cloud got new keys, what was here before only opens with your old recovery sheet: keep it, and use a new
+folder for the new copy.
 `;

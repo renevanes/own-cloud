@@ -63,6 +63,8 @@ import { type StaffRow, audit, getStaff, type Role, ROLES } from "./verslag.js";
 import { isApart } from "./apart/soort.js";
 import { SupportError, type AnnouncementRow, createAnnouncement, endAnnouncement, announcementView } from "./mededeling.js";
 import { metRuimte } from "./ruimte/stand.js";
+import { aantalVan } from "./plaatsen.js";
+import { keurScheids, opslagBeslist, zonderDerde } from "./scheids.js";
 
 type HttpError = (reply: FastifyReply, status: number, error: string) => unknown;
 
@@ -390,7 +392,7 @@ export function registerAdmin(app: FastifyInstance, ctx: Ctx, httpError: HttpErr
     const actualCents = running.reduce((n, x) => n + (x.type && ctx.cfg.costs.servers[x.type] ? toCents(ctx.cfg.costs.servers[x.type]) : 0), 0);
     return {
       projectId: st.projectId ?? null, servers,
-      allowed: b ? b.includes.dataServers + b.includes.witnesses + 1 : null,
+      allowed: b ? aantalVan(ctx, o) + 1 : null,
       running: running.length,
       runningCost: running.some((x) => x.type) ? fromCents(actualCents) : null,
       ...orderMargin(ctx, o),
@@ -481,7 +483,7 @@ export function registerAdmin(app: FastifyInstance, ctx: Ctx, httpError: HttpErr
 
   // ── Aanbod ──
   app.get("/v1/admin/bundles", admin("offering", async () => ({
-    bundles: ctx.cfg.bundles.map((b) => ({ ...b, ...priceAndMargin(ctx, b.monthly.value, b), orders: (db.prepare("SELECT COUNT(*) AS n FROM orders WHERE bundle = ? AND status NOT IN ('cancelled','failed','awaiting_payment')").get(b.id) as { n: number }).n })),
+    bundles: ctx.cfg.bundles.map((b) => ({ ...b, ...priceAndMargin(ctx, b.monthly.value, b), opslagBeslist: opslagBeslist(b.placement), zonderDerde: zonderDerde(ctx, b), orders: (db.prepare("SELECT COUNT(*) AS n FROM orders WHERE bundle = ? AND status NOT IN ('cancelled','failed','awaiting_payment')").get(b.id) as { n: number }).n })),
     costs: ctx.cfg.costs, vatPercent: ctx.cfg.vatPercent,
   })));
   // Waar de servers van een bundel komen: regio's van Scaleway, UpCloud, Hetzner en OVHcloud (uit de registry) met formaten en prijzen.
@@ -501,6 +503,8 @@ export function registerAdmin(app: FastifyInstance, ctx: Ctx, httpError: HttpErr
     if (body.storage !== undefined) raw.storage = input(() => checkStorage(body.storage));
     if (!body.placement && before) raw.placement = before.placement;
     if (!body.storage && before) raw.storage = before.storage;
+    // Beslist de opslag mee, dan moet dat kunnen op deze plekken. Alleen als er iets aan verandert: een naam wijzigen gaat altijd.
+    if (body.placement !== undefined || body.storage !== undefined) input(() => keurScheids(raw));
     if (body.extraUserMonthly === null || body.extraUserMonthly === "") raw.extraUserMonthly = null;
     const b = input(() => putBundle(ctx, raw));
     if (before?.monthly.value !== b.monthly.value) zelfGeprijsd(ctx, b.id);

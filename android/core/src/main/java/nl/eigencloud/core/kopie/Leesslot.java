@@ -42,6 +42,18 @@ public final class Leesslot {
             this.db = db;
             this.bestanden = bestanden;
         }
+
+        /** Waaraan je ziet of een kopie bij deze sleutels hoort, zonder ze te laten zien (slotVan in src/zekerheid/telefoonkopie.ts). */
+        public String kenmerk() {
+            try {
+                java.security.MessageDigest h = java.security.MessageDigest.getInstance("SHA-256");
+                h.update(Bytes.utf8("telefoonkopie-slot"));
+                h.update(db);
+                return Bytes.hex(h.digest(bestanden)).substring(0, 16);
+            } catch (GeneralSecurityException e) {
+                throw new IllegalStateException(e);
+            }
+        }
     }
 
     /** Zoals iemand hem overtypt van papier: spaties, hoofdletters, een O voor een 0 (netjes in src/zekerheid/terughalen.ts). */

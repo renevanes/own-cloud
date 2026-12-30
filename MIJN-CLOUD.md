@@ -78,6 +78,19 @@ omgeving `noodgeval`: GitHub geeft ze pas aan een taak als jij die goedkeurt.
 Zonder vinkje bij *noodgeval* gaan **status**, **bijwerken**, **uitslag-melden** en de ingrepen aan de reserve via het pasje, zonder sleutels. Antwoordt je cloud
 helemaal niet meer, kies dan dezelfde actie met het vinkje aan.
 
+## Je repository op slot
+
+Uit deze repository komen de versies die je servers draaien. Vier instellingen, één keer:
+
+1. **De geschiedenis van `main` staat vast.** *Settings → Rules → Rulesets → New branch ruleset*: naam naar keuze, *Enforcement status* op *Active*, bij *Target branches*
+   *Include default branch*, en vink *Restrict deletions* en *Block force pushes* aan. Laat *Require a pull request* uit: de uitgave zet zelf het versienummer op `main`.
+2. **Een uitgave verandert niet meer.** *New tag ruleset*, *Active*, bij *Target tags* het patroon `v*`, en vink *Restrict updates*, *Restrict deletions* en *Block force pushes* aan.
+3. **Geen sleutels in de code.** *Settings → Advanced Security*: klik op *Enable* naast *Secret Protection* en daarna naast *Push protection*. Voor een openbare repository is dat gratis.
+4. **De sleutel waarmee we ondertekenen** in zijn eigen omgeving: [android/signing/README.md](android/signing/README.md#de-omgeving-ondertekenen).
+
+Zet bij je GitHub-account ook inloggen in twee stappen aan, met een code die niet via je eigen cloudmail komt.
+Wil je dat een nieuwe versie eerst even uit is voordat je eigen cloud hem neemt? Dat kies je in de app: *Mijn cloud, Servers, Je cloud bijwerken*, bij *Eerst even aankijken*.
+
 ## Extra back-up en hersteltest
 
 De server en de gewone back-up staan allebei bij UpCloud. Stopt dat account, dan is allebei weg. Daarom kan er een tweede back-up

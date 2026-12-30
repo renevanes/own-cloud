@@ -2,7 +2,7 @@
 import { registreerOnderdeel } from "../gebruik/index.js";
 
 /** Hun scherm staat in de kluis; web/uitbreidingen/<id>.js stuurt daarheen. */
-const vast = { voor: ["alleen", "gezin", "zelfstandige", "bedrijf"], label: "proef", pakket: "documenten", scherm: true, nodig: "kluis" } as const;
+const vast = { voor: ["alleen", "gezin", "vereniging", "zelfstandige", "bedrijf"], label: "proef", pakket: "documenten", scherm: true, nodig: "kluis" } as const;
 registreerOnderdeel({ id: "stamgegevens", naam: "Stamgegevens", icoon: "contacten", uitleg: "Jij, je mensen, adressen en identiteitsbewijzen, versleuteld in je kluis. Met een seintje als een document bijna verloopt.", ...vast,
   kan: ["Een foto van je paspoort of ID-kaart vult de gegevens in", "Ook voor je gezin, met adressen en organisaties"],
   gegevens: "Staat versleuteld in je Kluis. Alleen jij kunt het lezen.",

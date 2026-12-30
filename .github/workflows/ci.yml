@@ -216,6 +216,7 @@ jobs:
   # Ondertekenen op een schone machine, met alleen de code uit deze repository en de Android-hulpmiddelen van Google zelf.
   apk:
     needs: [versie, bouwen]
+    environment: ondertekenen   # alleen deze omgeving kent de sleutel, en alleen main mag erin (android/signing/README.md)
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -391,6 +392,7 @@ jobs:
     permissions:
       contents: read
       id-token: write   # de verklaring van GitHub dat deze taak op main dit kenmerk maakte
+    environment: ondertekenen   # alleen deze omgeving kent de sleutel, en alleen main mag erin (android/signing/README.md)
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:

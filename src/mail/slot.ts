@@ -28,6 +28,12 @@ export function assertMailOut() {
   if (!mailOutOpen()) throw Object.assign(new Error("Mail naar buiten staat uit. De eigenaar zet dit aan bij Mijn cloud → Domein en mail, Mailadres en verzenden."), { statusCode: 403, responseCode: 550 });
 }
 
+/** Hoeveel ontvangers buiten de cloud iemand nu nog mag. */
+export function mailRuimte(userId: number, now = Date.now()): { uur: number; dag: number } {
+  const hour = Math.floor(now / HOUR), saved = JSON.parse(getSetting(`mail_out_count_${userId}`) ?? "{}") as Record<string, number>, { uur, dag } = mailGrens();
+  return { uur: Math.max(0, uur - (saved[hour] ?? 0)), dag: Math.max(0, dag - Object.entries(saved).filter(([h]) => Number(h) > hour - 24).reduce((a, [, n]) => a + n, 0)) };
+}
+
 /** Telt ontvangers buiten de cloud per gebruiker. Staat los van het postvak uit, want daar kun je berichten weghalen. */
 export function countMailOut(userId: number, recipients: number, now = Date.now()) {
   if (!recipients) return;

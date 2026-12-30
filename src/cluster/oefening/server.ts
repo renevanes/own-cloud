@@ -29,7 +29,7 @@ import { telInhoud } from "../testuitslag.js";
 import { alleVerwijzingen } from "../verwijzingen.js";
 import { alsProefcloud } from "./proefcloud.js";
 import { sleutelVanLid } from "../transport.js";
-import { pakUit, PLEKVAK, VAK, verpak, type Lid, type Melding } from "./soort.js";
+import { pakUit, PLEKVAK, VAK, verpak, type Lid, type Melding, type Scheids } from "./soort.js";
 
 const snel = () => process.env.CLUSTER_FAST === "1";
 const slaap = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -69,7 +69,7 @@ function maakLos(file: string) {
   const db = new Database(file);
   try {
     db.exec("DELETE FROM nodes; DELETE FROM cluster_jobs; DELETE FROM blob_queue;");
-    db.exec("DELETE FROM settings WHERE key IN ('cluster_policy', 'cluster_mode', 'cluster_hoofd', 'cost_budget') OR key LIKE 'oefening%' OR key LIKE 'backup\\_%' ESCAPE '\\' OR key LIKE 'plaats\\_%' ESCAPE '\\' OR key LIKE 'update\\_%' ESCAPE '\\' OR key LIKE 'release%'");
+    db.exec("DELETE FROM settings WHERE key IN ('cluster_policy', 'cluster_mode', 'cluster_hoofd', 'cost_budget', 'opslag_scheids', 'opslag_proef') OR key LIKE 'oefening%' OR key LIKE 'backup\\_%' ESCAPE '\\' OR key LIKE 'plaats\\_%' ESCAPE '\\' OR key LIKE 'update\\_%' ESCAPE '\\' OR key LIKE 'release%'");
     return lastSeqTerm(db).term;
   } finally { db.close(); }
 }
@@ -146,9 +146,9 @@ export async function begin(cfg: ClusterConfig, cfgFile: string, dataDir: string
   sluitNetwerk([host(store.presignGet("x", 60)), ...anderen], magBij, host(cfg.advertise.clusterUrl));
   if (o.rol === "reserve") {
     melder.zet({ stap: "aansluiten" });
-    getuigePoort = await vrijePoort();
-    startGetuige(cfg, dataDir, getuigePoort, o.getuige);
-    return (svc, poort) => void alsReserve(svc, melder, poort, o.getuige.id).catch((e) => melder.mis(e));
+    const metGetuige = async () => { getuigePoort = await vrijePoort(); startGetuige(cfg, dataDir, getuigePoort, o.getuige); };
+    if (!o.opslag) await metGetuige();
+    return (svc, poort) => void alsReserve(svc, melder, poort, o.getuige.id, o.opslag ? metGetuige : null).catch((e) => melder.mis(e));
   }
   melder.zet({ stap: "starten" });
   return (svc, poort) => void alsEerste(svc, store, melder, poort).catch((e) => melder.mis(e));
@@ -169,8 +169,9 @@ async function alsEerste(svc: ClusterService, store: ObjectStore, melder: Melder
   await open(svc, poort);
   melder.duurde({ starten: Date.now() - begin }); melder.zet({ stap: "klaar" });
   // Wie er mag aansluiten staat klaar zodra de tweede server er is.
-  let leden: Lid[] | null = null;
+  const { zetOpslagAan } = await import("../opslagstem/leden.js"); let leden: Lid[] | null = null;
   while (!leden) { await slaap(snel() ? 500 : 5000); const b = await store.getBuffer(VAK.leden).catch(() => null); if (b) leden = pakUit<Lid[]>(svc.cfg.masterKey!, "leden", b); }
+  if (leden.some((l) => l.opslag)) zetOpslagAan(svc, true);
   for (const l of leden) {
     magBij.add(host(l.clusterUrl));
     svc.db!.prepare("INSERT OR IGNORE INTO nodes (id, name, kind, provider, status, cluster_url, join_token_hash, created, updated) VALUES (?, ?, ?, 'manual', 'provisioning', ?, ?, ?, ?)").run(l.id, l.id, l.kind, l.clusterUrl, l.hash, Date.now(), Date.now());
@@ -180,15 +181,24 @@ async function alsEerste(svc: ClusterService, store: ObjectStore, melder: Melder
   }
 }
 
-async function alsReserve(svc: ClusterService, melder: Melder, poort: number, getuige: string) {
+/** Zo lang wacht de reserve op de opslag als derde stem (die moet zelf ook even bewijzen dat hij er blijft), en zo lang moet die stem daarna vast staan. */
+const GEDULD = () => (snel() ? 60_000 : 10 * 60_000), VAST = () => (snel() ? 2000 : 10_000);
+
+/** `metGetuige`: de opslag beslist mee, en anders komt er alsnog een scheidsrechter bij. Zo zegt een drukke opslag nooit dat je back-up niet deugt. */
+async function alsReserve(svc: ClusterService, melder: Melder, poort: number, getuige: string, metGetuige: (() => Promise<void>) | null) {
   const db = svc.db!, mag = () => Number(svc.getSetting(MIST) || 0);
-  let meest = 0;
+  let meest = 0, scheids: Scheids = metGetuige ? "opslag" : "server", wacht = 0, stemt = 0;
   await tot(() => {
-    const nog = svc.ontbreekt(); meest = Math.max(meest, nog);
+    const nog = svc.ontbreekt(), er = new Set(svc.nodes("status = 'ready'").map((n) => n.id)); meest = Math.max(meest, nog);
     melder.zet({ gedaan: meest - nog, van: meest });
-    return svc.nodes("status = 'ready'").filter((n) => n.id === svc.self.id || n.id === getuige).length === 2 && nog <= mag();
+    if (!er.has(svc.self.id) || nog > mag()) return false;
+    if (scheids === "server") return er.has(getuige);
+    wacht ||= Date.now(); stemt = svc.raft.stemtOpslag ? stemt || Date.now() : 0;
+    if (stemt) return Date.now() - stemt >= VAST();
+    if (svc.opslagstemmen.bekend(svc.stores[0])?.goed === false || Date.now() - wacht > GEDULD()) { scheids = "server"; metGetuige!().catch((e) => melder.mis(e)); }
+    return false;
   });
-  melder.zet({ stap: "bij" });
+  melder.zet({ stap: "bij", scheids });
   await tot(() => svc.raft.isLeader() && svc.leaderInit, 100);
   const weg = svc.raft.overgenomen;
   if (!weg) throw new Error("de reserve kreeg de leiding zonder dat de eerste server uitviel");

@@ -41,6 +41,8 @@ registreerInstelling({ id: "weg-uit-back-ups", naam: "Hoe lang blijft wat je weg
   soort: "getal", vak: "bewaren", standaard: 0, alleenCloud: true, keuzes: [[0, "Altijd"], [730, "Twee jaar"], [365, "Een jaar"], [183, "Een half jaar"]] });
 registreerInstelling({ id: "nepmail-bewaren", naam: "Hoe lang gemelde nepmail in de lijst blijft", icoon: "spam", uitleg: "Zo lang waarschuwt je cloud ook anderen voor dezelfde links. Het gaat om de melding, niet om de mail zelf.",
   soort: "getal", vak: "bewaren", standaard: 365, alleenCloud: true, keuzes: [[90, "90 dagen"], [180, "Een half jaar"], [365, "Een jaar"], [730, "Twee jaar"]] });
+registreerInstelling({ id: "mail-verslagen-bewaren", naam: "Hoe lang verslagen van andere mailservers blijven", icoon: "mail", uitleg: "Die zeggen of mail naar jou over een veilige verbinding ging. Er staat niet in wie je mailt. Je ziet ze bij Klaar voor mail naar buiten.",
+  soort: "getal", vak: "bewaren", standaard: 90, alleenCloud: true, keuzes: [[30, "30 dagen"], [90, "90 dagen"], [180, "Een half jaar"], [365, "Een jaar"]] });
 registreerInstelling({ id: "link-duur", naam: "Hoe lang een nieuwe link werkt", icoon: "link", uitleg: "Dit staat klaar als je iets met een link deelt. Per link kun je iets anders kiezen.",
   soort: "getal", vak: "delen", standaard: 7, strengst: kortst, keuzes: [[1, "1 dag"], [7, "7 dagen"], [30, "30 dagen"], [90, "90 dagen"]] });
 registreerInstelling({ id: "mail-per-uur", naam: "Mail naar buiten per uur", icoon: "verzonden", uitleg: "Zoveel ontvangers buiten je cloud mag iemand hooguit per uur mailen. Lager beperkt de schade als een account gestolen wordt.",
@@ -61,6 +63,18 @@ export const chatDagen = () => cloudGeldt("chat-bewaren") as number;
 /** 0 = altijd. */
 export const buitenDagen = (userId: number) => geldt("buiten-bewaren", userId).waarde as number;
 export const roosterDagen = () => cloudGeldt("rooster-bewaren") as number;
+registreerInstelling({ id: "oudleden-bewaren", naam: "Hoe lang gegevens van oud-leden blijven", icoon: "personen", uitleg: "De tijd telt vanaf de laatste dag als lid van je vereniging. Daarna wist je cloud naam, adres en rekening. Wat iemand betaalde blijft langer, voor de boekhouding.",
+  soort: "getal", vak: "bewaren", standaard: 730, alleenCloud: true, keuzes: [[365, "Een jaar"], [730, "Twee jaar"], [1825, "Vijf jaar"], [0, "Altijd"]] });
+/** 0 = altijd. */
+export const oudledenDagen = () => cloudGeldt("oudleden-bewaren") as number;
+registreerInstelling({ id: "contributie-bewaren", naam: "Hoe lang de contributie van je vereniging blijft", icoon: "betaal", uitleg: "De tijd telt vanaf het einde van het boekjaar. De Belastingdienst vraagt een administratie zeven jaar te bewaren.",
+  soort: "getal", vak: "bewaren", standaard: 2557, alleenCloud: true, keuzes: [[2557, "Zeven jaar"], [3653, "Tien jaar"], [0, "Altijd"]] });
+/** 0 = altijd. */
+export const contributieDagen = () => cloudGeldt("contributie-bewaren") as number;
+registreerInstelling({ id: "ledenpost-bewaren", naam: "Hoe lang berichten aan leden van je vereniging blijven", icoon: "mail", uitleg: "Met de lijst van wie ze kreeg. De tijd telt vanaf het versturen.",
+  soort: "getal", vak: "bewaren", standaard: 730, alleenCloud: true, keuzes: [[365, "Een jaar"], [730, "Twee jaar"], [2557, "Zeven jaar"], [0, "Altijd"]] });
+/** 0 = altijd. */
+export const ledenpostDagen = () => cloudGeldt("ledenpost-bewaren") as number;
 /** 0 = altijd. */
 export const ticketDagen = () => cloudGeldt("tickets-bewaren") as number;
 export const logboekDagen = () => cloudGeldt("cloudlogboek") as number;
@@ -70,4 +84,5 @@ export const oudeDatabasesWeg = () => cloudGeldt("oude-databases") as boolean;
 export const wegDagen = () => cloudGeldt("weg-uit-back-ups") as number;
 export const prijzenDagen = () => cloudGeldt("prijzen-bewaren") as number;
 export const onderdelenDagen = () => cloudGeldt("onderdelen-bewaren") as number;
+export const verslagDagen = () => cloudGeldt("mail-verslagen-bewaren") as number;
 export const mailGrens = () => ({ uur: cloudGeldt("mail-per-uur") as number, dag: cloudGeldt("mail-per-dag") as number });

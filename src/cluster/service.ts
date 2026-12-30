@@ -40,7 +40,7 @@ import { Doorloop } from "./doorloop.js";
 import { antwoord as logboekVoor, startDelen } from "../centraallog/delen.js"; import { TAAKSOORTEN } from "../centraallog/soorten.js"; import { alleenHier, noteer } from "../centraallog/vang.js";
 import { telBereik, telefoonLeden, TELT_MS } from "./telefoon/leden.js";
 import { Lijnen } from "./telefoon/lijn.js";
-import { plekNaam } from "../zekerheid/opslagplek.js"; import { opslagLeden, stembronnen } from "./opslagstem/leden.js"; import { Opslagstemmen, samen } from "./opslagstem/stemmen.js";
+import { plekNaam } from "../zekerheid/opslagplek.js"; import { opslagLeden, opslagstand, proefGevraagd, stembronnen } from "./opslagstem/leden.js"; import { Opslagstemmen, samen } from "./opslagstem/stemmen.js";
 import { vastRonde } from "./vastwacht.js";
 import { testHier } from "./backuptestreserve.js";
 import { runJobs, autoHeal, createJob, choosePlacement, type JobType } from "./jobs.js";
@@ -85,7 +85,7 @@ import * as gezondheid from "./service/gezondheid.js";
 import * as bestanden from "./service/bestanden.js";
 import { EersteKopie } from "./service/eerstekopie.js";
 import * as opslag from "./service/opslag.js"; import { waaromNiet, type OpslagFout } from "./opslagfout.js";
-import * as dns from "./service/dns.js"; import { mailnamen } from "../mailprogramma/namen.js";
+import * as dns from "./service/dns.js"; import { mailnamen } from "../mailprogramma/namen.js"; import { kijkHier } from "../mailklaar/hier.js";
 import { DnsGezet } from "./dnsgezet.js";
 import * as spool from "./service/spool.js";
 
@@ -172,7 +172,7 @@ export class ClusterService {
     this.bronnen = cfg.kind === "data" ? bronnen(cfg) : [];
     this.opslagstemmen = new Opslagstemmen({
       zelf: cfg.nodeId, sleutel: this.keys.manifest ?? this.keys.cluster, begin: () => this.cfg.opvolging ?? 0, tijden: timings, bronnen: () => stembronnen(this),
-      leider: () => (this.raft.isLeader() && this.leaderInit ? { term: this.raft.term, id: this.self.id } : null), telt: (id) => this.raft.telt(id),
+      leider: () => (this.raft.isLeader() && this.leaderInit ? { term: this.raft.term, id: this.self.id } : null), telt: (id) => this.raft.telt(id), gevraagd: () => proefGevraagd(this),
       afgekeurd: (_id, naam) => this.event("node", `${plekNaam(this)(naam).naam} doet niet meer wat nodig is om mee te beslissen, en telt daarom niet meer mee`, "warn"),
     });
     this.self = { id: cfg.nodeId, kind: cfg.kind, clusterUrl: cfg.advertise.clusterUrl, apiUrl: cfg.advertise.apiUrl, voter: true };
@@ -817,7 +817,7 @@ export class ClusterService {
         }));
         return {
           leader: true, id: this.self.id, term: this.raft.term, domain: this.cfg.domain ?? null, policy: pol, nodes,
-          sleeping: this.getSetting("cluster_mode") === "sleeping",
+          sleeping: this.getSetting("cluster_mode") === "sleeping", opslagKlaar: opslagstand(this).klaar,
           health: health.previousHealth(), healthCheckedAt: Number(this.getSetting("health_checked_at") ?? 0) || null,
           lastSnapshotAt: this.lastSnapshotAt || null,
           lastDrill: laatsteTestKort(this.db),
@@ -830,6 +830,8 @@ export class ClusterService {
         return { ...updates.localNodeInfo(), ...(this.slot?.eigen ? { eigenSleutel: true } : {}), mist: this.ontbreekt(), kwijt: this.kwijt().length, alleenHier: this.db ? this.kopie.aantal() : 0 };
       case "verkeer":
         return meterstand();
+      case "mailKlaar":
+        return kijkHier();
       case "logboek":
         return logboekVoor(m.heeft);
       case "backuptest":

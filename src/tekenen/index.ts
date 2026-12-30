@@ -41,7 +41,7 @@ import { bestandVan, DEEL, dicht, geefLink, geheimVan, haal, keuzesVan, legVast,
 import { tekenPaginas } from "./pagina.js";
 import { bekijk, MAX_BLADEN, type Bekeken, type Veld } from "./pdfdraad.js";
 
-registreerOnderdeel({ id: DEEL, naam: "Ondertekenen", uitleg: "Laat een pdf of een contract ondertekenen door iemand zonder account, met een link die je zelf stuurt.", voor: ["zelfstandige", "bedrijf"], label: "proef", pakket: "documenten", icoon: "schrijf", scherm: true,
+registreerOnderdeel({ id: DEEL, naam: "Ondertekenen", uitleg: "Laat een pdf of een contract ondertekenen door iemand zonder account, met een link die je zelf stuurt.", voor: ["vereniging", "zelfstandige", "bedrijf"], label: "proef", pakket: "documenten", icoon: "schrijf", scherm: true,
   kan: ["Een pdf uit je cloud laten ondertekenen", "Een contract maken van een voorbeeldtekst", "Een getekende pdf met een bewijspagina"],
   gegevens: "Alles blijft in je eigen cloud. Wie tekent, ziet alleen dat ene stuk. Wij mailen niets.",
 });

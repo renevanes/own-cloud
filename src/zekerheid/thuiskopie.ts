@@ -115,7 +115,7 @@ async function haalLijst(svc: ClusterService): Promise<Boom> {
       // Lukt dit niet, dan zonder het programma: je gegevens gaan voor.
       const p = await leesKopie(s).catch(() => null), hoort = p && sleutelsVan(p);
       if (hoort) alles.push(...(await s.list(PROGRAMMA)).filter((o) => hoort.has(o.key)));
-      return maakBoom([{ key: "LEESMIJ.txt", size: Buffer.byteLength(LEESMIJ), at: Date.UTC(2026, 11, 29) }, ...alles]);
+      return maakBoom([{ key: "LEESMIJ.txt", size: Buffer.byteLength(LEESMIJ), at: Date.UTC(2026, 11, 30) }, ...alles]);
     } catch (e) { fout = e; }
   }
   if (fout) console.error("kopie thuis:", (fout as Error).message);

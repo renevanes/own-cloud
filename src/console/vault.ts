@@ -42,6 +42,8 @@ export interface ConsoleState {
   overstap?: import("./overstap.js").OverstapState;
   /** Aantal gebruikers in de cloud volgens het abonnement (0 = onbeperkt). */
   maxUsers?: number;
+  /** Je pakket heeft geen derde server: je opslag beslist mee (de instelling `opslag_scheids` van je cloud). */
+  opslagBeslist?: boolean;
   preset?: string;
   /** Sinds wanneer er gestart wordt; weg zodra de eerste server er is of het mislukte. */
   startPoging?: number;

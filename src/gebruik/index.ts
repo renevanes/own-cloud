@@ -20,9 +20,10 @@ import { magApp, rechtVoor } from "../rechten/stand.js";
 import { vertaalBericht } from "../taal/berichten.js";
 import { BASIS } from "../taal/index.js";
 import { OWNER_ID } from "../users.js";
+import { runtime } from "../cluster/runtime.js";
+import { GEBRUIK, VERENIGING_FEATURE, type Gebruik } from "./soorten.js";
 
-export const GEBRUIK = ["alleen", "gezin", "zelfstandige", "bedrijf"] as const;
-export type Gebruik = (typeof GEBRUIK)[number];
+export { GEBRUIK, type Gebruik };
 export const PAKKETTEN = [["documenten", "Documenten"], ["luisteren", "Luisteren en lezen"], ["persoonlijk", "Persoonlijk"]] as const;
 /** proef = werkt, maar kan nog veranderen. prive = gemaakt voor één cloud: nooit bij klanten van een aanbieder, en alleen voor de eigenaar tot die het openzet. */
 export type Label = "stabiel" | "proef" | "prive";
@@ -136,6 +137,7 @@ export function gebruikRoutes(app: FastifyInstance) {
   }, async (req, reply) => {
     const { soort, onderdelen: nieuw } = req.body;
     if (nieuw && Object.keys(nieuw).some((k) => !onderdelen.has(k))) return reply.code(400).send({ error: "Dit onderdeel bestaat niet" });
+    if (soort === "vereniging" && runtime.featureMissing(VERENIGING_FEATURE)) return reply.code(503).send({ error: "Je servers worden nog bijgewerkt. Vereniging kiezen kan zodra alle dataservers de nieuwste versie draaien." });
     db.transaction(() => {
       if (soort) setSetting("soort_gebruik", soort);
       if (nieuw) setSetting("onderdelen", JSON.stringify({ ...keuzes(), ...nieuw }));
