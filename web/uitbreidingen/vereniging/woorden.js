@@ -11,6 +11,7 @@ export const GEBEURD = {
   ronde: (g) => `${g.naam} klaargezet voor ${g.aantal === 1 ? "één lid" : `${g.aantal} leden`}`, "ronde-erbij": (g) => `${g.naam}: ${g.aantal === 1 ? "één lid" : `${g.aantal} leden`} erbij gezet`, "ronde-weg": (g) => `${g.naam} is weggehaald`, afschrift: (g) => `Bankafschrift ingelezen, ${g.betaald === 1 ? "één betaling" : `${g.betaald} betalingen`} herkend`,
   incasso: (g) => `Incasso voor ${dag(g.dag)} klaargezet`, "incasso-opgehaald": (g) => `Bestand voor de incasso van ${dag(g.dag)} opgehaald`, "incasso-weg": (g) => `Incasso voor ${dag(g.dag)} weggehaald`, "incasso-gedaan": (g) => `Incasso afgeschreven bij ${g.aantal === 1 ? "één lid" : `${g.aantal} leden`}`,
   "betaling-weg": () => "Een betaling is weggehaald", kwijt: (g) => (g.bedrag ? "Contributie kwijtgescholden" : "Kwijtschelden teruggedraaid"), storno: () => "Een incasso is teruggeboekt",
+  mail: (g) => `Bericht verstuurd naar ${g.aantal === 1 ? "één adres" : `${g.aantal} adressen`}: ${g.onderwerp}`, "mail-zelf": (g) => `Zelf verstuurd: ${g.onderwerp}`, adressen: (g) => (g.aantal === 1 ? "Eén mailadres opgehaald" : `${g.aantal} mailadressen opgehaald`), afgemeld: () => "Wil geen nieuws meer",
   nieuw: () => "Ingeschreven", gewijzigd: () => "Gegevens gewijzigd", soort: (g) => `Is nu ${g.naam}`, opgezegd: (g) => `Opgezegd, tot en met ${dag(g.tot)}`, blijft: () => "Blijft toch lid", "weer-lid": () => "Is weer lid",
 };
 export const leden = (n) => (n === 1 ? "Eén lid" : `${n} leden`);

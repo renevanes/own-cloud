@@ -38,7 +38,7 @@ const VENSTERS: Record<string, string[]> = {
   "deel/papieren": ["[data-doe=erbij]", "[data-doe=hoe]", "#appMenuKnop >> #appInstellen"],
   "deel/vereniging/instellen": ["gegevens", "rekening", "jaar", "vakken", "soorten", "klaarzetten", "sluitVereniging"].map((d) => `[data-doe=${d}]`).concat("[data-doe=soorten] >> #verenigingDlg [data-soort='']"),
   "deel/vereniging/bestuur": [".vg-functies button", ".vg-functies button >> #verenigingDlg [data-erbij]", "[data-doe=functieErbij]"], "deel/vereniging/leden": ["[data-doe=inlezen]", ".vg-leden a >> [data-doe=opzeggen]"],
-  "deel/vereniging/contributie": [".vg-erbij", ...["betaald", "verzoek", "anders"].map((d, i) => `${i ? "" : ".vg-rondes a >> "}.vg-posten button >> #verenigingDlg [data-p=${d}]`), "[data-doe=papier]", "[data-doe=rondeMeer]"], "deel/vereniging/contributie/bank": ["[data-doe=kiesLid]"],
+  "deel/vereniging/contributie": [".vg-erbij", ...["betaald", "verzoek", "anders"].map((d, i) => `${i ? "" : ".vg-rondes a >> "}.vg-posten button >> #verenigingDlg [data-p=${d}]`), "[data-doe=papier]", "[data-doe=rondeMeer]"], "deel/vereniging/contributie/bank": ["[data-doe=kiesLid]"], "deel/vereniging/mail": [".vg-erbij", ...["bekijk", "anders", "mailWeg"].map((d, i) => `${i ? "" : ".vg-berichten a >> "}#vgMail [data-doe=${d}]`)],
   "instellingen/verbonden": ["[data-link]", "[data-heb]", "[data-nextcloud]"],
   "deel/vragenlijsten": ["[data-nieuw]", "[data-nieuw] >> #vragenVenster [data-begin=mening]"], "deel/later-lezen": ["#appMenuKnop >> #appInstellen"], "deel/muziek": ["[data-doe=sleutel]"], "deel/pakketten": ["[data-doe=instellen]", "[data-doe=nieuw]"], "deel/signalen": ["[data-doe=nieuw]"], "deel/uitschrijven": ["[data-doe=instellen]"], "deel/pdf": ["[data-doe=plak]"],
 };
@@ -73,6 +73,7 @@ async function vul(page: Page) {
     await doe("POST", "/api/vereniging/contributie/rondes", { v, naam: LANG.slice(0, 80), van: over(0), keuze: { soort: "bedrag", bedrag: 123456, soorten: [], team: "", verval: over(1), termijnen: 1, rato: false, gezin: 0 } });
     const camt = `<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.08"><BkToCstmrStmt><Stmt><Acct><Id><IBAN>NL91ABNA0417164300</IBAN></Id></Acct><Ntry><Amt Ccy="EUR">12345.67</Amt><CdtDbtInd>CRDT</CdtDbtInd><BookgDt><Dt>${over(0)}</Dt></BookgDt><NtryDtls><TxDtls><RltdPties><Dbtr><Pty><Nm>${LANG}</Nm></Pty></Dbtr></RltdPties><RmtInf><Ustrd>${LANG}</Ustrd></RmtInf></TxDtls></NtryDtls></Ntry></Stmt></BkToCstmrStmt></Document>`;
     if (!(await fetch(`/api/vereniging/contributie/bank?v=${v}`, { method: "POST", body: camt, headers: { "content-type": "application/octet-stream" } })).ok) throw new Error("het afschrift werd niet ingelezen");
+    await doe("POST", "/api/vereniging/post", { v, onderwerp: LANG, tekst: `Beste {voornaam},\n\n${LANG} ${ADRES}`, soort: "nodig", aan: { wie: "leden", soorten: [], team: LANG.slice(0, 60) } });
     await doe("POST", "/api/groepen", { naam: LANG, soort: "gezin", adres: "algemene-ledenvergadering-oudercommissie", leden: [{ id: 1, beheer: true }, { id: user.id }], delen: ["calendar"] });
   }, { LANG, ADRES });
   expect(await (await page.request.post("/__test/melding", { data: { soort: "cloud.opslag", titel: `De ruimte van ${LANG} is bijna vol`, tekst: `Je gebruikt 92 procent van je ruimte met ${ADRES}.`, link: "instellingen/opslag" } })).json()).toEqual({ ok: true });

@@ -6,7 +6,7 @@ import { euro } from "/shared/werkgetallen.js";
 export function maakOverzicht(ctx) {
   const { st, esc, mag, regel, knop, ds, zet, lees, teken, ga } = ctx;
   const tegel = (naar, n, tekst) => `<a class="vg-tegel" href="#deel/vereniging/${naar}"><b>${n}</b><small>${tekst}</small></a>`;
-  function doen(c) {
+  function doen(c, m) {
     const v = st.v, t = v.tel, uit = [];
     if (c?.tel.laatN) uit.push(regel("#deel/vereniging/contributie/laat", "klok", "Wie te laat is met betalen", `${c.tel.laatN === 1 ? "Eén bedrag" : `${c.tel.laatN} bedragen`}, samen ${euro(c.tel.laat)}`));
     if (c?.bank && mag("geld")) uit.push(regel("#deel/vereniging/contributie/bank", "vraagteken", c.bank === 1 ? "Eén betaling om uit te zoeken" : `${c.bank} betalingen om uit te zoeken`, "Van het bankafschrift, met een voorstel erbij"));
@@ -15,6 +15,7 @@ export function maakOverzicht(ctx) {
       if (t.nakijken) uit.push(regel("nakijken", "gezond", t.nakijken === 1 ? "Eén lid om na te kijken" : `${t.nakijken} leden om na te kijken`, "Er mist iets, of de leeftijd past niet meer bij de soort"));
       if (t.per.some((p) => p.id === null)) uit.push(regel("nakijken", "personen", "Leden zonder soort", "Kies wat voor lid ze zijn"));
     }
+    if (m?.stand === "gestopt") uit.push(regel(`#deel/vereniging/mail/${m.id}`, "mail", "Een bericht is niet helemaal verstuurd", esc(m.onderwerp)));
     if (t?.jubileum) uit.push(regel("jubileum", "kroon", t.jubileum === 1 ? "Eén jubileum dit jaar" : `${t.jubileum} jubilea dit jaar`, "Wie 10, 25, 40 of 50 jaar lid is"));
     if ((mag("geld") || mag("bestuur")) && !v.gegevens.iban) uit.push(regel("rekening", "munt", "Vul de rekening van de vereniging in", "Daar komt de contributie op"));
     return uit;
@@ -24,7 +25,7 @@ export function maakOverzicht(ctx) {
     const v = st.v, t = v.tel, kies = st.alles.lijst.length > 1 ? `<label class="vg-kies"><span class="sr">Welke vereniging</span><select name="welke">${st.alles.lijst.map((x) => `<option value="${x.id}" ${x.id === v.id ? "selected" : ""}>${esc(x.naam)}</option>`).join("")}</select></label>` : `<h3 class="vg-naam">${esc(v.naam)}</h3>`;
     if (!v.mag.length) return `${kies}${leeg("slot", st.alles.eigenaar ? "Jij beheert deze cloud, maar hebt geen functie in het bestuur. Daarom zie je de leden niet. Wel regel je wie welke functie heeft." : "Je zit in de groep van het bestuur, maar hebt nog geen functie. Vraag iemand van het bestuur om je die te geven.", `<a class="btn primary" href="#deel/vereniging/bestuur">${icoon("personen")}Naar het bestuur</a>`)}`;
     if (t && !t.leden && !t.oud && mag("leden")) return `${kies}${leeg("personen", "Er staan nog geen leden in. Heb je een lijst uit een ander programma of uit Excel? Lees die in één keer in.", `${knop("inlezen", "upload", "Ledenlijst inlezen", "primary")}<a class="btn ghost" href="#deel/vereniging/leden/nieuw">${icoon("persoon-erbij")}Eerste lid toevoegen</a>`)}`;
-    const c = mag("geld-zien") ? await lees("/contributie").catch(() => null) : null, punten = doen(c); return `${kies}<p class="muted vg-wie">${v.functies.map(esc).join(", ")}</p>
+    const [c, m] = await Promise.all([mag("geld-zien") ? lees("/contributie").catch(() => null) : null, mag("mail") ? lees("/post", { aantal: 1 }).catch(() => null) : null]), punten = doen(c, m?.items[0]); return `${kies}<p class="muted vg-wie">${v.functies.map(esc).join(", ")}</p>
       ${t ? `<div class="vg-tegels">${tegel("leden", t.leden, t.leden === 1 ? "lid" : "leden")}${tegel("leden/nieuw-dit-jaar", t.nieuw, "nieuw dit jaar")}${tegel("leden/gaat-weg", t.weg, "gaan weg")}</div>` : ""}
       ${punten.length ? `<h3>Te doen</h3><ul class="files-acts">${punten.join("")}</ul>` : `<p class="vg-goed">${icoon("goed")}<span>Alles is bij.</span></p>`}`;
   }

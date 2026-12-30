@@ -1,0 +1,12 @@
+{
+ "Er staan al 50 berichten klaar. Gooi er eerst een weg.": "There are already 50 messages ready. Discard one first.",
+ "Je hebt nog geen mailadres in deze cloud": "You don't have an email address in this cloud yet",
+ "Mail naar buiten staat uit in deze cloud. Je bericht blijft hier klaarstaan.": "Mail to the outside is off in this cloud. Your message stays ready here.",
+ "Er is nog niemand die dit bericht krijgt": "There is nobody who gets this message yet",
+ "Vul een onderwerp en een tekst in": "Enter a subject and a text",
+ "Dit bericht wordt net verstuurd. Stop eerst het versturen.": "This message is being sent right now. Stop the sending first.",
+ "Hier moet nog iets komen te staan: {0}": "Something still has to be filled in here: {0}",
+ "Mail naar buiten staat uit, en jouw adres is niet van deze cloud": "Mail to the outside is off, and your address is not in this cloud",
+ "Dit bericht wordt nu niet verstuurd": "This message is not being sent right now",
+ "Je servers worden nog bijgewerkt. Leden schrijven kan zodra alle dataservers de nieuwste versie draaien.": "Your servers are still being updated. Writing to members will work once all data servers run the latest version."
+}

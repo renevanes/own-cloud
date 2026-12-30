@@ -27,6 +27,7 @@ import { lidMagWeg } from "./contributie.js";
 import { contributieRoutes } from "./geldroutes.js";
 import { leesIn } from "./inlezen.js";
 import { blijft, gooiWeg, heet, kortLid, leesLid, lid, maakLid, sluitSoort, soorten, teamsVan, telLeden, toonLid, TOON, wijzigLid, zegOp, zetSoort, zoekLeden, type Lid, type LidIn, type LidRij, type SoortIn, type Toon } from "./leden.js";
+import { afmeldPaginas, postRoutes } from "./postroutes.js";
 import { wisVereniging } from "./ruim.js";
 
 FEATURES.push(VERENIGING_FEATURE);
@@ -57,6 +58,11 @@ type Id = { Params: { id: number } };
 const id = { type: "object", properties: { id: integer(1) }, required: ["id"] };
 
 export async function verenigingRoutes(app: FastifyInstance) {
+  await app.register(async (s) => afmeldPaginas(s));
+  await app.register(beheer);
+}
+
+async function beheer(app: FastifyInstance) {
   app.addHook("preHandler", requireAuth);
   app.addHook("preHandler", requireOnderdeel(DEEL));
   app.addHook("preHandler", async (_req, reply) => { const why = verenigingDicht(); if (why) return reply.code(503).header("Retry-After", "30").send({ error: why }); });
@@ -141,6 +147,7 @@ export async function verenigingRoutes(app: FastifyInstance) {
   const magSoort = (req: FastifyRequest, van: number) => { const ik = uid(req), er = eis(ik, van), m = magVan(ik, van); if (!m.has("geld") && !m.has("leden") && !m.has("bestuur")) throw fout(403, "Met jouw functie in het bestuur wijzig je dit niet"); return er; };
 
   await contributieRoutes(app);
+  await postRoutes(app);
 
   // ───────── Bestuur ─────────
   app.get<{ Querystring: { v: number } }>("/api/vereniging/bestuur", { schema: { querystring: metV } }, async (req) => {

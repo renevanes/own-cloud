@@ -22,10 +22,13 @@
 .vg-qr { display: grid; justify-items: center; gap: 4px; } .vg-qr img { background: #fff; border-radius: var(--hoek-knop, 10px); } .vg-qr figcaption { color: var(--muted); font-size: 13px; }
 .vg-bank { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; max-width: 720px; } .vg-bank li, .vg-incasso { padding: 12px 14px; border-radius: var(--hoek-vak, 16px); background: var(--sunk); min-width: 0; overflow-wrap: anywhere; } .vg-bank p, .vg-incasso p { margin: 0 0 8px; } .vg-bank small, .vg-incasso small { display: block; color: var(--muted); font-size: 13px; } .vg-bank p > small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .vg-voorstel { display: flex; gap: 8px; align-items: flex-start; } .vg-voorstel .ic { flex: none; color: var(--accent); } .vg-voorstel span { min-width: 0; } .vg-incasso { margin-bottom: 12px; }
+/* Mail aan leden */
+.vg-invul { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; font-size: 14px; } .vg-invul .link { min-height: 32px; } .vg-berichten .grow { min-width: 0; } .vg-stand + .vg-berichten { margin-top: 8px; } .vg-hoofd progress { display: block; width: 100%; height: 6px; margin-top: 8px; accent-color: var(--accent); }
+.vg-brief { padding: 12px 14px; border-radius: var(--hoek-vak, 16px); background: var(--sunk); overflow-wrap: anywhere; } .vg-brief p { margin: 6px 0 0; } #verenigingDlg .vg-brief { max-height: 46vh; overflow-y: auto; }
 /* Invullen */
 .vg-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; max-width: 720px; } .vg-form .error { margin: 0; } .vg-form .error:empty { display: none; }
 :is(.vg-form, #verenigingDlg) label:not(.check) { display: grid; gap: 4px; min-width: 0; align-content: end; } :is(.vg-form, #verenigingDlg) :is(input:not([type=checkbox], [type=radio]), select, textarea) { width: 100%; min-width: 0; }
-#verenigingDlg form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; } #verenigingDlg form > * { margin: 0; } #verenigingDlg .fold > :not(summary) + * { margin-top: 10px; }
+#verenigingDlg form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; } #verenigingDlg form > * { margin: 0; } #verenigingDlg p { overflow-wrap: anywhere; } #verenigingDlg .fold > :not(summary) + * { margin-top: 10px; }
 .vg-twee { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; align-items: end; } .vg-twee[hidden] { display: none; } .vg-naamrij { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, .7fr) minmax(0, 1.4fr); gap: 10px; }
 .vg-blok, .vg-vakken { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; } .vg-blok > p { margin: 0; } .vg-mag { margin: 12px 0 0; padding: 0; border: 0; min-width: 0; display: grid; gap: 4px; } .vg-mag legend { padding: 0; margin-bottom: 4px; font-weight: 600; }
 @media (min-width: 901px) { .vg-vast { background: var(--panel); } }

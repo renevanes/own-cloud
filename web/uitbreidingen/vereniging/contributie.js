@@ -40,7 +40,7 @@ export function maakContributie(ctx) {
   async function lijst() {
     r_ = ronde() ? await lees(`${P}/rondes/${ronde()}`) : null; const s = r_?.stand, erbij = r_?.erbij?.aantal ?? 0;
     return `${s ? `<div class="vg-ronde"><p><b>${kaal(s.betaald)}</b> ${`van ${kaal(s.bedrag - s.kwijt)} is binnen`}</p>${balk(s)}</div>` : ""}<div class="vg-zeef"><input type="search" name="qp" value="${esc(q)}" placeholder="Zoek op naam of kenmerk" aria-label="Zoeken in contributie" autocomplete="off">${r_ ? `<select name="toonp" aria-label="Welke bedragen">${TOON.map(([w, naam]) => `<option value="${w}" ${w === toon ? "selected" : ""}>${naam}</option>`).join("")}</select>` : ""}</div>
-      <div class="vg-rest">${await blad()}</div>${mag("geld") ? `<p class="vg-links">${erbij ? `<button type="button" class="link" data-doe="erbij">${erbij === 1 ? "Eén lid erbij zetten" : `${erbij} leden erbij zetten`}</button>` : ""}<button type="button" class="link" data-doe="papier">Betaalverzoeken op papier</button>${r_ ? `<button type="button" class="link" data-doe="rondeMeer">Naam of weghalen</button>` : ""}</p>` : ""}`;
+      <div class="vg-rest">${await blad()}</div>${mag("geld") ? `<p class="vg-links">${erbij ? `<button type="button" class="link" data-doe="erbij">${erbij === 1 ? "Eén lid erbij zetten" : `${erbij} leden erbij zetten`}</button>` : ""}${!r_ && mag("mail") ? `<button type="button" class="link" data-doe="mailLaat">Herinnering schrijven</button>` : ""}<button type="button" class="link" data-doe="papier">Betaalverzoeken op papier</button>${r_ ? `<button type="button" class="link" data-doe="rondeMeer">Naam of weghalen</button>` : ""}</p>` : ""}`;
   }
 
   // ───────── Eén bedrag ─────────

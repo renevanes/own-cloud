@@ -84,3 +84,20 @@ test("contributie: innen, betalen, een afschrift ernaast leggen en een incasso",
   await page.goto(`/#deel/vereniging/leden/${een.lid}`); await vak.locator("summary", { hasText: "Contributie" }).click(); await expect(vak.locator(".vg-posten")).toContainText("Betaald"); await page.goto("/#deel/vereniging"); await expect(vak.locator(".vg-tegels")).toBeVisible(); await beeld(page, "overzicht", true);
   expect(fouten).toEqual([]);
 });
+
+test("mail aan leden: schrijven, bekijken en klaar laten staan zolang mail naar buiten uit staat", async ({ page, request }) => {
+  fouten.length = 0; expect((await request.post("/__test/reset")).ok()).toBeTruthy(); await page.setViewportSize({ width: 390, height: 780 }); await login(page); await stuur(page, "PUT", "/api/gebruik", { soort: "vereniging" });
+  const { id: v } = await stuur(page, "POST", "/api/vereniging", { naam: "Tennisclub De Bal", bestuur: [{ wie: 1, functie: 1 }, { wie: 1, functie: 2 }] }); await stuur(page, "POST", "/api/vereniging/inlezen", { v, tekst: LIJST, bewaar: true });
+  await page.goto("/#deel/vereniging/mail"); await page.reload(); const vak = page.locator("[data-deel=vereniging]"), dlg = page.locator("#verenigingDlg"), form = vak.locator("#vgMail"); await expect(vak).toContainText("Mail naar buiten staat uit"); await beeld(page, "mail-leeg", true);
+
+  // Beginnen met een tekst die er al is.
+  await vak.locator("[data-doe=mailNieuw]").click(); await expect(dlg.locator("[data-begin]")).toHaveCount(5); await beeld(page, "mail-begin"); await dlg.locator("[data-begin=vergadering]").click(); await expect(form.locator("[name=onderwerp]")).toHaveValue(/Uitnodiging voor de ledenvergadering/); await vensterDicht(page); await expect(form.locator("[data-uitkomst]")).toContainText("leden"); await beeld(page, "mail-schrijven", true);
+  const alle = await form.locator("[data-uitkomst] b").textContent(); await form.locator("[name=wie]").selectOption({ index: 3 }); await expect(form.locator("[data-uitkomst] b")).not.toHaveText(alle!);
+  await form.locator("[name=tekst]").fill("Beste ,\n\nTot ziens op de vergadering.\n"); await form.locator("[name=tekst]").evaluate((t: HTMLTextAreaElement) => { t.focus(); t.setSelectionRange(6, 6); }); await form.locator("[data-veld=voornaam]").click(); await expect(form.locator("[name=tekst]")).toHaveValue(/^Beste \{voornaam\},/);
+  await form.locator("[data-doe=bekijk]").click(); await expect(dlg.locator(".vg-brief")).toContainText("Tot ziens op de vergadering"); await expect(dlg.locator(".vg-brief")).not.toContainText("{"); await beeld(page, "mail-bekijken"); await dlg.locator("[data-stap='1']").click(); await expect(dlg.locator("[data-pager] span")).toContainText("2 van"); await page.keyboard.press("Escape"); await vensterDicht(page);
+
+  // Weggaan en terugkomen: het staat er nog, en er is niets verstuurd.
+  await expect(form.locator("[data-doe=versturen]")).toHaveCount(0); await page.goto("/#deel/vereniging/mail"); await expect(vak.locator(".vg-berichten")).toContainText("Staat klaar"); await beeld(page, "mail-lijst", true); await vak.locator(".vg-berichten a").click(); await expect(form.locator("[name=tekst]")).toHaveValue(/Tot ziens/);
+  await form.locator("[data-doe=anders]").click(); await expect(dlg).toContainText("Adressen kopiëren"); await beeld(page, "mail-anders"); await dlg.locator("[data-zelf=klaar]").click(); await expect(vak.locator(".vg-hoofd .vg-stand")).toContainText("Zelf verstuurd"); await beeld(page, "mail-klaar", true);
+  await vak.locator("[data-doe=mailWeg]").click(); await dlg.getByRole("button", { name: "Weggooien" }).click(); await dlg.getByRole("button", { name: "Weet je het zeker?" }).click(); await expect(vak).toContainText("Schrijf al je leden"); expect(fouten).toEqual([]);
+});
