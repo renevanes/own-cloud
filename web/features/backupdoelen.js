@@ -3,7 +3,7 @@ import { vlag } from "/shared/soevereiniteit.js";
 import { tijd } from "/shared/weergave.js";
 
 /**
- * De vier vragen bovenaan Back-uptests (src/zekerheid/backupdoelen.ts): hoe het ervoor staat, en per vraag een venster met elke opslagplaats, hoe vaak
+ * De vijf vragen bovenaan Back-uptests (src/zekerheid/backupdoelen.ts): hoe het ervoor staat, en per vraag een venster met elke opslagplaats, hoe vaak
  * je cloud het nakijkt en een knop om het nu te doen.
  */
 export const nf = (n) => Number(n).toLocaleString("nl-NL");
@@ -18,6 +18,7 @@ const TEKST = {
   heel: { vraag: "Is alles nog heel?", uitleg: "Elke dag haalt je cloud een deel van je bestanden op uit elke opslagplaats, en kijkt of ze nog precies hetzelfde zijn. Is er een stuk, dan zet hij een goed exemplaar terug.", kies: "Alles een keer nagekeken" },
   terug: { vraag: "Krijg ik mijn cloud terug?", uitleg: "Je cloud haalt alles terug uit één opslagplaats, op een aparte plek, en kijkt elk bestand na. De opslagplaatsen komen om de beurt. Een nieuwe is meteen aan de beurt.", kies: "Hoe vaak" },
   ramp: { vraag: "Ook zonder mijn servers?", uitleg: "Je cloud huurt een lege server en komt daar terug uit alleen een opslagplaats. Dan komt er een reserve bij, valt de eerste server uit en moet de reserve het overnemen. Daarna gaat alles weer weg. Je eigen servers en je adres doen niet mee, en er gaat niets naar buiten.", kies: "Hoe vaak" },
+  hack: { vraag: "Ook na een inbraak?", uitleg: "Je cloud speelt een inbraak na, in een tijdelijke map met verzonnen gegevens. Hij overschrijft en wist daar alles, zoals een inbreker zou doen. Dan kijkt hij of alles terugkomt. Aan je echte back-up komt hij niet, en het kost bijna niets.", kies: "Hoe vaak" },
 };
 /** De stappen van een oefening, zoals ze in cluster/oefening/regie.ts heten. */
 const STAPPEN = [[["eerste"], "Een lege server huren"], [["terug"], "Je cloud terughalen en openen"], [["tweede", "bij"], "Een reserve erbij"], [["uitval"], "De eerste server laten uitvallen"], [["opruimen"], "Alles opruimen"]];
@@ -39,10 +40,18 @@ const MERK = {
 };
 export const merk = (s) => { const [k, t] = MERK[s ?? "nooit"]; return `<span class="sv-merk ${k}">${t}</span>`; };
 
+/** Bij de nagespeelde inbraak: waarom een back-up niet meedoet, of wat er niet goed was. */
+const HACK = {
+  zonder: "Deze opslagplaats bewaart geen oude versies. Na een inbraak heb je er dus niets aan.",
+  zicht: "Je cloud mag hier geen oude versies bekijken, dus hij kan dit niet oefenen.",
+  wisbaar: "Je servers kunnen hier oude versies voorgoed wissen, en een inbreker dan ook. Kijk in Beheer of deze back-up op slot kan.",
+};
+const nietMee = (p) => p.waarom === "zonder" || p.waarom === "zicht", NIET_MEE = `<span class="sv-merk matig">Telt niet mee</span>`;
 /** Wat er op één opslagplaats uitkwam, in gewone woorden. */
 function zin(id, p) {
   if (!p.stand) return id === "terug" ? "Nog niet aan de beurt geweest." : "Nog niet nagekeken.";
   if (p.stand === "stil") return "Deze opslagplaats gaf geen antwoord. Je cloud probeert het later opnieuw.";
+  if (id === "hack") return HACK[p.waarom] ?? (p.stand === "goed" ? `Alles kwam terug, ${moment(p.at)}. Voorgoed wissen lukte niet.` : `Niet alles kwam terug, ${moment(p.at)}. Ontbreekt: ${nf(p.mist ?? 0)}. Beschadigd: ${nf(p.stuk ?? 0)}.`);
   if (p.stand === "leeg") return "Er stond nog niets in je cloud, dus er viel niets te testen.";
   if (p.stand === "goed" && p.stil) return `Alles kwam terug, ${moment(p.at)}. De reserve nam het na ${hoelang(p.stil)} over.`;
   if (id === "terug" || id === "ramp") return p.stand === "goed" ? `Alles kwam terug, ${moment(p.at)}.` : p.gelukt ? `Mislukt, ${moment(p.at)}. De laatste keer dat het lukte was ${moment(p.gelukt)}.` : `Mislukt, ${moment(p.at)}.`;
@@ -61,7 +70,8 @@ function kort(d) {
   if (d.bezig) return d.bezig.van ? `Nu bezig: ${nf(d.bezig.gedaan)} van ${nf(d.bezig.van)} bestanden` : "Nu bezig";
   const mis = d.plekken.filter((p) => p.stand === "mis" || p.stand === "stil");
   if (mis.length) return mis.map((p) => p.naam).join(", ");
-  if (d.id === "ramp" && d.stand === "nooit") return "Nog niet geoefend";
+  if ((d.id === "ramp" || d.id === "hack") && d.stand === "nooit") return "Nog niet geoefend";
+  if (d.id === "hack" && d.stand === "leeg") return "Geen back-up die oude versies bewaart";
   if (d.stand === "nooit") return d.volgende === 0 ? "Begint binnen een kwartier" : "Nog geen uitslag";
   if (d.id === "heel" && d.plekken.length) { const deel = Math.min(...d.plekken.map((p) => p.deel ?? 0)); return deel >= 1 ? "Alles is een keer nagekeken" : `${Math.floor(100 * deel)}% nagekeken, de rest volgt`; }
   return d.gelukt ? begin(moment(d.gelukt)) : "Nog geen uitslag";
@@ -69,23 +79,27 @@ function kort(d) {
 function wanneer(d) {
   if (d.bezig) return "";
   if (d.id === "ramp") return d.volgende === null ? "" : d.volgende > Date.now() ? `De volgende oefening is rond ${dag(d.volgende)}.` : "Je cloud begint er zelf aan zodra het kan.";
+  if (d.id === "hack") return d.volgende === null ? (d.stand === "nooit" && d.dagen ? "Dit begint zodra een volledige proef is gelukt." : "") : d.volgende > Date.now() ? `De volgende oefening is rond ${dag(d.volgende)}.` : "Je cloud begint er binnen een kwartier aan.";
   if (d.volgende === null) return d.id === "terug" ? "De volgende keer begint zodra alles op elke opslagplaats staat." : "";
   const straks = d.volgende > Date.now(), dagen = d.volgende - Date.now() > 36 * 3600e3;
   if (d.plek) return !straks ? `${d.plek} is nu aan de beurt. Dat begint binnen een kwartier.` : dagen ? `${d.plek} is de volgende, rond ${dag(d.volgende)}.` : `${d.plek} is de volgende, ${moment(d.volgende)}.`;
   return !straks ? "De volgende keer begint binnen een kwartier." : `De volgende keer is ${moment(d.volgende)}.`;
 }
 
-/** Hoe het er in het geheel voor staat. De oefening zonder je servers telt alleen mee als hij misging: niet iedereen kan of wil hem doen. */
+/** Hoe het er in het geheel voor staat. De oefeningen tellen alleen mee als het misging: niet iedereen kan of wil ze doen. */
 export function samen(doelen, overstap) {
-  const l = doelen.filter((d) => d.id !== "ramp");
+  const l = doelen.filter((d) => !isOefening(d));
   if (l.some((d) => d.stand === "mis")) return ["fail", "Er is iets mis met je back-up", "Tik hieronder op de vraag om te zien wat."];
   if (l.every((d) => d.stand === "goed") && doelen.some((d) => d.id === "ramp" && d.stand === "mis")) return ["warn", "Je back-up werkt, de oefening nog niet", "Zonder je eigen servers ging er iets mis."];
   if (l.every((d) => d.stand === "goed") && overstap?.stand === "mis") return ["warn", "Je back-up werkt, de oefening nog niet", "Bij het verdergaan bij een andere aanbieder ging er iets mis."];
+  if (l.every((d) => d.stand === "goed") && doelen.some((d) => d.id === "hack" && d.stand === "mis")) return ["warn", "Je back-up werkt, maar nog niet na een inbraak", "Tik op Ook na een inbraak om te zien wat er nog mist."];
   if (l.every((d) => d.stand === "goed")) return ["ok", "Je back-up werkt", "Alles staat er, is heel en is terug te halen."];
   return ["warn", "Nog niet alles is bewezen", "Je cloud is er vanzelf mee bezig."];
 }
+/** De oefeningen, naast de drie vragen over je back-up zelf. */
+export const isOefening = (d) => d.id === "ramp" || d.id === "hack";
 /** `erbij`: nog een rij onderaan (overstapoefening.js). */
-export const doelRijen = (doelen, esc, erbij = "") => `<ul class="meer-group" data-doelen>${doelen.map((d) => `<li><button type="button" class="meer-row" data-doel="${d.id}"><span class="grow">${TEKST[d.id].vraag}<small>${esc(kort(d))}</small></span>${merk(d.stand)}${icoon("rechts", "chev")}</button></li>`).join("")}${erbij}</ul>`;
+export const doelRijen = (doelen, esc, erbij = "") => `<ul class="meer-group" data-doelen>${doelen.map((d) => `<li><button type="button" class="meer-row" data-doel="${d.id}"><span class="grow">${TEKST[d.id].vraag}<small>${esc(kort(d))}</small></span>${d.id === "hack" && d.stand === "leeg" ? NIET_MEE : merk(d.stand)}${icoon("rechts", "chev")}</button></li>`).join("")}${erbij}</ul>`;
 
 /** Het venster van één vraag. `haal`: haalt het scherm opnieuw op en geeft de doelen terug. */
 export function maakDoelvenster({ api, esc, haal, kijkMee }) {
@@ -111,16 +125,16 @@ export function maakDoelvenster({ api, esc, haal, kijkMee }) {
   async function haalOefening() { if (d.id === "ramp") oefen = await api("/api/backuptests/oefening"); }
   function vroeger() {
     if (!eerder) return "";
-    return `<h4>Eerdere keren</h4><ul class="feature-list">${eerder.tests.map((t) => `<li><span class="grow">${esc(begin(moment(t.at)))}${t.plekken.filter((p) => p.stand !== "goed" || p.hersteld).map((p) => `<small>${naam(p)}: ${esc(zin(d.id, { ...p, deel: 1 }))}</small>`).join("")}${t.toen ? `<small>${esc(toenZin(t.toen))}</small>` : ""}</span>${merk(t.stand)}</li>`).join("")}</ul>
+    return `<h4>Eerdere keren</h4><ul class="feature-list">${eerder.tests.map((t) => `<li><span class="grow">${esc(begin(moment(t.at)))}${t.plekken.filter((p) => (p.stand !== "goed" && !nietMee(p)) || p.hersteld).map((p) => `<small>${naam(p)}: ${esc(zin(d.id, { ...p, deel: 1 }))}</small>`).join("")}${t.toen ? `<small>${esc(toenZin(t.toen))}</small>` : ""}</span>${merk(t.stand)}</li>`).join("")}</ul>
       ${eerder.aantal > eerder.tests.length ? `<button type="button" class="ghost" data-meer>Meer laten zien</button>` : ""}`;
   }
   function teken(melding = "", fout = false) {
-    const t = TEKST[d.id], licht = d.id === "compleet" || d.id === "heel";
+    const t = TEKST[d.id], licht = d.id === "compleet" || d.id === "heel" || d.id === "hack";
     dialog.innerHTML = `<h3>${t.vraag}</h3><p class="muted">${t.uitleg}</p>
-      ${d.plekken.length ? `<ul class="feature-list">${d.plekken.map((p) => `<li><span class="grow">${naam(p)}<small>${esc(zin(d.id, p))}</small></span>${merk(p.stand)}</li>`).join("")}</ul>` : d.id === "ramp" ? "" : "<p>Er is nog geen back-up gekoppeld.</p>"}
+      ${d.plekken.length ? `<ul class="feature-list">${d.plekken.map((p) => `<li><span class="grow">${naam(p)}<small>${esc(zin(d.id, p))}</small></span>${nietMee(p) ? NIET_MEE : merk(p.stand)}</li>`).join("")}</ul>` : d.id === "ramp" || d.id === "hack" ? "" : "<p>Er is nog geen back-up gekoppeld.</p>"}
       ${wanneer(d) ? `<p>${esc(wanneer(d))}</p>` : ""}${d.id === "ramp" ? oefening() : ""}${d.id === "ramp" && (!oefen || oefen.bezig) ? "" : keuze()}
       <p class="form-msg ${fout ? "error" : "ok"}" role="status">${esc(melding)}</p>${vroeger()}
-      <div class="row">${licht && !eerder && d.plekken.some((p) => p.at) ? `<button type="button" class="ghost" data-eerder>Geschiedenis</button>` : ""}<span class="grow"></span>${d.id === "ramp" ? oefenKnop() : !d.plekken.length ? "" : `<button type="button" class="ghost" data-nu ${d.bezig ? "disabled" : ""}>${d.bezig ? "Bezig" : "Nu testen"}</button>`}<button type="button" class="primary" data-close>Sluiten</button></div>`;
+      <div class="row">${licht && !eerder && d.plekken.some((p) => p.at) ? `<button type="button" class="ghost" data-eerder>Geschiedenis</button>` : ""}<span class="grow"></span>${d.id === "ramp" ? oefenKnop() : !d.plekken.length && d.id !== "hack" ? "" : `<button type="button" class="ghost" data-nu ${d.bezig ? "disabled" : ""}>${d.bezig ? "Bezig" : d.id === "hack" ? "Nu oefenen" : "Nu testen"}</button>`}<button type="button" class="primary" data-close>Sluiten</button></div>`;
   }
   const oefenKnop = () => (!oefen || oefen.bezig?.fase === "opruimen" ? "" : oefen.bezig ? `<button type="button" class="ghost" data-stop>Stoppen</button>` : `<button type="button" class="ghost" data-nu ${oefen.waarom ? "disabled" : ""}>Nu oefenen</button>`);
   const opnieuw = async (melding) => { d = (await haal()).find((x) => x.id === d.id); await haalOefening(); teken(melding); };
@@ -130,7 +144,7 @@ export function maakDoelvenster({ api, esc, haal, kijkMee }) {
     b.disabled = true;
     try {
       if ("stop" in b.dataset) { await api("/api/backuptests/ramp/stop", { method: "POST" }); return await opnieuw("De oefening stopt. De tijdelijke servers gaan weg."); }
-      if ("nu" in b.dataset) { await api(`/api/backuptests/${d.id}/nu`, { method: "POST" }); await opnieuw(d.id === "terug" ? "De test is gestart. Met veel foto's kan hij uren duren; je cloud werkt gewoon door." : d.id === "ramp" ? "De oefening begint zo. Je cloud werkt gewoon door; je hoeft dit scherm niet open te houden." : "De test is gestart. De uitslag komt hier vanzelf te staan."); return kijkMee(); }
+      if ("nu" in b.dataset) { await api(`/api/backuptests/${d.id}/nu`, { method: "POST" }); await opnieuw(d.id === "terug" ? "De test is gestart. Met veel foto's kan hij uren duren; je cloud werkt gewoon door." : d.id === "ramp" ? "De oefening begint zo. Je cloud werkt gewoon door; je hoeft dit scherm niet open te houden." : d.id === "hack" ? "De oefening is begonnen. Hij duurt ongeveer een minuut." : "De test is gestart. De uitslag komt hier vanzelf te staan."); return kijkMee(); }
       const n = await api(`/api/backuptests/${d.id}${eerder ? `?voor=${eerder.tests.at(-1).id}` : ""}`);
       eerder = { aantal: n.aantal, tests: [...(eerder?.tests ?? []), ...n.tests] }; teken();
     } catch (err) { teken(err.message, true); }
@@ -142,6 +156,6 @@ export function maakDoelvenster({ api, esc, haal, kijkMee }) {
   return {
     open(doel) { d = doel; eerder = oefen = null; teken(); dialog.showModal(); haalOefening().then(() => { if (d === doel && d.id === "ramp") teken(); }).catch((err) => teken(err.message, true)); },
     /** De stand liep verder terwijl het venster open is. */
-    bij(doelen) { if (!dialog.open || dialog.contains(document.activeElement) && document.activeElement.tagName === "SELECT") return; const n = doelen.find((x) => x.id === d.id); if (!n || (JSON.stringify(n) === JSON.stringify(d) && !(n.id === "ramp" && n.bezig))) return; const klaar = d.bezig && !n.bezig; d = n; haalOefening().then(() => { if (d === n) teken(klaar ? n.id === "ramp" ? "De oefening is klaar." : "De test is klaar." : ""); }).catch(() => { /* bij de volgende keer weer */ }); },
+    bij(doelen) { if (!dialog.open || dialog.contains(document.activeElement) && document.activeElement.tagName === "SELECT") return; const n = doelen.find((x) => x.id === d.id); if (!n || (JSON.stringify(n) === JSON.stringify(d) && !(n.id === "ramp" && n.bezig))) return; const klaar = d.bezig && !n.bezig; d = n; haalOefening().then(() => { if (d === n) teken(klaar ? n.id === "ramp" || n.id === "hack" ? "De oefening is klaar." : "De test is klaar." : ""); }).catch(() => { /* bij de volgende keer weer */ }); },
   };
 }

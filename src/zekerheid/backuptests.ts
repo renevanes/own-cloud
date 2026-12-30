@@ -1,5 +1,5 @@
 /**
- * Het scherm Back-uptests: hoe de vier doelen ervoor staan (backupdoelen.ts), de test die nu loopt, en alle volledige proeven. Alleen voor de eigenaar.
+ * Het scherm Back-uptests: hoe de vijf doelen ervoor staan (backupdoelen.ts), de test die nu loopt, en alle volledige proeven. Alleen voor de eigenaar.
  * De test zelf is de opdracht `drill` (cluster/backuptest.ts). Elke uitslag blijft als gebeurtenis bewaard; daar lezen we hier uit. Tests die buiten je
  * cloud liepen (cluster/buitentest.ts) staan er ook tussen.
  */

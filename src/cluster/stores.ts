@@ -483,6 +483,25 @@ export class S3Store implements ObjectStore {
     await Promise.all(Array.from({ length: 8 }, async () => { for (let l; !dicht && (l = rij.pop());) for (const v of [...l.filter((x) => !x.weg), ...l.filter((x) => x.weg)]) await wis(v); }));
     return !dicht;
   }
+  /** Laat deze opslag met deze sleutel zien wat er eerder stond? */
+  async zietVersies(): Promise<boolean> {
+    try { for await (const _ of this.versies(this.voor, undefined, 1)) break; return true; } catch (e) { if (e instanceof GeenVersies) return false; throw e; }
+  }
+  /**
+   * Alleen voor de hackoefening (hackoefening.ts), en alleen in haar eigen tijdelijke map: probeert elke versie voorgoed te wissen, eerst langs het slot en dan
+   * gewoon. Geeft hoeveel er echt weg ging; bij een back-up waar een server niets kan wissen is dat nul.
+   */
+  async wisMetGeweld(): Promise<number> {
+    if (!/(^|\/)oefening\/[0-9a-f]{10}\/$/.test(this.voor)) throw new Error("Dit mag alleen in een tijdelijke map");
+    const alles: Versie[] = []; let weg = 0;
+    for await (const v of this.versies(this.voor)) if (v.key.startsWith(this.voor) && v.id && !v.weg) alles.push(v);
+    for (const v of alles) for (const kop of [{ "x-amz-bypass-governance-retention": "true" }, {}] as Record<string, string>[]) {
+      const r = await this.req("DELETE", v.key.slice(this.voor.length), { versionId: v.id }, undefined, undefined, kop); await r.body.dump();
+      if (r.statusCode < 300) { weg++; break; }
+      if (r.statusCode >= 500) throw new Error(`${this.name}: wissen → ${r.statusCode}`); // een storing bewijst niets
+    }
+    return weg;
+  }
   async uitArchief(key: string, dagen: number) {
     const body = Buffer.from(`<RestoreRequest xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><Days>${dagen}</Days><GlacierJobParameters><Tier>Standard</Tier></GlacierJobParameters></RestoreRequest>`);
     const r = await this.req("POST", key, { restore: "" }, body, undefined, { "content-type": "application/xml", "content-md5": crypto.createHash("md5").update(body).digest("base64") });

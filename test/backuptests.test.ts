@@ -61,7 +61,7 @@ test("mislukt: de reden in een vast woord", async () => {
 });
 
 test("nog nooit getest, en een test die nu loopt", async () => {
-  const { doelen, ...leeg } = (await haal()).json; assert.deepEqual(leeg, { cluster: true, aantal: 0, mislukt: 0, leeg: 0, bezig: null, gevuld: false, overstap: { stand: "nooit", at: null, bezig: false }, tests: [] }); assert.deepEqual(doelen.map((d: any) => [d.id, d.stand]), [["compleet", "nooit"], ["heel", "nooit"], ["terug", "nooit"], ["ramp", "nooit"]]);
+  const { doelen, ...leeg } = (await haal()).json; assert.deepEqual(leeg, { cluster: true, aantal: 0, mislukt: 0, leeg: 0, bezig: null, gevuld: false, overstap: { stand: "nooit", at: null, bezig: false }, tests: [] }); assert.deepEqual(doelen.map((d: any) => [d.id, d.stand]), [["compleet", "nooit"], ["heel", "nooit"], ["terug", "nooit"], ["ramp", "nooit"], ["hack", "nooit"]]);
   db.prepare("INSERT INTO cluster_jobs (id, type, status, created, updated) VALUES ('d', 'drill', 'pending', ?, ?)").run(NU, NU);
   const plek = [{ naam: "Amsterdam · Scaleway", land: "NL" }, { naam: "Parijs · Scaleway", land: "FR" }], bezig = async () => (await haal()).json.bezig;
   assert.deepEqual(await bezig(), { sinds: NU, wacht: null, plekken: plek.map((p) => ({ ...p, stand: "straks" })) });
@@ -140,5 +140,11 @@ test("de vier doelen: stand per plek, zelf kiezen hoe vaak, en de eerdere keren 
   assert.equal((await vraag("PATCH", "/api/backuptests/ramp", { grens: 2 })).code, 200); assert.equal((await vraag("GET", "/api/backuptests/oefening")).json.grens, 2);
   assert.equal((await vraag("PATCH", "/api/backuptests/ramp", { grens: 500 })).code, 400); assert.equal((await vraag("PATCH", "/api/backuptests/heel", { grens: 2 })).code, 400);
   for (const [m, u] of [["GET", "oefening"], ["POST", "ramp/nu"], ["POST", "ramp/stop"]] as const) assert.equal((await vraag(m, `/api/backuptests/${u}`, undefined, sanne)).code, 403, u);
+  // De hackoefening: één back-up die het doorstaat is genoeg, wat niet mee kan doen staat erbij met waarom, en mis is mis.
+  licht("proef.hack", NU, [rij(0, { totaal: 8 }), rij(1, { ok: false, stand: "leeg", totaal: 0, waarom: "zonder" })]); let h = await doel("hack");
+  assert.deepEqual([h.stand, h.gelukt, h.dagen, h.keuzes], ["goed", NU, 90, [30, 90, 180, 365, 0]]); assert.deepEqual(h.plekken.map((p: any) => [p.stand, p.waarom, p.gelukt]), [["goed", undefined, NU], ["leeg", "zonder", null]]);
+  licht("proef.hack", NU + 1, [rij(0, { totaal: 8, ok: false, stand: "mis", waarom: "wisbaar" })]); h = await doel("hack"); assert.deepEqual([h.stand, h.gelukt, h.plekken[0].waarom, h.plekken[0].gelukt], ["mis", NU, "wisbaar", NU]);
+  assert.equal((await vraag("PATCH", "/api/backuptests/hack", { dagen: 0 })).code, 200); h = await doel("hack"); assert.deepEqual([h.dagen, h.volgende], [0, null]); await vraag("PATCH", "/api/backuptests/hack", { dagen: null });
+  assert.deepEqual((await vraag("GET", "/api/backuptests/hack")).json.tests.map((t: any) => [t.stand, t.plekken.map((p: any) => p.waarom ?? null)]), [["mis", ["wisbaar"]], ["leeg", [null, "zonder"]]]); assert.equal((await vraag("POST", "/api/backuptests/hack/nu", undefined, sanne)).code, 403);
   db.exec("DELETE FROM cluster_jobs; DELETE FROM contacts WHERE id = 'doel'");
 });

@@ -4,6 +4,7 @@
  "{0} keer getest, nooit mislukt.": "Tested {0} times, never failed.",
  "Hij begon hier opnieuw, want je cloud startte tussendoor opnieuw of wisselde van server. Dit is poging {0}.": "It started over here, because your cloud restarted or switched servers in between. This is attempt {0}.",
  "Alles kwam terug, maar de reserve nam het niet goed over.": "Everything was restored, but the standby did not take over properly.",
+ "Oefeningen": "Exercises",
  "Deze back-up was nog leeg. Er viel niets terug te halen.": "This backup was still empty. There was nothing to restore.",
  "Je hebt hem stilgezet tot {0}.": "You paused it until {0}.",
  "Het terughalen lukte niet.": "Restoring did not work.",

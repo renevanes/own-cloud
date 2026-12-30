@@ -6,6 +6,7 @@
  "Geen toegang tot deze bucket (bestaat hij al bij iemand anders, of klopt de sleutel niet?)": "No access to this bucket (does it already belong to someone else, or is the key wrong?)",
  "Bucket controleren mislukt: {0}": "Checking the bucket failed: {0}",
  "{0}: {1} was er toen niet": "{0}: {1} did not exist at that time",
+ "Dit mag alleen in een tijdelijke map": "This is only allowed in a temporary folder",
  "{0}: {1} heeft geen merk": "{0}: {1} has no tag",
  "Bucket aanmaken mislukt: {0} {1}": "Creating the bucket failed: {0} {1}",
  "{0}: {1} kreeg geen merk": "{0}: {1} got no tag",

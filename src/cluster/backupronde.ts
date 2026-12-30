@@ -7,10 +7,11 @@
  */
 import { adem, zwaar, zwaarRonde } from "../druk.js";
 import { controleer, type Ronde } from "./backupcontrole.js";
-import { beurt, niveau, nuAanDeBeurt, SOORT, toen, volgende, type Doel, type DoelRij } from "./backupdoelen.js";
+import { beurt, niveau, niveauHack, nuAanDeBeurt, SOORT, toen, volgende, volgendeHack, type Doel, type DoelRij } from "./backupdoelen.js";
 import { kijkDeelNa } from "./backupheel.js";
 import { lopendeTest } from "./backuptest.js";
 import { isNotLeader } from "./fence.js";
+import { hackPlekken, oefenInbraak } from "./hackoefening.js";
 import { createJob } from "./jobs.js";
 import { beginOverstap, volgendeOverstap } from "./oefening/overstap.js";
 import { beginOefening, volgendeKeer } from "./oefening/regie.js";
@@ -19,7 +20,7 @@ import { laatstGelukt } from "./testuitslag.js";
 import { dunRonde } from "./uitdunronde.js";
 import { wisRonde } from "./weggegooidronde.js";
 
-export type LichtDoel = "compleet" | "heel";
+export type LichtDoel = "compleet" | "heel" | "hack";
 /** De test die nu loopt; `at` is de laatste keer dat we iets hoorden. */
 export interface Lopend { doel: LichtDoel; begin: number; at: number; store?: string; gedaan?: number; van?: number }
 const SETTING = "backup_bezig", BEWAAR_MS = 60_000, STIL_MS = 5 * BEWAAR_MS;
@@ -41,8 +42,11 @@ export function backupRonde(svc: ClusterService, nu = Date.now()) {
   for (const doel of ["compleet", "heel"] as const) if (volgende(svc, doel) <= nu) return void doe(svc, doel, true);
   const b = beurt(svc);
   if (b && b.at <= nu) return void createJob(svc, "drill", { stores: [b.store] });
+  if ((hackBeurt(svc) ?? Infinity) <= nu) return void doe(svc, "hack", true);
   void oefenBeurt(svc, nu).catch((e) => { if (!isNotLeader(e)) console.error("oefening:", (e as Error).message); });
 }
+/** De hackoefening begint pas als een volledige test van de back-up hier geslaagd is: eerst moet het gewone werken. */
+export const hackBeurt = (svc: ClusterService) => ((laatstGelukt(svc.db!) ?? 0) > (svc.cfg.opvolging ?? 0) ? volgendeHack(svc, hackPlekken(svc.stores)) : null);
 /**
  * De twee oefeningen op tijdelijke servers, nooit tegelijk. Die zonder je servers gaat voor: staat hij binnen een dag gepland, dan wacht de andere daarop.
  * Kan hij nu niet beginnen, dan houdt dat de andere niet op. Een nieuwe cloud, of een die net ergens anders verderging, gaat niet meteen oefenen: eerst
@@ -62,11 +66,15 @@ export function testNu(svc: ClusterService, doel: Exclude<Doel, "ramp">, store?:
   return true;
 }
 
-const TITEL: Record<LichtDoel, [goed: string, mis: string, anders: string]> = {
+const TITEL: Record<Exclude<LichtDoel, "hack">, [goed: string, mis: string, anders: string]> = {
   compleet: ["Back-up vergeleken: alles staat op elke opslagplaats", "Back-up vergeleken: er klopt iets niet bij", "Back-up vergeleken, maar nog niet compleet bij"],
   heel: ["Een deel van je back-up nagekeken: alles is heel", "Een deel van je back-up nagekeken: er is iets stuk of weg bij", "Een deel van je back-up nakijken lukte nog niet bij"],
 };
 function melding(doel: LichtDoel, rijen: DoelRij[]) {
+  if (doel === "hack") {
+    const n = niveauHack(rijen), wie = (s: DoelRij["stand"]) => rijen.filter((r) => r.stand === s).map((r) => r.store).join(", ");
+    return n === "info" ? `Hackoefening: alles kwam terug uit ${wie("goed")}` : n === "error" ? `Hackoefening: je back-up kan nog niet tegen een inbraak bij ${wie("mis")}` : wie("stil") ? `Hackoefening: nog geen uitslag van ${wie("stil")}` : "Hackoefening: geen van je back-ups bewaart oude versies";
+  }
   const n = niveau(rijen), hersteld = rijen.reduce((a, r) => a + (r.hersteld ?? 0), 0);
   if (n === "info") return TITEL[doel][0] + (hersteld ? `. Opnieuw neergezet omdat ze stuk of weg waren: ${hersteld} bestanden` : "");
   if (rijen.every((r) => r.stand === "leeg" || r.stand === "goed")) return "Back-up vergeleken: je cloud is nog leeg, dus er viel niets te testen";
@@ -85,9 +93,9 @@ export async function doe(svc: ClusterService, doel: LichtDoel, vanzelf: boolean
   bezig.set(svc, nu);
   try {
     return await (vanzelf ? zwaarRonde : zwaar)("backuptest", async () => {
-      const rijen = await (doel === "compleet" ? controleer(svc, ronde) : kijkDeelNa(svc, ronde, !vanzelf)), t = toen(svc);
+      const rijen = await (doel === "compleet" ? controleer(svc, ronde) : doel === "heel" ? kijkDeelNa(svc, ronde, !vanzelf) : oefenInbraak(svc, ronde)), t = toen(svc);
       if (!svc.raft.isLeader()) return null;
-      svc.event(SOORT[doel], melding(doel, rijen), niveau(rijen), rijen.map((r) => ({ ...r, toen: t })));
+      svc.event(SOORT[doel], melding(doel, rijen), (doel === "hack" ? niveauHack : niveau)(rijen), rijen.map((r) => ({ ...r, toen: t })));
       svc.timers.drillCheck = 0; // meteen kijken of er nog iets aan de beurt is
       if (doel === "compleet") await dunRonde(svc, rijen).catch((e) => { if (!isNotLeader(e)) console.error("oude back-ups uitdunnen:", (e as Error).message); });
       if (doel === "compleet") await wisRonde(svc, rijen).catch((e) => { if (!isNotLeader(e)) console.error("weggegooide bestanden wissen:", (e as Error).message); });
