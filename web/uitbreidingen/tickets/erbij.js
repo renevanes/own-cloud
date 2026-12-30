@@ -29,6 +29,7 @@ export function bekijk({ delen, ds, esc }, b) {
 
 /** Waar een ticket over kan gaan. `leeg`: wat er staat zolang er niets gevonden is. */
 const DINGEN = {
+  apparaten: ["Apparaat", "computer", "Iets van de lijst met apparaten"],
   onderdelen: ["Server", "server", "Een server, schijf of adres van je cloud"], bezittingen: ["Apparaat", "computer", "Uit je lijst met apparaten en programma's"], toestel: ["Toestel", "telefoon", "Waar je zelf mee bent ingelogd"],
   wiki: ["Wiki", "boek", "Een pagina met uitleg"], klanten: ["Klant", "bedrijf", "Een klant van de zaak"], mail: ["Mail", "mail", "Een bericht uit je eigen mail"], tickets: ["Ticket", "hulp", "Iets dat al gemeld is"],
 };
@@ -36,12 +37,14 @@ export const dingNaam = (d) => d.titel || { mail: "Deze mail", wiki: "Deze pagin
 export const dingIcoon = (d) => d.icoon || DINGEN[d.soort]?.[1] || "link";
 /** Iets kiezen waar het over gaat. `klaar` krijgt { soort, id, titel, icoon }. */
 export function kiesDing({ ds, dlg, zet, esc, st }, klaar) {
+  // Staan de apparaten in hun eigen lijst, dan houdt Compliance hier de programma's over.
+  const heet = (s) => (s === "bezittingen" && st.stand.kiesbaar.includes("apparaten") ? ["Programma", "pakket", "Uit je lijst met apparaten en programma's"] : s === "toestel" && st.stand.kiesbaar.includes("apparaten") ? ["Ingelogd toestel", "telefoon", "Waar je zelf mee bent ingelogd"] : DINGEN[s]);
   const soorten = st.stand.kiesbaar.filter((s) => DINGEN[s]); let soort = soorten[0], klok, beurt = 0;
-  const form = ds.venster(`<h3>Waar gaat het over?</h3><div class="ds-chips" data-geen-icoon>${soorten.map((s) => `<button type="button" data-soort="${s}" aria-pressed="${s === soort}">${DINGEN[s][0]}</button>`).join("")}</div>
+  const form = ds.venster(`<h3>Waar gaat het over?</h3><div class="ds-chips" data-geen-icoon>${soorten.map((s) => `<button type="button" data-soort="${s}" aria-pressed="${s === soort}">${heet(s)[0]}</button>`).join("")}</div>
     <input type="search" name="zoek" aria-label="Zoeken" placeholder="Zoek op naam" autocomplete="off"><ul class="files-acts tk-gevonden"></ul>`), lijst = form.querySelector(".tk-gevonden"), veld = form.elements.zoek; let er = [];
   const haal = async () => {
     const mij = ++beurt; try { const { items } = await zet(`/dingen?${new URLSearchParams({ soort, q: veld.value })}`, "GET"); if (mij !== beurt) return; er = items; } catch { er = []; }
-    lijst.innerHTML = er.map((d, i) => rij(`data-ding="${i}"`, d.icoon ?? DINGEN[soort][1], esc(d.titel), esc(d.sub ?? ""))).join("") || `<li class="files-empty">${veld.value ? "Niets gevonden." : `${DINGEN[soort][2]}. Typ een deel van de naam.`}</li>`;
+    lijst.innerHTML = er.map((d, i) => rij(`data-ding="${i}"`, d.icoon ?? heet(soort)[1], esc(d.titel), esc(d.sub ?? ""))).join("") || `<li class="files-empty">${veld.value ? "Niets gevonden." : `${heet(soort)[2]}. Typ een deel van de naam.`}</li>`;
   };
   form.addEventListener("click", (e) => {
     const s = e.target.closest("[data-soort]"); if (s) { soort = s.dataset.soort; for (const b of form.querySelectorAll("[data-soort]")) b.setAttribute("aria-pressed", String(b === s)); return void haal(); }

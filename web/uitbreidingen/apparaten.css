@@ -1,0 +1,22 @@
+/* Apparaten: wat er is en wie het heeft (uitbreidingen/apparaten.js) */
+.ap-erbij { margin-left: auto; flex: none; } .ap-erbij[hidden] { display: none; }
+#app:has(#apForm) #aiZweef { display: none; } /* anders ligt de knop van de assistent op Opslaan */
+@media (max-width: 900px) { body:has(#apForm) #melding { top: 8px; bottom: auto; translate: none; } }
+.ap-let { color: var(--danger); font-weight: 600; } .ap-merk { color: var(--accent); font-weight: 500; } [data-deel=apparaten] .file-row .chev { flex: none; color: var(--muted); }
+.ap-zeef { display: flex; gap: 8px; align-items: center; margin: 0 0 8px; } .ap-zeef > input { flex: 1; min-width: 0; } .ap-zeef > select { flex: 0 1 40%; max-width: 220px; min-width: 0; width: auto; }
+.ap-links { display: flex; flex-wrap: wrap; gap: 4px 18px; justify-content: center; margin: 10px 0 0; } .ap-links .ic { vertical-align: -3px; margin-right: 6px; }
+.ap-begin, .ap-instel { max-width: 720px; } .ap-begin > p { margin: 0 0 8px; } .ap-instel > .ap-form { margin-top: 14px; }
+.ap-form { max-width: 720px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; } .ap-twee { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 10px; }
+:is(.ap-form, #apparatenDlg) label:not(.check) { display: grid; gap: 4px; min-width: 0; align-content: end; } :is(.ap-form, #apparatenDlg) label[hidden] { display: none; } :is(.ap-form, #apparatenDlg) :is(input:not([type=checkbox], [type=radio]), select, textarea) { width: 100%; min-width: 0; }
+.ap-form .error { margin: 0; } .ap-form .error:empty { display: none; } .ap-form .fold > label { margin-top: 10px; } .ap-form > .ap-knoppen { position: sticky; bottom: 0; padding: 8px 0; background: var(--bg); } @media (min-width: 901px) { .ap-form > .ap-knoppen { background: var(--panel); } }
+#apparatenDlg form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; } #apparatenDlg form > * { margin: 0; }
+.ap-knoppen { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } .ap-hoe { margin: 0; padding-left: 20px; display: grid; gap: 8px; }
+.ap-toon { max-width: 720px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; } .ap-toon > * { margin: 0; } .ap-toon h2 { font-size: 20px; line-height: 1.3; overflow-wrap: anywhere; }
+.ap-stand { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; justify-content: space-between; padding: 12px 14px; border-radius: var(--hoek-vak, 16px); background: var(--sunk); overflow-wrap: anywhere; } .ap-stand[data-let] { background: var(--warn-soft); } .ap-stand p { margin: 0; min-width: 0; } .ap-stand small { display: block; color: var(--muted); } .ap-stand[data-let] small { color: var(--warn); }
+.ap-feiten { margin: 0; display: grid; grid-template-columns: minmax(0, max-content) minmax(0, 1fr); gap: 6px 16px; font-size: 14px; overflow-wrap: anywhere; } .ap-feiten dt { color: var(--muted); } .ap-feiten dd { margin: 0; } .ap-notitie { margin: 10px 0 0; white-space: pre-line; overflow-wrap: anywhere; }
+.ap-verloop { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; } .ap-verloop li { display: flex; gap: 10px; justify-content: space-between; font-size: 14px; } .ap-verloop span { min-width: 0; overflow-wrap: anywhere; } .ap-verloop time { flex: none; color: var(--muted); font-size: 13px; }
+.ap-kies { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; } .ap-kies [hidden] { display: none; } .ap-kies span { min-width: 0; overflow-wrap: anywhere; } .ap-kies small { display: block; color: var(--muted); }
+.ap-voorbeeld, .ap-mis { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; overflow-wrap: anywhere; font-size: 14px; } .ap-voorbeeld li { display: flex; gap: 10px; } .ap-voorbeeld .ic { flex: none; margin-top: 2px; color: var(--muted); } .ap-voorbeeld small { display: block; color: var(--muted); }
+/* Een code moet donker op licht zijn, in elk thema: anders leest een telefoon hem niet. */
+.ap-etiket { display: flex; gap: 14px; align-items: center; padding: 12px; border-radius: 12px; box-shadow: 0 0 0 1px var(--line); } .ap-etiket img { flex: none; width: 112px; height: 112px; } .ap-etiket div { display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; } .ap-etiket small { color: var(--muted); }
+@media print { body.ap-print > :not(#apparatenDlg) { display: none; } body.ap-print #apparatenDlg { position: static; border: 0; box-shadow: none; } body.ap-print #apparatenDlg form > :not(.ap-etiket) { display: none; } }

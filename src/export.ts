@@ -88,6 +88,7 @@ const selections = {
   expenses: "SELECT id,soort,stand,file_id,naam,winkel,datum,bedrag,btw,meters,tarief,van,naar,retour,categorie,omschrijving,project,met,gevraagd,besluit,reden,betaald,gemaakt FROM onkosten WHERE user_id=? ORDER BY gemaakt",
   expenseAccount: "SELECT iban,naam FROM onkosten_rekening WHERE user_id=?",
   shifts: "SELECT id,dag,begin,eind,pauze,taak,notitie FROM diensten WHERE user_id=? ORDER BY dag,begin",
+  devices: "SELECT id,naam,soort,nummer,model,serie,plek,stand,garantie FROM apparaten WHERE user_id=? ORDER BY id",
   tickets: "SELECT id,soort,stand,titel,tekst,oplossing,cijfer,voorrang,gemaakt,opgelost,gesloten FROM tickets WHERE melder=? ORDER BY id",
   // Meldingen van klanten horen bij het loket. Staat er geen groep achter, dan is dat van de eigenaar.
   clientTickets: "SELECT t.id,b.naam,b.mail,b.telefoon,b.klant_id,b.via,t.soort,t.stand,t.titel,t.tekst,t.oplossing,t.gemaakt,t.opgelost,t.gesloten FROM ticket_buiten b JOIN tickets t ON t.id=b.ticket_id JOIN ticket_loketten l ON l.id=t.loket WHERE ?=1 AND l.groep_id IS NULL ORDER BY t.id",

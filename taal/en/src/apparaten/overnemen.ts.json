@@ -1,0 +1,9 @@
+{
+ "De prijs begrijpen we niet": "We don't understand the price",
+ "We vinden geen kolom met de naam van het apparaat. Zet boven die kolom het woord Naam.": "We can't find a column with the name of the device. Put the word Name above that column.",
+ "Hier staat geen naam": "There is no name here",
+ "De datum van de garantie begrijpen we niet": "We don't understand the warranty date",
+ "Lees hooguit {0} apparaten tegelijk in": "Load at most {0} devices at a time",
+ "De datum van aankoop begrijpen we niet": "We don't understand the purchase date",
+ "In dit bestand staan geen rijen. De eerste regel hoort te zeggen wat er in elke kolom staat.": "There are no rows in this file. The first line should say what is in each column."
+}
