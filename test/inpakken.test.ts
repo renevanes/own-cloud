@@ -43,11 +43,11 @@ after(async () => { await app.close(); db.close(); fs.rmSync(tmp, { recursive: t
 test("oude mail en documenten worden ingepakt, en openen gaat precies zoals eerst", async () => {
   const csv = "naam;bedrag\n".repeat(20_000), m = await mail("oud", csv), nieuw = await mail("nieuw", "x;y\n".repeat(20_000)), ruis = await mail("ruis", crypto.randomBytes(60_000));
   for (const r of [m.eml, m.bijlage.path, ruis.bijlage.path]) oud(r);
-  const voor = (await schijf(true)).delen.find((d) => d.id === "mail")!.bytes, r = await inpakRonde();
+  const voor = (await schijf(true)).delen.filter((d) => d.id === "mail" || d.id === "bijlagen").reduce((n, d) => n + d.bytes, 0), r = await inpakRonde();
   assert.equal(r.ingepakt, 2); assert.ok(r.bytes > 100_000);
   for (const rel of [m.eml, m.bijlage.path]) { assert.ok(!fs.existsSync(data(rel))); assert.ok(fs.existsSync(data(rel) + ".gz")); }
   for (const rel of [nieuw.eml, nieuw.bijlage.path, ruis.bijlage.path]) assert.ok(fs.existsSync(data(rel)), "pas gebruikt, of het helpt niet");
-  const s = await schijf(true), na = s.delen.find((d) => d.id === "mail")!.bytes;
+  const s = await schijf(true), na = s.delen.filter((d) => d.id === "mail" || d.id === "bijlagen").reduce((n, d) => n + d.bytes, 0);
   assert.equal(voor - na, r.bytes); assert.ok(Math.abs(s.gespaard - r.bytes) <= 8192, `${s.gespaard} ${r.bytes}`); assert.ok(!s.delen.some((d) => d.id === "resten"));
 
   const rauw = await get(`/api/mail/messages/${m.id}/raw`); assert.ok(rauw.rawPayload.equals(m.raw)); assert.ok(!fs.existsSync(data(m.eml)), "lezen laat hem ingepakt");

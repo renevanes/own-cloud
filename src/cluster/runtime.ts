@@ -1,3 +1,5 @@
+import type { OpslagPlek, ServerRuimte, ServerStand } from "./schijfstand.js";
+
 /**
  * Koppelpunt tussen de app (HTTP, SMTP) en het cluster. Zonder cluster gedraagt alles zich als één losse server.
  */
@@ -29,6 +31,9 @@ export const runtime = {
   featuresBlocked: (): string | null => null,
   /** Draait er nog een dataserver zonder deze mogelijkheid (bijv. "passkeys-v1")? Dan nog niet naar die tabel schrijven. */
   featureMissing: (_name: string): boolean => false,
+  /** De schijf van elke server met je gegevens (schijfstand.ts). null = één losse server. */
+  ruimtes: async (): Promise<ServerRuimte[] | null> => null,
+  schijven: async (_vers: boolean): Promise<{ servers: ServerStand[]; opslag: OpslagPlek[] } | null> => null,
   /** Mogen geheimen in de nieuwe vorm worden opgeslagen, die een oudere versie niet kan lezen (src/sloten.ts)? */
   nieuwSlot: (): boolean => true,
 };

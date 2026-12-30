@@ -31,17 +31,21 @@ function naam(periode) {
 function gevolg(s, gmail) {
   if (!s) return ["Een lange periode kan veel ruimte en tijd kosten.", false];
   if (!s.mails) return ["Er komt geen oudere mail bij.", false];
-  const past = s.bytes * OP_SCHIJF < s.vrij, zinnen = [`Ongeveer ${mails(s.mails)}, samen zo'n ${bytes(Math.max(s.bytes, 1000))}. Je hebt ${bytes(s.vrij)} vrij.`];
-  if (!past) zinnen.push("Dat past misschien niet. Kies een kortere periode of maak eerst ruimte.");
+  const past = s.bytes * OP_SCHIJF < s.vrij, zinnen = [`Ongeveer ${mails(s.mails)}, samen zo'n ${bytes(Math.max(s.bytes, 1000))}.`];
+  zinnen.push(s.server ? `Elke server bewaart al je mail. De minste ruimte is er op ${s.server}: ${bytes(s.vrij)} vrij.` : `Je hebt ${bytes(s.vrij)} vrij.`);
+  if (!past) zinnen.push(s.server ? `Dat is misschien te weinig. Kies een kortere periode of maak eerst ruimte op ${s.server}.` : "Dat past misschien niet. Kies een kortere periode of maak eerst ruimte.");
+  // Niet te zien is niet hetzelfde als genoeg.
+  const vraag = s.onbekend?.length;
+  if (vraag) zinnen.push(vraag === 1 ? `${s.onbekend[0]} zegt nu niet hoeveel er vrij is. Of het daar past is dus niet zeker.` : `Deze servers zeggen nu niet hoeveel er vrij is: ${s.onbekend.join(", ")}. Of het daar past is dus niet zeker.`);
   if (gmail && s.bytes > GMAIL_DAG) zinnen.push("Gmail geeft per dag een beperkte hoeveelheid mail door, dus dit duurt een paar dagen.");
   else if (s.bytes > GROOT || s.mails > VEEL) zinnen.push("Dit kan lang duren. Het gaat vanzelf door, ook als je de app sluit.");
-  return [zinnen.join(" "), !past];
+  return [zinnen.join(" "), !past || !!vraag];
 }
 
 /**
  * De keuze "Hoe ver terug": vaste periodes, een eigen aantal of een begindag. Overal dezelfde, dus maak er geen tweede.
  *   periode  wat er nu gekozen is; `since` het begin daarvan als er al mail wordt opgehaald (weglaten bij een nieuw postvak)
- *   schat    vraagt de cloud hoeveel mail een keuze is: { mails, bytes, vrij }. Mag mislukken.
+ *   schat    vraagt de cloud hoeveel mail een keuze is: { mails, bytes, vrij, server, onbekend } (src/mail/schatting.ts). Mag mislukken.
  *   gmail    Gmail geeft per dag maar een deel door; dat zeggen we erbij
  *   eigen    begrijpt deze server een eigen keuze? Zo niet, dan sturen we alleen het aantal dagen
  * `waarde()` geeft wat er naar de server moet, of een fout met een zin voor onder het formulier.
