@@ -11,7 +11,7 @@ function maak({ api, esc, section }) {
   const root = section("doen", "Wat moet er nog"), regel = document.querySelector("#dagDoen"), kaart = document.querySelector("#dagInrichten");
   let info = null;
 
-  const punt = (d) => `<li><a class="meer-row" href="#instellingen/${esc(d.naar)}"><span class="tegel">${icoon(ICOON[d.soort] ?? "taken")}</span><span class="grow">${esc(d.titel)}<small>${esc(d.uitleg)}</small></span>${d.weg ? "" : icoon("rechts", "chev")}</a>${d.weg ? `<button type="button" class="ghost icoonknop" data-weg="${esc(d.id)}" title="Van de lijst halen" aria-label="Van de lijst halen">${icoon("sluit")}</button>` : ""}</li>`;
+  const punt = (d) => `<li><a class="meer-row" href="#${d.naar.includes("/") ? "" : "instellingen/"}${esc(d.naar)}"><span class="tegel">${icoon(ICOON[d.soort] ?? "taken")}</span><span class="grow">${esc(d.titel)}<small>${esc(d.uitleg)}</small></span>${d.weg ? "" : icoon("rechts", "chev")}</a>${d.weg ? `<button type="button" class="ghost icoonknop" data-weg="${esc(d.id)}" title="Van de lijst halen" aria-label="Van de lijst halen">${icoon("sluit")}</button>` : ""}</li>`;
   function teken() {
     // Problemen met de cloud hebben op Vandaag al hun eigen balk bovenaan, en je werkomgeving instellen een kaart.
     const n = info.items.filter((d) => !["cloud:fout", "mij:inrichten"].includes(d.id)).length, stel = info.items.find((d) => d.id === "mij:inrichten");

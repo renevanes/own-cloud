@@ -173,7 +173,7 @@ export async function openMessage(id, opmaak = false) {
       <button class="ghost" data-act="archive" title="Archiveren" aria-label="Archiveren">${icoon("archief")}</button>
       ${m.snoozed_until ? "" : ["inbox", "archive"].includes(m.folder) ? `<button class="ghost" data-act="later" title="Later terugzien" aria-label="Later terugzien">${icoon("klok")}</button>` : ""}
       <button class="ghost" data-act="star" title="Ster" aria-label="${m.is_starred ? "Ster weghalen" : "Ster geven"}">${icoon("ster", m.is_starred ? "vol ster" : "")}</button>
-      ${features.mailgedrag.knop(m)}
+      ${features.mailgedrag.knop(m)}${features.tickets.mailknop(m)}
       ${m.folder === "trash" && features.postvakken.vanAnder(m.postvak) ? "" : `<button class="ghost danger" data-act="delete" title="Verwijderen" aria-label="Verwijderen">${icoon("prullenbak")}${m.folder === "trash" ? "Definitief" : ""}</button>`}
       ${m.folder === "spam" ? `<button class="ghost" data-act="notspam" title="Geen spam" aria-label="Geen spam">${icoon("inbox")}Geen spam</button>` : m.folder === "trash" ? `<button class="ghost" data-act="inbox" title="Naar inbox" aria-label="Naar inbox">${icoon("inbox")}Naar inbox</button>` : m.folder === "inbox" || m.folder === "archive" ? `<button class="ghost" data-act="spam" title="Spam" aria-label="Spam">${icoon("spam")}</button>` : ""}
     </div>
@@ -232,6 +232,7 @@ export async function openMessage(id, opmaak = false) {
     if (act === "reply" || act === "replyAll") return beantwoord(m, act);
     if (act === "forward") return openCompose({ subject: "Fwd: " + m.subject, text: `\n\n---------- Doorgestuurd bericht ----------\nVan: ${m.from_name} <${m.from_addr}>\nDatum: ${fmtFull(m.date)}\nOnderwerp: ${m.subject}\n\n${m.body_text || ""}`, forward: m.attachments, postvak: m.postvak });
     if (act === "star") { await api("/api/mail/messages/" + m.id, { method: "PATCH", body: { is_starred: !m.is_starred } }); return openMessage(m.id); }
+    if (act === "ticket") return features.tickets.vanMail(m);
     if (act === "omgeving") return features.verplaatsen.mail([m]);
     if (act === "read") return features.mailgedrag.zetGelezen(m);
     if (act === "later" && !(await features.gemak.snooze(m.id))) return;

@@ -9,7 +9,7 @@ import { tijd } from "/shared/weergave.js";
 
 const WACHT_MS = 3000, NET_MS = 10 * 60_000;
 
-function maak({ api, esc, section, gezond, naarScherm, melding }) {
+function maak({ api, esc, section, gezond, naarScherm, melding }, delen) {
   const root = section("probleem", "Probleem doorgeven"), app = window.EigenPhone ?? null;
   const $ = (s) => root.querySelector(s);
   /** Waar het over gaat (null: iets zonder foutmelding), wat iemand erbij typte, en wat we van de cloud en de telefoon weten. */
@@ -59,7 +59,7 @@ function maak({ api, esc, section, gezond, naarScherm, melding }) {
       <form class="form">
         ${lijst.length ? `<label>Waar gaat het over?<select name="over">${lijst.map((p, i) => `<option value="${i}" ${p === gekozen ? "selected" : ""}>${esc(tijd(p.at))} ${esc(p.tekst.slice(0, 90))}</option>`).join("")}<option value="" ${gekozen ? "" : "selected"}>Iets anders</option></select></label>` : ""}
         <label>Wat ging er mis?<textarea name="notitie" rows="3" maxlength="2000" placeholder="Bijvoorbeeld: ik tik op een foto en hij opent niet">${esc(notitie)}</textarea></label>
-        <div class="row-actions"><button type="button" class="primary" data-doe="kopie" disabled>${icoon("kopieer")}<span>Kopiëren</span></button>${deel ? `<button type="button" class="ghost" data-doe="deel" disabled>${icoon("delen")}<span>Delen</span></button>` : ""}</div>
+        <div class="row-actions"><button type="button" class="primary" data-doe="kopie" disabled>${icoon("kopieer")}<span>Kopiëren</span></button>${deel ? `<button type="button" class="ghost" data-doe="deel" disabled>${icoon("delen")}<span>Delen</span></button>` : ""}${delen.tickets.aan() ? `<button type="button" class="ghost" data-doe="ticket" disabled>${icoon("hulp")}<span>Ticket maken</span></button>` : ""}</div>
         <p class="form-msg" role="status"></p>
       </form>
       <details class="fold"><summary>Bekijk wat erin staat</summary><pre class="fout-tekst rapport" tabindex="0">Bezig met laden…</pre></details>
@@ -71,6 +71,7 @@ function maak({ api, esc, section, gezond, naarScherm, melding }) {
     root.onclick = async (e) => {
       const doe = e.target.closest("[data-doe]")?.dataset.doe; if (!doe) return;
       if (doe === "deel") return typeof app?.deel === "function" ? app.deel(tekst()) : navigator.share({ text: tekst() }).catch(() => {});
+      if (doe === "ticket") return delen.tickets.nieuw({ titel: (notitie || gekozen?.tekst || "").replace(/\s+/g, " ").trim().slice(0, 200), tekst: tekst().slice(0, 20_000), soort: "storing", bron: "probleem" });
       const goed = await kopieer(tekst(), app), m = $(".form-msg");
       m.className = `form-msg ${goed ? "ok" : "err"}`; m.textContent = goed ? "Gekopieerd. Je kunt het nu plakken." : "Kopiëren lukt hier niet. Open hieronder de tekst en houd je vinger erop.";
     };

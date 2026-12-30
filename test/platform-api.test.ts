@@ -178,6 +178,14 @@ test("team: wie er niet is, zonder waarom, en de mededelingen", async () => {
   const [m] = (await api("GET", "/announcements", undefined, 200, lezer)).items; assert.deepEqual([m.title, m.group, m.read], ["Dicht", null, true]); await eigen("PUT", "/api/gebruik", { soort: "alleen" });
 });
 
+test("tickets: melden, antwoorden en oplossen, met alleen de rechten van de sleutel", async () => {
+  await api("GET", "/tickets", undefined, 404); await eigen("PUT", "/api/gebruik", { soort: "bedrijf" }); const [d] = (await api("GET", "/ticket-desks", undefined, 200)).items; assert.deepEqual([d.name, d.member], ["IT", true]);
+  const t = await api("POST", "/tickets", { title: "Schijf vol op de kassa", text: "Nog 2 procent over.", kind: "incident", impact: 2, urgency: 1 }, 201); assert.deepEqual([t.kind, t.status, t.priority, t.desk, t.assignee], ["incident", "new", 1, "IT", null]); assert.equal((await api("GET", `/tickets/${t.id}`, undefined, 200)).text, "Nog 2 procent over.");
+  await api("POST", `/tickets/${t.id}/replies`, { text: "Ik kijk ernaar", internal: true }, 201); await api("PATCH", `/tickets/${t.id}`, { status: "solved" }, 400); assert.equal((await api("PATCH", `/tickets/${t.id}`, { status: "solved", solution: "Opgeruimd" }, 200)).solution, "Opgeruimd");
+  assert.equal((await api("GET", "/tickets", undefined, 200)).total, 0); assert.equal((await api("GET", "/tickets?state=solved&kind=incident&q=kassa", undefined, 200)).items[0].status, "solved");
+  const lezer = maakSleutel(1, "Lezer", ["tickets:read"], null).token; await api("GET", "/tickets?state=all", undefined, 200, lezer); await api("POST", "/tickets", { title: "Nee" }, 403, lezer); await eigen("PUT", "/api/gebruik", { soort: "alleen" });
+});
+
 test("werk: klanten, uren en facturen", async () => {
   await api("GET", "/clients", undefined, 404); // wie Werk niet gebruikt, heeft daar niets
   await eigen("PUT", "/api/gebruik", { soort: "zelfstandige" });
