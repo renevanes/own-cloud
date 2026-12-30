@@ -6,7 +6,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import fs from "node:fs";
-import { waitFor } from "./helpers/cluster.js";
+import http from "node:http";
+import { freePort, waitFor } from "./helpers/cluster.js";
 import { APP, CADDY, KAN, kastje, SCHIJF } from "./helpers/kastjehost.js";
 
 test("de eerste keer: ophalen met voortgang, vaste versies, en een scherm met een code", { skip: !KAN }, async () => {
@@ -23,6 +24,19 @@ test("de eerste keer: ophalen met voortgang, vaste versies, en een scherm met ee
   // Uit en weer aan: hetzelfde certificaat, en niets opnieuw ophalen.
   await k.stop(); fs.unlinkSync(k.p("brug", "stand.json")); k.start(); await waitFor("weer klaar", () => fs.existsSync(k.p("brug", "stand.json")), 20_000, 100);
   assert.equal(k.stand().vinger, echt); assert.equal(k.gehaald.length, 2); await k.stop();
+});
+
+test("ging de stroom eraf net na het maken, dan komt er een nieuw certificaat in plaats van een kastje dat niemand meer kan bereiken", { skip: !KAN }, async () => {
+  const k = kastje(); fs.mkdirSync(k.p("web"), { recursive: true }); for (const n of ["kastje.crt", "kastje.key"]) fs.writeFileSync(k.p("web", n), "");
+  k.start(); await waitFor("klaar", () => fs.existsSync(k.p("brug", "stand.json")), 20_000, 100);
+  assert.equal(new crypto.X509Certificate(k.lees("web", "kastje.crt")).checkPrivateKey(crypto.createPrivateKey(k.lees("web", "kastje.key"))), true); await k.stop();
+});
+
+test("gaat de voordeur niet open, dan staat dat op het scherm en de reden in het logboek", { skip: !KAN }, async () => {
+  const net = http.createServer(() => {}), poort = await freePort(), k = kastje({ env: { EIGEN_VOORDEUR: String(poort), EIGEN_RONDE: "0.2" } });
+  k.nep("docker", `${fs.readFileSync(k.p("bin", "docker"), "utf8").replace("#!/bin/bash\n", "").replace('case "$*" in', 'case "$*" in\n  *" logs "*) echo "listen tcp :443: bind: address already in use";;')}`);
+  k.start(); await waitFor("op het scherm", () => /de voordeur start niet/.test(k.lees("scherm.txt")), 20_000, 100); assert.match(k.lees("uitvoer.txt"), /address already in use/);
+  await new Promise<void>((r) => net.listen(poort, "127.0.0.1", r)); await waitFor("weer goed", () => !/de voordeur start niet/.test(k.lees("scherm.txt")), 20_000, 100); net.close(); await k.stop();
 });
 
 test("zonder internet wacht het kastje, en gaat het daarna vanzelf verder", { skip: !KAN }, async () => {

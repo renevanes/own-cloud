@@ -22,6 +22,8 @@ else
   for d in NetworkManager NetworkManager-wait-online systemd-networkd systemd-networkd-wait-online; do ln -sf /dev/null "$M/etc/systemd/system/$d.service"; done
   # Wat het hokje op zijn scherm zet moet iemand lezen (read-only), anders blijft het bij het afsluiten hangen.
   # Bij een herstart stopt het hokje met code 133; dan zetten we het weer aan, zoals een echt kastje dat zelf doet.
+  # Zijn poort 80 of 443 hier al bezet, dan kan de voordeur in het hokje niet open. Op een echt kastje draait er niets anders.
+  BEZET=$(ss -Hltnp '( sport = :80 or sport = :443 )'); [ -z "$BEZET" ] || { echo "Al bezet op deze machine, dus eerst vrijmaken: $BEZET"; fuser -k 80/tcp 443/tcp || true; sleep 2; ss -Hltnp '( sport = :80 or sport = :443 )'; }
   hokje() { while :; do systemd-nspawn -q --keep-unit --boot -D "$M" --machine=kastje --capability=all --system-call-filter="add_key keyctl bpf" --bind=/dev/fuse --console=read-only --kill-signal=SIGRTMIN+3 >> "$UIT/serieel.log" 2>&1 || true; sleep 1; done; }
   hokje &
 fi

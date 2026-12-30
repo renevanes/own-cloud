@@ -8,7 +8,7 @@ de opdrachten hieronder bestaan, een schijf moet er echt zijn, en we volgen er n
 
 Alleen de standaardbibliotheek van Python. Te testen met EIGEN_ROOT en nagebootste opdrachten in PATH (test/kastje-host.test.ts).
 """
-import base64, hashlib, http.client, json, os, re, socket, stat, sys, time
+import base64, hashlib, http.client, json, os, re, socket, stat, sys, threading, time
 
 sys.dont_write_bytecode = True  # ververs.sh vergelijkt deze map met die van de nieuwe versie
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -45,10 +45,16 @@ def lees_brug(naam, hooguit=4096):
 
 # ───────── Certificaat ─────────
 
+def past(crt, key):
+    """Zijn dit een heel certificaat en de sleutel die erbij hoort? Ging de stroom eraf net na het maken, dan kan een bestand leeg zijn."""
+    a, b = doe("openssl", "x509", "-in", crt, "-noout", "-pubkey", tijd=20), doe("openssl", "pkey", "-in", key, "-pubout", tijd=20)
+    return a[0] and b[0] and bool(a[1]) and a[1] == b[1]
+
+
 def certificaat():
     """Eén eigen certificaat, voor altijd. De app onthoudt de vingerafdruk ervan; zo weet hij zeker dat hij met dit kastje praat."""
     crt, key = os.path.join(WEB, "kastje.crt"), os.path.join(WEB, "kastje.key")
-    if not (os.path.exists(crt) and os.path.exists(key)):
+    if not past(crt, key):
         t_crt, t_key = crt + ".nieuw", key + ".nieuw"
         oud = os.umask(0o077)
         try:
@@ -58,8 +64,13 @@ def certificaat():
             os.umask(oud)
         if not ok:
             raise RuntimeError(f"certificaat maken: {uit}")
-        os.replace(t_key, key)
-        os.replace(t_crt, crt)
+        for tijdelijk, echt in ((t_key, key), (t_crt, crt)):
+            with open(tijdelijk, "rb") as f:
+                os.fsync(f.fileno())
+            os.replace(tijdelijk, echt)
+        map_ = os.open(WEB, os.O_RDONLY)
+        os.fsync(map_)
+        os.close(map_)
     with open(crt) as f:
         pem = f.read()
     der = base64.b64decode("".join(pem.split("-----BEGIN CERTIFICATE-----")[1].split("-----END CERTIFICATE-----")[0].split()))
@@ -227,6 +238,26 @@ def alleen_voordeur(scherm, anders, fase):
         zeg("starten lukt nog niet:", r[1])
         time.sleep(10)
     doe("docker", "image", "prune", "-af", tijd=600)
+
+
+def let_op_voordeur(scherm):
+    """Doet de voordeur niet open, dan kan niemand bij het kastje en ook niet zien waarom. Dan staat het op het scherm, met de reden in het logboek."""
+    poort, om_de = int(os.environ.get("EIGEN_VOORDEUR", "443")), min(10, RONDE)
+    dicht, gezegd = 0, 0
+    while True:
+        time.sleep(om_de)
+        try:
+            socket.create_connection(("127.0.0.1", poort), 5).close()
+            dicht, scherm.dicht = 0, False
+            continue
+        except OSError:
+            dicht += 1
+        if dicht < 6 or (gezegd and time.monotonic() - gezegd < 600):
+            continue
+        ok, uit = compose("logs", "--no-color", "--tail", "5", "caddy")
+        if ok and uit:  # zonder uitvoer is hij er nog niet: dan wordt hij nog opgehaald
+            zeg("de voordeur gaat niet open:", uit[-1500:])
+            scherm.dicht, gezegd = True, time.monotonic()
 
 
 def begin(scherm, vinger, caddy_anders):
@@ -422,7 +453,7 @@ class Scherm:
     """Op een aangesloten beeldscherm staat hoe je erbij komt. Zonder scherm merkt niemand hier iets van."""
 
     def __init__(self):
-        self.s, self.was = {"fase": "starten"}, None
+        self.s, self.was, self.dicht = {"fase": "starten"}, None, False
 
     def zet(self, **kw):
         self.s.update(kw)
@@ -440,13 +471,15 @@ class Scherm:
 
     def teken(self):
         s, ip = self.s, (adressen() or [None])[0]
-        nu = json.dumps([s, ip])
+        nu = json.dumps([s, ip, self.dicht])
         if nu == self.was:
             return
         self.was = nu
         r = ["", "  Eigen Cloud", ""]
         if not ip:
             r += ["  Geen netwerk. Steek een netwerkkabel in je kastje en in je router.", "  Wifi werkt niet op het kastje."]
+        elif self.dicht:
+            r += ["  Je kastje draait, maar is niet te bereiken: de voordeur start niet.", "  Zet het uit en weer aan. Helpt dat niet, zet het bestand dan opnieuw op de stick of het kaartje."]
         elif s["fase"] == "internet":
             r += ["  Wachten op internet. Dat is alleen de eerste keer nodig."]
         elif s["fase"] == "vol":
@@ -530,6 +563,7 @@ def main():
     if sys.argv[1:] == ["controle"]:  # ververs.sh kijkt zo of een nieuwe versie hier start
         return
     scherm, k = Scherm(), koppeling.gekoppeld()
+    threading.Thread(target=let_op_voordeur, args=(scherm,), daemon=True).start()
     if k and not koppeling.eigen_cloud():
         return lid(scherm, k)
     vrij, m = not koppeling.eigen_cloud(), machine()
