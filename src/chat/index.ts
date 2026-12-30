@@ -30,7 +30,7 @@ import { chatDicht, DEEL, fout, haal, heet, kanChatten, leden, magOver, mijn, mi
 
 export { ruimChat } from "./berichten.js";
 
-registreerOnderdeel({ id: DEEL, naam: "Chat", uitleg: "Berichten sturen aan iemand in je cloud, een groep, of bij een project.", voor: ["gezin", "zelfstandige", "bedrijf"], label: "proef", icoon: "gesprek", scherm: true,
+registreerOnderdeel({ id: DEEL, naam: "Chat", uitleg: "Berichten sturen aan iemand in je cloud, een groep, of bij een project.", voor: ["gezin", "vereniging", "zelfstandige", "bedrijf"], label: "proef", icoon: "gesprek", scherm: true,
   kan: ["Chatten met iemand of met een groep", "Foto's en bestanden uit je cloud delen", "Van een bericht een taak of afspraak maken"],
   gegevens: "Berichten staan in je eigen cloud. In de app opent alleen wie in een gesprek zit het, dus de eigenaar van de cloud ook niet.",
 });

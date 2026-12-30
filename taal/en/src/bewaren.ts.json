@@ -8,6 +8,7 @@
  "50 versies": "50 versions",
  "100 versies": "100 versions",
  "Zo haal je terug wat er eerst in een bestand of notitie stond. Is je ruimte bijna op, dan gaan de oudste eerder weg.": "This lets you bring back what was in a file or note before. When you are almost out of space, the oldest go sooner.",
+ "De tijd telt vanaf de laatste dag als lid van je vereniging. Daarna wist je cloud naam, adres en rekening. Wat iemand betaalde blijft langer, voor de boekhouding.": "The time counts from the last day as a member of your association. After that your cloud erases the name, address and bank account. What someone paid stays longer, for the accounts.",
  "200 versies": "200 versions",
  "Hoe lang meldingen in de lijst blijven": "How long notifications stay in the list",
  "Daarna verdwijnen ze vanzelf. Alleen de melding, niet waar hij over gaat.": "After that they disappear by themselves. Only the notification, not what it is about.",
@@ -55,6 +56,7 @@
  "Hoeveel oude versies per bestand of notitie": "How many old versions per file or note",
  "Een dag": "One day",
  "Een week": "A week",
+ "Hoe lang gegevens van oud-leden blijven": "How long details of former members stay",
  "Hoe lang verplaatsen naar een andere omgeving terug kan": "How long a move to another space can be undone",
  "Zo lang staat bij Verplaatsen wat je van werk naar privé bracht, of andersom, met een knop om het terug te zetten.": "For this long, Move shows what you brought from work to private, or the other way round, with a button to put it back."
 }

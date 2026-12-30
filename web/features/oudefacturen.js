@@ -1,6 +1,6 @@
 // Facturen uit een ander programma overnemen (src/facturen/oud.ts): een lijst, de pdf's zelf, of allebei tegelijk.
 import { euro } from "/shared/werkgetallen.js";
-import { leesTekst } from "./klantlijst.js";
+import { leesTekst } from "../shared/leestekst.js";
 import { dagTekst } from "./taken.js";
 
 export function createOudeFacturen({ api, esc, zeg, venster, dlg, ga, teken }) {

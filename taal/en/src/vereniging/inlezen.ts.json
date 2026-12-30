@@ -1,0 +1,5 @@
+{
+ "In deze lijst staat niemand": "There is nobody in this list",
+ "Dit bestand heeft meer dan 20.000 regels": "This file has more than 20,000 lines",
+ "In dit bestand vinden we geen namen. Bovenaan moet een rij met koppen staan, zoals Voornaam, Achternaam en E-mailadres.": "We can't find any names in this file. There should be a row of headings at the top, such as First name, Last name and Email address."
+}

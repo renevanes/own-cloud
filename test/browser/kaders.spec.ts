@@ -36,6 +36,8 @@ const VENSTERS: Record<string, string[]> = {
   "deel/rooster": ["#appMenuKnop >> #appInstellen", "#appMenuKnop >> #appInstellen >> #roosterDlg [data-hoe]", "[data-doe=niet]", "[data-mijn]"],
   "deel/webtaken": ["[data-doe=hoe]"],
   "deel/papieren": ["[data-doe=erbij]", "[data-doe=hoe]", "#appMenuKnop >> #appInstellen"],
+  "deel/vereniging/instellen": ["gegevens", "rekening", "jaar", "vakken", "soorten", "klaarzetten", "sluitVereniging"].map((d) => `[data-doe=${d}]`).concat("[data-doe=soorten] >> #verenigingDlg [data-soort='']"),
+  "deel/vereniging/bestuur": [".vg-functies button", ".vg-functies button >> #verenigingDlg [data-erbij]", "[data-doe=functieErbij]"], "deel/vereniging/leden": ["[data-doe=inlezen]"], "deel/vereniging/leden/1": ["[data-doe=opzeggen]"],
   "instellingen/verbonden": ["[data-link]", "[data-heb]", "[data-nextcloud]"],
   "deel/vragenlijsten": ["[data-nieuw]", "[data-nieuw] >> #vragenVenster [data-begin=mening]"], "deel/later-lezen": ["#appMenuKnop >> #appInstellen"], "deel/muziek": ["[data-doe=sleutel]"], "deel/pakketten": ["[data-doe=instellen]", "[data-doe=nieuw]"], "deel/signalen": ["[data-doe=nieuw]"], "deel/uitschrijven": ["[data-doe=instellen]"], "deel/pdf": ["[data-doe=plak]"],
 };
@@ -64,6 +66,8 @@ async function vul(page: Page) {
     const morgen = new Date(Date.now() + 864e5).toLocaleDateString("sv-SE"); await doe("POST", "/api/rooster/plan", { rooster: 0, wie: 1, dagen: [morgen], begin: 480, eind: 1020, pauze: 30, taak: LANG, notitie: LANG }); await doe("POST", "/api/rooster/plan", { rooster: 0, wie: null, dagen: [morgen], begin: 1080, eind: 1320, taak: LANG }); await doe("POST", "/api/rooster/delen", { rooster: 0, week: morgen });
     for (const [soort, velden] of [["zonder", { bedrag: 123456, winkel: LANG }], ["km", { van: LANG, naar: LANG, meters: 1234500, retour: true }]] as [string, object][]) { const { id } = await doe("POST", "/api/onkosten", { soort }); await doe("PATCH", `/api/onkosten/${id}`, { ...velden, omschrijving: `Overleg met ${LANG}`, project: LANG }); }
     await doe("POST", "/api/tickets", { titel: `De printer van ${LANG} doet het niet`, tekst: `Vraag het aan ${ADRES}`, gevolg: 1, haast: 1 });
+    const { id: v } = await doe("POST", "/api/vereniging", { naam: LANG, bestuur: [{ wie: 1, functie: 0 }, { wie: user.id, functie: 1 }] }); await doe("PATCH", "/api/vereniging", { v, gegevens: { velden: [{ naam: LANG }] } });
+    await doe("POST", "/api/vereniging/leden", { v, voor: LANG, tussen: "van der", achter: LANG, geboren: "2015-02-03", ouder: LANG, oudermail: ADRES, straat: `${LANG} 123`, postcode: "1234 AB", plaats: LANG, teams: [LANG, "Heren 1"], sinds: "2001-02-03", notitie: LANG }); await doe("POST", "/api/vereniging/leden", { v, voor: "Kim", achter: LANG });
     await doe("POST", "/api/groepen", { naam: LANG, soort: "gezin", adres: "algemene-ledenvergadering-oudercommissie", leden: [{ id: 1, beheer: true }, { id: user.id }], delen: ["calendar"] });
   }, { LANG, ADRES });
   expect(await (await page.request.post("/__test/melding", { data: { soort: "cloud.opslag", titel: `De ruimte van ${LANG} is bijna vol`, tekst: `Je gebruikt 92 procent van je ruimte met ${ADRES}.`, link: "instellingen/opslag" } })).json()).toEqual({ ok: true });
