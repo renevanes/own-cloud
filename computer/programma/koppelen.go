@@ -15,7 +15,6 @@ import (
 	"time"
 
 	"eigencloud/computer/cloud"
-	"eigencloud/computer/gelijk"
 	"eigencloud/computer/systeem"
 )
 
@@ -109,9 +108,8 @@ func (p *Programma) Klaar(ctx context.Context, code, staat string) error {
 	defer p.mu.Unlock()
 	p.kopp = nil
 	l := p.stopAlles()
-	var oud []gelijk.Keuze
 	if p.inst.Cloud != k.cloud || p.inst.Wie != g.Wie { // iemand anders, of een andere cloud: de mappen van toen horen daar niet bij
-		oud, p.inst.Paren = p.inst.Paren, nil
+		p.inst.Opruimen, p.inst.Paren = append(p.inst.Opruimen, p.inst.Paren...), nil
 	}
 	p.inst.Cloud, p.inst.Sleutel, p.inst.Computer, p.inst.Wie, p.inst.Pauze = k.cloud, base64.StdEncoding.EncodeToString(b), g.Naam, g.Wie, 0
 	if err := p.bewaar(); err != nil {
@@ -119,9 +117,7 @@ func (p *Programma) Klaar(ctx context.Context, code, staat string) error {
 	}
 	go func() {
 		wacht(l)
-		for _, x := range oud {
-			p.vergeet(x)
-		}
+		p.ruimOp()
 		p.mu.Lock()
 		defer p.mu.Unlock()
 		if err := p.verbind(); err != nil {

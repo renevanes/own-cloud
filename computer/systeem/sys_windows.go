@@ -267,7 +267,8 @@ func Volg(ctx context.Context, pad, zonder string, seintje func()) error {
 	uit := context.AfterFunc(ctx, func() { windows.SetEvent(stop) })
 	defer uit()
 	buf := make([]uint32, 16<<10)
-	const wat = windows.FILE_NOTIFY_CHANGE_FILE_NAME | windows.FILE_NOTIFY_CHANGE_DIR_NAME | windows.FILE_NOTIFY_CHANGE_SIZE | windows.FILE_NOTIFY_CHANGE_LAST_WRITE
+	// De kenmerken horen erbij: daar staat in of iemand in Verkenner "Altijd behouden op dit apparaat" of "Ruimte vrijmaken" koos.
+	const wat = windows.FILE_NOTIFY_CHANGE_FILE_NAME | windows.FILE_NOTIFY_CHANGE_DIR_NAME | windows.FILE_NOTIFY_CHANGE_SIZE | windows.FILE_NOTIFY_CHANGE_LAST_WRITE | windows.FILE_NOTIFY_CHANGE_ATTRIBUTES
 	for {
 		o := windows.Overlapped{HEvent: klaar}
 		windows.ResetEvent(klaar)

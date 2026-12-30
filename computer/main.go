@@ -267,10 +267,16 @@ func zeg(nl, engels string) string {
 }
 
 func verwijder(stil bool) {
-	if !stil && !systeem.Vraag(systeem.Naam, zeg("Eigen Cloud van deze computer halen? Je bestanden blijven staan, hier en in je cloud.", "Remove Eigen Cloud from this computer? Your files stay where they are, here and in your cloud.")) {
+	if !stil && !systeem.Vraag(systeem.Naam, zeg("Eigen Cloud van deze computer halen? Je bestanden blijven staan, hier en in je cloud. Alleen wat hier nog niet opgehaald was, staat straks alleen nog in je cloud.", "Remove Eigen Cloud from this computer? Your files stay where they are, here and in your cloud. Only what was not fetched here yet will then be in your cloud alone.")) {
 		return
 	}
 	programma.Stop()
+	if err := programma.MaakAllesGewoon(); err != nil {
+		if !stil {
+			systeem.Zeg(systeem.Naam, zeg("Verwijderen lukt nog niet. Sluit de bestanden uit je map met Eigen Cloud en probeer het nog een keer.", "Removing does not work yet. Close the files from your Eigen Cloud folder and try again.")+"\n\n"+err.Error())
+		}
+		os.Exit(1)
+	}
 	if err := systeem.Verwijder(); err != nil {
 		systeem.Zeg(systeem.Naam, err.Error())
 	}

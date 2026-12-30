@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io/fs"
 	"os"
+	"path/filepath"
 	"syscall"
 
 	"golang.org/x/sys/unix"
@@ -17,7 +18,25 @@ func inodeVan(i fs.FileInfo) uint64 {
 	}
 	return 0
 }
-func inodeVanPad(string) uint64 { return 0 }
+
+func dingVan(naam string, i fs.FileInfo) ding {
+	d := ding{naam: naam, soort: ander, inode: inodeVan(i), mtime: i.ModTime().UnixNano()}
+	if i.IsDir() {
+		d.soort = mapje
+	} else if i.Mode().IsRegular() {
+		d.soort, d.grootte = bestand, i.Size()
+	}
+	return d
+}
+
+// kijk zegt wat er nu op een plek staat. Bij een koppeling: de koppeling zelf.
+func kijk(pad string) (ding, error) {
+	i, err := os.Lstat(pad)
+	if err != nil {
+		return ding{}, err
+	}
+	return dingVan(filepath.Base(pad), i), nil
+}
 
 func leesMap(pad string) ([]ding, error) {
 	l, err := os.ReadDir(pad)

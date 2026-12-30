@@ -28,12 +28,13 @@ type Instellingen struct {
 	Computer string         `json:"computer,omitempty"`
 	Wie      string         `json:"wie,omitempty"`
 	Paren    []gelijk.Keuze `json:"paren,omitempty"`
-	Vraag    int            `json:"vraag"`           // vanaf zoveel bestanden tegelijk weggooien of veranderen eerst vragen; 0 = nooit
-	Bewaar   int            `json:"bewaar"`          // dagen
-	Taal     string         `json:"taal"`            // nl, en, of leeg: die van de computer
-	Mee      bool           `json:"mee"`             // meestarten
-	Bijwerk  bool           `json:"bijwerken"`       // vanzelf
-	Pauze    int64          `json:"pauze,omitempty"` // tot dan (unix); -1 = tot iemand verder gaat
+	Opruimen []gelijk.Keuze `json:"opruimen,omitempty"` // doen niet meer mee, en moeten nog een gewone map worden
+	Vraag    int            `json:"vraag"`              // vanaf zoveel bestanden tegelijk weggooien of veranderen eerst vragen; 0 = nooit
+	Bewaar   int            `json:"bewaar"`             // dagen
+	Taal     string         `json:"taal"`               // nl, en, of leeg: die van de computer
+	Mee      bool           `json:"mee"`                // meestarten
+	Bijwerk  bool           `json:"bijwerken"`          // vanzelf
+	Pauze    int64          `json:"pauze,omitempty"`    // tot dan (unix); -1 = tot iemand verder gaat
 }
 
 // Verbinding met de cloud.
@@ -66,6 +67,9 @@ type Programma struct {
 	lopers  map[string]*loper
 	eindigt map[string]chan struct{} // gestopt, maar nog niet helemaal klaar
 	fouten  map[string]string        // paar dat niet eens open kan
+	luiken  map[string]*gelijk.Luik  // van lichte mappen, zie ruimte.go
+	bezet   map[string]bool          // even stil, omdat er iets aan verandert
+	ruimt   sync.Mutex               // zie ruimOp; nooit pakken met p.mu al in handen
 	staat   string
 	fout    string
 	sinds   time.Time
@@ -92,7 +96,7 @@ func Nieuw(ctx context.Context, versie string) (*Programma, error) {
 	if err != nil {
 		return nil, err
 	}
-	p := &Programma{Versie: versie, map_: d, ctx: ctx, lopers: map[string]*loper{}, eindigt: map[string]chan struct{}{}, fouten: map[string]string{}, plek: make(chan struct{}, 4), por: make(chan struct{}, 1), Gedaan: func() {}, StopNu: func() {}}
+	p := &Programma{Versie: versie, map_: d, ctx: ctx, lopers: map[string]*loper{}, eindigt: map[string]chan struct{}{}, fouten: map[string]string{}, luiken: map[string]*gelijk.Luik{}, bezet: map[string]bool{}, plek: make(chan struct{}, 4), por: make(chan struct{}, 1), Gedaan: func() {}, StopNu: func() {}}
 	p.inst = Instellingen{Vraag: 50, Bewaar: 30, Mee: true, Bijwerk: true}
 	b, err := os.ReadFile(filepath.Join(d, "instellingen.json"))
 	if err == nil {
@@ -100,6 +104,9 @@ func Nieuw(ctx context.Context, versie string) (*Programma, error) {
 	}
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return nil, err
+	}
+	for i, k := range p.inst.Paren {
+		p.inst.Paren[i].Licht = k.Licht || gelijk.IsLicht(k)
 	}
 	p.staat = los
 	return p, nil
@@ -134,6 +141,7 @@ func (p *Programma) taal() string {
 
 // Draai begint en komt terug als alles gestopt is.
 func (p *Programma) Draai() {
+	p.ruimOp()
 	p.mu.Lock()
 	if p.inst.Cloud != "" {
 		if err := p.verbind(); err != nil {
@@ -150,6 +158,7 @@ func (p *Programma) Draai() {
 	l := p.stopAlles()
 	p.mu.Unlock()
 	wacht(l)
+	p.sluitLuiken()
 }
 
 func (p *Programma) verbind() error {
@@ -168,11 +177,12 @@ func (p *Programma) verbind() error {
 
 // begin start wat er zou moeten lopen en nog niet loopt.
 func (p *Programma) begin() {
+	p.doeOpen()
 	if p.klant == nil || p.staat == weer || p.pauze() {
 		return
 	}
 	for _, k := range p.inst.Paren {
-		if p.lopers[k.ID] != nil {
+		if p.lopers[k.ID] != nil || p.bezet[k.ID] || k.Licht && p.luiken[k.ID] == nil {
 			continue
 		}
 		if oud := p.eindigt[k.ID]; oud != nil {
@@ -183,12 +193,11 @@ func (p *Programma) begin() {
 				continue // de volgende keer
 			}
 		}
-		paar, err := gelijk.Open(k, filepath.Join(p.map_, "paren"), p.klant, p.regels)
+		paar, err := gelijk.Open(k, filepath.Join(p.map_, "paren"), p.klant, p.regels, p.luiken[k.ID])
+		p.lukteNiet(k.ID, err)
 		if err != nil {
-			p.fouten[k.ID] = err.Error()
 			continue
 		}
-		delete(p.fouten, k.ID)
 		ctx, stop := context.WithCancel(p.ctx)
 		l := &loper{paar: paar, stop: stop, klaar: make(chan struct{}), pad: k.Pad}
 		p.lopers[k.ID] = l
@@ -304,13 +313,16 @@ func (p *Programma) vraagRond() {
 		if p.staat == los || p.staat == weer {
 			k = nil
 		}
-		if k != nil && !p.pauze() {
-			p.begin() // een pauze die voorbij is, of een map die eerst niet kon
-		}
+		p.begin() // een pauze die voorbij is, of een map die eerst niet kon
+		opruimen := len(p.inst.Opruimen) > 0
 		if p.staat == offline {
 			wachten = min(5*time.Minute, vraagElke<<min(p.misging, 5))
 		}
 		p.mu.Unlock()
+		p.herstelLuiken()
+		if opruimen {
+			p.ruimOp()
+		}
 		if k != nil {
 			ctx, stop := context.WithTimeout(p.ctx, 40*time.Second)
 			a, err := k.Stand(ctx, st)
@@ -426,7 +438,7 @@ func (p *Programma) werkBij() {
 		}
 		// Niet midden in het sturen van een groot bestand.
 		for i := 0; i < 60 && p.ctx.Err() == nil; i++ {
-			if f, n := p.Kort(); f != "bezig" || n == 0 {
+			if f, n := p.Kort(); (f != "bezig" || n == 0) && !p.opent() {
 				break
 			}
 			select {
@@ -466,7 +478,8 @@ func echt(pad string) string {
 }
 
 // Erbij houdt een map in de cloud gelijk met een map op deze computer.
-func (p *Programma) Erbij(id int64, pad string, zonder []int64) error {
+func (p *Programma) Erbij(id int64, pad string, zonder []int64, licht bool) error {
+	p.ruimOp()
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.klant == nil {
@@ -487,11 +500,21 @@ func (p *Programma) Erbij(id int64, pad string, zonder []int64) error {
 			return errAl
 		}
 	}
-	k := gelijk.Keuze{ID: strings.ToLower(rand.Text()[:12]), Map: id, Pad: pad, Zonder: zonder}
+	if slices.ContainsFunc(p.inst.Opruimen, func(k gelijk.Keuze) bool { return onder(pad, k.Pad) || onder(k.Pad, pad) }) {
+		return errBinnen
+	}
+	k := gelijk.Keuze{ID: strings.ToLower(rand.Text()[:12]), Map: id, Pad: pad, Zonder: zonder, Licht: licht}
+	if oud := gelijk.LichtVan(pad); oud != "" && !slices.ContainsFunc(p.inst.Paren, func(k gelijk.Keuze) bool { return k.ID == oud }) {
+		k.ID, k.Licht = oud, true // onze instellingen waren weg. De lege bestanden die er staan horen bij deze naam
+	}
 	if err := gelijk.Maak(&k); err != nil {
 		if errors.Is(err, gelijk.ErrAndereMap) {
 			return errBinnen
 		}
+		return err
+	}
+	if _, err := p.zorgLuik(k); err != nil { // meteen zeggen dat het hier niet kan
+		gelijk.Vergeet(k)
 		return err
 	}
 	p.inst.Paren = append(p.inst.Paren, k)
@@ -539,30 +562,26 @@ func (p *Programma) Eraf(paar string) error {
 		p.mu.Unlock()
 		return errGeenMap
 	}
-	k, l := p.inst.Paren[i], p.lopers[paar]
+	k := p.inst.Paren[i]
 	p.inst.Paren = slices.Delete(p.inst.Paren, i, i+1)
-	delete(p.lopers, paar)
+	p.inst.Opruimen = append(p.inst.Opruimen, k)
 	delete(p.fouten, paar)
 	err := p.bewaar()
 	p.mu.Unlock()
-	if l != nil {
-		l.stop()
-		<-l.klaar
+	if err != nil {
+		return err
 	}
-	p.vergeet(k)
+	p.ruimOp()
 	p.porren()
-	return err
-}
-func (p *Programma) vergeet(k gelijk.Keuze) {
-	gelijk.Vergeet(k)
-	os.Remove(filepath.Join(p.map_, "paren", k.ID+".jsonl"))
+	return nil
 }
 
-// Los haalt de koppeling met de cloud weg. Alle bestanden blijven staan.
+// Los haalt de koppeling met de cloud weg. Alle bestanden blijven staan, behalve wat alleen in de cloud stond.
 func (p *Programma) Los() error {
 	p.mu.Lock()
-	k, l, paren := p.klant, p.stopAlles(), p.inst.Paren
+	k, l := p.klant, p.stopAlles()
 	p.klant, p.staat, p.stand = nil, los, ""
+	p.inst.Opruimen = append(p.inst.Opruimen, p.inst.Paren...)
 	p.inst.Cloud, p.inst.Sleutel, p.inst.Wie, p.inst.Paren, p.inst.Pauze = "", "", "", nil, 0
 	err := p.bewaar()
 	p.mu.Unlock()
@@ -573,9 +592,7 @@ func (p *Programma) Los() error {
 		k.KoppelLos(ctx) // lukt dat niet, dan staat hij nog in de lijst in de cloud en kan het daar
 		k.Sluit()
 	}
-	for _, x := range paren {
-		p.vergeet(x)
-	}
+	p.ruimOp()
 	p.Gedaan()
 	return err
 }

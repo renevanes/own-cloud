@@ -2,28 +2,13 @@ package gelijk
 
 import (
 	"errors"
-	"io/fs"
 	"os"
+	"path/filepath"
 	"strings"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
 )
-
-// Os.Lstat geeft geen nummer van het bestand; leesMap wel, inodeVanPad haalt het los op.
-func inodeVan(fs.FileInfo) uint64 { return 0 }
-func inodeVanPad(pad string) uint64 {
-	h, err := open(pad)
-	if err != nil {
-		return 0
-	}
-	defer windows.CloseHandle(h)
-	var i windows.ByHandleFileInformation
-	if windows.GetFileInformationByHandle(h, &i) != nil {
-		return 0
-	}
-	return uint64(i.FileIndexHigh)<<32 | uint64(i.FileIndexLow)
-}
 
 func lang(pad string) string {
 	if len(pad) < 240 || strings.HasPrefix(pad, `\\?\`) {
@@ -34,12 +19,12 @@ func lang(pad string) string {
 	}
 	return `\\?\` + pad
 }
-func open(pad string) (windows.Handle, error) {
+func open(pad string, hoe uint32) (windows.Handle, error) {
 	w, err := windows.UTF16PtrFromString(lang(pad))
 	if err != nil {
 		return 0, err
 	}
-	return windows.CreateFile(w, windows.FILE_LIST_DIRECTORY, windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE|windows.FILE_SHARE_DELETE, nil, windows.OPEN_EXISTING, windows.FILE_FLAG_BACKUP_SEMANTICS|windows.FILE_FLAG_OPEN_REPARSE_POINT, 0)
+	return windows.CreateFile(w, hoe, windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE|windows.FILE_SHARE_DELETE, nil, windows.OPEN_EXISTING, windows.FILE_FLAG_BACKUP_SEMANTICS|windows.FILE_FLAG_OPEN_REPARSE_POINT, 0)
 }
 
 // FILE_ID_BOTH_DIR_INFO: alles over een hele map in één vraag, ook het nummer van elk bestand.
@@ -55,8 +40,49 @@ type mapInfo struct {
 	Naam                                 [1]uint16
 }
 
+// aanvullen zet erbij wat Windows over een bestand weet: een map, een koppeling, of een bestand dat bij een cloud hoort.
+func (d *ding) aanvullen(kenmerken, soort uint32) {
+	d.vast, d.los = kenmerken&kenmerkVast != 0, kenmerken&kenmerkLos != 0
+	if kenmerken&windows.FILE_ATTRIBUTE_REPARSE_POINT != 0 {
+		if soort&0x20000000 != 0 || soort == windows.IO_REPARSE_TAG_MOUNT_POINT {
+			d.soort, d.grootte = ander, 0 // een koppeling naar een andere plek
+			return
+		}
+		if soort&^reparseHoe == reparseCloud {
+			stand := cloudStand(kenmerken, soort)
+			d.gemerkt, d.afgevinkt = stand&1 != 0, stand&8 != 0
+		}
+	}
+	if kenmerken&windows.FILE_ATTRIBUTE_DIRECTORY != 0 {
+		d.soort, d.grootte = mapje, 0
+		return
+	}
+	d.leeg = kenmerken&kenmerkLeeg != 0
+}
+
+// kijk zegt wat er nu op een plek staat. Bij een koppeling: de koppeling zelf. De inhoud komt er niet aan te pas, dus een leeg bestand
+// blijft leeg.
+func kijk(pad string) (ding, error) {
+	h, err := open(pad, windows.FILE_READ_ATTRIBUTES)
+	if err != nil {
+		return ding{}, &os.PathError{Op: "open", Path: pad, Err: err}
+	}
+	defer windows.CloseHandle(h)
+	var i windows.ByHandleFileInformation
+	if err := windows.GetFileInformationByHandle(h, &i); err != nil {
+		return ding{}, &os.PathError{Op: "stat", Path: pad, Err: err}
+	}
+	var t struct{ kenmerken, soort uint32 }
+	if err := windows.GetFileInformationByHandleEx(h, windows.FileAttributeTagInfo, (*byte)(unsafe.Pointer(&t)), 8); err != nil {
+		t.kenmerken = i.FileAttributes &^ windows.FILE_ATTRIBUTE_REPARSE_POINT // een schijf die dit niet kent, kent ook geen koppelingen
+	}
+	d := ding{naam: filepath.Base(pad), grootte: int64(i.FileSizeHigh)<<32 | int64(i.FileSizeLow), mtime: i.LastWriteTime.Nanoseconds(), inode: uint64(i.FileIndexHigh)<<32 | uint64(i.FileIndexLow)}
+	d.aanvullen(t.kenmerken, t.soort)
+	return d, nil
+}
+
 func leesMap(pad string) ([]ding, error) {
-	h, err := open(pad)
+	h, err := open(pad, windows.FILE_LIST_DIRECTORY)
 	if err != nil {
 		return nil, &os.PathError{Op: "open", Path: pad, Err: err}
 	}
@@ -75,13 +101,8 @@ func leesMap(pad string) ([]ding, error) {
 			i := (*mapInfo)(p)
 			naam := windows.UTF16ToString(unsafe.Slice(&i.Naam[0], i.NaamLengte/2))
 			if naam != "." && naam != ".." {
-				d := ding{naam: naam, soort: bestand, grootte: i.Einde, mtime: i.Geschreven.Nanoseconds(), inode: i.ID}
-				switch {
-				case i.Kenmerken&windows.FILE_ATTRIBUTE_REPARSE_POINT != 0 && (i.Ea&0x20000000 != 0 || i.Ea == windows.IO_REPARSE_TAG_MOUNT_POINT):
-					d.soort, d.grootte = ander, 0 // een koppeling naar een andere plek
-				case i.Kenmerken&windows.FILE_ATTRIBUTE_DIRECTORY != 0:
-					d.soort, d.grootte = mapje, 0
-				}
+				d := ding{naam: naam, grootte: i.Einde, mtime: i.Geschreven.Nanoseconds(), inode: i.ID, cloudstand: cloudstand{gelezen: i.Gelezen.Nanoseconds()}}
+				d.aanvullen(i.Kenmerken, i.Ea) // bij een koppeling staat in Ea welke soort
 				uit = append(uit, d)
 			}
 			if i.Volgende == 0 {

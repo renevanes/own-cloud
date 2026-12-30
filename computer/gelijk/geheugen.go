@@ -26,12 +26,22 @@ type Basis struct {
 	Gaat    bool   `json:"d,omitempty"` // we vragen de cloud net om dit weg te gooien
 	Nog     bool   `json:"w,omitempty"` // de cloud heeft tijdelijk een andere naam; de echte moet er nog heen
 	Vraagt  string `json:"v,omitempty"` // kreeg samen met veel andere ineens een andere inhoud: "?" wacht op een antwoord, "nee" moet weer worden zoals het was
+	Hol     int64  `json:"h,omitempty"` // dit bestand is hier leeg, of wordt dat zo; met dit nummer in zijn merk (zie leeg.go)
+	Sinds   int64  `json:"u,omitempty"` // zo lang staat de inhoud hier al, in seconden; alleen als er lege bestanden kunnen zijn. Met Hol erbij: misschien leeg, nog niet nagekeken
+}
+
+// wens is wat iemand in het venster koos voor een map, zolang het nog niet gedaan is.
+type wens struct {
+	ID  int64 `json:"i"`
+	Hoe Hoe   `json:"a,omitempty"`
 }
 
 type regel struct {
 	Zet    *Basis `json:"z,omitempty"`
 	Weg    int64  `json:"x,omitempty"`
 	Hoogst int64  `json:"h,omitempty"`
+	Wens   *wens  `json:"v,omitempty"` // moet nog gebeuren
+	Klaar  int64  `json:"k,omitempty"` // die wens is gedaan
 	Aantal *int   `json:"a,omitempty"` // bovenaan een heel geheugen: zoveel regels horen erop te volgen
 }
 
@@ -42,6 +52,7 @@ type geheugen struct {
 	f       *os.File
 	alles   map[int64]*Basis
 	in      map[int64]map[int64]*Basis
+	wensen  map[int64]Hoe
 	hoogst  int64 // het hoogste nummer dat de cloud ooit uitdeelde
 	wacht   bytes.Buffer
 	regels  int
@@ -66,7 +77,7 @@ func openGeheugen(pad string) (*geheugen, error) {
 	return g, g.schrijfHeel()
 }
 func (g *geheugen) leeg() {
-	g.alles, g.in, g.hoogst, g.bestand = map[int64]*Basis{}, map[int64]map[int64]*Basis{}, 0, 0
+	g.alles, g.in, g.wensen, g.hoogst, g.bestand = map[int64]*Basis{}, map[int64]map[int64]*Basis{}, map[int64]Hoe{}, 0, 0
 }
 func (g *geheugen) lees(b []byte) bool {
 	s := bufio.NewScanner(bytes.NewReader(b))
@@ -99,6 +110,10 @@ func (g *geheugen) lees(b []byte) bool {
 			g.haalWeg(v.Weg)
 		case v.Hoogst > 0:
 			g.hoogst = v.Hoogst
+		case v.Wens != nil:
+			g.wensen[v.Wens.ID] = v.Wens.Hoe
+		case v.Klaar > 0:
+			delete(g.wensen, v.Klaar-1)
 		}
 	}
 	return n >= moet
@@ -148,6 +163,14 @@ func (g *geheugen) Weg(id int64) {
 		g.noteer(regel{Weg: id})
 	}
 }
+func (g *geheugen) ZetWens(id int64, hoe Hoe) {
+	g.wensen[id] = hoe
+	g.noteer(regel{Wens: &wens{id, hoe}})
+}
+func (g *geheugen) WensKlaar(id int64) {
+	delete(g.wensen, id)
+	g.noteer(regel{Klaar: id + 1}) // 0 is de map met alles
+}
 func (g *geheugen) ZetHoogst(n int64) {
 	if n != g.hoogst {
 		g.hoogst = n
@@ -188,11 +211,14 @@ func (g *geheugen) schrijfHeel() error {
 	var b bytes.Buffer
 	w := json.NewEncoder(&b)
 	w.SetEscapeHTML(false)
-	n := len(g.alles) + 1
+	n := len(g.alles) + len(g.wensen) + 1
 	w.Encode(regel{Aantal: &n})
 	w.Encode(regel{Hoogst: max(1, g.hoogst)})
 	for _, e := range g.alles {
 		w.Encode(regel{Zet: e})
+	}
+	for id, hoe := range g.wensen {
+		w.Encode(regel{Wens: &wens{id, hoe}})
 	}
 	f, err := os.OpenFile(g.pad+".nieuw", os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
 	if err != nil {

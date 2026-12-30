@@ -39,6 +39,7 @@ type ronde struct {
 	alleen    int
 	vragen    []Vraag
 	diep      int
+	begin     time.Time
 	anders    map[*Knoop]map[string]*Knoop
 	verschil  [2][]verschil // aan één kant veranderd: naar de cloud, en naar deze computer
 }
@@ -47,6 +48,9 @@ type ronde struct {
 // Een fout betekent dat het paar nu niet verder kan; `straks` is wanneer een nieuwe ronde zin heeft, ook zonder dat er iets verandert.
 func (p *Paar) Ronde(ctx context.Context) (straks time.Duration, err error) {
 	defer func() { p.meld(err) }()
+	if p.Licht && p.s == nil {
+		return 0, ErrKanNietLeeg
+	}
 	p.straks = time.Time{}
 	if err := p.verwerk(); err != nil {
 		return 0, err
@@ -82,7 +86,7 @@ func (p *Paar) Ronde(ctx context.Context) (straks time.Duration, err error) {
 	if err := p.herstelPark(); err != nil {
 		return 0, err
 	}
-	r := &ronde{p: p, ctx: ctx, plek: map[int64]*Knoop{}, onbekend: map[int64]bool{}, misschien: map[int64]bool{}, zonder: map[int64]bool{}, anders: map[*Knoop]map[string]*Knoop{}}
+	r := &ronde{p: p, ctx: ctx, plek: map[int64]*Knoop{}, onbekend: map[int64]bool{}, misschien: map[int64]bool{}, zonder: map[int64]bool{}, begin: p.nu(), anders: map[*Knoop]map[string]*Knoop{}}
 	if r.wortel, err = p.lees(); err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
 			return 0, ErrMapWeg
@@ -95,11 +99,11 @@ func (p *Paar) Ronde(ctx context.Context) (straks time.Duration, err error) {
 	}
 	r.zoekThuis()
 	r.nietHier(zonder)
-	begin := p.nu()
 	for r.diep = 0; r.diep < 60 && r.stop == nil; r.diep++ {
 		was := r.n
 		r.klem, r.klemHier = nil, nil
 		r.opruimen()
+		r.herken()
 		r.zoekOpInhoud()
 		r.mappenNaarCloud(r.wortel)
 		r.mappenHierheen(p.Map, r.wortel)
@@ -109,12 +113,13 @@ func (p *Paar) Ronde(ctx context.Context) (straks time.Duration, err error) {
 		if r.n == was && !r.uitDeKlem() {
 			break
 		}
-		if p.nu().Sub(begin) > 20*time.Second {
+		if p.nu().Sub(r.begin) > 20*time.Second {
 			r.vers = true
 			break
 		}
 	}
 	if r.stop == nil {
+		r.wensen()
 		r.inhoud()
 	}
 	r.leegPark()
@@ -130,8 +135,8 @@ func (p *Paar) Ronde(ctx context.Context) (straks time.Duration, err error) {
 		p.taken = nil
 	}
 	for k, m := range p.mis {
-		// Of we een map mogen lezen zien we elke ronde opnieuw; daar hoeven we niet op te wachten.
-		over := !m.Tot.After(p.nu()) || m.Code == "nietlezen" && r.stop == nil
+		// Of we een map mogen lezen en of een leeg bestand er nog staat zien we elke ronde opnieuw; daar hoeven we niet op te wachten.
+		over := !m.Tot.After(p.nu()) || (m.Code == "nietlezen" || m.Code == "leeg") && r.stop == nil
 		if over && !m.net && p.loopt[k] == nil && !slices.ContainsFunc(p.taken, func(t *taak) bool { return t.sleutel == k }) {
 			delete(p.mis, k) // opnieuw geprobeerd en gelukt, of niet meer nodig
 		}
@@ -139,15 +144,18 @@ func (p *Paar) Ronde(ctx context.Context) (straks time.Duration, err error) {
 	}
 	bytes := int64(0)
 	for _, t := range p.taken {
-		bytes += t.grootte
+		if t.soort != leegt {
+			bytes += t.grootte
+		}
 	}
 	for k, t := range p.loopt {
-		if !slices.ContainsFunc(p.taken, func(x *taak) bool { return x.sleutel == k }) {
+		if !slices.ContainsFunc(p.taken, func(x *taak) bool { return x.sleutel == k }) && t.soort != leegt {
 			bytes += t.grootte
 		}
 	}
 	p.toe.Bestanden, p.toe.Lezen, p.toe.AlleenHier, p.toe.Vragen = p.g.bestand, !p.schrijven, r.alleen, r.vragen
 	p.toe.Wachten, p.toe.Bytes = len(p.taken)+len(p.loopt), bytes
+	r.tel()
 	p.toe.Missers = p.toe.Missers[:0:0]
 	for _, m := range p.mis {
 		if m.Code != "anders" || m.keer > 5 {
@@ -196,7 +204,7 @@ func (p *Paar) meld(err error) {
 	if err != nil {
 		p.toe.Gelijk = false
 	}
-	for _, e := range []error{ErrMapWeg, ErrAndereMap, ErrCloudWeg, ErrGeenPlek} {
+	for _, e := range []error{ErrMapWeg, ErrAndereMap, ErrCloudWeg, ErrGeenPlek, ErrKanNietLeeg} {
 		if errors.Is(err, e) {
 			p.toe.Probleem = e.Error()
 		}
@@ -239,18 +247,26 @@ func (r *ronde) ouderVan(n *Knoop) (int64, bool) {
 func (r *ronde) zoekThuis() {
 	g, p := r.p.g, r.p
 	var kwijt []*Basis
+	type plek struct {
+		e *Basis
+		k *Knoop
+	}
+	var opPlek []plek // een ander bestand op de plek van een leeg bestand
 	var loop func(int64, *Knoop, bool)
 	loop = func(id int64, n *Knoop, onbekend bool) {
 		for _, e := range opNummer(g.in[id]) {
 			var k *Knoop
 			if n != nil && !n.dicht {
 				k = n.kinderen[p.sleutel(e.Lokaal)]
-				if k != nil && (k.e != nil || !past(k, e)) {
+				if k != nil && (k.e != nil || !past(k, e) || k.leeg && !r.hoortBij(k, e)) {
 					k = nil
 				}
 			}
 			weet := onbekend || n != nil && n.dicht
 			switch {
+			case k != nil && e.Hol != 0 && !k.leeg && !(p.inodes && k.inode == e.Inode):
+				opPlek = append(opPlek, plek{e, k}) // het lege bestand kan ergens anders staan
+				kwijt = append(kwijt, e)
 			case k != nil:
 				r.zet(k, e)
 			case weet:
@@ -291,6 +307,12 @@ func (r *ronde) zoekThuis() {
 			if e.Map {
 				loop(e.ID, n, false)
 			}
+		}
+	}
+	r.zoekLeeg(kwijt)
+	for _, x := range opPlek {
+		if r.plek[x.e.ID] == nil && x.k.e == nil && !r.buiten(x.e) {
+			r.zet(x.k, x.e)
 		}
 	}
 	nu := map[int64]time.Time{}
@@ -354,7 +376,7 @@ func (r *ronde) zoekOpInhoud() {
 	}
 	r.alles(func(n *Knoop) {
 		l := zoek[n.grootte]
-		if n.soort != bestand || n.e != nil || len(l) == 0 || r.loopt(n) {
+		if n.soort != bestand || n.e != nil || n.leeg || len(l) == 0 || r.loopt(n) {
 			return
 		}
 		sha, ok := r.sha(n)
@@ -612,7 +634,7 @@ func (r *ronde) mappenHierheen(id int64, m *Knoop) {
 			case bez != nil && bez.e == nil:
 				r.opzij(bez)
 			case bez != nil: // maakt zo plaats, tenzij het zelf in deze map moet
-				if bc, ok := r.rij(bez.e.ID); ok && (cloudWeg(bez.e, bc) || !p.schrijven) && !r.loopt(bez) {
+				if bc, ok := r.rij(bez.e.ID); (ok && (cloudWeg(bez.e, bc) || !p.schrijven) || !ok && r.moetEruit(bez)) && !r.loopt(bez) {
 					r.klemHier = append(r.klemHier, bez)
 				}
 			default:
@@ -634,6 +656,16 @@ func (r *ronde) mappenHierheen(id int64, m *Knoop) {
 		}
 		r.mappenHierheen(c.ID, r.plek[c.ID])
 	}
+}
+
+// moetEruit: deze map gaat hier weg, maar er zit nog iets in dat ergens anders heen moet.
+func (r *ronde) moetEruit(m *Knoop) bool {
+	for _, k := range m.kinderen {
+		if k.e != nil && r.zie(k.e.ID) || r.moetEruit(k) {
+			return true
+		}
+	}
+	return false
 }
 
 // vrijVoor kiest de naam op deze computer voor iets uit de cloud. Staat daar al iets dat plaats kan maken, dan geeft het dat terug.
@@ -1043,7 +1075,7 @@ func (r *ronde) magWegInCloud(id int64, n *int) int {
 			}
 		case c.Sha != e.Sha:
 			return houden
-		case r.misschien[c.ID]:
+		case r.misschien[c.ID] || r.buiten(e):
 			uit = wachten
 		default:
 			*n++
@@ -1134,7 +1166,7 @@ func (r *ronde) gooiWeg() {
 				wat = r.magWegInCloud(c.ID, &n)
 			} else if c.Sha != e.Sha {
 				wat = houden
-			} else if r.misschien[c.ID] {
+			} else if r.misschien[c.ID] || r.buiten(e) {
 				wat = wachten
 			}
 			switch {
@@ -1324,10 +1356,12 @@ func (r *ronde) wegHier(k kandidaat) {
 		r.foutSchijf(sleutelID(k.id), naam, err)
 		return
 	}
-	if _, err := p.naarWeg(p.padVan(k.k), naam); err != nil {
+	doel, err := p.naarWeg(p.padVan(k.k), naam)
+	if err != nil {
 		r.foutSchijf(sleutelID(k.id), naam, err)
 		return
 	}
+	p.ruimLeeg(k.k, doel)
 	r.verhang(k.k, p.park, k.k.naam)
 	r.vergeetAllesHier(k)
 	p.gebeurd("weg-hier", naam)
@@ -1563,6 +1597,8 @@ func (r *ronde) andersDoor(kant int, v verschil) {
 	p, n, c := r.p, v.n, v.c
 	if kant == InCloud {
 		r.stuurOver(n, c, v.sha)
+	} else if p.s != nil && !r.hoortHier(n) && (n.los || tekort(p.Pad, c.Grootte)) {
+		r.maakLeeg(n) // en in de volgende ronde wordt het een leeg bestand van de nieuwe versie
 	} else if klaar := r.gehaald(c, p.toon(n)); klaar != "" {
 		r.leg(n, c, klaar)
 	}
@@ -1612,6 +1648,19 @@ func (r *ronde) stuurOver(n *Knoop, c cloud.Rij, sha string) {
 // Een bestand dat aan beide kanten staat.
 func (r *ronde) zelfde(n *Knoop, c cloud.Rij) {
 	p, e := r.p, n.e
+	if n.leeg {
+		r.zelfdeLeeg(n, c)
+		return
+	}
+	if e.Hol != 0 { // iemand opende het, of het leegmaken lukte niet
+		x := *e
+		x.Hol = 0
+		if x.Sinds <= 1 {
+			x.Sinds = p.nu().Unix()
+		}
+		n.e = p.g.Zet(x)
+		e = n.e
+	}
 	sha, ok := r.sha(n)
 	if !ok {
 		return
@@ -1628,6 +1677,9 @@ func (r *ronde) zelfde(n *Knoop, c cloud.Rij) {
 			x.Komt, x.Vraagt = "", ""
 			x.Sha, x.Mtime, x.Grootte, x.Inode = sha, n.mtime, n.grootte, n.inode
 			n.e = p.g.Zet(x)
+		}
+		if p.s != nil {
+			r.vol(n, c)
 		}
 		return
 	}
@@ -1672,6 +1724,9 @@ func (r *ronde) nieuwHier(n *Knoop) {
 			}
 			return
 		case t == nil: // nieuw aan beide kanten; nieuwInCloud vergelijkt ze
+			if m, ok := r.leegMerk(n); ok && p.boom.Heeft(m.ID) {
+				r.wees(n)
+			}
 			return
 		case r.onbekend[t.ID]:
 			return
@@ -1684,6 +1739,10 @@ func (r *ronde) nieuwHier(n *Knoop) {
 		if r.mag(sleutelPad(pad)) && r.opzij(n) {
 			r.vers = true
 		}
+		return
+	}
+	if n.leeg {
+		r.wees(n)
 		return
 	}
 	if !p.schrijven {
@@ -1700,10 +1759,15 @@ func (r *ronde) nieuwInCloud(m *Knoop, c cloud.Rij) {
 	if !r.mag(sleutelID(c.ID)) {
 		return
 	}
+	licht := p.s != nil && c.Grootte > 0 && !r.hoortHier(m)
 	naam, bez := r.vrijVoor(m, c, nil)
 	if bez != nil {
 		if bez.e != nil || r.loopt(bez) {
 			return // maakt zo plaats
+		}
+		if bez.leeg {
+			r.leegOpPlek(bez, c)
+			return
 		}
 		if bez.soort == mapje {
 			if r.opzij(bez) {
@@ -1719,6 +1783,12 @@ func (r *ronde) nieuwInCloud(m *Knoop, c cloud.Rij) {
 			r.zet(bez, p.g.Zet(basisVan(c, bez)))
 			return
 		}
+	}
+	if licht {
+		if bez == nil || r.opzij(bez) {
+			r.zetKlaar(m, c)
+		}
+		return
 	}
 	klaar := r.gehaald(c, filepath.Join(p.toon(m), naam))
 	if klaar == "" {
@@ -1737,7 +1807,7 @@ func (r *ronde) gehaald(c cloud.Rij, toon string) string {
 	if _, err := os.Lstat(pad + ".heel"); err == nil {
 		return pad + ".heel"
 	}
-	if ruimte, ok := vrij(p.Pad); ok && uint64(c.Grootte)+reserve > ruimte {
+	if tekort(p.Pad, c.Grootte) {
 		r.fout(sleutelID(c.ID), toon, "schijfvol", "", 2*time.Minute)
 		return ""
 	}
@@ -1747,6 +1817,11 @@ func (r *ronde) gehaald(c cloud.Rij, toon string) string {
 
 // Zoveel ruimte laten we altijd vrij: een volle schijf is erger dan een map die nog niet compleet is.
 const reserve = 500 << 20
+
+func tekort(pad string, grootte int64) bool {
+	ruimte, ok := vrij(pad)
+	return ok && uint64(grootte)+reserve > ruimte
+}
 
 func deelNaam(c cloud.Rij) string { return strconv.FormatInt(c.ID, 10) + "-" + c.Sha[:32] }
 
@@ -1800,12 +1875,12 @@ func (r *ronde) leg(n *Knoop, c cloud.Rij, van string) {
 }
 func (r *ronde) neergezet(n *Knoop, c cloud.Rij) {
 	p := r.p
-	d, err := kijk(p.padVan(n))
+	d, err := p.kijk(p.padVan(n))
 	if err != nil {
 		r.vers = true
 		return
 	}
-	n.grootte, n.mtime, n.inode = d.grootte, d.mtime, d.inode
+	n.grootte, n.mtime, n.inode, n.cloudstand, n.merk = d.grootte, d.mtime, d.inode, d.cloudstand, nil
 	n.ouder.kinderen[p.sleutel(n.naam)] = n
 	x := basisVan(c, n)
 	if e := n.e; e != nil { // is het hier ook nog verplaatst, dan moet dat nog naar de cloud
@@ -1837,6 +1912,10 @@ func (r *ronde) sha(n *Knoop) (string, bool) {
 	p := r.p
 	if e := n.e; e != nil && n.grootte == e.Grootte && n.mtime == e.Mtime && (n.inode == e.Inode || !p.inodes) {
 		return e.Sha, true
+	}
+	if n.leeg { // de inhoud lezen we nooit zelf; in het merk staat welke het is
+		m, ok := r.merk(n)
+		return m.Sha, ok
 	}
 	if !r.stil(n) {
 		return "", false
