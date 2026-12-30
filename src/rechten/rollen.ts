@@ -16,4 +16,5 @@ export const KLAAR: Rol[] = [
   { id: "betaler", naam: "Betaler", uitleg: "Ziet alle kosten en stelt het budget in.", keuzes: { "recht-kosten": true } },
   { id: "controleur", naam: "Controleur", uitleg: "Ziet wie waarbij kan en het logboek, en kan niets wijzigen.", keuzes: { "recht-logboek": true } },
   { id: "administratie", naam: "Administratie", uitleg: "Ziet goedgekeurde onkosten en houdt bij wat er is uitbetaald.", keuzes: { "recht-onkosten": true } },
+  { id: "techniek", naam: "Technisch beheerder", uitleg: "Regelt updates, back-ups, servers en kosten, en kan nooit bij mail, bestanden of sleutels.", keuzes: { "recht-techniek": true, "recht-kosten": true } },
 ];

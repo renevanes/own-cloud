@@ -20,6 +20,16 @@ export function luister(): Adres[] {
   return adressen;
 }
 
+export type Route = { method: string; url: string; schema?: { body?: object }; /** Wat er vóór het antwoord nog nee kan zeggen, zoals requireOwner. */ wacht: unknown[] };
+/** Onthoudt elk adres, ook met een nummer en ook om iets te wijzigen. Roep dit aan vóór `buildApp()`. */
+export function luisterAlles(): Route[] {
+  const uit: Route[] = [];
+  dc.subscribe("fastify.initialization", (m) => (m as { fastify: { addHook: Function } }).fastify.addHook("onRoute", (r: { method: string | string[]; url: string; schema?: { body?: object }; preHandler?: unknown }) => {
+    for (const method of [r.method].flat()) uit.push({ method, url: r.url, schema: r.schema, wacht: [r.preHandler].flat() });
+  }));
+  return uit;
+}
+
 /** Hoort niet bij een scherm: haalt alles op in één bestand, gaat naar buiten, is openbaar, of blijft open staan (de open lijn). */
 const OVERSLAAN = /^\/(?!api\/|ical)|^\/api\/lijn$|\/export\/download|\/terug$|\/start$|openapi|\.apk$|qr/;
 
