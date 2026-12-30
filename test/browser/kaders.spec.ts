@@ -100,7 +100,7 @@ for (const taal of ["nl", "en"]) test(`niets valt buiten zijn kader op een small
     "instellingen", "meer/anderen", ...[...document.querySelectorAll("#settingsNav [data-sec]")].map((s) => `instellingen/${(s as HTMLElement).dataset.sec}`),
     ...(await (await fetch("/api/uitbreidingen")).json()).pakketten.flatMap((p: any) => p.delen).filter((o: any) => o.scherm).map((o: any) => `deel/${o.id}`)]);
   expect(schermen.length).toBeGreaterThan(60); expect(schermen).toContain("nodes");
-  const fout: string[] = [], rij = [...new Set([...schermen, "deel/vereniging/instellen" /* zit achter de naam linksboven */, "deel/vereniging/contributie/incasso"])], gehad = new Set(rij);
+  const fout: string[] = [], rij = [...new Set([...schermen, /* met naam, want is het eerste scherm nog aan het laden, dan staan de links er nog niet */ ...["instellen", "leden", "contributie", "contributie/bank", "contributie/incasso", "mail", "bestuur"].map((x) => `deel/vereniging/${x}`)])], gehad = new Set(rij);
   // Een enkel onderdeel gaat naar de pagina van de Kluis; die heeft zijn eigen proeven. Met 204 blijft de browser waar hij is.
   await context.route(/\/kluis\//, (r) => r.fulfill({ status: 204 }));
   // Drie tabbladen naast elkaar; er draaien al andere proeven tegelijk.
