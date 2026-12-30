@@ -2,7 +2,7 @@
 import { leesKeuzes, magOpslag, magServers } from "../aanbiederkeuze.js";
 import { getAdapter } from "../adapters.js";
 import type { ProviderAdapter } from "../adapters/types.js";
-import { maakPlekken } from "../opslagmaken.js";
+import { maakPlekken, serversleutel } from "../opslagmaken.js";
 import { lijst } from "../prijzen.js";
 import { schijfBij } from "../schijfmaat.js";
 import type { ClusterService } from "../service.js";
@@ -42,7 +42,7 @@ function maker(svc: ClusterService): KanOverstap["opslag"] {
   const mag = leesKeuzes(svc);
   for (const [id, velden] of Object.entries(svc.cfg.providers)) {
     const a = getAdapter(id), s = a?.storage, m = s?.maken;
-    if (!m?.metServers || !m.weg || velden.api || !magOpslag(mag, id) || (!s!.priceStep && !s!.pricePerGbMonth)) continue;
+    if (!m?.weg || !serversleutel(a!, svc.cfg.providers) || velden.api || !magOpslag(mag, id) || (!s!.priceStep && !s!.pricePerGbMonth)) continue;
     const plek = maakPlekken(a!)[0];
     if (plek) return { aanbieder: id, plek: plek.id, uur: (s!.priceStep?.price ?? 0) / UREN_MAAND };
   }

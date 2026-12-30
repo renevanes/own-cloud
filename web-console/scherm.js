@@ -10,6 +10,7 @@ import { renderAanbiederCreate, renderLock, renderStart } from "./kluis.js";
 import { renderOphalen } from "./ophalen.js";
 import { renderOpruimen } from "./opruimen.js";
 import { renderOpslagMaken } from "./opslagmaken.js";
+import { renderOpslot } from "./opslot.js";
 import { aanbiederTimer, config, dienstTimer, LATER_STEPS, overstapTimer, state, STEPS, stepsFor, timer, zetConfig, zetState, zetSTEPS } from "./stand.js";
 import { renderStep, stepKey } from "./stappen.js";
 import { updateDienstLink } from "./terug.js";
@@ -59,6 +60,7 @@ export async function render() {
   if (hash === "nieuwblad") return renderNieuwBlad();
   if (hash === "bladproef") return renderBladProef();
   if (hash === "opslagmaken") return renderOpslagMaken();
+  if (hash === "opslot") return renderOpslot();
   if (hash === "opruimen") return renderOpruimen();
   if (hash === "verder") return renderVerder();
   if (isOphalen(hash)) return renderOphalen(...hash.split("/").slice(1));

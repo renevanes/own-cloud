@@ -30,7 +30,7 @@ function consoleDeel(svc: ClusterService, was?: Console): Console {
 /** De instellingen zoals ze in een kluis horen; `was` is de kopie die er al stond. */
 export function beheerConfig(svc: ClusterService, was: BeheerConfig | null, nu = Date.now()): BeheerConfig {
   const { cluster, masterKey, clusterPort, domain, appEnv, image } = svc.cfg, b = beheerNu(svc);
-  const c: BeheerConfig = { nodeId: "beheer", kind: "data", advertise: { clusterUrl: "" }, seeds: [], image, appEnv, ...was, cluster, masterKey, clusterPort, ...(domain ? { domain } : {}), ...b, console: consoleDeel(svc, was?.console) };
+  const c: BeheerConfig = { nodeId: "beheer", kind: "data", advertise: { clusterUrl: "" }, seeds: [], image, appEnv, ...was, cluster, masterKey, clusterPort, herkomst: svc.cfg.herkomst, vorigeGeheimen: svc.cfg.vorigeGeheimen, ...(domain ? { domain } : {}), ...b, console: consoleDeel(svc, was?.console) };
   c.console.gelijk = maakBasis(b, consoleSettings(c), nu);
   return zonderSterk(c);
 }
@@ -57,7 +57,7 @@ const gedaan = new WeakMap<ClusterService, { stand: string; at: number }>(), bez
 /** Loopt elke minuut op de leider; kijkt alleen in de opslag als er hier iets veranderde, of als het een paar uur geleden is. */
 export async function beheerRonde(svc: ClusterService, nu = Date.now()): Promise<number> {
   if (!svc.raft.isLeader() || !svc.db || !svc.keys.manifest || !svc.stores.length || svc.cfg.adminOverride || svc.cfg.oefening || bezig.has(svc)) return 0;
-  const stand = standVan(beheerNu(svc)), g = gedaan.get(svc);
+  const over = !!svc.cfg.herkomst?.length, stand = `${standVan(beheerNu(svc))}${over ? "+vorige" : ""}`, g = gedaan.get(svc);
   if (g?.stand === stand && nu - g.at < NAKIJKEN_MS) return 0;
   bezig.add(svc);
   try {
@@ -67,7 +67,7 @@ export async function beheerRonde(svc: ClusterService, nu = Date.now()): Promise
     let n = 0, mis = false;
     for (const { s, kopie } of daar) {
       if (kopie === undefined) { mis = true; continue; }
-      if (kopie?.console?.gelijk && kopie.stores && standVan(beheerUit(kopie)) === goed) continue;
+      if (kopie?.console?.gelijk && kopie.stores && !!kopie.herkomst?.length === over && standVan(beheerUit(kopie)) === goed) continue;
       await s.put(NAAM, body).then(() => n++, () => { mis = true; });
     }
     if (!mis) gedaan.set(svc, { stand, at: nu });

@@ -11,6 +11,7 @@ import type { ReserveOpdracht } from "../cluster/reserve.js";
 import { pickSize } from "./catalog.js";
 import { scw } from "./extras.js";
 import { VERBRUIK, zetVerbruikBeleid } from "./rekeninglezen.js";
+import { eigenOf } from "./kopie.js";
 import type { AdminConfig } from "./vault.js";
 import type { Antwoord } from "./mijncloud-basis.js";
 
@@ -66,7 +67,7 @@ export async function zetReserveAan(x: {
   const huidig = c.providers.scaleway as { secretKey?: string } | undefined;
   const secretKey = huidig?.secretKey && huidig.secretKey !== x.geheim && await werkt(huidig.secretKey) ? huidig.secretKey : await serverSleutel(x.geheim, x.project, x.wachtMs);
   const providers: AdminConfig["providers"] = { scaleway: { secretKey, projectId: x.project, disk: "25" } as never };
-  for (const p of [x.reserve, x.getuige]) if (p.provider !== "scaleway") providers[p.provider] = p.velden as never;
+  for (const p of [x.reserve, x.getuige]) if (p.provider !== "scaleway") providers[p.provider] = (p.provider === "upcloud" ? await eigenOf(c.providers.upcloud, p.velden) : p.velden) as never;
   c.providers = { ...c.providers, ...providers };
   c.policy = { ...c.policy, autoHeal: true, minDataNodes: 2, witnesses: 1, placement, autoReplaceAfterMin: VERVANGEN_NA_MIN };
   if ((await saveAdminCopy(c)) < c.stores.length) throw new Error("De gegevens van je cloud konden niet in alle opslagplaatsen worden bewaard. Probeer het opnieuw.");

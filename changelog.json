@@ -1,5 +1,33 @@
 [
   {
+    "version": "1.350",
+    "date": "2026-12-30",
+    "changes": [
+      "Bij UpCloud kan je cloud aan een back-up alleen nog iets toevoegen. Wissen kan alleen jij, met je eigen sleutel in Beheer",
+      "Staat je back-up er al, dan zet je hem in Beheer op slot: bij Opslag, Back-up op slot zetten",
+      "Je servers bij UpCloud krijgen daarbij een eigen account, dat niet bij je opslag kan",
+      "Back-ups opruimen in Beheer haalt nu ook weg wat er van een oefening bleef staan"
+    ]
+  },
+  {
+    "version": "1.349",
+    "date": "2026-12-30",
+    "changes": [
+      "Is er ingebroken in je cloud, dan kun je in Beheer nu met alles nieuw beginnen: nieuwe sleutels, een nieuwe opslag en een nieuw wachtwoord. Aan de sleutels van je oude servers en opslag heeft een inbreker dan niets meer.",
+      "Je cloud haalt zelf alles uit je oude opslag over. In Beheer zie je hoeveel er nog komt, en daarna is de oude opslag niet meer nodig.",
+      "Begin je na een inbraak opnieuw, dan logt iedereen opnieuw in en werken oude wachtwoorden en codes niet meer. Een passkey blijft wel werken.",
+      "Nieuw bij Veiligheid en toegang: Bij een inbraak. Daar staat wat je dan doet, en na een nieuwe start wat je buiten je cloud nog vervangt, zoals sleutels bij je aanbieder."
+    ]
+  },
+  {
+    "version": "1.348",
+    "date": "2026-12-30",
+    "changes": [
+      "Beheer kan je cloud nu ergens anders laten verdergaan zoals hij op een eerder moment was, ook als er daarna iets over je back-ups heen is geschreven of is gewist.",
+      "Is er ingebroken in je cloud, dan kies je in Beheer Er is ingebroken. Je kiest een moment van ervoor, ziet tot wanneer je alles terugkrijgt, en je cloud begint daar op een andere plek."
+    ]
+  },
+  {
     "version": "1.347",
     "date": "2026-12-29",
     "changes": [

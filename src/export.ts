@@ -88,6 +88,8 @@ const selections = {
   expenses: "SELECT id,soort,stand,file_id,naam,winkel,datum,bedrag,btw,meters,tarief,van,naar,retour,categorie,omschrijving,project,met,gevraagd,besluit,reden,betaald,gemaakt FROM onkosten WHERE user_id=? ORDER BY gemaakt",
   expenseAccount: "SELECT iban,naam FROM onkosten_rekening WHERE user_id=?",
   shifts: "SELECT id,dag,begin,eind,pauze,taak,notitie FROM diensten WHERE user_id=? ORDER BY dag,begin",
+  tickets: "SELECT id,soort,stand,titel,tekst,oplossing,cijfer,voorrang,gemaakt,opgelost,gesloten FROM tickets WHERE melder=? ORDER BY id",
+  ticketReplies: "SELECT ticket_id,tekst,tijd FROM ticket_regels WHERE wie=? AND soort<>'stap' ORDER BY id",
   unavailable: "SELECT weekdag,dag,begin,eind FROM rooster_niet WHERE user_id=?",
   questionnaires: "SELECT id,titel,uitleg,vragen,status,tot,anoniem,samen,gemaakt FROM vragenlijsten WHERE user_id=? ORDER BY gemaakt",
   // Van een anonieme lijst pas vanaf drie antwoorden, net als op het scherm (src/vragenlijsten).

@@ -11,7 +11,7 @@
 import { openJson } from "../cluster/crypto.js";
 import { S3Store, type ObjectStore, type StoreConfig } from "../cluster/stores.js";
 import { DAG, LIJSTEN, perMap, WACHT, WEGDAGEN, type Weggooikeuze, type Weglijst } from "../cluster/weggegooid.js";
-import { alleenEigenaar } from "./backupsuitdunnen.js";
+import { alleenEigenaar, alsEigenaar, type Eigenaar } from "./backupsuitdunnen.js";
 
 interface Wissen { sleutel: Buffer; keuze?: Weggooikeuze; nu: number }
 export const wegKeuze = (k?: Weggooikeuze) => (WEGDAGEN.some((d) => d === k?.dagen) ? k!.dagen : 0);
@@ -28,13 +28,15 @@ export async function wisBestanden(s: S3Store, rels: string[]): Promise<boolean>
   return true;
 }
 
-export async function wisWeggegooid(x: { stores: StoreConfig[]; eigenaar: { accessKey: string; secretKey: string }; sleutel: Buffer; keuze?: Weggooikeuze; log: (s: string) => void; nu?: number }): Promise<boolean> {
+export async function wisWeggegooid(x: { stores: StoreConfig[]; eigenaar: (s: StoreConfig) => Promise<Eigenaar>; sleutel: Buffer; keuze?: Weggooikeuze; log: (s: string) => void; nu?: number }): Promise<boolean> {
   if (!wegKeuze(x.keuze)) { x.log("○ Wat je weggooide blijft in je back-ups. Er is niets gewist. Kies eerst in de app bij Regels hoe lang dat mag blijven."); return true; }
   const nu = x.nu ?? Date.now(); let goed = true;
   for (const c of alleenEigenaar(x.stores)) try {
-    const s = new S3Store({ ...c, ...x.eigenaar }), weg = (await watWeg(s, { ...x, nu })).map((w) => w.rel);
-    if (!(await wisBestanden(s, weg))) { goed = false; x.log(`✗ ${c.name}: jouw sleutel mag hier ook niets wissen`); continue; }
-    x.log(weg.length ? `✓ ${c.name}: weggegooide bestanden zijn voorgoed gewist` : `○ ${c.name}: er staat nog geen weggegooid bestand lang genoeg op de lijst`);
+    await alsEigenaar(c, await x.eigenaar(c), async (s) => {
+      const weg = (await watWeg(s, { ...x, nu })).map((w) => w.rel);
+      if (!(await wisBestanden(s, weg))) { goed = false; return x.log(`✗ ${c.name}: jouw sleutel mag hier ook niets wissen`); }
+      x.log(weg.length ? `✓ ${c.name}: weggegooide bestanden zijn voorgoed gewist` : `○ ${c.name}: er staat nog geen weggegooid bestand lang genoeg op de lijst`);
+    });
   } catch (e) { goed = false; x.log(`✗ ${c.name}: ${(e as Error).message}`); }
   return goed;
 }

@@ -67,7 +67,7 @@ function waarde(feit, v) {
   return Array.isArray(v) ? v.join(", ") : String(v);
 }
 
-function maak({ api, esc, section, me, houdBij }) {
+function maak({ api, esc, section, me, houdBij }, delen) {
   const aanpassen = maakAanpassen({ api, esc, klaar: async () => { if (await laad()) teken(); } });
   const root = section("onderdelen", "Alle onderdelen"), pad = "/api/cluster/onderdelen", keuze = { hoort: "cloud", soort: "", van: "", zoek: "" };
   /** d = de lijst, o = het onderdeel dat open staat, open = waar het adres naar wijst. */
@@ -157,7 +157,7 @@ function maak({ api, esc, section, me, houdBij }) {
       <h3 data-state="${log.length || ""}">Wat er veranderde</h3>${log.length ? `<ul class="feature-list ond-log">${log.map((w) => `<li><span class="grow">${esc(w.tekst)}<small>${esc(w.door ? `${moment(w.at)}. ${w.door}.` : moment(w.at))}</small></span></li>`).join("")}</ul>${o.meer ? `<button type="button" class="ghost" data-ouder>Ouder laten zien</button>` : ""}` : `<p class="muted">Er is niets veranderd sinds ${esc(dag(o.eerst))}. Vanaf toen houdt je cloud dit bij.</p>`}
       ${o.ruw.length ? `<h3 data-state="${o.ruw.length}">Alle technische gegevens</h3><div><p class="muted">Precies wat ${esc(van)} erover zegt. Sleutels en wachtwoorden staan er niet bij.</p><dl class="ond-ruw">${o.ruw.slice(0, ruwTot).map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>
         <div class="row-actions">${o.ruw.length > ruwTot ? `<button type="button" class="ghost" data-ruw>Meer laten zien</button>` : ""}<button type="button" class="ghost" data-kopie>Alles kopiëren</button></div></div>` : ""}
-      ${gelezen ? `<p class="muted" data-nofold>${esc(gelezen)}</p>` : ""}`;
+      ${gelezen ? `<p class="muted" data-nofold>${esc(gelezen)}</p>` : ""}${delen.tickets.aan() ? `<div class="row-actions" data-nofold><button type="button" class="ghost" data-ticket>Ticket maken</button></div>` : ""}`;
     foldSections(root, vouw);
   }
   const vouw = {}; let ruwTot = RUW;
@@ -192,6 +192,7 @@ function maak({ api, esc, section, me, houdBij }) {
     if ("kwijt" in b.dataset) { Object.assign(keuze, { hoort: "kwijt", soort: "", van: "", zoek: "" }); root.querySelector('[data-ond="zoek"]').value = ""; toon = PER_PAGINA(); return vakken(); }
     if ("meer" in b.dataset) { toon += PER_PAGINA() * 2; return vakken(); }
     if ("doe" in b.dataset) return aanpassen.doe(b.dataset.doe, o);
+    if ("ticket" in b.dataset) return delen.tickets.nieuw({ dingen: [{ soort: "onderdelen", id: o.id, titel: o.naam }] });
     if ("ruw" in b.dataset) { ruwTot = Infinity; return teken(); }
     if ("tekst" in b.dataset || "kopie" in b.dataset) return melding(await kopieer("kopie" in b.dataset ? alsTekst() : b.dataset.tekst, window.EigenPhone) ? "Gekopieerd. Je kunt het nu ergens plakken." : "Kopiëren lukte niet.");
     if ("ouder" in b.dataset) { b.disabled = true; try { const n = await api(`${pad}/${encodeURIComponent(open)}?voor=${o.log.at(-1).id}`); o.log.push(...n.log); o.meer = n.meer; teken(); } catch (err) { melding(err.message); b.disabled = false; } }

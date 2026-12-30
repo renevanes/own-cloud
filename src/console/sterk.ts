@@ -5,7 +5,7 @@
  */
 import { adapters, getAdapter } from "../cluster/adapters.js";
 import type { ProviderAdapter } from "../cluster/adapters/types.js";
-import { maakPlekken } from "../cluster/opslagmaken.js";
+import { maakPlekken, serversleutel } from "../cluster/opslagmaken.js";
 import type { AdminConfig } from "./vault.js";
 
 export interface Sterk { velden: Record<string, string>; at: number }
@@ -21,7 +21,7 @@ export function lijst(c: AdminConfig) {
       return {
         id: a.id, naam: a.name, velden: m.velden, traag: !!m.traag, bewaard: er[a.id]?.at ?? null,
         /** De sleutel voor je servers kan dit hier ook: dan hoef je niets in te vullen. */
-        servers: !!m.metServers && !!c.providers[a.id],
+        servers: !!serversleutel(a, c.providers),
         /** Euro per maand voor zoveel GB, zoals op de prijslijst. */
         prijs: s.priceStep ? { gb: s.priceStep.gb, euro: s.priceStep.price } : s.pricePerGbMonth ? { gb: 100, euro: s.pricePerGbMonth * 100 } : null, btw: s.priceInfo?.vat === "excl",
         plekken: maakPlekken(a).map((r) => ({ id: r.id, naam: r.label, er: { backup: al.has(`${a.id}-${r.id}-backup`), werk: al.has(`${a.id}-${r.id}`) } })),
@@ -38,7 +38,7 @@ export function kiesVelden(c: AdminConfig, a: ProviderAdapter, invoer: Record<st
     if (x) uit[v.key] = x;
   }
   if (!Object.keys(uit).length) {
-    const er = c.console.sterk?.[a.id]?.velden ?? (m.metServers ? c.providers[a.id] : undefined);
+    const er = c.console.sterk?.[a.id]?.velden ?? serversleutel(a, c.providers);
     if (er) return { velden: { ...er }, nieuw: false };
   }
   const leeg = m.velden.find((v) => !v.optional && !uit[v.key]);

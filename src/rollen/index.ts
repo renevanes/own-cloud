@@ -5,6 +5,7 @@
  *   kosten       ziet alle kosten en stelt het budget en de vaste kosten in
  *   logboek      ziet wie waarbij kan en wat er gebeurde, en wijzigt niets
  *   onkosten     ziet goedgekeurde onkosten en houdt bij wat er is uitbetaald (src/onkosten)
+ *   tickets      helpt aan elk loket zonder eigen groep (src/tickets)
  *
  * Een nieuw recht: zet het hier bij Recht, met naam en uitleg bij BEHEER in src/rechten/lijst.ts, en bescherm de route met requireRecht("…").
  */
@@ -18,7 +19,7 @@ import { OWNER_ID, listUsers } from "../users.js";
 
 export { rolMet, rolVan, zetRol } from "../rechten/stand.js";
 export const ROLLEN_FEATURE = "rollen-v1";
-export type Recht = "kosten" | "logboek" | "onkosten";
+export type Recht = "kosten" | "logboek" | "onkosten" | "tickets";
 
 export const heeftRecht = (userId: number, recht: Recht) => userId === OWNER_ID || rechtVoor(userId, `recht-${recht}`)?.mag === true || helptNu(userId); // noodhulp leest mee zolang het open staat
 

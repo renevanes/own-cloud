@@ -64,6 +64,16 @@ test("verwijzen: naar een pagina en een taak, een nieuwe pagina onderweg, en de 
   await blad(ik).locator(".wiki-ding").first().click(); await expect(ik.locator("h1.wiki-titel, h2.wiki-titel")).toHaveText("Ketel op zolder"); await ik.locator(".wiki-voet summary", { hasText: "Verwijst hiernaartoe" }).click(); await expect(ik.locator(".wiki-voet")).toContainText("Welkom");
 });
 
+test("met tickets: van een pagina een ticket maken, en van een ticket een pagina", async () => {
+  await vraag(ik, "PUT", "/api/uitbreidingen/tickets", { aan: true, anderen: true }); const r = await ruimte(ik, "Storingen"), p = await maak(ik, r.id, "Printer", "Eerst uit en aan.");
+  await naar(ik, `#deel/wiki/${p.id}`); await menu(ik, "Ticket maken"); const f = ik.locator("#tkForm"); await expect(f).toContainText("Printer"); await f.locator("[name=titel]").fill("Printer pakt geen papier"); await f.locator("button.primary").click(); await expect(ik).toHaveURL(/#deel\/tickets\/\d+$/);
+  // Onder de pagina staat het ticket.
+  await naar(ik, `#deel/wiki/${p.id}`); await expect(ik.locator(".wiki-blad a[href^='#deel/tickets/']")).toHaveText(/Printer pakt geen papier/);
+  // Andersom: de tekst van het ticket wordt een pagina, die meteen opengaat en bij het ticket staat.
+  const t = await vraag(ik, "POST", "/api/tickets", { titel: "Scanner vastgelopen", tekst: "Stekker eruit helpt.", soort: "storing" }); await naar(ik, `#deel/tickets/${t.id}`); await ik.getByText("Meer doen").click(); await ik.getByText("Uitleg maken in de wiki").click(); await ik.locator("dialog[open]").getByRole("button", { name: "Maken" }).click();
+  await expect(veld(ik)).toHaveText("Stekker eruit helpt."); await klaar(ik); expect((await vraag(ik, "GET", `/api/tickets/${t.id}`)).dingen.map((d: { titel: string }) => d.titel)).toEqual(["Scanner vastgelopen"]);
+});
+
 test("samen: delen, tegelijk schrijven, een reactie, en wie alleen mag lezen", async ({ browser }) => {
   for (const n of ["Sanne", "Tim"]) await vraag(ik, "POST", "/api/users", { name: n, localpart: n.toLowerCase(), password: `${n.toLowerCase()}-password`, invite: false });
   const r = await ruimte(ik, "Ons huis"), p = await maak(ik, r.id, "Wifi", "Achter de tv."), uit = { wie: ik.locator("dialog[open]") }; await naar(ik, `#deel/wiki/r${r.id}`);

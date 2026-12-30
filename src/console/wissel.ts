@@ -36,7 +36,8 @@ import { adminProof, BACKUP_ROUTE, prepareStore, provisionFirstNode, readManifes
 import { makeStore, type StoreConfig } from "../cluster/stores.js";
 import { pickSize } from "./catalog.js";
 import { sleutelWerkt } from "../cluster/opslagmaken.js";
-import { KOPIE, koppelKopie } from "./kopie.js";
+import { opslagBij } from "./opslagbij.js";
+import { eigenOf, geefServersAccount, KOPIE, koppelKopie } from "./kopie.js";
 import { laatAdresVolgen, vergelijkDns } from "./adresvolgt.js";
 import { dunBackupsUit } from "./backupsuitdunnen.js";
 import { wisWeggegooid } from "./weggegooidwissen.js";
@@ -284,6 +285,7 @@ export async function wissel(actie: Actie, o: Opties): Promise<Uitkomst | null> 
     if (actie === "kopie-upcloud") {
       if (!ok) throw new Error("Je cloud antwoordt nu niet; er is niets veranderd. Kies 'status'.");
       await koppelKopie({ c, masterKey, wachtwoord: slot(o), velden: upVelden, naam: `eigen-cloud-${CLUSTER}`, url: o.opslagUrl, vraag: (body) => vraag(oudIp!, host, BACKUP_ROUTE, body), log: o.log, wachtMs: wacht, maxWachtMs: o.maxWachtMs ?? 45 * 60_000 });
+      await geefServersAccount({ c, masterKey, velden: upVelden, vraag: (body) => vraag(oudIp!, host, BACKUP_ROUTE, body), log: o.log, wachtMs: wacht });
       return { domein, draait: true, ip: oudIp! };
     }
     if (actie === "reserve" || actie === "reserve-upcloud") {
@@ -314,8 +316,9 @@ export async function wissel(actie: Actie, o: Opties): Promise<Uitkomst | null> 
     }
     if (actie === "opslagsoorten") return { domein, draait: await kijkOpslagsoorten(c.stores, o.log) };
     if (actie === "back-ups-uitdunnen") {
-      const uitgedund = await dunBackupsUit({ stores: c.stores, eigenaar: sleutel, opruimen: manifest.opruimen, log: o.log });
-      return { domein, draait: await wisWeggegooid({ stores: c.stores, eigenaar: sleutel, sleutel: keysFor(c).manifest!, keuze: manifest.weggegooid, log: o.log }) && uitgedund };
+      const eigenaar = async (s: StoreConfig) => (opslagBij(s) === "scaleway" ? sleutel : getAdapter("upcloud")!.storage!.maken!.eigenaar!(upVelden, s.accessKey!, s.endpoint));
+      const uitgedund = await dunBackupsUit({ stores: c.stores, eigenaar, opruimen: manifest.opruimen, log: o.log });
+      return { domein, draait: await wisWeggegooid({ stores: c.stores, eigenaar, sleutel: keysFor(c).manifest!, keuze: manifest.weggegooid, log: o.log }) && uitgedund };
     }
     if (actie === "overname-proef") {
       const data = actief.filter((n) => n.kind === "data" && n.ipv4 && n.status === "ready"), thuis = data.find((n) => n.provider === "scaleway"), ander = data.find((n) => n !== thuis);
@@ -409,7 +412,8 @@ export async function wissel(actie: Actie, o: Opties): Promise<Uitkomst | null> 
     const laatste = await readManifest(c) ?? manifest;
     // Je cloud ruimt servers op die hij niet kent bij aanbieders waarvan hij de sleutel heeft; de oude, uitgezette server hoort te
     // blijven. Bij Scaleway krijgt hij daarom geen enkele sleutel. De sleutel van Scaleway komt sowieso nooit op je server.
-    c.providers = naar === "upcloud" ? { upcloud: upVelden } : {};
+    // Had je cloud bij UpCloud al een eigen account voor zijn servers, dan houdt hij dat.
+    c.providers = naar === "upcloud" ? { upcloud: await eigenOf(c.providers.upcloud, upVelden) } : {};
     c.policy = { ...c.policy, minDataNodes: 1, witnesses: 0, placement: [{ provider: naar, region: nieuw.regio, size: maat.size, country: nieuw.beheer.country(nieuw.regio), kind: "data" }] };
     gestart = await provisionFirstNode(c, {
       provider: naar, region: nieuw.regio, size: maat.size, country: nieuw.beheer.country(nieuw.regio),

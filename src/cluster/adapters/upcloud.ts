@@ -5,6 +5,7 @@ import { telPosten } from "./rekening.js";
 import { WEG } from "../onderdelen/bij/weg.js";
 import { leesUpcloud } from "../onderdelen/bij/upcloud.js";
 import { upcAuth, upcBase } from "./upcloud-api.js";
+import { isServerAccount, serverAccount } from "./upcloud-account.js";
 import { upcloudMaakt } from "./upcloud-opslag.js";
 
 export { upcApi, upcAuth, upcBase } from "./upcloud-api.js";
@@ -317,6 +318,7 @@ export const upcloud: ProviderAdapter = {
       { id: "se-sto1", label: "Stockholm", country: "SE", city: "Stockholm" },
     ],
     create: (f) => new UpCloudProvider(f as never),
+    eigenAccount: (f, w) => serverAccount(f, w.cluster, w.wachtMs), isEigenAccount: isServerAccount,
     opruimen: { plek: WEG.upcloud, weg: (f, plek) => api(`${upcBase(f)}${plek}`, { method: "DELETE", headers: { authorization: upcAuth(f) } }) },
     onderdelen: (f, lees) => leesUpcloud((pad) => getJson(`${upcBase(f)}${pad}`, { authorization: upcAuth(f) }), lees),
     async fetchSizes(cfg, region) {

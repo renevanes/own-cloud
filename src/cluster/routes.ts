@@ -9,7 +9,7 @@ import { eerdere, voortgang } from "./voortgang.js";
 import { VERSION } from "../version.js";
 import { BACKUP_ROUTE, verifyAdminProof } from "./admin.js";
 import { zetDns } from "./adresvolgt.js";
-import { hoofdStand, stelReserveIn, type ReserveOpdracht } from "./reserve.js";
+import { hoofdStand, stelReserveIn, zetSleutel, type ReserveOpdracht } from "./reserve.js";
 import type { StoreConfig } from "./stores.js";
 import { mailPorts } from "./mailports.js";
 import { STANDAARD_KEUZES, alsKeuzes, plan as tijden, wijzig } from "./bijwerktijd.js";
@@ -53,13 +53,14 @@ export function clusterRoutes(app: FastifyInstance) {
    * Extra back-up koppelen vanuit "Mijn cloud" (src/console/mijncloud.ts). Ondertekend met de hoofdsleutel, net als
    * opdrachten over de clusterpoort; inloggen is niet nodig en alleen met een wachtwoord kom je er niet in.
    */
-  app.post<{ Body: { store?: StoreConfig; weg?: string; reserve?: ReserveOpdracht; hoofd?: { id?: string }; dns?: unknown; proof?: { ts: number; mac: string } } }>(BACKUP_ROUTE, { bodyLimit: 16 * 1024 }, async (req, reply) => {
+  app.post<{ Body: { store?: StoreConfig; weg?: string; reserve?: ReserveOpdracht; hoofd?: { id?: string }; dns?: unknown; sleutel?: { id: string; velden: Record<string, string> }; proof?: { ts: number; mac: string } } }>(BACKUP_ROUTE, { bodyLimit: 16 * 1024 }, async (req, reply) => {
     if (!svc?.db || !svc.cfg.masterKey) return reply.code(400).send({ error: "Geen cluster" });
-    const { store, weg, reserve, hoofd, dns, proof } = req.body ?? {};
-    if (typeof proof?.ts !== "number" || typeof proof.mac !== "string" || !verifyAdminProof(svc.cfg.masterKey, typeof weg === "string" ? { weg } : reserve ? { reserve } : hoofd ? { hoofd } : dns ? { dns } : store, proof)) return reply.code(403).send({ error: "Niet ondertekend" });
+    const { store, weg, reserve, hoofd, dns, sleutel, proof } = req.body ?? {};
+    if (typeof proof?.ts !== "number" || typeof proof.mac !== "string" || !verifyAdminProof(svc.cfg.masterKey, typeof weg === "string" ? { weg } : reserve ? { reserve } : hoofd ? { hoofd } : dns ? { dns } : sleutel ? { sleutel } : store, proof)) return reply.code(403).send({ error: "Niet ondertekend" });
     if (typeof weg === "string") return svc.unlinkStore(weg);
     if (reserve) return stelReserveIn(svc, reserve);
     if (dns) return zetDns(svc, dns);
+    if (sleutel) return zetSleutel(svc, sleutel);
     if (hoofd) return hoofdStand(svc, typeof hoofd.id === "string" ? hoofd.id : undefined);
     if (!store || !["backup", "replica"].includes(store.purpose) || store.type !== "s3" || !store.name || !store.endpoint || !store.bucket || !store.accessKey || !store.secretKey) return reply.code(400).send({ error: "Ongeldige opslag" });
     return svc.linkBackup(store);

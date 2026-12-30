@@ -5,11 +5,11 @@
  * ondertekend is, ook als iemand anders ooit ons adres overneemt.
  */
 import crypto from "node:crypto";
-import { config } from "../config.js";
+import { slotsleutel } from "../slotsleutel.js";
 import { getSetting, setSetting } from "../db.js";
 import { openJson, sealJson } from "../cluster/crypto.js";
 
-const SLEUTEL = "verbonden_sleutel", slot = () => crypto.createHash("sha256").update(`verbonden:${config.sessionSecret}`).digest();
+const SLEUTEL = "verbonden_sleutel", slot = () => slotsleutel("verbonden");
 /** Klokken lopen niet precies gelijk. */
 export const GELDIG_MS = 5 * 60_000;
 

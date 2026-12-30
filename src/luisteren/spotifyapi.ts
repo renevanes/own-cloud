@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { config } from "../config.js";
+import { slotsleutel } from "../slotsleutel.js";
 import { open, seal } from "../cluster/crypto.js";
 import { db } from "../db.js";
 import { fail } from "./basis.js";
@@ -15,7 +15,7 @@ export const RECHTEN = "playlist-read-private playlist-read-collaborative playli
 export interface Koppeling { user_id: number; client_id: string; sleutel: string | Buffer | null; rechten: string; spotify_id: string; naam: string; gekoppeld: number; volgende: number; gelukt: number | null; fout: string | null }
 export const koppelingVan = (me: number) => db.prepare("SELECT * FROM spotify_koppeling WHERE user_id = ?").get(me) as Koppeling | undefined;
 
-const key = () => crypto.createHash("sha256").update(`spotify:${config.sessionSecret}`).digest(), aad = (me: number) => `spotify:${me}`;
+const key = () => slotsleutel("spotify"), aad = (me: number) => `spotify:${me}`;
 const uur = new Map<number, { sleutel: string; tot: number }>();
 export const vergeet = (me: number) => { uur.delete(me); };
 export const OPNIEUW = "Spotify vraagt om opnieuw te koppelen";

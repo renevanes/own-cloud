@@ -35,6 +35,7 @@ function plek(p) {
     if (f.aantal === 1) zin.push(weg ? `1 weggegooid bestand is weg, ${mbStr(f.bytes)}.` : `1 weggegooid bestand kan weg, ${mbStr(f.bytes)}.`);
     else if (f.aantal) zin.push(weg ? `${f.aantal} weggegooide bestanden zijn weg, samen ${mbStr(f.bytes)}.` : `${f.aantal} weggegooide bestanden kunnen weg, samen ${mbStr(f.bytes)}.`);
   }
+  if ((p.stand === "kan" || weg) && p.resten?.aantal) zin.push(weg ? `Resten van oefeningen zijn weg, samen ${mbStr(p.resten.bytes)}.` : `Resten van oefeningen kunnen weg, samen ${mbStr(p.resten.bytes)}.`);
   if (p.oudste && p.stand !== "fout") zin.push(p.blijft === 1 ? `1 back-up blijft, van ${dag(p.oudste)}.` : `${p.blijft} back-ups blijven. De oudste is van ${dag(p.oudste)}.`);
   return `<li><span class="flag">${FLAGS[p.land] ?? icoon("opslag")}</span><b>${esc(p.naam)}</b><span class="sub">${zin.join(" ")}</span></li>`;
 }
@@ -45,14 +46,16 @@ function teken(r) {
   if (s.fase === "wissen") { zet("Bezig met opruimen", "Dat kan een paar minuten duren. Houd Beheer open.", `<progress aria-label="Bezig met opruimen"></progress>`); return volg(); }
   if (s.fout) return zet("Opruimen kan nu niet", "", `<p class="msg err" role="alert">${esc(s.fout)}</p><div class="actions"><button type="button" class="btn primary" id="weer">Opnieuw kijken</button>${terug}</div>`);
   if (s.fase === "klaar") {
-    const mis = s.plekken.some((p) => p.stand === "fout");
+    const mis = s.plekken.some((p) => p.stand === "fout"), rest = s.plekken.some((p) => p.stand === "kan");
+    if (rest && !mis) return zet("De eerste zijn opgeruimd", "De rest staat bij een andere aanbieder.", `${lijst}<div class="actions"><button type="button" class="btn primary" id="weer">Verder met de rest</button>${terug}</div>`);
     return zet(mis ? "Niet alles is opgeruimd" : "Je back-ups zijn opgeruimd", "", `${lijst}<div class="actions">${mis ? `<button type="button" class="btn primary" id="weer">Opnieuw kijken</button>` : ""}${terug}</div>`);
   }
   const keuzes = [s.schema === "uit" ? "Je cloud bewaart nu alle back-ups. Hoe lang ze blijven kies je in je cloud, bij Back-ups." : s.schema === "straks" ? "Je keuze bij Back-ups is van vandaag, en gaat morgen in." : "",
     s.dagen ? "" : "Weggegooide bestanden blijven nu altijd in je back-ups. Hoe lang ze blijven kies je in je cloud, bij Regels."].filter(Boolean).map((z) => `<p class="muted">${z}</p>`).join("");
   const lead = "Je cloud mag deze back-ups niet wissen. Zo kan een inbreker ze ook niet weggooien. Jij kunt het wel, met je sterke sleutel.";
   if (!s.plekken.some((p) => p.stand === "kan")) return zet("Back-ups opruimen", lead, `${lijst}${keuzes}<div class="actions"><button type="button" class="btn" id="weer">Opnieuw kijken</button>${terug}</div>`);
-  zet("Back-ups opruimen", lead, `${lijst}${keuzes}<form class="fields" id="f">${sleutelVak(a, r.kan, anders)}
+  const meer = new Set(s.plekken.filter((p) => p.stand === "kan").map((p) => p.bij)).size > 1 ? `<p class="muted">Dit gaat per aanbieder, met een eigen sleutel. We beginnen met ${esc(a.naam)}.</p>` : "";
+  zet("Back-ups opruimen", lead, `${lijst}${keuzes}${meer}<form class="fields" id="f">${sleutelVak(a, r.kan, anders)}
       <p class="msg" role="status"></p><div class="actions" style="margin:0"><button class="btn primary">Voorgoed weghalen</button>${terug}</div></form>`);
   const f = $("#f"), opnieuw = () => void renderOpruimen().catch((e) => formMsg(f, e.message));
   koppelSleutel(f, a, () => { anders = true; opnieuw(); }, opnieuw);

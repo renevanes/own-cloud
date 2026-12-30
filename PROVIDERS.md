@@ -272,13 +272,18 @@ In de app, bij *Aanbieders*, zet de eigenaar een aanbieder naar zijn hand (`src/
 - **Opslag koppelen**: een extra back-up bij elke aanbieder met opslag, met wachtwoord en alleen als schrijven en teruglezen lukt. Heeft de locatie een goedkopere soort, dan kan het ook als
   werkopslag (`purpose: "replica"`): zonder versies en slot, zodat wat er al staat later goedkoper kan worden gezet.
 - **Opslag maken**: bij Scaleway en UpCloud maakt je cloud de opslag helemaal zelf (`storage.maken`, `src/cluster/opslagmaken.ts`). De eigenaar vult één keer een sterke sleutel in. Bij Scaleway
-  komt er een eigen project met een sleutel die alleen daar iets mag, en bij een back-up niets mag wissen; UpCloud kan het met het token voor de servers. De sterke sleutel staat alleen in
+  komt er een eigen project met een sleutel die alleen daar iets mag, en bij een back-up niets mag wissen. Bij UpCloud krijgt elke back-up een eigen gebruiker met een beleid waarmee je cloud alleen
+  kan lezen en toevoegen, en staan oude versies aan (`alleenToevoegen` bij de opslag); of wissen echt niet lukt wordt geprobeerd, niet aangenomen. De sterke sleutel staat alleen in
   het geheugen van de server die bezig is (`opslagbezig.ts`), nooit in een instelling, taak of logboek. De kern gebruikt niets van een server, zodat de console in de app hem ook kan draaien.
   De bucket krijgt per plek steeds dezelfde naam: wie later terugkomt, gebruikt wat er nog staat. `weg` haalt opslag met precies die naam weer helemaal weg; dat gebruikt alleen de oefening
   met overstappen (CLUSTER.md), voor opslag die ze zelf maakte. Kan een nieuwe aanbieder dit ook met de sleutel voor de servers (`metServers`), vul `weg` dan in.
   In Beheer kan hetzelfde (*Opslag*, *Opslag laten maken*; `src/console/opslaglaten.ts`), zonder dat de sterke sleutel langs je cloud gaat. Wie wil, bewaart hem daar in de kluis (`console.sterk`):
   dan staat hij ook in `kluis.enc`, maar nooit in `admin-config.enc` of op een server. Werk dat na het antwoord doorloopt, gebruikt `doorgaan` (`src/console/bezig.ts`) en `nu()` van de kluis.
-- **Oude back-ups opruimen**: waar de sleutel van je cloud niets mag wissen (Scaleway), doet de eigenaar het in Beheer (*Instellingen*, *Back-ups opruimen*; `src/console/opruimen.ts`). Eerst laat
+- **Een back-up die er al staat op slot** (*Opslag*, *Back-up op slot zetten* in Beheer; `src/console/opslot.ts`, en `kopie-upcloud` in MIJN-CLOUD.md): je cloud krijgt een nieuwe sleutel die alleen kan lezen en
+  toevoegen, en waar de sleutel voor de servers ook bij de opslag kan, een eigen account voor de servers (`servers.eigenAccount`). Eerst staat alles klaar en is het geprobeerd, dan neemt je cloud het over, en
+  dan pas gaat de vorige sleutel weg. Geeft je cloud halverwege geen antwoord, dan blijven beide sleutels werken en onthoudt de kluis welke nog weg moet (`console.vorigeSleutels`). Een nieuwe aanbieder vult
+  `storage.maken.opSlot` in.
+- **Oude back-ups opruimen**: waar de sleutel van je cloud niets mag wissen, doet de eigenaar het in Beheer (*Instellingen*, *Back-ups opruimen*; `src/console/opruimen.ts`). Eerst laat
   Beheer met de gewone sleutel zien wat er per opslagplaats weg mag, hoeveel back-ups er blijven en van wanneer de oudste is. Pas na een ja gaat precies dat weg, met de sterke sleutel. Wat weg mag volgt uit de
   keuze bij Back-ups en Regels, die je cloud in `manifest.enc` zet. Geeft je cloud geen antwoord, dan gaat er niets weg. Een andere aanbieder met zo'n beperkte sleutel vult `storage.maken.eigenaar` in.
 - **Loskoppelen** kan met elke opslag, ook als die niet in de app is gekoppeld: alleen als alles in genoeg andere staat en daaruit bewezen terug te halen is. Bij de aanbieder wordt niets gewist.
@@ -408,7 +413,7 @@ Wat elke controle gebruikt (allemaal GET; bij Azure en Google vooraf één POST 
 - **Servers**: Amsterdam, Frankfurt, Helsinki, Stockholm; labels `cluster`, `node`, `kind`.
 - **Opslag**: Managed Object Storage met een eigen endpoint (de gebruiker plakt het endpoint).
 - **DNS**: UpCloud heeft geen DNS-dienst.
-- **Sleutel**: UpCloud Hub → Account → API-tokens; zet API-toegang aan voor het account.
+- **Sleutel**: UpCloud Hub → Account → API-tokens; zet API-toegang aan voor het account. Je servers krijgen daarna liefst een eigen subaccount (`upcloud-account.ts`): dat ziet de servers, en niet de opslag.
 - **Beperkingen**: de plannen-API geeft geen prijzen; de console toont "prijs onbekend".
 
 ### Exoscale (Zwitserland)

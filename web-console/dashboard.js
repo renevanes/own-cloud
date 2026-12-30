@@ -3,6 +3,7 @@ import { europeMap } from "/shared/europe.js";
 import { icoon } from "/shared/iconen.js";
 import { inGebruik, nuHtml } from "/shared/soevereiniteit.js";
 import { adresNoot, koppelAdres } from "./adreswijzer.js";
+import { nieuwNoot } from "./nieuwesleutels.js";
 import { bedenktijdRegel, renderAbo } from "./abonnement.js";
 import { $, api, busy, checkButton, esc, eur, eurStr, FLAGS, mbStr, NATIVE, openCheckout, placeName, root, time } from "./basis.js";
 import { renderAanbiederTeaser } from "./hub-regels.js";
@@ -141,6 +142,9 @@ export const serverLijst = (nodes) => `<h2>Servers</h2>
         <span class="sub">${n.kind === "witness" ? "Witness, beslist mee bij storingen" : n.isLeader ? "Dataserver, leidt nu" : "Dataserver, houdt alles bij"}${n.status !== "ready" ? ` · ${esc({ provisioning: "wordt aangemaakt", syncing: "haalt gegevens op", removing: "wordt opgeheven", asleep: "slaapt" }[n.status] ?? n.status)}` : ""}${n.monthly_cost && !huurt() ? ` · ${eur(n.monthly_cost)} p/m` : ""}</span></li>`).join("") : `<li><span></span><span class="muted">Nog geen servers</span></li>`}</ul>`;
 export const gebeurd = (s, hoeveel = 10) => (s.live?.events?.length ? `<h2>Wat er gebeurde</h2><ul class="events">${s.live.events.slice(0, hoeveel).map((e) => `<li class="${e.level}"><time>${time(e.ts)}</time>${esc(e.message)}</li>`).join("")}</ul>` : "");
 
+/** Ook als je cloud gewoon draait: dan ga je ergens anders verder met een back-up van ervoor (verder.js). */
+const inbraak = (s) => (["awake", "blocked"].includes(s.state) ? `<a class="btn" href="#verder">Er is ingebroken</a>` : "");
+
 let sawLaunching = false;
 /** Op de telefoon: zodra de nieuwe cloud klaar is meteen erheen, ingelogd en op Mail (de app logt zelf in). */
 export function openAlsKlaar(s) {
@@ -200,11 +204,11 @@ export async function renderDash() {
     openAlsKlaar(s);
     // Op de telefoon staan onderhoud en versies in een uitklapblok, zodat het overzicht op één scherm past.
     side.innerHTML = `
-      <h1>${TITEL[s.state]}</h1>${s.live?.update?.current ? `<p class="cloudversie">Cloudversie <b>${esc(s.live.update.current)}</b></p>` : ""}<p class="state">${zin(s, nodes)}</p>${adresNoot(s.adres)}
+      <h1>${TITEL[s.state]}</h1>${s.live?.update?.current ? `<p class="cloudversie">Cloudversie <b>${esc(s.live.update.current)}</b></p>` : ""}<p class="state">${zin(s, nodes)}</p>${adresNoot(s.adres)}${nieuwNoot(s)}
       <div class="actions">
         ${openKnop(s)}${wekKnop(s)}${["asleep", "unreachable"].includes(s.state) ? `<a class="btn" href="#verder">Ergens anders verder</a>` : ""}
         ${s.state === "awake" && s.live?.update?.available && !s.live.update.running ? `<button class="btn" id="upd">Bijwerken naar ${esc(s.live.update.available)}</button>` : ""}
-        ${tel ? "" : onderhoud(s)}
+        ${tel ? "" : onderhoud(s) + inbraak(s)}
         <a class="btn" href="#wachtwoorden">Wachtwoorden</a>
         ${NATIVE ? "" : `<a class="btn" href="/api/download-db" download>Database downloaden</a>`}
         <a class="btn" href="#opslag">Instellingen</a>
@@ -214,7 +218,7 @@ export async function renderDash() {
       ${tel ? `<p class="msg" id="dmsg"></p>` : versies(s)}
       ${serverLijst(nodes)}
       ${gebeurd(s)}
-      ${tel ? `<h2>Back-up, slapen en versie</h2><div class="actions">${onderhoud(s)}</div>${versies(s)}` : `<p class="msg" id="dmsg"></p>`}`;
+      ${tel ? `<h2>Back-up, slapen en versie</h2><div class="actions">${onderhoud(s)}${inbraak(s)}</div>${versies(s)}` : `<p class="msg" id="dmsg"></p>`}`;
     foldPhone(side, ["Opstarten"]);
     koppelKnoppen(draw);
     koppelAdres(s.adres);

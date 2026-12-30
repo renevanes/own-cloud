@@ -26,6 +26,7 @@ const BEHEER: Punt[] = [
   { id: "recht-kosten", soort: "beheer", naam: "Kosten bekijken en regelen", icoon: "euro", uitleg: "Alle kosten van de cloud, het budget en de vaste kosten." },
   { id: "recht-logboek", soort: "beheer", naam: "Toegang en logboek bekijken", icoon: "oog", uitleg: "Wie waarbij kan en wat er gebeurde, zonder iets te wijzigen." },
   { id: "recht-onkosten", soort: "beheer", naam: "Onkosten uitbetalen", icoon: "bon", uitleg: "Goedgekeurde onkosten zien en bijhouden wat er is uitbetaald." },
+  { id: "recht-tickets", soort: "beheer", naam: "Tickets oplossen", icoon: "hulp", uitleg: "Tickets zien en oplossen van elk loket zonder eigen groep." },
 ];
 /** Een app uit src/gebruik alleen als hij in deze cloud aan staat; `ook`: of als hij hier in staat. */
 export const punten = (ook: Keuzes = {}): Punt[] => [

@@ -8,7 +8,7 @@ import { storedUpTo } from "./backup.js";
 import { backuptestStap, zelfdeTest } from "./backuptest.js";
 import { imageUrls, userData } from "./cloudinit.js";
 import { isNotLeader } from "./fence.js";
-import type { Placement } from "./config.js";
+import { startvak, type Placement } from "./config.js";
 import { opvolger } from "./opvolger.js";
 import { herstartStap } from "./herstart.js";
 import { neemNaamMee } from "./onderdelen/namen.js";
@@ -225,7 +225,7 @@ const STEPS: Record<JobType, Step> = {
       }
       const conf = svc.nodeConfig({ id: n.id, kind: n.kind, provider: n.provider, clusterUrl: n.cluster_url!, apiUrl: n.api_url ?? undefined, ipv4: n.ipv4 ?? undefined, ipv6: n.ipv6 ?? undefined }, s.token);
       (conf as { selfInfo?: unknown }).selfInfo = { provider: n.provider, region: n.region, size: n.size, serverId: n.server_id, country: n.country };
-      await store.put(`bootstrap/${n.id}.enc`, sealJson(svc.bootstrapKey(s.token), conf, "bootstrap"));
+      await store.put(`bootstrap/${n.id}.enc`, sealJson(svc.bootstrapKey(s.token), conf, startvak(conf)));
       return { state: { ...s, step: "wait" } };
     }
 
