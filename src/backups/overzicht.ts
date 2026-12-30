@@ -3,6 +3,7 @@ import { bekend, inhoud } from "../cluster/backupkaart.js";
 import { keuzes, schemaVoor, UREN, type Keuzes } from "../cluster/backupkeuzes.js";
 import { DAG, KEUZES, PROFIELEN, UUR, doetMee, kanRuilen, kies, naVerloop, profielVan, volNa, type Reden, type Schema, type Stuk, type Wijzigingen } from "../cluster/bewaarschema.js";
 import { klasse, type Laag } from "../cluster/lagen.js";
+import { kan as kanLangslot, kanSlot, langslot, MAANDEN } from "../cluster/langslot.js";
 import { HOOGUIT, lijst as losse, magWeg, type Los } from "../cluster/lossebackups.js";
 import type { ClusterService } from "../cluster/service.js";
 import { kenmerk, type ObjectStore } from "../cluster/stores.js";
@@ -68,13 +69,24 @@ function losBeeld(svc: ClusterService, r: Los, nu: number) {
   };
 }
 
+/** Elke maand een back-up die niemand kan openen: de keuze, en per opslagplaats tot wanneer hij vaststaat en hoe ver de bestanden zijn. */
+async function langBeeld(svc: ClusterService, nu: number) {
+  if (!kanLangslot()) return null;
+  const rijen = losse(svc.db!).filter((r) => r.voorNiemand && !magWeg(r, nu)), noem = plekNaam(svc);
+  const plekken = await Promise.all(svc.stores.filter((s) => s.purpose === "backup" && !s.config.eigen).map(async (s) => {
+    const id = kenmerk(s.config), { naam, land } = noem(s.name), er = rijen.map((r) => ({ r, p: r.plekken[id] })).filter((x) => x.p), klaar = er.find((x) => x.p.stand === "klaar"), m = klaar?.p.mee, kan = await kanSlot(s, nu) && er[0]?.p.fout !== "slot";
+    return { id, naam, land, kan: kan || !!klaar, tot: klaar?.p.slotTot || null, moment: klaar?.r.moment || null, bezig: er[0]?.p.stand === "wacht", fout: er[0]?.p.fout ?? null, /** Zijn alle bestanden ook vast? `wacht`: zoveel volgen er nog. */ bestanden: !m ? "bezig" : m.mag === false ? "nee" : m.klaar ? "klaar" : m.wacht !== undefined ? "deels" : "bezig", wacht: m?.wacht ?? 0 };
+  }));
+  return { maanden: langslot(svc), keuzes: MAANDEN, plekken, volgende: rijen[0] ? rijen[0].gevraagd + 30 * DAG : null };
+}
+
 export async function overzicht(svc: ClusterService, nu = Date.now()) {
   const k = keuzes(svc), pol = svc.policy(), t = taakStand("backup");
   return {
     enabled: true as const, profielen: PROFIELEN, keuzes: KEUZES, uren: { nu: pol.snapshotEveryHours, eigen: k.uren, keuzes: UREN }, schema: k.standaard, profiel: profielVan(k.standaard), gekozen: k.gekozen, vanaf: k.vanaf > nu ? k.vanaf : null,
     laatste: svc.lastSnapshotAt || null, volgende: svc.lastSnapshotAt ? svc.lastSnapshotAt + pol.snapshotEveryHours * UUR : null,
     bezig: !!t.bezig || t.inRij || !!svc.db!.prepare("SELECT 1 FROM cluster_jobs WHERE type = 'snapshot' AND status IN ('pending','running')").get(),
-    plekken: await Promise.all(svc.stores.map((s) => plek(svc, s, k))), los: losse(svc.db!).map((r) => losBeeld(svc, r, nu)), hooguit: HOOGUIT,
+    plekken: await Promise.all(svc.stores.map((s) => plek(svc, s, k))), los: losse(svc.db!).filter((r) => !r.voorNiemand).map((r) => losBeeld(svc, r, nu)), langslot: await langBeeld(svc, nu), hooguit: HOOGUIT,
     weggegooid: weggegooid(svc, plekNaam(svc)),
   };
 }
@@ -102,6 +114,6 @@ export async function lijst(svc: ClusterService, { voor = Infinity, alleen, plek
   const alle = [...per.values()].filter((r) => r.at < voor && (alleen === "los" ? los.has(r.naam) : alleen === "ouder" ? [...r.waarom].some((w) => w !== "recent" && w !== "begin") : true)).sort((a, b) => b.at - a.at), dooi = await ontdooid(svc);
   return {
     aantal: alle.length, stil,
-    lijst: alle.slice(0, PER_KEER).map((r) => { const l = los.get(r.naam); return { ...r, waarom: [...r.waarom], los: l ? { id: l.id, naam: l.naam, tot: l.tot || null } : null, plekken: r.plekken.map((p) => ({ ...p, dooi: dooi[`${p.id}/${r.naam}`] ?? null })) }; }),
+    lijst: alle.slice(0, PER_KEER).map((r) => { const l = los.get(r.naam); return { ...r, waarom: [...r.waarom], los: l ? { id: l.id, naam: l.naam, tot: l.tot || null, maand: l.voorNiemand } : null, plekken: r.plekken.map((p) => ({ ...p, dooi: dooi[`${p.id}/${r.naam}`] ?? null })) }; }),
   };
 }

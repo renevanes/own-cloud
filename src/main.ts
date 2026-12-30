@@ -51,7 +51,7 @@ async function restoreIfNeeded(cfg: import("./cluster/config.js").ClusterConfig)
     console.warn(`📦 Oude database bewaard in ${dir}`);
   }
   const { voorHerstel } = await import("./cluster/herkomst.js");
-  const { restoreFromAny, listSnapshots } = await import("./cluster/backup.js");
+  const { restoreFromAny, listAlle } = await import("./cluster/backup.js");
   const { keysFor } = await import("./cluster/config.js");
   const stores = voorHerstel(cfg);
   const keys = keysFor(cfg);
@@ -64,7 +64,7 @@ async function restoreIfNeeded(cfg: import("./cluster/config.js").ClusterConfig)
     const hasData = (["messages", "events", "photos", "files"] as const).some((t) => { try { return !!d.prepare(`SELECT 1 FROM ${t} LIMIT 1`).get(); } catch { return false; } });
     d.close();
     let backupExists = false;
-    if (!replicated) for (const s of stores) { try { if ((await listSnapshots(s)).length) { backupExists = true; break; } } catch { /* */ } }
+    if (!replicated) for (const s of stores) { try { if ((await listAlle(s)).length) { backupExists = true; break; } } catch { /* */ } }
     if (replicated || !backupExists) { fs.rmSync(marker, { force: true }); return; }
     const dir = path.join(DATA_DIR, "orphans", `onvolledig-${Date.now()}`);
     fs.mkdirSync(dir, { recursive: true });

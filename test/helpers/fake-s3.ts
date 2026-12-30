@@ -1,11 +1,11 @@
 /**
  * Een heel kleine S3-nepserver (path-style, zonder handtekeningcontrole) voor tests van de beheerconsole:
- * buckets aanmaken/verwijderen, versiebeheer, object-lock in GOVERNANCE-modus en ListObjectVersions.
+ * buckets aanmaken/verwijderen, versiebeheer, object-lock (GOVERNANCE en COMPLIANCE) en ListObjectVersions.
  */
 import crypto from "node:crypto";
 import http from "node:http";
 
-type Version = { id: string; body: Buffer | null; lockedUntil: number; klasse?: string; at?: number; /** Vanaf dan is het uit het archief te lezen. */ terug?: number };
+type Version = { id: string; body: Buffer | null; lockedUntil: number; /** Een slot dat niemand kan openen (COMPLIANCE). */ vast?: boolean; klasse?: string; at?: number; /** Vanaf dan is het uit het archief te lezen. */ terug?: number };
 type Bucket = { lock: boolean; versioning: boolean; retentionDays: number; objects: Map<string, Version[]> };
 const dicht = (v: Version) => v.klasse === "GLACIER" && (v.terug === undefined || v.terug > Date.now());
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -14,7 +14,7 @@ const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 function actie(m: string, key: string, q: URLSearchParams): string {
   if (!key) return `s3:${m === "DELETE" ? "DeleteBucket" : q.has("versioning") ? `${m === "PUT" ? "Put" : "Get"}BucketVersioning` : q.has("object-lock") ? `${m === "PUT" ? "Put" : "Get"}BucketObjectLockConfiguration` : q.has("versions") ? "ListBucketVersions" : m === "PUT" ? "CreateBucket" : "ListBucket"}`;
   const v = q.has("versionId") ? "Version" : "";
-  return `s3:${m === "DELETE" ? `DeleteObject${v}` : m === "PUT" ? "PutObject" : m === "POST" ? "RestoreObject" : `GetObject${v}`}`;
+  return `s3:${m === "DELETE" ? `DeleteObject${v}` : m === "PUT" ? (q.has("retention") ? "PutObjectRetention" : "PutObject") : m === "POST" ? "RestoreObject" : `GetObject${v}`}`;
 }
 
 export function fakeS3() {
@@ -23,7 +23,7 @@ export function fakeS3() {
   /** `hangt`: geen antwoord geven, zoals bij een storing. `ingetrokken`: toegangssleutels die niet meer werken.
    *  `bestandMs`: zo lang duurt het voordat een bestand (mail, foto) is aangenomen. Wijzigingen in de database gaan gewoon door.
    *  `traag`: waar hij met dit verzoek op wacht. */
-  const st = { /** Wat een sleutel mag (uit fake-servers.ts); undefined: die sleutel is er niet. */ mag: null as null | ((sleutel: string, actie: string, bucket: string) => boolean | undefined), /** Wie wat deed: "PUT bucket sleutel". */ wie: new Set<string>(), hangt: false, /** Buckets die een slot per bestand weigeren, zoals een aanbieder zonder object-lock. */ geenSlot: new Set<string>(), /** Buckets die oude versies niet laten zien. */ geenVersies: new Set<string>(), /** Buckets waar de sleutel mag lezen en toevoegen, maar niets wissen. */ nietWissen: new Set<string>(), /** Wie daar toch mag wissen: de sleutel van de eigenaar. */ eigenaar: new Set<string>(), /** Zoveel oude versies per antwoord op ListObjectVersions. */ versiesPerBlad: 1000, bestandMs: 0, /** Zo lang duurt het voordat iets uit het archief te lezen is. */ terugMs: 0, ingetrokken: new Set<string>(), traag: (_methode: string, _bucket: string, _key: string): Promise<void> | null => null,
+  const st = { /** Wat een sleutel mag (uit fake-servers.ts); undefined: die sleutel is er niet. */ mag: null as null | ((sleutel: string, actie: string, bucket: string) => boolean | undefined), /** Wie wat deed: "PUT bucket sleutel". */ wie: new Set<string>(), hangt: false, /** Mag een gewoon slot meteen een slot worden dat niemand kan openen? Niet elke aanbieder doet dat. */ slotRuil: false, /** Buckets die een slot per bestand weigeren, zoals een aanbieder zonder object-lock. */ geenSlot: new Set<string>(), /** Buckets die oude versies niet laten zien. */ geenVersies: new Set<string>(), /** Buckets waar de sleutel mag lezen en toevoegen, maar niets wissen. */ nietWissen: new Set<string>(), /** Wie daar toch mag wissen: de sleutel van de eigenaar. */ eigenaar: new Set<string>(), /** Zoveel oude versies per antwoord op ListObjectVersions. */ versiesPerBlad: 1000, bestandMs: 0, /** Zo lang duurt het voordat iets uit het archief te lezen is. */ terugMs: 0, ingetrokken: new Set<string>(), traag: (_methode: string, _bucket: string, _key: string): Promise<void> | null => null,
     /** Alleen schrijven als er nog staat wat je las: `goed`, `negeert` (schrijft altijd, zoals een aanbieder die het niet kent) of `los` (kijkt wel, maar twee tegelijk lukken allebei). */
     voorwaarde: "goed" as "goed" | "negeert" | "los", /** Wil het merk zonder aanhalingstekens. */ kaal: false };
   const merk = (b: Buffer) => crypto.createHash("md5").update(b).digest("hex");
@@ -88,14 +88,22 @@ export function fakeS3() {
       const klasse = req.headers["x-amz-storage-class"] as string | undefined, bron = req.headers["x-amz-copy-source"] as string | undefined;
       const wil = Date.parse(String(req.headers["x-amz-object-lock-retain-until-date"] ?? "")) || 0;
       if (wil && (st.geenSlot.has(bucketName) || !b.lock)) return err(400, "InvalidRequest");
+      const vast = wil > 0 && req.headers["x-amz-object-lock-mode"] === "COMPLIANCE";
       const slot = wil || (b.retentionDays ? Date.now() + b.retentionDays * 86400_000 : 0);
       if (req.method === "PUT" && bron) {
         const [pad2, welke] = bron.split("?versionId="), oud = buckets.get(pad2.split("/")[1])?.objects.get(decodeURIComponent(pad2.split("/").slice(2).join("/"))), o = welke ? oud?.find((x) => x.id === decodeURIComponent(welke)) : oud?.at(-1);
         if (!o?.body) return err(404, "NoSuchKey");
         if (dicht(o)) return err(403, "ObjectNotInActiveTierError");
-        const v = { id: b.versioning ? `v${++n}` : "null", body: o.body, lockedUntil: slot, klasse, at: Date.now() };
+        const v = { id: b.versioning ? `v${++n}` : "null", body: o.body, lockedUntil: slot, vast, klasse, at: Date.now() };
         b.objects.set(key, b.versioning ? [...vs, v] : [v]);
         return send(200, "<CopyObjectResult/>");
+      }
+      if (req.method === "PUT" && u.searchParams.has("retention")) {
+        const o = u.searchParams.has("versionId") ? vs.find((x) => x.id === u.searchParams.get("versionId")) : vs.at(-1), tot = Date.parse(/<RetainUntilDate>([^<]+)/.exec(body.toString())?.[1] ?? ""), voorNiemand = /<Mode>COMPLIANCE</.test(body.toString());
+        if (!o?.body) return err(404, "NoSuchKey");
+        if (st.geenSlot.has(bucketName) || !b.lock || req.headers["content-md5"] !== crypto.createHash("md5").update(body).digest("base64") || !(tot > Date.now())) return err(400, "InvalidRequest");
+        if (o.lockedUntil > Date.now() && (o.vast ? !voorNiemand || tot < o.lockedUntil : tot < o.lockedUntil || (voorNiemand && !st.slotRuil))) return err(403, "AccessDenied");
+        o.lockedUntil = tot; o.vast = voorNiemand; return send(200);
       }
       if (req.method === "PUT" && st.bestandMs && /(^|\/)blobs\//.test(key)) return void setTimeout(zet, st.bestandMs);
       if (req.method === "PUT") return zet();
@@ -103,7 +111,7 @@ export function fakeS3() {
         // Zoals het echte S3: een Content-MD5 moet kloppen, en is verplicht in een bucket met object-lock.
         const md5 = req.headers["content-md5"];
         if (md5 ? md5 !== crypto.createHash("md5").update(body).digest("base64") : b.lock) return err(400, "BadDigest");
-        const v = { id: b.versioning ? `v${++n}` : "null", body, lockedUntil: slot, klasse, at: Date.now() }, zetNeer = () => {
+        const v = { id: b.versioning ? `v${++n}` : "null", body, lockedUntil: slot, vast, klasse, at: Date.now() }, zetNeer = () => {
           b.objects.set(key, b.versioning ? [...(b.objects.get(key) ?? []), v] : [v]);
           res.writeHead(200, { etag: `"${merk(body)}"` }); res.end();
         };
@@ -121,14 +129,14 @@ export function fakeS3() {
       // Een stuk vanaf het begin.
       const tot = req.method === "GET" && cur?.body ? /^bytes=0-(\d+)$/.exec(req.headers.range ?? "")?.[1] : undefined;
       if (tot) { res.writeHead(206); return void res.end(cur!.body!.subarray(0, Number(tot) + 1)); }
-      if (req.method === "GET" || req.method === "HEAD") return cur?.body ? (res.writeHead(200, { etag: `"${merk(cur.body)}"`, "last-modified": new Date(cur.at ?? Date.now()).toUTCString(), ...(cur.lockedUntil ? { "x-amz-object-lock-mode": "GOVERNANCE", "x-amz-object-lock-retain-until-date": new Date(cur.lockedUntil).toISOString() } : {}) }), res.end(req.method === "GET" ? cur.body : undefined)) : err(404, "NoSuchKey");
+      if (req.method === "GET" || req.method === "HEAD") return cur?.body ? (res.writeHead(200, { etag: `"${merk(cur.body)}"`, "last-modified": new Date(cur.at ?? Date.now()).toUTCString(), ...(cur.lockedUntil ? { "x-amz-object-lock-mode": cur.vast ? "COMPLIANCE" : "GOVERNANCE", "x-amz-object-lock-retain-until-date": new Date(cur.lockedUntil).toISOString() } : {}) }), res.end(req.method === "GET" ? cur.body : undefined)) : err(404, "NoSuchKey");
       if (req.method === "DELETE") {
         if (st.nietWissen.has(bucketName) && !(wie && st.eigenaar.has(wie))) return err(403, "AccessDenied");
         const vid = u.searchParams.get("versionId");
         if (vid) {
           const v = vs.find((x) => x.id === vid);
           if (!v) return send(204);
-          if (v.lockedUntil > Date.now() && req.headers["x-amz-bypass-governance-retention"] !== "true") return err(403, "AccessDenied");
+          if (v.lockedUntil > Date.now() && (v.vast || req.headers["x-amz-bypass-governance-retention"] !== "true")) return err(403, "AccessDenied");
           b.objects.set(key, vs.filter((x) => x !== v));
           return send(204);
         }

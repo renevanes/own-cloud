@@ -43,12 +43,15 @@ export const kenmerk = ({ name, endpoint, bucket, prefix, dir }: Pick<StoreConfi
 /** Het object bestaat, maar staat in het archief en is nu niet te lezen. */
 export class InArchief extends Error {}
 
+/** Tot wanneer een object op slot gaat; `voorNiemand`: ook de eigenaar en de aanbieder kunnen het dan niet eerder openen. */
+export type Slot = number | { tot: number; voorNiemand: true };
+
 export interface ObjectStore {
   readonly name: string;
   readonly purpose: "replica" | "backup";
   readonly config: StoreConfig;
   /** `klasse`: de opslagklasse bij de aanbieder (lagen.ts); leeg = de gewone. */
-  put(key: string, body: Buffer | Readable, size?: number, klasse?: string, /** Tot dan kan niemand dit object wissen, ook deze cloud niet (object-lock). */ slotTot?: number): Promise<void>;
+  put(key: string, body: Buffer | Readable, size?: number, klasse?: string, /** Tot dan kan niemand dit object wissen, ook deze cloud niet (object-lock). */ slotTot?: Slot): Promise<void>;
   get(key: string): Promise<Readable | null>;
   getBuffer(key: string): Promise<Buffer | null>;
   head(key: string): Promise<boolean>;
@@ -58,11 +61,15 @@ export interface ObjectStore {
   /** Een object dat er al staat in een andere klasse zetten. Niet in een opslag met versiebeheer: daar blijft de oude versie staan. */
   zetKlasse?(key: string, klasse: string): Promise<void>;
   /** Bij de aanbieder zelf kopiëren, zonder de inhoud op te halen. */
-  kopieer?(van: string, naar: string, klasse?: string, slotTot?: number): Promise<void>;
+  kopieer?(van: string, naar: string, klasse?: string, slotTot?: Slot): Promise<void>;
   /** Tot wanneer dit object op slot staat, voor zover de aanbieder dat zegt. */
   slotVan?(key: string): Promise<number | null>;
   /** Zoveel dagen staat alles hier na het toevoegen op slot; 0 = niet. */
   slotDagen?(): Promise<number>;
+  /** Wat er al staat tot die dag op slot, zonder dat iemand het nog kan openen (langslot.ts). "later": er zit nog een ander slot op. "niet": dit bestand is er niet, of deze opslag kan het niet. */
+  zetVast?(key: string, tot: number): Promise<"vast" | "later" | "niet">;
+  /** Tot wanneer niemand dit object kan wissen; null = zo'n slot zit er niet op, of de aanbieder zegt het niet. */
+  vastTot?(key: string): Promise<number | null>;
   versiebeheer?(): Promise<boolean>;
   oudeVersies?(): Promise<{ klasse?: string; size: number }[]>;
   /** Alles in een map echt weg, ook de oude versies, of alleen de bestanden in `alleen`. Wat op slot staat blijft tot het slot eraf is; false = dat kan nu nog niet. */
@@ -175,8 +182,8 @@ const encKey = (k: string) => k.split("/").map(enc).join("/");
 const sha256hex = (d: string | Buffer) => crypto.createHash("sha256").update(d).digest("hex");
 const hmac = (k: Buffer | string, d: string) => crypto.createHmac("sha256", k).update(d).digest();
 
-/** Op slot tot die dag. GOVERNANCE: alleen de eigenaar kan het bij de aanbieder zelf nog openbreken. */
-const opSlot = (tot?: number): Record<string, string> => (tot ? { "x-amz-object-lock-mode": "GOVERNANCE", "x-amz-object-lock-retain-until-date": new Date(tot).toISOString() } : {});
+/** Op slot tot die dag. GOVERNANCE: alleen de eigenaar kan het bij de aanbieder zelf nog openbreken. COMPLIANCE (`voorNiemand`): helemaal niemand, ook de aanbieder niet. */
+const opSlot = (slot?: Slot): Record<string, string> => { const { tot, voorNiemand } = typeof slot === "object" ? slot : { tot: slot, voorNiemand: false }; return tot ? { "x-amz-object-lock-mode": voorNiemand ? "COMPLIANCE" : "GOVERNANCE", "x-amz-object-lock-retain-until-date": new Date(tot).toISOString() } : {}; };
 interface Versie { key: string; id: string; /** Een merkteken dat het bestand gewist is, zonder inhoud. */ weg: boolean; /** De versie die nu geldt. */ nu: boolean; size: number; klasse?: string; /** Wanneer hij erin kwam, volgens de opslag. */ at?: number }
 /** Eén bestand zoals het in de opslag staat, voor wie van buiten kijkt (../console/nakijken.ts). `at` komt van de aanbieder. */
 export interface Staat {
@@ -245,8 +252,8 @@ export class S3Store implements ObjectStore {
     return request(url, { method, headers, body, headersTimeout: 60_000, bodyTimeout: 300_000, signal });
   }
 
-  put(key: string, body: Buffer | Readable, size?: number, klasse?: string, slotTot?: number) { return metBron(body, () => this.breng(key, body, size, klasse, slotTot)); }
-  private async breng(key: string, body: Buffer | Readable, size?: number, klasse?: string, slotTot?: number) {
+  put(key: string, body: Buffer | Readable, size?: number, klasse?: string, slotTot?: Slot) { return metBron(body, () => this.breng(key, body, size, klasse, slotTot)); }
+  private async breng(key: string, body: Buffer | Readable, size?: number, klasse?: string, slotTot?: Slot) {
     // Buckets met object-lock (back-upopslag) eisen Content-MD5; daarvoor moet de inhoud in het geheugen.
     // Grote bestanden (video's) gaan daarvoor eerst naar de schijf, anders raakt het geheugen van een kleine server vol.
     let tmp: string | null = null, md5: string | null = null;
@@ -403,7 +410,7 @@ export class S3Store implements ObjectStore {
 
   /** Bij de aanbieder zelf overzetten, zonder de inhoud op te halen: een kopie over zichzelf heen in de nieuwe klasse. */
   zetKlasse(key: string, klasse: string) { return this.kopieer(key, key, klasse); }
-  async kopieer(van: string, naar: string, klasse?: string, slotTot?: number) {
+  async kopieer(van: string, naar: string, klasse?: string, slotTot?: Slot) {
     const v = this.over ? await this.versieVan(van) : null;
     if (this.over && !v) throw new Error(`${this.name}: ${van} was er toen niet`);
     const bron = `/${this.config.bucket}/${encKey(this.voor + van)}${v?.id && !v.nu ? `?versionId=${enc(v.id)}` : ""}`;
@@ -416,6 +423,18 @@ export class S3Store implements ObjectStore {
   async slotVan(key: string) {
     const r = await this.req("HEAD", key); await r.body.dump();
     return r.statusCode < 300 ? Date.parse(String(r.headers["x-amz-object-lock-retain-until-date"] ?? "")) || null : null;
+  }
+  async zetVast(key: string, tot: number) {
+    const body = Buffer.from(`<Retention xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><Mode>COMPLIANCE</Mode><RetainUntilDate>${new Date(tot).toISOString()}</RetainUntilDate></Retention>`);
+    const r = await this.req("PUT", key, { retention: "" }, body, undefined, { "content-type": "application/xml", "content-md5": crypto.createHash("md5").update(body).digest("base64") }), text = await r.body.text();
+    if (r.statusCode < 300) return "vast" as const;
+    if (r.statusCode === 403) return "later" as const;
+    if ([400, 404, 405, 501].includes(r.statusCode)) return "niet" as const;
+    throw new Error(`${this.name}: op slot zetten → ${r.statusCode} ${/<Code>([^<]+)/.exec(text)?.[1] ?? ""}`);
+  }
+  async vastTot(key: string) {
+    const r = await this.req("HEAD", key); await r.body.dump();
+    return r.statusCode < 300 && r.headers["x-amz-object-lock-mode"] === "COMPLIANCE" ? Date.parse(String(r.headers["x-amz-object-lock-retain-until-date"] ?? "")) || null : null;
   }
   async slotDagen() {
     const r = await this.req("GET", "", { "object-lock": "" }), xml = await r.body.text();

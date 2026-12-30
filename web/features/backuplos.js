@@ -12,6 +12,9 @@ const invoerDatum = (ms) => { const d = new Date(ms); return `${d.getFullYear()}
 const einde = (datum) => new Date(`${datum}T23:59:59`).getTime();
 const venster = (id) => { const dlg = document.createElement("dialog"); dlg.className = "dlg files-dlg clouds-dlg"; dlg.id = id; document.body.append(dlg); dlg.onclose = () => dlg.remove(); return dlg; };
 
+/** De back-up die je cloud zelf elke maand vastzet (backuplangslot.js) heeft geen eigen naam. */
+export const losNaam = (l) => (l.maand ? "Elke maand op slot" : l.naam);
+
 /** Hoe het met een losse back-up staat, in één regel. */
 export function losStand(r) {
   const klaar = r.plekken.filter((p) => p.stand === "klaar").length;
@@ -75,7 +78,7 @@ export function losVenster({ api, esc, d, r, bron, klaar, bekijk }) {
 export function backupVenster({ api, esc, b, klaar, bekijk, vast }) {
   const dlg = venster("backupDlg"), weg = b.plekken.every((p) => p.weg), alleenArchief = b.plekken.every((p) => p.laag === "archief" && !p.dooi?.klaar);
   const plek = (p) => `<li><span class="grow"><b>${vlag(p.land)} ${esc(p.naam)}</b><small>${LAAG[p.laag]}${p.weg ? ", mag weg volgens je schema" : ""}${p.dooi ? (p.dooi.klaar ? `. Uit het archief, te lezen tot ${dag(p.dooi.at + 7 * 864e5)}` : `. Wordt sinds ${moment(p.dooi.at)} uit het archief gehaald`) : ""}</small></span>${p.laag === "archief" && !p.dooi ? `<button type="button" class="ghost" data-dooi="${p.id}">Uit archief halen</button>` : ""}</li>`;
-  dlg.innerHTML = `<h3>${esc(begin(moment(b.at)))}</h3><p>${b.los ? `Losse back-up: ${esc(b.los.naam)}. ${b.los.tot ? `Blijft tot ${dag(b.los.tot)}.` : "Blijft altijd."}` : weg ? "Past niet meer in je schema en gaat weg." : b.waarom.length ? b.waarom.map((w) => REDEN[w]).join(" ") : "Blijft staan: je bewaart alles."}</p>
+  dlg.innerHTML = `<h3>${esc(begin(moment(b.at)))}</h3><p>${b.los ? `${b.los.maand ? "Deze staat op slot voor iedereen." : `Losse back-up: ${esc(b.los.naam)}.`} ${b.los.tot ? `Blijft tot ${dag(b.los.tot)}.` : "Blijft altijd."}` : weg ? "Past niet meer in je schema en gaat weg." : b.waarom.length ? b.waarom.map((w) => REDEN[w]).join(" ") : "Blijft staan: je bewaart alles."}</p>
     <ul class="feature-list">${b.plekken.map(plek).join("")}</ul><p class="muted">Een volledige kopie van ${bytes(b.grootte)}. Foto's, mail en bestanden staan apart in je back-up, elk één keer.</p>
     <p class="error" role="alert"></p><div class="row wrap"><button type="button" class="ghost" data-bekijk ${alleenArchief ? "disabled" : ""}>Bekijken</button>${b.los ? "" : `<button type="button" class="ghost" data-vast ${alleenArchief ? "disabled" : ""}>Vasthouden</button>`}<span class="grow"></span><button type="button" class="ghost" data-dicht>Sluiten</button></div>`;
   dlg.onclick = async (e) => {
