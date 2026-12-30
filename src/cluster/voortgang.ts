@@ -40,7 +40,7 @@ export interface Voortgang {
   reserve: boolean;
   stappen: Stap[];
 }
-export interface Eerder { id: string; versie: string | null; van: string | null; terug: boolean; begon: number; duur: number; ok: boolean; fout: string | null; stappen: { soort: Soort; naam: string | null; server?: string; duur: number; delen: { fase: Fase; duur: number }[] }[] }
+export interface Eerder { id: string; versie: string | null; van: string | null; terug: boolean; begon: number; duur: number; ok: boolean; fout: string | null; /** Zette een server zelf de vorige versie terug? null = dat is niet bijgehouden. */ teruggezet: boolean | null; stappen: { soort: Soort; naam: string | null; server?: string; duur: number; delen: { fase: Fase; duur: number }[] }[] }
 
 const SEC = 1000, MIN = 60 * SEC;
 /** Tot er eigen metingen zijn. */
@@ -130,10 +130,13 @@ export function voortgang(nu = Date.now()): Voortgang | null {
   };
 }
 
+/** Zette een server zelf de vorige versie terug? Sinds `updateStep` dat bijhoudt staat het in de stand. Daarvoor stond het alleen in de melding; staat het daar niet, dan is het niet bekend. */
+export const TERUGGEZET = "CASE WHEN status = 'done' THEN 0 WHEN json_type(state, '$.teruggezet') IN ('true','false') THEN json_extract(state, '$.teruggezet') WHEN instr(error, 'vorige versie teruggezet') THEN 1 END";
+
 /** De updates die voorbij zijn, de nieuwste eerst. `voor`: verder terug dan dit moment. */
 export function eerdere(voor = Infinity, aantal = 20): Eerder[] {
   const alle = servers();
-  return (db.prepare("SELECT * FROM cluster_jobs WHERE type = 'update' AND status IN ('done','failed') AND created < ? ORDER BY created DESC LIMIT ?").all(Math.min(voor, Number.MAX_SAFE_INTEGER), aantal) as Taak[]).map((t) => {
+  return (db.prepare(`SELECT *, ${TERUGGEZET} AS teruggezet FROM cluster_jobs WHERE type = 'update' AND status IN ('done','failed') AND created < ? ORDER BY created DESC LIMIT ?`).all(Math.min(voor, Number.MAX_SAFE_INTEGER), aantal) as (Taak & { teruggezet: number | null })[]).map((t) => {
     const p = lees(t.params), s = lees(t.state), stappen: Eerder["stappen"] = [];
     let was = "";
     if (s.verloop) for (const x of stukken(t, s, t.updated)) {
@@ -143,6 +146,6 @@ export function eerdere(voor = Infinity, aantal = 20): Eerder[] {
       const zelfde = stap.delen.find((d) => d.fase === x.f); // na een hapering kan een deel twee keer voorkomen
       stap.duur += x.duur; if (zelfde) zelfde.duur += x.duur; else stap.delen.push({ fase: x.f, duur: x.duur });
     }
-    return { id: t.id, versie: p.version ?? null, van: s.vanVersie ?? null, terug: !!p.terug, begon: t.created, duur: t.updated - t.created, ok: t.status === "done", fout: t.status === "failed" ? t.error : null, stappen };
+    return { id: t.id, versie: p.version ?? null, van: s.vanVersie ?? null, terug: !!p.terug, begon: t.created, duur: t.updated - t.created, ok: t.status === "done", fout: t.status === "failed" ? t.error : null, teruggezet: t.teruggezet === null ? null : !!t.teruggezet, stappen };
   });
 }

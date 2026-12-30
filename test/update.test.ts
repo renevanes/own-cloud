@@ -161,6 +161,11 @@ test("servers bijwerken: rollend, leider als laatste, en terugzetten bij een kap
     assert.equal(st.update.failed?.version, "1.0.0.3");
     const back = await waitFor("terug op 1.0.0.2", async () => { const s = await status().catch(() => null); return s && Object.values(s.update.nodes).every((n: any) => n.version === "1.0.0.2") && s.nodes.filter((n: any) => n.status === "ready").length === 3 && s; }, 60_000, 2000);
     assert.equal(back.update.available, "1.0.0.3", "nog steeds beschikbaar, maar niet automatisch opnieuw");
+    // De geschiedenis weet dat hij is teruggezet, en wat elke server nu draait.
+    assert.deepEqual((await anyApi("/api/cluster/voortgang")).json.eerder.slice(0, 1).map((u: any) => [u.versie, u.ok, u.teruggezet]), [["1.0.0.3", false, true]]);
+    const nieuw = (await anyApi("/api/watnieuw")).json;
+    assert.deepEqual([nieuw.cloud, nieuw.klaar, nieuw.servers.map((s: any) => s.versie), nieuw.servers.map((s: any) => s.rol).sort()], ["1.0.0.2", { versie: "1.0.0.3", van: "1.0.0.2", bezig: false, uitleg: false }, ["1.0.0.2", "1.0.0.2", "1.0.0.2"], ["hoofdserver", "reserve", "scheidsrechter"]]);
+    assert.ok(nieuw.bijgehouden > 0);
     // Verse gezondheid vraagt echte DNS. Dat kan langer duren dan één gewone aanroep.
     const hc = await waitFor("gezondheid", async () => {
       const r = await anyApi("/api/health?fresh=1", { timeout: 30_000 }).catch(() => null);

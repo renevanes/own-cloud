@@ -69,6 +69,7 @@ function vul(mail = {}) {
 
     // Alle schermen en instellingen, om in te zoeken (sw-zoeken.js). Die veranderen alleen met een nieuwe versie; één keer per dag is genoeg.
     await deel("wijzer", [], (haal) => haal("/api/zoeken/wijzer"))();
+    await deel("watnieuw", [], (haal) => haal("/api/watnieuw?aantal=60"))();
     // De tekst van een notitie alleen opnieuw halen als er iets aan veranderde.
     await deel("notitieteksten", ["notities", "omgevingen"], async (haal) => samen((await bewaard(notities))?.items ?? [], async (n) => {
       const pad = `/api/notities/${n.id}`, oud = await bewaard(pad), { begin, kaart, lijstje, omgeving, ...rest } = n; if (!oud || Object.keys(rest).some((k) => !gelijk(rest[k], oud[k]))) await haal(pad);

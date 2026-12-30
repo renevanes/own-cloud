@@ -45,6 +45,7 @@ import { rpc } from "./transport.js";
 import { sluitAlles, SLOTEN_FEATURE } from "../sloten.js";
 import { erbij, gedraaid, keuzes, magVersie, slotOveral, DRINGEND_LABEL, TERUG_LABEL, terugWacht, WACHT_MS } from "./vorige.js";
 import type { ClusterService, NodeRow } from "./service.js";
+import { haalNieuw } from "../watnieuw/log.js";
 
 export interface Release { version: string; image: string; caddyImage?: string | null; /** Gevonden op de rustige lijn. */ rustig?: boolean; /** Tot welke versie een cloud terug mag (vorige.ts). */ terug?: string | null; /** Wie deze versie of een oudere draait, werkt zo snel mogelijk bij (bijwerktijd.ts). */ dringend?: string | null; /** Nagekeken (uitgave.ts); null bij een eigen bouw. */ echt?: Echt | null }
 /** Hoe groot een server is, zoals hij het zelf ziet: geheugen en schijf in GB. */
@@ -297,6 +298,7 @@ export async function checkForUpdates(svc: ClusterService, opts: { force?: boole
     if (erbij) setSetting(svc, GEZIEN, erbij);
     setSetting(svc, "release_error", "");
     setSetting(svc, ONECHT, "");
+    if (rel && updateAvailable(svc)) void haalNieuw(svc.db!, rel.version, draait(svc), vanOns(rel.image)); // wat er nieuw is, voor het scherm; het bijwerken wacht er niet op
   } catch (e) {
     setSetting(svc, "release_error", e instanceof NietEcht ? "" : (e as Error).message);
     if (e instanceof NietEcht) zetOnecht(svc, e);
@@ -586,6 +588,8 @@ async function proefMislukt(svc: ClusterService, p: S, s: S, proef: Proef, job?:
 /** Eén stap van de update. Begint er iets nieuws, dan komt dat in de stand te staan (updateverloop.ts). */
 export async function updateStep(svc: ClusterService, p: S, s: S, job?: { id: string }): Promise<{ state?: S; done?: boolean; fail?: string } | void> {
   const r = await stap(svc, p, s, job);
+  // Het scherm vertelt later of een server de vorige versie terugzette. Alleen een server die niets meer zei laat dat open.
+  if (r?.fail) return { fail: r.fail, state: { ...(r.state ?? s), ...(r.teruggezet === null ? {} : { teruggezet: !!r.teruggezet }) } };
   return r?.state ? { ...r, state: noteer(s.verloop && !r.state.verloop ? { ...r.state, verloop: s.verloop } : r.state) } : r;
 }
 
@@ -598,7 +602,7 @@ async function faseNu(svc: ClusterService, n: NodeRow, info: NodeInfo | null, ve
   return lang && await vraagStand(n) === "terughalen" ? "terughalen" : "herstart";
 }
 
-async function stap(svc: ClusterService, p: S, s: S, job?: { id: string }): Promise<{ state?: S; done?: boolean; fail?: string } | void> {
+async function stap(svc: ClusterService, p: S, s: S, job?: { id: string }): Promise<{ state?: S; done?: boolean; fail?: string; teruggezet?: boolean | null } | void> {
   const db = svc.db!;
   const node = (id: string) => db.prepare("SELECT * FROM nodes WHERE id = ?").get(id) as NodeRow | undefined;
   const timeout = Number(process.env.EIGEN_UPDATE_TIMEOUT_MS ?? 20 * 60_000);
@@ -793,7 +797,7 @@ async function stap(svc: ClusterService, p: S, s: S, job?: { id: string }): Prom
     if (info && res && res.id === s.reqId && !res.ok) {
       mislukt({ version: p.version, ...(p.terug ? { terug: true } : {}), node: n.id, error: res.error, at: Date.now() });
       svc.event("update", `Bijwerken van ${n.id} naar ${p.version} mislukt: ${res.error}. De andere servers blijven op de huidige versie.`, "error");
-      return { fail: `${n.id}: ${res.error}` };
+      return { fail: `${n.id}: ${res.error}`, teruggezet: res.rolledBack };
     }
     if (info && info.version === p.version && (!s.saving || res?.id === s.reqId)) {
       if (s.saving && res?.saved) setSetting(svc, "image_tar", { version: p.version });
@@ -807,7 +811,7 @@ async function stap(svc: ClusterService, p: S, s: S, job?: { id: string }): Prom
       // Hij draait de nieuwe versie al, maar haalt zijn gegevens nog terug: dat mag langer duren.
       if (Date.now() - s.started < 6 * timeout && await vraagStand(n) === "terughalen") return;
       mislukt({ version: p.version, ...(p.terug ? { terug: true } : {}), node: n.id, error: "duurde te lang", at: Date.now() });
-      return { fail: `${n.id} kwam niet binnen ${Math.round(timeout / 60_000)} minuten terug met versie ${p.version}` };
+      return { fail: `${n.id} kwam niet binnen ${Math.round(timeout / 60_000)} minuten terug met versie ${p.version}`, teruggezet: null };
     }
     const fase = await faseNu(svc, n, info, p.version, s);
     return fase === s.fase ? undefined : { state: { ...s, fase } };

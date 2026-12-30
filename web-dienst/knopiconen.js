@@ -13,6 +13,7 @@ const REGELS = [
   ["klok", /^uren uit jira$/],
   ["wissel", /^vergelijken$/],
   ["klok", /^(wel|niet meer) onthouden$/],
+  ["ster", /^(wat (is|was) er nieuw|wat verandert er|wat er zou veranderen|what(’|')?s new|what (is|was) new|what changes|what would change)/],
   ["taken", /^klussen( en collectief)?$/],
   ["personen", /^(collectief|aan al mijn klanten)$/],
   ["plus", /^lid worden$/],

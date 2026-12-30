@@ -5,7 +5,7 @@
  */
 import { icoon } from "/shared/iconen.js";
 import { onderdeelLink } from "/shared/onderdeellink.js";
-import { nieuwer } from "./bijwerken.js";
+import { nieuwer } from "/shared/versie.js";
 
 /** Zo lang niets gehoord: dan weten we niet wat hij nu draait. */
 const STIL = 60_000, ACHTER = 100, MINUUT = 60_000;

@@ -8,6 +8,7 @@
  */
 import { icoon } from "/shared/iconen.js";
 import { houdtTegen, toonWeigering, weigering, weigerZin } from "/shared/updateweigering.js";
+import { nieuwer } from "/shared/versie.js";
 import { tijd } from "/shared/weergave.js";
 import { melding } from "./melding.js";
 import { duurt } from "./voortgang.js";
@@ -20,15 +21,6 @@ const WEG_LANG = 3 * MINUUT, RUSTIG_AAN = 15 * MINUUT;
 const TEGEN = "bijwerken.tegengehouden", WEEK = 7 * 24 * 60 * MINUUT;
 const lees = () => { try { return Number(localStorage.getItem(TEGEN)) || 0; } catch { return 0; } };
 const minuten = (ms) => { const m = Math.max(1, Math.round(ms / MINUUT)); return m === 1 ? "1 minuut" : `${m} minuten`; };
-
-/** Is versie a nieuwer dan b? "1.120" is nieuwer dan "1.99"; wat na het nummer staat (-dev) telt niet. */
-export function nieuwer(a, b) {
-  const deel = (v) => /^\d+(\.\d+)*/.exec(v ?? "")?.[0].split(".").map(Number);
-  const x = deel(a), y = deel(b);
-  if (!x || !y) return false;
-  for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) > (y[i] ?? 0);
-  return false;
-}
 
 function maak({ esc }) {
   const strook = document.createElement("div");
@@ -112,7 +104,7 @@ function maak({ esc }) {
   function klaarDeel(k) {
     const weg = `<button type="button" class="ghost icoonknop" data-later aria-label="Later">${icoon("sluit")}</button>`, niet = k.app && geweigerd;
     if (houdtTegen(niet)) return stilTot > Date.now() ? "" : `<div role="status"><span>${esc(weigerZin(niet, k.versie))}</span><button type="button" class="ghost" data-watnu>Wat nu?</button>${weg}</div>`;
-    return `<div role="status"><span>${niet ? esc(weigerZin(niet, k.versie)) : `Versie ${esc(k.versie)} staat klaar.${k.app && !magInstalleren ? " <small>Android vraagt één keer om toestemming.</small>" : ""}`}</span><button type="button" class="primary" data-bijwerken ${getikt ? "disabled" : ""}>${getikt ? "Bezig…" : "Bijwerken"}</button>${weg}</div>`;
+    return `<div role="status"><span>${niet ? esc(weigerZin(niet, k.versie)) : `Versie ${esc(k.versie)} staat klaar. <button type="button" class="linkknop" data-geen-icoon data-watnieuw="${esc(k.app ? app : geladen)}" data-tot="${esc(k.versie)}" data-wie="${k.app ? "app" : "cloud"}">Wat is er nieuw?</button>${k.app && !magInstalleren ? " <small>Android vraagt één keer om toestemming.</small>" : ""}`}</span><button type="button" class="primary" data-bijwerken ${getikt ? "disabled" : ""}>${getikt ? "Bezig…" : "Bijwerken"}</button>${weg}</div>`;
   }
   /** Wat je kunt doen als Google de nieuwe versie tegenhoudt. Probeer je het daar opnieuw, dan hoor je ook hoe dat afliep. */
   function watNu() { toonWeigering(geweigerd, telefoon).addEventListener("click", (e) => { if (e.target.closest("[data-nu]")) zelf = true; }); }

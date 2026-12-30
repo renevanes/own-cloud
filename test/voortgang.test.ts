@@ -86,6 +86,10 @@ test("noteren: alleen als er iets nieuws begint, en na afloop is te zien waar de
   assert.deepEqual([b.ok, b.fout, b.duur, b.stappen], [false, "ams: downloaden mislukt", 2 * MIN, []]);
   assert.deepEqual([a.ok, a.van, a.versie, a.duur], [true, "1.298", "1.299", 9 * MIN]);
   assert.deepEqual(a.stappen, [{ soort: "begin", naam: null, duur: MIN, delen: [{ fase: "begin", duur: MIN }] }, { soort: "server", naam: "Hetzner Helsinki", server: "hel", duur: 4 * MIN, delen: [{ fase: "ophalen", duur: 3 * MIN }, { fase: "herstart", duur: MIN }] }, { soort: "wissel", naam: "Scaleway Amsterdam", duur: MIN, delen: [{ fase: "wissel", duur: MIN }] }, { soort: "server", naam: "weg-1", server: "weg-1", duur: 3 * MIN, delen: [{ fase: "ophalen", duur: 3 * MIN }] }]);
+  // Of een server de vorige versie terugzette: bijgehouden, uit de melding van een oudere update, of niet bekend.
+  assert.deepEqual([b.teruggezet, a.teruggezet], [null, false]);
+  for (const [stand, melding, wat] of [[{ teruggezet: true }, "duurde te lang", true], [{ teruggezet: false }, "ams: downloaden mislukt", false], [{}, "ams: kwam niet gezond op; vorige versie teruggezet", true]] as const) { taak("b", "failed", NU + 60 * MIN, NU + 62 * MIN, stand, { version: "1.300" }, melding); assert.equal(eerdere()[0].teruggezet, wat); }
+  taak("b", "failed", NU + 60 * MIN, NU + 62 * MIN, {}, { version: "1.300" }, "ams: downloaden mislukt");
   assert.deepEqual(eerdere(NU + MIN).map((x) => x.id), ["a"]); assert.deepEqual(eerdere(undefined, 1).map((x) => x.id), ["b"]);
 });
 

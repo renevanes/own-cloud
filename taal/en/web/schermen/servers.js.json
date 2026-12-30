@@ -84,6 +84,7 @@
  "Hoofdcloud": "Main cloud",
  ", je telefoon beslist mee": ", your phone helps decide",
  "Reserve · houdt alles bij en neemt het over bij een storing": "Standby · keeps everything up to date and takes over if there's an outage",
+ "· <a>Wat is er nieuw</a>": "· <a>What's new</a>",
  "Hoofdcloud maken": "Make main cloud",
  "{0} de hoofdcloud maken?\n\nJe cloud is een paar tellen niet te gebruiken. De huidige hoofdcloud wordt de reserve.": "Make {0} the main cloud?\n\nYour cloud will be unavailable for a few seconds. The current main cloud becomes the standby.",
  "Een nieuwe versie komt vanzelf zodra die een week goed draait.": "A new version comes by itself once it has run well for a week.",

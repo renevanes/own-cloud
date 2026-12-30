@@ -39,7 +39,7 @@ Je sleutels staan in een kluis op de telefoon (PBKDF2 + AES-256-GCM), te ontgren
 Elke wijziging is een nieuwe versie: 1.1, 1.2, … (`VERSION` in de hoofdmap; app en servers hebben hetzelfde nummer).
 Bij elke versie hoort een paar regels in `changelog.json`. De app laat die na een update één keer zien
 (*Nieuw in versie X.Y*), de updatemelding vooraf noemt alleen het nieuwe versienummer, en onder **Instellingen → Telefoon → Wat is er nieuw**
-staat het hele overzicht. Elke versie is één commit *Versie X.Y* en krijgt een eigen release `vX.Y` op GitHub met
+staat het hele overzicht (`web/features/watnieuw.js`, met de lijst uit de app erbij als je cloud niet antwoordt). Elke versie is één commit *Versie X.Y* en krijgt een eigen release `vX.Y` op GitHub met
 `Eigen-Cloud-vX.Y.apk`.
 
 ```sh
