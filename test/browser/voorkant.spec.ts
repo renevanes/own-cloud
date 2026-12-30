@@ -48,8 +48,10 @@ test.describe("op de telefoon", () => {
   test("je eigen foto staat nooit op het inlogscherm: dan komt er een van ons", async ({ page }) => {
     const sharp = (await import("sharp")).default, foto = await sharp({ create: { width: 900, height: 1600, channels: 3, background: "#7a3c1e" } }).webp().toBuffer();
     await dag.zet("thema", { skin: "panorama" }); await openOp(page, "meer/foto"); const klaar = page.waitForResponse((r) => r.url().endsWith("/api/achterfoto") && r.request().method() === "PUT"); await page.locator("#meerFoto input[type=file]").setInputFiles({ name: "thuis.webp", mimeType: "image/webp", buffer: foto }); expect((await klaar).ok()).toBe(true);
-    await expect(page.locator('#achterFoto.klaar .af-foto[src*="/api/achterfoto/"]')).toBeAttached(); const gevraagd: string[] = []; page.on("request", (r) => { if (r.url().includes("/api/achterfoto")) gevraagd.push(r.url()); });
-    await weer(page); await staat(page, "matterhorn"); expect(await page.evaluate(() => localStorage.getItem("eigen-stijl"))).not.toContain("eigen\""); expect(gevraagd).toEqual([]);
+    await expect(page.locator('#achterFoto.klaar .af-foto[src*="/api/achterfoto/"]')).toBeAttached();
+    // Eerst helemaal weg: het keuzescherm haalt zijn kleine plaatje soms nog op, en dat is geen vraag van het inlogscherm.
+    await page.context().clearCookies(); await page.goto("about:blank"); const gevraagd: string[] = []; page.on("request", (r) => { if (r.url().includes("/api/achterfoto")) gevraagd.push(r.url()); });
+    await page.goto("/"); await expect(page.locator("#login")).toBeVisible(); await staat(page, "matterhorn"); expect(await page.evaluate(() => localStorage.getItem("eigen-stijl"))).not.toContain("eigen\""); expect(gevraagd).toEqual([]);
   });
   test("de app krijgt de foto en de kleuren mee voor het slot en het openen", async ({ page }) => {
     await page.addInitScript(() => { const w = window as any; w.EigenPhone = { info: () => "null", thema: (t: string) => { w.thema = t; }, rand: () => {}, randOnder: () => {} }; });
