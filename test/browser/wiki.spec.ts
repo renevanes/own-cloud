@@ -74,6 +74,13 @@ test("met tickets: van een pagina een ticket maken, en van een ticket een pagina
   await expect(veld(ik)).toHaveText("Stekker eruit helpt."); await klaar(ik); expect((await vraag(ik, "GET", `/api/tickets/${t.id}`)).dingen.map((d: { titel: string }) => d.titel)).toEqual(["Scanner vastgelopen"]);
 });
 
+test("een trage verbinding: de knoppen boven een pagina komen pas als de pagina er is", async () => {
+  const r = await ruimte(ik, "Traag"), p = await maak(ik, r.id, "Meterkast", "Achter de voordeur."), adres = `**/api/wiki/paginas/${p.id}`; let door = () => {}; const wacht = new Promise<void>((k) => { door = k; });
+  await ik.context().route(adres, async (x) => { await wacht; await x.continue(); }); const kop = ik.locator(".wiki-kop"); await naar(ik, `#deel/wiki/${p.id}`); await expect(kop).toBeVisible();
+  for (const wat of ["menu", "ster", "wissel"]) await expect(kop.locator(`[data-doe=${wat}]`)).toBeHidden();
+  door(); await expect(blad(ik)).toContainText("Achter de voordeur."); await menu(ik, "Labels"); await expect(dlg(ik)).toContainText("Labels, met een komma ertussen"); await ik.keyboard.press("Escape"); await ik.context().unroute(adres);
+});
+
 test("samen: delen, tegelijk schrijven, een reactie, en wie alleen mag lezen", async ({ browser }) => {
   for (const n of ["Sanne", "Tim"]) await vraag(ik, "POST", "/api/users", { name: n, localpart: n.toLowerCase(), password: `${n.toLowerCase()}-password`, invite: false });
   const r = await ruimte(ik, "Ons huis"), p = await maak(ik, r.id, "Wifi", "Achter de tv."), uit = { wie: ik.locator("dialog[open]") }; await naar(ik, `#deel/wiki/r${r.id}`);

@@ -67,7 +67,7 @@ function stappen(me: number): Stap[] {
   if (uitbreidbaar(me)) erbij({ id: "uitbreidingen", waar: "mij", titel: "Je apps", uitleg: "Voeg bij Meer toe wat je gebruikt; de rest blijft uit beeld.", icoon: "tegels", naar: "meer" });
 
   if (eigenaar) {
-    const SOORT = { alleen: "Alleen", gezin: "Gezin", zelfstandige: "Zelfstandige", bedrijf: "Bedrijf" }, g = gebruik();
+    const SOORT = { alleen: "Alleen", gezin: "Gezin", vereniging: "Vereniging", zelfstandige: "Zelfstandige", bedrijf: "Bedrijf" }, g = gebruik();
     if (alleOnderdelen().some((o) => !o.pakket)) erbij({ id: "gebruik", waar: "cloud", titel: "Waarvoor je je cloud gebruikt", uitleg: "Dan staan de apps aan die bij je passen.", icoon: "aanuit", naar: "gebruik", ...(g ? { nu: SOORT[g] } : {}) }, !!g);
     if (runtime.enabled) {
       let gekozen: string | undefined; try { gekozen = JSON.parse(getSetting("plaats_voorkeur") || "null")?.profiel; } catch { /* nog niets gekozen */ }
