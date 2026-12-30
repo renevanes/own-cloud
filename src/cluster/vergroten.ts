@@ -46,8 +46,8 @@ export async function groter(svc: ClusterService, n: NodeRow, maxOud = TOON) {
     return d ? [{ size: x.size, naam: x.label || x.size, cpus: x.cpus, ram: x.ramGb, schijf: d.gb ?? null, bedrag: r2(x.monthly! + d.extra + l.bij) }] : [];
   };
   const sneller = l.sizes.filter((x) => x.size !== n.size && x.cpus >= cpus && x.ramGb >= ram && (x.cpus > cpus || x.ramGb > ram)).flatMap((x) => maak(x, minstens)).sort((a, b) => a.bedrag - b.bedrag);
-  // Van elke combinatie van snelheid en geheugen alleen de goedkoopste.
-  const uniek = sneller.filter((x, i) => sneller.findIndex((y) => y.cpus === x.cpus && y.ram === x.ram) === i).slice(0, AANTAL);
+  // Van elke combinatie van snelheid en geheugen de goedkoopste, en een duurdere alleen als zijn schijf groter is.
+  const uniek = sneller.filter((x, i) => !sneller.slice(0, i).some((y) => y.cpus === x.cpus && y.ram === x.ram && (y.schijf ?? 0) >= (x.schijf ?? 0))).slice(0, AANTAL);
   // Kies je de schijf zelf, dan kan ook alleen die groter. Zit hij bij de prijs in, dan kost de hele schijf niets extra.
   const ruimer = !s?.kies || !nu || !heeft ? [] : s.prijsGb ? RUIMTE.filter((gb) => gb > heeft).flatMap((gb) => maak(nu, gb)) : maak(nu, vol).filter((k) => k.schijf! > heeft);
   return { nu: { size: n.size ?? "", cpus, ram, schijf: oud.schijf ?? null, bedrag: oud.bedrag === null ? null : r2(oud.bedrag) }, keuzes: [...uniek, ...ruimer], grens: await grensBij(svc, n, alle), hand: !adresVanzelf(svc), domein: !!adresDomein(svc), oud };

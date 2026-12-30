@@ -147,7 +147,8 @@ Het overzicht van de console toont bij **Kosten** wat de cloud ongeveer per maan
 - **Servers**: per draaiende server de maandprijs die de aanbieder bij het aanmaken gaf (`ServerInfo.monthlyCost`,
   nu alleen Hetzner), anders de prijs van dat formaat uit `fetchSizes` zoals de console die bij het koppelen heeft
   opgehaald. Een prijs uit de eigen prijslijst (hieronder) gaat voor. UpCloud geeft centen per uur (`/price`);
-  een maand is hooguit 672 uur. Geen prijs (Exoscale, AWS, Google, of UpCloud via een Dienst): "onbekend". Slaapt de cloud, dan zijn er geen servers en kosten die
+  een maand is hooguit 672 uur. Je cloud kent daar de pakketten Starter (gewone schijf, 99,99%), Premium (snelle schijf, 99,999%) en de oude zonder voorvoegsel, die er voor
+  nieuwe klanten niet meer zijn ([bron](https://upcloud.com/docs/products/cloud-servers/configurations/), 31-12-2026). Geen prijs (Exoscale, AWS, Google, of UpCloud via een Dienst): "onbekend". Slaapt de cloud, dan zijn er geen servers en kosten die
   niets; is hij onbereikbaar, dan tellen de servers uit het manifest nog mee.
 - **Opslag**: de bytes in elke bucket (de console telt ze hooguit eens per uur, het cluster eens per 6 uur) maal
   `storage.pricePerGbMonth` van de aanbieder van die opslag (herkend aan de naam `<id>-<regio>`). UpCloud rekent per
