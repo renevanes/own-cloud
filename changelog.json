@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.358",
+    "date": "2026-12-30",
+    "changes": [
+      "Op een Windows-computer zie je al je bestanden zonder dat ze ruimte innemen. Een bestand komt binnen zodra je het opent. Zo past een cloud van 100 GB ook op een laptop met een bijna volle schijf.",
+      "Kies zelf welke mappen altijd op je computer staan, en maak met één tik weer ruimte vrij. Dat kan in het programma Eigen Cloud op je computer, en ook in Verkenner."
+    ]
+  },
+  {
     "version": "1.357",
     "date": "2026-12-30",
     "changes": [
