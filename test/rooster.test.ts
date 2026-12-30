@@ -120,12 +120,12 @@ test("de uren van een maand, opruimen, en wie weggaat laat open diensten achter"
 });
 
 test("een groot team: niemand wacht op ieders agenda, en wie er een mist krijgt hem bij de vaste ronde", async () => {
-  const { heeftRooster } = await import("../src/calendar/volgen.js"), agendas = () => db.prepare("SELECT user_id FROM agenda_volgen WHERE soort = 'rooster' ORDER BY user_id").pluck().all() as number[];
+  const { heeftVanzelf } = await import("../src/calendar/volgen.js"), agendas = () => db.prepare("SELECT user_id FROM agenda_volgen WHERE soort = 'rooster' ORDER BY user_id").pluck().all() as number[];
   const extra: number[] = []; for (const n of ["Noor", "Olaf", "Puk", "Quint", "Roos", "Stijn"]) extra.push((await add(n))[0]);
   db.prepare("DELETE FROM calendars WHERE id IN (SELECT calendar_id FROM agenda_volgen WHERE soort = 'rooster')").run(); db.prepare("DELETE FROM settings WHERE key LIKE 'rooster_uit:%'").run();
   for (const id of extra) await doe("POST", "/plan", { rooster: 0, wie: id, dagen: [dag(2)], ...VROEG }, baas); const r = await doe("POST", "/delen", { rooster: 0, week: WEEK }, baas); assert.ok(r.mensen >= 6);
-  for (let i = 0; i < 100 && !extra.every((id) => heeftRooster(id)); i++) await new Promise((k) => setTimeout(k, 50)); assert.ok(extra.every((id) => agendas().includes(id)));
-  db.prepare("DELETE FROM calendars WHERE id = ?").run(heeftRooster(extra[0])); db.prepare("INSERT INTO settings (key, value) VALUES (?, '1')").run(`rooster_uit:${extra[1]}`); db.prepare("DELETE FROM calendars WHERE id = ?").run(heeftRooster(extra[1]));
-  await roosterRonde(); assert.ok(heeftRooster(extra[0])); assert.equal(heeftRooster(extra[1]), undefined);
+  for (let i = 0; i < 100 && !extra.every((id) => heeftVanzelf(id, "rooster")); i++) await new Promise((k) => setTimeout(k, 50)); assert.ok(extra.every((id) => agendas().includes(id)));
+  db.prepare("DELETE FROM calendars WHERE id = ?").run(heeftVanzelf(extra[0], "rooster")); db.prepare("INSERT INTO settings (key, value) VALUES (?, '1')").run(`rooster_uit:${extra[1]}`); db.prepare("DELETE FROM calendars WHERE id = ?").run(heeftVanzelf(extra[1], "rooster"));
+  await roosterRonde(); assert.ok(heeftVanzelf(extra[0], "rooster")); assert.equal(heeftVanzelf(extra[1], "rooster"), undefined);
   await doe("POST", "/plan", { rooster: 0, wie: null, dagen: [dag(0), "2027-02-31"], ...VROEG }, baas, 400); await doe("POST", "/plan", { rooster: 999, wie: null, dagen: [dag(0)], ...VROEG }, baas, 403);
 });

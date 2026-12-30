@@ -42,6 +42,8 @@ export function plusWerk(van: number, minuten: number, k: Klok, altijd = false):
   }
   return wallToUtc(dag, ZONE);
 }
+/** Is het nu werktijd? */
+export const werktijd = (ms: number, k: Klok) => { const wand = utcToWall(ms, ZONE), dag = Math.floor(wand / DAG) * DAG, min = (wand - dag) / MIN; return open(dag, k) && min >= k.van && min < k.tot; };
 /** Hoeveel werkminuten er tussen twee momenten zitten. */
 export function werkMinuten(van: number, tot: number, k: Klok, altijd = false): number {
   if (tot <= van) return 0; if (altijd) return Math.round((tot - van) / MIN);

@@ -11,6 +11,7 @@ registreerSoort({ id: "team.ticketmij", onderdeel: "team", deel: DEEL, naam: "Ie
 registreerSoort({ id: "team.ticket", onderdeel: "team", deel: DEEL, naam: "Antwoord op een ticket", uitleg: "Een antwoord of oplossing bij iets wat je meldde, oplost of volgt.", direct: true });
 registreerSoort({ id: "team.ticketakkoord", onderdeel: "team", deel: DEEL, naam: "Een ticket wacht op jouw akkoord", uitleg: "Als jij moet zeggen of het mag.", direct: true });
 registreerSoort({ id: "team.tickettijd", onderdeel: "team", deel: DEEL, naam: "Een ticket is te laat", uitleg: "De afgesproken tijd is voorbij en het is nog niet opgelost.", standaard: { belang: "stil" }, direct: true });
+registreerSoort({ id: "team.dienst", onderdeel: "team", deel: DEEL, naam: "Je storingsdienst verandert", uitleg: "Een ander neemt een beurt van je over, of je krijgt er een bij.", standaard: { telefoon: false, computer: false }, direct: true });
 registreerSoort({ id: "team.ticketcloud", onderdeel: "team", deel: DEEL, naam: "Je cloud maakt zelf een ticket", uitleg: "Als er iets stuk is aan je servers. Alleen in de lijst, tenzij je het aanzet.", standaard: { belang: "stil", telefoon: false, computer: false }, direct: true });
 
 export interface Ding { soort: string; id: string }
@@ -22,7 +23,7 @@ const bij = (t: Pick<Ticket, "id">) => `deel/${DEEL}/${t.id}`;
 const bericht = (aan: (number | null)[], ik: number, soort: string, t: Ticket, titel: string, sleutel: string) => { for (const id of new Set(aan)) if (id && id !== ik) meld(id, `team.${soort}`, { titel, tekst: t.titel, link: bij(t), sleutel: `ticket:${t.id}:${sleutel}` }); };
 const volgers = (id: number, rol = "volgt") => db.prepare("SELECT user_id FROM ticket_mensen WHERE ticket_id = ? AND rol = ?").pluck().all(id, rol) as number[];
 
-/** Hier kijkt post.ts mee: moet er iets naar een klant? */
+/** Na alles wat er met een ticket gebeurt. Hier kijken post.ts (moet er iets naar een klant?) en dienst.ts (moet er iemand opgeroepen worden?) mee. */
 export const naRegel: ((id: number) => void)[] = [];
 /** De naam bij een bericht. Wie geen account heeft staat bij het ticket zelf. */
 const heet = (ik: number, id: number) => (ik === BUITEN ? (db.prepare("SELECT naam FROM ticket_buiten WHERE ticket_id = ?").pluck().get(id) as string | undefined) ?? "" : naam(ik));
@@ -85,6 +86,7 @@ export function maakTicket(ik: number, n: Nieuw, b: Bron = { bron: "" }, nu = Da
     if (b.bron === "cloud") bericht(aan, ik, "ticketcloud", t, `Ticket ${id} van je cloud`, "nieuw");
     else if (!b.buiten?.stil) { const van = b.buiten?.naam || (melder ? naam(melder) : ""); bericht(t.wie ? [] : aan, ik, "ticketnieuw", t, van ? `Nieuw ticket van ${van}` : `Nieuw ticket ${id}`, "nieuw"); if (t.wie) bericht([t.wie], ik, "ticketmij", t, `${naam(ik)} geeft jou ticket ${id}`, `wie:${t.wie}:${nu}`); }
     if (door !== null) bericht([melder], ik, "ticket", t, `${naam(ik)} maakte ticket ${id} voor jou`, "voor");
+    for (const f of naRegel) f(id);
     return rij(id)!;
   })();
 }

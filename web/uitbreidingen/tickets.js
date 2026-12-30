@@ -3,6 +3,7 @@ import { deelScherm, leeg } from "/shared/deelscherm.js";
 import { schermHoogte } from "/shared/schermhoogte.js";
 import { maakBuiten } from "./tickets/buiten.js";
 import { maakCijfers } from "./tickets/cijfers.js";
+import { maakDienst } from "./tickets/dienst.js";
 import { maakDetail } from "./tickets/detail.js";
 import { hoeWerktHet, maakInstellen } from "./tickets/instellen.js";
 import { maakMelden } from "./tickets/melden.js";
@@ -11,7 +12,7 @@ import { dag, nog, SOORT, STAND, TEKEN, VOORMIJ, VOORRANG } from "./tickets/woor
 export const onderdeel = { maak: createTickets, stijl: true };
 const NUMMER = /^\d{1,15}$/;
 
-/** Tickets (src/tickets). Adressen: #deel/tickets (van mij), /werk, /gepland, /cijfers, /nieuw, /instellen en #deel/tickets/<nummer>. */
+/** Tickets (src/tickets). Adressen: #deel/tickets (van mij), /werk, /gepland, /cijfers, /nieuw, /dienst, /instellen en #deel/tickets/<nummer>. */
 export function createTickets(kit) {
   const { root, api, esc, melding, delen, me } = kit, TABS = [["", "Van mij"], ["werk", "Te doen"], ["gepland", "Gepland"], ["cijfers", "Cijfers"]];
   const st = { sub: "", stand: null, deze: null, filter: "loket", loket: 0, q: "", klaar: false, zichtbaar: false }; let beurt = 0;
@@ -23,7 +24,7 @@ export function createTickets(kit) {
   /** Een mens, of de cloud zelf. */
   const heet = (w) => (w === null || w.naam === null ? "Iemand die weg is" : w.id === 0 ? "Je cloud" : esc(w.naam));
   const ctx = { ds, zet, api, esc, me, melding, delen, dlg, ga, vak, $, st, knop, heet, probeer, dag, teken: (o) => teken(o), vervang: (sub) => { history.replaceState(history.state, "", `#deel/tickets/${sub}`); return show(sub); } };
-  ctx.buiten = maakBuiten(ctx); const melden = maakMelden(ctx), detail = maakDetail(ctx), cijfers = maakCijfers(ctx), instellen = maakInstellen(ctx);
+  ctx.buiten = maakBuiten(ctx); const dienst = ctx.dienst = maakDienst(ctx), melden = maakMelden(ctx), detail = maakDetail(ctx), cijfers = maakCijfers(ctx), instellen = maakInstellen(ctx);
   $(".tk-erbij").onclick = () => ga("nieuw");
 
   // ───────── De lijsten ─────────
@@ -47,10 +48,10 @@ export function createTickets(kit) {
     return `${opAkkoord()}${r.items.length ? lijst(r, n, true) : leeg("goed", "Hier staat nog niets.")}<p class="tk-links">${eerder}</p>`;
   }
   async function werk() {
-    const s = st.stand, mijnL = s.loketten.filter((l) => l.mijn), n = ds.past(66, 390 + (s.tel.akkoord ? 60 : 0));
+    const s = st.stand, mijnL = s.loketten.filter((l) => l.mijn), n = ds.past(66, 390 + (s.tel.akkoord ? 60 : 0) + (s.dienst.length ? 60 : 0));
     const keus = [["loket", "Alles"], ["vrij", s.tel.vrij ? `Nog van niemand (${s.tel.vrij})` : "Nog van niemand"], ["opmij", s.tel.vanMij ? `Van mij (${s.tel.vanMij})` : "Van mij"], ["volg", "Volg ik"], ["klaar", "Klaar"]];
     const r = await metBlad({ van: st.filter === "klaar" ? "loket" : st.filter, stand: st.filter === "klaar" ? "klaar" : "open", ...(st.loket ? { loket: st.loket } : {}), ...(st.q ? { q: st.q } : {}) }, n);
-    return `${opAkkoord()}<div class="tk-zeef"><input type="search" name="q" value="${esc(st.q)}" placeholder="Zoeken in tickets" aria-label="Zoeken in tickets" autocomplete="off">${mijnL.length > 1 ? `<select name="loket" aria-label="Loket"><option value="0">Elk loket</option>${mijnL.map((l) => `<option value="${l.id}" ${l.id === st.loket ? "selected" : ""}>${esc(l.naam)}</option>`).join("")}</select>` : ""}</div>
+    return `${dienst.kaart()}${opAkkoord()}<div class="tk-zeef"><input type="search" name="q" value="${esc(st.q)}" placeholder="Zoeken in tickets" aria-label="Zoeken in tickets" autocomplete="off">${mijnL.length > 1 ? `<select name="loket" aria-label="Loket"><option value="0">Elk loket</option>${mijnL.map((l) => `<option value="${l.id}" ${l.id === st.loket ? "selected" : ""}>${esc(l.naam)}</option>`).join("")}</select>` : ""}</div>
       <div class="ds-chips" data-geen-icoon>${keus.map(([w, naam]) => `<button type="button" data-zeef="${w}" aria-pressed="${w === st.filter}">${naam}</button>`).join("")}</div><div class="tk-rest">${rest(r, n)}</div>`;
   }
   const rest = (r, n) => (r.items.length ? lijst(r, n, false) : leeg(st.q ? "zoek" : "goed", st.q ? "Niets gevonden." : { loket: "Er staat niets open.", vrij: "Alles is verdeeld.", opmij: "Er staat niets op jouw naam.", volg: "Je volgt nu niets.", klaar: "Er is nog niets opgelost." }[st.filter]));
@@ -67,18 +68,18 @@ export function createTickets(kit) {
   }
   /** `stil`: er veranderde iets in de cloud; wie aan het typen is houdt zijn tekst. */
   async function teken({ stil = false } = {}) {
-    const mij = ++beurt, deel = st.sub.split("/")[0], id = NUMMER.test(deel) ? Number(deel) : null, diep = id !== null || ["nieuw", "instellen"].includes(deel); let html, titel = "Tickets", mis = false, r = null;
+    const mij = ++beurt, deel = st.sub.split("/")[0], id = NUMMER.test(deel) ? Number(deel) : null, diep = id !== null || ["nieuw", "instellen", "dienst"].includes(deel); let html, titel = "Tickets", mis = false, r = null;
     if (stil && (dlg.open || (deel === "nieuw" && $("form")))) return false;
     try {
       const [s, t] = await Promise.all([zet("/stand", "GET"), id === null ? null : zet(`/${id}`, "GET")]); if (mij !== beurt) return; st.stand = s; if (stil && t && detail.zelfde(t)) return; r = t; st.deze = t;
-      html = id !== null ? detail.html(t) : deel === "nieuw" ? melden.html(st.sub.split("/")[1]) : deel === "instellen" ? await instellen.html() : deel === "werk" ? await werk() : deel === "gepland" ? await gepland() : deel === "cijfers" ? await cijfers.html() : await mijn();
-      titel = id !== null ? `${SOORT[t.soort]} ${t.id}` : { nieuw: "Iets melden", instellen: "Instellen" }[deel] ?? titel;
+      html = id !== null ? detail.html(t) : deel === "nieuw" ? melden.html(st.sub.split("/")[1]) : deel === "instellen" ? await instellen.html(st.sub.split("/")[1]) : deel === "dienst" ? await dienst.html() : deel === "werk" ? await werk() : deel === "gepland" ? await gepland() : deel === "cijfers" ? await cijfers.html() : await mijn();
+      titel = id !== null ? `${SOORT[t.soort]} ${t.id}` : { nieuw: "Iets melden", instellen: "Instellen", dienst: "Storingsdienst" }[deel] ?? titel;
     } catch (e) { mis = true; html = leeg("fout", esc(navigator.onLine ? e.message : "Geen verbinding. Probeer het straks opnieuw.")); }
     if (mij !== beurt) return;
     ds.kop(diep ? "" : deel, titel, diep); if (!diep && !mis) tabs(); $(".tk-erbij").hidden = diep || deel === "cijfers"; root.classList.toggle("tk-diep", diep);
     const plek = stil && deel === "werk" && document.activeElement?.name === "q" ? document.activeElement.selectionStart : null; vak.innerHTML = html;
     if (plek !== null) { const q = $("[name=q]"); q.focus({ preventScroll: true }); q.setSelectionRange(plek, plek); }
-    if (r) detail.klaar(r); if (deel === "nieuw" && !mis) melden.klaar();
+    if (r) detail.klaar(r); if (deel === "nieuw" && !mis) melden.klaar(); if (deel === "dienst" && !mis) dienst.klaar();
   }
   const doe = {
     nieuw: () => ga("nieuw"), hoe: () => hoeWerktHet(ctx), klaar: () => { st.klaar = !st.klaar; ds.blad = 0; return teken(); }, wijziging: () => { melden.vooraf({ soort: "wijziging" }); ga("nieuw/anders"); },
@@ -88,9 +89,9 @@ export function createTickets(kit) {
   vak.addEventListener("click", async (e) => {
     const b = e.target.closest("[data-doe],[data-blad],[data-zeef]"); if (!b || b.closest("[data-eigen]")) return; const d = b.dataset;
     if (d.blad) { ds.blad += Number(d.blad); return teken(); } if (d.zeef) { st.filter = d.zeef; ds.blad = 0; return teken(); }
-    b.disabled = true; await probeer(() => (doe[d.doe] ?? detail.doe[d.doe] ?? melden.doe[d.doe] ?? cijfers.doe[d.doe] ?? instellen.doe[d.doe] ?? ctx.buiten.doe[d.doe])?.(d, b)); if (b.isConnected) b.disabled = false;
+    b.disabled = true; await probeer(() => (doe[d.doe] ?? detail.doe[d.doe] ?? melden.doe[d.doe] ?? cijfers.doe[d.doe] ?? instellen.doe[d.doe] ?? ctx.buiten.doe[d.doe] ?? dienst.doe[d.doe])?.(d, b)); if (b.isConnected) b.disabled = false;
   });
-  vak.addEventListener("input", (e) => { if (e.target.name === "q" && e.target.closest(".tk-zeef")) { clearTimeout(klok); klok = setTimeout(async () => { st.q = e.target.value.trim(); ds.blad = 0; const n = ds.past(66, 390), r = await probeer(() => haal({ van: st.filter === "klaar" ? "loket" : st.filter, stand: st.filter === "klaar" ? "klaar" : "open", ...(st.loket ? { loket: st.loket } : {}), ...(st.q ? { q: st.q } : {}) }, n)), el = $(".tk-rest"); if (r && el) el.innerHTML = rest(r, n); }, 250); } });
+  vak.addEventListener("input", (e) => { if (e.target.name === "q" && e.target.closest(".tk-zeef")) { clearTimeout(klok); klok = setTimeout(async () => { st.q = e.target.value.trim(); ds.blad = 0; const n = ds.past(66, 390 + (st.stand.tel.akkoord ? 60 : 0) + (st.stand.dienst.length ? 60 : 0)), r = await probeer(() => haal({ van: st.filter === "klaar" ? "loket" : st.filter, stand: st.filter === "klaar" ? "klaar" : "open", ...(st.loket ? { loket: st.loket } : {}), ...(st.q ? { q: st.q } : {}) }, n)), el = $(".tk-rest"); if (r && el) el.innerHTML = rest(r, n); }, 250); } });
   vak.addEventListener("change", (e) => { if (e.target.name === "loket" && e.target.closest(".tk-zeef")) { st.loket = Number(e.target.value); ds.blad = 0; teken(); } });
   async function show(sub = "") { if (sub !== st.sub) { ds.blad = 0; st.deze = null; vak.innerHTML = ""; detail.leeg(); } st.sub = sub; await teken(); if (NUMMER.test(sub) || sub.startsWith("nieuw")) document.querySelector("#tab-deel").scrollTop = 0; }
   let hoog = schermHoogte(); addEventListener("resize", () => { if (st.zichtbaar && ["", "werk", "gepland"].includes(st.sub) && Math.abs(schermHoogte() - hoog) > 40) { hoog = schermHoogte(); teken({ stil: true }); } });

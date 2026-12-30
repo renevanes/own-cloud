@@ -1,0 +1,6 @@
+{
+ "Er is een storing met haast en jij hebt dienst. Komt ook door in stille uren.": "There is an urgent fault and you are on call. Also comes through during quiet hours.",
+ "Oproep van de storingsdienst": "On-call alert",
+ "Storing met haast: ticket {0}": "Urgent fault: ticket {0}",
+ "Je servers worden nog bijgewerkt. De storingsdienst kan zodra alle dataservers de nieuwste versie draaien.": "Your servers are still being updated. On call will work once all data servers run the latest version."
+}

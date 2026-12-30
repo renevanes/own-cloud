@@ -3,7 +3,7 @@ import { afStoppen, rondAf } from "../afronden.js";
 import { exportIcs } from "../calendar/ics.js";
 import { wallToUtc, type EventRow } from "../calendar/recurrence.js";
 import { STANDAARD } from "../calendar/tijdzone.js";
-import { heeftRooster, roosterAgenda, roosterStraks, volgRooster, werkBij } from "../calendar/volgen.js";
+import { dienstBronnen, heeftVanzelf, roosterStraks, volgVanzelf, werkBij } from "../calendar/volgen.js";
 import { dagHier } from "../dag.js";
 import { db } from "../db.js";
 import { adem } from "../druk.js";
@@ -14,10 +14,10 @@ import { dienstenVan, plus, type Dienst } from "./basis.js";
 
 const METEEN = 5;
 const tijd = (d: Dienst, min: number) => wallToUtc(parseDay(d.dag) + min * 6e4, STANDAARD);
-roosterAgenda.ics = (wie) => exportIcs(dienstenVan(wie, plus(dagHier(), -92), "9999").map((d): EventRow => ({ id: 0, uid: `dienst-${d.id}`, calendar_id: 0, title: d.taak || vertaalBericht(taalVoor(wie), "Werken", { los: true }), description: d.notitie || null, location: null,
+dienstBronnen.rooster = (wie) => exportIcs(dienstenVan(wie, plus(dagHier(), -92), "9999").map((d): EventRow => ({ id: 0, uid: `dienst-${d.id}`, calendar_id: 0, title: d.taak || vertaalBericht(taalVoor(wie), "Werken", { los: true }), description: d.notitie || null, location: null,
   start: tijd(d, d.begin), end: tijd(d, d.eind), all_day: 0, tz: STANDAARD, rrule: null, exdates: "[]", reminder_min: null, updated: 0 })));
 
-async function een(id: number) { const er = heeftRooster(id) ?? (dienstenVan(id, dagHier(), "9999").length ? volgRooster(id) : undefined); if (er) await werkBij(er); }
+async function een(id: number) { const er = heeftVanzelf(id, "rooster") ?? (dienstenVan(id, dagHier(), "9999").length ? volgVanzelf(id, "rooster") : undefined); if (er) await werkBij(er); }
 /**
  * Na elke wijziging. De eerste keer dat iemand een dienst krijgt, komt de agenda er vanzelf bij, behalve als die hem eerder weghaalde. Een paar
  * mensen meteen; is het een groot team, dan de rest op de achtergrond, zodat Delen niet op ieders agenda wacht.
@@ -29,5 +29,5 @@ export async function agendaBij(wie: Iterable<number | null>) {
 }
 /** Wie diensten heeft en nog geen agenda ervoor: er kwam iets tussen. */
 export async function agendaRonde() {
-  for (const id of db.prepare("SELECT DISTINCT user_id FROM diensten WHERE dag >= ? AND user_id IS NOT NULL").pluck().all(dagHier()) as number[]) if (heeftRooster(id) === undefined) { await adem(); await een(id); }
+  for (const id of db.prepare("SELECT DISTINCT user_id FROM diensten WHERE dag >= ? AND user_id IS NOT NULL").pluck().all(dagHier()) as number[]) if (heeftVanzelf(id, "rooster") === undefined) { await adem(); await een(id); }
 }

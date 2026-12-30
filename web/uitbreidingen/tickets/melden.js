@@ -17,7 +17,11 @@ export function maakMelden(ctx) {
   const erbij = () => [...(v.dingen ?? []).map((d, i) => `<span class="tk-ding">${icoon(dingIcoon(d), "klein")}<span>${esc(dingNaam(d))}</span><button type="button" class="ghost icoonknop" data-doe="dingWeg" data-i="${i}" aria-label="Weghalen">${icoon("sluit", "klein")}</button></span>`),
     ...(v.bijlagen ?? []).map((b, i) => `<span class="tk-ding">${icoon("bijlage", "klein")}<span>${esc(b.naam)}</span><button type="button" class="ghost icoonknop" data-doe="bijlageWeg" data-i="${i}" aria-label="Weghalen">${icoon("sluit", "klein")}</button></span>`)].join("");
   /** Hoe snel je iets hoort, bij wat er nu gekozen is. */
-  const belofte = () => { const p = Math.max(1, Number(v.gevolg) + Number(v.haast) - 2), r = st.stand.reageer[p - 1], k = st.stand.klaar[p - 1]; return r && k ? `Je hoort iets binnen ${DUUR[r]}. We proberen het binnen ${DUUR[k]} op te lossen.` : r ? `Je hoort iets binnen ${DUUR[r]}.` : k ? `We proberen het binnen ${DUUR[k]} op te lossen.` : ""; };
+  const belofte = () => {
+    const p = Math.max(1, Number(v.gevolg) + Number(v.haast) - 2), r = st.stand.reageer[p - 1], k = st.stand.klaar[p - 1], keus_ = keuze(), dienst = st.stand.roept.find((d) => d.loket === (keus_?.loket ?? v.loket));
+    if (dienst && v.soort === "storing" && p <= dienst.vanaf && !keus_?.akkoord) return "Het loket is nu dicht. De storingsdienst krijgt meteen een oproep.";
+    return r && k ? `Je hoort iets binnen ${DUUR[r]}. We proberen het binnen ${DUUR[k]} op te lossen.` : r ? `Je hoort iets binnen ${DUUR[r]}.` : k ? `We proberen het binnen ${DUUR[k]} op te lossen.` : "";
+  };
   function html(deel) {
     if (!deel) { v = {}; if (st.stand.keuzes.length || loketten().length > 1) return kiezen(); deel = "anders"; }
     const k = st.stand.keuzes.find((x) => String(x.id) === deel) ?? null;

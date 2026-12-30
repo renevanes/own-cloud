@@ -32,6 +32,8 @@ import { achter, begin, behandelaars, behandelt, DEEL, fout, IS_OPEN, isOpen, ke
 import { buitenDicht, buitenVan, klantVan, maakBuiten } from "./buiten.js";
 import { buitenRoutes, contact } from "./buitenroutes.js";
 import { csvRijen, cijfers } from "./cijfers.js";
+import { dienstWeg } from "./dienst.js";
+import { dienstRoutes, dienstStand } from "./dienstroutes.js";
 import { dingenBij, goed, kiesbaar, zoekDing } from "./dingen.js";
 import { aanMij, beslistOver, geefAkkoord, maakTicket, melderZegt, trekAkkoordIn, vraagAkkoord, wijzig, zegIets, type Ding, type Nieuw, type Wijzig } from "./opslag.js";
 import { DUREN, regels, zetRegels, type Regels } from "./tijden.js";
@@ -48,7 +50,7 @@ registreerVertrek({ id: DEEL, naam: "Tickets", eigen: true, wissen: (wie) => {
   for (const k of ["melder", "door", "wie", "akkoord_door"]) db.prepare(`UPDATE tickets SET ${k} = NULL WHERE ${k} = ?`).run(wie);
   db.prepare("UPDATE ticket_regels SET wie = NULL WHERE wie = ?").run(wie); db.prepare("UPDATE ticket_stappen SET door = NULL WHERE door = ?").run(wie);
   for (const t of ["ticket_mensen", "ticket_gezien"]) db.prepare(`DELETE FROM ${t} WHERE user_id = ?`).run(wie);
-  db.prepare("DELETE FROM ticket_bijlagen WHERE van = ?").run(wie);
+  db.prepare("DELETE FROM ticket_bijlagen WHERE van = ?").run(wie); dienstWeg(wie);
 } });
 
 const WAAR = "instr(plat(concat_ws(' ', t.id, t.titel, t.tekst, t.oplossing, (SELECT concat_ws(' ', b.naam, b.mail, b.telefoon) FROM ticket_buiten b WHERE b.ticket_id = t.id))), ?)";
@@ -89,7 +91,7 @@ function heel(ik: number, t: Ticket) {
 interface Bijlage { id: number; ticket_id: number; regel_id: number | null; van: number; soort: "bestand" | "foto"; ding: number; naam: string; grootte: number; kijk: string; intern: number }
 interface Stap { veld: string; van: unknown; naar: unknown; wie?: number[]; [meer: string]: unknown }
 /** Nummers worden namen, zoals ze nu heten. */
-const leesStap = (s: Stap) => { const n = (x: unknown) => (x == null ? null : s.veld === "wie" ? naam(Number(x)) : s.veld === "loket" ? loket(Number(x))?.naam ?? "" : x); return { ...s, van: n(s.van), naar: n(s.naar), ...(s.wie ? { wie: s.wie.map(naam) } : {}) }; };
+const leesStap = (s: Stap) => { const n = (x: unknown) => (x == null ? null : s.veld === "wie" ? naam(Number(x)) : s.veld === "oproep" ? naam(Number(x)) ?? "" : s.veld === "loket" ? loket(Number(x))?.naam ?? "" : x); return { ...s, van: n(s.van), naar: n(s.naar), ...(s.wie ? { wie: s.wie.map(naam) } : {}) }; };
 
 const nr = integer(1), ja = { type: "boolean" }, leeg = (n: object) => ({ ...n, type: ["integer", "null"] }), drie = integer(1, 3), dingen = list(object({ soort: string(40), id: string(80) }, ["soort", "id"]), 20), mee = list(object({ soort: { enum: ["bestand", "foto"] }, id: nr }, ["soort", "id"]), 20);
 type Id = { Params: { id: string } };
@@ -108,7 +110,7 @@ export async function ticketRoutes(app: FastifyInstance) {
     begin(); const ik = uid(req), mijn = mijnLoketten(ik), nu = Date.now(), tel = (w: string, ...p: unknown[]) => db.prepare(`SELECT COUNT(*) FROM tickets t WHERE ${w}`).pluck().get(...p) as number, bij = mijn.join(",") || "-1", r = regels();
     return { eigenaar: ik === OWNER_ID, helpt: mijn.length > 0 || tel(`t.wie = ? AND t.stand IN ${OPEN}`, ik) > 0, loketten: loketten().map((l) => ({ id: l.id, naam: l.naam, uitleg: l.uitleg, mijn: mijn.includes(l.id) })), keuzes: keuzes().filter((k) => loket(k.loket)?.weg === 0).map(({ volgorde: _v, weg: _w, stappen: _s, ...k }) => k),
       tel: { mijn: tel(`t.melder = ? AND t.stand IN ${OPEN}`, ik), antwoord: tel("t.melder = ? AND t.stand IN ('wacht','opgelost')", ik), vrij: tel(`t.loket IN (${bij}) AND t.wie IS NULL AND t.stand IN ${OPEN}`), vanMij: tel(`t.wie = ? AND t.stand IN ${OPEN}`, ik), laat: tel(`(t.wie = ? OR (t.wie IS NULL AND t.loket IN (${bij}))) AND t.stand IN ${OPEN} AND t.klaar_voor < ?`, ik, nu), akkoord: akkoordVoor(ik).length },
-      kiesbaar: kiesbaar(ik), klaar: r.klaar, reageer: r.reageer, wiki: onderdeelAan("wiki", ik), mensen: mensen().filter((m) => m.id !== ik) };
+      kiesbaar: kiesbaar(ik), klaar: r.klaar, reageer: r.reageer, wiki: onderdeelAan("wiki", ik), ...dienstStand(ik, nu), mensen: mensen().filter((m) => m.id !== ik) };
   });
 
   type Vraag = { Querystring: { van?: string; stand?: string; loket?: number; soort?: Soort; q?: string; aantal?: number; vanaf?: number; sorteer?: string } };
@@ -197,7 +199,7 @@ export async function ticketRoutes(app: FastifyInstance) {
     return stuur(req, reply, b as never, b.van, req.params.hoe, !!req.query.download);
   });
 
-  buitenRoutes(app, id, toon);
+  buitenRoutes(app, id, toon); dienstRoutes(app, id);
 
   // ───────── Cijfers ─────────
   const periode = object({ dagen: integer(7, 1100), loket: nr });

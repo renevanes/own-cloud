@@ -8,7 +8,7 @@ import type { FastifyInstance } from "fastify";
 import { requireAuth, requireOwner, uid } from "../auth.js";
 import { integer, object } from "../apiContract.js";
 import { roosterDagen } from "../bewaren.js";
-import { heeftRooster, stopRooster, volgRooster, werkBij } from "../calendar/volgen.js";
+import { heeftVanzelf, stopVanzelf, volgVanzelf, werkBij } from "../calendar/volgen.js";
 import { FEATURES } from "../cluster/updates.js";
 import { dagHier } from "../dag.js";
 import { db } from "../db.js";
@@ -61,7 +61,7 @@ export async function roosterRoutes(app: FastifyInstance) {
     const weg = maak.length ? wegTussen(vandaag, plus(vandaag, 14)).filter((a) => a.stand === "goed" && !a.half) : [], botsing = (d: Gedeeld) => weg.some((a) => a.user_id === d.user_id && a.van <= d.dag && a.tot >= d.dag), nu = weg.length ? (db.prepare("SELECT * FROM diensten WHERE user_id IS NOT NULL AND dag BETWEEN ? AND ? ORDER BY dag, begin").all(vandaag, plus(vandaag, 14)) as Gedeeld[]).filter((d) => maak.some((m) => m.id === d.rooster) && botsing(d)) : [];
     const vrij = r.ruilen === "uit" ? [] : (db.prepare(`SELECT d.* FROM diensten d WHERE d.dag >= ? AND (d.user_id IS NULL OR (d.user_id <> ? AND EXISTS (SELECT 1 FROM rooster_verzoek v WHERE v.dienst_id = d.id AND v.stand = 'zoekt' AND (v.naar IS NULL OR v.naar = ?)))) ORDER BY d.dag, d.begin LIMIT 200`).all(vandaag, ik, ik) as Gedeeld[]).filter((d) => bij.includes(d.rooster));
     const uren = (van: string) => dienstenVan(ik, van, plus(van, 6)).reduce((n, d) => n + netto(d), 0);
-    return { vandaag, eigenaar: ik === OWNER_ID, regels: r, maak, laatst: maak.length ? (db.prepare("SELECT rooster FROM rooster_plan GROUP BY rooster ORDER BY MAX(gewijzigd) DESC").pluck().all() as number[]).find((x) => maak.some((m) => m.id === x)) ?? maak[0].id : null, uren: { deze: uren(ma), volgende: uren(plus(ma, 7)) }, agenda: heeftRooster(ik) !== undefined,
+    return { vandaag, eigenaar: ik === OWNER_ID, regels: r, maak, laatst: maak.length ? (db.prepare("SELECT rooster FROM rooster_plan GROUP BY rooster ORDER BY MAX(gewijzigd) DESC").pluck().all() as number[]).find((x) => maak.some((m) => m.id === x)) ?? maak[0].id : null, uren: { deze: uren(ma), volgende: uren(plus(ma, 7)) }, agenda: heeftVanzelf(ik, "rooster") !== undefined,
       mijn: mijn.map((d) => { const v = verzoekenBij(d.id), z = v.find((x) => x.stand === "zoekt"); return { ...kort(d), zoekt: z ? { aan: z.naar === null ? null : namen.get(z.naar) ?? naam(z.naar) } : null, wil: v.filter((x) => x.stand === "wacht").map((x) => naam(x.naar!)) }; }),
       vrij: vrij.map((d) => ({ ...kort(d), van: d.user_id === null ? null : naam(d.user_id), gevraagd: verzoekenBij(d.id).some((x) => x.stand === "wacht" && x.naar === ik), past: !mijn.some((x) => raakt(x, d)) })),
       collegas: r.ruilen === "uit" ? [] : [...namen].filter(([id]) => id !== ik).map(([id, n]) => ({ id, naam: n, roosters: bij.filter((r) => !r || groepen.get(r)!.has(id)) })), niet: nietVan(ik).map(({ id, weekdag, dag, begin, eind }) => ({ id, weekdag, dag, begin, eind })),
@@ -77,7 +77,7 @@ export async function roosterRoutes(app: FastifyInstance) {
   });
 
   app.put<{ Body: Partial<Regels> }>("/api/rooster/regels", { preHandler: requireOwner, schema: { body: object({ ruilen: { enum: ["akkoord", "vrij", "uit"] }, zien: { enum: ["team", "eigen"] } }) } }, async (req) => zetRegels(req.body));
-  app.put<{ Body: { aan: boolean } }>("/api/rooster/agenda", { schema: { body: object({ aan: { type: "boolean" } }, ["aan"]) } }, async (req) => { const ik = uid(req); if (req.body.aan) { const id = volgRooster(ik, true); if (id) await werkBij(id); } else stopRooster(ik); return { aan: heeftRooster(ik) !== undefined }; });
+  app.put<{ Body: { aan: boolean } }>("/api/rooster/agenda", { schema: { body: object({ aan: { type: "boolean" } }, ["aan"]) } }, async (req) => { const ik = uid(req); if (req.body.aan) { const id = volgVanzelf(ik, "rooster", true); if (id) await werkBij(id); } else stopVanzelf(ik, "rooster"); return { aan: heeftVanzelf(ik, "rooster") !== undefined }; });
 
   /** Wanneer je niet kunt. De planner ziet het; een reden vragen we niet. */
   app.post<{ Body: { weekdag?: number; dag?: string; begin?: number; eind?: number } }>("/api/rooster/niet", { schema: { body: object({ weekdag: integer(1, 7), dag: dagSoort, begin: integer(0, 1439), eind: integer(1, 1440) }) } }, async (req) => {
