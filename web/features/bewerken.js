@@ -20,7 +20,7 @@ export function createBewerken({ api, esc, me, viewer, sluit, klaar }) {
     const p = document.createElement("p"); p.className = `bewerk-bericht${fout ? " error" : ""}`; p.setAttribute("role", fout ? "alert" : "status"); p.textContent = tekst; nu.box.prepend(p);
   }
 
-  // Een versie op dit toestel blijft aan de originele serverversie gekoppeld. Ook na
+  // Een versie op dit apparaat blijft aan de originele serverversie gekoppeld. Ook na
   // opnieuw openen blijft de bestaande controle op gelijktijdige wijzigingen gelden.
   const LADE = "eigen-private-concepten";
   const adres = (m) => `/concept/${me()?.id}/${m.f.id}`;
@@ -36,7 +36,7 @@ export function createBewerken({ api, esc, me, viewer, sluit, klaar }) {
     if (!globalThis.caches || !await caches.has(LADE)) return;
     const v = await vak(LADE), r = await v.match(adres(m));
     if (!r || !r.headers.get("X-Basis") || nu !== m) return;
-    const keuze = await vraag("Concept op dit toestel", "Dit bestand is op dit toestel bewerkt. Je kunt het concept openen en opnieuw proberen op te slaan.", [["wis", "Concept verwijderen", "ghost danger"], ["", "Cloudversie bekijken", "ghost"], ["open", "Concept openen", "primary"]]);
+    const keuze = await vraag("Concept op dit apparaat", "Dit bestand is op dit apparaat bewerkt. Je kunt het concept openen en opnieuw proberen op te slaan.", [["wis", "Concept verwijderen", "ghost danger"], ["", "Cloudversie bekijken", "ghost"], ["open", "Concept openen", "primary"]]);
     if (nu !== m) return;
     if (keuze === "wis") { m.concept = r.headers.get("X-Concept"); await wisConcept(m); }
     if (keuze !== "open") return;
@@ -50,7 +50,7 @@ export function createBewerken({ api, esc, me, viewer, sluit, klaar }) {
       const b = await m.blob(), v = await vak(LADE), id = crypto.randomUUID();
       if (nu !== m) return;
       const oud = await v.match(adres(m));
-      if (oud && oud.headers.get("X-Concept") !== m.concept) throw new Error("Er staat al een ander concept op dit toestel.");
+      if (oud && oud.headers.get("X-Concept") !== m.concept) throw new Error("Er staat al een ander concept op dit apparaat.");
       await v.put(adres(m), new Response(b, { headers: { "X-Basis": m.basis, "X-Concept": id } }));
       m.concept = id;
       if (nu !== m) return;
@@ -97,7 +97,7 @@ export function createBewerken({ api, esc, me, viewer, sluit, klaar }) {
       catch (e) {
         if (e.status === 409) { if (await kopie(mijn, b)) return true; throw new Error("Nog niet opgeslagen."); }
         // Het staat er, alleen loopt de tweede kopie nog. Nog eens opslaan geeft dan dezelfde inhoud, en dat mag.
-        if ((!e.status || e.status === 503) && nu === mijn && mijn.basis && await vraag("Geen verbinding met je cloud", "Bewaar een concept op dit toestel. Open het bestand opnieuw zodra je verbinding hebt en kies dan Opslaan. Bij uitloggen verdwijnt het concept.", [["", "Verder bewerken", "ghost"], ["lokaal", "Concept bewaren", "primary"]]) === "lokaal") {
+        if ((!e.status || e.status === 503) && nu === mijn && mijn.basis && await vraag("Geen verbinding met je cloud", "Bewaar een concept op dit apparaat. Open het bestand opnieuw zodra je verbinding hebt en kies dan Opslaan. Bij uitloggen verdwijnt het concept.", [["", "Verder bewerken", "ghost"], ["lokaal", "Concept bewaren", "primary"]]) === "lokaal") {
           await lokaal(mijn); return false;
         }
         throw e.status ? e : new Error("Geen verbinding met je cloud. Je wijzigingen staan nog hier; probeer het zo weer.");

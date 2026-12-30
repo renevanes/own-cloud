@@ -1,6 +1,6 @@
 import { euro, leesEuro, uurTekst } from "./werkgetallen.js";
 
-/** Laat namen, e-mailadressen en opmerkingen in het bestand op dit toestel. */
+/** Laat namen, e-mailadressen en opmerkingen in het bestand op dit apparaat. */
 export function leesJira(doc) {
   function regels(deel, sleutel) {
     if (!Array.isArray(deel?.worklogs) || (deel.startAt || 0) !== 0 || (deel.total ?? deel.worklogs.length) !== deel.worklogs.length) throw new Error("Onvolledige lijst. Exporteer alle werkregels van de gekozen tickets.");
@@ -19,7 +19,7 @@ export function leesJira(doc) {
 export function jira({ api, esc, venster, zeg }, k) {
   let klaar;
   const form = venster(`<h3 data-teken="klok">Uren uit Jira</h3><p>${esc(k.naam)}</p><p class="note">Kies alleen je eigen werkregels voor deze klant. Datums blijven zoals in de export. Tijden worden afgerond op minuten.</p>
-    <label>Jira-site<input name="site" required pattern="[a-z0-9.\\-]{1,60}" placeholder="team.atlassian.net"></label>
+    <label>Jira-site<input name="site" required pattern="[a-z0-9.\\-]{1,60}" placeholder="Bijv. team.atlassian.net"></label>
     <label>Project<select name="project"><option value="">Geen project</option>${k.projecten.filter((p) => !p.klaar).map((p) => `<option value="${p.id}">${esc(p.naam)}</option>`).join("")}</select></label>
     <label>Werkregels uit Jira (JSON)<input name="bestand" type="file" accept=".json,application/json" required></label>
     <div data-proef aria-live="polite"></div>`, { knop: "Controleren", bewaar: async (v) => {
@@ -56,7 +56,7 @@ export function cijfers(uren, afspraken, van, tot) {
 
 export function maandstaat({ api, esc, venster }, k, maand) {
   const form = venster(`<h3 data-teken="werk">Maandstaat · ${esc(k.naam)}</h3><label>Maand<input type="month" name="maand" value="${maand}"></label>
-    <label>Interne kosten per uur (€)<input name="kosten" inputmode="decimal" placeholder="0,00"></label><div aria-live="polite" data-cijfers></div>`);
+    <label>Interne kosten per uur (€)<input name="kosten" inputmode="decimal" placeholder="Bijv. 45,00"></label><div aria-live="polite" data-cijfers></div>`);
   const uit = form.querySelector("[data-cijfers]");
   let nr = 0;
   async function laad() {
