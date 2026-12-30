@@ -16,13 +16,15 @@ import type { Inhoud } from "../testuitslag.js";
 /** In de configuratie van een tijdelijke server: dit is een oefening, en dit is jouw deel. */
 export type Oefening =
   | { rol: "eerste"; /** Hieruit komt je cloud terug, en nergens anders uit. Weg zodra dat gelukt is. */ haal?: { bron: StoreConfig; dbKey: string; blobKey: string } }
-  /** De scheidsrechter draait mee op de reserve: zonder een derde stem neemt niemand het vanzelf over. */
-  | { rol: "reserve"; getuige: { id: string; token: string } }
+  /** Zonder een derde stem neemt niemand het vanzelf over. `opslag`: dat is de opslag met de tijdelijke map (opslagstem/). Kan die het niet, dan draait er een scheidsrechter mee op de reserve. */
+  | { rol: "reserve"; opslag?: true; getuige: { id: string; token: string } }
   | { rol: "getuige" }
   /** Een kleine cloud met alleen verzonnen gegevens, die van aanbieder naar aanbieder gaat (overstap.ts en proefcloud.ts). `nr`: de hoeveelste plek dit is, vanaf 0. */
   | { rol: "overstap"; nr: number };
 /** Een server die mag aansluiten bij de eerste; die leest dit uit `leden`. */
-export interface Lid { id: string; kind: "data" | "witness"; clusterUrl: string; hash: string }
+export interface Lid { id: string; kind: "data" | "witness"; clusterUrl: string; hash: string; /** Samen met deze server beslist de opslag mee. */ opslag?: true }
+/** Wie er besliste dat de reserve het over mocht nemen, toen de eerste server wegviel. */
+export type Scheids = "opslag" | "server";
 
 export type Stap = "database" | "bestanden" | "starten" | "klaar" | "aansluiten" | "bij" | "overgenomen" | "mis" | /** De proefcloud kijkt na wat hij van de vorige plek hoort te hebben. */ "nakijken" | /** Hij is weer aangezet. */ "terug" | /** Hij neemt niets meer aan. */ "slot";
 /** Wat een tijdelijke server steeds laat weten. */
@@ -33,7 +35,7 @@ export interface Melding {
   duur?: { database?: number; bestanden?: number; starten?: number };
   /** De eerste telt steeds door en slaat dat op; dit getal was bevestigd. De reserve zegt na het overnemen welk getal hij had. */
   tel?: number;
-  /** Van de reserve: zo lang kon er niets worden opgeslagen (ms). */ stil?: number;
+  /** Van de reserve: zo lang kon er niets worden opgeslagen (ms), en wie de derde stem had. */ stil?: number; scheids?: Scheids;
   /** Van de proefcloud die van aanbieder wisselt: hoeveel dingen er van de vorige plekken moesten zijn en hoeveel er waren, en bij welk getal van `tel` hij begon. */
   proef?: { hoort: number; er: number; vond: number };
   /** Van een oude proefcloud die op slot ging: hoelang dat duurde (ms), en of hij daarvoor nog even leidde. */ slot?: { na: number; leidde: boolean };

@@ -45,7 +45,7 @@ import { berg, inAdministratie, inPapieren, nieuweMap, opZijnPlek, plan, soortNa
 import { SOORT_IDS, SOORTEN, type Soort } from "./soorten.js";
 import { TERMIJN } from "./termijn.js";
 
-registreerOnderdeel({ id: DEEL, naam: "Papieren", uitleg: "Je contracten, polissen en garantiebewijzen bij elkaar, met een seintje als je moet opzeggen of als iets afloopt.", voor: ["alleen", "gezin", "zelfstandige", "bedrijf"], label: "proef", pakket: "documenten", icoon: "archief", scherm: true, nodig: "bestanden",
+registreerOnderdeel({ id: DEEL, naam: "Papieren", uitleg: "Je contracten, polissen en garantiebewijzen bij elkaar, met een seintje als je moet opzeggen of als iets afloopt.", voor: ["alleen", "gezin", "vereniging", "zelfstandige", "bedrijf"], label: "proef", pakket: "documenten", icoon: "archief", scherm: true, nodig: "bestanden",
   kan: ["Scannen, of een bestand kiezen", "Je cloud stelt voor wat het is en waar het hoort", "Op tijd horen wanneer je kunt opzeggen"],
   gegevens: "Alles blijft in je eigen cloud.",
 });

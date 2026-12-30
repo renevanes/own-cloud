@@ -65,7 +65,8 @@ public final class KopieActivity extends Scherm {
     private volatile String currentUrl = "";
     private volatile KopieDb db;
     private volatile Leesslot.Sleutels sleutels;
-    private volatile Context cloud;
+    /** De kopie die open is: de map waar hij in staat. */
+    private volatile File plek;
     private volatile boolean weg;
     /** Wat er moet gebeuren als je jezelf hebt laten zien. */
     private Consumer<Cipher> daarna;
@@ -151,6 +152,7 @@ public final class KopieActivity extends Scherm {
                     }
                     case "bestand": return bestand(m);
                     case "dicht": dicht(); return true;
+                    case "weg": Kopie.bewaardWeg(KopieActivity.this, String.valueOf(Json.str(m, "bewaard"))); return true;
                     default: throw new IOException("Dat kan niet");
                 }
             });
@@ -172,7 +174,7 @@ public final class KopieActivity extends Scherm {
         return s.contains("ENOSPC") || s.contains("No space") ? "Er is te weinig ruimte op je telefoon om de kopie te openen" : e instanceof IOException || e instanceof IllegalArgumentException ? s : "Openen lukte niet: " + e.getClass().getSimpleName();
     }
 
-    /** Welke kopieën er zijn: een per cloud op deze telefoon. */
+    /** Welke kopieën er zijn: een per cloud op deze telefoon, en wat er nog apart staat. */
     private Object stand() {
         List<Object> uit = new ArrayList<>();
         for (int nr : Clouds.alle(this)) {
@@ -181,6 +183,12 @@ public final class KopieActivity extends Scherm {
             for (String s : KopieRonde.snapshots(Kopie.map(c))) tijden.add(KopieRonde.tijd(s));
             if (!tijden.isEmpty()) uit.add(Json.obj("nr", nr, "naam", Clouds.naam(c), "tijden", tijden, "sleutel", Kopie.heeftSleutel(c) && Appslot.kan(c), "info", Kopie.info(c)));
         }
+        for (Object o : Kopie.bewaard(this)) {
+            Map<String, Object> b = Json.asMap(o);
+            List<Object> tijden = new ArrayList<>();
+            for (String s : KopieRonde.snapshots(Kopie.bewaard(this, Json.str(b, "map")))) tijden.add(KopieRonde.tijd(s));
+            uit.add(Json.obj("bewaard", b.get("map"), "naam", b.get("naam"), "tijden", tijden, "sleutel", false, "tot", b.get("tot"), "bytes", b.get("bytes")));
+        }
         return Json.obj("kopieen", uit);
     }
 
@@ -188,33 +196,39 @@ public final class KopieActivity extends Scherm {
 
     private void open(int nr, Map<String, Object> m) {
         Number welke = Json.num(m, "cloud"), tijd = Json.num(m, "tijd");
-        String getypt = Json.str(m, "sleutel");
+        String getypt = Json.str(m, "sleutel"), apart = Json.str(m, "bewaard");
+        if (apart != null) {
+            File map = Kopie.bewaard(this, apart);
+            if (map == null || tijd == null) antwoord(nr, null, "Deze kopie is er niet meer");
+            else doe(nr, () -> openMet(map, Json.str(m, "naam"), tijd.longValue(), Leesslot.uitHerstelsleutel(getypt)));
+            return;
+        }
         if (welke == null || tijd == null || !Clouds.bestaat(this, welke.intValue())) { antwoord(nr, null, "Deze kopie is er niet meer"); return; }
         Context c = Clouds.in(this, welke.intValue());
         if (getypt != null && !getypt.isEmpty()) {
-            doe(nr, () -> openMet(c, tijd.longValue(), Leesslot.uitHerstelsleutel(getypt)));
+            doe(nr, () -> openMet(Kopie.map(c), Clouds.naam(c), tijd.longValue(), Leesslot.uitHerstelsleutel(getypt)));
             return;
         }
-        laatZien(nr, c, slot -> doe(nr, () -> openMet(c, tijd.longValue(), Kopie.sleutels(c, slot))));
+        laatZien(nr, c, slot -> doe(nr, () -> openMet(Kopie.map(c), Clouds.naam(c), tijd.longValue(), Kopie.sleutels(c, slot))));
     }
 
-    private Object openMet(Context c, long tijd, Leesslot.Sleutels s) throws IOException {
+    private Object openMet(File van, String cloud, long tijd, Leesslot.Sleutels s) throws IOException {
         dicht();
         String naam = null;
-        for (String x : KopieRonde.snapshots(Kopie.map(c))) if (KopieRonde.tijd(x) == tijd) naam = x;
+        for (String x : KopieRonde.snapshots(van)) if (KopieRonde.tijd(x) == tijd) naam = x;
         if (naam == null) throw new IOException("Deze kopie is er niet meer");
         File map = Kopie.open(this), f = new File(map, "kopie.sqlite");
         if (!map.isDirectory() && !map.mkdirs()) throw new IOException("Er is te weinig ruimte op je telefoon om de kopie te openen");
         boolean goed = false;
         try {
-            try (FileInputStream in = new FileInputStream(new File(KopieRonde.kopieIn(Kopie.map(c)), naam)); OutputStream uit = new FileOutputStream(f)) { Leesslot.lees(in, s.db, true, uit); }
+            try (FileInputStream in = new FileInputStream(new File(KopieRonde.kopieIn(van), naam)); OutputStream uit = new FileOutputStream(f)) { Leesslot.lees(in, s.db, true, uit); }
             // Uit de stand voor meer lezers tegelijk: die heeft twee hulpbestanden nodig die er bij een kopie niet zijn.
             try (RandomAccessFile r = new RandomAccessFile(f, "rw")) { r.seek(18); r.write(new byte[] {1, 1}); }
             db = new KopieDb(f);
             sleutels = s;
-            cloud = c;
+            plek = van;
             goed = true;
-            return Json.obj("naam", Clouds.naam(c), "tijd", tijd);
+            return Json.obj("naam", cloud, "tijd", tijd);
         } finally {
             if (!goed) dicht();
         }
@@ -224,7 +238,7 @@ public final class KopieActivity extends Scherm {
         KopieDb d = db;
         db = null;
         sleutels = null;
-        cloud = null;
+        plek = null;
         if (d != null) d.close();
         KopieRonde.weg(Kopie.open(this));
     }
@@ -247,7 +261,7 @@ public final class KopieActivity extends Scherm {
     }
 
     private Object uitslag(Context c, long tijd, Cipher slot) throws IOException, GeneralSecurityException {
-        openMet(c, tijd, Kopie.sleutels(c, slot));
+        openMet(Kopie.map(c), Clouds.naam(c), tijd, Kopie.sleutels(c, slot));
         KopieDb d = db;
         if (d == null) throw new IOException("De kopie is dicht");
         try {
@@ -285,11 +299,11 @@ public final class KopieActivity extends Scherm {
     // ───────── Bestanden ─────────
 
     private File blob(String pad) throws IOException {
-        Context c = cloud;
+        File van = plek;
         String naam = "blobs/" + pad;
-        if (c == null) throw new IOException("De kopie is dicht");
+        if (van == null) throw new IOException("De kopie is dicht");
         if (pad == null || !KopieRonde.goed(naam)) throw new IOException("Dit bestand staat niet in je kopie");
-        File f = new File(KopieRonde.kopieIn(Kopie.map(c)), naam);
+        File f = new File(KopieRonde.kopieIn(van), naam);
         if (!f.isFile()) throw new IOException("Dit bestand staat niet in je kopie");
         return f;
     }

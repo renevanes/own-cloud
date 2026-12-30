@@ -115,6 +115,7 @@ export async function startLaunch(k: Kluis, c: AdminConfig, first: { provider: s
     const cs = consoleSettings(c, extras.DIENST_URL());
     if (cs.max_users !== "0") initialSettings.max_users = cs.max_users;
     if (cs.dienst_report) initialSettings.dienst_report = cs.dienst_report;
+    if (cs.opslag_scheids) initialSettings.opslag_scheids = cs.opslag_scheids;
     let r: Awaited<ReturnType<typeof provisionFirstNode>> | null = null, op: unknown = null;
     // Alles van de cloud moet op de schijf passen, ook op een plek verderop in de lijst.
     const ruim = first.disk ?? 0;

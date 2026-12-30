@@ -3,6 +3,7 @@ import { ApiError } from "../aanroep.js";
 import { type Ctx, bundleOf, withLock } from "../context.js";
 import { type OrderRow, event, getOrder } from "../db.js";
 import { todayNl } from "../dag.js";
+import { aantalVan, plaatsenVan } from "../plaatsen.js";
 import { maxTegelijk } from "../tegelijk.js";
 import { OVH } from "./api.js";
 import { type OvhServer, alle, eentje, nogBruikbaar, vanOrder, zet } from "./stand.js";
@@ -62,7 +63,7 @@ export const geefServer = (ctx: Ctx, o: OrderRow, v: Vraag): Promise<OvhServer |
   let s = past.find((x) => x.stand === "leeg");
   if (!s) {
     if (past.length) return null; // er is er al een onderweg
-    const mag = (bundleOf(ctx, o.bundle)?.placement ?? []).filter((x) => x.provider === "ovh").length + EXTRA;
+    const mag = aantalVan(ctx, o, "ovh") + EXTRA;
     if (mijn.length >= mag) throw new ApiError(OVH, 403, `Je hebt al ${mijn.length} servers bij OVHcloud, en meer kan niet in je pakket`);
     s = await krijg(ctx, o.id, v.plek, v.formaat);
     if (s.stand !== "leeg") return null;
@@ -87,7 +88,7 @@ export async function geefVrij(ctx: Ctx, id: string) {
 function nietMeerNodig(ctx: Ctx, s: OvhServer) {
   if (s.stand !== "leeg" || !s.order_id || s.node) return false;
   const o = getOrder(ctx.db, s.order_id);
-  return !o || !bundleOf(ctx, o.bundle)?.placement.some((p) => p.provider === "ovh" && p.region === s.plek && p.size === s.formaat);
+  return !o || !plaatsenVan(ctx, o, "ovh").some((p) => p.region === s.plek && p.size === s.formaat);
 }
 
 // ───────── Bijwerken ─────────

@@ -1,0 +1,19 @@
+{
+ "Dit lid heeft niet opgezegd": "This member hasn't cancelled",
+ "Eén soort moet er blijven": "One type has to stay",
+ "De gegevens van dit lid zijn al gewist": "This member's details have already been erased",
+ "Dit lidnummer is al van iemand anders": "This member number already belongs to someone else",
+ "De hoogste leeftijd ligt onder de laagste": "The highest age is below the lowest",
+ "Deze soort lidmaatschap is er niet meer": "This type of membership no longer exists",
+ "Er is nog een lid van deze soort. Geef dat eerst een andere soort.": "There is still a member of this type. Give that member another type first.",
+ "Zo heet er al een": "There is already one with this name",
+ "Deze soort is er niet meer": "This type no longer exists",
+ "Vul in sinds wanneer iemand lid is": "Enter since when someone has been a member",
+ "Er zijn nog {0} leden van deze soort. Geef die eerst een andere soort.": "There are still {0} members of this type. Give them another type first.",
+ "Deze datum klopt niet": "This date isn't right",
+ "Het lidmaatschap kan niet stoppen voordat het begon": "The membership can't end before it began",
+ "Vul de dag in waarop de opzegging kwam": "Enter the day the cancellation came in",
+ "De geboortedatum ligt in de toekomst": "The date of birth is in the future",
+ "Er zijn al 40 soorten": "There are already 40 types",
+ "Dit mailadres klopt niet": "This email address isn't right"
+}

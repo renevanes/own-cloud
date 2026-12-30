@@ -38,9 +38,10 @@ for (const [taal, locale] of [["nl", "nl-NL"], ["en", "en-GB"]]) test(`de kopie 
     if (!file) return route.fulfill({ status: 404 });
     return /\.(js|html)$/.test(file) && file !== bundel ? route.fulfill({ contentType: file.endsWith("html") ? "text/html" : "text/javascript", body: vertaalBestand(taal, file, readFileSync(file, "utf8")) }) : route.fulfill({ path: file });
   });
-  let dicht = true;
+  let dicht = true, apart = true;
   const info = { heel: NU, bestanden: 1204, totaal: 5600, rest: 12 }, antwoord = (wat: string, m: any): unknown => {
-    if (wat === "stand") return { kopieen: [{ nr: 1, naam: `cloud.${ADRES.split("@")[1]}`, tijden: [NU, NU - 7 * DAG], sleutel: true, info }, { nr: 2, naam: LANG, tijden: [NU], sleutel: false, info: { ...info, heel: 0 } }] };
+    if (wat === "stand") return { kopieen: [{ nr: 1, naam: `cloud.${ADRES.split("@")[1]}`, tijden: [NU, NU - 7 * DAG], sleutel: true, info }, { nr: 2, naam: LANG, tijden: [NU], sleutel: false, info: { ...info, heel: 0 } }, ...(apart ? [{ bewaard: "kopie-bewaard-1798000000000-0", naam: LANG, tijden: [NU - 3 * DAG], sleutel: false, tot: NU + 27 * DAG, bytes: 9.8e9 }] : [])] };
+    if (wat === "weg") { expect(m).toEqual({ bewaard: "kopie-bewaard-1798000000000-0" }); apart = false; return true; }
     if (wat === "open") { if (m.sleutel) throw new Error("Deze herstelsleutel hoort niet bij deze kopie"); dicht = false; return { naam: LANG, tijd: m.tijd }; }
     if (dicht) throw new Error("De kopie is dicht");
     if (wat === "vraag") return db.prepare(m.sql).all(...m.waarden).slice(0, m.max);
@@ -54,7 +55,10 @@ for (const [taal, locale] of [["nl", "nl-NL"], ["en", "en-GB"]]) test(`de kopie 
   const naar = async (hash: string, tekst: string | RegExp) => { await page.evaluate((h) => { location.hash = h; }, hash); await expect(box).toContainText(tekst); await kijk(hash.replace(/\W/g, "-")); };
 
   // Op slot: een kopie per cloud. Zonder sleutel op de telefoon vraagt hij de herstelsleutel.
-  await page.goto(`${ORIGIN}/kopie.html#mail`); await expect(box.locator("form")).toHaveCount(2); await kijk("slot");
+  await page.goto(`${ORIGIN}/kopie.html#mail`); await expect(box.locator("form")).toHaveCount(3); await kijk("slot");
+  // Een kopie die nog apart staat is te openen met je herstelsleutel, en weg na twee keer tikken.
+  const derde = box.locator("form").nth(2); await expect(derde.locator(".state")).toContainText("9"); await expect(derde.locator("[name=met]")).toBeVisible(); await derde.locator("[name=weg]").click(); await kijk("weghalen"); expect(apart).toBe(true);
+  await derde.locator("[name=weg]").click(); await expect(box.locator("form")).toHaveCount(2);
   const tweede = box.locator("form").nth(1); await tweede.locator("[name=sleutel]").fill("fout"); await tweede.locator("[name=met]").click(); await expect(tweede.locator(".msg")).toHaveText("Deze herstelsleutel hoort niet bij deze kopie");
   await box.locator("form").first().locator("[name=slot]").click(); await expect(box.locator("a.choice")).toHaveCount(7); await kijk("thuis");
 

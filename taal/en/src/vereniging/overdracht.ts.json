@@ -1,0 +1,19 @@
+{
+ "Loop de lijst na met wat er nog moet gebeuren.": "Go through the list of what still has to be done.",
+ "Deze functie wordt al overgedragen": "This role is already being handed over",
+ "Kies vandaag of een dag die nog komt": "Choose today or a day still to come",
+ "Alleen wie deze functie heeft schrijft hier iets op": "Only the person with this role can write something here",
+ "Rond de overdracht af: {0}": "Finish the handover: {0}",
+ "Je draagt een functie over: {0}": "You are handing over a role: {0}",
+ "{0} kan er nu nog steeds bij.": "{0} still has access now.",
+ "{0} is al gestopt. Geef de functie bij Bestuur aan iemand anders.": "{0} has already stopped. Give the role to someone else under Board.",
+ "Loop de lijst na zolang {0} je nog kan helpen.": "Go through the list while {0} can still help you.",
+ "{0} heeft deze functie niet meer. Kies Gaat niet door, en begin opnieuw met iemand anders.": "{0} no longer has this role. Choose Call it off, and start again with someone else.",
+ "Deze overdracht is al afgerond": "This handover is already finished",
+ "{0} treedt af.": "{0} is stepping down.",
+ "Je neemt een functie over: {0}": "You are taking over a role: {0}",
+ "Schrijf op wat {0} moet weten.": "Write down what {0} needs to know.",
+ "Dat doet {0}, of iemand die het bestuur regelt": "That is done by {0}, or by someone who manages the board",
+ "Zoek een opvolger: {0}": "Find a successor: {0}",
+ "Deze overdracht is er niet meer": "This handover no longer exists"
+}

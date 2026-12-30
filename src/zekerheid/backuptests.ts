@@ -34,7 +34,7 @@ export interface PlekUitslag {
   duur: number | null; totaal: number | null; goed: number | null; mist: number | null; stuk: number | null; /** Daar gaf de opslag geen antwoord op. */ stil?: number; /** Wat je cloud zelf vond toen hij die bestanden daarna nog eens ophaalde. */ nagekeken?: Nagekeken; archief: number; bytes: number | null; inhoud: Inhoud | null; /** Van een oefening of proef: waarom die bestanden niet goed waren, zonder namen. */ fouten?: string[];
 }
 /** Van een oefening zonder je servers: waar, hoe lang elk deel duurde en hoe lang er niets kon worden opgeslagen toen de eerste server uitviel (ms), en wat het ongeveer kostte. */
-export interface OefenUitslag { plek: string | null; server: number | null; terug: number | null; reserve: number | null; stil: number | null; kosten: number | null }
+export interface OefenUitslag { plek: string | null; server: number | null; terug: number | null; reserve: number | null; stil: number | null; kosten: number | null; /** Wie de derde stem had toen de eerste server uitviel; bij oudere oefeningen altijd een server. */ scheids: "opslag" | "server" | null }
 /** `buiten`: deze test liep niet in je cloud maar op een tijdelijke server; `verslag` is de pagina op GitHub. */
 export interface Uitslag { id: number; at: number; uit: Oordeel; buiten: boolean; verslag: string | null; /** Hoe je cloud er toen uitzag; bij oudere tests niet bewaard. */ toen: Toen | null; oefening: OefenUitslag | null; plekken: PlekUitslag[] }
 /** De test die nu loopt, per opslag. Zonder `van` haalt hij daar de database nog terug. */
@@ -54,7 +54,7 @@ function inhoudVan(r: any): Inhoud | null {
   return m && { mails: +m[1], afspraken: +m[2], fotos: +m[3], bestanden: +(m[4] ?? 0) };
 }
 
-const oefenUitslag = ({ plek, kosten, tijden: t = {} }: any): OefenUitslag => ({ plek: typeof plek === "string" ? plek : null, server: getal(t.server), terug: getal(t.terug), reserve: getal(t.reserve), stil: getal(t.stil), kosten: getal(kosten) });
+const oefenUitslag = ({ plek, kosten, scheids, tijden: t = {} }: any): OefenUitslag => ({ plek: typeof plek === "string" ? plek : null, server: getal(t.server), terug: getal(t.terug), reserve: getal(t.reserve), stil: getal(t.stil), kosten: getal(kosten), scheids: scheids === "opslag" || scheids === "server" ? scheids : null });
 export function leesUitslag(rij: Rij, plek: PlekNaam): Uitslag {
   let lijst: any[] = [];
   try { const l = JSON.parse(rij.data ?? "[]"); if (Array.isArray(l)) lijst = l; } catch { /* dan weten we alleen of hij lukte */ }
