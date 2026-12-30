@@ -69,14 +69,14 @@ function maak({ api, esc, section, me, metTerugknop, houdBij }) {
       ${zoek.length ? `<ul class="meer-group kastje-schijven">${zoek.map(rij).join("")}</ul>` : ""}<div class="row-actions"><button type="button" class="ghost" data-zoek ${zoekt ? "disabled" : ""}>Zoeken</button></div>`;
   }
   function zoek(zelf) {
-    if (!kan || zoekt) return;
-    zoekt = true; gevonden = []; app.thuisKastjes(zelf);
-    clearTimeout(wacht); wacht = setTimeout(() => { zoekt = false; gezocht = true; teken(); }, 45_000); // een app die niets meer laat horen
+    if (!kan || zoekt || !zelf && gezocht) return; // vanzelf zoeken we één keer; het scherm en het openen van de app vragen het allebei
+    zoekt = true; gezocht = true; gevonden = []; app.thuisKastjes(zelf);
+    clearTimeout(wacht); wacht = setTimeout(() => { zoekt = false; teken(); }, 45_000); // een app die niets meer laat horen
   }
   if (kan) window.addEventListener("eigenphone", (e) => {
     const g = e.detail; if (g?.type !== "thuiskastje") return;
     if (g.kastje) { if (!gevonden.some((x) => x.vinger === g.kastje.vinger)) gevonden.push(g.kastje); if (!root.hidden) teken(); void nieuw(g.kastje); }
-    else if (g.klaar) { clearTimeout(wacht); zoekt = false; gezocht = true; mag = g.mag; if (!root.hidden) teken(); }
+    else if (g.klaar) { clearTimeout(wacht); zoekt = false; mag = g.mag; if (!root.hidden) teken(); }
     else if (g.aangemeld) void klaar(g);
   });
 
