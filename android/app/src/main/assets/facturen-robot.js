@@ -288,7 +288,7 @@
       alle('a, button, [role="button"], [role="link"], [role="tab"], [role="menuitem"]').forEach(e => {
         if (!zichtbaar(e) || gehad.size >= 60) return;
         const plaatjes = Array.from(e.querySelectorAll('[name], [data-icon]')).map(x => x.getAttribute('name') || x.getAttribute('data-icon')).join(' ');
-        const t = ((tekstVan(e) || (plaatjes ? 'plaatje ' + plaatjes : '')) || 'zonder tekst').replace(/\S+@\S+/g, '(mailadres)').replace(/\d/g, '#').slice(0, 40).trim();
+        const t = ((tekstVan(e) || (plaatjes ? 'plaatje ' + plaatjes : '')) || 'zonder tekst').split(/\s+/).map((w) => (w.includes('@') ? '(mailadres)' : w)).join(' ').replace(/\d/g, '#').slice(0, 40).trim();
         gehad.add((e.tagName === 'A' ? 'link: ' : 'knop: ') + t);
       });
       const vakken = alle('iframe').filter(zichtbaar).map(f => { try { return 'venster: ' + new URL(f.src).hostname; } catch (e) { return 'venster'; } });

@@ -24,10 +24,14 @@ final class FactuurVerslag {
         String h = FactuurRegels.host(url);
         if (h.isEmpty()) return "een pagina zonder https";
         StringBuilder uit = new StringBuilder(h);
-        for (String deel : url.trim().replaceAll("(?i)^https://[^/?#]*", "").replaceAll("[?].*$", "").split("/"))
-            if (!deel.isEmpty()) uit.append('/').append(deel.length() > 24 || deel.matches(".*[\\d@%].*") ? "…" : deel);
+        String pad = url.trim().replaceAll("(?i)^https://[^/?#]*", "");
+        int vraag = pad.indexOf('?');
+        for (String deel : (vraag < 0 ? pad : pad.substring(0, vraag)).split("/"))
+            if (!deel.isEmpty()) uit.append('/').append(deel.length() > 24 || kenmerk(deel) ? "…" : deel);
         return uit.toString();
     }
+
+    private static boolean kenmerk(String deel) { return deel.chars().anyMatch(c -> Character.isDigit(c) || c == '@' || c == '%' || c == '='); }
 
     void pagina(String url, Map<String, Object> st) { zet("pagina " + plek(url) + als(st, "pw", "wachtwoord") + als(st, "user", "gebruikersnaam") + als(st, "code", "code") + als(st, "knop", "inlogknop") + als(st, "uit", "uitlogknop")); }
 

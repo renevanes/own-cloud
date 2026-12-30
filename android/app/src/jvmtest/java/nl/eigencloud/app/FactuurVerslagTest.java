@@ -13,6 +13,8 @@ public final class FactuurVerslagTest {
         check("mijn.kpn.com/facturen/…/details".equals(FactuurVerslag.plek("https://mijn.kpn.com/facturen/20261201/details?klant=12&naam=Jansen")), FactuurVerslag.plek("https://mijn.kpn.com/facturen/20261201/details?klant=12"));
         check("login.test/…".equals(FactuurVerslag.plek("https://login.test/jan@huis.test")) && "x.test/#/login".equals(FactuurVerslag.plek("https://x.test/#/login")) && FactuurVerslag.plek("about:blank").startsWith("een pagina"), "kenmerken eruit");
 
+        check("x.test/…".equals(FactuurVerslag.plek("https://x.test/#token=abc")) && "x.test/a".equals(FactuurVerslag.plek("https://x.test/a" + "?".repeat(200_000) + "\n")), "ook een vreemd adres");
+
         FactuurVerslag v = new FactuurVerslag();
         for (int i = 0; i < 100; i++) v.pagina("https://mijn.kpn.com/login?n=" + i, Json.obj("pw", true, "user", true, "fout", "Hallo Jansen", "titel", "Jansen"));
         List<Object> knoppen = new ArrayList<>();
