@@ -17,8 +17,8 @@ func proefLuik(k Keuze, w Wolk) (*Luik, error) {
 }
 func geschreven(string) {}
 
-// ander laat een ander programma iets doen. Dat is het echte werk: wijzelf mogen een leeg bestand niet eens lezen.
-func ander(t *testing.T, opdracht string, a ...any) string {
+// elders laat een ander programma iets doen. Dat is het echte werk: wijzelf mogen een leeg bestand niet eens lezen.
+func elders(t *testing.T, opdracht string, a ...any) string {
 	t.Helper()
 	c := exec.Command("powershell", "-NoProfile", "-NonInteractive", "-Command", "$ErrorActionPreference='Stop'; "+fmt.Sprintf(opdracht, a...))
 	b, err := c.CombinedOutput()
@@ -50,7 +50,7 @@ func TestEchtOpenen(t *testing.T) {
 		}
 	}
 	leeg(true, "brief.txt", "Uit/diep/twee.txt", "Map/a.txt")
-	lees := func(rel string) string { t.Helper(); return ander(t, "[IO.File]::ReadAllText('%s')", x.naar(rel)) }
+	lees := func(rel string) string { t.Helper(); return elders(t, "[IO.File]::ReadAllText('%s')", x.naar(rel)) }
 	if _, err := os.ReadFile(x.naar("brief.txt")); err == nil {
 		t.Fatal("zelf horen we een leeg bestand niet te lezen")
 	}
@@ -61,7 +61,7 @@ func TestEchtOpenen(t *testing.T) {
 	leeg(false, "brief.txt")
 
 	// Bewerken, en daarna weer leeg: het is dan de nieuwe versie die binnenkomt, ook al is die langer.
-	ander(t, "[IO.File]::WriteAllText('%s', 'een heel stuk langer dan wat er eerst in stond')", x.naar("brief.txt"))
+	elders(t, "[IO.File]::WriteAllText('%s', 'een heel stuk langer dan wat er eerst in stond')", x.naar("brief.txt"))
 	x.gelijk()
 	x.p.Kies(0, Vrijmaken)
 	x.gelijk()
@@ -71,19 +71,19 @@ func TestEchtOpenen(t *testing.T) {
 	}
 
 	// Wat iemand in Verkenner kiest zijn kenmerken: P is altijd hier, U is ruimte vrijmaken.
-	ander(t, "attrib +P -U '%s' /D", x.naar("Map"))
+	elders(t, "attrib +P -U '%s' /D", x.naar("Map"))
 	x.gelijk()
 	leeg(false, "Map/a.txt", "Map/b.txt")
 	x.p.Kies(0, Vrijmaken)
 	x.gelijk()
 	leeg(false, "Map/a.txt")
-	ander(t, "attrib -P +U '%s' /D; attrib -P +U '%s'; attrib -P +U '%s'", x.naar("Map"), x.naar("Map/a.txt"), x.naar("Map/b.txt"))
+	elders(t, "attrib -P +U '%s' /D; attrib -P +U '%s'; attrib -P +U '%s'", x.naar("Map"), x.naar("Map/a.txt"), x.naar("Map/b.txt"))
 	x.gelijk()
 	leeg(true, "Map/a.txt", "Map/b.txt")
 
 	// Uit de map halen: daar hoort alles compleet aan te komen, en pas dan gaat het in de cloud weg.
 	buiten := t.TempDir()
-	ander(t, "Move-Item '%s' '%s'; Move-Item '%s' '%s'", x.naar("los eruit.txt"), buiten, x.naar("Uit"), buiten)
+	elders(t, "Move-Item '%s' '%s'; Move-Item '%s' '%s'", x.naar("los eruit.txt"), buiten, x.naar("Uit"), buiten)
 	x.gelijk()
 	for _, n := range []string{"los eruit.txt", "Uit/een.txt", "Uit/diep/twee.txt"} {
 		if b, err := os.ReadFile(filepath.Join(buiten, filepath.FromSlash(n))); err != nil || string(b) != "inhoud van "+n {
@@ -94,7 +94,7 @@ func TestEchtOpenen(t *testing.T) {
 		}
 	}
 	// Naar de prullenbak van Windows, zoals Verkenner dat doet.
-	ander(t, "Add-Type -AssemblyName Microsoft.VisualBasic; [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile('%s', 'OnlyErrorDialogs', 'SendToRecycleBin'); [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteDirectory('%s', 'OnlyErrorDialogs', 'SendToRecycleBin')", x.naar("bin.txt"), x.naar("Binmap"))
+	elders(t, "Add-Type -AssemblyName Microsoft.VisualBasic; [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile('%s', 'OnlyErrorDialogs', 'SendToRecycleBin'); [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteDirectory('%s', 'OnlyErrorDialogs', 'SendToRecycleBin')", x.naar("bin.txt"), x.naar("Binmap"))
 	x.gelijk()
 	if x.c.vind("bin.txt") != nil || x.c.vind("Binmap") != nil {
 		t.Fatal("weggegooid hoort weg te zijn")
