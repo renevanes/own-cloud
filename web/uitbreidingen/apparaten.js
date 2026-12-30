@@ -129,6 +129,7 @@ export function createApparaten(kit) {
   async function teken({ stil = false } = {}) {
     const mij = ++beurt, [gekozen, sub] = st.sub.split("/"); let deel = gekozen; const id = NUMMER.test(deel) ? Number(deel) : null, bewerkt = deel === "nieuw" || sub === "wijzig", diep = id !== null || ["nieuw", "instellen"].includes(deel); let html, titel = "Apparaten", mis = false, a = null;
     if (stil && (dlg.open || (bewerkt && vak.querySelector("form")))) return false;
+    if (!stil) clearTimeout(klok); // zoeken dat nog moet beginnen houdt het nieuwe scherm anders tegen
     try {
       [st.stand, a] = await Promise.all([zet("/stand"), id === null ? null : zet(`/${id}`)]); if (mij !== beurt) return; const zo = JSON.stringify(a); if (stil && a && zo === laatst) return; laatst = zo; st.deze = a;
       deel ||= st.eerst ??= st.stand.leest && !st.stand.mijn ? "alles" : "mij"; // Het adres blijft zoals het is: je kunt al ergens anders zijn.
