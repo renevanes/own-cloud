@@ -186,16 +186,16 @@ export async function oefenRonde(svc: ClusterService, nu = Date.now()) {
   } finally { bezig.delete(svc); }
 }
 
-interface Rest { via: string; id: string; na: number }
+interface Rest { via: string; id: string; na: number; /** Na dit moment proberen we het niet meer: dan mag je cloud hier niets wissen. Beheer ruimt het op (console/backupsuitdunnen.ts). */ tot?: number }
 const resten = (svc: ClusterService): Rest[] => { try { return JSON.parse(svc.getSetting(REST) || "[]") as Rest[]; } catch { return []; } };
 /** De tijdelijke map in deze opslag is net leeggemaakt: kijk later of er nog oude versies van zijn. */
-export function onthoudRest(svc: ClusterService, via: ObjectStore, id: string) { if (via.wisVersies) svc.setSettingRaw(REST, JSON.stringify([...resten(svc), { via: via.name, id, na: 0 }])); }
+export function onthoudRest(svc: ClusterService, via: ObjectStore, id: string, tot?: number) { if (via.wisVersies) svc.setSettingRaw(REST, JSON.stringify([...resten(svc), { via: via.name, id, na: 0, ...(tot ? { tot } : {}) }])); }
 /** Een opslag die oude versies bewaart, houdt de tijdelijke map na het wissen nog vast, en een back-up doet dat op slot. Elke week kijken we of het weg mag. */
 async function wisResten(svc: ClusterService, nu: number) {
   const klaar = new Set<string>(), nog = resten(svc).filter((r) => r.na <= nu);
   for (const r of nog) {
     const s = svc.stores.find((x) => x.name === r.via);
-    if (!s?.wisVersies || await s.wisVersies(`oefening/${r.id}/`).catch((e) => { console.error("oefening, oude versies:", (e as Error).message); return false; })) klaar.add(r.id);
+    if (!s?.wisVersies || (r.tot && nu > r.tot) || await s.wisVersies(`oefening/${r.id}/`).catch((e) => { console.error("oefening, oude versies:", (e as Error).message); return false; })) klaar.add(r.id);
   }
   svc.setSettingRaw(REST, JSON.stringify(resten(svc).filter((r) => !klaar.has(r.id)).map((r) => (nog.some((n) => n.id === r.id) ? { ...r, na: nu + 7 * DAG } : r))));
 }

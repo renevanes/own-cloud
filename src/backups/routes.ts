@@ -9,6 +9,7 @@ import { requireOwner, uid } from "../auth.js";
 import { inhoud, vergeetInhoud } from "../cluster/backupkaart.js";
 import { UREN, zetSchema, zetUren } from "../cluster/backupkeuzes.js";
 import { DAG, KEUZES, KORT, LANG, TREDEN, doetMee, leesSchema } from "../cluster/bewaarschema.js";
+import { kan as kanLangslot, MAANDEN, zetLangslot } from "../cluster/langslot.js";
 import { HOOGUIT, lijst as losse, losRonde, magWeg, type Los } from "../cluster/lossebackups.js";
 import { clusterService } from "../cluster/routes.js";
 import { runtime } from "../cluster/runtime.js";
@@ -40,7 +41,8 @@ function eis(schrijf = false): ClusterService {
   return svc;
 }
 const meedoen = (svc: ClusterService, id: string) => { const s = svc.stores.find((x) => kenmerk(x.config) === id); if (!s || !doetMee(s)) throw fout(404, "Deze opslagplaats is er niet, of ruimt zelf op"); return s; };
-const zoek = (svc: ClusterService, id: string): Los => { const r = losse(svc.db!).find((x) => x.id === id); if (!r) throw fout(404, "Deze losse back-up is er niet meer"); return r; };
+/** Die van elke maand maakt en haalt je cloud zelf weg. */
+const zoek = (svc: ClusterService, id: string): Los => { const r = losse(svc.db!).find((x) => x.id === id && !x.voorNiemand); if (!r) throw fout(404, "Deze losse back-up is er niet meer"); return r; };
 function eindDatum(tot: number, nu = Date.now()) {
   if (tot && tot < nu + DAG) throw fout(400, "Kies een einddatum vanaf morgen");
   if (tot > nu + VER) throw fout(400, "Kies een einddatum binnen zestien jaar, of bewaar hem altijd");
@@ -64,11 +66,16 @@ export function backupsRoutes(app: FastifyInstance) {
   app.put<{ Params: { plek: string } }>("/api/backups/schema/:plek", { schema: { body: SCHEMA } }, async (req) => { const svc = eis(true); meedoen(svc, req.params.plek); zetSchema(svc, leesSchema(req.body)!, req.params.plek); return { ok: true }; });
   app.delete<{ Params: { plek: string } }>("/api/backups/schema/:plek", async (req) => { const svc = eis(true); meedoen(svc, req.params.plek); zetSchema(svc, null, req.params.plek); return { ok: true }; });
   app.put<{ Body: { uren: number } }>("/api/backups/uren", { schema: { body: object({ uren: getal([0, ...UREN]) }, ["uren"]) } }, async (req) => { zetUren(eis(true), req.body.uren || null); return { ok: true }; });
+  /** Elke maand een back-up die niemand kan openen (cluster/langslot.ts). */
+  app.put<{ Body: { maanden: number } }>("/api/backups/langslot", { schema: { body: object({ maanden: getal(MAANDEN) }, ["maanden"]) } }, async (req) => {
+    const svc = eis(true); if (!kanLangslot()) throw fout(503, "Je servers worden nog bijgewerkt. Probeer het over een paar minuten opnieuw.");
+    zetLangslot(svc, req.body.maanden); return { ok: true };
+  });
 
   app.post<{ Body: { naam: string; reden?: string; tot?: number; laag?: Los["laag"]; slot?: boolean; plekken: string[]; bron?: string } }>("/api/backups/los", {
     schema: { body: object({ naam: { ...string(80), minLength: 1 }, reden: string(500), tot: TOT, laag: { type: "string", enum: [...LANG] }, slot: { type: "boolean" }, plekken: { ...list(PLEK, 20), minItems: 1 }, bron: NAAM }, ["naam", "plekken"]) },
   }, async (req) => {
-    const svc = eis(true), b = req.body, naam = b.naam.trim(), nu = Date.now(), tot = eindDatum(b.tot ?? 0), er = losse(svc.db!), noem = plekNaam(svc);
+    const svc = eis(true), b = req.body, naam = b.naam.trim(), nu = Date.now(), tot = eindDatum(b.tot ?? 0), er = losse(svc.db!).filter((r) => !r.voorNiemand), noem = plekNaam(svc);
     if (!naam) throw fout(400, "Geef deze back-up een naam");
     if (b.slot && !tot) throw fout(400, "Op slot zetten kan alleen met een einddatum");
     if (er.length >= HOOGUIT) throw fout(409, `Je hebt al ${HOOGUIT} losse back-ups. Haal er eerst een weg.`);

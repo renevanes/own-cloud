@@ -1,12 +1,12 @@
 import { icoon } from "/shared/iconen.js";
 import { vlag } from "/shared/soevereiniteit.js";
 import { bytes } from "/shared/weergave.js";
-import { begin, dag, doelRijen, geld, hoelang, maakDoelvenster, moment, nf, samen, toenZin } from "./backupdoelen.js";
+import { begin, dag, doelRijen, geld, hoelang, isOefening, maakDoelvenster, moment, nf, samen, toenZin } from "./backupdoelen.js";
 import { foldSections } from "./fold.js";
 import { maakOverstapvenster, overstapRij } from "./overstapoefening.js";
 import { kiesProef, weggegooid } from "./weggegooid.js";
 
-/** Back-uptests (src/zekerheid/backuptests.ts): de vier vragen (backupdoelen.js), de proef die nu loopt, en alle volledige proeven tot nu toe. */
+/** Back-uptests (src/zekerheid/backuptests.ts): de vijf vragen (backupdoelen.js), de proef die nu loopt, en alle volledige proeven tot nu toe. */
 const PER_PAGINA = 4;
 const duur = (ms) => { const m = Math.round(ms / 60_000); return m < 1 ? "minder dan een minuut" : m === 1 ? "1 minuut" : m < 120 ? `${m} minuten` : `${Math.floor(m / 60)} uur en ${m % 60} minuten`; };
 const CHIP = { goed: `<span class="sv-merk goed">Gelukt</span>`, leeg: `<span class="sv-merk matig">Leeg</span>`, mis: `<span class="sv-merk slecht">Mislukt</span>` };
@@ -100,12 +100,14 @@ function maak({ api, esc, section, houdBij }) {
     if (!d.cluster) { root.innerHTML = `<h2>Back-uptests</h2><p>Deze cloud draait op één losse server. Back-ups maken en testen regel je daar zelf.</p><p><a href="#instellingen/gegevens">Je gegevens nu downloaden</a></p>`; return; }
     // Begint of eindigt er een volledige proef, dan staat meteen open waar het nu om gaat.
     if (!!d.bezig !== liep) { liep = !!d.bezig; fold.open = liep ? NU : null; }
-    const [klas, kop, sub] = samen(d.doelen, d.overstap);
+    const [klas, kop, sub] = samen(d.doelen, d.overstap), stap = d.overstap ? overstapRij(d.overstap, esc) : "";
+    // Loopt er een volledige proef, dan staan de oefeningen even in een eigen blok: zo blijft het scherm kort.
+    const rijen = d.bezig ? doelRijen(d.doelen.filter((x) => !isOefening(x)), esc) : doelRijen(d.doelen, esc, stap);
     root.innerHTML = `<h2>Back-uptests</h2>
       <div class="meer-status ${klas}"><i></i><span class="grow"><b>${kop}</b><small>${sub}</small></span></div>
-      ${doelRijen(d.doelen, esc, d.overstap ? overstapRij(d.overstap, esc) : "")}
+      ${rijen}
       <p class="form-msg ${fout ? "error" : "ok"}" role="status">${esc(melding)}</p>
-      ${d.bezig ? bezig() : ""}
+      ${d.bezig ? `${bezig()}<h3 data-teken="herhaal">Oefeningen</h3>${doelRijen(d.doelen.filter(isOefening), esc, stap)}` : ""}
       ${tests.length ? `<h3 data-state="${nf(d.aantal)}">Volledige proeven</h3>
         <p class="muted">${telling()}</p>
         <ul class="meer-group">${tests.slice(0, toon).map(testRij).join("")}</ul>${d.aantal > toon ? `<button type="button" class="ghost" data-meer>Meer laten zien</button>` : ""}` : ""}

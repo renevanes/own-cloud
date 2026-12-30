@@ -78,6 +78,7 @@ const DOEL: Record<Doel, [goed: string, let_op: string]> = {
   heel: ["De bestanden in je back-up zijn nagekeken en heel.", "Nog niet bewezen: zijn alle bestanden in je back-up heel?"],
   terug: ["Terughalen uit de back-up is getest en gelukt.", "Nog niet bewezen: krijg je alles terug uit je back-up?"],
   ramp: ["Ook zonder je eigen servers kwam je cloud terug.", "Nog niet bewezen: komt je cloud terug als al je servers weg zijn?"],
+  hack: ["Je back-up is geoefend met een nagespeelde inbraak, en alles kwam terug.", "Nog niet bewezen: komt alles terug als iemand inbreekt en je back-up probeert te vernielen?"],
 };
 const jaren = (d: number) => (d < 365 ? `Het logboek blijft ${d} dagen.` : d < 730 ? "Het logboek blijft een jaar." : `Het logboek blijft ${Math.round(d / 365)} jaar.`);
 
@@ -132,7 +133,7 @@ export function feitenVan(m: Meting): Record<string, Feit[]> {
   else {
     for (const id of Object.keys(DOEL) as Doel[]) {
       const s = c.doelen[id]; if (!s) continue;
-      zet("backup", s === "goed" ? { stand: "goed", tekst: DOEL[id][0] } : id === "ramp" && s === "nooit" ? { stand: "info", tekst: "Een oefening zonder je eigen servers is nog niet gedaan.", naar: "backuptests" }
+      zet("backup", s === "goed" ? { stand: "goed", tekst: DOEL[id][0] } : (id === "ramp" || id === "hack") && s === "nooit" ? { stand: "info", tekst: id === "ramp" ? "Een oefening zonder je eigen servers is nog niet gedaan." : "Een nagespeelde inbraak is nog niet geoefend.", naar: "backuptests" }
         : { stand: "let", tekst: s === "mis" ? "De laatste test van je back-up mislukte." : DOEL[id][1], naar: "backuptests" });
     }
     zet("backup", c.plekken > 1 ? { stand: "goed", tekst: `Je gegevens staan op ${c.plekken} plekken.` } : { stand: "let", tekst: "Je gegevens staan maar op één plek.", naar: "zekerheid" });

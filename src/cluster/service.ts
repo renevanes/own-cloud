@@ -13,8 +13,9 @@ import { BestandEerst } from "./bestandeerst.js";
 import { haalIn } from "./inhalen.js";
 import { Zoektocht, telling } from "./kwijt.js";
 import { keuzes, schemaVoor } from "./backupkeuzes.js";
+import { langslotRonde } from "./langslot.js";
 import { losRonde, teWissen, weggooikeuze } from "./lossebackups.js";
-import { snapshotNodig, listSnapshots, prune, storedUpTo } from "./backup.js";
+import { snapshotNodig, listAlle, prune, storedUpTo } from "./backup.js";
 import { hoeVer } from "./hoever.js";
 import { INBRAAK, sluitAf } from "../nainbraak/start.js";
 import { bronnen, herkomstRonde, nogOver } from "./herkomst.js";
@@ -496,6 +497,7 @@ export class ClusterService {
     if (this.due("segments", pol.segmentEverySec * 1000)) await Promise.all(this.stores.map((s) => stap(`opslag:${s.name}`, `Wijzigingen naar opslag ${s.name} brengen`, () => opslag.uploadSegments(this, undefined, [s]))));
     if (this.due("snapshotCheck", 60_000) && !geremd("backup") && snapshotNodig(Date.now() - this.lastSnapshotAt, lastSeq(db) - this.lastSnapshotSeq, pol.snapshotEveryHours)) await stap("backup", "Een volledige back-up maken", () => volg("backup", () => this.snapshot()).catch((e) => opslag.backupMislukt(this, e)));
     if (this.due("losseBackups", process.env.CLUSTER_FAST === "1" ? 500 : 5_000)) void losRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("losse back-ups:", (e as Error).message); });
+    if (this.due("langslot", process.env.CLUSTER_FAST === "1" ? 500 : 60_000)) void langslotRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("back-up op slot:", (e as Error).message); });
     await stap("ophalen", "Ontbrekende bestanden ophalen", () => bestanden.fetchSome(this)); // na terughalen: ook de leider haalt ontbrekende bestanden op, zodat elke opslag weer compleet wordt
     this.promoteSyncing();
     if (this.due("trim", 60_000)) this.trimLog();
@@ -593,7 +595,7 @@ export class ClusterService {
     if (lastSeq(db) === 0) {
       // Vangnet: nooit leiden met een lege database terwijl er al een back-up bestaat.
       for (const s of this.stores) {
-        const volledig = await listSnapshots(s).catch(() => null);
+        const volledig = await listAlle(s).catch(() => null);
         if (volledig?.some((x) => x.seq > 0)) return this.requestRestore("lege database terwijl er een back-up bestaat");
       }
     }
@@ -990,6 +992,9 @@ export class ClusterService {
 
   /** Voor de sleutel van de eigenaar, waar je cloud zelf niets mag wissen (console/backupsuitdunnen.ts). */
   private opruimen() { const k = keuzes(this); return { vanaf: k.vanaf, schemas: Object.fromEntries(this.cfg.stores.filter((s) => s.purpose === "backup").map((s) => [s.name, schemaVoor(k, s)])), los: teWissen(this.db!) }; }
+
+  /** De stand van nu, met een slot dat niemand kan openen (langslot.ts). Zonder die stand is er niets terug te halen. */
+  standVast(s: ObjectStore, tot: number) { return s.put("manifest.enc", sealJson(this.keys.manifest!, this.manifest(), "manifest"), undefined, undefined, { tot, voorNiemand: true }); }
 
   async writeManifest(state: "awake" | "asleep" = "awake", topology?: unknown[]) {
     const body = sealJson(this.keys.manifest!, this.manifest(state, topology), "manifest");

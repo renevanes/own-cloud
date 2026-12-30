@@ -4,13 +4,17 @@ import { wegDagen } from "../bewaren.js";
 import type { Laag } from "./lagen.js";
 import type { Weggooikeuze } from "./weggegooid.js";
 
+/** Zo staat het in de kolom `slot`; 1 = een gewoon slot, dat de eigenaar bij de aanbieder zelf nog kan openen. */
+export const VOOR_NIEMAND = 2;
+/** Bestanden op slot zetten gaat in stukken. `na`: tot en met dit bestand gedaan; `later`: hier zat nog een ander slot op; `sinds`: toen begon deze keer; `vanaf`: wat er eerder in kwam is al gedaan; `rust`: eerst dan weer verder. */
+export interface Mee { klaar?: boolean; na?: string; aantal: number; later: number; /** Zoveel wachtten er de vorige keer nog op hun eerste slot. */ wacht?: number; sinds: number; vanaf?: number; rust?: number; /** De stand van je cloud staat ook vast. */ stand?: boolean; /** false = de sleutel van je cloud mag hier niets op slot zetten. */ mag?: false }
 /** wacht = wordt gemaakt of nog eens geprobeerd; klaar; dicht = hij mag weg, maar je cloud mag hier niets weghalen; weg. */
-export interface LosPlek { naam: string; stand: "wacht" | "klaar" | "dicht" | "weg"; laag?: Laag; /** Op slot tot; 0 = gevraagd, maar deze opslagplaats bevestigt het niet. */ slotTot?: number; keer?: number; na?: number; fout?: "archief" | "weg" | "stil" }
-export interface Los { id: string; naam: string; reden: string; door: number | null; gevraagd: number; bron: string; bestand: string; moment: number; grootte: number; tot: number; laag: Laag; slot: boolean; weg: number; plekken: Record<string, LosPlek> }
+export interface LosPlek { naam: string; stand: "wacht" | "klaar" | "dicht" | "weg"; laag?: Laag; /** Op slot tot; 0 = gevraagd, maar deze opslagplaats bevestigt het niet. */ slotTot?: number; /** Alleen bij `voorNiemand` (langslot.ts): hoe ver de bestanden zijn die erbij horen. */ mee?: Mee; keer?: number; na?: number; fout?: "slot" | "archief" | "weg" | "stil" }
+export interface Los { id: string; naam: string; reden: string; door: number | null; gevraagd: number; bron: string; bestand: string; moment: number; grootte: number; tot: number; laag: Laag; slot: boolean; /** Maakt je cloud zelf elke maand (langslot.ts): tot de einddatum kan niemand hem openen of weghalen. */ voorNiemand: boolean; weg: number; plekken: Record<string, LosPlek> }
 
-type Rij = Omit<Los, "slot" | "plekken"> & { slot: number; plekken: string };
+type Rij = Omit<Los, "slot" | "voorNiemand" | "plekken"> & { slot: number; plekken: string };
 export function lijst(db: Database.Database): Los[] {
-  try { return (db.prepare("SELECT * FROM losse_backups ORDER BY gevraagd DESC").all() as Rij[]).map((r) => ({ ...r, slot: !!r.slot, plekken: JSON.parse(r.plekken) as Los["plekken"] })); } catch { return []; } // nog geen tabel
+  try { return (db.prepare("SELECT * FROM losse_backups ORDER BY gevraagd DESC").all() as Rij[]).map((r) => ({ ...r, slot: !!r.slot, voorNiemand: r.slot === VOOR_NIEMAND, plekken: JSON.parse(r.plekken) as Los["plekken"] })); } catch { return []; } // nog geen tabel
 }
 /** Mag weg: verlopen, of iemand haalde hem weg. */
 export const magWeg = (r: Pick<Los, "tot" | "weg">, nu = Date.now()) => !!r.weg || (r.tot > 0 && r.tot <= nu);

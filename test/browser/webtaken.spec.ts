@@ -14,7 +14,9 @@ async function begin(page: Page, echt: boolean, breed = 360) {
   /** Tikken op iets in het beeld van de website. */
   const tik = async (sel: string) => {
     const taak = (await page.evaluate(() => location.hash)).split("/").pop()!; let p: { x: number; y: number } | null = null; await expect.poll(async () => (p = await zend("post", "/__test/webtaken/plek", { taak, sel }).catch(() => null)), { message: sel }).not.toBeNull();
-    const r = (await venster.locator("img").boundingBox())!; await page.mouse.click(r.x + r.width * p!.x, r.y + r.height * p!.y);
+    // Het plaatje wordt steeds vervangen; precies daartussenin heeft het even geen plek.
+    let r: { x: number; y: number; width: number; height: number } | null = null; await expect.poll(async () => (r = await venster.locator("img").boundingBox()), { message: "het plaatje van de website" }).not.toBeNull();
+    await page.mouse.click(r!.x + r!.width * p!.x, r!.y + r!.height * p!.y);
   };
   return { fouten, deel, dlg, venster, doe, v, tik, headers, zend, kan };
 }

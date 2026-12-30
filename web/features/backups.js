@@ -4,7 +4,8 @@ import { vlag } from "/shared/soevereiniteit.js";
 import { zetMoment } from "/shared/tijdmoment.js";
 import { bytes } from "/shared/weergave.js";
 import { begin, moment, nf } from "./backupdoelen.js";
-import { TAG, backupVenster, losStand, losVenster } from "./backuplos.js";
+import { langKop, langslotBlok, langslotVraag } from "./backuplangslot.js";
+import { TAG, backupVenster, losNaam, losStand, losVenster } from "./backuplos.js";
 import { LAAG, PROFIEL, geldPer, kiesSchema, laagZin, schemaZin } from "./backupschema.js";
 import { foldSections, phoneScreen } from "./fold.js";
 import { melding } from "./melding.js";
@@ -47,7 +48,7 @@ function maak({ api, esc, section, me, houdBij }) {
     : `<p class="muted">Een losse back-up blijft zolang jij wilt, met een reden erbij. Handig voor je administratie, of voordat je iets groots verandert.</p>`);
   function rij(b) {
     const laag = [...new Set(b.plekken.map((p) => LAAG[p.laag]))].join(", "), weg = b.plekken.every((p) => p.weg), tags = b.los ? [`<span class="sv-merk goed">Los</span>`] : weg ? [`<span class="sv-merk matig">Gaat weg</span>`] : b.waarom.filter((w) => TAG[w] && !b.waarom.includes("recent")).slice(-1).map((w) => `<span class="sv-merk">${TAG[w]}</span>`);
-    return `<li><button type="button" class="meer-row" data-b="${b.naam}"><span class="grow">${esc(begin(moment(b.at)))}<small>${b.los ? `${esc(b.los.naam)}. ` : ""}${bytes(b.grootte)}, ${b.plekken.length === 1 ? "1 plek" : `${b.plekken.length} plekken`}, ${laag.toLowerCase()}</small></span>${tags.join("")}${icoon("rechts", "chev")}</button></li>`;
+    return `<li><button type="button" class="meer-row" data-b="${b.naam}"><span class="grow">${esc(begin(moment(b.at)))}<small>${b.los ? `${esc(losNaam(b.los))}. ` : ""}${bytes(b.grootte)}, ${b.plekken.length === 1 ? "1 plek" : `${b.plekken.length} plekken`}, ${laag.toLowerCase()}</small></span>${tags.join("")}${icoon("rechts", "chev")}</button></li>`;
   }
   const alles = () => `<label class="bs-filter">Laat zien<select data-alleen>${Object.entries(ALLEEN).map(([k, t]) => `<option value="${k}" ${k === alleen ? "selected" : ""}>${t}</option>`).join("")}</select></label>
     <div data-lijst>${lijst ? (lijst.lijst.length ? `<ul class="meer-group">${lijst.lijst.slice(0, toon).map(rij).join("")}</ul>${lijst.aantal > toon ? `<button type="button" class="ghost" data-meer>Meer laten zien</button>` : ""}` : `<p class="muted">${alleen ? "Die zijn er nog niet." : "Er staat nog geen back-up."}</p>`) : `<p class="muted">Bezig met laden…</p>`}</div>`;
@@ -62,6 +63,7 @@ function maak({ api, esc, section, me, houdBij }) {
     root.innerHTML = `<h2>Back-ups</h2>${kop()}
       <h3 data-teken="klok" data-state="${PROFIEL[d.profiel][0]}">Hoe lang ze blijven</h3>${schema()}
       <h3 data-teken="bewaar" data-state="${d.los.length}">Losse back-ups</h3>${los()}
+      ${d.langslot ? `<h3 data-teken="beveiligd" data-state="${langKop(d.langslot)}">Op slot voor iedereen</h3>${langslotBlok(d.langslot, esc)}` : ""}
       <h3 data-teken="plek" data-state="${d.plekken.length}">Waar ze staan</h3>${plekken()}
       <h3 data-teken="lijst"${lijst && !alleen ? ` data-state="${nf(lijst.aantal)}"` : ""}>Alle back-ups</h3>${alles()}
       ${weggegooid(d.weggegooid, esc)}
@@ -90,6 +92,10 @@ function maak({ api, esc, section, me, houdBij }) {
     if ("wegna" in v.dataset) { kiesProef(Number(v.value)); teken(); return root.querySelector("[data-wegna]").focus(); }
     try {
       if ("alleen" in v.dataset) { alleen = v.value; toon = perKeer(); lijst = null; lijst = await vraag(); teken(); root.querySelector("[data-alleen]")?.focus(); }
+      if ("langslot" in v.dataset) {
+        const n = Number(v.value), was = d.langslot; if (!langslotVraag(n, was.plekken.some((p) => p.tot))) { v.value = String(was.maanden); return; }
+        await api("/api/backups/langslot", { method: "PUT", body: { maanden: n } }); await haal(); teken(); root.querySelector("[data-langslot]")?.focus(); melding(n ? "Opgeslagen. Je cloud zet er zo een vast." : "Opgeslagen."); kijkMee();
+      }
       if ("uren" in v.dataset) { await api("/api/backups/uren", { method: "PUT", body: { uren: Number(v.value) } }); await haal(); teken(); root.querySelector("[data-uren]")?.focus(); melding("Opgeslagen."); }
     } catch (err) { melding(err.message); }
   });
@@ -100,7 +106,7 @@ function maak({ api, esc, section, me, houdBij }) {
     d = await api("/api/backups"); if (!d.enabled) return;
     const n = await vraag(), oudste = n.lijst.at(-1)?.at ?? 0; lijst = { ...n, lijst: n.lijst.concat(n.aantal > n.lijst.length ? (lijst?.lijst ?? []).filter((b) => b.at < oudste) : []) };
   }
-  const druk = () => !!d?.enabled && (d.bezig || d.plekken.some((p) => p.telt) || d.los.some((r) => r.gaatWeg ? r.plekken.some((p) => p.stand === "klaar") : r.plekken.some((p) => p.stand === "wacht" && !p.fout)));
+  const druk = () => !!d?.enabled && (d.bezig || d.plekken.some((p) => p.telt) || (!!d.langslot?.maanden && d.langslot.plekken.some((p) => p.kan && !p.fout && (!p.tot || p.bestanden === "bezig"))) || d.los.some((r) => r.gaatWeg ? r.plekken.some((p) => p.stand === "klaar") : r.plekken.some((p) => p.stand === "wacht" && !p.fout)));
   const kijkMee = houdBij("backups", async (knop) => {
     if (!me()?.owner) return false;
     const was = JSON.stringify([d, lijst?.lijst.slice(0, 30)]); await haal(); if (knop || JSON.stringify([d, lijst?.lijst.slice(0, 30)]) !== was) teken(); return druk();

@@ -12,10 +12,11 @@ import { geremd, volg } from "../druk.js";
 import { vergeetInhoud } from "./backupkaart.js";
 import { MAP, soortNaam } from "./bewaarschema.js";
 import { laagVan } from "./lagen.js";
+import { eisKlok } from "./langslot.js";
 import { lijst, magWeg, type Los, type LosPlek } from "./losselijst.js";
 import { eenTegelijk, verseBackup } from "./service/opslag.js";
 import type { ClusterService } from "./service.js";
-import { InArchief, kenmerk, type ObjectStore } from "./stores.js";
+import { InArchief, kenmerk, type ObjectStore, type Slot } from "./stores.js";
 import { haalWeg, zetNeer } from "./uitdunnen.js";
 
 export * from "./losselijst.js";
@@ -23,11 +24,16 @@ export * from "./losselijst.js";
 const MIN = 60_000, UUR = 3600e3;
 /** Zoveel losse back-ups hooguit tegelijk. Elke is een volledige kopie van de database. */
 export const HOOGUIT = 50;
-const bewaar = (svc: ClusterService, r: Los) => svc.db!.prepare("UPDATE losse_backups SET bestand = ?, moment = ?, grootte = ?, plekken = ? WHERE id = ?").run(r.bestand, r.moment, r.grootte, JSON.stringify(r.plekken), r.id);
+/** Hoe ver de bestanden zijn (`mee`) houdt langslot.ts bij, ook terwijl hier nog een andere plek bezig is. */
+const bewaar = (svc: ClusterService, r: Los) => { if (r.voorNiemand) for (const [k, p] of Object.entries(lijst(svc.db!).find((x) => x.id === r.id)?.plekken ?? {})) if (p.mee && r.plekken[k]?.stand === "klaar") r.plekken[k].mee = p.mee; schrijf(svc, r); };
+const schrijf = (svc: ClusterService, r: Los) => svc.db!.prepare("UPDATE losse_backups SET bestand = ?, moment = ?, grootte = ?, plekken = ? WHERE id = ?").run(r.bestand, r.moment, r.grootte, JSON.stringify(r.plekken), r.id);
 export const doel = (bestand: string) => `${MAP.los}${bestand}.snap`;
 /** Voor de sleutel van de eigenaar (console/backupsuitdunnen.ts): deze mogen weg en staan er nog. */
 export const teWissen = (db: Database.Database, nu = Date.now()) => lijst(db).filter((r) => r.bestand && magWeg(r, nu)).map((r) => doel(r.bestand));
 
+/** Zo weigert een opslag een slot. Een back-up op slot voor niemand komt er dan niet te staan: zonder slot voegt hij niets toe. */
+const GEENSLOT = /→ (400|403|405|409|501)/;
+class GeenSlot extends Error {}
 const opKenmerk = (svc: ClusterService, k: string) => svc.stores.find((s) => kenmerk(s.config) === k);
 const later = (p: LosPlek, fout: LosPlek["fout"], nu: number): LosPlek => ({ ...p, keer: (p.keer ?? 0) + 1, na: nu + Math.min(12 * UUR, MIN * 5 ** Math.min(p.keer ?? 0, 5)), fout });
 
@@ -54,7 +60,7 @@ async function ruimOp(svc: ClusterService, r: Los, nu: number) {
   }
   if (Object.values(r.plekken).some((p) => p.stand !== "weg")) return void bewaar(svc, r);
   svc.db!.prepare("DELETE FROM losse_backups WHERE id = ?").run(r.id);
-  svc.event("backup.los", r.weg ? "Een losse back-up is weggehaald, zoals gevraagd" : "Een losse back-up is over zijn einddatum en is weggehaald", "info");
+  svc.event("backup.los", r.voorNiemand ? "Een oudere back-up op slot is over zijn einddatum en is weggehaald" : r.weg ? "Een losse back-up is weggehaald, zoals gevraagd" : "Een losse back-up is over zijn einddatum en is weggehaald", "info");
 }
 
 /** Waar deze back-up al staat: in deze opslagplaats zelf, en anders in een andere. */
@@ -70,15 +76,16 @@ async function breng(svc: ClusterService, r: Los, nu: number) {
   const open = Object.entries(r.plekken).filter(([, p]) => p.stand === "wacht" && (p.na ?? 0) <= nu);
   const klaar = async (k: string, s: ObjectStore, size: number) => {
     const o = (await s.list(doel(r.bestand))).find((x) => x.key === doel(r.bestand)); if (o?.size !== size) throw new Error(`${s.name}: de losse back-up staat er niet goed`);
-    const slot = r.slot ? await s.slotVan?.(o.key).catch(() => null) : null;
+    const slot = r.slot ? await (r.voorNiemand ? s.vastTot?.(o.key) : s.slotVan?.(o.key))?.catch(() => null) : null;
     r.grootte = size; r.plekken[k] = { naam: s.name, stand: "klaar", laag: laagVan(o.klasse), ...(r.slot ? { slotTot: slot ?? 0 } : {}) }; bewaar(svc, r);
   };
   /** Met het slot; weigert deze opslagplaats dat, dan zonder. */
-  const zet = async (s: ObjectStore, doe: (o: { klasse?: string; slotTot?: number }) => Promise<unknown>) => {
+  const zet = async (s: ObjectStore, doe: (o: { klasse?: string; slotTot?: Slot }) => Promise<unknown>) => {
     const klasse = soortNaam(s.config, r.laag); if (!r.slot) return doe({ klasse });
-    try { await doe({ klasse, slotTot: r.tot }); } catch (e) { if (e instanceof InArchief || !/→ (400|403|405|409|501)/.test((e as Error).message)) throw e; await doe({ klasse }); }
+    if (r.voorNiemand) { await eisKlok(s, r.tot); try { return await doe({ klasse, slotTot: { tot: r.tot, voorNiemand: true } }); } catch (e) { throw GEENSLOT.test((e as Error).message) ? new GeenSlot((e as Error).message) : e; } }
+    try { await doe({ klasse, slotTot: r.tot }); } catch (e) { if (e instanceof InArchief || !GEENSLOT.test((e as Error).message)) throw e; await doe({ klasse }); }
   };
-  const mis = (k: string, e: unknown) => { r.plekken[k] = later(r.plekken[k], e instanceof InArchief ? "archief" : "stil", nu); bewaar(svc, r); console.warn("losse back-up:", (e as Error).message); };
+  const mis = (k: string, e: unknown) => { r.plekken[k] = e instanceof GeenSlot ? { naam: r.plekken[k].naam, stand: "weg", fout: "slot" } : later(r.plekken[k], e instanceof InArchief ? "archief" : "stil", nu); bewaar(svc, r); console.warn("losse back-up:", (e as Error).message); };
 
   if (!r.bestand && r.bron) { r.bestand = r.bron; r.moment = Number(r.bron.split("-")[2]); bewaar(svc, r); }
   if (r.bestand) {
@@ -99,5 +106,6 @@ async function breng(svc: ClusterService, r: Los, nu: number) {
 }
 function melden(svc: ClusterService, r: Los) {
   const n = Object.values(r.plekken).filter((p) => p.stand === "klaar").length;
-  if (n) svc.event("backup.los", `Een losse back-up staat klaar in ${n === 1 ? "1 opslagplaats" : `${n} opslagplaatsen`}`, "info");
+  if (n && r.voorNiemand) svc.event("backup.los", `De back-up van deze maand staat op slot in ${n === 1 ? "1 opslagplaats" : `${n} opslagplaatsen`}`, "info");
+  else if (n) svc.event("backup.los", `Een losse back-up staat klaar in ${n === 1 ? "1 opslagplaats" : `${n} opslagplaatsen`}`, "info");
 }

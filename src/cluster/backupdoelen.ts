@@ -1,10 +1,11 @@
 /**
- * De vier vragen die de back-uptests beantwoorden, elk met een eigen test en een eigen ritme:
+ * De vijf vragen die de back-uptests beantwoorden, elk met een eigen test en een eigen ritme:
  *  - compleet: is alles er? De lijst van je cloud naast wat er in elke opslagplaats staat; er wordt niets opgehaald (backupcontrole.ts).
  *  - heel: is alles nog heel? Elke dag een deel echt ophalen en nakijken, zodat binnen de gekozen tijd alles aan de beurt komt (backupheel.ts).
  *  - terug: krijg ik mijn cloud terug? Alles terughalen uit één opslagplaats, om de beurt (backuptest.ts, de opdracht `drill`).
  *  - ramp: kan het ook als al mijn servers weg zijn? Een oefening op tijdelijke servers (oefening/). Tests die iemand vanaf GitHub start (buitentest.ts) staan
  *    erbij, maar tellen niet mee voor het ritme.
+ *  - hack: kan het ook als iemand inbreekt en mijn back-up probeert te vernielen? In een tijdelijke map in elke back-up, zonder servers (hackoefening.ts).
  *
  * Het ritme volgt het profiel, en de eigenaar kan het per doel anders zetten. Er wordt steeds gekeken naar de opslagplaatsen van dat moment: komt er een
  * bij, dan is die meteen aan de beurt, en pas na een volledige proef telt hij als bewezen. Elke uitslag zegt hoe je cloud er toen uitzag.
@@ -17,7 +18,7 @@ import { kenmerk, type StoreConfig } from "./stores.js";
 import { heeftInhoud, plekLeeg } from "./testuitslag.js";
 import type { Over } from "./weggegooid.js";
 
-export const DOELEN = ["compleet", "heel", "terug", "ramp"] as const;
+export const DOELEN = ["compleet", "heel", "terug", "ramp", "hack"] as const;
 export type Doel = (typeof DOELEN)[number];
 const UUR = 3600e3, DAG = 24 * UUR;
 
@@ -27,9 +28,10 @@ export const RITME: Record<Doel, { standaard: [number, number, number]; keuzes: 
   heel: { standaard: [90, 30, 14], keuzes: [14, 30, 60, 90, 180] },
   terug: { standaard: [60, 30, 14], keuzes: [14, 30, 60, 90, 180] },
   ramp: { standaard: [180, 90, 90], keuzes: [30, 90, 180, 365, 0] },
+  hack: { standaard: [90, 90, 90], keuzes: [30, 90, 180, 365, 0] },
 };
 /** Zo heet een uitslag in cluster_events. */
-export const SOORT: Record<Doel, string> = { compleet: "proef.compleet", heel: "proef.heel", terug: "drill", ramp: "drill-buiten" };
+export const SOORT: Record<Doel, string> = { compleet: "proef.compleet", heel: "proef.heel", terug: "drill", ramp: "drill-buiten", hack: "proef.hack" };
 export const SOORTEN = Object.values(SOORT);
 const EIGEN = "backup_ritme";
 /** Zo lang wacht je cloud na de eerste, tweede, derde en vierde keer op rij dat het niet goed was. Een test haalt soms alles op, en dat kan verkeer kosten. */
@@ -56,15 +58,20 @@ export function zetRitme(svc: Pick<ClusterService, "getSetting" | "setSettingRaw
 export type Uit = "goed" | "mis" | "leeg" | "wacht" | "stil";
 /** Hoe je cloud eruitzag toen er getest werd. */
 export interface Toen { versie: string; servers: number; opslag: number; profiel?: string }
+/** zonder = hij bewaart geen oude versies; zicht = je cloud mag ze daar niet zien; wisbaar = je servers kunnen ze voorgoed wissen; kwijt = niet alles kwam terug. */
+export type HackWaarom = "zonder" | "zicht" | "wisbaar" | "kwijt";
 /** Wat er uit één opslagplaats kwam. */
 export interface DoelRij {
   store: string; kenmerk: string; ok: boolean; stand: Uit; durationMs: number; toen?: Toen;
   /** Zoveel bestanden zijn vergeleken of nagekeken. */ totaal: number;
   mist: number; stuk: number; /** Weer goed neergezet, en daarna nog eens nagekeken. */ hersteld?: number; /** Nog onderweg naar deze opslag; dat is gewoon. */ onderweg?: number;
   /** Zoveel wijzigingen liep hij achter. */ achter?: number; /** In het archief van de aanbieder, dus nu niet te lezen. */ archief?: number; bytes?: number; melding?: string;
+  /** Bij `hack`: waarom deze plek niet meetelt of niet goed was. */ waarom?: HackWaarom;
   /** Bij `compleet`: wat er nog staat van wat weggegooid is. */ over?: Over;
 }
 export const niveau = (rijen: Pick<DoelRij, "stand">[]) => (rijen.some((r) => r.stand === "mis") ? "error" : rijen.length && rijen.every((r) => r.stand === "goed") ? "info" : "warn");
+/** Bij `hack` is één back-up die het doorstaat genoeg; wat niet mee kan doen maakt het niet slechter. */
+export const niveauHack = (rijen: Pick<DoelRij, "stand">[]) => (rijen.some((r) => r.stand === "mis") ? "error" : rijen.some((r) => r.stand === "stil") || !rijen.some((r) => r.stand === "goed") ? "warn" : "info");
 export function toen(svc: Pick<ClusterService, "nodes" | "stores" | "getSetting">): Toen {
   let profiel: string | undefined; try { profiel = (JSON.parse(svc.getSetting("plaats_voorkeur") || "null") as { profiel?: string } | null)?.profiel; } catch { /* geen keuze */ }
   return { versie: VERSION(), servers: svc.nodes("status = 'ready' AND kind = 'data'").length, opslag: svc.stores.length, ...(profiel ? { profiel } : {}) };
@@ -140,6 +147,12 @@ export function naOefening(dagen: number, l: { ts: number; level: string }[], ge
   if (!dagen) return null;
   const na = goed === 0 ? dagen * DAG : Math.min([DAG, 3 * DAG][(goed < 0 ? l.length : goed) - 1] ?? Infinity, dagen * DAG);
   return Math.max(l.length ? l[0].ts + na : 0, gestopt && gestopt + dagen * DAG);
+}
+/** Wanneer de hackoefening weer aan de beurt is, voor deze back-ups; 0 = nu, null = nooit vanzelf. Een back-up die er nog niet bij was, is meteen aan de beurt. */
+export function volgendeHack(svc: Bron & Pick<ClusterService, "db">, plekken: { name: string; config: StoreConfig }[]): number | null {
+  const l = gebeurd(svc.db!, "hack", 20), dagen = ritme(svc, "hack");
+  if (!dagen || !plekken.length) return null;
+  return plekken.some((s) => !l[0]?.rijen.some((r) => r.store === s.name && r.kenmerk === kenmerk(s.config))) ? 0 : naOefening(dagen, l);
 }
 /** De plek voor "Nu testen": wie aan de beurt is, en anders gewoon de eerste. */
 export const nuAanDeBeurt = (svc: Parameters<typeof beurt>[0]) => beurt(svc)?.store ?? svc.stores[0]?.name;

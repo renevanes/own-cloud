@@ -24,7 +24,7 @@ const shot = async (page: Page, naam: string) => { if (process.env.SCHERM) await
 const past = (page: Page, waar: string) => page.locator(waar).evaluate((el) => [...el.querySelectorAll("*")].filter((e) => e.getBoundingClientRect().right > innerWidth + 1).map((e) => e.outerHTML.slice(0, 80)));
 
 async function open(page: Page, o: Partial<Overzicht> = {}, rijen = Array.from({ length: 40 }, (_, i) => rij(i))) {
-  const d = { enabled: true, profielen: PROFIELEN, keuzes: { alles: [0, 7, 14, 30, 92, 183, 365, 730, 1826], dag: [0, 7, 14, 31], week: [0, 4, 8, 13, 26, 52], maand: [0, 3, 6, 12, 24, 36, -1], kwartaal: [0, 4, 8, 12, -1], jaar: [0, 1, 2, 3, 5, 8, 11, -1] }, uren: { nu: 24, eigen: null, keuzes: [6, 12, 24, 48] }, schema: ALLES, profiel: "alles", gekozen: false, vanaf: null, laatste: NU - 3600e3, volgende: NU + 23 * 3600e3, bezig: false, plekken: [AMS, UP], los: [], hooguit: 50, weggegooid: WEG, ...o } as unknown as Overzicht;
+  const d = { enabled: true, langslot: null, profielen: PROFIELEN, keuzes: { alles: [0, 7, 14, 30, 92, 183, 365, 730, 1826], dag: [0, 7, 14, 31], week: [0, 4, 8, 13, 26, 52], maand: [0, 3, 6, 12, 24, 36, -1], kwartaal: [0, 4, 8, 12, -1], jaar: [0, 1, 2, 3, 5, 8, 11, -1] }, uren: { nu: 24, eigen: null, keuzes: [6, 12, 24, 48] }, schema: ALLES, profiel: "alles", gekozen: false, vanaf: null, laatste: NU - 3600e3, volgende: NU + 23 * 3600e3, bezig: false, plekken: [AMS, UP], los: [], hooguit: 50, weggegooid: WEG, ...o } as unknown as Overzicht;
   const vraagt: { wat: string; body: any }[] = [], stand = { d, rijen, voorbeeld: null as Awaited<ReturnType<typeof voorbeeld>> | null };
   await page.request.post("/__test/reset"); page.on("dialog", (x) => void x.accept());
   await page.route(/\/api\/backups(\/.*)?(\?.*)?$/, (r) => {
@@ -83,6 +83,15 @@ test("alle back-ups: waarom er een blijft, uit het archief halen, vasthouden en 
   await dlg.getByRole("button", { name: "Uit archief halen" }).click(); await expect(dlg).toHaveCount(0); expect(vraagt.pop()).toEqual({ wat: "POST /ontdooi", body: { plek: "ams", naam: rijen[39].naam } });
   await root.getByLabel("Laat zien").selectOption({ label: "Alle" }); await rows.nth(1).click(); await dlg.getByRole("button", { name: "Vasthouden" }).click(); const los = page.locator("#backupLosDlg"); await expect(los).toContainText("Er komt een eigen exemplaar, los van je schema."); await los.getByRole("button", { name: "Vasthouden" }).click(); await expect(los).toHaveCount(0); expect(vraagt.pop()?.body.bron).toBe(rijen[1].naam);
   await rows.nth(3).click(); await dlg.getByRole("button", { name: "Bekijken" }).click(); await expect(page).toHaveURL(/#instellingen\/tijdmachine/);
+});
+
+test("elke maand een back-up die niemand kan weghalen: eerst zeggen dat het niet terug kan, dan zien hoe het ervoor staat", async ({ page }) => {
+  const uit = { maanden: 0, keuzes: [0, 3, 6], volgende: null, plekken: [{ id: "ams", naam: AMS.naam, land: "NL", kan: true, tot: null, moment: null, bezig: false, fout: null, bestanden: "bezig", wacht: 0 }, { id: "upc", naam: UP.naam, land: "DE", kan: false, tot: null, moment: null, bezig: false, fout: null, bestanden: "bezig", wacht: 0 }] } as unknown as NonNullable<Overzicht["langslot"]>;
+  const { root, stand, vraagt, kop } = await open(page, { langslot: uit }), keuze = root.getByLabel("Zo lang op slot"), gevraagd: string[] = []; page.on("dialog", (d) => void gevraagd.push(d.message()));
+  await kop("Op slot voor iedereen").click(); await expect(root).toContainText("ook jij en de aanbieder niet"); expect(await schermen(page)).toBeLessThanOrEqual(1.3); expect(await past(page, '.settings-sec[data-sec="backups"]')).toEqual([]); await shot(page, "backups-langslot-uit");
+  stand.d = { ...stand.d, langslot: { ...uit, maanden: 3, plekken: [{ ...uit.plekken[0], tot: NU + 91 * DAG, moment: NU, bestanden: "deels", wacht: 1240 }, uit.plekken[1]] } }; await keuze.selectOption("3");
+  await expect(root).toContainText("Nog 1.240 bestanden volgen zodra hun eerste slot eraf is."); await expect(root).toContainText("Kan hier niet: deze opslag kent zo'n slot niet."); expect(vraagt).toEqual([{ wat: "PUT /langslot", body: { maanden: 3 } }]); expect(gevraagd[0]).toContain("kan drie maanden lang niemand weghalen");
+  expect(await past(page, '.settings-sec[data-sec="backups"]')).toEqual([]); expect(await schermen(page)).toBeLessThanOrEqual(1.3); await shot(page, "backups-langslot");
 });
 
 test("op de computer staat alles onder elkaar", async ({ page }) => {

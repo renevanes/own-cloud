@@ -1,0 +1,18 @@
+{
+ "Elke maand zet je cloud één back-up met alle bestanden vast. Niemand kan hem dan weghalen of veranderen, ook jij en de aanbieder niet.": "Every month your cloud locks one backup with all files. Nobody can then remove or change it, not even you or the provider.",
+ "Je cloud heeft nog geen opslagplaats voor back-ups.": "Your cloud has no storage place for backups yet.",
+ "{0} Alle bestanden ook.": "{0} So are all files.",
+ "{0} De bestanden niet: dat mag de sleutel van je cloud hier niet.": "{0} The files are not: your cloud's key is not allowed to do that here.",
+ "Elke maand een back-up op slot?\n\nWat eenmaal vaststaat, kan {0} lang niemand weghalen. Ook jij niet, en ook niet als je bij de aanbieder weg wilt of je opslag wilt opzeggen. Zo lang betaal je die opslag dus door.\n\nEr komt elke maand een kopie van de database bij. Foto's, mail en andere bestanden staan er al. Bij AWS, Azure en Google kost vastzetten ook een klein bedrag per duizend bestanden.": "Lock a backup every month?\n\nOnce locked, nobody can remove it for {0}. Not even you, and not even if you want to leave the provider or cancel your storage. So you keep paying for that storage for that long.\n\nEvery month a copy of the database is added. Photos, mail and other files are already there. At AWS, Azure and Google, locking also costs a small amount per thousand files.",
+ "Nog niets op slot.": "Nothing locked yet.",
+ "Nog 1 bestand volgt zodra zijn eerste slot eraf is.": "1 more file follows once its first lock is off.",
+ "Lukt nog niet, je cloud probeert het opnieuw.": "Not working yet, your cloud will try again.",
+ "Geen nieuwe back-ups meer op slot zetten?\n\n{0}Je gewone back-ups gaan gewoon door.": "Stop locking new backups?\n\n{0}Your normal backups simply continue.",
+ "Nog {0} bestanden volgen zodra hun eerste slot eraf is.": "{0} more files follow once their first lock is off.",
+ "Staat er, maar de opslag bevestigt het slot niet.": "It is there, but the storage does not confirm the lock.",
+ "Zo lang op slot": "Locked for this long",
+ "De back-up van {0} staat vast tot {1}.": "The backup of {0} is locked until {1}.",
+ "Wat al vaststaat, blijft staan tot zijn einddatum.": "What is already locked stays until its end date.",
+ "{0} De bestanden volgen nu.": "{0} The files follow now.",
+ "Kan hier niet: deze opslag kent zo'n slot niet.": "Not possible here: this storage has no such lock."
+}

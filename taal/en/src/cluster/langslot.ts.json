@@ -1,0 +1,4 @@
+{
+ "De bestanden bij de back-up op slot staan ook vast bij {0}": "The files that belong to the locked backup are now locked too at {0}",
+ "{0}: de klok van deze server loopt niet gelijk met die van de opslag": "{0}: this server's clock does not match the storage's clock"
+}
