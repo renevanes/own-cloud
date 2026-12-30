@@ -514,7 +514,12 @@ var wieHeeft = func(string) string { return "" }
 func (p *Paar) nietGelukt(t *taak, u uitslag) {
 	if t.soort == leegt { // bijvoorbeeld omdat iemand het net open heeft
 		w := p.nietLeeg[t.merk.ID]
-		log.Printf("TIJDELIJK ruimte vrijmaken, %s: %v %d %s", t.toon_, u.err, w.keer, wieHeeft(t.pad))
+		log.Printf("TIJDELIJK ruimte vrijmaken, %s: %v %d %s", t.toon_, u.err, w.keer, func() string {
+			if os.Getenv("EC_PROEF") == "cloud2" {
+				return wieHeeft(t.pad)
+			}
+			return ""
+		}())
 		p.nietLeeg[t.merk.ID] = uitstel{keer: w.keer + 1, tot: p.nu().Add(min(5*time.Second<<min(2*w.keer, 10), 15*time.Minute))}
 		if errors.Is(u.err, errAndersDan) { // de inhoud veranderde, maar de datum niet: dan rekenen we hem opnieuw uit en gaat hij naar de cloud
 			if e := p.g.alles[t.merk.ID]; e != nil {
