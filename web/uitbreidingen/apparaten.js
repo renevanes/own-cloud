@@ -13,9 +13,9 @@ const VOORAF = { 0: "Nooit", 14: "Twee weken van tevoren", 30: "Een maand van te
 const dag = (d) => new Date(typeof d === "string" ? `${d}T12:00:00` : d).toLocaleDateString("nl-NL", { day: "numeric", month: "short", year: "numeric" });
 const geld = (c) => (c / 100).toLocaleString("nl-NL", { style: "currency", currency: "EUR" });
 
-/** Apparaten (src/apparaten). Adressen: #deel/apparaten (van mij), /alles, /nieuw, /instellen en #deel/apparaten/<nummer>. */
+/** Apparaten (src/apparaten). Adressen: #deel/apparaten (alles, of van mij voor wie de lijst niet ziet of zelf iets heeft), /mij, /alles, /nieuw, /instellen en #deel/apparaten/<nummer>. */
 export function createApparaten(kit) {
-  const { root, api, esc, melding, delen, me } = kit, TABS = [["", "Van mij"], ["alles", "Alle apparaten"]], st = { sub: "", stand: null, deze: null, filter: "", soort: "", q: "", zichtbaar: false, geopend: false }; let beurt = 0, klok, laatst = "", vouw = {};
+  const { root, api, esc, melding, delen, me } = kit, TABS = [["mij", "Van mij"], ["alles", "Alle apparaten"]], st = { sub: "", stand: null, deze: null, filter: "", soort: "", q: "", zichtbaar: false, eerst: null }; let beurt = 0, klok, laatst = "", vouw = {};
   const ds = deelScherm(kit, { id: "apparaten", titel: "Apparaten", delen: TABS, tandwiel: () => (st.stand?.beheert ? ds.ga("instellen") : hoe()) }), { $, vak, dlg, ga } = ds;
   const zet = (url, method = "GET", body) => api(`/api/apparaten${url}`, { method, body });
   $(".ds-tandwiel").insertAdjacentHTML("beforebegin", `<button type="button" class="ghost icoonknop ap-erbij" aria-label="Apparaat erbij" hidden>${icoon("plus")}</button>`); $(".ap-erbij").onclick = () => ga("nieuw");
@@ -127,11 +127,11 @@ export function createApparaten(kit) {
 
   // ───────── Tekenen ─────────
   async function teken({ stil = false } = {}) {
-    const mij = ++beurt, [deel, sub] = st.sub.split("/"), id = NUMMER.test(deel) ? Number(deel) : null, bewerkt = deel === "nieuw" || sub === "wijzig", diep = id !== null || ["nieuw", "instellen"].includes(deel); let html, titel = "Apparaten", mis = false, a = null;
+    const mij = ++beurt, [gekozen, sub] = st.sub.split("/"); let deel = gekozen; const id = NUMMER.test(deel) ? Number(deel) : null, bewerkt = deel === "nieuw" || sub === "wijzig", diep = id !== null || ["nieuw", "instellen"].includes(deel); let html, titel = "Apparaten", mis = false, a = null;
     if (stil && (dlg.open || (bewerkt && vak.querySelector("form")))) return false;
     try {
       [st.stand, a] = await Promise.all([zet("/stand"), id === null ? null : zet(`/${id}`)]); if (mij !== beurt) return; const zo = JSON.stringify(a); if (stil && a && zo === laatst) return; laatst = zo; st.deze = a;
-      if (!deel && !st.geopend && st.stand.leest && !st.stand.mijn) { st.geopend = true; st.sub = "alles"; history.replaceState(history.state, "", "#deel/apparaten/alles"); return teken(); } st.geopend = true;
+      deel ||= st.eerst ??= st.stand.leest && !st.stand.mijn ? "alles" : "mij"; // Het adres blijft zoals het is: je kunt al ergens anders zijn.
       if (bewerkt && !st.stand.beheert) throw new Error("Dit kan alleen wie de apparaten beheert");
       html = deel === "nieuw" ? form(st.over ?? {}) : id !== null ? (sub === "wijzig" ? form(a) : detail(a)) : deel === "instellen" ? await instellen() : deel === "alles" ? await alles() : await mijn(); titel = id !== null ? (sub === "wijzig" ? "Wijzigen" : SOORT[a.soort]) : { nieuw: "Apparaat erbij", instellen: "Instellen" }[deel] ?? titel;
     } catch (e) { mis = true; html = leeg("fout", esc(navigator.onLine ? e.message : "Geen verbinding. Probeer het straks opnieuw.")); }
@@ -146,7 +146,7 @@ export function createApparaten(kit) {
   const zoek = async () => { const mij = ++beurt, n = past(); ds.blad = 0; try { const r = await haal(vraag(), n), el = $(".ap-rest"); if (mij === beurt && el) el.innerHTML = rest(r, n); } catch (e) { if (mij === beurt) melding(e.message); } };
   vak.addEventListener("input", (e) => { if (e.target.name === "q") { st.q = e.target.value.trim(); clearTimeout(klok); klok = setTimeout(zoek, 250); } });
   vak.addEventListener("change", async (e) => { if (e.target.name === "soort" && e.target.closest(".ap-zeef")) { st.soort = e.target.value; void zoek(); } if (e.target.name === "vooraf") { try { await zet("/instellen", "PUT", { vooraf: Number(e.target.value) }); melding("Opgeslagen."); } catch (err) { melding(err.message); } } });
-  async function show(sub = "") { if (sub !== st.sub) { ds.blad = 0; st.deze = null; laatst = ""; vak.innerHTML = ""; } st.sub = sub; await teken(); if (NUMMER.test(sub.split("/")[0]) || sub === "nieuw") document.querySelector("#tab-deel").scrollTop = 0; }
-  let hoog = schermHoogte(); addEventListener("resize", () => { if (st.zichtbaar && ["", "alles"].includes(st.sub) && Math.abs(schermHoogte() - hoog) > 40) { hoog = schermHoogte(); teken({ stil: true }); } });
-  return { show: (sub) => { st.zichtbaar = true; return show(sub); }, leave: () => { st.zichtbaar = false; st.geopend = false; }, ververs: () => teken({ stil: true }) };
+  async function show(sub = "") { if (sub !== st.sub) { ds.blad = 0; st.deze = null; laatst = ""; vak.innerHTML = ""; } st.sub = sub; st.eerst = null; await teken(); if (NUMMER.test(sub.split("/")[0]) || sub === "nieuw") document.querySelector("#tab-deel").scrollTop = 0; }
+  let hoog = schermHoogte(); addEventListener("resize", () => { if (st.zichtbaar && ["", "mij", "alles"].includes(st.sub) && Math.abs(schermHoogte() - hoog) > 40) { hoog = schermHoogte(); teken({ stil: true }); } });
+  return { show: (sub) => { st.zichtbaar = true; return show(sub); }, leave: () => { st.zichtbaar = false; }, ververs: () => teken({ stil: true }) };
 }

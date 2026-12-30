@@ -97,13 +97,15 @@ export const vertaalWaarde = (taal: string, s: string) => (taal === BASIS ? s : 
 const ALTIJD = new Set(["error", "blocked", "reason", "refusal", "help", "uitleg", "fout", "last_error", "lastError", "apparaat", "statusLabel", "statusLabels", "roleLabel", "soortLabel"]);
 /** Antwoorden zonder post, namen of notities van mensen; daar zijn ook de titels van de server. */
 const EIGEN = /^\/api\/(?:health|bewaking|achtergrond|centraallog|kosten|fotozoeken|betekenis|security(?:\/check|\/log)?$|meldingen\/instellingen|assistent(?:\/(?:spraak)?model)?$|cluster|mail-kopie|mailklaar|gmail|import|aanbieders|timemachine$|push|inrichten$|verband$|capabilities|gebruik$|doen(?:\/weg)?$)/;
-const NAMEN = new Set(["title", "titel", "group", "label", "naam", "name", "detail", "message", "tekst", "note", "action", "city", "onderdeel", "onderdelen", "text", "wat", "kosten", "vat", "where", "title", "waarom", "owner", "keyHelp", "hint", "country", "blockers", "steps", "missing", "waarde", "nu", "kort"]);
+const NAMEN = new Set(["title", "titel", "group", "label", "naam", "name", "detail", "message", "tekst", "note", "action", "city", "onderdeel", "text", "wat", "kosten", "vat", "where", "title", "waarom", "owner", "keyHelp", "hint", "country", "blockers", "steps", "missing", "waarde", "nu", "kort"]);
+/** Een overzicht { mail: "Mail", fotos: "Foto's" }: links een naam voor de app zelf, rechts wat er op het scherm staat. In een lijst onder zo'n veld staan de namen los, en die blijven zoals ze zijn. */
+const OVERZICHT = new Set(["onderdelen", "statusLabels"]);
 
 function vertaald(taal: string, v: unknown, eigen: boolean, veld = ""): unknown {
   // Een ander veld van een eigen route: alleen hele zinnen, want er kan ook een sleutel of adres in staan.
   if (typeof v === "string") { const los = ALTIJD.has(veld) || (eigen && NAMEN.has(veld)); return los || eigen ? vertaalBericht(taal, v, { los }) : v; }
-  if (Array.isArray(v)) return v.map((x) => vertaald(taal, x, eigen, veld));
-  if (v && typeof v === "object" && Object.getPrototypeOf(v) === Object.prototype) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, vertaald(taal, x, eigen, veld === "onderdelen" || veld === "statusLabels" ? veld : k)]));
+  if (Array.isArray(v)) return v.map((x) => vertaald(taal, x, eigen, OVERZICHT.has(veld) ? "" : veld));
+  if (v && typeof v === "object" && Object.getPrototypeOf(v) === Object.prototype) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, typeof x === "string" && OVERZICHT.has(veld) && (eigen || ALTIJD.has(veld)) ? vertaalBericht(taal, x, { los: true }) : vertaald(taal, x, eigen, k)]));
   return v;
 }
 
