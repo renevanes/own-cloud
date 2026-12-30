@@ -1,0 +1,8 @@
+{
+ "(bijlage:{0}": "(bijlage:{0}",
+ "Een pagina kan niet onder zichzelf staan": "A page can't be placed under itself",
+ "Zo diep kunnen pagina's niet onder elkaar": "Pages can't be nested this deep",
+ "Deze tekst is te lang voor één pagina. Verdeel hem over meer pagina's.": "This text is too long for one page. Spread it over more pages.",
+ "Deze ruimte is vol. Maak een nieuwe ruimte, of gooi oude pagina's weg.": "This space is full. Create a new space, or delete old pages.",
+ "De pagina waar dit onder moet is er niet meer": "The page this should go under no longer exists"
+}

@@ -6,7 +6,7 @@ import { createOntvangen } from "./ontvangen.js";
 const RECHTEN = {
   file: ["Alleen kijken", "Samen wijzigen"], calendar: ["Alleen bekijken", "Samen wijzigen"], album: ["Alleen bekijken", "Ook foto's toevoegen"],
   addressbook: ["Alleen bekijken", "Samen wijzigen"],
-  tasklist: ["Alleen bekijken", "Samen wijzigen"], note: ["Alleen bekijken", "Samen wijzigen"],
+  tasklist: ["Alleen bekijken", "Samen wijzigen"], note: ["Alleen bekijken", "Samen wijzigen"], wiki: ["Lezen en reageren", "Samen schrijven"],
 };
 
 const CLOUD = new Set(["calendar", "tasklist", "file", "album"]); // zie SOORTEN in src/verbonden/schaduw.ts

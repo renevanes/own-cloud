@@ -70,7 +70,7 @@ export async function ruimWiki(nu = Date.now()) {
   ruimVersies(nu); if (Math.abs(nu - losGekeken) > 20 * 36e5) { losGekeken = nu; await ruimLosse(nu); }
 }
 
-const nummer = { params: object({ id: integer(1) }) }, naam = { ...string(80), minLength: 1 }, geenOf = (s: object) => ({ anyOf: [s, { type: "null" }] }), labels = list(string(60), 30);
+const nummer = { params: object({ id: integer(1) }) }, naam = { ...string(80), minLength: 1 }, geenOf = (s: object) => ({ anyOf: [s, { type: "null" }] }), labels = list(string(200), 30);
 type Id = { Params: { id: number } };
 
 export function wikiRoutes(app: FastifyInstance) {
@@ -114,7 +114,7 @@ export function wikiRoutes(app: FastifyInstance) {
     const ik = persoon(req), r = ruimte(nr(req), ik);
     const rijen = db.prepare("SELECT id, boven, titel, sjabloon, gewijzigd FROM wiki_paginas WHERE ruimte_id = ? AND deleted_at IS NULL ORDER BY plek, id").all(r.id) as Pick<Kop, "id" | "boven" | "titel" | "sjabloon" | "gewijzigd">[];
     const telling = db.prepare("SELECT l.value AS label, COUNT(*) AS aantal FROM wiki_paginas p, json_each(p.labels) l WHERE p.ruimte_id = ? AND p.deleted_at IS NULL AND p.sjabloon = 0 AND p.labels <> '[]' GROUP BY l.value ORDER BY l.value").all(r.id);
-    return { ...toonRuimte(r, ik), paginas: rijen.filter((p) => !p.sjabloon).map(({ id, boven, titel }) => ({ id, boven, titel })), sjablonen: rijen.filter((p) => p.sjabloon).map(({ id, titel }) => ({ id, titel })), labels: telling };
+    return { ...toonRuimte(r, ik), paginas: rijen.filter((p) => !p.sjabloon).map(({ id, boven, titel, gewijzigd }) => ({ id, boven, titel, op: gewijzigd })), sjablonen: rijen.filter((p) => p.sjabloon).map(({ id, titel }) => ({ id, titel })), labels: telling };
   });
   app.patch<Id & { Body: { naam?: string; uitleg?: string } }>("/api/wiki/ruimtes/:id", { schema: { ...nummer, body: object({ naam, uitleg: string(300) }) } }, async (req) => {
     const ik = persoon(req), r = mijnRuimte(nr(req), ik); db.prepare("UPDATE wiki_ruimtes SET name = ?, uitleg = ?, gewijzigd = ? WHERE id = ?").run(req.body.naam?.trim() || r.name, req.body.uitleg?.trim() ?? r.uitleg, Date.now(), r.id); return toonRuimte(ruimteRij(r.id)!, ik);

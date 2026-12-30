@@ -32,7 +32,8 @@ function verwijzingen(id: number, tekst: string) {
 /** Nieuwe titel, tekst of labels, met een versie ervoor. Loopt in een transactie. Geeft de nieuwe versie. */
 export function schrijf(p: Pagina, v: { titel?: string; tekst?: string; labels?: string[] }, door: number[], altijd = false): number {
   const titel = v.titel?.replace(/\s+/g, " ").trim() ?? p.titel, tekst = v.tekst ?? p.tekst, labels = v.labels ? JSON.stringify(labelsNetjes(v.labels)) : p.labels, nu = Math.max(Date.now(), p.gewijzigd + 1);
-  if (titel !== p.titel || tekst !== p.tekst) onthoudVersie(p, door, undefined, altijd);
+  // Gaat er in één keer veel weg, dan staat het er altijd als versie bij, ook als het net pas geschreven was.
+  if (titel !== p.titel || tekst !== p.tekst) onthoudVersie(p, door, undefined, altijd || p.tekst.length > 200 && tekst.length < p.tekst.length / 2);
   db.prepare("UPDATE wiki_paginas SET titel = ?, tekst = ?, kaal = ?, labels = ?, gewijzigd = ?, door = ? WHERE id = ?").run(titel, tekst, tekst === p.tekst ? p.kaal : kaleTekst(tekst), labels, nu, door.at(-1) ?? p.door, p.id);
   if (tekst !== p.tekst) verwijzingen(p.id, tekst); return nu;
 }
