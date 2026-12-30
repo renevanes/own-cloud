@@ -194,6 +194,9 @@ func windowsTijd(ms int64) int64     { return ms*10_000 + pasNaUnix }
 // Deze tekst zegt Windows wie we zijn; hij blijft bij elke versie hetzelfde.
 var aanbieder = windows.GUID{Data1: 0x6a5d2c1e, Data2: 0x3f4b, Data3: 0x4c8a, Data4: [8]byte{0x9b, 0x1e, 0xe1, 0x6e, 0xc1, 0x0d, 0x21, 0x74}}
 
+// 4: geef ons het hele pad. 8: lezen we zelf per ongeluk een leeg bestand, dan is dat een fout en komt niet alles binnen.
+var zelfNiet uintptr = 4 | 8
+
 type windowsSchil struct {
 	luik *Luik
 	pad  string
@@ -260,7 +263,7 @@ func OpenLuik(k Keuze, versie string, wolk func() Wolk, nieuws func()) (*Luik, e
 		return nil, ErrKanNietLeeg
 	}
 	luiken.Store(s.nr, s)
-	if err := hr(cfConnect, adres(waar), adres(&tafel[0]), s.nr, 4|8, adres(&s.key)); err != nil {
+	if err := hr(cfConnect, adres(waar), adres(&tafel[0]), s.nr, zelfNiet, adres(&s.key)); err != nil {
 		luiken.Delete(s.nr)
 		return nil, err
 	}
@@ -610,14 +613,24 @@ func (s *windowsSchil) leeg(ctx context.Context, pad string, n *Knoop, m Merk) e
 	}
 	defer h.dicht()
 	sha, buf := sha256.New(), make([]byte, 1<<20)
-	for klaar := false; !klaar; {
+	seintje, err := windows.CreateEvent(nil, 1, 0, nil)
+	if err != nil {
+		return err
+	}
+	defer windows.CloseHandle(seintje)
+	for vanaf, klaar := int64(0), false; !klaar; {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
 		err := h.met(func(w windows.Handle) error {
 			var k uint32
-			err := windows.ReadFile(w, buf, &k, nil)
+			o := windows.Overlapped{Offset: uint32(vanaf), OffsetHigh: uint32(vanaf >> 32), HEvent: seintje}
+			err := windows.ReadFile(w, buf, &k, &o)
+			if err == nil || errors.Is(err, windows.ERROR_IO_PENDING) {
+				err = windows.GetOverlappedResult(w, &o, &k, true)
+			}
 			sha.Write(buf[:k])
+			vanaf += int64(k)
 			klaar = k == 0
 			if errors.Is(err, windows.ERROR_HANDLE_EOF) {
 				klaar, err = true, nil
@@ -625,7 +638,7 @@ func (s *windowsSchil) leeg(ctx context.Context, pad string, n *Knoop, m Merk) e
 			return err
 		})
 		if err != nil {
-			return err
+			return &os.PathError{Op: "read", Path: pad, Err: err}
 		}
 	}
 	if hex.EncodeToString(sha.Sum(nil)) != m.Sha {

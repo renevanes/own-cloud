@@ -16,6 +16,7 @@ import (
 
 // PROEF, gaat weer weg.
 func TestVerken(t *testing.T) {
+	zelfNiet = 4
 	c := nieuweNep()
 	basis := t.TempDir()
 	wortel := filepath.Join(basis, "Eigen Cloud")
@@ -174,7 +175,17 @@ func TestVerken(t *testing.T) {
 	b, err = os.ReadFile(filepath.Join(buiten, "M", "een.txt"))
 	kans("lezen buiten "+string(b), err)
 	r3, _ := m("r3.txt", "met cmd")
+	m("N/een.txt", "map een")
+	m("N/twee.txt", "map twee")
+	m("N/diep/drie.txt", "map drie")
+	ps("map met cmd", `cmd /c move '`+filepath.Join(wortel, "N")+`' '`+filepath.Join(buiten, "N")+`'`)
+	zie("map buiten", filepath.Join(buiten, "N"))
+	zie("in map buiten", filepath.Join(buiten, "N", "een.txt"))
+	zie("in map buiten", filepath.Join(buiten, "N", "diep", "drie.txt"))
+	ps("lezen", `Get-Content '`+filepath.Join(buiten, "N", "een.txt")+`'`)
+	zie("in map buiten", filepath.Join(buiten, "N", "een.txt"))
 	ps("move", `cmd /c move '`+r3+`' '`+filepath.Join(buiten, "r3.txt")+`'; Get-Content '`+filepath.Join(buiten, "r3.txt")+`'`)
+	zie("buiten", filepath.Join(buiten, "r3.txt"))
 	r4, _ := m("r4.txt", "prullenbak")
 	ps("prullenbak", `Add-Type -AssemblyName Microsoft.VisualBasic; [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile('`+r4+`','OnlyErrorDialogs','SendToRecycleBin'); Test-Path '`+r4+`'; (New-Object -ComObject Shell.Application).Namespace(10).Items() | % { $_.Path; $_.Size; Get-Content $_.Path }`)
 	r5, _ := m("r5.txt", "kopie")

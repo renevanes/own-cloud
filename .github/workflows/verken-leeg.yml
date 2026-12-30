@@ -3,7 +3,7 @@ name: Verken lege bestanden
 on:
   push:
     branches: [claude/project-thread-e13uos]
-    paths: ["computer/gelijk/verken_windows_test.go", ".github/workflows/verken-leeg.yml"]
+    paths: ["computer/gelijk/*windows*", ".github/workflows/verken-leeg.yml"]
 permissions:
   contents: read
 concurrency: { group: verken-leeg, cancel-in-progress: true }
@@ -17,9 +17,45 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - run: cd computer && go test -count=1 -timeout 5m -run 'TestVerken' -v ./gelijk
       - if: always()
+        name: Wat Windows zelf in het register zet
+        shell: powershell
+        run: |
+          Add-Type -AssemblyName System.Runtime.WindowsRuntime
+          [Windows.Storage.Provider.StorageProviderSyncRootManager,Windows.Storage.Provider,ContentType=WindowsRuntime] | Out-Null
+          [Windows.Storage.Provider.StorageProviderSyncRootInfo,Windows.Storage.Provider,ContentType=WindowsRuntime] | Out-Null
+          [Windows.Storage.StorageFolder,Windows.Storage,ContentType=WindowsRuntime] | Out-Null
+          [Windows.Security.Cryptography.CryptographicBuffer,Windows.Security.Cryptography,ContentType=WindowsRuntime] | Out-Null
+          $as = ([System.WindowsRuntimeSystemExtensions].GetMethods() | ? { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' })[0]
+          mkdir C:\proefmap | Out-Null
+          $t = $as.MakeGenericMethod([Windows.Storage.StorageFolder]).Invoke($null, @([Windows.Storage.StorageFolder]::GetFolderFromPathAsync('C:\proefmap'))); $t.Wait(); $map = $t.Result
+          $sid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+          $i = New-Object Windows.Storage.Provider.StorageProviderSyncRootInfo
+          $i.Id = "ProefNaam!$sid!een"; $i.Path = $map; $i.DisplayNameResource = "Proef Naam"; $i.IconResource = "%SystemRoot%\system32\imageres.dll,-1043"
+          $i.HydrationPolicy = 'Full'; $i.HydrationPolicyModifier = 'None'; $i.PopulationPolicy = 'AlwaysFull'; $i.InSyncPolicy = 'Default'; $i.HardlinkPolicy = 'Allowed'; $i.Version = "1.0"; $i.ShowSiblingsAsGroup = $false; $i.AllowPinning = $true
+          $i.Context = [Windows.Security.Cryptography.CryptographicBuffer]::ConvertStringToBinary("abc", 'Utf8')
+          $i | Format-List | Out-String
+          [Windows.Storage.Provider.StorageProviderSyncRootManager]::Register($i)
+          reg query "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\SyncRootManager" /s
+          reg query "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Desktop\NameSpace" /s
+          reg query "HKCU\Software\Classes\CLSID" /s
+          reg query "HKCU\Software\SyncEngines" /s
+      - if: always()
+        name: Een plaatje van Verkenner
         shell: pwsh
         run: |
-          whoami /groups | Select-String "Label"
-          [Environment]::OSVersion.Version.ToString(); [Environment]::UserInteractive; (Get-Process -Id $PID).SessionId; (Get-Process explorer -ErrorAction SilentlyContinue).Id
-          (Get-Acl "HKLM:/SOFTWARE/Microsoft/Windows/CurrentVersion/Explorer/SyncRootManager").Access | Format-Table RegistryRights, AccessControlType, IdentityReference, IsInherited, InheritanceFlags -AutoSize | Out-String -Width 200
-          Get-ChildItem "HKLM:/SOFTWARE/Microsoft/Windows/CurrentVersion/Explorer/SyncRootManager" -Recurse | Out-String -Width 200
+          $p = Start-Process -PassThru -NoNewWindow -WorkingDirectory computer go -ArgumentList 'test','-count=1','-run','TestBeeld','-v','./gelijk' -RedirectStandardOutput beeld.log
+          foreach ($i in 1..60) { if (Test-Path "$HOME/Eigen Cloud/gewoon.txt") { break }; Start-Sleep 1 }
+          Start-Sleep 2; explorer.exe "$HOME\Eigen Cloud"; Start-Sleep 12
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          function Plaat($n) { $r = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $b = New-Object System.Drawing.Bitmap $r.Width, $r.Height; [System.Drawing.Graphics]::FromImage($b).CopyFromScreen($r.Location, [System.Drawing.Point]::Empty, $r.Size); $b.Save("$PWD/$n.png") }
+          Plaat een
+          $sh = New-Object -ComObject Shell.Application
+          $w = $sh.Windows() | ? { $_.LocationURL -like '*Eigen*' } | Select -First 1
+          "venster: $($w.LocationURL)"
+          $m = $sh.Namespace("$HOME\Eigen Cloud")
+          foreach ($n in 'Vakantie.mp4','open.txt','vast.txt','gewoon.txt',"Foto's") { $x = $m.ParseName($n); "$n : status=$($m.GetDetailsOf($x, 303)) / $($x.ExtendedProperty('System.StorageProviderUIStatus')) / $($x.ExtendedProperty('System.FilePlaceholderStatus')) menu=$(($x.Verbs() | % Name) -join '|')" }
+          if ($w) { $w.Document.CurrentViewMode = 4; $w.Document.SelectItem($m.ParseName('open.txt'), 1); Start-Sleep 2; [System.Windows.Forms.SendKeys]::SendWait('+{F10}'); Start-Sleep 3; Plaat twee }
+          New-Item "$HOME/klaar" | Out-Null; $p.WaitForExit(30000); Get-Content beeld.log
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with: { name: beeld, path: "*.png", retention-days: 3 }
