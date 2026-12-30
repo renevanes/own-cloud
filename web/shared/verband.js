@@ -231,6 +231,7 @@ export const ERBIJ = [
   ["watmag", "meer", "Mis je een app bij Meer, dan zie je bij Wat jij mag of hij voor jou uit staat."],
   ["versleuteling", "zekerheid", "Je back-ups staan op slot, waar ze ook staan. Versleuteling laat zien wie de sleutel heeft."],
   ["bewaking", "zekerheid", "Bewaking laat zien wat er uitviel, Waar alles staat wat er dan met je gegevens gebeurt."],
+  ["voortgang", "watnieuw", "Bij Updates zie je hoe ver je cloud is, bij Wat is er nieuw wat elke versie bracht en wanneer je cloud hem kreeg."],
   ["voortgang", "nodes", "Wanneer je cloud bijwerkt kies je bij Servers. Daarna zie je per server hoe ver hij is."],
   ["gegevens", "thuiskopie", "Alles meenemen doe je één keer, een kopie thuis blijft vanzelf bij."],
   ["compliance", "bewaartermijnen", "Bij Compliance staat welke gegevens je bewaart, bij Bewaartermijnen kies je hoe lang ze blijven."],

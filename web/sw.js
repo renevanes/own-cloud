@@ -138,7 +138,7 @@ async function session(c) {
 }
 function allowed(path, c) {
   if (!c?.enabled) return false;
-  if (/^\/api\/(me|postvakken|omgevingen|zoeken\/wijzer|achterfoto\/(?:pc|tel))$/.test(path)) return true; // nodig om de app te openen (ook je eigen foto erachter), en om er iets in te vinden
+  if (/^\/api\/(me|postvakken|omgevingen|zoeken\/wijzer|watnieuw|achterfoto\/(?:pc|tel))$/.test(path)) return true; // nodig om de app te openen (ook je eigen foto erachter), en om er iets in te vinden
   if (c.mail && /^\/api\/mail\/(folders|drafts|outbox|messages(?:\/\d+)?)$/.test(path)) return true;
   if (c.calendar && /^\/api\/(calendars|events(?:\/\d+)?)$/.test(path)) return true;
   if (c.contacts && /^\/api\/(contacts|adresboeken)$/.test(path)) return true;

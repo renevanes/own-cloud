@@ -105,7 +105,7 @@ export function renderPhone() {
           <div class="row-actions"><button class="primary" id="phoneAllow">Toestaan</button></div>` : ""}
       </div>` : ""}
       ${i.updates.status.checked ? `<p class="phone-state">Laatst gekeken: ${when(i.updates.status.checked)}</p>` : ""}
-      <div class="row-actions">${i.updates.status.available ? `<button class="primary" id="phoneInstall">Nu bijwerken</button>` : `<button class="ghost" id="phoneCheck">Zoeken naar nieuwe versie</button>`}${typeof phone.whatsNew === "function" ? `<button class="ghost" id="phoneNews">Wat is er nieuw</button>` : ""}</div>
+      <div class="row-actions">${i.updates.status.available ? `<button class="primary" id="phoneInstall">Nu bijwerken</button>` : `<button class="ghost" id="phoneCheck">Zoeken naar nieuwe versie</button>`}${i.updates.status.available ? features.watnieuw.knop(i.version, i.updates.status.available, "app", "Wat verandert er") : ""}<a class="btn ghost" id="phoneNews" href="#instellingen/watnieuw">Wat is er nieuw</a></div>
       ${updateFout ? `<p class="phone-state${phoneUpdateMsg ? "" : " warn"}">${esc(updateFout)}${houdtTegen(niet) ? ` <button type="button" class="link" id="phoneWatNu">Wat nu?</button>` : ""}</p>` : ""}
       <p><button class="link danger" id="phoneForget">Deze telefoon loskoppelen</button>${typeof phone.resetApp === "function" ? ` · <a href="https://appassets.androidplatform.net/start.html#over">Over deze app en opnieuw instellen</a>` : ""}</p>
     </div>`;
@@ -133,7 +133,6 @@ export function renderPhone() {
   $("#phoneInstall")?.addEventListener("click", (e) => { e.target.textContent = "Bezig…"; e.target.disabled = true; phone.installUpdate(); });
   $("#phoneWatNu")?.addEventListener("click", () => features.bijwerken.watNu());
   $("#phoneAllow")?.addEventListener("click", () => phone.allowInstalls());
-  $("#phoneNews")?.addEventListener("click", () => phone.whatsNew());
   $("#phoneForget").onclick = () => { if (features.wissel.loskoppelen()) phone.forget(); };
 }
 

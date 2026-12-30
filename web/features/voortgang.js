@@ -1,6 +1,7 @@
 import { blokStand } from "/shared/binnen.js";
 import { icoon } from "/shared/iconen.js";
 import { tijd } from "/shared/weergave.js";
+import { nieuwer } from "/shared/versie.js";
 import { foldSections } from "./fold.js";
 import { onderdeelLink } from "/shared/onderdeellink.js";
 
@@ -11,7 +12,7 @@ import { onderdeelLink } from "/shared/onderdeellink.js";
 const PER_PAGINA = 4, MINUUT = 60_000;
 const nf = (n) => Number(n).toLocaleString("nl-NL");
 const dag = (ms) => new Date(ms).toLocaleDateString("nl-NL", { day: "numeric", month: "long", ...(new Date(ms).getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }) });
-const moment = (ms) => (new Date(ms).toDateString() === new Date().toDateString() ? `vandaag om ${tijd(ms)}` : `${dag(ms)} om ${tijd(ms)}`);
+export const moment = (ms) => (new Date(ms).toDateString() === new Date().toDateString() ? `vandaag om ${tijd(ms)}` : `${dag(ms)} om ${tijd(ms)}`);
 /** Hoelang iets duurde of nog duurt, in gewone woorden. */
 export function duurt(ms) {
   if (ms < 55_000) return "minder dan een minuut";
@@ -55,6 +56,7 @@ function maak({ api, esc, section, houdBij }, delen) {
       <p class="vg-tijden">${v.bezig < MINUUT ? `Net begonnen. ${nog}` : `Al ${duurt(v.bezig)} bezig. ${nog}`}</p>
       ${let_ ? `<div class="meer-status warn" role="status"><i></i><span class="grow"><b>${let_[0]}</b><small>${let_[1]}</small></span></div>` : ""}
       <ol class="vg-stappen">${v.stappen.map((s) => stapRij(s, v)).join("")}</ol>
+      <div class="row vg-knoppen">${nieuws()}</div>
       <p class="muted">${v.reserve ? "Je kunt gewoon doorwerken." : "Je hebt geen reserve. Je cloud is daarom een paar minuten weg als hij opnieuw start."}</p>`;
   }
 
@@ -69,21 +71,29 @@ function maak({ api, esc, section, houdBij }, delen) {
       : s.om === null ? "Je cloud wacht tot jij hem installeert." : s.om - Date.now() > 10 * MINUUT ? `Komt vanzelf, ${esc(moment(s.om))}.` : "Komt vanzelf, binnen een paar minuten.";
     return status("warn", `Versie ${esc(s.komt ?? s.klaar)} staat klaar`, `${wanneer} Nu draait versie ${esc(d.versie)}.`);
   }
+  /** Wat er verandert van de oudste versie die nu ergens draait tot wat er klaarstaat, of wat de laatste update bracht. */
+  function nieuws() {
+    const l = d.loopt, s = d.straks, komt = s.mislukt?.versie ?? s.komt ?? s.klaar, laatste = eerder.find((u) => u.ok && !u.terug && u.versie === d.versie);
+    if (l) return l.terug || !l.versie ? "" : delen.watnieuw.knop(l.van ?? "", l.versie, "cloud", "Wat is er nieuw");
+    if (komt) return delen.watnieuw.knop((d.versies?.servers ?? []).map((x) => x.versie).filter(Boolean).reduce((a, b) => (nieuwer(a, b) ? b : a), d.versie), komt, "cloud", "Wat verandert er");
+    return delen.watnieuw.knop(laatste?.van ?? "", d.versie, "cloud", "Wat is er nieuw");
+  }
   /** Welke versie elke server en je app nu hebben. Een server van voor deze versie zegt dat hier nog niet. */
   const versies = () => (d.versies ? delen.serverversies.lijst(d.versies) : "");
-  const knoppen = () => `<div class="row vg-knoppen">${d.straks.klaar || d.straks.mislukt ? `<button type="button" class="primary" data-nu ${bezig ? "disabled" : ""}>${d.straks.mislukt ? "Opnieuw proberen" : "Nu bijwerken"}</button>` : `<button type="button" class="ghost" data-kijk ${bezig ? "disabled" : ""}>Zoeken naar nieuwe versie</button>`}<button type="button" class="ghost" data-wanneer>Wanneer bijwerken</button>${d.straks.mislukt ? `<button type="button" class="ghost" data-probleem>Probleem kopiëren</button>` : ""}</div>`;
+  const knoppen = () => `<div class="row vg-knoppen">${d.straks.klaar || d.straks.mislukt ? `<button type="button" class="primary" data-nu ${bezig ? "disabled" : ""}>${d.straks.mislukt ? "Opnieuw proberen" : "Nu bijwerken"}</button>` : `<button type="button" class="ghost" data-kijk ${bezig ? "disabled" : ""}>Zoeken naar nieuwe versie</button>`}${nieuws()}<button type="button" class="ghost" data-wanneer>Wanneer bijwerken</button>${d.straks.mislukt ? `<button type="button" class="ghost" data-probleem>Probleem kopiëren</button>` : ""}</div>`;
 
   // ───────── Eerdere updates ─────────
-  const chip = (ok) => (ok ? `<span class="sv-merk goed">Gelukt</span>` : `<span class="sv-merk slecht">Gestopt</span>`);
-  const rij = (u) => `<li><button type="button" class="meer-row" data-update="${esc(u.id)}"><span class="grow">${u.terug ? `Terug naar versie ${esc(u.versie ?? "?")}` : `Versie ${esc(u.versie ?? "?")}`}<small>${esc(moment(u.begon))}, ${duurt(u.duur)}</small></span>${chip(u.ok)}${icoon("rechts", "chev")}</button></li>`;
+  const chip = (u) => (u.ok ? `<span class="sv-merk goed">Gelukt</span>` : u.teruggezet ? `<span class="sv-merk slecht">Teruggezet</span>` : `<span class="sv-merk slecht">Gestopt</span>`);
+  const rij = (u) => `<li><button type="button" class="meer-row" data-update="${esc(u.id)}"><span class="grow">${u.terug ? `Terug naar versie ${esc(u.versie ?? "?")}` : `Versie ${esc(u.versie ?? "?")}`}<small>${esc(moment(u.begon))}, ${duurt(u.duur)}</small></span>${chip(u)}${icoon("rechts", "chev")}</button></li>`;
   function open(id) {
     const u = eerder.find((x) => x.id === id); if (!u) return;
     const stap = (s) => `<li data-stand="klaar"><i>${icoon("vink")}</i><span class="grow"><b>${stapNaam(s)}</b>${s.soort === "server" ? s.delen.filter((x) => x.duur >= 1000).map((x) => `<small>${FASE[x.fase]}: ${kort(x.duur)}</small>`).join("") : ""}</span><span class="vg-tijd">${kort(s.duur)}</span></li>`;
     dialog.innerHTML = `<h3>${u.terug ? `Terug naar versie ${esc(u.versie ?? "?")}` : `Versie ${esc(u.versie ?? "?")}`}</h3>
       <p class="muted">${u.van && u.van !== u.versie ? `Vanaf versie ${esc(u.van)}. ` : ""}Begonnen: ${esc(moment(u.begon))}. Duurde ${duurt(u.duur)}.</p>
       ${u.fout ? `<p class="error" role="alert">Gestopt. Melding: ${esc(u.fout)}</p>` : ""}
+      ${u.ok ? "" : `<p>${u.teruggezet ? "De vorige versie is teruggezet. Je cloud bleef daarop werken." : u.teruggezet === false ? "Er hoefde geen server terug naar de vorige versie." : "Of de vorige versie is teruggezet, is niet bijgehouden."}</p>`}
       ${u.stappen.length ? `<ol class="vg-stappen">${u.stappen.map(stap).join("")}</ol>` : `<p>Van deze update is niet bijgehouden hoelang elke stap duurde. Vanaf nu gebeurt dat wel.</p>`}
-      <div class="row"><span class="grow"></span><button type="button" class="ghost" data-close>Sluiten</button></div>`;
+      <div class="row">${u.versie && !u.terug ? `<button type="button" class="ghost" data-close data-watnieuw="${esc(u.van ?? "")}" data-tot="${esc(u.versie)}">${u.ok ? "Wat was er nieuw" : "Wat er zou veranderen"}</button>` : ""}<span class="grow"></span><button type="button" class="ghost" data-close>Sluiten</button></div>`;
     dialog.showModal();
   }
 

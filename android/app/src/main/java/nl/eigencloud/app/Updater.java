@@ -17,6 +17,8 @@ import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
@@ -44,6 +46,8 @@ final class Updater {
         CloudApi viaCloud;
         /** Rechtstreeks uit een GitHub-release (openbare repository). */
         String apkUrl;
+        /** Wat er veranderde in deze versie en een paar ervoor (update.json), voor het scherm Wat is er nieuw. */
+        List<Object> nieuws = new ArrayList<>();
 
         Release(long code, String version, String apkDigest, long size) {
             this.code = code;
@@ -63,6 +67,7 @@ final class Updater {
         if (code == null || sha == null || !sha.matches("[0-9a-f]{64}")) throw new IOException("onvolledige update-informatie van je cloud");
         Release r = new Release(code.longValue(), Json.str(j, "version"), "sha256:" + sha, size == null ? -1 : size.longValue());
         r.viaCloud = api;
+        r.nieuws = Json.listAt(j, "changelog");
         return r;
     }
 
@@ -96,6 +101,7 @@ final class Updater {
         String apk = Json.str(j, "apk");
         if (apk == null || !apk.matches("[A-Za-z0-9._-]+\\.apk")) apk = "Eigen-Cloud-v" + version + ".apk";
         r.apkUrl = base + "/download/v" + version + "/" + apk;
+        r.nieuws = Json.listAt(j, "changelog");
         return r;
     }
 
@@ -157,6 +163,7 @@ final class Updater {
         Map<String, Object> j = Json.parseObject(Bytes.utf8(info));
         Number code = Json.num(j, "versionCode");
         Release r = new Release(code == null ? 0 : code.longValue(), Json.str(j, "version"), apkDigest, apkSize);
+        r.nieuws = Json.listAt(j, "changelog");
         return r;
     }
 
@@ -398,6 +405,7 @@ final class Updater {
         Prefs.setNum(c, "update.checked", System.currentTimeMillis());
         boolean nieuwer = r.code > BuildConfig.VERSION_CODE;
         Prefs.setStr(c, "update.version", nieuwer ? r.version : null);
+        Prefs.setStr(c, "update.nieuws", nieuwer && !r.nieuws.isEmpty() ? Json.stringify(r.nieuws) : null);
         if (!nieuwer) Prefs.setStr(c, "update.half", null);
         if (!nieuwer || !evenNiet(c, r.version)) Prefs.setStr(c, "update.error", null); // waarom het niet lukte blijft staan tot de volgende poging
         return nieuwer ? r : null;

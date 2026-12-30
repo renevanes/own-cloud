@@ -47,7 +47,7 @@ function maak({ esc, me, section, gezond, logUit, klapTelefoon }, delen) {
   }
 
   const DOE = {
-    uit: () => logUit(), beheer: () => phone.openConsole(), google: () => phone.openOnPhone("#google"), gmail: () => phone.openGmail(), nieuws: () => phone.whatsNew(),
+    uit: () => logUit(), beheer: () => phone.openConsole(), google: () => phone.openOnPhone("#google"), gmail: () => phone.openGmail(),
     aanbieder: () => phone.openConsoleAt("#aanbieder"), abonnement: () => phone.openConsoleAt("#abonnement"), hulpvraag: () => phone.openConsoleAt("#hulpvraag"),
     vraag: () => delen.mail.open({ to: me().eigenaar.adres, subject: "Vraag over onze cloud" }),
     dienst: () => (info.dienstOwn ? phone.openConsoleAt("#aanbieder") : phone.openDienst(info.dienst)),
@@ -55,7 +55,7 @@ function maak({ esc, me, section, gezond, logUit, klapTelefoon }, delen) {
     // Net als op het startscherm: wie nog geen Beheer heeft, begint meteen bij de eerste stap.
     starten: () => ((!info.console || info.dienstOnly) && phone.openConsoleAt ? phone.openConsoleAt("#jij") : phone.openConsole()),
   };
-  const NODIG = { beheer: "openConsole", google: "openOnPhone", gmail: "openGmail", nieuws: "whatsNew", aanbieder: "openConsoleAt", abonnement: "openConsoleAt", hulpvraag: "openConsoleAt", starten: "openConsole" };
+  const NODIG = { beheer: "openConsole", google: "openOnPhone", gmail: "openGmail", aanbieder: "openConsoleAt", abonnement: "openConsoleAt", hulpvraag: "openConsoleAt", starten: "openConsole" };
   const ALS = {
     eigenaar: () => !!me()?.owner, lid: () => !me()?.owner, kosten: () => !!me()?.costs, logboek: () => !!me()?.logboek, gasten: () => !!me()?.gasten, klant: () => !!me()?.klant && !!info.console, app: () => !!phone, browser: () => !phone,
     noodhulp: () => !!me()?.noodhulp, techniek: () => !!me()?.techniek,
