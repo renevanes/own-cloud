@@ -39,3 +39,9 @@ test("duizenden willekeurige teksten: niets raakt kwijt en alles komt hetzelfde 
     const rommel = woord(rnd(14)); for (const x of W.leesStukjes(rommel)) assert.equal(rommel.slice(x.van, x.van + x.s.length), x.s); rond(rommel);
   }
 });
+
+test("een rare regel zonder eind is meteen gelezen, hoe lang hij ook is", () => {
+  const vul = (s: string) => s.repeat(Math.ceil(200_000 / s.length)), begin = performance.now();
+  for (const s of ["[" + vul("`Z`"), vul("[[#"), vul("[[#a b"), vul("]("), vul("[`"), vul("[a` "), vul("`a` "), vul("** "), vul("~~_"), vul("[x](https://a"), "| " + vul("\\|a`|`"), "# " + vul("[`x"), "![" + vul("\\a"), vul("(bijlage:1")]) { W.kaleTekst(s); W.adressenIn(s); W.bijlagenIn(s); W.kopjes(s); }
+  assert.ok(performance.now() - begin < 10_000);
+});

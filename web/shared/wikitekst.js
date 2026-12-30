@@ -71,7 +71,8 @@ export function leesStukjes(s, cel = false) {
     if (merk && (m & merk[0] || later(merk[1], i + merk[1].length))) { klaar(i); m ^= merk[0]; i += merk[1].length; continue; }
     if (c === "[") {
       const slim = SLIM.exec(s.slice(i, i + 1200)); if (slim) { klaar(i); uit.push({ t: LOS, m, l: "", b: slim[0], s: slim[0], van: i }); i += slim[0].length; continue; }
-      const l = !link && /^\[((?:\\.|`[^`]+`|[^\]\\[])+)\]\(([^)\s]+)\)/.exec(s.slice(i, i + 4000));
+      // Een ` telt op één manier: als begin van code, of los als er geen tweede komt. Mag het allebei, dan zoekt dit bij een rare regel zonder eind.
+      const l = !link && /^\[((?:\\.|`[^`]+`|`(?![^`]+`)|[^\]\\[`])+)\]\(([^)\s]+)\)/.exec(s.slice(i, i + 4000));
       if (l && goedAdres(l[2])) { klaar(i); link = { adres: l[2], haak: i + 1 + l[1].length, eind: i + l[0].length }; i++; continue; }
     }
     if (!t) van = i; t += c; i++;
