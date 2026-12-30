@@ -1,7 +1,8 @@
 # Eigen Cloud op een kastje thuis
 
-Een kant-en-klaar bestand voor een Raspberry Pi (4 of 5) of een kleine computer. Je zet het op een kaartje, sluit het kastje aan op je router, en opent het
-met de app. Er is geen aanbieder, geen domein en geen abonnement nodig. Je hoeft nergens op in te loggen en geen opdrachten te typen.
+Een kant-en-klaar bestand voor een Raspberry Pi (4 of 5) of een kleine computer. Je zet het op een kaartje, sluit het kastje met een netwerkkabel aan op je
+router (wifi werkt niet op het kastje), en opent het met de app. Er is geen aanbieder, geen domein en geen abonnement nodig. Je hoeft nergens op in te
+loggen en geen opdrachten te typen.
 
 ## Wat waar draait
 

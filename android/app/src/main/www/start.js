@@ -272,7 +272,7 @@
       zoekt = false;
       $("#kastjeWeer").hidden = false;
       if (d.error) { $("#kastjeStand").textContent = d.error; $("#kastjeStand").className = "msg err"; return; }
-      $("#kastjeStand").textContent = kastjes ? "Tik op je kastje." : "Geen kastje gevonden. Zit deze telefoon op de wifi van thuis, staat het kastje aan en zit de netwerkkabel erin? Net aangezet? Wacht dan een paar minuten.";
+      $("#kastjeStand").textContent = kastjes ? "Tik op je kastje." : "Geen kastje gevonden. Zit deze telefoon op de wifi van thuis? Staat het kastje aan, en zit het met een netwerkkabel aan je router? Wifi werkt niet op het kastje. Net aangezet? Wacht dan een paar minuten.";
     });
   }
   toggle($("#phoneOnly"), $("#onPhone"), ownChoice);
@@ -310,7 +310,7 @@
   function offlineUpdate() { $("#offlineUpdate").hidden = !((info.updates || {}).status || {}).available; }
   if (home === "offline" && info.kastje) {
     $("#offlineKop").textContent = "Je kastje is niet bereikbaar";
-    $("#offlineUitleg").textContent = "Ben je thuis, en op de wifi? Kijk dan of het kastje aan staat en de netwerkkabel erin zit. Buitenshuis kun je er nog niet bij. Zodra het antwoordt, gaat de app vanzelf verder.";
+    $("#offlineUitleg").textContent = "Ben je thuis, met je telefoon op de wifi? Kijk dan of het kastje aan staat en met een netwerkkabel aan je router zit. Wifi werkt niet op het kastje. Buitenshuis kun je er nog niet bij. Zodra het antwoordt, gaat de app vanzelf verder.";
     $("#manage").hidden = true;
   }
   if (home === "offline") {
