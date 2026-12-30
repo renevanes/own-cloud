@@ -1,4 +1,0 @@
-Voor het bijwerken zie je nu wat er verandert in elke versie ertussen, ook als je er een heleboel oversloeg. Dat werkt voor je cloud en voor de app.
-Nieuw scherm Wat is er nieuw, bij Instellingen, Hulp: alle versies met de datum en wat er veranderde, de nieuwste eerst. Je kunt er ook in zoeken.
-Je ziet er ook wanneer je eigen cloud een versie kreeg, en of dat lukte of dat de vorige versie is teruggezet. Is iets van vroeger niet bijgehouden, dan staat dat erbij.
-Wat er nieuw is kun je ook lezen als er geen verbinding is: de app en elke server hebben de lijst zelf.

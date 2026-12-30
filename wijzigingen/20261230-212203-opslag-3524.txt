@@ -1,4 +1,0 @@
-Bij Opslag zie je nu van elke server waar zijn ruimte aan opgaat, en wat er de laatste week het hardst groeide.
-Opruimen zet alles wat ruimte kan opleveren op volgorde, met ongeveer hoeveel het scheelt en waar je het bekijkt. Er gaat niets weg zonder dat je het zelf kiest.
-De waarschuwing over een volle schijf zegt waar de meeste ruimte aan opgaat en opent meteen het overzicht van die server.
-Haal je oude mail op, dan kijkt je cloud of het past op de server met de minste ruimte, en zegt hij welke dat is. Weet hij het van een server niet, dan staat dat erbij.

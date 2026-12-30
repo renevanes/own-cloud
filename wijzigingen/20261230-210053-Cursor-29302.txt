@@ -1,1 +1,0 @@
-Je cloud maakt voortaan zelf ruimte: grote bestanden die je lang niet opende gaan van je servers af en blijven veilig in je opslag staan. Je krijgt eerst bericht en kunt het uitzetten.
