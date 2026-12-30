@@ -12,7 +12,7 @@ import { waitFor } from "./helpers/cluster.js";
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "hacktest-"));
 process.env.DATA_DIR = path.join(tmp, "data"); process.env.CLUSTER_FAST = "1"; // de nagebootste opslag heeft maar één klok
 const { db, getSetting, setSetting } = await import("../src/db.js"), { installReplication, setLease, setTerm } = await import("../src/cluster/changelog.js"), { kenmerk, makeStore, S3Store } = await import("../src/cluster/stores.js");
-const { ritme, volgendeHack, zetRitme } = await import("../src/cluster/backupdoelen.js"), { backupRonde, doe, hackBeurt } = await import("../src/cluster/backupronde.js"), { hackPlekken } = await import("../src/cluster/hackoefening.js"), { oefenRonde } = await import("../src/cluster/oefening/regie.js");
+const { ritme, volgendeHack, zetRitme } = await import("../src/cluster/backupdoelen.js"), { backupRonde, doe, hackBeurt } = await import("../src/cluster/backupronde.js"), { hackPlekken, nagemaakt } = await import("../src/cluster/hackoefening.js"), { oefenRonde } = await import("../src/cluster/oefening/regie.js");
 
 const DAG = 864e5, s3 = fakeS3(), endpoint = `http://127.0.0.1:${await s3.listening}`, keys = { db: crypto.randomBytes(32), blobs: crypto.randomBytes(32), master: crypto.randomBytes(32) };
 type Winkel = InstanceType<typeof S3Store>;
@@ -79,6 +79,23 @@ test("geen antwoord is geen uitslag, en zonder leiding stopt hij", async () => {
   const w = await opSlot("stil"); svc.stores = [w]; beperkt("stil"); const dood = winkel("stil", { endpoint: "http://127.0.0.1:1" });
   svc.stores = [dood]; const [r] = (await doe(svc, "hack", false))!; assert.deepEqual([r.stand, r.ok], ["stil", false]); assert.equal(uitslag().level, "warn"); assert.deepEqual(rest(), []);
   db.exec("DELETE FROM cluster_events"); svc.stores = [w]; leidt = false; assert.equal(await doe(svc, "hack", false), null); assert.equal(uitslag(), undefined);
+});
+
+test("hapert de opslag één keer, dan probeert hij het aan het eind nog eens", async () => {
+  const w = await opSlot("hapert"), ander = await opSlot("ander"); svc.stores = [w, ander]; beperkt("hapert", "ander"); const mag = s3.st.mag!; let mis = 0;
+  s3.st.mag = (sleutel, actie, bucket) => (bucket === "hapert" && actie === "s3:PutObject" && !mis++ ? false : mag(sleutel, actie, bucket));
+  const l = (await doe(svc, "hack", false))!; assert.ok(mis > 1, "de eerste keer ging het echt mis");
+  assert.deepEqual(l.map((r) => [r.store, r.stand]), [["hapert", "goed"], ["ander", "goed"]]); assert.equal(uitslag().level, "info");
+});
+
+test("de verzonnen database heeft alle tabellen, maar houdt alleen bij wat de oefening gebruikt", () => {
+  const n = nagemaakt(db, path.join(tmp, "klein.sqlite")), namen = (d: typeof db, soort: string) => (d.prepare("SELECT name FROM sqlite_master WHERE type = ? ORDER BY name").all(soort) as { name: string }[]).map((r) => r.name);
+  try {
+    const gewoon = new Set((db.pragma("table_list") as { schema: string; name: string; type: string }[]).filter((t) => t.schema === "main" && t.type === "table").map((t) => t.name));
+    assert.deepEqual(namen(n, "table"), namen(db, "table").filter((x) => gewoon.has(x)));
+    // Voor elke tabel zes regels bijhouden zijn er duizenden: daar stond een kleine server seconden door stil.
+    assert.ok(namen(db, "trigger").length > 500); assert.ok(namen(n, "trigger").length >= 6 && namen(n, "trigger").every((x) => /^_r[fc]_files_/.test(x)), namen(n, "trigger").join(", "));
+  } finally { n.close(); }
 });
 
 test("elk kwartaal, na de eerste volledige test, en een nieuwe back-up meteen", async () => {
