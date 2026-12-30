@@ -92,3 +92,15 @@ test("een scherm uit wat op het toestel staat, omdat je cloud even haperde, word
   await naar(page, "taken"); const tab = page.locator("#tab-taken"); await expect(tab).toContainText("Al bewaard"); expect(gemist).toBeGreaterThan(0); await page.evaluate("window.stil()"); await expect(tab).not.toContainText("Net erbij");
   hapert = false; await page.evaluate(() => dispatchEvent(new Event("online"))); await expect(tab).toContainText("Net erbij");
 });
+
+test("ook als de app net zelf aan het kijken was of er iets nieuws is", async ({ page, request, context }) => {
+  const { headers, open } = await begin(page, request); await page.addInitScript(volgLaden); await page.addInitScript(() => { (window as any).EigenPhone = { info: () => "null" }; });
+  await request.post("/api/taken", { headers, data: { titel: "Al bewaard" } }); await open(); await klaargezet(page); await page.evaluate("window.stil()");
+  let hapert = true, laat: (() => void) | null = null, wacht: Promise<void> | null = null, kijkt = false;
+  await context.route("**/api/taken?*", (r) => (hapert ? r.abort() : r.continue())); await context.route("**/api/stand", async (r) => { if (wacht) { kijkt = true; await wacht; } return r.continue(); });
+  await request.post("/api/taken", { headers, data: { titel: "Net erbij" } }); await page.reload(); await expect(page.locator("#app")).toBeVisible(); await page.evaluate("window.stil()");
+  // De vraag of er iets nieuws is blijft hangen, en juist dan open je een scherm waarvoor je cloud niet antwoordt.
+  wacht = new Promise((r) => { laat = r; }); await page.evaluate(() => dispatchEvent(new Event("online"))); await expect.poll(() => kijkt).toBe(true);
+  await naar(page, "taken"); const tab = page.locator("#tab-taken"); await expect(tab).toContainText("Al bewaard"); await expect(tab).not.toContainText("Net erbij");
+  wacht = null; laat!(); await page.evaluate("window.stil()"); hapert = false; await page.evaluate(() => dispatchEvent(new Event("online"))); await expect(tab).toContainText("Net erbij");
+});
