@@ -1,8 +1,0 @@
-In het Overstapcentrum zie je per bron wat nog aandacht nodig heeft. Download het verslag en controleer ook welke gegevens van Microsoft 365 niet meekomen.
-Je kunt de assistent apart toestemming geven voor je wiki, tickets, apparaten en papieren.
-Bij Geld controleer je vaste kosten, prijsstijgingen, mogelijke dubbele facturen en bijbehorende papieren. Wijkt een bedrag bij het overzetten af, dan stopt het overzetten tot je het hebt gecontroleerd.
-Mailregels kunnen wachten, eerst om je akkoord vragen of al bij één passende voorwaarde werken. Je kunt regels als sjabloon bewaren.
-Bij een klant kun je uren uit Jira overnemen en de maandstaat bekijken met inbegrepen uren, losse uren en een schatting van de marge.
-Je kunt tekst in PowerPoint aanpassen. Als de verbinding wegvalt kun je een concept op je apparaat bewaren.
-Back-uptests tellen meer soorten gegevens mee en laten je opslagplaatsen vergelijken. De controle van een proefbestelling vereist een volledige terugbetaling van dezelfde bestelling.
-Op de website kun je vijf voorbeelden uitproberen zonder eigen gegevens.
