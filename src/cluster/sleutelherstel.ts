@@ -2,7 +2,7 @@
 /**
  * Eén keer nakijken of de servers gelijk zijn in de tabellen waarvan de sleutel van een rij kan veranderen, en herstellen wat verschilt.
  *
- * Tot versie 1.361 miste een reserve zo'n wijziging: hij hield de rij met de oude sleutel en kreeg die met de nieuwe nooit (changelog.ts). De
+ * Vroeger miste een reserve zo'n wijziging: hij hield de rij met de oude sleutel en kreeg die met de nieuwe nooit (changelog.ts). De
  * leiding wisselt bij elke update, dus de server die nu leidt hoeft niet degene te zijn die het goed heeft. Daarom wint er geen server, maar
  * kijken we per rij die maar op één server staat:
  *  - van een account dat weg is: dat was al overgedragen of gewist, dus hij gaat overal weg;

@@ -1,6 +1,6 @@
 /**
  * Verandert de sleutel van een rij (iemands mail gaat naar een ander, twee gesprekken blijken er één), dan moet dat ook op de reserve en in een
- * teruggezette back-up zo zijn. Tot versie 1.361 miste de reserve dat zonder foutmelding (src/cluster/changelog.ts).
+ * teruggezette back-up zo zijn. Vroeger miste de reserve dat zonder foutmelding (src/cluster/changelog.ts).
  */
 import { test, after } from "node:test";
 import assert from "node:assert/strict";

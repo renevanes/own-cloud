@@ -304,7 +304,7 @@ Zware acties mogen de cloud niet laten omvallen, en valt er toch een server om, 
 - **Oude databases na een overname** (`src/cluster/oudedatabase.ts`): de vorige leider haalt alles opnieuw op en zet zijn eigen database opzij, want daar kan iets in staan
   wat niemand anders kreeg. Staat alles ook in de opslag, dan gaat hij vanzelf weg. Anders zoekt de cloud uit welke wijzigingen nergens anders staan en legt die
   apart (`orphans/<tijd>/rest.json`); in het centrale logboek staat hoeveel het er zijn. Daarna gaat de grote database weg, tenzij de eigenaar dat bij Regels uitzet (keuze van Rene, 28-12-2026).
-- **Servers gelijk maken** (`src/cluster/sleutelherstel.ts`): tot versie 1.361 miste een reserve een wijziging van een sleutel, bijvoorbeeld bij het overdragen van een
+- **Servers gelijk maken** (`src/cluster/sleutelherstel.ts`): vroeger miste een reserve een wijziging van een sleutel, bijvoorbeeld bij het overdragen van een
   account. Zodra elke dataserver `sleutelherstel-v1` kent, vergelijkt de leider de tabellen waar dat kon één keer met elke andere server. Welke server het goed heeft is niet
   bekend, want de leiding wisselt bij elke update. Daarom komt een rij die maar op één server staat er bij de rest bij, en gaat hij alleen weg als vaststaat dat hij over is
   (`overbodig`). Heeft een rij op twee servers een andere inhoud, dan verandert er niets en komt er een regel in het centrale logboek. Alles gaat als gewone wijziging, dus
