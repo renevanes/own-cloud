@@ -12,7 +12,7 @@ const { setPassword, createToken } = await import("../src/auth.js");
 const { db, getSetting } = await import("../src/db.js");
 const { zetBeleid } = await import("../src/beleid/index.js");
 const { THEMAS, VORMEN } = await import("../src/thema.js");
-const stijl = await import("../web/shared/stijl.js" as string);
+const stijl = await import("../web/shared/stijl.js" as string), { KEUZES } = await import("../web/shared/voorkant.js" as string);
 let app: Awaited<ReturnType<typeof buildApp>>, owner: string, sanne: string, id: number;
 const call = async (method: string, url: string, payload?: unknown, token = sanne, code = 200) => {
   const r = await app.inject({ method: method as "GET", url, payload: payload as object, headers: { authorization: `Bearer ${token}` } }); assert.equal(r.statusCode, code, `${method} ${url}: ${r.body}`); return r.json();
@@ -67,15 +67,15 @@ test("een nieuw thema staat op alle plekken, net als de stijlen die in de app ze
   assert.deepEqual(inScherm("SKINNAMEN"), VORMEN); assert.deepEqual(Object.keys(stijl.SKINS), VORMEN.map(([s]) => s));
   for (const [s] of VORMEN) { assert.ok(s === "strak" || opmaak.includes(`[data-skin=${s}] body`), s); for (const b of ["vandaag", "mail", "agenda"]) assert.ok(fs.existsSync(`web/beelden/stijlen/${s}-${b}.webp`), `node scripts/stijlbeelden.mjs ${s}`); await kies({ skin: s }); } await kies({ skin: null });
   for (const thema of Object.keys(stijl.THEMAS)) await kies({ thema });
-  for (const [veld, lijst] of [["tint", stijl.TINTEN], ["hoeken", stijl.HOEKEN], ["letter", stijl.LETTERS]] as const) for (const w of lijst) await kies({ [veld]: w === "thema" ? null : w });
-  await kies({ thema: null, letter: null, hoeken: null, tint: null }); assert.equal(await mijn(), undefined);
+  for (const [veld, lijst] of [["tint", stijl.TINTEN], ["hoeken", stijl.HOEKEN], ["letter", stijl.LETTERS], ["voorkant", KEUZES]] as const) for (const w of lijst) await kies({ [veld]: w === "thema" ? null : w });
+  await kies({ thema: null, letter: null, hoeken: null, tint: null, voorkant: null }); assert.equal(await mijn(), undefined);
 });
 
 test("je keuze staat bij je account; alleen wat je meestuurt verandert, en een ander merkt er niets van", async () => {
   assert.deepEqual((await kies({ thema: "zee" })).thema, { thema: "zee" });
   await kies({ kleur: "#b02a6b", hoeken: "rond" }); assert.deepEqual(await mijn(), { thema: "zee", kleur: "#b02a6b", hoeken: "rond" });
   await kies({ kleur: null }); assert.deepEqual(await mijn(), { thema: "zee", hoeken: "rond" }); assert.equal(await mijn(owner), undefined);
-  for (const fout of [{ thema: "paars" }, { kleur: "red" }, { kleur: "#12345;" }, { hoeken: 3 }, { font: "x" }]) await kies(fout, 400);
+  for (const fout of [{ thema: "paars" }, { kleur: "red" }, { kleur: "#12345;" }, { hoeken: 3 }, { voorkant: "eigen" }, { font: "x" }]) await kies(fout, 400);
   assert.deepEqual(await mijn(), { thema: "zee", hoeken: "rond" });
   assert.equal((await app.inject({ method: "PUT", url: "/api/settings/thema", payload: { thema: "zee" } })).statusCode, 401);
 });

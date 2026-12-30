@@ -16,6 +16,7 @@ import android.os.Looper;
 import android.print.PrintAttributes;
 import android.print.PrintManager;
 import android.provider.Settings;
+import android.view.ViewGroup;
 import android.webkit.CookieManager;
 import android.webkit.GeolocationPermissions;
 import android.webkit.JavascriptInterface;
@@ -57,6 +58,36 @@ public final class MainActivity extends Scherm {
     /** Meteen al onze eigen pagina: die kan de brug aanroepen voordat onPageStarted langs is, en dan bleef het scherm op "Laden…" staan. */
     private volatile String currentUrl = Assets.ORIGIN + "/start.html";
     private String pendingFlag;
+    /** Zolang je cloud nog laadt: dezelfde foto en groet als op het slot, in plaats van een leeg vlak. Weg zodra de pagina een scherm laat zien, en hoe dan ook na twaalf tellen. */
+    Voorkant voorhang;
+    /** Staat er al een scherm? Elke versie van de cloud kan dit beantwoorden: het zijn de drie delen van zijn pagina. */
+    private static final String TE_ZIEN = "document.readyState!=='loading'&&(location.host==='appassets.androidplatform.net'||['app','login','invite'].some(i=>{const e=document.getElementById(i);return e&&!e.hidden}))";
+    private int gekeken;
+    private final Runnable kijkBinnen = new Runnable() {
+        @Override public void run() {
+            if (voorhang == null) return;
+            if (++gekeken > 120) { voorhangWeg(); return; }
+            if (gekeken == 25) voorhang.wacht("Je cloud wordt geopend…");
+            web.evaluateJavascript(TE_ZIEN, r -> { if ("true".equals(r)) voorhangWeg(); });
+            main.postDelayed(this, 100);
+        }
+    };
+    private void hangVoor() {
+        voorhang = new Voorkant(this);
+        voorhang.gemeten(() -> Rand.kleur(this));
+        voorhang.alleenKijken();
+        ((ViewGroup) getWindow().getDecorView()).addView(voorhang, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        main.postDelayed(kijkBinnen, 100);
+    }
+    private void voorhangWeg() {
+        Voorkant v = voorhang;
+        if (v == null) return;
+        voorhang = null;
+        main.removeCallbacks(kijkBinnen);
+        Rand.kleur(this);
+        v.verdwijn();
+    }
+
     /** De kleur die de webpagina achter de statusbalk wil, of null. Alleen op de hoofddraad. */
     Integer lucht;
     private void zetLucht(Integer kleur) { if (!java.util.Objects.equals(kleur, lucht)) { lucht = kleur; Rand.kleur(this); } }
@@ -83,6 +114,8 @@ public final class MainActivity extends Scherm {
         Notify.channels(this);
         OfflineSleutel.start(this);
         web = Assets.webView(this);
+        Voorkant.begin(this);
+        if (Prefs.cloudUrl(this) != null) hangVoor();
         CookieManager.getInstance().setAcceptCookie(true);
         web.setWebViewClient(new Client());
         web.setWebChromeClient(new Chrome());
@@ -114,6 +147,7 @@ public final class MainActivity extends Scherm {
     protected void onDestroy() {
         Speler.stop(this);
         main.removeCallbacks(vreemdNogOpen);
+        main.removeCallbacks(kijkBinnen);
         thuisnetwerk.sluit();
         if (voorlezer != null) voorlezer.dicht();
         super.onDestroy();
@@ -539,7 +573,7 @@ public final class MainActivity extends Scherm {
                     "last", Prefs.num(c, "backup.last"), "failed", Prefs.num(c, "backup.failed"), "state", Prefs.str(c, "backup.state"), "stateText", Taal.t(c, Prefs.str(c, "backup.state")), "blocker", Prefs.flag(c, Prefs.BACKUP_PHOTOS) ? PhotoBackup.blocker(c) : null);
             return Json.stringify(Taal.van(c).antwoord(Json.obj("version", BuildConfig.VERSION_NAME, "versionCode", BuildConfig.VERSION_CODE, "repo", BuildConfig.UPDATE_REPO,
                     "android", android.os.Build.VERSION.RELEASE, "device", android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL, "cloud", cloud,
-                    "preset", Prefs.presetCloud(), "presetAuto", cloud == null && !presetTried && !"1".equals(Prefs.str(c, Prefs.PRESET_OFF)),
+                    "voorkant", VoorkantRegel.nu(Prefs.str(c, Prefs.THEMA), java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)), "preset", Prefs.presetCloud(), "presetAuto", cloud == null && !presetTried && !"1".equals(Prefs.str(c, Prefs.PRESET_OFF)),
                     "backgroundLogin", cloud != null && CloudApi.sessionToken(cloud) != null,
                     "backup", backup,
                     "calendar", Json.obj("on", Prefs.flag(c, Prefs.CALENDAR), "permitted", CalendarSync.permitted(c), "last", Prefs.num(c, "calendar.last"),
@@ -575,6 +609,7 @@ public final class MainActivity extends Scherm {
             if (!trusted() || json == null || json.length() > 8000) return;
             main.post(() -> {
                 Prefs.setStr(MainActivity.this, Prefs.THEMA, json.isEmpty() ? null : json);
+                Voorkant.begin(MainActivity.this);
                 Rand.kleur(MainActivity.this);
             });
         }

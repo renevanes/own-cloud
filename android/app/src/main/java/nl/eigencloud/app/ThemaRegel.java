@@ -47,8 +47,17 @@ final class ThemaRegel {
     /** De kleur achter de statusbalk als je stijl een donkere bovenbalk heeft (met witte letters), of null: dan is hij zoals de achtergrond. */
     static Integer boven(String json, boolean nacht) { return kleur(json, nacht, "--rand"); }
 
-    private static Integer kleur(String json, boolean nacht, String naam) {
-        return kleur(Json.str(lees(json), donker(json, nacht) ? "donker" : "licht", naam));
+    private static Integer kleur(String json, boolean nacht, String naam) { return token(json, donker(json, nacht), naam); }
+
+    /** Eén kleur uit het thema, of null. */
+    static Integer token(String json, boolean donker, String naam) { return kleur(waarde(json, donker, naam)); }
+
+    static String waarde(String json, boolean donker, String naam) { return Json.str(lees(json), donker ? "donker" : "licht", naam); }
+
+    /** Een maat uit het thema, zoals de hoeken van een knop. */
+    static int maat(String json, boolean donker, String naam, int anders) {
+        String w = waarde(json, donker, naam);
+        return w != null && MAAT.matcher(w).matches() ? Integer.parseInt(w.substring(0, w.length() - 2)) : anders;
     }
 
     /** Een kleur zoals de webpagina hem schrijft, of null als het geen kleur is. */
@@ -62,9 +71,24 @@ final class ThemaRegel {
     /** Is dit zo licht dat er donkere knoppen op horen? */
     static boolean licht(int kleur) { return 0.2126 * (kleur >> 16 & 255) + 0.7152 * (kleur >> 8 & 255) + 0.0722 * (kleur & 255) > 127; }
 
-    private static Map<String, Object> lees(String json) {
+    /** Het laatst gelezen thema: een scherm vraagt er veel kleuren achter elkaar uit. Wie het krijgt verandert er niets aan. */
+    private static volatile Gelezen vorig = new Gelezen(null, null);
+
+    private static final class Gelezen {
+        final String json;
+        final Map<String, Object> thema;
+
+        Gelezen(String json, Map<String, Object> thema) { this.json = json; this.thema = thema; }
+    }
+
+    static Map<String, Object> lees(String json) {
         if (json == null || json.isEmpty()) return null;
-        try { return Json.asMap(Json.parse(json)); } catch (RuntimeException e) { return null; }
+        Gelezen g = vorig;
+        if (json.equals(g.json)) return g.thema;
+        Map<String, Object> thema;
+        try { thema = Json.asMap(Json.parse(json)); } catch (RuntimeException e) { thema = null; }
+        vorig = new Gelezen(json, thema);
+        return thema;
     }
 
     private static String tokens(Map<String, Object> thema, String soort, String schema) {

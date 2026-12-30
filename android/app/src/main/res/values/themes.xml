@@ -9,6 +9,14 @@
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowBackground">@color/bg</item>
     </style>
+    <!-- Het begin van de app als je in je cloud zelf licht of donker koos, los van je telefoon (Voorkant.begin). -->
+    <style name="Begin.Licht" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#f3f5f4</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+    <style name="Begin.Donker" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#0c1110</item>
+    </style>
     <color name="bg">#f3f5f4</color>
     <color name="moss">#0c6b4e</color>
 </resources>

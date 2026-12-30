@@ -28,6 +28,8 @@ const properties = {
   kleur: { type: ["string", "null"], pattern: "^(#[0-9a-f]{6}|huis)$" },
   /** De foto achter de app, bij een stijl die er een heeft: een naam uit web/shared/achterfotos.js. Niets = een foto die met de dag meeloopt. */
   foto: { type: ["string", "null"], pattern: "^[a-z]{3,16}$" },
+  /** De foto op het inlogscherm en op het slot van de app (KEUZES in web/shared/voorkant.js). Niets = zoals bij je stijl hoort. */
+  voorkant: keuze("kleur", "foto", "geen"),
 };
 type Thema = Partial<Record<keyof typeof properties, string>>;
 
@@ -38,7 +40,7 @@ export function zetThema(userId: number, wijziging: Record<string, string | null
   setSetting(sleutel(userId), JSON.stringify(Object.fromEntries(Object.entries({ ...eigenThema(userId), ...wijziging }).filter(([, v]) => v !== null))));
 }
 /** Een ander thema kiezen: zoals het in de lijst staat, dus zonder wat je aan het vorige veranderde. De skin blijft. */
-export const kiesThema = (userId: number, thema: string) => zetThema(userId, { ...Object.fromEntries(Object.keys(properties).filter((k) => !["skin", "foto"].includes(k)).map((k) => [k, null])), thema });
+export const kiesThema = (userId: number, thema: string) => zetThema(userId, { ...Object.fromEntries(Object.keys(properties).filter((k) => !["skin", "foto", "voorkant"].includes(k)).map((k) => [k, null])), thema });
 
 /** Wat er geldt. `vast` en `skinVast`: welke laag het thema of de skin voor je bepaalt. */
 export function themaVan(userId: number): Thema & { vast?: string; skinVast?: string; pakket?: Kort } {

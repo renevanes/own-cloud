@@ -34,7 +34,7 @@ export async function showLogin() {
   for (const l of $$('link[rel="preload"][as="fetch"]')) { l.remove(); fetch(l.href).catch(() => {}); }
   $("#loginApp").hidden = !(linking && canOpenApp);
   $("#loginKeuzes").hidden = !window.EigenPhone; // in de app: terug naar de keuzes van het startscherm
-  $("#app").hidden = true; $("#invite").hidden = true; $("#login").hidden = false;
+  $("#app").hidden = true; $("#invite").hidden = true; $("#login").hidden = false; features.voorkant.toon();
   const dicht = afgeslotenTekst(); if (dicht) { $("#loginDicht").textContent = dicht; $("#loginDicht").hidden = false; }
   // Meer dan één gebruiker in deze cloud: ook om het adres vragen. Anders zoals altijd alleen het wachtwoord.
   const info = await fetch("/api/login/info").then((r) => r.json()).catch(() => ({ multiUser: false }));
@@ -52,7 +52,7 @@ let phoneSignInTried = false;
 /** De cloud antwoordt niet en er staat hier niets bewaard: dat zeggen, en vanzelf opnieuw proberen. Een wachtwoord vragen helpt dan niet. */
 let straksWeer;
 function cloudWeg() {
-  phoneSignInTried = true; if ($("#app").hidden) $("#login").hidden = false;
+  phoneSignInTried = true; if ($("#app").hidden) { $("#login").hidden = false; features.voorkant.toon(); }
   $("#loginError").textContent = "Je cloud is nu niet bereikbaar. De app probeert het vanzelf opnieuw.";
   clearTimeout(straksWeer); straksWeer = setTimeout(() => { phoneSignInTried = false; $("#loginError").textContent = ""; boot(); }, 10_000);
 }
@@ -94,7 +94,7 @@ export async function boot() {
 }
 
 export async function showInvite(code) {
-  $("#app").hidden = true; $("#login").hidden = true; $("#invite").hidden = false;
+  $("#app").hidden = true; $("#login").hidden = true; $("#invite").hidden = false; features.voorkant.toon();
   const f = $("#inviteForm");
   let who;
   try { who = await api("/api/invite/" + encodeURIComponent(code)); }

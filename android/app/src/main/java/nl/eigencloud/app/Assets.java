@@ -55,6 +55,7 @@ final class Assets {
         TYPES.put("css", "text/css");
         TYPES.put("svg", "image/svg+xml");
         TYPES.put("png", "image/png");
+        TYPES.put("webp", "image/webp");
         TYPES.put("json", "application/json");
         TYPES.put("woff2", "font/woff2");
         TYPES.put("txt", "text/plain");
