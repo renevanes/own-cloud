@@ -132,7 +132,7 @@ test("een kastje thuis: de app zoekt het, jij kiest het, en is er niets te vinde
   const lengte = () => page.evaluate(() => document.documentElement.scrollHeight / innerHeight), vinger = "0".repeat(64);
   await start(page, {});
   expect(await lengte()).toBeLessThan(1.3);
-  await expect(page.locator("#kastje")).toContainText("met een netwerkkabel aan je router, niet op wifi");
+  await expect(page.locator("#kastje")).toContainText("Met een kabel aan je router, niet op wifi");
   await page.locator("#kastje").click();
   expect(await calls(page)).toEqual([["kastjes"]]);
   await expect(page.locator("#kastjeStand")).toHaveText("Bezig met zoeken…");
