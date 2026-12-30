@@ -940,8 +940,10 @@ voor(3);
 await step("Terugvegen: een veeg vanaf de rand gaat één stap terug, en pas vanaf Vandaag de app uit", async () => {
   // De echte veeg van Android 10 en hoger; de terugknop loopt daarna langs dezelfde weg.
   sh("cmd overlay enable com.android.internal.systemui.navbar.gestural"); await sleep(3000);
-  // Android bouwt open schermen opnieuw op als de bediening wisselt: begin met een verse app.
-  sh(`am force-stop ${PKG}`); open(); await sleep(1000); await attach(); await page.locator("#app").waitFor({ timeout: 40_000 });
+  // Android bouwt open schermen opnieuw op als de bediening wisselt: begin met een verse app. Zolang je cloud dan nog laadt, hangt de foto met de groet ervoor (Voorkant.java); staat je dag er, dan is hij weg.
+  const voorhang = "dumpsys activity top | grep -q nl.eigencloud.app.Voorkant && echo hangt";
+  sh(`am force-stop ${PKG}`); need(sh(`am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n ${PKG}/.MainActivity >/dev/null; for i in $(seq 30); do ${voorhang} && break; sleep 0.1; done`).includes("hangt"), "geen foto terwijl de cloud nog opent");
+  await sleep(1000); await attach(); await page.locator("#app").waitFor({ timeout: 40_000 }); await until("de foto van het openen is weg", () => !sh(`${voorhang} || true`).includes("hangt"), 15_000);
   const [b, h] = /(\d+)x(\d+)/.exec(sh("wm size"))!.slice(1).map(Number);
   const terug = async () => { sh(`input swipe 2 ${Math.round(h / 2)} ${Math.round(b * 0.6)} ${Math.round(h / 2)} 200`); await sleep(1200); };
   const hash = () => page.evaluate(() => location.hash), voorop = () => /ResumedActivity.*/.exec(sh("dumpsys activity activities"))?.[0] ?? "";
@@ -1004,6 +1006,24 @@ await step("Kopie op deze telefoon: ophalen, en openen met je pincode of herstel
   } finally { sh(`locksettings clear --old ${PIN}`); if (server) await stopCloud(); await startCloud(); }
 });
 
+/** Het slot is een foto met een groet en een vel met knoppen (Voorkant.java). Gemeten aan wat er echt op het scherm staat: de foto is er, de groet is te lezen, en alles staat los van elkaar en van de balken. */
+async function slotBeeld() {
+  sh("uiautomator dump /sdcard/slot.xml >/dev/null 2>&1"); const xml = sh("cat /sdcard/slot.xml"), png = execFileSync("adb", ["exec-out", "screencap", "-p"], { maxBuffer: 64 << 20, timeout: 20_000 });
+  const vak = (re: RegExp) => { const n = [...xml.matchAll(/<node [^>]*>/g)].map((m) => m[0]).find((x) => re.test(/ text="([^"]*)"/.exec(x)?.[1] ?? "")); need(n, `${re.source} staat niet op het slot`); const [x, y, x2, y2] = /bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(n!)!.slice(1).map(Number); return { x, y, x2, y2 }; };
+  const { data: punten, info: beeld } = await sharp(png).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  const licht = (k: number[]) => { const [r, g, b] = k.map((n) => { const v = n / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; }, contrast = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+  const stuk = (v: { x: number; y: number; x2: number; y2: number }) => { const uit: number[] = []; for (let y = Math.max(0, v.y); y < Math.min(beeld.height, v.y2); y += 2) for (let x = Math.max(0, v.x); x < Math.min(beeld.width, v.x2); x += 2) { const i = (y * beeld.width + x) * 3; uit.push(licht([punten[i], punten[i + 1], punten[i + 2]])); } return uit.sort((a, b) => a - b); };
+  const groet = vak(/^Goede(nacht|morgen|middag|avond)$/), datum = vak(/ \d+ /), titel = vak(/^Eigen Cloud is op slot$/), knop = vak(/^Ontgrendelen$/), anders = vak(/^Pincode, patroon of wachtwoord$/);
+  // De grond vlak boven en onder de letters; de letters zelf zijn het lichtste of het donkerste in hun eigen vak.
+  const grond = stuk({ x: groet.x, x2: groet.x2, y: groet.y - 30, y2: groet.y - 2 }), letters = stuk(groet), wit = letters.at(-1)! - grond.at(-1)! > grond[0] - letters[0], letter = wit ? letters.at(-1)! : letters[0], leesbaar = contrast(letter, wit ? grond[Math.floor(grond.length * 0.98)] : grond[Math.floor(grond.length * 0.02)]);
+  const foto = stuk({ x: 0, x2: beeld.width, y: datum.y2 + 20, y2: titel.y - 160 }), verschil = foto[Math.floor(foto.length * 0.95)] / Math.max(0.001, foto[Math.floor(foto.length * 0.05)]);
+  // Waar de letters en het icoon in de knop staan: samen in het midden.
+  const vlak = stuk(knop)[Math.floor(stuk(knop).length / 2)]; let links = beeld.width, rechts = 0; for (let y = knop.y + 20; y < knop.y2 - 20; y += 2) for (let x = knop.x + 40; x < knop.x2 - 40; x++) { const i = (y * beeld.width + x) * 3; if (contrast(licht([punten[i], punten[i + 1], punten[i + 2]]), vlak) > 2.5) { links = Math.min(links, x); rechts = Math.max(rechts, x); } }
+  const scheef = Math.round((links + rechts) / 2 - (knop.x + knop.x2) / 2);
+  console.log(`  slot: scherm ${beeld.width}x${beeld.height}, groet ${groet.y}-${groet.y2} (${wit ? "wit" : "donker"}, ${leesbaar.toFixed(1)}), datum ${datum.y}-${datum.y2}, foto ${verschil.toFixed(1)}, titel ${titel.y}-${titel.y2}, knop ${knop.x}-${knop.x2} ${knop.y}-${knop.y2} (inhoud ${links}-${rechts}, ${scheef} uit het midden), anders ${anders.y}-${anders.y2}`);
+  need(leesbaar >= 4.5, `de groet is slecht te lezen: ${leesbaar.toFixed(2)}`); need(verschil > 1.3, "er staat geen foto op het slot"); need(groet.y > 40 && groet.y2 <= datum.y + 2 && datum.y2 < titel.y && titel.y2 < knop.y && knop.y2 <= anders.y + 2 && anders.y2 < beeld.height - 20, "op het slot staat iets over elkaar of achter een balk");
+  need(rechts > links && Math.abs(scheef) < 24, `de knop is scheef: ${scheef}`);
+}
 voor(2);
 await step("Slot op de app: pincode en vingerafdruk, ook via een melding, en niets te zien tot je ontgrendelt", async () => {
   sh(`locksettings set-pin ${PIN}`);
@@ -1021,6 +1041,7 @@ await step("Slot op de app: pincode en vingerafdruk, ook via een melding, en nie
     // De eerste keer terug sluit alleen het toetsenbord van Android, de volgende breekt af.
     for (let i = 0; i < 3 && !ziet(/^Ontgrendelen$/); i++) { sh("input keyevent KEYCODE_BACK"); await sleep(2000); }
     shot("slot-knop"); need(opSlot() && ziet(/^Ontgrendelen$/), "na afbreken geen slot met een knop");
+    await slotBeeld();
     sh("input keyevent KEYCODE_BACK"); await until("app weg", () => !voorop().includes(PKG), 10_000);
     open(); await until("weer op slot", opSlot, 15_000); await typ(); await los();
     // Een vingerafdruk instellen zoals een mens dat doet, en daarmee ontgrendelen.
