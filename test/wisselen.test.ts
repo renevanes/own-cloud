@@ -24,7 +24,8 @@ const WW = "een-heel-lang-wachtwoord";
 test("mijn cloud: wisselen naar Scaleway en terug, en verder als UpCloud weg is", { skip: process.env.SKIP_CLUSTER === "1", timeout: 300_000 }, async (t) => {
   const upS3 = fakeS3(), scwS3 = fakeS3(), parijsS3 = fakeS3(), scw = fakeScaleway();
   const upUrl = `http://127.0.0.1:${await upS3.listening}`, scwUrl = `http://127.0.0.1:${await scwS3.listening}`, parijsUrl = `http://127.0.0.1:${await parijsS3.listening}`;
-  const upc = fakeServers("up-tok", { bucket: (b) => upS3.buckets.set(b, { lock: false, versioning: false, retentionDays: 0, objects: new Map() }) });
+  const upc = fakeServers("up-tok", { bucket: (b) => upS3.buckets.set(b, { lock: false, versioning: false, retentionDays: 0, objects: new Map() }), adres: "127.0.0.1" });
+  upS3.st.mag = upc.mag; // een sleutel kan hier precies wat zijn beleid zegt
   process.env.EIGEN_UPCLOUD_API = `http://127.0.0.1:${await upc.listening}/upc`;
   process.env.EIGEN_SCW_API = `http://127.0.0.1:${await scw.listening}`;
 
@@ -148,7 +149,11 @@ test("mijn cloud: wisselen naar Scaleway en terug, en verder als UpCloud weg is"
   await mijnCloud("kopie-upcloud", o);
   const bijUp = upS3.buckets.get("mijn-cloud-kopie")!;
   assert.ok(db(bijUp) > 0 && bijUp.objects.has(SLEUTEL) && bijUp.objects.has("admin-config.enc"));
-  await mijnCloud("kopie-upcloud", o);
+  // Je cloud kan aan die kopie alleen iets toevoegen: de sleutel op je server kan er niets wissen, en oude versies blijven staan.
+  const opServer = () => (JSON.parse(fs.readFileSync(path.join(base, scw.st.servers[0].id, "cluster.json"), "utf8")).stores as { name: string; accessKey: string; alleenToevoegen?: boolean }[]).find((x) => x.name === "upcloud-kopie")!, sl = opServer();
+  assert.deepEqual([sl.alleenToevoegen, bijUp.versioning, upc.mag(sl.accessKey, "s3:PutObject", "mijn-cloud-kopie"), upc.mag(sl.accessKey, "s3:DeleteObject", "mijn-cloud-kopie"), upc.mag(sl.accessKey, "s3:DeleteObjectVersion", "mijn-cloud-kopie")], [true, true, true, false, false]);
+  assert.ok(regels.some((x) => /alleen iets toevoegen, en niets wissen/.test(x)));
+  await mijnCloud("kopie-upcloud", o); assert.equal(opServer().accessKey, sl.accessKey, "nog eens houdt dezelfde sleutel");
   await mijnCloud("tweede-opslag", o);
   assert.deepEqual((await opslag()).sort(), ["ander-bedrijf", "scaleway-fr-par-backup", "scaleway-nl-ams-backup", "upcloud-kopie"]);
 

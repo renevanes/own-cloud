@@ -189,7 +189,7 @@ test("wat eerder bij Regels gekozen was geldt nog, en een kapotte instelling bew
 });
 
 test("vanuit GitHub: alleen met een schema, alleen bij Scaleway, met de sleutel van de eigenaar en zonder aantallen in het openbare logboek", async () => {
-  await vul("ams"); await vul("upc"); const log: string[] = [], vol = versies("ams"), eigenaar = { accessKey: "eigenaar", secretKey: "e" }, AMS = "scaleway-nl-ams-backup";
+  await vul("ams"); await vul("upc"); const log: string[] = [], vol = versies("ams"), eigenaar = async () => ({ accessKey: "eigenaar", secretKey: "e" }), AMS = "scaleway-nl-ams-backup";
   const x = { stores: [winkel("ams", AMS).config, winkel("upc", "upcloud-kopie").config], eigenaar, log: (s: string) => void log.push(s), nu: NU }, met = (schema: Schema, o = {}) => ({ vanaf: 0, schemas: { [AMS]: schema, "upcloud-kopie": schema, "scaleway-fr-par-backup": schema }, los: [] as string[], ...o });
   for (const opruimen of [undefined, met(ALLES), met({ alles: 1 } as never), met(MAANDEN, { vanaf: NU + 1 })]) assert.equal(await dunBackupsUit({ ...x, opruimen }), true); assert.deepEqual(versies("ams"), vol); assert.match(log[0], /bewaart nu altijd alles/); assert.match(log[3], /gaat morgen in/);
   s3.st.ingetrokken.add("cloud"); // alleen de sleutel van de eigenaar werkt nog

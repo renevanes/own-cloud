@@ -22,7 +22,7 @@ import { storeOfferId } from "./costs.js";
 import type { ClusterService } from "./service.js";
 import { klasse } from "./lagen.js";
 import { bezigMet } from "./opslagbezig.js";
-import { maakPlekken } from "./opslagmaken.js";
+import { maakPlekken, serversleutel } from "./opslagmaken.js";
 import type { StoreConfig } from "./stores.js";
 import { MAG_NIET, nieuweSleutel, verbruikCheck } from "./verbruik.js";
 
@@ -119,7 +119,7 @@ export function cloudRoutes(app: FastifyInstance, kern: () => ClusterService | n
         /** Maakt je cloud de sleutels voor de opslag zelf, en mag je het adres zelf invullen? */
         opslagVanzelf: !!a.storage?.maakSleutel && !!actief?.cfg.providers[a.id], opslagAdres: !!a.storage?.customEndpoint, opslagPrijs: a.storage?.pricePerGbMonth ?? null, opslagStap: a.storage?.priceStep ?? null,
         /** Kan je cloud de opslag hier helemaal zelf maken, en waarmee? */
-        opslagMaken: a.storage?.maken && actief?.cfg.masterKey ? { velden: veldenVoor(a.storage.maken.velden), zonder: !!a.storage.maken.metServers && !!actief.cfg.providers[a.id], traag: !!a.storage.maken.traag, plekken: plekkenVoor(a, maakPlekken(a)) } : null,
+        opslagMaken: a.storage?.maken && actief?.cfg.masterKey ? { velden: veldenVoor(a.storage.maken.velden), zonder: !!serversleutel(a, actief.cfg.providers), traag: !!a.storage.maken.traag, plekken: plekkenVoor(a, maakPlekken(a)) } : null,
         opslagen: actief ? winkels(actief, a.id).map((s) => gekoppeld(s, a)) : [],
         opslag: !!a.storage, adres: !!a.dns,
         rollen: actief ? rollen(actief, a) : [],

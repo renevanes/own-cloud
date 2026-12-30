@@ -34,7 +34,7 @@ const REGELS = [
   ["bedrijf", /^(leveranciers|werk|per klant)$/],
   ["herhaal", /^(herhalen|gaat vanzelf)$/],
   ["slot", /^privé$/],
-  ["slot", /^nu op slot zetten$/],
+  ["slot", /op slot zetten$/],
   ["slot", /^(vasthouden|houden)$/], ["los", /^slot eraf$/], ["archief", /^uit archief halen$/], ["agenda", /^(eind volgend jaar|zeven jaar|tien jaar)$/],
   ["map", /^blijft in bestanden$/],
   ["opslag", /^opslag$/],

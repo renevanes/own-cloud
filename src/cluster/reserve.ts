@@ -48,6 +48,14 @@ export async function stelReserveIn(svc: ClusterService, o: ReserveOpdracht) {
     servers: nodes.map((n) => ({ kind: n.kind, region: n.region, status: n.status, hoofd: n.id === svc.self.id })) };
 }
 
+/** Een andere sleutel voor een aanbieder die je cloud al gebruikt, bijvoorbeeld een eigen account dat alleen bij je servers kan. */
+export async function zetSleutel(svc: ClusterService, o: { id: string; velden: Record<string, string> }) {
+  if (!svc.raft.isLeader() || !svc.db) throw geenLeider();
+  if (typeof o.id !== "string" || !svc.cfg.providers[o.id] || !o.velden || !Object.values(o.velden).every((v) => typeof v === "string")) return { ok: false };
+  if (JSON.stringify(o.velden) !== JSON.stringify(svc.cfg.providers[o.id])) await svc.zetBeheer({ providers: { ...svc.cfg.providers, [o.id]: o.velden } });
+  return { ok: true };
+}
+
 export interface HoofdStand { hoofd: string; servers: { id: string; kind: string; status: string; bij: boolean }[] }
 
 /** Zonder `nodeId` alleen kijken wie de hoofdcloud is en of iedereen bij is; met `nodeId` wordt die server de hoofdcloud. */

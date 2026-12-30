@@ -1,0 +1,17 @@
+{
+ "Back-up op slot zetten": "Lock a backup",
+ "Je cloud kan er alleen iets aan toevoegen. Wie op een server inbreekt, kan ze niet wissen.": "Your cloud can only add to them. Someone who breaks into a server can't delete them.",
+ "Op slot zetten lukte niet": "Locking didn't work",
+ "krijgt een sleutel waarmee je cloud alleen iets kan toevoegen. Oude versies blijven staan.": "gets a key your cloud can only add things with. Old versions stay.",
+ "Je back-up staat op slot": "Your backup is locked",
+ "Verder met de rest": "Continue with the rest",
+ "Je cloud kan er alleen iets aan toevoegen. Wie op een server inbreekt, kan hem niet wissen.": "Your cloud can only add to it. Someone who breaks into a server can't delete it.",
+ "Bezig met op slot zetten": "Locking your backup",
+ "Je servers gebruiken het token van je account bij {0} niet meer. Het stond wel op je servers. Maak daarom voor jezelf een nieuw, en trek het oude in.": "Your servers no longer use the token of your {0} account. It was on your servers though. So make a new one for yourself, and withdraw the old one.",
+ "Er is er nog een, bij een andere aanbieder.": "There is one more, at another provider.",
+ "Dat duurt meestal een paar minuten. Houd Beheer open.": "This usually takes a few minutes. Keep Management open.",
+ "Je servers bij {0} krijgen een eigen account, dat niet bij je opslag kan. Je krijgt daar misschien een mail over.": "Your servers at {0} get their own account, which can't reach your storage. You may get an email about it.",
+ "Dan kan niemand die op een server inbreekt je back-up wissen. Je cloud werkt gewoon door.": "Then nobody who breaks into a server can delete your backup. Your cloud keeps working.",
+ "Er verandert pas iets als Beheer heeft geprobeerd of het klopt.": "Nothing changes until Management has tried whether it works.",
+ "Je back-ups staan op slot": "Your backups are locked"
+}

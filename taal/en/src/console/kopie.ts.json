@@ -8,5 +8,6 @@
  "In de kopie bij UpCloud ontbreekt de sleutel van je cloud. Kies 'kopie-upcloud' om hem opnieuw te koppelen.": "The key of your cloud is missing from the copy at UpCloud. Choose 'kopie-upcloud' to connect it again.",
  "Je noodsleutel": "Your emergency key",
  "Je wachtwoord": "Your password",
+ "Je cloud kan daar alleen iets toevoegen, en niets wissen": "Your cloud can only add things there, and can't delete anything",
  "In de kopie bij UpCloud staat niet hoe je cloud in elkaar zit. Kies 'kopie-upcloud' om hem opnieuw te koppelen.": "The copy at UpCloud does not say how your cloud is put together. Choose 'kopie-upcloud' to connect it again."
 }

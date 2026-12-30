@@ -15,7 +15,7 @@ import { oudeSchijf } from "../cluster/zelfdeserver.js";
 import { makeStore } from "../cluster/stores.js";
 import { pickSize } from "./catalog.js";
 import { sleutelWerkt } from "../cluster/opslagmaken.js";
-import { KOPIE, openKopie } from "./kopie.js";
+import { eigenOf, KOPIE, openKopie } from "./kopie.js";
 import { metGeduld, SLEUTEL, slot, vraagServer, webserverKlaar, type Opties, verpakSleutel } from "./mijncloud-basis.js";
 
 const CLUSTER = "mijn-cloud";
@@ -53,7 +53,7 @@ export async function terugUitKopie(o: Opties): Promise<{ domein: string; draait
     if (manifest.nodes.some((n) => n.status !== "removed" && n.provider !== "upcloud")) o.log("○ Heb je bij een andere aanbieder nog een server van deze cloud? Zet hem nooit weer aan en haal hem daar zelf weg");
 
     // Je cloud ruimt servers op die hij niet kent bij aanbieders waarvan hij de sleutel heeft. Alleen UpCloud dus; de rest koppel je later weer in de app.
-    c.providers = { upcloud: velden };
+    c.providers = { upcloud: await eigenOf(c.providers.upcloud, velden) };
     c.policy = { ...c.policy, minDataNodes: 1, witnesses: 0, placement: [{ provider: "upcloud", region: k.regio, size: maat.size, country: beheer.country(k.regio), kind: "data" }] };
     const gestart = await provisionFirstNode(c, {
       provider: "upcloud", region: k.regio, size: maat.size, country: beheer.country(k.regio), adminOverride: { settings: {} },

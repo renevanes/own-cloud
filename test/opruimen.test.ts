@@ -53,7 +53,9 @@ test("eerst zie je wat er weg mag, daarna gaat precies dat weg", async () => {
   const schema = PROFIELEN.find((p) => p.id === "maanden")!.schema, naam = "scaleway-nl-ams-backup";
   await zetStand({ opruimen: { vanaf: NU + DAG, schemas: { [naam]: schema }, los: [] } }); assert.deepEqual([(await kijk()).schema, (await klaar()).plekken[0].stand], ["straks", "niets"]);
   await zetStand({ opruimen: { vanaf: 0, schemas: { [naam]: schema }, los: [LOS, `blobs/${NOG}`] }, weggegooid: { dagen: 365, vanaf: 0 } });
-  const vol = staat(), s = await kijk(), p = s.plekken[0]; assert.deepEqual([s.schema, s.dagen, p.stand, p.bestanden], ["aan", 365, "kan", { aantal: 1, bytes: 1000 }]);
+  // Van een oefening bleef iets staan. Een map van vandaag kan nog bezig zijn, en iets anders in die map is niet van een oefening.
+  const REST = "oefening/a1b2c3d4/x.enc", BEZIG = "oefening/b1b2c3d4/x.enc", ANDERS = "oefening/lees mij"; for (const k of [REST, BEZIG, ANDERS]) { await winkel.put(k, Buffer.alloc(500)); obj().get(k)![0].lockedUntil = 0; } for (const k of [REST, ANDERS]) obj().get(k)![0].at = NU - 3 * DAG;
+  const vol = staat(), s = await kijk(), p = s.plekken[0]; assert.deepEqual(p.resten, { aantal: 1, bytes: 500 }); assert.deepEqual([s.schema, s.dagen, p.stand, p.bestanden], ["aan", 365, "kan", { aantal: 1, bytes: 1000 }]);
   assert.ok(p.back.aantal > 150 && p.blijft > 90 && p.back.aantal + p.blijft === DAGEN + 1, `${p.back.aantal} weg, ${p.blijft} blijven`); assert.ok(p.oudste < NU - 250 * DAG, "van elke maand blijft er een");
   assert.deepEqual(staat(), vol, "kijken verandert niets");
 
@@ -64,8 +66,8 @@ test("eerst zie je wat er weg mag, daarna gaat precies dat weg", async () => {
 
   s3.st.eigenaar.add(`${SCW.accessKey}@${scw.st.projecten[0].id}`); await kijk(); await doe("POST", "/api/opruimen", { velden: SCW, bewaren: true }); assert.equal(tel.stand.bezig, true, "zolang dit loopt gaat de kluis niet op slot");
   assert.match(await mis("/api/opruimen/kijk"), /al bezig/); r = await klaar(); assert.deepEqual([r.fase, r.plekken[0].stand, r.plekken[0].fout, r.plekken[0].back, r.plekken[0].bestanden], ["klaar", "weg", undefined, p.back, p.bestanden]);
-  const na = staat(); assert.equal(na.filter((k) => k.startsWith("db/snapshots/")).length, p.blijft); for (const k of [LOS, `blobs/${OUD}`]) assert.ok(!na.includes(k), k);
-  assert.ok(na.includes(`blobs/${NOG}`) && na.includes(snap(DAGEN - 1)) && na.includes("manifest.enc")); assert.equal(tel.kluis.c!.console.sterk!.scaleway.velden.secretKey, SCW.secretKey, "deze deed het, dus hij mag in de kluis");
+  const na = staat(); assert.equal(na.filter((k) => k.startsWith("db/snapshots/")).length, p.blijft); for (const k of [LOS, `blobs/${OUD}`, REST]) assert.ok(!na.includes(k), k);
+  assert.ok(na.includes(BEZIG) && na.includes(ANDERS)); assert.ok(na.includes(`blobs/${NOG}`) && na.includes(snap(DAGEN - 1)) && na.includes("manifest.enc")); assert.equal(tel.kluis.c!.console.sterk!.scaleway.velden.secretKey, SCW.secretKey, "deze deed het, dus hij mag in de kluis");
   // Nog eens: niets meer te doen. Daarna hoef je niets in te vullen.
   assert.equal((await kijk()).plekken[0].stand, "niets"); assert.equal((await doe("GET", "/api/opruimen")).aanbieder.bewaard > 0, true);
   for (const w of ["/api/opruimen", "/api/config"]) assert.ok(!JSON.stringify(await doe("GET", w)).includes(SCW.secretKey), w);

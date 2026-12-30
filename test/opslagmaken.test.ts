@@ -44,7 +44,11 @@ test("bij Scaleway: een eigen project per soort, een back-up kan de sleutel niet
 test("bij UpCloud: een eigen instantie op de plek die je koos, met een eigen sleutel", async (t) => {
   const upc = fakeServers("up-tok"); process.env.EIGEN_UPCLOUD_API = `http://127.0.0.1:${await upc.listening}/upc`; t.after(async () => { delete process.env.EIGEN_UPCLOUD_API; await upc.close(); });
   const a = getAdapter("upcloud")!, plek = maakPlekken(a).find((p) => p.label === "Frankfurt")!, w = { doel: "backup" as const, plek, bucket: "eigen-cloud-kopie-1", naam: "eigen-cloud-kopie-1", wachtMs: 10 };
-  const n = await a.storage!.maken!.maak({ token: "up-tok" }, w); assert.equal(n.region, "europe-2"); assert.match(n.endpoint, /^https:\/\//); assert.ok(n.accessKey && n.secretKey && !n.beheer); assert.doesNotMatch(JSON.stringify(n), /up-tok/);
+  const n = await a.storage!.maken!.maak({ token: "up-tok" }, w); assert.equal(n.region, "europe-2"); assert.match(n.endpoint, /^https:\/\//); assert.ok(n.accessKey && n.secretKey); assert.doesNotMatch(JSON.stringify(n), /up-tok/);
+  // Je cloud kan er alleen iets aan toevoegen. Instellen gaat met een andere sleutel, en die gaat meteen weer weg.
+  const alle = () => [...upc.diensten.values()].flatMap((d) => [...d.gebruikers.values()].flatMap((g: any) => g.keys.map((k: any) => k.access_key_id)));
+  assert.equal(n.alleenToevoegen, true); assert.deepEqual([upc.mag(n.accessKey, "s3:PutObject", w.bucket), upc.mag(n.accessKey, "s3:DeleteObjectVersion", w.bucket), upc.mag(n.beheer!.accessKey, "s3:DeleteObjectVersion", w.bucket)], [true, false, true]);
+  await n.klaar!(); assert.deepEqual(alle(), [n.accessKey]);
   assert.equal((await a.storage!.maken!.maak({ token: "up-tok" }, w)).endpoint, n.endpoint, "nog eens gebruikt wat er al staat");
   await assert.rejects(a.storage!.maken!.maak({ token: "fout" }, w), /weigert deze sleutel voor opslag/);
   // De opslag van een oefening gaat ook weer weg, met alles erin. Alleen die met precies deze naam.
@@ -71,6 +75,11 @@ test("in een nieuwe werkopslag gaat ook wat er al stond naar het archief", { tim
   assert.deepEqual([werk.purpose, werk.region, werk.country, werk.endpoint, beschermd], ["replica", "nl-ams", "NL", endpoint, true]);
   const koppel = async () => (await api(url, BACKUP_ROUTE, { method: "POST", body: { store: werk, proof: adminProof(h.cfg.masterKey!, werk) }, timeout: 60_000 })).json?.complete;
   await waitFor("alles staat er", koppel, 60_000); assert.ok(obj(werk.bucket!));
+
+  // Een andere sleutel voor een aanbieder die er al is: alleen ondertekend, en nooit een aanbieder erbij.
+  const geef = async (sleutel: object, bewijs = sleutel) => { const r = await api(url, BACKUP_ROUTE, { method: "POST", body: { sleutel, proof: adminProof(h.cfg.masterKey!, { sleutel: bewijs }) } }); return [r.status, r.json?.ok]; }, eigen = () => JSON.parse(fs.readFileSync(path.join(h.first.dir, "data", "cluster.json"), "utf8")).providers, had = eigen();
+  const nieuw = { id: "local", velden: { ...had.local, naam: "nieuw" } }; assert.deepEqual(await geef(nieuw, { id: "local", velden: {} }), [403, undefined]); assert.deepEqual(await geef({ id: "hetzner", velden: { token: "x" } }), [200, false]); assert.deepEqual(eigen(), had);
+  assert.deepEqual(await geef(nieuw), [200, true]); assert.equal(eigen().local.naam, "nieuw");
 
   // Wat er al stond wordt nu goedkoper, en met diep nog meer. In de back-ups verandert niets.
   assert.equal((await doe("/api/bestanden/archief")).kan.werk, true); const v = await doe("/api/bestanden/archief/vooraf", { ids: [id] }); assert.ok(v.zonder.diep.scheelt > v.zonder.archief.scheelt && v.zonder.archief.scheelt > 0);
