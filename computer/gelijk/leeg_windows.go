@@ -646,7 +646,15 @@ func (s *windowsSchil) ververs(pad string, n *Knoop, m Merk, gewijzigd int64) er
 	b, _ := json.Marshal(m)
 	g := opgave(m, gewijzigd)
 	g.kenmerken = 0 // zo laten
-	return hr(cfUpdate, uintptr(h), adres(&g), adres(&b[0]), uintptr(len(b)), 0, 0, 2|4, 0, 0)
+	doe := func() error { return hr(cfUpdate, uintptr(h), adres(&g), adres(&b[0]), uintptr(len(b)), 0, 0, 2|4, 0, 0) }
+	if err = doe(); errors.Is(err, cloudVastgezet) { // altijd hier, maar nog niet binnen: dan mag de nieuwe versie er alleen op als het even niet vaststaat
+		hr(cfPin, uintptr(h), uintptr(pinGeen), 0, 0)
+		err = doe()
+		if e := hr(cfPin, uintptr(h), uintptr(pinVast), 0, 0); err == nil {
+			err = e
+		}
+	}
+	return err
 }
 
 // vink: Windows zet er een vinkje bij. Verandert iemand de inhoud, dan haalt Windows dat er zelf weer af.
@@ -679,7 +687,8 @@ func (s *windowsSchil) leeg(ctx context.Context, pad string, n *Knoop, m Merk) e
 		return err
 	}
 	defer windows.CloseHandle(seintje)
-	for vanaf, klaar := int64(0), false; !klaar; {
+	vanaf := int64(0)
+	for klaar := false; !klaar; {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
@@ -706,8 +715,9 @@ func (s *windowsSchil) leeg(ctx context.Context, pad string, n *Knoop, m Merk) e
 		return errAndersDan
 	}
 	b, _ := json.Marshal(m)
-	if n.gemerkt {
-		err = hr(cfUpdate, uintptr(h), 0, adres(&b[0]), uintptr(len(b)), 0, 0, 2|4, 0, 0)
+	if n.gemerkt { // zeg de grootte erbij: schreef iemand in het bestand zelf, dan rekent Windows anders met die van daarvoor
+		g := cfOpgave{grootte: vanaf}
+		err = hr(cfUpdate, uintptr(h), adres(&g), adres(&b[0]), uintptr(len(b)), 0, 0, 2|4, 0, 0)
 	} else {
 		err = hr(cfConvert, uintptr(h), adres(&b[0]), uintptr(len(b)), 1|2, 0, 0)
 	}

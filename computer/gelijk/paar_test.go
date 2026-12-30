@@ -238,7 +238,12 @@ func (x *proef) schrijf(rel, s string) {
 	if x.isLeeg(rel) {
 		x.lees(rel)
 	}
-	if err := os.WriteFile(pad, []byte(s), 0o644); err != nil {
+	err := os.WriteFile(pad, []byte(s), 0o644)
+	if err != nil { // Windows: de inhoud kan er niet bij, dus erin schrijven gaat niet. Een nieuw bestand op die plek wel.
+		os.Remove(pad)
+		err = os.WriteFile(pad, []byte(s), 0o644)
+	}
+	if err != nil {
 		x.t.Fatal(err)
 	}
 	geschreven(pad)
