@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.357",
+    "date": "2026-12-30",
+    "changes": [
+      "Je cloud kan nu elke maand een back-up op slot zetten die niemand kan weghalen, ook jij en de aanbieder niet. Je zet dit zelf aan bij Back-ups, voor drie of zes maanden.",
+      "Beheer laat bij het nakijken zien tot wanneer er zo'n back-up vaststaat.",
+      "Je cloud oefent nu elk kwartaal een inbraak: in een tijdelijke map met verzonnen gegevens overschrijft en wist hij alles, en kijkt of het terugkomt. De uitslag staat bij Back-uptests, Ook na een inbraak"
+    ]
+  },
+  {
     "version": "1.356",
     "date": "2026-12-30",
     "changes": [
