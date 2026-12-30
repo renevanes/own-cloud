@@ -10,6 +10,8 @@ export const RISICO = { 1: "Klein", 2: "Gemiddeld", 3: "Groot" };
 export const STAND = { nieuw: "Nieuw", bezig: "In behandeling", wacht: "Wacht op de melder", extern: "Wacht op een ander", opgelost: "Opgelost", dicht: "Dicht" };
 export const VOORMIJ = { nieuw: "Nog niet opgepakt", bezig: "Ze zijn ermee bezig", wacht: "Wacht op jouw antwoord", extern: "Wacht op een ander", opgelost: "Opgelost", dicht: "Dicht" };
 export const DUUR = { "15m": "15 minuten", "30m": "30 minuten", "1u": "1 uur", "2u": "2 uur", "4u": "4 uur", "1d": "1 werkdag", "2d": "2 werkdagen", "3d": "3 werkdagen", "5d": "5 werkdagen", "10d": "10 werkdagen", "20d": "20 werkdagen" };
+/** Dezelfde tijden, kort genoeg voor in een smalle kolom. */
+export const KORT = { "15m": "15 min", "30m": "30 min", "1u": "1 uur", "2u": "2 uur", "4u": "4 uur", "1d": "1 dag", "2d": "2 dagen", "3d": "3 dagen", "5d": "5 dagen", "10d": "10 dagen", "20d": "20 dagen" };
 export const DAGEN = ["Maandag", "Dinsdag", "Woensdag", "Donderdag", "Vrijdag", "Zaterdag", "Zondag"];
 
 export const dag = (ms) => new Date(ms).toLocaleDateString("nl-NL", { day: "numeric", month: "short", ...(new Date(ms).getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }) });

@@ -32,8 +32,8 @@ export function maakDetail(ctx) {
 
   // ───────── Het verloop ─────────
   function regel(t, r) {
-    const wie = r.wie.id === me().id ? "Jij" : heet(r.wie); if (r.soort === "stap" && r.stap.oplossing) return `<li class="tk-zegt" data-goed><small>${icoon("vink", "klein")}Opgelost door ${wie === "Jij" ? "jou" : wie} · ${moment(r.tijd)}</small><p>${esc(r.stap.oplossing)}</p></li>`;
-    if (r.soort === "stap") { const z = stapZin(wie === "Jij" ? esc(r.wie.naam) : wie, r.stap, esc); return z ? `<li class="tk-stap"><span>${z}</span><time>${moment(r.tijd)}</time></li>` : ""; }
+    const ik = r.wie.id === me().id, wie = ik ? "Jij" : heet(r.wie); if (r.soort === "stap" && r.stap.oplossing) return `<li class="tk-zegt" data-goed><small>${icoon("vink", "klein")}${ik ? "Opgelost door jou" : `Opgelost door ${wie}`} · ${moment(r.tijd)}</small><p>${esc(r.stap.oplossing)}</p></li>`;
+    if (r.soort === "stap") { const z = stapZin(heet(r.wie), r.stap, esc); return z ? `<li class="tk-stap"><span>${z}</span><time>${moment(r.tijd)}</time></li>` : ""; }
     return `<li class="tk-zegt" ${r.ik ? "data-ik" : ""} ${r.soort === "notitie" ? "data-notitie" : ""}><small>${r.soort === "notitie" ? `${icoon("slot", "klein")}${r.ik ? "Jouw notitie" : `Notitie van ${wie}`}` : wie} · ${moment(r.tijd)}</small>${r.tekst ? `<p>${esc(r.tekst)}</p>` : ""}${bijlagen(t.bijlagen.filter((b) => b.regel === r.id))}</li>`;
   }
   function verloop(t) {

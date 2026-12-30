@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { meet, volgLaden } from "../helpers/kaders.js";
+import { meet, meetVenster, volgLaden } from "../helpers/kaders.js";
 import { schermen } from "../helpers/hoogte.js";
 import { ADRES } from "./adres.js";
 import { appInstellingen, inTaal } from "./toestel.js";
@@ -86,6 +86,8 @@ test("tickets: alles past op een smalle telefoon, ook met lange namen en in het 
     for (const deel of delen) {
       await p.goto(`/#deel/tickets/${deel}`); await p.reload(); await expect(p.locator("[data-deel=tickets] .ds-vak > *").first()).toBeVisible(); await p.evaluate(() => document.querySelectorAll<HTMLDetailsElement>("[data-deel=tickets] details").forEach((x) => { x.open = true; }));
       if (process.env.SCHERM) await p.screenshot({ path: `${process.env.SCHERM}/tk-${taal}-${wie}-${delen.indexOf(deel)}.png` }); for (const f of await p.evaluate(meet) as string[]) fout.push(`${taal} ${deel} ${wie}: ${f}`);
+      const vensters = deel === c ? ["plan", "stappen", "gaatOverDit", "mee"] : deel === "instellen" ? ["loket", "keuze", "tijden", "vanzelf", "hoe"] : [];
+      for (const knop of vensters) for (const f of await meetVenster(p, `[data-deel=tickets] [data-doe=${knop}]`)) fout.push(`${taal} ${knop}: ${f}`);
     }
     if (p !== wiens) await p.context().close();
   }

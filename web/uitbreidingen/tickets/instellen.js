@@ -1,6 +1,6 @@
 import { icoon } from "/shared/iconen.js";
 import { keus, vink } from "/shared/deelscherm.js";
-import { DAGEN, DUUR, GEVOLG, HAAST, SOORT, TEKEN, VOORRANG } from "./woorden.js";
+import { DAGEN, GEVOLG, HAAST, KORT, SOORT, TEKEN, VOORRANG } from "./woorden.js";
 
 /** Hoe Tickets werkt, in een paar zinnen. */
 export const hoeWerktHet = ({ ds }) => ds.venster(`<h3>Zo werkt Tickets</h3><ol class="tk-hoe"><li>Iemand meldt iets of vraagt iets. Dat wordt een ticket met een nummer, en komt bij het loket dat erover gaat.</li>
@@ -35,14 +35,14 @@ export function maakInstellen(ctx) {
     keuze: (d) => {
       const k = s.keuzes.find((x) => String(x.id) === d.id), regels = (v) => v.split("\n").map((x) => x.trim()).filter(Boolean);
       ds.venster(`<h3>${k ? "Keuze wijzigen" : "Keuze erbij"}</h3><label>Naam<input name="naam" maxlength="80" required placeholder="Bijvoorbeeld nieuwe laptop" value="${esc(k?.naam ?? "")}"></label><label>Uitleg<input name="uitleg" maxlength="200" placeholder="Bijvoorbeeld als de oude stuk is of te traag" value="${esc(k?.uitleg ?? "")}"></label>
-        <div class="tk-twee">${s.loketten.length > 1 ? keus("loket", "Loket", s.loketten.map((l) => [l.id, esc(l.naam)]), k?.loket ?? s.loketten[0].id) : ""}${keus("soort", "Soort", Object.entries(SOORT), k?.soort ?? "vraag")}${keus("akkoord", "Wie geeft eerst akkoord?", [["", "Niemand"], ["leiding", "De leidinggevende"], ["eigenaar", "De eigenaar"]], k?.akkoord ?? "")}</div>
+        <div class="tk-twee" data-geen-icoon>${s.loketten.length > 1 ? keus("loket", "Loket", s.loketten.map((l) => [l.id, esc(l.naam)]), k?.loket ?? s.loketten[0].id) : ""}${keus("soort", "Soort", Object.entries(SOORT), k?.soort ?? "vraag")}${keus("akkoord", "Wie geeft eerst akkoord?", [["", "Niemand"], ["leiding", "De leidinggevende"], ["eigenaar", "De eigenaar"]], k?.akkoord ?? "")}</div>
         <details class="fold" data-nofold><summary>Vragen, stappen en voorrang</summary><label>Wat je wilt weten, één vraag per regel<textarea name="vragen" rows="3" placeholder="Bijvoorbeeld voor wie is het?">${esc((k?.vragen ?? []).join("\n"))}</textarea></label><label>Wat er moet gebeuren, één stap per regel<textarea name="stappen" rows="3" placeholder="Bijvoorbeeld bestellen">${esc((k?.stappen ?? []).join("\n"))}</textarea></label>
         <div class="tk-twee">${keus("gevolg", "Wie heeft er last van?", Object.entries(GEVOLG).sort((a, b) => b[0] - a[0]), k?.gevolg ?? 3)}${keus("haast", "Hoeveel haast heeft het?", Object.entries(HAAST), k?.haast ?? 2)}</div></details>`,
       (f) => zet(k ? `/keuzes/${k.id}` : "/keuzes", k ? "PUT" : "POST", { loket: f.loket ? Number(f.loket.value) : k?.loket ?? s.loketten[0].id, naam: f.naam.value, uitleg: f.uitleg.value, soort: f.soort.value, akkoord: f.akkoord.value, vragen: regels(f.vragen.value).slice(0, 8), stappen: regels(f.stappen.value).slice(0, 30), gevolg: Number(f.gevolg.value), haast: Number(f.haast.value), volgorde: k?.volgorde ?? s.keuzes.length }), { daarna: teken });
       if (k) weg("Weghalen", () => zet(`/keuzes/${k.id}`, "DELETE"));
     },
     tijden: () => {
-      const r = s.regels, duur = (naam, nu) => `<select name="${naam}" aria-label="${naam.startsWith("r") ? "Eerste reactie" : "Klaar"}, ${VOORRANG[Number(naam.slice(1)) + 1]}"><option value="">Geen</option>${s.duren.map((d) => `<option value="${d}" ${d === nu ? "selected" : ""}>${DUUR[d]}</option>`).join("")}</select>`;
+      const r = s.regels, duur = (naam, nu) => `<select name="${naam}" aria-label="${naam.startsWith("r") ? "Eerste reactie" : "Klaar"}, ${VOORRANG[Number(naam.slice(1)) + 1]}"><option value="">Geen</option>${s.duren.map((d) => `<option value="${d}" ${d === nu ? "selected" : ""}>${KORT[d]}</option>`).join("")}</select>`;
       const form = ds.venster(`<h3>Afgesproken tijden</h3><table class="tk-tijden"><tr><th>Voorrang</th><th>Eerste reactie</th><th>Klaar</th></tr>${[0, 1, 2, 3].map((i) => `<tr><th>${VOORRANG[i + 1]}</th><td>${duur(`r${i}`, r.reageer[i])}</td><td>${duur(`k${i}`, r.klaar[i])}</td></tr>`).join("")}</table>
         <fieldset class="tk-dagen"><legend>Wanneer telt de tijd?</legend><div>${DAGEN.map((d, i) => `<label class="check"><input type="checkbox" name="dag" value="${i + 1}" ${r.dagen.includes(i + 1) ? "checked" : ""}> ${d}</label>`).join("")}</div><div class="tk-twee"><label>Van<input type="time" name="van" required value="${uur(r.van)}"></label><label>Tot<input type="time" name="tot" required value="${uur(r.tot === 1440 ? 1439 : r.tot)}"></label></div></fieldset>
         ${vink("nacht", "Bij voorrang Direct telt elk uur, ook 's nachts en in het weekend", r.dagEnNacht)}<p class="muted">Een dag is hier een hele werkdag. Dagen waarop het bedrijf dicht is tellen niet mee; die kies je bij Team. Wat al openstaat rekenen we opnieuw uit.</p>`,
