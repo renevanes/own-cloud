@@ -1098,7 +1098,9 @@ await step("Slot op de app: ook dicht als je meteen terug bent, en open na een b
       if (snel > 1) break;
       sh("logcat -b events -c");
       sh(`input keyevent KEYCODE_HOME; ${tel} am start -n ${PKG}/.MainActivity --es hash '#agenda'`);
-      await until("op slot na meteen terug", opSlot, 15_000);
+      // Soms is de app al terug voordat Android de thuisknop verwerkt. Dan staat het beginscherm er alsnog voor, en ga je pas hierna terug.
+      let gauw = Date.now() + 6000;
+      await until("op slot na meteen terug", () => { if (opSlot()) return true; if (Date.now() > gauw && !voorop().includes(PKG)) { gauw = Date.now() + 6000; sh(`am start -n ${PKG}/.MainActivity`); } return false; }, 20_000);
       if (/^paused resume/.test(verloop("weg en terug"))) snel++;
       await typ(); await los();
     }
