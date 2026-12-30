@@ -1,4 +1,5 @@
 {
+ "Wat er bij jouw functie in een jaar terugkomt": "What comes back every year in your role",
  "Er mist iets, of de leeftijd past niet meer bij de soort": "Something is missing, or the age no longer matches the type",
  "Alles is bij.": "Everything is up to date.",
  "nieuw dit jaar": "new this year",
@@ -10,6 +11,7 @@
  "Een groep die er al is": "A group that already exists",
  "Jij beheert deze cloud, maar hebt geen functie in het bestuur. Daarom zie je de leden niet. Wel regel je wie welke functie heeft.": "You manage this cloud, but have no role on the board. That is why you don't see the members. You do decide who has which role.",
  "Eerste lid toevoegen": "Add first member",
+ "Overdracht: {0}": "Handover: {0}",
  "Ledenlijst inlezen": "Import member list",
  "gaan weg": "leaving",
  "Vereniging toevoegen": "Add association",
@@ -23,13 +25,16 @@
  "Daar komt de contributie op": "That is where the membership fees go",
  "Welke vereniging": "Which association",
  "Er staan nog geen leden in. Heb je een lijst uit een ander programma of uit Excel? Lees die in één keer in.": "There are no members yet. Do you have a list from another program or from Excel? Import it in one go.",
+ "{0} treedt af op {1}": "{0} steps down on {1}",
  "Maak een nieuwe groep": "Create a new group",
  "Het bestuur is een groep in je cloud, met een eigen map en agenda. Heb je die al, kies hem dan hier.": "The board is a group in your cloud, with its own folder and calendar. If you already have one, choose it here.",
  "Ledenadministratie": "Member administration",
  "Vul de rekening van de vereniging in": "Enter the association's bank account",
  "{0}, samen {1}": "{0}, {1} in total",
+ "Je neemt een functie over: {0}": "You are taking over a role: {0}",
  "Je cloud rekent uit wat ieder lid betaalt": "Your cloud works out what each member pays",
  "Eén jubileum dit jaar": "One anniversary this year",
+ "{0} draagt over aan {1}, op {2}": "{0} hands over to {1}, on {2}",
  "{0} jubilea dit jaar": "{0} anniversaries this year",
  "Secretaris": "Secretary",
  "{0} betalingen om uit te zoeken": "{0} payments to sort out",
@@ -40,5 +45,6 @@
  "Wie 10, 25, 40 of 50 jaar lid is": "Who has been a member for 10, 25, 40 or 50 years",
  "Voorzitter": "Chair",
  "Penningmeester": "Treasurer",
+ "Zoek een opvolger: {0}": "Find a successor: {0}",
  "Eén lid om na te kijken": "One member to check"
 }

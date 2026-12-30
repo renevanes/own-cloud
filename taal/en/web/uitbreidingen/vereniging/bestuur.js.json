@@ -1,9 +1,13 @@
 {
+ "Nog iemand deze functie geven": "Give this role to someone else too",
+ "Naar de overdracht": "Go to the handover",
  "Iemand deze functie geven": "Give someone this role",
+ "Overdragen aan iemand anders": "Hand over to someone else",
  "{0} zit in de groep van het bestuur, maar heeft geen functie.": "{0} is in the board's group, but has no role.",
  "Bijvoorbeeld wedstrijdsecretaris": "For example match secretary",
  "{0} zitten in de groep van het bestuur, maar hebben geen functie.": "{0} are in the board's group, but have no role.",
  "Wie stopt, kan er meteen niet meer bij. Wat diegene deed blijft staan.": "Anyone who stops loses access right away. What they did stays.",
+ "{0}, wordt overgedragen": "{0}, being handed over",
  "Vanaf die dag kan diegene bij wat bij de functie hoort, en bij de mappen en agenda's van het bestuur. {0}": "From that day on this person can get to what belongs to the role, and to the board's folders and calendars. {0}",
  ", door {0}": ", by {0}",
  "Weet je het zeker?": "Are you sure?",
@@ -19,5 +23,6 @@
  "Sinds {0}{1}": "Since {0}{1}",
  "Naam en rechten": "Name and permissions",
  "Eerder in het bestuur": "Previously on the board",
+ "Bewaar een kopie van wat {0} met het bestuur deelt": "Keep a copy of what {0} shares with the board",
  "Functie erbij": "Add role"
 }

@@ -28,6 +28,9 @@ import { contributieRoutes } from "./geldroutes.js";
 import { leesIn } from "./inlezen.js";
 import { blijft, gooiWeg, heet, kortLid, leesLid, lid, maakLid, sluitSoort, soorten, teamsVan, telLeden, toonLid, TOON, wijzigLid, zegOp, zetSoort, zoekLeden, type Lid, type LidIn, type LidRij, type SoortIn, type Toon } from "./leden.js";
 import { afmeldPaginas, postRoutes } from "./postroutes.js";
+import { aftredend, laatGaan, lopend, om, rol } from "./overdracht.js";
+import { spullenVan } from "./spullen.js";
+import { wisselRoutes } from "./wisselroutes.js";
 import { wisVereniging } from "./ruim.js";
 
 FEATURES.push(VERENIGING_FEATURE);
@@ -73,7 +76,7 @@ async function beheer(app: FastifyInstance) {
     const ik = uid(req), eigenaar = ik === OWNER_ID, lijst = mijnVerenigingen(ik), er = lijst.find((x) => x.id === req.query.v) ?? lijst.find((x) => magVan(ik, x.id).size) ?? lijst[0], basis = { lijst: lijst.map(({ id: i, naam: n }) => ({ id: i, naam: n })), eigenaar };
     if (!er) return { ...basis, deze: null, ...(eigenaar ? { mensen: mensen(), groepen: alleGroepen().filter((g) => g.soort !== "gezin").map((g) => ({ id: g.id, naam: g.naam })), ik } : {}) };
     const mag = magVan(ik, er.id), t = mag.has("leden-zien") ? await telLeden(er) : null;
-    return { ...basis, deze: { id: er.id, naam: er.naam, mag: [...mag], regelt: regelt(ik, er.id), functies: mijnFuncties(ik, er.id).map((f) => f.naam), boekjaar: boekjaar(dagHier(), er.gegevens.boekjaar), gegevens: veilig(er.gegevens, mag), soorten: soorten(er.id), teams: t ? await teamsVan(er) : [], tel: t, vandaag: dagHier() } };
+    return { ...basis, deze: { id: er.id, naam: er.naam, mag: [...mag], regelt: regelt(ik, er.id), functies: mijnFuncties(ik, er.id).map((f) => f.naam), wissel: lopend(er.id).filter((o) => rol(ik, o)).map((o) => { const { van, naar, f } = om(o); return { id: o.id, functie: f.naam, van: van.naam, naar: naar.naam, rol: rol(ik, o), dag: o.dag, weg: !!van.einde }; }), aftredend: mag.has("bestuur") ? aftredend(er.id).map((t) => ({ functie: functie(t.functie_id)?.naam ?? "", naam: t.naam, tot: t.tot })) : [], boekjaar: boekjaar(dagHier(), er.gegevens.boekjaar), gegevens: veilig(er.gegevens, mag), soorten: soorten(er.id), teams: t ? await teamsVan(er) : [], tel: t, vandaag: dagHier() } };
   });
   /** Het nummer van de rekening is alleen voor wie erover gaat. */
   const veilig = (g: Gegevens, mag: Set<Mag>) => (mag.has("geld-zien") || mag.has("bestuur") ? g : { ...g, iban: "", tenaam: "", incassant: "" });
@@ -148,19 +151,20 @@ async function beheer(app: FastifyInstance) {
 
   await contributieRoutes(app);
   await postRoutes(app);
+  await wisselRoutes(app);
 
   // ───────── Bestuur ─────────
   app.get<{ Querystring: { v: number } }>("/api/vereniging/bestuur", { schema: { querystring: metV } }, async (req) => {
-    const ik = uid(req), er = eis(ik, req.query.v), r = regelt(ik, er.id), f = functies(er.id), z = zittend(er.id), kan = new Set(mensen().map((m) => m.id)), in_ = new Set(ledenVan(er.id).map((l) => l.id));
-    const toon = (t: (typeof z)[number]) => ({ id: t.id, functie: t.functie_id, wie: t.user_id, naam: t.user_id === null ? t.naam : naam(t.user_id), van: t.van, tot: t.tot, einde: t.einde, ik: t.user_id === ik });
+    const ik = uid(req), er = eis(ik, req.query.v), r = regelt(ik, er.id), f = functies(er.id), z = zittend(er.id), kan = new Set(mensen().map((m) => m.id)), in_ = new Set(ledenVan(er.id).map((l) => l.id)), wissels = lopend(er.id).filter((o) => rol(ik, o));
+    const toon = (t: (typeof z)[number]) => ({ id: t.id, functie: t.functie_id, wie: t.user_id, naam: t.user_id === null ? t.naam : naam(t.user_id), van: t.van, tot: t.tot, einde: t.einde, ik: t.user_id === ik, wissel: wissels.find((o) => o.van_termijn === t.id || o.naar_termijn === t.id)?.id ?? null, ...(r && !t.einde && t.user_id !== null ? { deelt: spullenVan(er.id, t.user_id).length } : {}) });
     return { regelt: r, functies: f.map((x) => ({ id: x.id, naam: x.naam, mag: x.mag, wie: z.filter((t) => t.functie_id === x.id).map(toon) })), eerder: eerder(er.id).slice(0, 30).map((t) => ({ ...toon(t), functienaam: functie(t.functie_id)?.naam ?? "" })), zonder: ledenVan(er.id).filter((l) => !z.some((t) => t.user_id === l.id)).map((l) => ({ id: l.id, naam: naam(l.id) })), mensen: r ? mensen().filter((m) => kan.has(m.id)).map((m) => ({ ...m, erin: in_.has(m.id) })) : [], logboek: r && magVan(ik, er.id).size ? logboek(er.id).filter((x) => LOG_BESTUUR.has(x.wat)).slice(0, 20) : [] };
   });
-  const LOG_BESTUUR = new Set(["functie-bij", "functie-af", "gemaakt", "rekening", "ingelezen", "lijst-opgehaald", "lid-weg", "gewist"]);
+  const LOG_BESTUUR = new Set(["functie-bij", "functie-af", "overgedragen", "gemaakt", "rekening", "ingelezen", "lijst-opgehaald", "lid-weg", "gewist"]);
   app.post<{ Body: { v: number; functie: number; wie: number; van?: string; tot?: string | null } }>("/api/vereniging/bestuur", { schema: { body: object({ v, functie: integer(1), wie: integer(1), van: dag, tot: magLeeg(dag) }, ["v", "functie", "wie"]) } }, async (req) => {
     const ik = uid(req), er = eis(ik, req.body.v), had = ledenVan(er.id).map((l) => l.id), nieuw = benoem(ik, er.id, req.body); welkom(er.id, had, ik); return { id: nieuw };
   });
   app.patch<Id & { Body: { van?: string; tot?: string | null } }>("/api/vereniging/bestuur/:id", { schema: { params: id, body: object({ van: dag, tot: magLeeg(dag) }) } }, async (req) => { wijzigTermijn(uid(req), req.params.id, req.body); return { ok: true }; });
-  app.post<Id & { Body: { uit?: boolean } }>("/api/vereniging/bestuur/:id/stop", { schema: { params: id, body: object({ uit: ja }) } }, async (req) => { stopTermijn(uid(req), req.params.id, req.body.uit === true); return { ok: true }; });
+  app.post<Id & { Body: { uit?: boolean; bewaar?: boolean } }>("/api/vereniging/bestuur/:id/stop", { schema: { params: id, body: object({ uit: ja, bewaar: ja }) } }, async (req) => { const { uit, bewaar } = req.body; if (uit) laatGaan(uid(req), req.params.id, bewaar !== false, true); else stopTermijn(uid(req), req.params.id); return { ok: true }; });
   const magRegelen = (req: FastifyRequest, van: number) => { const ik = uid(req), er = eis(ik, van); if (!regelt(ik, er.id)) throw fout(403, "Met jouw functie in het bestuur wijzig je dit niet"); return er; };
   app.post<{ Body: { v: number; naam: string; mag: Mag[] } }>("/api/vereniging/functies", { schema: { body: object({ v, ...FUNCTIE }, ["v", "naam", "mag"]) } }, async (req) => ({ id: zetFunctie(magRegelen(req, req.body.v).id, req.body) }));
   app.put<Id & { Body: { v: number; naam: string; mag: Mag[] } }>("/api/vereniging/functies/:id", { schema: { params: id, body: object({ v, ...FUNCTIE }, ["v", "naam", "mag"]) } }, async (req) => { zetFunctie(magRegelen(req, req.body.v).id, req.body, req.params.id); return { ok: true }; });

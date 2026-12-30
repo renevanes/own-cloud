@@ -5,7 +5,7 @@ import { dagHier } from "../dag.js";
 import { db } from "../db.js";
 import { noteer, plusDagen, verenigingAan } from "./basis.js";
 
-const TABELLEN = ["vereniging_leden", "vereniging_soorten", "vereniging_termijnen", "vereniging_functies", "vereniging_logboek", "vereniging_rondes", "vereniging_posten", "vereniging_betalingen", "vereniging_bankregels", "vereniging_incassos", "vereniging_post", "vereniging_post_aan"];
+const TABELLEN = ["vereniging_overdrachten", "vereniging_tips", "vereniging_leden", "vereniging_soorten", "vereniging_termijnen", "vereniging_functies", "vereniging_logboek", "vereniging_rondes", "vereniging_posten", "vereniging_betalingen", "vereniging_bankregels", "vereniging_incassos", "vereniging_post", "vereniging_post_aan"];
 export const wisVereniging = db.transaction((v: number) => { for (const t of TABELLEN) db.prepare(`DELETE FROM ${t} WHERE groep_id = ?`).run(v); db.prepare("DELETE FROM verenigingen WHERE groep_id = ?").run(v); });
 
 /** Wat er van iemand overblijft: het lidnummer, de soort en van wanneer tot wanneer. Zo kloppen de aantallen van vroeger nog. */

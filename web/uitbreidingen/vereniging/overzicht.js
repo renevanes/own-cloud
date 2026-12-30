@@ -1,13 +1,17 @@
 import { icoon } from "/shared/iconen.js";
 import { keus, leeg } from "/shared/deelscherm.js";
 import { euro } from "/shared/werkgetallen.js";
+import { dag } from "./woorden.js";
 
 /** Het eerste scherm: hoe het ervoor staat, en wat er te doen is. */
 export function maakOverzicht(ctx) {
   const { st, esc, mag, regel, knop, ds, zet, lees, teken, ga } = ctx;
   const tegel = (naar, n, tekst) => `<a class="vg-tegel" href="#deel/vereniging/${naar}"><b>${n}</b><small>${tekst}</small></a>`;
+  const ZO = () => regel("#deel/vereniging/zo", "lamp", "Zo doe je het", "Wat er bij jouw functie in een jaar terugkomt");
   function doen(c, m) {
     const v = st.v, t = v.tel, uit = [];
+    for (const w of v.wissel) uit.push(regel(`#deel/vereniging/overdracht/${w.id}`, "verhuis", w.rol === "nieuw" ? `Je neemt een functie over: ${esc(w.functie)}` : `Overdracht: ${esc(w.functie)}`, w.weg ? `${esc(w.naar)} neemt het over` : `${esc(w.van)} draagt over aan ${esc(w.naar)}, op ${dag(w.dag)}`));
+    for (const a of v.aftredend) uit.push(regel("#deel/vereniging/bestuur", "persoon-erbij", `Zoek een opvolger: ${esc(a.functie)}`, `${esc(a.naam)} treedt af op ${dag(a.tot)}`));
     if (c?.tel.laatN) uit.push(regel("#deel/vereniging/contributie/laat", "klok", "Wie te laat is met betalen", `${c.tel.laatN === 1 ? "Eén bedrag" : `${c.tel.laatN} bedragen`}, samen ${euro(c.tel.laat)}`));
     if (c?.bank && mag("geld")) uit.push(regel("#deel/vereniging/contributie/bank", "vraagteken", c.bank === 1 ? "Eén betaling om uit te zoeken" : `${c.bank} betalingen om uit te zoeken`, "Van het bankafschrift, met een voorstel erbij"));
     if (c && !c.rondes.length && t?.leden && mag("geld")) uit.push(regel("#deel/vereniging/contributie", "munt", "Contributie innen", "Je cloud rekent uit wat ieder lid betaalt"));
@@ -23,11 +27,12 @@ export function maakOverzicht(ctx) {
   async function html() {
     if (!st.v) return st.alles.eigenaar ? leeg("personen", "Houd hier je leden bij, met wie er in het bestuur zit en wat er elk jaar terugkomt.", knop("begin", "plus", "Vereniging toevoegen", "primary")) : leeg("personen", "Hier staat de vereniging waar je in het bestuur zit. Je zit nu nog nergens in het bestuur.");
     const v = st.v, t = v.tel, kies = st.alles.lijst.length > 1 ? `<label class="vg-kies"><span class="sr">Welke vereniging</span><select name="welke">${st.alles.lijst.map((x) => `<option value="${x.id}" ${x.id === v.id ? "selected" : ""}>${esc(x.naam)}</option>`).join("")}</select></label>` : `<h3 class="vg-naam">${esc(v.naam)}</h3>`;
+    if (!v.mag.length && v.wissel.length) return `${kies}<ul class="files-acts">${doen(null, null).join("")}</ul>`;
     if (!v.mag.length) return `${kies}${leeg("slot", st.alles.eigenaar ? "Jij beheert deze cloud, maar hebt geen functie in het bestuur. Daarom zie je de leden niet. Wel regel je wie welke functie heeft." : "Je zit in de groep van het bestuur, maar hebt nog geen functie. Vraag iemand van het bestuur om je die te geven.", `<a class="btn primary" href="#deel/vereniging/bestuur">${icoon("personen")}Naar het bestuur</a>`)}`;
     if (t && !t.leden && !t.oud && mag("leden")) return `${kies}${leeg("personen", "Er staan nog geen leden in. Heb je een lijst uit een ander programma of uit Excel? Lees die in één keer in.", `${knop("inlezen", "upload", "Ledenlijst inlezen", "primary")}<a class="btn ghost" href="#deel/vereniging/leden/nieuw">${icoon("persoon-erbij")}Eerste lid toevoegen</a>`)}`;
     const [c, m] = await Promise.all([mag("geld-zien") ? lees("/contributie").catch(() => null) : null, mag("mail") ? lees("/post", { aantal: 1 }).catch(() => null) : null]), punten = doen(c, m?.items[0]); return `${kies}<p class="muted vg-wie">${v.functies.map(esc).join(", ")}</p>
       ${t ? `<div class="vg-tegels">${tegel("leden", t.leden, t.leden === 1 ? "lid" : "leden")}${tegel("leden/nieuw-dit-jaar", t.nieuw, "nieuw dit jaar")}${tegel("leden/gaat-weg", t.weg, "gaan weg")}</div>` : ""}
-      ${punten.length ? `<h3>Te doen</h3><ul class="files-acts">${punten.join("")}</ul>` : `<p class="vg-goed">${icoon("goed")}<span>Alles is bij.</span></p>`}`;
+      ${punten.length ? `<h3>Te doen</h3><ul class="files-acts">${punten.join("")}</ul>` : `<p class="vg-goed">${icoon("goed")}<span>Alles is bij.</span></p>`}<ul class="files-acts">${ZO()}</ul>`;
   }
   /** De eerste vereniging, of nog een. */
   function begin() {

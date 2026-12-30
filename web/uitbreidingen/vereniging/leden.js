@@ -51,7 +51,7 @@ export function maakLeden(ctx) {
   function formulier(m) {
     const w = (naam, label, waarde, extra = "") => `<label>${label}<input name="${naam}" value="${esc(waarde ?? "")}" autocomplete="off" ${extra}></label>`, blok = (titel, teken_, in_, open = false) => `<details class="fold" data-nofold ${open ? "open" : ""}><summary data-teken="${teken_}">${titel}</summary><div class="vg-blok">${in_}</div></details>`, kind = m.leeftijd !== undefined && m.leeftijd !== null && m.leeftijd < 18;
     return `<form class="vg-form" id="vgLid" data-houd>
-      <div class="vg-naamrij">${w("voor", "Voornaam", m.voor, 'maxlength="100"')}${w("tussen", "Tussen", m.tussen, 'maxlength="30" placeholder="Bijv. van"')}${w("achter", "Achternaam", m.achter, 'maxlength="100"')}</div>
+      <div class="vg-naamrij">${w("voor", "Voornaam", m.voor, 'maxlength="100"')}${w("tussen", "Tussen", m.tussen, 'maxlength="30"')}${w("achter", "Achternaam", m.achter, 'maxlength="100"')}</div>
       <div class="vg-twee">${w("geboren", "Geboortedatum", m.geboren, 'type="date"')}${keus("soort_id", "Soort lid", [...(m.id && !m.soort ? [["", "Kies een soort"]] : m.id ? [] : [["", "Volgt uit de leeftijd"]]), ...st.v.soorten.map((s) => [s.id, esc(s.naam)])], m.soort ?? "")}</div>
       <div class="vg-twee">${w("mail", "Mailadres", m.mail, 'type="email" maxlength="200"')}${w("telefoon", "Telefoon", m.telefoon, 'type="tel" maxlength="40"')}</div>
       ${blok("Adres", "huis", `${w("straat", "Straat en huisnummer", m.straat, 'maxlength="200"')}<div class="vg-twee">${w("postcode", "Postcode", m.postcode, 'maxlength="12"')}${w("plaats", "Plaats", m.plaats, 'maxlength="100"')}</div>${w("land", "Land", m.land, 'maxlength="60" placeholder="Alleen buiten Nederland"')}`, !m.id)}

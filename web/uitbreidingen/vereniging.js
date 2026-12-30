@@ -6,11 +6,12 @@ import { maakContributie } from "./vereniging/contributie.js";
 import { maakInstellen } from "./vereniging/instellen.js";
 import { maakLeden, ZEEF } from "./vereniging/leden.js";
 import { maakMailscherm } from "./vereniging/mail.js";
+import { maakOverdracht } from "./vereniging/overdracht.js";
 import { maakOverzicht } from "./vereniging/overzicht.js";
 
 export const onderdeel = { maak: createVereniging, stijl: true };
 
-/** Vereniging (src/vereniging). Adressen: #deel/vereniging (overzicht), /leden, /leden/<id>, /leden/nieuw, /contributie (…/<ronde>, /laat, /bank en /incasso), /mail, /mail/<id>, /bestuur en /instellen. */
+/** Vereniging (src/vereniging). Adressen: #deel/vereniging (overzicht), /leden, /leden/<id>, /leden/nieuw, /contributie (…/<ronde>, /laat, /bank en /incasso), /mail, /mail/<id>, /bestuur, /overdracht/<id>, /zo (…/<functie>) en /instellen. */
 export function createVereniging(kit) {
   const { root, api, esc, melding, delen, me } = kit, TABS = [["", "Overzicht"], ["leden", "Leden"], ["contributie", "Contributie"], ["mail", "Mail"], ["bestuur", "Bestuur"]];
   const st = { sub: "", v: null, alles: null, zichtbaar: false }; let beurt = 0;
@@ -33,7 +34,8 @@ export function createVereniging(kit) {
       dlg.querySelector(".row").prepend(b);
     },
   };
-  const delenVan = { overzicht: maakOverzicht(ctx), leden: maakLeden(ctx), contributie: maakContributie(ctx), mail: maakMailscherm(ctx), bestuur: maakBestuur(ctx), instellen: maakInstellen(ctx) };
+  const over = maakOverdracht(ctx); ctx.draagOver = over.start;
+  const delenVan = { overzicht: maakOverzicht(ctx), leden: maakLeden(ctx), contributie: maakContributie(ctx), mail: maakMailscherm(ctx), bestuur: maakBestuur(ctx), overdracht: over.wissel, zo: over.zo, instellen: maakInstellen(ctx) }; ctx.doe = delenVan.instellen.doe;
 
   /** De knop naast de tabbladen, voor wie daar iets mag toevoegen. */
   const ERBIJ = { leden: { mag: "leden", naam: "Lid erbij", icoon: "persoon-erbij", doe: () => ga("leden/nieuw") }, contributie: { mag: "geld", naam: "Contributie innen", icoon: "plus", doe: () => probeer(delenVan.contributie.doe.innen) }, mail: { mag: "mail", naam: "Bericht schrijven", icoon: "schrijf", doe: () => probeer(delenVan.mail.doe.mailNieuw) } };
@@ -42,7 +44,7 @@ export function createVereniging(kit) {
   /** `stil`: er veranderde iets in de cloud. Wie aan het typen is of een venster open heeft, houdt wat hij ziet. */
   async function teken({ stil = false } = {}) {
     if (stil && (dlg.open || $("form[data-houd]") || document.activeElement?.closest?.(".vg-zeef"))) return false;
-    const mij = ++beurt, [deel, ding] = st.sub.split("/"), diep = (!!ding && !ZEEF.some(([a]) => a === ding)) || deel === "instellen", plek = vak.closest("main")?.scrollTop ?? 0; let html, titel = "Vereniging", mis = false;
+    const mij = ++beurt, [deel, ding] = st.sub.split("/"), diep = (!!ding && !ZEEF.some(([a]) => a === ding)) || deel === "instellen" || deel === "zo", plek = vak.closest("main")?.scrollTop ?? 0; let html, titel = "Vereniging", mis = false;
     try {
       const alles = await api(`/api/vereniging${st.v ? `?v=${st.v.id}` : ""}`); if (mij !== beurt) return; st.alles = alles; st.v = alles.deze;
       const welk = !st.v ? "overzicht" : deel === "" ? "overzicht" : deel; html = await (delenVan[welk] ?? delenVan.overzicht).html(ding); titel = delenVan[welk]?.titel?.(ding) ?? (st.v?.naam || titel);
