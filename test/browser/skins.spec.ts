@@ -17,6 +17,8 @@ const klapUit = (page: Page, naam: string) => page.locator("details.fold:not([op
 const vanCloud = async (page: Page) => (await (await page.request.get("/api/me", { headers: kop })).json()).user.thema;
 
 test.use({ viewport: { width: 360, height: 740 }, hasTouch: true, colorScheme: "light" });
+// Elke stijl geeft hier twee proeven erbij. Als één blok deed één werker ze na elkaar terwijl de andere al klaar was, en paste het bestand niet over twee delen.
+test.describe.configure({ mode: "parallel" });
 test.beforeEach(async ({ request, page }) => {
   fouten.length = 0; page.on("pageerror", (e) => fouten.push(e.message));
   kop = { authorization: `Bearer ${(await (await request.post("/__test/reset")).json()).token}` };
