@@ -3,8 +3,10 @@
  * je ze niet meldt. Bij elk incident staat tot wanneer je wat moet melden:
  * - klanten: binnen 48 uur, zo staat het in de verwerkersovereenkomst (juridisch.ts);
  * - Autoriteit Persoonsgegevens: binnen 72 uur, als het om gegevens gaat waar de aanbieder zelf verantwoordelijk voor is;
- * - fout in de app of de software die wordt misbruikt: binnen 24 uur bij het meldpunt van ENISA (Cyber Resilience Act,
- *   artikel 14, sinds 11-09-2026). Dat geldt voor wie de software uitbrengt.
+ * - fout in de app of de software die wordt misbruikt, of een ernstig voorval bij het maken of uitgeven ervan (Cyber Resilience Act, artikel 14,
+ *   sinds 11-09-2026): binnen 24 uur een eerste melding, binnen 72 uur een aanvulling, en een eindverslag. In Nederland gaat dat via het NCSC. Dat
+ *   geldt voor wie de software uitbrengt. Het eindverslag moet er zijn binnen 14 dagen nadat het herstel uit is, of bij een voorval binnen een
+ *   maand na de aanvulling. Is de eerste melding niet nodig, dan vervalt de rest.
  * De Dienst meldt niets vanzelf bij een ander. Een oefening gaat nooit naar klanten.
  */
 import crypto from "node:crypto";
@@ -18,11 +20,14 @@ import { type StaffRow, audit, getStaff } from "./verslag.js";
 import { createAnnouncement } from "./mededeling.js";
 
 const UUR = 60 * 60_000;
-export type Melding = "klanten" | "ap" | "enisa";
-const TERMIJN: Record<Melding, number> = { klanten: 48 * UUR, ap: 72 * UUR, enisa: 24 * UUR };
-const LABEL: Record<Melding, string> = { klanten: "Klanten inlichten", ap: "Melden bij de Autoriteit Persoonsgegevens", enisa: "Melden bij ENISA" };
+/** `enisa` is de eerste melding: zo heette hij al toen het er nog één was. */
+export type Melding = "klanten" | "ap" | "enisa" | "aanvulling" | "herstel" | "eindverslag";
+const LABEL: Record<Melding, string> = { klanten: "Klanten inlichten", ap: "Melden bij de Autoriteit Persoonsgegevens", enisa: "Eerste melding bij het NCSC",
+  aanvulling: "Aanvulling bij het NCSC", herstel: "De herstelde versie is uit", eindverslag: "Eindverslag bij het NCSC" };
+/** In de kolom `software`: 0 is geen van beide. */
+const SOORT = { lek: 1, voorval: 2 } as const;
 
-interface Gedaan { at: number; by: string; note: string; nodig: boolean }
+interface Gedaan { at: number; by: string; note: string; nodig: boolean; /** Wanneer het echt gebeurde, als dat eerder was dan het vastleggen. */ op?: number }
 interface IncidentRow {
   id: string; titel: string; wat: string; ontdekt_at: number; oefening: number; software: number; order_ids: string | null;
   meldingen: string; maatregelen: string | null; status: "open" | "afgerond"; created_by: string | null; created_at: number; closed_at: number | null;
@@ -32,15 +37,35 @@ export const openIncidenten = (ctx: Ctx) => (ctx.db.prepare("SELECT COUNT(*) AS 
 export const geoefend = (ctx: Ctx) => !!ctx.db.prepare("SELECT 1 FROM incidenten WHERE status = 'afgerond'").get();
 
 const tekst = (v: unknown, max: number) => String(v ?? "").replace(/\r\n/g, "\n").trim().slice(0, max);
-const soorten = (i: IncidentRow): Melding[] => (i.software ? ["enisa", "klanten", "ap"] : ["klanten", "ap"]);
+type Meldingen = Partial<Record<Melding, Gedaan>>;
+function soorten(i: IncidentRow, m: Meldingen): Melding[] {
+  const alle: Melding[] = !i.software ? ["klanten", "ap"] : m.enisa && !m.enisa.nodig ? ["enisa", "klanten", "ap"]
+    : ["enisa", "klanten", "ap", "aanvulling", ...(i.software === SOORT.lek ? ["herstel" as const] : []), "eindverslag"];
+  return i.status === "afgerond" ? alle.filter((k) => m[k]) : alle; // een oud datalek krijgt er later geen stappen bij
+}
+/** Dezelfde dag een maand later, of de laatste dag van die maand als hij korter is. */
+export function maandLater(at: number) {
+  const d = new Date(at), dag = d.getUTCDate(); d.setUTCMonth(d.getUTCMonth() + 1);
+  if (d.getUTCDate() !== dag) d.setUTCDate(0);
+  return d.getTime();
+}
+/** Waar de termijn van het eindverslag vanaf telt. */
+const begin = (i: IncidentRow, m: Meldingen) => (i.software === SOORT.lek ? m.herstel : m.aanvulling);
+/** Tot wanneer iets kan. Het herstel zelf heeft geen termijn, en het eindverslag pas als het moment waarop hij begint te lopen er is. */
+function uiterlijk(i: IncidentRow, k: Melding, m: Meldingen): number | null {
+  if (k === "herstel") return null;
+  if (k !== "eindverslag") return i.ontdekt_at + { klanten: 48, ap: 72, enisa: 24, aanvulling: 72 }[k] * UUR;
+  const vanaf = begin(i, m);
+  return !vanaf?.nodig ? null : i.software === SOORT.lek ? (vanaf.op ?? vanaf.at) + 14 * 24 * UUR : maandLater(vanaf.op ?? vanaf.at);
+}
 
 function view(ctx: Ctx, i: IncidentRow) {
-  const m = JSON.parse(i.meldingen) as Partial<Record<Melding, Gedaan>>;
+  const m = JSON.parse(i.meldingen) as Meldingen;
   return {
-    id: i.id, titel: i.titel, wat: i.wat, ontdektAt: i.ontdekt_at, oefening: !!i.oefening, software: !!i.software,
+    id: i.id, titel: i.titel, wat: i.wat, ontdektAt: i.ontdekt_at, oefening: !!i.oefening, software: i.software === SOORT.voorval ? "voorval" : i.software ? "lek" : null,
     orderIds: i.order_ids ? (JSON.parse(i.order_ids) as string[]) : null, maatregelen: i.maatregelen, status: i.status, closedAt: i.closed_at,
     door: i.created_by ? getStaff(ctx, i.created_by)?.email ?? null : null,
-    meldingen: soorten(i).map((k) => ({ soort: k, label: LABEL[k], voor: i.ontdekt_at + TERMIJN[k], gedaan: m[k] ?? null, teLaat: !m[k] && i.status === "open" && Date.now() > i.ontdekt_at + TERMIJN[k] })),
+    meldingen: soorten(i, m).map((k) => { const voor = uiterlijk(i, k, m); return { soort: k, soortLabel: LABEL[k], voor, gedaan: m[k] ?? null, teLaat: !m[k] && i.status === "open" && voor !== null && Date.now() > voor }; }),
   };
 }
 
@@ -56,7 +81,7 @@ export function maakIncident(ctx: Ctx, s: StaffRow, body: any): IncidentRow {
   }
   const id = crypto.randomBytes(8).toString("hex");
   ctx.db.prepare("INSERT INTO incidenten (id, titel, wat, ontdekt_at, oefening, software, order_ids, meldingen, status, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, '{}', 'open', ?, ?)")
-    .run(id, titel, wat, Math.floor(ontdekt), body?.oefening === true ? 1 : 0, body?.software === true ? 1 : 0, orderIds ? JSON.stringify(orderIds) : null, s.id, Date.now());
+    .run(id, titel, wat, Math.floor(ontdekt), body?.oefening === true ? 1 : 0, body?.software === "voorval" ? SOORT.voorval : body?.software === "lek" || body?.software === true ? SOORT.lek : 0, orderIds ? JSON.stringify(orderIds) : null, s.id, Date.now());
   return need(ctx, id);
 }
 const need = (ctx: Ctx, id: string) => {
@@ -93,16 +118,19 @@ export function registerIncidenten(app: FastifyInstance, ctx: Ctx, admin: AdminH
     audit(ctx, s, "incident-nieuw", i.id, { titel: i.titel, oefening: !!i.oefening });
     return view(ctx, i);
   }));
-  app.post<{ Params: { id: string }; Body: { soort?: string; nodig?: boolean; note?: string } }>("/v1/admin/incidenten/:id/melding", admin("announcements", async (s, req) => {
+  app.post<{ Params: { id: string }; Body: { soort?: string; nodig?: boolean; note?: string; op?: number } }>("/v1/admin/incidenten/:id/melding", admin("announcements", async (s, req) => {
     const i = need(ctx, req.params.id), soort = req.body?.soort as Melding;
     if (i.status !== "open") throw new UserError(409, "Dit incident is al afgerond");
-    if (!soorten(i).includes(soort)) throw new UserError(400, "Deze melding hoort niet bij dit incident");
-    const m = JSON.parse(i.meldingen) as Partial<Record<Melding, Gedaan>>;
+    const m = JSON.parse(i.meldingen) as Meldingen;
+    if (!soorten(i, m).includes(soort)) throw new UserError(400, "Deze melding hoort niet bij dit incident");
     if (m[soort]) throw new UserError(409, "Dit is al gedaan");
     const nodig = req.body?.nodig !== false, note = tekst(req.body?.note, 5000);
-    if (note.length < 10) throw new UserError(400, !nodig ? "Schrijf op waarom melden niet nodig is" : soort === "klanten" ? "Schrijf het bericht voor je klanten" : "Schrijf op wanneer en hoe je het hebt gemeld");
+    if (note.length < 10) throw new UserError(400, !nodig ? "Schrijf op waarom melden niet nodig is" : soort === "klanten" ? "Schrijf het bericht voor je klanten" : soort === "herstel" ? "Schrijf op in welke versie het is opgelost" : "Schrijf op wanneer en hoe je het hebt gemeld");
+    const op = req.body?.op === undefined ? undefined : Math.floor(Number(req.body.op));
+    if (op !== undefined && !(op >= i.ontdekt_at && op <= Date.now() + 60_000)) throw new UserError(400, "Dat moment klopt niet");
+    if (soort === "eindverslag" && nodig && !begin(i, m)) throw new UserError(409, i.software === SOORT.lek ? "Leg eerst vast dat de herstelde versie uit is" : "Doe eerst de aanvulling");
     // Eerst vastleggen, dan pas versturen: twee keer tikken stuurt dan geen twee mails.
-    m[soort] = { at: Date.now(), by: s.email, note, nodig };
+    m[soort] = { at: Date.now(), by: s.email, note, nodig, ...(op !== undefined ? { op } : {}) };
     ctx.db.prepare("UPDATE incidenten SET meldingen = ? WHERE id = ?").run(JSON.stringify(m), i.id);
     const verstuurd = soort === "klanten" && nodig && !i.oefening ? lichtKlantenIn(ctx, s, i, note) : null;
     audit(ctx, s, `incident-${soort}`, i.id, { nodig, ...verstuurd });
@@ -112,7 +140,7 @@ export function registerIncidenten(app: FastifyInstance, ctx: Ctx, admin: AdminH
     const i = need(ctx, req.params.id);
     if (i.status !== "open") throw new UserError(409, "Dit incident is al afgerond");
     const over = view(ctx, i).meldingen.filter((x) => !x.gedaan);
-    if (over.length) throw new UserError(409, `Nog te doen: ${over.map((x) => x.label).join("; ")}`);
+    if (over.length) throw new UserError(409, `Nog te doen: ${over.map((x) => x.soortLabel).join("; ")}`);
     const maatregelen = tekst(req.body?.maatregelen, 5000);
     if (maatregelen.length < 10) throw new UserError(400, "Schrijf op wat je hebt gedaan om het op te lossen");
     ctx.db.prepare("UPDATE incidenten SET status = 'afgerond', maatregelen = ?, closed_at = ? WHERE id = ?").run(maatregelen, Date.now(), i.id);

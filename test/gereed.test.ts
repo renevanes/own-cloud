@@ -8,6 +8,7 @@ import { loadConfig } from "../src/broker/config.js";
 import { createBroker } from "../src/broker/app.js";
 import { sha256 } from "../src/broker/db.js";
 import { antwoordVoor, PUNTEN } from "../src/broker/gereed.js";
+import { maandLater } from "../src/broker/incidenten.js";
 import { SOORTEN, voorbeeld } from "../src/broker/juridisch.js";
 import { fakeUpstream } from "./helpers/broker-fakes.js";
 
@@ -130,6 +131,21 @@ test("klaar voor klanten", { timeout: 60_000 }, async (t) => {
     assert.deepEqual(mails.map((m) => m.to), ["anna@klant.test"], "alleen wie het raakt");
     assert.equal((await meld(e.id, "klanten")).status, 409, "niet twee keer");
     assert.equal((await call("GET", "/v1/announcements", anna.auth)).json.announcements.length, 1);
+  });
+
+  await t.test("een misbruikte fout of een ernstig voorval: eerste melding, aanvulling en eindverslag, elk met zijn termijn", async () => {
+    const begin = Date.now() - 60_000, maak = async (software: string) => (await call("POST", "/v1/admin/incidenten", beheer, { titel: "Proef", wat: "Iemand misbruikt een fout.", ontdektAt: begin, oefening: true, software })).json;
+    const meld = (id: string, soort: string, extra: object = {}) => call("POST", `/v1/admin/incidenten/${id}/melding`, beheer, { soort, note: "Gemeld via het formulier.", ...extra });
+    const voor = (i: any, soort: string) => i.meldingen.find((m: any) => m.soort === soort)?.voor;
+    const lek = await maak("lek"); assert.equal(lek.software, "lek");
+    assert.deepEqual(lek.meldingen.map((m: any) => m.soort), ["enisa", "klanten", "ap", "aanvulling", "herstel", "eindverslag"]);
+    assert.deepEqual([voor(lek, "enisa"), voor(lek, "aanvulling"), voor(lek, "herstel"), voor(lek, "eindverslag")], [begin + 24 * UUR, begin + 72 * UUR, null, null]);
+    assert.equal((await meld(lek.id, "eindverslag")).status, 409, "eerst het herstel"); assert.equal((await meld(lek.id, "herstel", { op: begin - 1 })).status, 400);
+    assert.equal(voor((await meld(lek.id, "herstel", { op: begin + 1000 })).json, "eindverslag"), begin + 1000 + 14 * 24 * UUR);
+    const weg = (await meld(lek.id, "enisa", { nodig: false })).json; assert.deepEqual(weg.meldingen.map((m: any) => m.soort), ["enisa", "klanten", "ap"], "niet nodig: dan vervalt de rest");
+    const val = await maak("voorval"); assert.deepEqual(val.meldingen.map((m: any) => m.soort), ["enisa", "klanten", "ap", "aanvulling", "eindverslag"]);
+    assert.equal(voor((await meld(val.id, "aanvulling", { op: begin + 5000 })).json, "eindverslag"), maandLater(begin + 5000));
+    assert.equal(new Date(maandLater(Date.parse("2027-01-31T10:00:00Z"))).toISOString(), "2027-02-28T10:00:00.000Z"); assert.equal(new Date(maandLater(Date.parse("2026-12-15T10:00:00Z"))).toISOString(), "2027-01-15T10:00:00.000Z");
   });
 
   await t.test("alles af: pas dan gaat bestellen open, en dicht kan altijd", async () => {

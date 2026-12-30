@@ -46,7 +46,7 @@ export const NORMEN: Norm[] = [
     bron: "https://cloudsecurityalliance.org/articles/soc-2-is-getting-an-update-what-the-revised-trust-services-criteria-mean-for-your-organization" },
   { id: "cra", naam: "Cyber Resilience Act", kort: "Veilige software en apparaten", kies: false, versie: "Verordening (EU) 2024/2847",
     voor: "De maker van Eigen Cloud: de app en het programma op je computer, met wat daarbij hoort.",
-    toets: "De maker meldt misbruikte fouten sinds 11 september 2026 binnen 24 uur. De andere eisen gelden vanaf 11 december 2027.",
+    toets: "De maker meldt misbruikte fouten sinds 11 september 2026 binnen 24 uur. De andere eisen gelden vanaf 11 december 2027. Bij elke versie staat het dossier daarvoor klaar op GitHub.",
     bron: "https://digital-strategy.ec.europa.eu/en/factpages/cyber-resilience-act-implementation" },
   { id: "dataact", naam: "Data Act", kort: "Overstappen naar een andere cloud", kies: false, versie: "Verordening (EU) 2023/2854",
     voor: "Aanbieders die een Eigen Cloud verhuren. Een klant moet met al zijn gegevens weg kunnen.",
