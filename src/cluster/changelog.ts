@@ -1,5 +1,6 @@
 import type Database from "better-sqlite3";
 import { alsTekst } from "../bytes.js";
+import { geenLeider } from "./fence.js";
 
 type DB = Database.Database;
 
@@ -10,6 +11,8 @@ type DB = Database.Database;
  * - Fencing: schrijven mag alleen als _repl_meta.lease_until in de toekomst ligt (tijd-gebaseerd, in SQL zelf).
  *   Een node die zijn leiderschap kwijt is — ook als hij een tijd bevroren was — kan dus nooit meer schrijven,
  *   ook niet via een ander proces (import-CLI, set-password) op dezelfde database.
+ * - Verandert de sleutel van een rij, dan is dat "oude rij weg" en "nieuwe rij erbij" (D en I): een volger zoekt een rij op zijn sleutel en zou de
+ *   nieuwe nog niet kennen. Zo begrijpt een server met een oudere versie het ook.
  * - Volgers passen entries toe met applying=1; dan vuren de capture- en fence-triggers niet.
  */
 
@@ -88,8 +91,13 @@ export function installReplication(db: DB) {
       `CREATE TRIGGER "_rc_${t.name}_${op}" AFTER ${ev} ON "${t.name}" WHEN ${notApplying}
         BEGIN INSERT INTO _changelog (term, ts, tbl, op, data)
         VALUES ((SELECT term FROM _repl_meta WHERE id = 1), ${NOW_MS}, '${t.name}', '${op}', ${data}); END;`;
+    // Letter voor letter vergeleken: in een kolom die niet op hoofdletters let, is "Werk" anders dezelfde sleutel als "werk".
+    const andereSleutel = t.pk.map((c) => `OLD."${c}" IS NOT NEW."${c}" COLLATE BINARY`).join(" OR ");
     sql.push(capture("INSERT", "I", obj("NEW", t.cols)));
-    sql.push(capture("UPDATE", "U", obj("NEW", t.cols)));
+    // Eén trigger voor beide gevallen: een trigger erbij per tabel maakt het opstarten merkbaar trager, en een update moet op tijd gezond zijn.
+    sql.push(`CREATE TRIGGER "_rc_${t.name}_U" AFTER UPDATE ON "${t.name}" WHEN ${notApplying} BEGIN
+        INSERT INTO _changelog (term, ts, tbl, op, data) SELECT term, ${NOW_MS}, '${t.name}', 'D', ${obj("OLD", t.pk)} FROM _repl_meta WHERE id = 1 AND (${andereSleutel});
+        INSERT INTO _changelog (term, ts, tbl, op, data) SELECT term, ${NOW_MS}, '${t.name}', iif(${andereSleutel}, 'I', 'U'), ${obj("NEW", t.cols)} FROM _repl_meta WHERE id = 1; END;`);
     sql.push(capture("DELETE", "D", obj("OLD", t.pk)));
   }
   db.exec(sql.join("\n"));
@@ -189,7 +197,26 @@ export function trim(db: DB, belowSeq: number, budget = 250): boolean {
   return meer;
 }
 
+/**
+ * Geeft een rij die hier al goed staat nog eens door aan de andere servers (`I`), of zegt dat ze een sleutel weg moeten doen die hier niet
+ * bestaat (`D`). Net als elke wijziging alleen door wie nu mag schrijven. Zie sleutelherstel.ts.
+ */
+export function geefDoor(db: DB, op: "I" | "D", tbl: string, rij: Record<string, unknown>) {
+  const { pk } = tableInfo(db, tbl), data = op === "D" ? Object.fromEntries(pk.map((k) => [k, rij[k]])) : rij;
+  if (!db.prepare(`INSERT INTO _changelog (term, ts, tbl, op, data) SELECT term, ${NOW_MS}, ?, ?, ? FROM _repl_meta WHERE id = 1 AND lease_until > ${NOW_MS}`).run(tbl, op, JSON.stringify(data)).changes) throw geenLeider();
+}
+
 // ───────── Toepassen ─────────
+
+/**
+ * Nummering die uit de mail zelf volgt, met wat er nog meer maar één keer in mag. Stond hier nog een oude rij (de leider veranderde een sleutel
+ * voordat dat werd doorgegeven), dan botst de nieuwe daarmee en kon deze server nooit meer verder. De leider heeft gelijk: de oude gaat weg.
+ */
+const EEN_KEER: Record<string, string[]> = { imap_uids: ["user_id", "folder", "message_id"] };
+function ruimBotsing(db: DB, tabel: string, data: Record<string, unknown>, e: unknown) {
+  const k = EEN_KEER[tabel]; if (!k || (e as { code?: string }).code !== "SQLITE_CONSTRAINT_UNIQUE") throw e;
+  stmt(db, `DELETE FROM "${tabel}" WHERE ${k.map((c) => `"${c}" = ?`).join(" AND ")}`).run(...(k.map((c) => data[c]) as never[]));
+}
 
 const stmtCache = new WeakMap<DB, Map<string, Database.Statement>>();
 function stmt(db: DB, sql: string) {
@@ -203,16 +230,19 @@ function stmt(db: DB, sql: string) {
 function applyOne(db: DB, e: Entry) {
   const t = tableInfo(db, e.tbl);
   const data = JSON.parse(e.data) as Record<string, unknown>;
+  try { zetNeer(db, t, e.op, data); } catch (fout) { ruimBotsing(db, t.name, data, fout); zetNeer(db, t, e.op, data); }
+}
+function zetNeer(db: DB, t: TableInfo, op: Entry["op"], data: Record<string, unknown>) {
   const pkWhere = t.pk.map((c) => `"${c}" = ?`).join(" AND ");
   const pkVals = t.pk.map((c) => data[c] as unknown);
-  if (e.op === "D") {
+  if (op === "D") {
     stmt(db, `DELETE FROM "${t.name}" WHERE ${pkWhere}`).run(...(pkVals as never[]));
     return;
   }
   const cols = t.cols.filter((c) => c in data);
   const vals = cols.map((c) => data[c]);
   const nonPk = cols.filter((c) => !t.pk.includes(c));
-  if (e.op === "I") {
+  if (op === "I") {
     const upd = nonPk.length ? `DO UPDATE SET ${nonPk.map((c) => `"${c}" = excluded."${c}"`).join(", ")}` : "DO NOTHING";
     stmt(db, `INSERT INTO "${t.name}" (${cols.map((c) => `"${c}"`).join(", ")}) VALUES (${cols.map(() => "?").join(", ")})
       ON CONFLICT (${t.pk.map((c) => `"${c}"`).join(", ")}) ${upd}`).run(...(vals as never[]));
