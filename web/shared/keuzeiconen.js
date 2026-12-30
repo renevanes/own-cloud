@@ -23,7 +23,7 @@ export const TEKENS = {
 
   // Mail
   mail: ["Mail", "Mail openen met", "Mail (mailprogramma)", "Nieuwe mail", "Mijn postvak", "Met je mail", "Mailprogramma's vinden je cloud zelf", "Waar komt je mail vandaan", "Een mail openen op de computer", "Rechtstreeks", "Brevo", "Scaleway TEM", "Andere verzenddienst", "Naast Gmail (proefperiode)", "Welk adres", "In een mailprogramma", "Je Gmail-account", "Kopie naar Gmail", "Mails", "Outlook stelt zichzelf in", "Thunderbird stelt zichzelf in"],
-  verzonden: ["Mail naar buiten", "Uitgaande mail", "Versturen", "Vraag meteen versturen", "Uitnodigingslink sturen", "Mail naar anderen", "Mail naar en van anderen", "Versturen mag vanaf jouw cloud"],
+  verzonden: ["Mail naar buiten", "Uitgaande mail", "Versturen", "Vraag meteen versturen", "Uitnodigingslink sturen", "Mail naar anderen", "Mail naar en van anderen", "Versturen mag vanaf jouw cloud", "Als je mail wilt openen", "Klaar voor mail naar buiten"],
   antwoord: ["Beantwoorden", "Na je antwoord", "Hoe hij antwoordt", "Antwoord voorlezen als je de vraag insprak", "Antwoord op wat jij deelt", "Antwoord van je ouders", "Antwoord op een offerte", "Antwoord op een urenbriefje"],
   allen: ["Eerste knop bij meer ontvangers"],
   inbox: ["Waar komt de mail?", "Mail ontvangen", "Mail uit Gmail, Outlook en andere postvakken", "Postvak"],
@@ -41,7 +41,7 @@ export const TEKENS = {
   links: ["Naar links vegen"],
   rechts: ["Naar rechts vegen"],
   hand: ["Vegen op de telefoon", "Doe ik zelf"],
-  wereld: ["Domein", "Domeinen", "Adressen", "Adressen erbij", "Alleen voor je adres", "Afbeeldingen van internet tonen", "Gaan ze naar een land buiten Europa?", "Alleen een deel van de website", "Zet dit bij de beheerder van je domein", "Taal en regio", "Ook van een eigen adres", "Op je website zetten", "Internetadres zelf invullen", "Websites overnemen", "Recept van een website", "Buiten deze cloud", "Taal van de pagina voor de ander", "DNS-regels"],
+  wereld: ["Domein", "Domeinen", "Adressen", "Adressen erbij", "Alleen voor je adres", "Afbeeldingen van internet tonen", "Gaan ze naar een land buiten Europa?", "Alleen een deel van de website", "Zet dit bij de beheerder van je domein", "Taal en regio", "Ook van een eigen adres", "Op je website zetten", "Internetadres zelf invullen", "Websites overnemen", "Recept van een website", "Buiten deze cloud", "Taal van de pagina voor de ander", "DNS-regels", "Waar het beleid daarvoor staat"],
 
   // Agenda, taken en notities
   agenda: ["Agenda", "Agenda's", "Agenda's (CalDAV)", "Agenda openen met", "Agenda op je telefoon", "Agenda, contacten en taken", "Een agenda", "Afspraken", "Afspraken maken en gasten uitnodigen in", "Nieuwe afspraak", "Dag", "Datum", "Jaar", "Rooster", "Wat je ziet", "Maand op een smal scherm", "Eerste dag van de week", "Weeknummers tonen", "Taken met een datum tonen", "Ook in het weekend", "Mijn diensten in mijn agenda zetten", "Eerdere maanden", "Laat anderen in deze cloud zien wanneer je bezet bent", "Je week op vrijdagmiddag", "Ook je agenda en contacten", "Welke agenda's", "Google Agenda volgen", "Agenda in Google zichtbaar houden", "Jouw afspraken", "Dagen", "Een halve dag", "Verlof"],
@@ -92,7 +92,7 @@ export const TEKENS = {
   bel: ["Meldingen", "Meldingen ontvangen", "Seintjes", "Altijd een seintje", "Stuur een melding bij iets nieuws", "Als er iets verandert bij", "Inhoud van een melding", "Alleen melden", "Bepaalde afzenders", "Directe meldingen", "Seintjes komen niet meer aan", "Mensen herinneren aan de afspraken", "Wat je meldde"],
 
   // Veiligheid
-  beveiligd: ["Beveiliging", "Zekerheid", "Is dat veilig?", "Tweede inlogstap", "Een tweede inlogstap is voor iedereen verplicht", "Zonder tweede inlogstap", "Wat goed staat", "Afzender controleren", "Beheerder", "Extra veilig", "Zo werkt afsluiten", "Je tweede inlogstap", "Bericht over je beveiliging", "Bewijs dat het domein van jou is", "Beleid tegen vervalsing", "Instellingen veiliger zetten", "Datalekken voorkomen"],
+  beveiligd: ["Beveiliging", "Zekerheid", "Is dat veilig?", "Tweede inlogstap", "Een tweede inlogstap is voor iedereen verplicht", "Zonder tweede inlogstap", "Wat goed staat", "Afzender controleren", "Beheerder", "Extra veilig", "Zo werkt afsluiten", "Je tweede inlogstap", "Bericht over je beveiliging", "Bewijs dat het domein van jou is", "Beleid tegen vervalsing", "Instellingen veiliger zetten", "Datalekken voorkomen", "Veilige verbinding eisen", "Mail alleen over een veilige verbinding"],
   "let-op": ["Wat beter kan", "Je bestanden worden onleesbaar gemaakt", "Wat is het risico?", "Wat voor voorval is het?", "Kan het mensen schaden?", "Is er een groot risico voor mensen?", "Risico's", "Voorvallen en datalekken", "Voorvallen", "Er is iets mis met je cloud", "Een regel lukt niet", "Een van je servers valt weg", "Een nummer ontbreekt", "Niet alles ging mee", "Deze ontbreken nog", "Overgeslagen", "Dit ging niet mee", "Wat er nog meer aandacht vraagt", "Staat nog uit", "Nieuws over lekken lezen", "Er gaat iets mis"],
   atoom: ["Bestand tegen quantumcomputers?"],
   inloggen: ["Inloggen en toegang", "Wie erbij kan", "Ook op het inlogscherm en bij gedeelde links", "Inloggen", "Inloggen goedkeuren", "Zelf aanmelden bij Microsoft"],
@@ -146,10 +146,10 @@ export const TEKENS = {
   lamp: ["Advies", "Verbeterpunten", "Voorstel"],
   regels: ["Regel", "Mag dit", "Waar mag het bij?", "Beleid en taken", "Melding uit een regel", "Als alles klopt wat je invult", "Wat altijd vast staat", "Beleid en afspraken", "Wanneer iets naar het archief mag"],
   instellingen: ["Zelf kiezen", "Jouw keuze", "Gewoon", "Wat geldt er?", "Instellingen", "Beheer van de cloud", "Zelf kiezen per handeling", "Instellen"],
-  vink: ["In gebruik", "Nagekeken per aanbieder", "Alles", "Wat je nu gebruikt", "Voor je geregeld", "Eerder beslist", "Ik heb dit gelezen en ik onderteken het", "Meer dan één keuze mag", "Staat klaar, jij keurt goed", "Al nagekeken", "Dit mag je"],
+  vink: ["In gebruik", "Nagekeken per aanbieder", "Alles", "Wat je nu gebruikt", "Voor je geregeld", "Eerder beslist", "Ik heb dit gelezen en ik onderteken het", "Meer dan één keuze mag", "Staat klaar, jij keurt goed", "Al nagekeken", "Dit mag je", "Wat er is nagekeken"],
   plus: ["Toevoegen", "Postvak toevoegen", "Ook wat er later bij komt", "Nog niet ingesteld"],
   zoek: ["Ontdekken", "Laat zien", "Kijken", "Recent gezocht", "Vanzelf zoeken naar"],
-  logboek: ["Wat er gebeurde", "Bekijk wat erin staat", "Wat er verandert", "Wat je zelf nog doorgeeft", "Register van verwerkingen", "Verwerkingen", "Logboek", "Wie koos wat", "Wat er namens jou gebeurde", "Geblokkeerde bezoekers", "Eerdere updates"],
+  logboek: ["Wat er gebeurde", "Bekijk wat erin staat", "Wat er verandert", "Wat je zelf nog doorgeeft", "Register van verwerkingen", "Verwerkingen", "Logboek", "Wie koos wat", "Wat er namens jou gebeurde", "Geblokkeerde bezoekers", "Eerdere updates", "Verslagen van andere mailservers"],
   koop: ["Nieuwe bestelling of aanvraag"],
   ophalen: ["Bijwerken"],
   bord: ["Nieuw op het prikbord"],

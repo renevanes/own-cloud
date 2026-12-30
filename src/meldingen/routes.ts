@@ -10,7 +10,7 @@ import { blocked, meld, OPEN_SQL, type Rij } from "./index.js";
 import { bewaar, keuze, lees, STANDAARD, stilOp, stilVast, type Instellingen } from "./instellingen.js";
 import { herinneringen, herinneringFotos } from "../photos/herinneringen.js";
 import { onderdeelAan } from "../gebruik/index.js";
-import { BELANG, ONDERDELEN, OPTIES, soort, soorten, standaard, type Keuze, type Soort } from "./soorten.js";
+import { BELANG, ONDERDELEN, OPTIES, soort, soorten, standaard, voorWie, type Keuze, type Soort } from "./soorten.js";
 import { vertaalBericht } from "../taal/berichten.js";
 import { taalVoor } from "../taal/gebruiker.js";
 import { detail, rechteLink } from "./details.js";
@@ -32,7 +32,7 @@ export function meldingRoutes(app: FastifyInstance) {
   });
   const van = (userId: number, id: string): Soort => {
     const s = soort(id);
-    if (!s || (s.eigenaar && userId !== OWNER_ID)) throw fout(404, "Deze soort melding bestaat niet");
+    if (!s || !voorWie(s, userId)) throw fout(404, "Deze soort melding bestaat niet");
     return s;
   };
 
@@ -65,7 +65,7 @@ export function meldingRoutes(app: FastifyInstance) {
   const overzicht = (me: number) => {
     const { soorten: _, ...i } = lees(me), alles = lees(me);
     return { ...i, stilNu: stilOp(alles, Date.now()), stilVast: stilVast(me), blocked: blocked(), vapid: vapidPublicKey(), onderdelen: ONDERDELEN,
-      soorten: soorten().filter((s) => (!s.eigenaar || me === OWNER_ID) && (!s.deel || onderdeelAan(s.deel, me))).map((s) => ({ id: s.id, onderdeel: s.onderdeel, naam: s.naam, uitleg: s.uitleg, opties: s.opties ?? [], anders: !!alles.soorten[s.id], keuze: keuze(alles, s) })) };
+      soorten: soorten().filter((s) => voorWie(s, me) && (!s.deel || onderdeelAan(s.deel, me))).map((s) => ({ id: s.id, onderdeel: s.onderdeel, naam: s.naam, uitleg: s.uitleg, opties: s.opties ?? [], anders: !!alles.soorten[s.id], keuze: keuze(alles, s) })) };
   };
   app.get("/api/meldingen/instellingen", async (req) => overzicht(uid(req)));
   app.put<{ Body: Wijziging }>("/api/meldingen/instellingen", {

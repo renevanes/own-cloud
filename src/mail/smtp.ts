@@ -17,7 +17,7 @@ import { leesBericht, onleesbaar } from "./lezen.js";
 
 const ONTVANGEN = 30, PER_AFZENDER = 10;
 /** Zo lang mag het insturen van één bericht duren. Voor de proef te veranderen. */
-export const ontvangst = { tijd: 15 * 60_000 };
+export const ontvangst = { tijd: 15 * 60_000, /** Zo vaak kijken we of er een nieuw certificaat is. */ certificaat: 60_000 };
 
 /**
  * Ontvangt inkomende mail (MX) voor de geconfigureerde domeinen.
@@ -29,9 +29,8 @@ export function startSmtpServer() {
   const tegelijk = perBezoeker(PER_AFZENDER);
   const certFile = process.env.TLS_CERT_FILE;
   const keyFile = process.env.TLS_KEY_FILE;
-  const tls = certFile && keyFile && fs.existsSync(certFile) && fs.existsSync(keyFile)
-    ? { cert: fs.readFileSync(certFile), key: fs.readFileSync(keyFile) }
-    : null;
+  const leesTls = () => (certFile && keyFile && fs.existsSync(certFile) && fs.existsSync(keyFile) ? { cert: fs.readFileSync(certFile), key: fs.readFileSync(keyFile) } : null);
+  let tls = leesTls();
 
   const past = perBezoeker(25);
   const server = new SMTPServer({
@@ -137,6 +136,14 @@ export function startSmtpServer() {
   });
 
   server.on("error", (e) => console.error("SMTP-fout:", e.message));
+  // Op een nieuwe server komt het certificaat pas na het opstarten, en daarna komt er om de paar weken een nieuw. Zonder dit bood de server geen versleuteling aan, of een verlopen certificaat.
+  const ververs = setInterval(() => {
+    try {
+      const nieuw = leesTls();
+      if (!nieuw || tls?.cert.equals(nieuw.cert)) return;
+      server.updateSecureContext(nieuw); server.options.disabledCommands = ["AUTH"]; tls = nieuw;
+    } catch { /* half weggeschreven: volgende keer */ }
+  }, ontvangst.certificaat); ververs.unref();
   server.listen(config.smtpPort, () => console.log(`📨 SMTP luistert op poort ${config.smtpPort} voor ${config.mailDomains.join(", ")}`));
   return server;
 }

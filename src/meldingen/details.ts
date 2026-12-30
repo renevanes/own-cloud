@@ -4,7 +4,7 @@
  * tik opent dan meteen de mail, de afspraak of de factuur zelf.
  */
 import { db, getSetting } from "../db.js";
-import { storageLimit, storageUsage } from "../users.js";
+import { OWNER_ID, storageLimit, storageUsage } from "../users.js";
 import { vertaalBericht } from "../taal/berichten.js";
 import { taalVoor } from "../taal/gebruiker.js";
 import { ONDERDELEN, soort, type Nu, type Rij } from "./soorten.js";
@@ -42,10 +42,12 @@ export function detail(m: Rij): Detail | null {
   const taal = taalVoor(m.user_id), zeg = (t: string) => vertaalBericht(taal, t, { los: true });
   let nu: Nu | null = null;
   try { nu = (s.nu ?? NU[s.id])?.(m) ?? null; } catch (e) { console.error(`stand van melding ${s.id}:`, (e as Error).message); }
+  // Wie het technisch beheer doet kan niet bij de schermen van de eigenaar waar de stappen naar wijzen.
+  const beheer = link === "instellingen/techniek" && m.user_id !== OWNER_ID && s.id !== "veilig.techniek";
   const eerder = db.prepare("SELECT COUNT(*) AS aantal, MAX(gemaakt) AS laatst FROM meldingen WHERE user_id = ? AND soort = ? AND titel = ? AND id < ?").get(m.user_id, m.soort, m.titel, m.id) as { aantal: number; laatst: number };
   return {
     onderdeel: s.onderdeel, deel: zeg(ONDERDELEN[s.onderdeel]), titel: m.titel, tekst: m.tekst, gemaakt: m.gemaakt, naam: zeg(s.naam), uitleg: zeg(s.uitleg),
-    doen: (typeof s.doen === "function" ? s.doen(m) : s.doen ?? []).map(zeg), link, knop: link ? zeg(s.knop ?? "Bekijken") : "",
+    doen: beheer ? [zeg("Open Technisch beheer. Daar zie je hoe het nu staat, en wat je kunt doen.")] : (typeof s.doen === "function" ? s.doen(m) : s.doen ?? []).map(zeg), link, knop: link ? zeg(beheer ? "Naar Technisch beheer" : s.knop ?? "Bekijken") : "",
     nu: nu && { ...nu, tekst: zeg(nu.tekst) }, eerder: eerder.aantal ? eerder : null,
   };
 }

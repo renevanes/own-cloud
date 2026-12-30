@@ -37,7 +37,7 @@ const serverNu = ({ sleutel }: Rij) => {
   let s: Stil | undefined; try { s = (JSON.parse(getSetting(SETTING) || "{}") as Stand)[id]; } catch { return null; }
   return s && !s.weer ? { klaar: false, tekst: "Deze server doet nog niet mee." } : { klaar: true, tekst: "Dit is voorbij." };
 };
-registreerSoort({ id: "cloud.server", onderdeel: "cloud", naam: "Een van je servers valt weg", uitleg: "Als hij een paar minuten geen antwoord geeft. Je cloud probeert het zelf op te lossen, en je leest het als hij weer werkt.", eigenaar: true,
+registreerSoort({ id: "cloud.server", onderdeel: "cloud", naam: "Een van je servers valt weg", uitleg: "Als hij een paar minuten geen antwoord geeft. Je cloud probeert het zelf op te lossen, en je leest het als hij weer werkt.", eigenaar: true, techniek: true,
   doen: serverDoen, knop: "Naar Bewaking", nu: serverNu });
 
 interface Stil { sinds: number; gemeld?: boolean; /** Wanneer opnieuw gestart. */ herstart?: number[]; /** Laatst gehoord dat hij gegevens terughaalt. */ terughalen?: number; /** Laatst gehoord dat daar geen ruimte voor is. */ vol?: number; volGemeld?: boolean; /** Hij werkt weer sinds. */ weer?: number }
