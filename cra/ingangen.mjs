@@ -46,7 +46,7 @@ export const WEB = [
   { id: "vangithub", deel: "server", naam: "Onderhoud vanaf GitHub", slot: "Alleen met een verklaring van GitHub zelf of met een bewijs van de hoofdsleutel.", risicos: ["bouwstraat", "sleutels"], adressen: ["/api/onderhoud/github", "/api/beheer/extra-backup"] },
 
   // Een kastje thuis (kastje/LEESMIJ.md), zolang er nog geen cloud op staat. Daarna gelden de adressen hierboven.
-  { id: "kastje-begin", deel: "kastje", naam: "De eerste start van een kastje thuis", slot: "Alleen op je eigen netwerk, en alleen zolang het kastje leeg is. Wie het invult is de eigenaar. Een back-up terugzetten kan alleen met de herstelsleutel.", risicos: ["account", "invoer"],
+  { id: "kastje-begin", deel: "kastje", naam: "De eerste start van een kastje thuis", slot: "Alleen op je eigen netwerk, en alleen zolang het kastje leeg is. Wie het invult is de eigenaar. Een back-up terugzetten kan alleen met de herstelsleutel. Een leeg kastje neemt hier ook de code aan waarmee het bij een cloud gaat horen die er al is (/kastje/aanmelden): dan belt het die cloud zelf, met een gewoon geldig certificaat, en daarna neemt het niets meer aan.", risicos: ["account", "invoer"],
     adressen: ["*", "/healthz", "/api/kastje", "/taal/kies/:taal"] },
 
   // De Dienst

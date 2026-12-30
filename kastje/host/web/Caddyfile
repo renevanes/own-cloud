@@ -15,6 +15,13 @@
 		header Cache-Control no-store
 		file_server
 	}
+	# De app geeft hier het adres van je cloud en een code die één keer werkt (kastje/host/koppeling.py).
+	handle /kastje/aanmelden {
+		request_body {
+			max_size 4KB
+		}
+		reverse_proxy 127.0.0.1:3010
+	}
 	handle {
 		encode zstd gzip
 		request_body {
