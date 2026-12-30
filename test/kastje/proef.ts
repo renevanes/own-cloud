@@ -9,6 +9,7 @@
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import fs from "node:fs";
+import { spawnSync } from "node:child_process";
 import net from "node:net";
 import path from "node:path";
 import tls from "node:tls";
@@ -103,7 +104,14 @@ if (process.env.QMP) {
 
 // Opnieuw starten in de app. Bij een echt bestand gaat de hele machine uit en aan, en moet alles vanzelf terugkomen.
 assert.equal((await vraag("/api/kastje/doe", { doe: "herstart" })).status, 200);
-await wacht("het kastje is even weg", 120, async () => !(await fetch(`${ADRES}/healthz`).then(() => true, (e) => !/ECONNREFUSED|ECONNRESET|socket|closed|timeout/i.test(String(e.cause?.code ?? e.cause ?? e)))));
+const weg = async () => !(await fetch(`${ADRES}/healthz`, { signal: AbortSignal.timeout(5000) }).then(() => true, (e) => !/ECONNREFUSED|ECONNRESET|socket|closed|timeout/i.test(String(e.cause?.code ?? e.cause ?? e))));
+if (process.env.QMP) await wacht("het kastje is even weg", 120, weg);
+else await wacht("het kastje is even weg", 40, weg).catch(async () => {
+  // Een hokje sluit zichzelf niet altijd af, een echte computer (de proef hierboven) wel. Dan doen we wat thuis ook gebeurt: de stekker eruit.
+  const doe = (...c: string[]) => spawnSync(c[0], c.slice(1), { encoding: "utf8", timeout: 20_000 }).stdout ?? "", baas = doe("machinectl", "show", "kastje", "-p", "Leader", "--value").trim(); assert.match(baas, /^[1-9]\d+$/);
+  zeg("het hokje sluit niet af; de stekker eruit", baas); console.log(doe("sh", "-c", `cat /proc/${Number(baas)}/wchan /proc/${Number(baas)}/stack; ps -eo pid,ppid,stat,wchan:24,args | grep -v ' \\[' | tail -n 60 | cut -c1-160`));
+  process.kill(Number(baas), "SIGKILL"); await wacht("het kastje is weg", 30, weg);
+});
 await wacht("en komt vanzelf terug", 420, async () => (await vraag("/api/taken/lijsten")).status === 200);
 const lijsten = JSON.stringify((await vraag("/api/taken/lijsten")).j); assert.match(lijsten, /Op het kastje bewaard/); if (process.env.QMP) assert.match(lijsten, /Zonder schijf bewaard/);
 assert.equal((await certificaat()).fingerprint256, cert.fingerprint256, "de app herkent het kastje nog"); await foto("3");

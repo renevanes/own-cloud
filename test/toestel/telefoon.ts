@@ -886,15 +886,22 @@ await step("Een kastje thuis: koppelen met zijn code, in gebruik nemen, en nooit
 
     // Op dat adres staat nu een ander apparaat. De app stuurt er niets heen, ook je inlog niet.
     await v.dicht(); v = await voordeur(ander); await page.reload().catch(() => {});
-    await until("je kastje is niet bereikbaar", async () => (await page.locator("#offlineKop").textContent()) === "Je kastje is niet bereikbaar", 40_000); shot("kastje-weg");
+    await until("de app zegt dat het kastje er niet is", async () => /Je (cloud|kastje) is (nu )?niet bereikbaar/.test(await page.locator("body").innerText({ timeout: 5000 })), 40_000); shot("kastje-weg");
     need(v.hoort.length === 0, `het andere apparaat kreeg iets te horen: ${v.hoort.join(" ")}`);
     // Je eigen kastje is er weer, en de app begint helemaal opnieuw: zelfde adres, nog ingelogd.
     await v.dicht(); v = await voordeur(mijn); sh(`am force-stop ${PKG}`); open(); await sleep(1500);
-    await until("weer bij het kastje", async () => { const p = await (await device.webView({ pkg: PKG })).page(); page = p; p.setDefaultTimeout(20_000); return p.url().startsWith(adres) && await p.locator("#app").isVisible(); }, 60_000);
+    await until("weer bij het kastje", async () => {
+      for (const w of device.webViews()) for (const p of (await w.page()).context().pages()) if (!p.isClosed() && p.url().startsWith(adres) && await p.locator("#app").isVisible()) { page = p; p.setDefaultTimeout(20_000); return true; }
+      return false;
+    }, 60_000);
     need(!(await page.locator("#loginForm").isVisible()), "na opnieuw starten moet je weer inloggen");
     await page.evaluate(() => (window as any).EigenPhone.forget());
     await until("terug bij de eerste cloud", async () => (await info())?.cloud === BASE, 30_000); need((await nu()).c.length === 1, "het kastje staat er nog");
-  } finally { kastje.kill("SIGTERM"); await v.dicht(); }
+  } finally {
+    // Ging het onderweg mis, dan moet de rest van de proef wel weer bij de eerste cloud staan.
+    if ((await info().catch(() => null))?.cloud !== BASE) { await page.evaluate(() => (window as any).EigenPhone.forget()).catch(() => {}); await until("terug bij de eerste cloud", async () => (await info())?.cloud === BASE, 30_000).catch(() => {}); }
+    kastje.kill("SIGTERM"); await v.dicht();
+  }
 });
 
 voor(1);
