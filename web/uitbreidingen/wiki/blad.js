@@ -19,7 +19,7 @@ const KLAD = "wiki-klad", WACHT = 1200;
 export function maakBlad(kit, root, op) {
   const { api, esc, me, delen, melding } = kit, { vensters } = op;
   root.innerHTML = `<div class="wiki-kop"><button type="button" class="ghost icoonknop wiki-terug" data-doe="terug" aria-label="Terug">${icoon("links")}</button><nav class="wiki-pad" aria-label="Waar je bent"></nav><span class="wiki-stand muted" role="status"></span>
-      <button type="button" class="ghost icoonknop" data-doe="ster" aria-label="Met een ster">${icoon("ster")}</button><button type="button" class="ghost icoonknop" data-doe="menu" aria-label="Meer over deze pagina">${icoon("puntjes")}</button><button type="button" class="primary" data-doe="wissel" data-geen-icoon hidden></button></div>
+      <button type="button" class="ghost icoonknop" data-doe="ster" aria-label="Met een ster">${icoon("ster")}</button><button type="button" class="ghost icoonknop" data-doe="menu" aria-label="Meer over deze pagina">${icoon("puntjes")}</button><button type="button" class="primary" data-doe="wissel" data-geen-icoon></button></div>
     <div class="wiki-rol"><article class="wiki-vel"><h1 class="wiki-titel" tabindex="-1"></h1><textarea class="wiki-titel" rows="1" maxlength="300" aria-label="Titel van de pagina" placeholder="Titel van de pagina" enterkeyhint="next"></textarea><p class="wiki-wie muted"></p><p class="wiki-mensen muted" role="status" hidden></p>
       <div class="wiki-lees wiki-tekst"></div><div class="wiki-veldvak"><div class="wiki-lees wiki-veld" role="textbox" aria-multiline="true" aria-label="Tekst van de pagina" spellcheck="true" autocapitalize="sentences"></div></div><div class="wiki-voet"></div></article></div>
     <button type="button" class="wiki-praat" data-doe="praat" hidden>${icoon("vraag")}Reageren op deze tekst</button><div class="wiki-balk" hidden></div>`;
@@ -205,5 +205,6 @@ export function maakBlad(kit, root, op) {
     delen.afdrukken.print(titelVan(n), `<h1>${esc(titelVan(n))}</h1>${doos.innerHTML}`, "table{border-collapse:collapse;width:100%}td,th{border:1px solid #999;padding:4px 8px;text-align:left;vertical-align:top}blockquote,.wiki-vak{border-left:3px solid #888;margin:8px 0;padding:2px 12px}.wiki-vinken{list-style:none;padding-left:4px}pre{background:#f3f3f3;padding:8px}figure{margin:12px 0}figcaption{color:#555;font-size:12px}.klein img{max-width:240px}a{color:inherit}.wiki-inhoud ul{list-style:none}h2,h3,h4{break-after:avoid}tr,figure{break-inside:avoid}");
   }
 
+  teken(); // Tot de pagina er is staat er niets, ook geen knoppen die nog niets doen.
   return { open, ververs, dicht, bewaar, stuurKladden, id: () => p?.id ?? null, pagina: () => p, schrijft: () => schrijft, vuil, /** Van scherm gewisseld: bewaren en niet meer meelezen. */ async weg() { if (schrijft) { await bewaar(); if (!root.closest("[hidden]")) return; sessie?.dicht(); sessie = null; toonMensen([]); } }, /** Weer in beeld: verder waar je was. */ terug() { if (schrijft && !sessie) koppel(); } };
 }
