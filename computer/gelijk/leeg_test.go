@@ -1,9 +1,14 @@
 package gelijk
 
 import (
+	"context"
+	"errors"
 	"os"
 	"runtime"
+	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 )
 
 // Kende het systeem de map niet meer, dan zijn de lege bestanden weg zonder dat iemand ze weggooide.
@@ -44,4 +49,50 @@ func TestNietMeerLeeg(t *testing.T) {
 	if x.c.vind("Map/leeg.txt") != nil {
 		t.Fatal("nu gooide iemand het echt weg")
 	}
+}
+
+// lastig: iets anders heeft een bestand open, en laat het pas na een paar keer los.
+type lastig struct {
+	schil
+	n atomic.Int32
+}
+
+func (l *lastig) leeg(ctx context.Context, pad string, n *Knoop, m Merk) error {
+	if strings.HasSuffix(pad, "vast.txt") && l.n.Add(-1) >= 0 {
+		return errors.New("in gebruik")
+	}
+	return l.schil.leeg(ctx, pad, n, m)
+}
+
+// Ruimte vrijmaken terwijl een ander het bestand vasthoudt: dat gaat vanzelf nog eens, ook als er verder niets gebeurt.
+func TestInGebruik(t *testing.T) {
+	x := nieuweProef(t)
+	x.maakLicht()
+	x.c.schrijf("vast.txt", "deze zit even vast")
+	x.c.schrijf("los.txt", "deze niet")
+	x.gelijk()
+	for _, n := range []string{"vast.txt", "los.txt"} {
+		if _, err := x.lees(n); err != nil {
+			t.Fatal(err)
+		}
+	}
+	x.gelijk()
+	l := &lastig{schil: x.p.s}
+	l.n.Store(1)
+	x.p.s, x.p.nu = l, time.Now
+	x.p.Kies(0, Vrijmaken)
+	ctx, stop := context.WithCancel(context.Background())
+	klaar := make(chan struct{})
+	go func() {
+		x.p.Draai(ctx, Omgeving{Plek: make(chan struct{}, 4), Fout: func(error) {}, Wacht: func() time.Duration { return time.Second }, Kijk: func() time.Duration { return time.Hour }})
+		close(klaar)
+	}()
+	for eind := time.Now().Add(20 * time.Second); x.p.Toestand().Leeg != 2; time.Sleep(50 * time.Millisecond) {
+		if time.Now().After(eind) {
+			t.Errorf("niet leeg: %+v", x.p.Toestand())
+			break
+		}
+	}
+	stop()
+	<-klaar
 }
