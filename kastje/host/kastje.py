@@ -452,7 +452,7 @@ class Scherm:
         self.was = nu
         r = ["", "  Eigen Cloud", ""]
         if not ip:
-            r += ["  Geen netwerk. Steek een netwerkkabel in je kastje en in je router."]
+            r += ["  Geen netwerk. Steek een netwerkkabel in je kastje en in je router.", "  Wifi werkt niet op het kastje."]
         elif s["fase"] == "internet":
             r += ["  Wachten op internet. Dat is alleen de eerste keer nodig."]
         elif s["fase"] == "vol":

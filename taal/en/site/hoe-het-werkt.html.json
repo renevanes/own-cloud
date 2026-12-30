@@ -37,7 +37,6 @@
  "Je cloud is weg": "Your cloud is gone",
  "Met je herstelsleutel komt alles terug uit de back-up. Dat duurt uren, geen dagen.": "With your recovery key everything comes back from the backup. That takes hours, not days.",
  "Je herstelsleutel én al je servers": "Your recovery key and all your servers",
- "Het eenvoudigst is <a>een kastje thuis</a>: een kant-en-klaar bestand op een kaartje, aansluiten, en de app doet de rest. Dan draait je hele cloud bij jou.": "The easiest way is <a>a home box</a>: put a ready-made file on a card, plug it in, and the app does the rest. Your whole cloud then runs at your place.",
  "Je gegevens zijn weg": "Your data is gone",
  "Niemand kan ze terughalen, ook wij niet. Bewaar de sleutel op papier, op twee plekken.": "Nobody can bring it back, and neither can we. Keep the key on paper, in two places.",
  "Wie is de baas over de aanbieder?": "Who controls the provider?",
@@ -117,5 +116,6 @@
  "Wie het bestand en het wachtwoord heeft": "Whoever has the file and the password",
  "De scheidsrechter krijgt je gegevens en de sleutel daarvan nooit. De assistent draait op je eigen server of telefoon, dus er gaat niets naar een AI-bedrijf. Mail naar anderen gaat op slot als hun aanbieder dat kan. Je kunt instellen dat hij anders niet weggaat.": "The referee never gets your data or the key to it. The assistant runs on your own server or phone, so nothing goes to an AI company. Mail to others is encrypted when their provider supports it. You can set that it isn't sent otherwise.",
  "In de app zie je per onderdeel hoe het op slot zit, wie erbij kan en ook wat niet op slot zit.": "In the app you see for each part how it is locked, who can get to it, and also what is not locked.",
+ "Het eenvoudigst is <a>een kastje thuis</a>: een kant-en-klaar bestand op een kaartje, met een netwerkkabel aan je router, en de app doet de rest. Dan draait je hele cloud bij jou.": "The easiest way is <a>a home box</a>: put a ready-made file on a card, connect the box to your router with a network cable, and the app does the rest. Your whole cloud then runs at your place.",
  "Op deze pagina": "On this page"
 }

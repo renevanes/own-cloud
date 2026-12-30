@@ -132,11 +132,12 @@ test("een kastje thuis: de app zoekt het, jij kiest het, en is er niets te vinde
   const lengte = () => page.evaluate(() => document.documentElement.scrollHeight / innerHeight), vinger = "0".repeat(64);
   await start(page, {});
   expect(await lengte()).toBeLessThan(1.3);
+  await expect(page.locator("#kastje")).toContainText("met een netwerkkabel aan je router, niet op wifi");
   await page.locator("#kastje").click();
   expect(await calls(page)).toEqual([["kastjes"]]);
   await expect(page.locator("#kastjeStand")).toHaveText("Bezig met zoeken…");
   await stuur({ type: "kastje", klaar: true });
-  await expect(page.locator("#kastjeStand")).toContainText("Geen kastje gevonden");
+  await expect(page.locator("#kastjeStand")).toContainText("Geen kastje gevonden"); await expect(page.locator("#kastjeStand")).toContainText("Wifi werkt niet op het kastje");
   expect(await lengte()).toBeLessThan(1.3);
   await page.locator("#kastjeZoek").click();
   await stuur({ type: "kastje", kastje: { adres: "192.168.1.20", vinger, code: "AAAA AAAA" } });
@@ -154,7 +155,7 @@ test("een kastje thuis: de app zoekt het, jij kiest het, en is er niets te vinde
   await page.goto("about:blank");
   await start(page, { cloud: "http://127.0.77.1:20001", cloudNaam: "Kastje thuis", kastje: { adres: "192.168.1.20", code: "AAAA AAAA" } }, "#offline");
   await expect(page.locator("#offlineKop")).toHaveText("Je kastje is niet bereikbaar");
-  await expect(page.locator("#offlineUitleg")).toContainText("Buitenshuis kun je er nog niet bij");
+  await expect(page.locator("#offlineUitleg")).toContainText("Buitenshuis kun je er nog niet bij"); await expect(page.locator("#offlineUitleg")).toContainText("Wifi werkt niet op het kastje");
   await expect(page.locator("#manage")).toBeHidden();
   await expect(page.locator("#cloud")).toHaveText("Kastje thuis, 192.168.1.20");
 });

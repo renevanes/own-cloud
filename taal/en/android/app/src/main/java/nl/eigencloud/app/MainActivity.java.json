@@ -12,9 +12,9 @@
  "Je wachtwoord vul je daarna zelf in. Ga alleen verder als dit het adres van je eigen cloud is.": "You enter your password yourself afterwards. Only continue if this is the address of your own cloud.",
  "Cookie": "Cookie",
  "Downloaden: {0}": "Downloading: {0}",
- "De app vindt je kastje niet. Staat het aan, en zit deze telefoon op de wifi van thuis?": "The app cannot find your home box. Is it switched on, and is this phone on your home Wi-Fi?",
  "Adres: {0}": "Address: {0}",
  "Kon niet kijken: {0}": "Could not check: {0}",
  "Verbinden met dit kastje?": "Connect to this home box?",
+ "De app vindt je kastje niet. Staat het aan, zit het met een netwerkkabel aan je router, en zit deze telefoon op de wifi van thuis?": "The app cannot find your home box. Is it switched on, is it connected to your router with a network cable, and is this phone on your home Wi-Fi?",
  "Hij komt erbij: {0} blijft ook verbonden.": "It is added: {0} stays connected too."
 }
