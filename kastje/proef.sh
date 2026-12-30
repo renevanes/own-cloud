@@ -24,5 +24,5 @@ else
 fi
 BAAN=$!; trap 'kill $BAAN 2>/dev/null || true' EXIT
 goed=0; (cd "$HIER/.." && npx tsx test/kastje/proef.ts) || goed=1
-[ "$goed" = 0 ] || { tail -c 4000 "$UIT/serieel.log" || true; [ "$SOORT" = pc ] || { systemctl -M kastje kill --kill-whom=main -s RTMIN+1 systemd-journald || true; sleep 2; journalctl -D "$M/var/log/journal" --no-pager -n 400 | grep -v ' containerd\[' | tail -n 150; } || true; }
+[ "$goed" = 0 ] || { tail -c 4000 "$UIT/serieel.log" || true; [ "$SOORT" = pc ] || { systemctl -M kastje kill --kill-whom=main -s RTMIN+1 systemd-journald || true; sleep 2; journalctl -D "$M/var/log/journal" --no-pager -u eigen-kastje -u docker -n 120; cat "$M/opt/eigen/web/wacht/stand.json"; echo; journalctl -D "$M/var/log/journal" --no-pager -n 400 | grep -v ' containerd\[' | tail -n 80; } || true; }
 exit $goed

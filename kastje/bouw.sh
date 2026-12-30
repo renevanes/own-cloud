@@ -62,7 +62,7 @@ printf 'Types: deb\nURIs: https://download.docker.com/linux/debian\nSuites: trix
 apt-get update -q
 apt-get full-upgrade -yq
 # exfatprogs en ntfs-3g: om te zien wat er op een aangesloten schijf staat; aankoppelen doet de kernel zelf.
-apt-get install -yq --no-install-recommends docker-ce docker-ce-cli containerd.io docker-compose-plugin avahi-daemon qrencode nftables openssl unattended-upgrades python3 e2fsprogs cloud-guest-utils util-linux udev systemd-timesyncd exfatprogs fdisk console-setup dosfstools gdisk
+apt-get install -yq --no-install-recommends docker-ce docker-ce-cli containerd.io docker-compose-plugin avahi-daemon qrencode nftables openssl unattended-upgrades python3 e2fsprogs cloud-guest-utils util-linux udev systemd-timesyncd exfatprogs fdisk dosfstools gdisk
 [ "$SOORT" = pi ] || apt-get install -yq --no-install-recommends linux-image-amd64 firmware-realtek firmware-misc-nonfree intel-microcode amd64-microcode
 
 # De server zelf dichtzetten, net als een server bij een aanbieder (hostLock in src/cluster/cloudinit.ts). Er is hier geen SSH-sleutel, dus SSH gaat uit.
@@ -75,6 +75,12 @@ for g in $(awk -F: '$3 >= 1000 && $3 < 60000 { print $1 }' /etc/passwd); do user
 # Geen inlogscherm op het beeldscherm: daar staat hoe je bij je cloud komt (kastje.py).
 systemctl mask getty@tty1.service serial-getty@ttyS0.service serial-getty@ttyAMA0.service serial-getty@ttyAMA10.service console-getty.service userconfig.service 2>/dev/null || true
 rm -rf /etc/systemd/system/getty@tty1.service.d /etc/systemd/system/serial-getty@*.service.d
+# Het lettertype van de kernel zelf op dat scherm. De code om te scannen bestaat uit halve blokjes, en die ontbreken in de lettertypes van console-setup.
+mkdir -p /etc/udev/rules.d; ln -sf /dev/null /etc/udev/rules.d/90-console-setup.rules; systemctl mask console-setup.service 2>/dev/null || true
+if [ -f /etc/default/console-setup ]; then
+  sed -i -E 's/^ *(FONTFACE|FONTSIZE)=.*/\1=""/' /etc/default/console-setup; rm -f /etc/console-setup/cached_setup_font.sh; update-initramfs -u -k all
+fi
+for I in /boot/initrd.img-*; do if lsinitramfs "$I" | grep '\.psf'; then echo "$I zet een ander lettertype op het scherm" >&2; exit 1; fi; done
 mkdir -p /etc/systemd/logind.conf.d /etc/systemd/journald.conf.d
 printf '[Login]\nNAutoVTs=0\nReserveVT=0\nHandlePowerKey=poweroff\n' > /etc/systemd/logind.conf.d/eigen.conf
 printf '[Journal]\nStorage=persistent\nSystemMaxUse=200M\n' > /etc/systemd/journald.conf.d/eigen.conf

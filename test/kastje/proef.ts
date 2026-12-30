@@ -61,7 +61,12 @@ p.on("dialog", (d) => void d.accept());
 const beeld = (naam: string, q: Page = p) => q.screenshot({ path: path.join(BEELDEN, `${naam}.png`) });
 
 await p.goto(ADRES); await beeld("1-wachten"); await foto("1"); zeg("wachtscherm:", (await p.locator("body").innerText()).replace(/\s+/g, " ").slice(0, 160));
-await wacht("je cloud is opgehaald en vraagt een naam", 1500, async () => { if (!(await p.locator("#naam").isVisible())) { await slaap(4000); return false; } return true; });
+let toen = "";
+await wacht("je cloud is opgehaald en vraagt een naam", 480, async () => {
+  if (await p.locator("#naam").isVisible()) return true;
+  const nu = (await p.locator("body").innerText().catch(() => "")).replace(/\s+/g, " ").slice(0, 120); if (nu !== toen) zeg("intussen:", toen = nu); // zo staat in het logboek waar het blijft hangen
+  await slaap(4000); return false;
+});
 await beeld("2-begin"); await foto("2");
 if (process.env.QMP) {
   // Verdergaan met een back-up: het lege kastje koppelt de schijf aan, kijkt erop en laat hem weer los.
@@ -79,7 +84,10 @@ const k = await wacht("het kastje vertelt waar het staat", 60, async () => { con
 assert.equal(k.code, code(vinger), "de controlecode hoort bij het certificaat"); zeg("kastje:", k.apparaat || "onbekend", k.adressen.join(" "), k.naam, k.code);
 
 const naarKastje = async () => { await p.evaluate(() => { location.hash = "#instellingen/kastje"; }); await p.waitForSelector("[data-sec=kastje] .meer-status"); await slaap(500); };
-if (process.env.QMP) assert.equal(await wacht("de code op het beeldscherm is te scannen", 30, schermcode), `https://renevanes.github.io/own-cloud/kastje.html#a=${k.adressen[0]}&v=${vinger}`);
+if (process.env.QMP) assert.equal(await wacht("de code op het beeldscherm is te scannen", 30, schermcode).catch(async (e) => {
+  // Dan willen we zien wat er wel staat. Klein genoeg voor in het logboek: base64 van een plaatje in vier kleuren.
+  console.log(`scherm: ${(await sharp(fotoVan("code")).png({ palette: true, colours: 4, compressionLevel: 9 }).toBuffer()).toString("base64")}`); throw e;
+}), `https://renevanes.github.io/own-cloud/kastje.html#a=${k.adressen[0]}&v=${vinger}`);
 if (process.env.QMP) {
   await wacht("de USB-schijf staat in de lijst", 60, async () => (await kast()).schijven.some((s: any) => s.kan));
   await naarKastje(); await beeld("5-schijf-kiezen"); await p.locator("[data-kies]").first().click();
