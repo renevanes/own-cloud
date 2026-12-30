@@ -3,7 +3,6 @@ package gelijk
 import (
 	"errors"
 	"io/fs"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -19,15 +18,25 @@ const (
 
 // Knoop is één bestand of map op deze computer, zoals de ronde hem zag.
 type Knoop struct {
-	ouder    *Knoop
-	naam     string
-	soort    soort
-	grootte  int64
-	mtime    int64
-	inode    uint64
-	dicht    bool // map die we niet konden lezen: wat erin zit weten we niet
+	ouder   *Knoop
+	naam    string
+	soort   soort
+	grootte int64
+	mtime   int64
+	inode   uint64
+	dicht   bool // map die we niet konden lezen: wat erin zit weten we niet
+	cloudstand
 	kinderen map[string]*Knoop
 	e        *Basis
+}
+
+// cloudstand is wat het systeem zelf bijhoudt over een bestand dat bij een cloud hoort (zie leeg.go).
+type cloudstand struct {
+	leeg      bool // de inhoud staat alleen in de cloud
+	gemerkt   bool // het systeem weet welk bestand in de cloud dit is
+	afgevinkt bool // en dat het hier hetzelfde is
+	vast      bool // iemand koos "altijd op dit apparaat"
+	los       bool // iemand koos "ruimte vrijmaken"
 }
 
 func (n *Knoop) in(m *Knoop) bool {
@@ -56,29 +65,7 @@ type ding struct {
 	grootte int64
 	mtime   int64
 	inode   uint64
-}
-
-func dingVan(naam string, i fs.FileInfo) ding {
-	d := ding{naam: naam, soort: ander, inode: inodeVan(i), mtime: i.ModTime().UnixNano()}
-	if i.IsDir() {
-		d.soort = mapje
-	} else if i.Mode().IsRegular() {
-		d.soort, d.grootte = bestand, i.Size()
-	}
-	return d
-}
-
-// kijk zegt wat er nu op een plek staat. Bij een koppeling: de koppeling zelf.
-func kijk(pad string) (ding, error) {
-	i, err := os.Lstat(pad)
-	if err != nil {
-		return ding{}, err
-	}
-	d := dingVan(filepath.Base(pad), i)
-	if d.inode == 0 {
-		d.inode = inodeVanPad(pad)
-	}
-	return d, nil
+	cloudstand
 }
 
 // lees leest alles onder een map. Alleen als de bovenste map zelf niet te lezen is, is dat een fout.
@@ -105,7 +92,7 @@ func (p *Paar) leesIn(n *Knoop, pad string, diep int) error {
 		if Negeer(d.naam) {
 			continue
 		}
-		k := &Knoop{ouder: n, naam: d.naam, soort: d.soort, grootte: d.grootte, mtime: d.mtime, inode: d.inode}
+		k := &Knoop{ouder: n, naam: d.naam, soort: d.soort, grootte: d.grootte, mtime: d.mtime, inode: d.inode, cloudstand: d.cloudstand}
 		if k.soort == mapje {
 			k.kinderen = map[string]*Knoop{}
 			if diep > 200 {

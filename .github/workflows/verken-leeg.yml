@@ -1,0 +1,25 @@
+# PROEF voor lege bestanden op Windows; gaat voor het samenvoegen weer weg.
+name: Verken lege bestanden
+on:
+  push:
+    branches: [claude/project-thread-e13uos]
+    paths: ["computer/gelijk/verken_windows_test.go", ".github/workflows/verken-leeg.yml"]
+permissions:
+  contents: read
+concurrency: { group: verken-leeg, cancel-in-progress: true }
+jobs:
+  verken:
+    runs-on: windows-11-arm
+    timeout-minutes: 12
+    defaults:
+      run: { shell: bash }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - run: cd computer && go test -count=1 -timeout 5m -run 'TestVerken' -v ./gelijk
+      - if: always()
+        shell: pwsh
+        run: |
+          whoami /groups | Select-String "Label"
+          [Environment]::OSVersion.Version.ToString(); [Environment]::UserInteractive; (Get-Process -Id $PID).SessionId; (Get-Process explorer -ErrorAction SilentlyContinue).Id
+          (Get-Acl "HKLM:/SOFTWARE/Microsoft/Windows/CurrentVersion/Explorer/SyncRootManager").Access | Format-Table RegistryRights, AccessControlType, IdentityReference, IsInherited, InheritanceFlags -AutoSize | Out-String -Width 200
+          Get-ChildItem "HKLM:/SOFTWARE/Microsoft/Windows/CurrentVersion/Explorer/SyncRootManager" -Recurse | Out-String -Width 200
