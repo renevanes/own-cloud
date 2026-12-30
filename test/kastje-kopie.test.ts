@@ -170,3 +170,15 @@ test("wat weg is blijft staan zolang het moet: het kastje bepaalt de datum, niet
   const r = spawnSync("python3", ["-I", path.resolve(import.meta.dirname, "helpers/kopie_proef.py"), HOST, path.join(tmp, "klok")], { encoding: "utf8", env: { ...process.env, EIGEN_ROOT: path.join(tmp, "klok") } });
   assert.equal(r.status, 0, r.stderr + r.stdout); assert.match(r.stdout, /alles goed/);
 });
+
+test("zonder de stick zegt een kastje dat van de vaste schijf start wat je moet doen, met alleen wat er dan is", { skip: !KAN }, async () => {
+  // Voor het systeem er is zijn er geen grep, sed of andere hulpjes. Staat er toch een in het script, dan vindt de shell hem hier ook niet.
+  const w = fs.mkdtempSync(path.join(tmp, "stick-")), p = (n: string) => path.join(w, n), nep = (n: string, inhoud: string) => fs.writeFileSync(p(n), `#!/bin/sh\n${inhoud}\n`, { mode: 0o755 });
+  fs.writeFileSync(p("scherm"), ""); fs.writeFileSync(p("regel"), "root=UUID=aaaa-1 ro quiet eigen.schijf=1\n");
+  nep("blkid", `echo x >> ${p("keer")}; [ "$1" = -U ] && [ -e ${p("er")} ] && echo /dev/sdb1; exit 0`); nep("mkdir", ""); nep("uname", "echo 6"); nep("mount", "exit 1"); nep("umount", "");
+  const zet = (regel = p("regel")) => spawnSync("/bin/sh", [path.join(HOST, "start", "eigen-stick")], { env: { PATH: w, EIGEN_REGEL: regel, EIGEN_SCHERM: p("scherm"), EIGEN_KEUS: p("keus") }, encoding: "utf8", timeout: 20_000 });
+  fs.writeFileSync(p("sleep"), `#!/bin/sh\necho x >> ${p("tel")}\nN=0; while read -r _; do N=$((N + 1)); done < ${p("tel")}; [ "$N" -lt 20 ] || : > ${p("er")}\n`, { mode: 0o755 });
+  const r = zet(); assert.equal(r.status, 0); assert.equal(r.stderr, ""); const s = fs.readFileSync(p("scherm"), "utf8");
+  assert.match(s, /De USB-stick zit niet in deze computer/); assert.match(s, /De USB-stick is er weer/);
+  fs.writeFileSync(p("anders"), "root=UUID=aaaa-1 ro quiet\n"); fs.writeFileSync(p("scherm"), ""); assert.equal(zet(p("anders")).status, 0); assert.equal(fs.readFileSync(p("scherm"), "utf8"), "", "van de stick zelf gestart: niets te zeggen");
+});

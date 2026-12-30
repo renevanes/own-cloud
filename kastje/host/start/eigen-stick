@@ -2,11 +2,13 @@
 # Eigen Cloud: het kastje start van de vaste schijf, maar het systeem staat op de USB-stick. Is die er niet, dan zeggen we dat in gewone taal, en gaan we
 # verder zodra hij er weer in zit. Zonder dit bleef het scherm zwart.
 case "$1" in prereqs) exit 0;; esac
-grep -q 'eigen.schijf=1' /proc/cmdline || exit 0
-. /scripts/functions
-WORTEL=$(sed -n 's/.*root=UUID=\([^ ]*\).*/\1/p' /proc/cmdline)
-SCHERM=/dev/tty1; [ -e "$SCHERM" ] || SCHERM=/dev/console
-toon() { printf '\033c\033[?25l\r\n  Eigen Cloud\r\n\r\n' > "$SCHERM"; for R in "$@"; do printf '  %s\r\n' "$R" > "$SCHERM"; done; }
+# Hier zijn grep, sed en busybox er niet: alleen wat de shell zelf kan, en blkid, mkdir, mount, sleep, umount en uname.
+read -r REGEL < "${EIGEN_REGEL:-/proc/cmdline}"
+WORTEL=""; HIER=""
+for W in $REGEL; do case "$W" in root=UUID=*) WORTEL=${W#root=UUID=};; eigen.schijf=1) HIER=1;; esac; done
+[ -n "$HIER" ] && [ -n "$WORTEL" ] || exit 0
+SCHERM=${EIGEN_SCHERM:-/dev/tty1}; [ -e "$SCHERM" ] || SCHERM=/dev/console
+toon() { printf '\033c\033[?25l\r\n  Eigen Cloud\r\n\r\n' >> "$SCHERM"; for R in "$@"; do printf '  %s\r\n' "$R" >> "$SCHERM"; done; }
 er() { [ -n "$(blkid -U "$WORTEL" 2>/dev/null)" ] || [ -e "/dev/disk/by-uuid/$WORTEL" ]; }
 # Een andere stick met Eigen Cloud erop: past hij bij deze kernel, dan gaan we daarmee verder.
 ander() {
@@ -19,7 +21,7 @@ ander() {
     umount /eigen-kijk
     [ -n "$GEVONDEN" ] || continue
     [ -n "$PAST" ] || return 2
-    echo "ROOT=$D" >> /conf/param.conf
+    echo "ROOT=$D" >> "${EIGEN_KEUS:-/conf/param.conf}"
     return 0
   done
   return 1
