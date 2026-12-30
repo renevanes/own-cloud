@@ -7,7 +7,7 @@ export const HAAST = { 1: "Ik kan niet verder", 2: "Het lukt met moeite", 3: "He
 export const GEVOLG = { 3: "Alleen ik", 2: "Een paar mensen", 1: "Iedereen" };
 export const RISICO = { 1: "Klein", 2: "Gemiddeld", 3: "Groot" };
 /** Hoe het ervoor staat, gezien door wie het meldde en door wie het oplost. */
-export const STAND = { nieuw: "Nieuw", bezig: "Bezig", wacht: "Wacht op de melder", extern: "Wacht op een ander", opgelost: "Opgelost", dicht: "Dicht" };
+export const STAND = { nieuw: "Nieuw", bezig: "In behandeling", wacht: "Wacht op de melder", extern: "Wacht op een ander", opgelost: "Opgelost", dicht: "Dicht" };
 export const VOORMIJ = { nieuw: "Nog niet opgepakt", bezig: "Ze zijn ermee bezig", wacht: "Wacht op jouw antwoord", extern: "Wacht op een ander", opgelost: "Opgelost", dicht: "Dicht" };
 export const DUUR = { "15m": "15 minuten", "30m": "30 minuten", "1u": "1 uur", "2u": "2 uur", "4u": "4 uur", "1d": "1 werkdag", "2d": "2 werkdagen", "3d": "3 werkdagen", "5d": "5 werkdagen", "10d": "10 werkdagen", "20d": "20 werkdagen" };
 export const DAGEN = ["Maandag", "Dinsdag", "Woensdag", "Donderdag", "Vrijdag", "Zaterdag", "Zondag"];
@@ -32,8 +32,8 @@ export function stapZin(wie, { veld, van, naar, reden, zelf, heropend, wie: aan 
   }
   if (veld === "wie") return naar === null ? `${wie} geeft het terug aan het loket` : naar && n === wie ? `${wie} pakt het op` : `${wie} geeft het aan ${n}`;
   if (veld === "loket") return `${wie} zet het bij loket ${n}`;
-  if (veld === "voorrang") return `${wie} zet de voorrang op ${VOORRANG[naar].toLowerCase()}`;
-  if (veld === "soort") return `${wie} maakt er een ${SOORT[naar].toLowerCase()} van`;
+  if (veld === "voorrang") return { 1: `${wie} zet de voorrang op direct`, 2: `${wie} zet de voorrang op hoog`, 3: `${wie} zet de voorrang op gewoon`, 4: `${wie} zet de voorrang op laag` }[naar];
+  if (veld === "soort") return { storing: `${wie} maakt er een storing van`, vraag: `${wie} maakt er een vraag van`, probleem: `${wie} maakt er een probleem van`, wijziging: `${wie} maakt er een wijziging van` }[naar];
   if (veld === "titel") return `${wie} verandert de titel`;
   if (veld === "hoort_bij") return naar === null ? `${wie} haalt het los van ticket ${v}` : `${wie} zet het onder ticket ${n}`;
   if (veld === "plan_van") return naar === null ? `${wie} haalt het moment weg` : `${wie} plant het op ${dag(Number(naar))}`;

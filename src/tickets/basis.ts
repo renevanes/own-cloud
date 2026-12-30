@@ -18,7 +18,7 @@ export const SOORTEN = ["storing", "vraag", "probleem", "wijziging"] as const, S
 export type Soort = (typeof SOORTEN)[number];
 export type Stand = (typeof STANDEN)[number];
 /** Hier moet nog iets aan gebeuren (voor in een WHERE). */
-export const OPEN = "('nieuw','bezig','wacht','extern')";
+export const OPEN = "('nieuw','bezig','wacht','extern')", IS_OPEN = "(t.stand IN ('nieuw','bezig','wacht','extern'))";
 export const isOpen = (s: Stand) => s !== "opgelost" && s !== "dicht";
 export interface Ticket {
   id: number; loket: number; soort: Soort; stand: Stand; titel: string; tekst: string; keuze: number | null; melder: number | null; door: number | null; wie: number | null;

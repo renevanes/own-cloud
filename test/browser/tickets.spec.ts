@@ -32,7 +32,7 @@ test("tickets: melden, oppakken, vragen, oplossen en bevestigen", async ({ page,
 
   // De eigenaar pakt het op en stelt een vraag.
   await page.goto("/#deel/tickets/werk"); await page.reload(); const vak = page.locator("[data-deel=tickets]"), dlg = page.locator("#ticketsDlg"); await expect(vak.locator(".tk-tel").first()).toHaveText("1"); await expect(vak.locator(".tk-lijst li")).toHaveCount(1); await expect(vak).toContainText("Sanne <b>"); await beeld(page, "werk");
-  await vak.locator(".tk-lijst a").click(); await vak.locator("[data-doe=pak]").click(); await expect(vak.locator(".tk-stand")).toContainText("Bezig"); await vak.locator("[name=daarna]").selectOption("intern"); await vak.locator("#tkTekst").fill("Alweer die printer"); await vak.locator("#tkSchrijf .primary").click(); await expect(vak.locator("[data-notitie].tk-zegt")).toContainText("Alweer die printer");
+  await vak.locator(".tk-lijst a").click(); await vak.locator("[data-doe=pak]").click(); await expect(vak.locator(".tk-stand")).toContainText("In behandeling"); await vak.locator("[name=daarna]").selectOption("intern"); await vak.locator("#tkTekst").fill("Alweer die printer"); await vak.locator("#tkSchrijf .primary").click(); await expect(vak.locator("[data-notitie].tk-zegt")).toContainText("Alweer die printer");
   await vak.locator("[name=daarna]").selectOption("wacht"); await vak.locator("#tkTekst").fill("Welke code staat er?"); await vak.locator("#tkSchrijf .primary").click(); await expect(vak.locator(".tk-stand")).toContainText("Wacht op de melder"); await expect(vak.locator("[name=stand]")).toHaveValue("wacht"); await beeld(page, "ticket");
 
   // Sanne ziet de vraag vanzelf, zonder de notitie, en houdt wat ze aan het typen is.
@@ -40,7 +40,7 @@ test("tickets: melden, oppakken, vragen, oplossen en bevestigen", async ({ page,
   await haar.locator("#tkTekst").fill("Er staat E42"); await haar.locator("#tkSchrijf .primary").click(); await expect(haar.locator(".tk-stand")).toContainText("Ze zijn ermee bezig"); await expect(vak.locator(".tk-verloop")).toContainText("Er staat E42");
   await vak.locator("[name=daarna]").selectOption("opgelost"); await vak.locator("#tkTekst").fill("Nieuwe rol erin gezet."); await vak.locator("#tkSchrijf .primary").click(); await expect(vak.locator(".tk-stand")).toContainText("Opgelost");
   await expect(haar.locator(".tk-stand")).toContainText("Is het opgelost?"); await beeld(sanne, "opgelost"); await haar.locator("[data-doe=heropen]").click(); await sdlg.locator("textarea").fill("Hij piept weer"); await sdlg.locator("button.primary").click(); await expect(haar.locator(".tk-verloop")).toContainText("Hij piept weer");
-  await expect(vak.locator(".tk-stand")).toContainText("Bezig"); await vak.locator("[name=daarna]").selectOption("opgelost"); await vak.locator("#tkTekst").fill("Andere printer neergezet."); await vak.locator("#tkSchrijf .primary").click(); await haar.locator("[data-doe=klopt]").click(); await expect(haar.locator(".tk-stand")).toContainText("goed geholpen"); await haar.locator("[data-doe=tevreden]").click(); await expect(haar.locator(".tk-stand")).toContainText("Dicht");
+  await expect(vak.locator(".tk-stand")).toContainText("In behandeling"); await vak.locator("[name=daarna]").selectOption("opgelost"); await vak.locator("#tkTekst").fill("Andere printer neergezet."); await vak.locator("#tkSchrijf .primary").click(); await haar.locator("[data-doe=klopt]").click(); await expect(haar.locator(".tk-stand")).toContainText("goed geholpen"); await haar.locator("[data-doe=tevreden]").click(); await expect(haar.locator(".tk-stand")).toContainText("Dicht");
   await sanne.close(); expect(fouten).toEqual([]);
 });
 
@@ -62,4 +62,32 @@ test("tickets: akkoord, planning, stappen, verwijzingen, instellen en cijfers", 
   for (const [titel, soort] of [["Wifi weg", "storing"], ["Mail traag", "storing"], ["Nieuwe sleutel", "vraag"]]) await stuur(page, "POST", "/api/tickets", { titel, soort }); await page.goto("/#deel/tickets/cijfers"); await expect(vak.locator(".tk-tegel").first()).toContainText("4"); await vak.locator(".tk-staven button").last().click(); await expect(vak.locator(".tk-staven p")).toContainText("4 gemeld"); await beeld(page, "cijfers", true);
   await page.goto("/#deel/tickets/werk"); await vak.locator("[name=q]").fill("wifi"); await expect(vak.locator(".tk-lijst li")).toHaveCount(1); await beeld(page, "zoeken"); await appInstellingen(page); await expect(vak).toContainText("Loketten");
   expect(fouten).toEqual([]);
+});
+
+test("tickets: vanuit een mail, een probleem en een regel", async ({ page, request }) => {
+  fouten.length = 0; expect((await request.post("/__test/reset")).ok()).toBeTruthy(); await page.setViewportSize(TELEFOON.viewport); await login(page); await stuur(page, "PUT", "/api/gebruik", { soort: "bedrijf" });
+  expect((await request.post("/__test/bijlagen")).ok()).toBeTruthy(); await page.goto("/#mail"); await page.reload(); const vak = page.locator("[data-deel=tickets]"), form = vak.locator("#tkForm");
+  await page.locator("#messages li[data-id]", { hasText: "Stukken" }).click(); await page.locator("#reader [data-act=ticket]").click(); await expect(form.locator("[name=titel]")).toHaveValue(/Stukken/); await expect(form).toContainText("Stukken"); await beeld(page, "uit-mail");
+  await form.locator("button.primary").click(); await expect(vak.locator(".tk-stand")).toBeVisible(); await expect(vak.locator(".tk-ding").first()).toContainText("Stukken");
+  await page.goto("/#instellingen/probleem"); await page.locator("[data-doe=ticket]").click(); await expect(form.locator("[name=tekst]")).toHaveValue(/Eigen Cloud/); await expect(form.locator("[name=soort]")).toHaveValue("storing"); await beeld(page, "uit-probleem");
+  await page.goto("/#instellingen/automatisch"); await page.getByRole("button", { name: "Nieuwe regel" }).click(); const regel = page.locator("#automatischDlg"); await regel.getByText("Ticket van een mail").click(); await expect(regel).toContainText("komt de tekst van de mail in het ticket"); await beeld(page, "uit-regel"); expect(fouten).toEqual([]);
+});
+
+test("tickets: alles past op een smalle telefoon, ook met lange namen en in het Engels", async ({ browser, request }) => {
+  test.setTimeout(150_000); expect((await request.post("/__test/reset")).ok()).toBeTruthy(); const LANG = "Burgemeester van der Heijden-Oosterhuis", fout: string[] = [];
+  const nieuw = async (wie?: string) => { const p = await (await browser.newContext({ baseURL: ADRES, viewport: { width: 320, height: 640 }, locale: "nl-NL", timezoneId: "Europe/Amsterdam" })).newPage(); await p.addInitScript(volgLaden); await login(p, wie); return p; };
+  const baas = await nieuw(); await stuur(baas, "PUT", "/api/gebruik", { soort: "bedrijf" }); await stuur(baas, "POST", "/api/users", { name: LANG, localpart: "lang", password: "lang-password", invite: false }); const ander = await nieuw("lang");
+  await stuur(baas, "GET", "/api/tickets/stand"); await stuur(baas, "POST", "/api/tickets/loketten", { naam: LANG, uitleg: `Alles over ${LANG}`, groep_id: null }); const maak = async (p: Page, soort: string, meer = {}) => (await stuur(p, "POST", "/api/tickets", { titel: `Het toetsenbord van ${LANG} hapert`, tekst: `Vraag het even aan ${LANG}.\nhttps://basisscholengemeenschap.voorbeeld.test/${"lang".repeat(20)}`, soort, ...meer })).id as number;
+  const a = await maak(ander, "storing", { gevolg: 1, haast: 1 }), b = await maak(ander, "vraag"), c = await maak(baas, "wijziging"), d = await maak(ander, "probleem");
+  await stuur(baas, "PATCH", `/api/tickets/${a}`, { wie: 1, hoort_bij: d }); await stuur(baas, "POST", `/api/tickets/${a}/regels`, { tekst: `Alweer ${LANG}`, intern: true }); await stuur(baas, "POST", `/api/tickets/${b}/regels`, { tekst: `Wat staat er bij ${LANG}?`, daarna: "wacht" }); await stuur(baas, "POST", `/api/tickets/${d}/regels`, { tekst: LANG, daarna: "opgelost" });
+  await stuur(baas, "PATCH", `/api/tickets/${c}`, { plan_van: Date.UTC(2027, 2, 4, 19), plan_tot: Date.UTC(2027, 2, 4, 21), risico: 3, terugweg: `Vraag het aan ${LANG}` });
+  for (const taal of ["nl", "en"]) for (const [wiens, delen] of [[baas, ["", "werk", "gepland", "cijfers", "nieuw", "nieuw/anders", "instellen", a, b, c, d]], [ander, ["", "nieuw", "nieuw/anders", a, b, d]]] as [Page, (string | number)[]][]) {
+    const p = taal === "nl" ? wiens : await inTaal(wiens, taal), wie = wiens === baas ? "baas" : "ander";
+    for (const deel of delen) {
+      await p.goto(`/#deel/tickets/${deel}`); await p.reload(); await expect(p.locator("[data-deel=tickets] .ds-vak > *").first()).toBeVisible(); await p.evaluate(() => document.querySelectorAll<HTMLDetailsElement>("[data-deel=tickets] details").forEach((x) => { x.open = true; }));
+      if (process.env.SCHERM) await p.screenshot({ path: `${process.env.SCHERM}/tk-${taal}-${wie}-${delen.indexOf(deel)}.png` }); for (const f of await p.evaluate(meet) as string[]) fout.push(`${taal} ${deel} ${wie}: ${f}`);
+    }
+    if (p !== wiens) await p.context().close();
+  }
+  await baas.close(); await ander.close(); expect(fout).toEqual([]);
 });

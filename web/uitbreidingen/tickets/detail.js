@@ -76,7 +76,7 @@ export function maakDetail(ctx) {
       const s = e.target; if (s.dataset.stap) return void doeMet((u) => zet(`/${u.id}/stappen`, "PUT", { stappen: u.stappen.map((x) => ({ id: x.id, tekst: x.tekst, klaar: String(x.id) === s.dataset.stap ? s.checked : !!x.klaar })) }));
       const body = { stand: { stand: s.value }, wie: { wie: s.value ? Number(s.value) : null }, voorrang: { voorrang: Number(s.value) }, soort: { soort: s.value }, loket: { loket: Number(s.value) } }[s.name]; if (body) void doeMet((u) => zet(`/${u.id}`, "PATCH", body));
     };
-    if (focus) { const el = vak.querySelector(focus.waar); el?.focus({ preventScroll: true }); if (focus.plek) el?.setSelectionRange?.(...focus.plek); focus = null; }
+    if (focus) { const el = [...vak.querySelectorAll("[name]")].find((x) => x.name === focus.naam); el?.focus({ preventScroll: true }); if (focus.plek) el?.setSelectionRange?.(...focus.plek); focus = null; }
     const f = vak.querySelector("#tkSchrijf"); if (!f) return; const c = typt(t), e = f.elements;
     f.oninput = () => { c.tekst = e.tekst.value; if (e.ook) c.ook = e.ook.checked; }; if (e.daarna) e.daarna.onchange = () => { c.intern = e.daarna.value === "intern"; c.daarna = c.intern ? "" : e.daarna.value; f.outerHTML = schrijf(st.deze); klaar(st.deze); vak.querySelector("#tkTekst").focus({ preventScroll: true }); };
     f.onsubmit = async (ev) => {
@@ -114,7 +114,7 @@ export function maakDetail(ctx) {
   };
   return {
     /** Waar iemand was (het tekstvak of een keuzelijst) onthouden we, want daarna komt alles opnieuw in beeld. */
-    html: (t) => { const a = document.activeElement; focus = !a?.name || !vak.contains(a) ? null : { waar: `[name="${a.name}"]`, plek: a.id === "tkTekst" ? [a.selectionStart, a.selectionEnd] : null }; return html(t); },
+    html: (t) => { const a = document.activeElement; focus = !a?.name || !vak.contains(a) ? null : { naam: a.name, plek: a.id === "tkTekst" ? [a.selectionStart, a.selectionEnd] : null }; return html(t); },
     klaar, doe, zelfde: (t) => JSON.stringify(t) === laatst, leeg: () => { laatst = ""; focus = null; alles = false; },
   };
 }

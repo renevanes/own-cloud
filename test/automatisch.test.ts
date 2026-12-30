@@ -47,6 +47,15 @@ test("een afzender kan geen eigen mappen maken, en een vaste tekst blijft staan"
   assert.deepEqual(db.prepare("SELECT title, body FROM user_notes").all(), [{ title: "Lijst {onbekend}", body: "Een\nTwee" }]); await weg();
 });
 
+test("een ticket uit een mail: met de tekst en de mail eraan, en alleen als Tickets aan staat", async () => {
+  await call("PUT", "/api/gebruik", { onderdelen: { tickets: false } }); await regel("Hulp", KPN, [{ soort: "ticket", titel: "Storing: {naam}" }], 409); await call("PUT", "/api/gebruik", { onderdelen: { tickets: true } });
+  await regel("Hulp", KPN, [{ soort: "ticket", titel: "x", loket: 999 }], 400); await regel("Hulp", KPN, [{ soort: "ticket", titel: "Storing: {naam}" }]);
+  await mail("Internet weg"); await automatischRonde(); await automatischRonde();
+  const { items } = await call("GET", "/api/tickets?van=mij"); assert.deepEqual(items.map((t: any) => t.titel), ["Storing: Internet weg"]);
+  const t = await call("GET", `/api/tickets/${items[0].id}`); assert.match(t.tekst, /KPN.*: Internet weg/); assert.deepEqual(t.dingen.map((d: any) => [d.soort, d.titel]), [["mail", "Internet weg"]]);
+  const [r] = (await call("GET", "/api/automatisch")).regels; assert.equal((await call("GET", `/api/automatisch/${r.id}/gedaan`))[0].gemaakt[0].link, `deel/tickets/${t.id}`); await weg();
+});
+
 test("een regel zet geen andere regel in gang, ook niet zichzelf", async () => {
   const lijst = (await call("POST", "/api/taken/lijsten", { naam: "Klus" })).id;
   await regel("Volgende", { soort: "taak", naam: "offerte", lijst }, [{ soort: "taak", titel: "Bellen over {naam}", lijst, dagen: null }]);

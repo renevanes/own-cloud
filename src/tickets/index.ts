@@ -28,7 +28,7 @@ import { verwijzingenNaar } from "../verwijzen.js";
 import { registreerVertrek } from "../vertrek/index.js";
 import { kijker, zoekWijzer } from "../wegwijzer/index.js";
 import { csv } from "../werk/basis.js";
-import { achter, begin, behandelaars, behandelt, DEEL, fout, isOpen, keuzes, lezers, loket, loketten, magZien, mijnLoketten, naam, OPEN, rij, SOORTEN, STANDEN, ticketsAan, ticketsDicht, TICKETS_FEATURE, wieIs, zetKeuze, zichtSql, zie, type Keuze, type Soort, type Stand, type Ticket } from "./basis.js";
+import { achter, begin, behandelaars, behandelt, DEEL, fout, IS_OPEN, isOpen, keuzes, lezers, loket, loketten, magZien, mijnLoketten, naam, OPEN, rij, SOORTEN, STANDEN, ticketsAan, ticketsDicht, TICKETS_FEATURE, wieIs, zetKeuze, zichtSql, zie, type Keuze, type Soort, type Stand, type Ticket } from "./basis.js";
 import { csvRijen, cijfers } from "./cijfers.js";
 import { dingenBij, goed, kiesbaar, zoekDing } from "./dingen.js";
 import { aanMij, beslistOver, geefAkkoord, maakTicket, melderZegt, trekAkkoordIn, vraagAkkoord, wijzig, zegIets, type Ding, type Nieuw, type Wijzig } from "./opslag.js";
@@ -109,9 +109,9 @@ export async function ticketRoutes(app: FastifyInstance) {
   type Vraag = { Querystring: { van?: string; stand?: string; loket?: number; soort?: Soort; q?: string; aantal?: number; vanaf?: number; sorteer?: string } };
   app.get<Vraag>("/api/tickets", { schema: { querystring: object({ van: { enum: ["mij", "loket", "vrij", "opmij", "volg", "akkoord", "alles"] }, stand: { enum: ["open", "klaar", "alles", "gepland"] }, loket: nr, soort: { enum: SOORTEN }, q: string(200), aantal: integer(1, 200), vanaf: integer(0), sorteer: { enum: ["", "nieuw"] } }) } }, async (req) => {
     const ik = uid(req), q = req.query, nu = Date.now(), waar: string[] = [zichtSql(ik)], p: unknown[] = [], bij = mijnLoketten(ik).join(",") || "-1";
-    if (q.van === "mij") waar.push(`(t.melder = ${ik} OR t.door = ${ik})`); else if (q.van === "loket") waar.push(`(t.loket IN (${bij}) OR t.wie = ${ik})`); else if (q.van === "vrij") waar.push(`t.loket IN (${bij}) AND t.wie IS NULL`); else if (q.van === "opmij") waar.push(`t.wie = ${ik}`);
+    if (q.van === "mij") waar.push(`(t.melder=${ik} OR t.door=${ik})`); else if (q.van === "loket") waar.push(`(t.loket IN (${bij}) OR t.wie = ${ik})`); else if (q.van === "vrij") waar.push(`t.loket IN (${bij}) AND t.wie IS NULL`); else if (q.van === "opmij") waar.push(`t.wie=${ik}`);
     else if (q.van === "volg") waar.push(`EXISTS (SELECT 1 FROM ticket_mensen v WHERE v.ticket_id = t.id AND v.user_id = ${ik} AND v.rol = 'volgt')`); else if (q.van === "akkoord") waar.push(`t.akkoord = 'gevraagd' AND t.stand IN ${OPEN} AND EXISTS (SELECT 1 FROM ticket_mensen v WHERE v.ticket_id = t.id AND v.user_id = ${ik} AND v.rol = 'akkoord')`);
-    const stand = q.stand ?? "open"; if (stand === "open") waar.push(`t.stand IN ${OPEN}`); if (stand === "klaar") waar.push(`t.stand NOT IN ${OPEN}`); if (stand === "gepland") { waar.push("t.plan_van IS NOT NULL AND COALESCE(t.plan_tot, t.plan_van) > ? AND t.stand <> 'dicht'"); p.push(nu); }
+    const stand = q.stand ?? "open"; if (stand === "open") waar.push(IS_OPEN); if (stand === "klaar") waar.push(`NOT ${IS_OPEN}`); if (stand === "gepland") { waar.push("t.plan_van IS NOT NULL AND COALESCE(t.plan_tot, t.plan_van) > ? AND t.stand <> 'dicht'"); p.push(nu); }
     if (q.loket) { waar.push("t.loket = ?"); p.push(q.loket); } if (q.soort) { waar.push("t.soort = ?"); p.push(q.soort); }
     const w = perWoord(WAAR, plat(q.q ?? "").split(/\s+/).filter(Boolean)); if (w.params.length) { waar.push(w.sql); p.push(...w.params); }
     // Wat het eerst klaar moet staat bovenaan; wat stilstaat (wacht op de melder) komt daarna.
@@ -220,7 +220,7 @@ export async function ticketRoutes(app: FastifyInstance) {
   app.delete<Id>("/api/tickets/keuzes/:id", { preHandler: requireOwner }, async (req) => { db.prepare("UPDATE ticket_keuzes SET weg = 1 WHERE id = ?").run(id(req)); return { ok: true }; });
 }
 export const SOORT: Record<Soort, string> = { storing: "Storing", vraag: "Vraag", probleem: "Probleem", wijziging: "Wijziging" };
-export const STAND: Record<Stand, string> = { nieuw: "Nieuw", bezig: "Bezig", wacht: "Wacht op de melder", extern: "Wacht op een ander", opgelost: "Opgelost", dicht: "Dicht" };
+export const STAND: Record<Stand, string> = { nieuw: "Nieuw", bezig: "In behandeling", wacht: "Wacht op de melder", extern: "Wacht op een ander", opgelost: "Opgelost", dicht: "Dicht" };
 export const akkoordVoor = (ik: number) => db.prepare(`SELECT t.id FROM tickets t JOIN ticket_mensen m ON m.ticket_id = t.id WHERE m.user_id = ? AND m.rol = 'akkoord' AND t.akkoord = 'gevraagd' AND t.stand IN ${OPEN} ORDER BY t.gemaakt`).pluck().all(ik) as number[];
 
 /** Een bestand of foto erbij: het blijft staan waar het staat, bij wie het toevoegde. */

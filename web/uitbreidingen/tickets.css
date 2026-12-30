@@ -5,10 +5,10 @@
 .tk-tel { margin-left: 6px; min-width: 20px; padding: 1px 6px; border-radius: 999px; background: var(--accent); color: var(--vol-panel); font-size: 12px; }
 .tk-nu { color: var(--accent); font-weight: 500; } .tk-tijd { flex: none; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; } [data-laat] { color: var(--danger); font-weight: 600; }
 .tk-stip { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); } .tk-lijst [data-nieuw] b { font-weight: 700; }
-.tk-merk { flex: none; padding: 2px 9px; border-radius: 999px; background: var(--danger-soft); color: var(--danger); font-size: 12px; font-weight: 600; }
+.tk-merk { color: var(--danger); font-weight: 600; }
 .tk-lijst .tegel[data-voorrang] { background: var(--warn-soft); color: var(--warn); } .tk-lijst .tegel[data-voorrang="1"] { background: var(--danger-soft); color: var(--danger); }
 .tk-kaart { display: flex; width: 100%; gap: 10px; align-items: center; margin: 0 0 8px; padding: 10px 14px; border-radius: var(--hoek-vak, 16px); background: var(--accent-soft); text-align: left; } .tk-kaart .ic { flex: none; color: var(--accent); }
-.tk-zeef { display: flex; gap: 8px; align-items: center; margin: 0 0 8px; } .tk-zeef > input { flex: 1; min-width: 0; } .tk-zeef > .ds-chips { flex: 1; margin: 0; } .tk-zeef > select { flex: 0 1 180px; min-width: 0; width: auto; }
+.tk-zeef { display: flex; gap: 8px; align-items: center; margin: 0 0 8px; } .tk-zeef > input { flex: 1; min-width: 0; } .tk-zeef > .ds-chips { flex: 1; margin: 0; } .tk-zeef > select { flex: 0 1 40%; max-width: 220px; min-width: 0; width: auto; }
 .tk-links { display: flex; flex-wrap: wrap; gap: 4px 18px; justify-content: center; margin: 8px 0 0; } .tk-links .ic { vertical-align: -3px; margin-right: 6px; }
 .tk-uitleg { margin: 0 0 8px; font-size: 14px; } .tk-keuzes .chev { flex: none; color: var(--muted); }
 /* Melden */
@@ -31,7 +31,7 @@
 .tk-verloop ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; } .tk-verloop > .link { margin-bottom: 8px; }
 .tk-stap { display: flex; gap: 10px; justify-content: space-between; font-size: 13.5px; color: var(--muted); overflow-wrap: anywhere; } .tk-stap time { flex: none; }
 .tk-zegt { padding: 10px 14px; border-radius: var(--hoek-vak, 16px); background: var(--panel); box-shadow: 0 0 0 1px var(--line); overflow-wrap: anywhere; } .tk-zegt[data-ik] { background: var(--accent-soft); box-shadow: none; } .tk-zegt[data-notitie] { background: var(--warn-soft); box-shadow: none; } .tk-zegt[data-goed] { box-shadow: inset 3px 0 0 var(--accent), 0 0 0 1px var(--line); } .tk-zegt small { color: var(--muted); } .tk-zegt small .ic { vertical-align: -3px; margin-right: 4px; } .tk-zegt p { margin: 2px 0 0; white-space: pre-line; } .tk-zegt .tk-dingen { margin-top: 8px; }
-.tk-schrijf { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; } .tk-schrijf textarea { width: 100%; min-height: 60px; } .tk-schrijf textarea[data-notitie] { background: var(--warn-soft); } .tk-schrijf .tk-knoppen { flex-wrap: nowrap; } .tk-schrijf .grow { flex: 1 0 0; } .tk-schrijf select { flex: 0 1 260px; min-width: 0; } .tk-schrijf .primary { flex: none; }
+.tk-schrijf { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; } .tk-schrijf textarea { width: 100%; min-height: 60px; } .tk-schrijf textarea[data-notitie] { background: var(--warn-soft); } .tk-schrijf .tk-knoppen { flex-wrap: nowrap; } @media (max-width: 340px) { .tk-schrijf .tk-knoppen { flex-wrap: wrap; } } .tk-schrijf .grow { flex: 1 0 0; } .tk-schrijf select { flex: 0 1 260px; min-width: 0; } .tk-schrijf .primary { flex: none; }
 .tk-feiten { margin: 10px 0 0; display: grid; grid-template-columns: minmax(0, max-content) minmax(0, 1fr); gap: 6px 16px; font-size: 14px; overflow-wrap: anywhere; } .tk-feiten dt { color: var(--muted); } .tk-feiten dd { margin: 0; } .tk-velden + .tk-uitleg { margin: 6px 0 0; }
 .tk-stappen { list-style: none; margin: 0; padding: 0; overflow-wrap: anywhere; } .tk-stappen label { min-height: 36px; } .tk-kieslijst { display: grid; gap: 2px; } .tk-kieslijst [hidden] { display: none; }
 @media (min-width: 1101px) { .tk-toon { grid-template-columns: minmax(0, 1fr) 340px; gap: 28px; max-width: 1180px; } .tk-form > .tk-knoppen { background: var(--panel); } }

@@ -33,6 +33,7 @@ const VENSTERS: Record<string, string[]> = {
   "deel/tekenen": ["[data-doe=nieuw]", "[data-doe=waard]", "#appMenuKnop >> #appInstellen"],
   "deel/onkosten": [".ok-erbij", "#appMenuKnop >> #appInstellen", "#appMenuKnop >> #appInstellen >> #onkostenDlg [data-hoe]"],
   "deel/rooster": ["#appMenuKnop >> #appInstellen", "#appMenuKnop >> #appInstellen >> #roosterDlg [data-hoe]", "[data-doe=niet]", "[data-mijn]"],
+  "deel/tickets": ["[data-doe=hoe]"], "deel/tickets/instellen": ["[data-doe=loket]", "[data-doe=keuze]", "[data-doe=tijden]", "[data-doe=vanzelf]"],
   "deel/webtaken": ["[data-doe=hoe]"],
   "deel/papieren": ["[data-doe=erbij]", "[data-doe=hoe]", "#appMenuKnop >> #appInstellen"],
   "instellingen/verbonden": ["[data-link]", "[data-heb]", "[data-nextcloud]"],
@@ -60,6 +61,7 @@ async function vul(page: Page) {
     for (const [wie, naam] of [[{ mens: user.id }, ""], [{ mensen: [user.id], naam: LANG }, LANG]] as [object, string][]) { const { id } = await doe("POST", "/api/chat/gesprekken", wie); for (const tekst of [`Kom je ook, ${naam || LANG}?`, `https://${ADRES.split("@")[1]}/${"lang".repeat(20)}`]) await doe("POST", `/api/chat/${id}/berichten`, { tekst, sleutel: crypto.randomUUID() }); }
     const morgen = new Date(Date.now() + 864e5).toLocaleDateString("sv-SE"); await doe("POST", "/api/rooster/plan", { rooster: 0, wie: 1, dagen: [morgen], begin: 480, eind: 1020, pauze: 30, taak: LANG, notitie: LANG }); await doe("POST", "/api/rooster/plan", { rooster: 0, wie: null, dagen: [morgen], begin: 1080, eind: 1320, taak: LANG }); await doe("POST", "/api/rooster/delen", { rooster: 0, week: morgen });
     for (const [soort, velden] of [["zonder", { bedrag: 123456, winkel: LANG }], ["km", { van: LANG, naar: LANG, meters: 1234500, retour: true }]] as [string, object][]) { const { id } = await doe("POST", "/api/onkosten", { soort }); await doe("PATCH", `/api/onkosten/${id}`, { ...velden, omschrijving: `Overleg met ${LANG}`, project: LANG }); }
+    await doe("POST", "/api/tickets", { titel: `De printer van ${LANG} doet het niet`, tekst: `Vraag het aan ${ADRES}`, gevolg: 1, haast: 1 });
     await doe("POST", "/api/groepen", { naam: LANG, soort: "gezin", adres: "algemene-ledenvergadering-oudercommissie", leden: [{ id: 1, beheer: true }, { id: user.id }], delen: ["calendar"] });
   }, { LANG, ADRES });
   expect(await (await page.request.post("/__test/melding", { data: { soort: "cloud.opslag", titel: `De ruimte van ${LANG} is bijna vol`, tekst: `Je gebruikt 92 procent van je ruimte met ${ADRES}.`, link: "instellingen/opslag" } })).json()).toEqual({ ok: true });
