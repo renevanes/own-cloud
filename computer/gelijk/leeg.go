@@ -3,6 +3,7 @@ package gelijk
 import (
 	"context"
 	"errors"
+	"log"
 	"os"
 	"path/filepath"
 	"slices"
@@ -451,7 +452,8 @@ func (p *Paar) oud(n *Knoop) bool {
 // maakLeeg zet het leegmaken in de rij. Eerst schrijven we op dat het leeg kan zijn (zie nietMeerLeeg).
 func (r *ronde) maakLeeg(n *Knoop) {
 	p, e := r.p, n.e
-	if p.nietLeeg[e.ID].After(p.nu()) {
+	if w := p.nietLeeg[e.ID]; w.tot.After(p.nu()) {
+		p.opnieuw(w.tot)
 		return
 	}
 	if e.Hol != e.ID || e.Sinds == 0 {
@@ -500,9 +502,20 @@ func (p *Paar) vul(ctx context.Context, t *taak) error {
 	}
 	return p.luik.waarom(t.merk.ID, err)
 }
+
+// uitstel: eerst snel weer proberen (vaak kijkt een virusscanner er net even in) en dan steeds rustiger.
+type uitstel struct {
+	keer int
+	tot  time.Time
+}
+
 func (p *Paar) nietGelukt(t *taak, u uitslag) {
 	if t.soort == leegt { // bijvoorbeeld omdat iemand het net open heeft
-		p.nietLeeg[t.merk.ID] = p.nu().Add(time.Minute)
+		w := p.nietLeeg[t.merk.ID]
+		if w.keer == 0 {
+			log.Printf("ruimte vrijmaken, %s: %v", t.toon_, u.err)
+		}
+		p.nietLeeg[t.merk.ID] = uitstel{keer: w.keer + 1, tot: p.nu().Add(min(5*time.Second<<min(2*w.keer, 10), 15*time.Minute))}
 		if errors.Is(u.err, errAndersDan) { // de inhoud veranderde, maar de datum niet: dan rekenen we hem opnieuw uit en gaat hij naar de cloud
 			if e := p.g.alles[t.merk.ID]; e != nil {
 				x := *e

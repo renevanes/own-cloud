@@ -76,8 +76,8 @@ type Paar struct {
 	houdt     bool
 	straks    time.Time
 	opgeruimd time.Time
-	elders    map[int64]bool      // leeg bestand op een plek die we negeren
-	nietLeeg  map[int64]time.Time // leegmaken lukte niet; niet eerder opnieuw dan dan
+	elders    map[int64]bool    // leeg bestand op een plek die we negeren
+	nietLeeg  map[int64]uitstel // leegmaken lukte niet; niet eerder opnieuw dan dan
 
 	mu    sync.Mutex
 	loopt map[string]*taak // bij een ander onder handen, of klaar en nog niet verwerkt
@@ -240,7 +240,7 @@ func Open(k Keuze, gegevens string, w Wolk, regels func() Regels, luik *Luik) (*
 	if err != nil {
 		return nil, err
 	}
-	p := &Paar{systeem: runtime.GOOS, Keuze: k, wolk: w, regels: regels, nu: time.Now, g: g, boom: cloud.NieuweBoom(), park: &Knoop{}, hashes: map[afdruk]string{}, vermist: map[int64]time.Time{}, mis: map[string]*Misser{}, loopt: map[string]*taak{}, wek: make(chan struct{}, 1), elders: map[int64]bool{}, nietLeeg: map[int64]time.Time{}, wens: map[int64]Hoe{}}
+	p := &Paar{systeem: runtime.GOOS, Keuze: k, wolk: w, regels: regels, nu: time.Now, g: g, boom: cloud.NieuweBoom(), park: &Knoop{}, hashes: map[afdruk]string{}, vermist: map[int64]time.Time{}, mis: map[string]*Misser{}, loopt: map[string]*taak{}, wek: make(chan struct{}, 1), elders: map[int64]bool{}, nietLeeg: map[int64]uitstel{}, wens: map[int64]Hoe{}}
 	if luik != nil {
 		p.luik, p.s = luik, luik.s
 		if _, err := os.Lstat(p.eigen(nieuwBij)); err == nil {

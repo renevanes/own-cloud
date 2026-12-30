@@ -133,6 +133,9 @@ func (p *Paar) verwerk() error {
 			}
 		} else {
 			delete(p.mis, t.sleutel)
+			if t.soort == leegt {
+				delete(p.nietLeeg, t.merk.ID)
+			}
 		}
 		if u.sha != "" && t.knoop != nil {
 			if len(p.hashes) > 200_000 {

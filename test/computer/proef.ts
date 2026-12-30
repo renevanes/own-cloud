@@ -40,15 +40,18 @@ async function stopProgramma() {
   await pc("stop", {});
   const dicht = async () => { await weg; while (await fetch(venster).then(() => true, () => false)) await wacht(150); return true; };
   if (await Promise.race([dicht(), wacht(30_000)])) return;
-  prog.kill("SIGKILL"); throw new Error(`stopt niet binnen 30 seconden\n${uitvoer.slice(-3000)}`);
+  prog.kill("SIGKILL"); throw new Error(`stopt niet binnen 30 seconden\n${logboek()}`);
 }
+
+/** Wat het programma zelf opschreef; ook als het na het bijwerken een ander proces is. */
+const logboek = () => { try { return fs.readFileSync(path.join(gegevens, "logboek.txt"), "utf8").slice(-3000); } catch { return uitvoer.slice(-3000); } };
 
 /** Wacht tot iets klopt; zegt anders wat er wel was. */
 async function tot<T>(wat: string, kijk: () => Promise<T> | T, sec = 60): Promise<T> {
   const eind = Date.now() + sec * 1000; let laatst: unknown;
   for (;;) {
     try { const r = await kijk(); if (r) return r; laatst = r; } catch (e) { laatst = e; }
-    if (Date.now() > eind) throw new Error(`${wat}: niet binnen ${sec} seconden. ${laatst instanceof Error ? laatst.message : JSON.stringify(laatst)}\n${JSON.stringify(await pc("stand").catch(String), null, 1)}\n${uitvoer.slice(-3000)}`);
+    if (Date.now() > eind) throw new Error(`${wat}: niet binnen ${sec} seconden. ${laatst instanceof Error ? laatst.message : JSON.stringify(laatst)}\n${JSON.stringify(await pc("stand").catch(String), null, 1)}\n${logboek()}`);
     await wacht(150);
   }
 }
@@ -200,10 +203,11 @@ test("vanzelf bijwerken, en verder met dezelfde mappen", { skip: !PROGRAMMA2 && 
 
 const windows = { skip: process.platform !== "win32" && "alleen op Windows" };
 /** Hoeveel er alleen in de cloud staat, als alles verder gelijk is. */
-const leeg = (wat: string, wil: (n: number, p: { bestanden: number; leegBytes: number }) => boolean, sec = 90) => tot(wat, async () => { const p = (await pc("stand")).paren[0]; return p.gelijk && !p.wachten && wil(p.leeg, p) ? p : null; }, sec);
+const leeg = (wat: string, wil: (n: number, p: { bestanden: number; leegBytes: number }) => boolean, sec = 90) => tot(wat, async () => { const p = (await pc("stand")).paren[0]; return p.gelijk && !p.wachten && wil(p.leeg, p) ? p : null; }, sec)
+  .catch((e) => { throw new Error(`${e.message}\n${execFileSync("attrib", [path.join(hier, "*"), "/S"], { encoding: "utf8" }).split("\n").filter((r) => !r.slice(0, 20).includes("O")).join("\n")}`); });
 
 /** Openen zoals elk programma dat doet: dit is een ander proces dan het programma dat de inhoud haalt. */
-const lees = (p: string) => { try { return fs.readFileSync(plek(p)); } catch (e) { throw new Error(`${p}: ${(e as Error).message}\n${fs.readFileSync(path.join(gegevens, "logboek.txt"), "utf8").slice(-3000)}`); } };
+const lees = (p: string) => { try { return fs.readFileSync(plek(p)); } catch (e) { throw new Error(`${p}: ${(e as Error).message}\n${logboek()}`); } };
 
 test("pas ophalen als je iets opent: alles staat er, en de inhoud komt bij het openen", windows, async () => {
   const wil = hierNu(), paar = (await pc("stand")).paren[0].id, ander = await cloudMap("Altijd hier"); await stuur("mee.txt", "ook in de trein", ander); await gelijk("alles hier");
