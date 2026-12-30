@@ -5,6 +5,7 @@ import { bladOud, opPapier } from "../herstelsleutel.js";
 import { heeftHulp } from "../hulp.js";
 import { waar } from "../opruimen.js";
 import { open } from "../opslot.js";
+import { kort } from "../nakijken.js";
 import type { AdminConfig } from "../vault.js";
 import * as wachtwoorden from "../wachtwoorden.js";
 import type { Kluis, Routes } from "./basis.js";
@@ -44,6 +45,8 @@ function sanitized(c: AdminConfig) {
     opruimen: !!waar(c),
     /** Is er een back-up waar je cloud nog iets kan wissen, terwijl dat niet hoeft? */
     opslot: open(c).length > 0,
+    /** Wanneer Beheer je back-ups nakeek, en of er iets mis was. */
+    nagekeken: kort(c),
   };
 }
 
