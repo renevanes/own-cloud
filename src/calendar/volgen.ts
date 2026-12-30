@@ -28,11 +28,13 @@ import type { EventRow } from "./recurrence.js";
  */
 export const VOLGEN_FEATURE = "agenda-volgen-v1";
 export const SOORTEN = ["adres", "vakanties", "feestdagen", "verjaardagen"] as const;
-type Soort = (typeof SOORTEN)[number] | "dienst" | "rooster";
+type Soort = (typeof SOORTEN)[number] | "dienst" | Eigen;
+/** Agenda's die een onderdeel van de cloud zelf vult: iemands diensten (rooster/agenda.ts) en zijn beurten in de storingsdienst (tickets/dienstagenda.ts). */
+type Eigen = "rooster" | "oproep";
 /** Bijwerken van een agenda van een andere dienst. Gezet door bijhouden/index.ts. */
 export const dienstAgenda = { werkBij: async (_agenda: number): Promise<void> => {} };
-/** Iemands diensten als iCal. Gezet door rooster/agenda.ts. */
-export const roosterAgenda = { ics: (_wie: number): string => exportIcs([]) };
+/** Wat erin staat, als iCal. Elk onderdeel zet hier zijn eigen neer. */
+export const dienstBronnen: Record<Eigen, (wie: number) => string> = { rooster: () => exportIcs([]), oproep: () => exportIcs([]) };
 export const REGIOS = ["noord", "midden", "zuid"] as const;
 interface Volg { calendar_id: number; user_id: number; soort: Soort; bron: string; hash: string; gelukt: number | null; volgende: number; fout: string | null }
 
@@ -93,7 +95,7 @@ async function inhoud(v: Volg, nu: number): Promise<string> {
   const jaar = new Date(nu).getUTCFullYear(), jaren = [jaar - 1, jaar, jaar + 1, jaar + 2];
   if (v.soort === "feestdagen") return exportIcs(jaren.flatMap(feestdagen).map(([naam, dag]) => afspraak(`${naam}-${dag}`, zeg(v.user_id, naam), dag)));
   if (v.soort === "verjaardagen") return exportIcs(jarigen(v.user_id).flatMap((j) => jaren.map((y) => afspraak(`${j.id}-${y}`, jarig(v.user_id, j, y), feest(j, y)))));
-  if (v.soort === "rooster") return roosterAgenda.ics(v.user_id);
+  if (v.soort === "rooster" || v.soort === "oproep") return dienstBronnen[v.soort](v.user_id);
   if (v.soort === "vakanties") {
     const r = await haalOp(bronnen.vakanties, { accept: "application/json" });
     if (r.status !== 200) throw bad("De schoolvakanties zijn nu niet op te halen bij de Rijksoverheid");
@@ -135,9 +137,9 @@ export async function werkBij(id: number, nu = Date.now()): Promise<void> {
   }
 }
 
-const KLEUR: Record<Exclude<Soort, "dienst">, string> = { adres: "#7a4fa3", vakanties: "#8a5a00", feestdagen: "#a73528", verjaardagen: "#b0406f", rooster: "#1f6fb2" };
-const NAAM: Record<Exclude<Soort, "adres" | "dienst">, string> = { vakanties: "Schoolvakanties", feestdagen: "Feestdagen", verjaardagen: "Verjaardagen", rooster: "Rooster" };
-const uitNaam = (userId: number, soort: "verjaardagen" | "rooster" = "verjaardagen") => soort === "rooster" ? `rooster_uit:${userId}` : `verjaardagen_uit:${userId}`;
+const KLEUR: Record<Exclude<Soort, "dienst">, string> = { adres: "#7a4fa3", vakanties: "#8a5a00", feestdagen: "#a73528", verjaardagen: "#b0406f", rooster: "#1f6fb2", oproep: "#a8480f" };
+const NAAM: Record<Exclude<Soort, "adres" | "dienst">, string> = { vakanties: "Schoolvakanties", feestdagen: "Feestdagen", verjaardagen: "Verjaardagen", rooster: "Rooster", oproep: "Storingsdienst" };
+const UIT = { verjaardagen: "verjaardagen_uit:", rooster: "rooster_uit:", oproep: "oproep_uit:" }, uitNaam = (userId: number, soort: keyof typeof UIT = "verjaardagen") => UIT[soort] + String(userId);
 function maak(userId: number, soort: Exclude<Soort, "dienst">, naam: string, bron = "", kleur = KLEUR[soort]): number {
   return db.transaction(() => {
     const id = Number(db.prepare("INSERT INTO calendars (name, color, user_id) VALUES (?, ?, ?)").run(naam, kleur, userId).lastInsertRowid);
@@ -147,23 +149,23 @@ function maak(userId: number, soort: Exclude<Soort, "dienst">, naam: string, bro
 }
 const heeft = (userId: number, soort: Soort, bron = "") => db.prepare("SELECT calendar_id FROM agenda_volgen WHERE user_id = ? AND soort = ? AND bron = ?").pluck().get(userId, soort, bron) as number | undefined;
 
-/** De agenda met iemands diensten: het nummer, als hij er is. */
-export const heeftRooster = (userId: number) => heeft(userId, "rooster");
+/** De agenda met iemands diensten of beurten: het nummer, als hij er is. */
+export const heeftVanzelf = (userId: number, soort: Eigen) => heeft(userId, soort);
 /** Deze agenda's bij de eerstvolgende ronde. */
 export const roosterStraks = (wie: number[]) => db.transaction(() => { for (const id of wie) db.prepare("UPDATE agenda_volgen SET volgende = 0 WHERE user_id = ? AND soort = 'rooster'").run(id); })();
 /** Maakt hem. Haalde iemand hem zelf weg, dan alleen als die het nu weer vraagt (`toch`). */
-export function volgRooster(userId: number, toch = false): number | null {
-  if (toch) db.prepare("DELETE FROM settings WHERE key = ?").run(uitNaam(userId, "rooster"));
-  return heeftRooster(userId) ?? (blocked() || getSetting(uitNaam(userId, "rooster")) === "1" ? null : maak(userId, "rooster", zeg(userId, NAAM.rooster)));
+export function volgVanzelf(userId: number, soort: Eigen, toch = false): number | null {
+  if (toch) db.prepare("DELETE FROM settings WHERE key = ?").run(uitNaam(userId, soort));
+  return heeft(userId, soort) ?? (blocked() || getSetting(uitNaam(userId, soort)) === "1" ? null : maak(userId, soort, zeg(userId, NAAM[soort])));
 }
-export function stopRooster(userId: number) {
-  const id = heeftRooster(userId); setSetting(uitNaam(userId, "rooster"), "1"); if (id) db.prepare("DELETE FROM calendars WHERE id = ? AND user_id = ?").run(id, userId);
+export function stopVanzelf(userId: number, soort: Eigen) {
+  const id = heeft(userId, soort); setSetting(uitNaam(userId, soort), "1"); if (id) db.prepare("DELETE FROM calendars WHERE id = ? AND user_id = ?").run(id, userId);
 }
 
 /** Vlak voor het verwijderen: haal je je verjaardagen of je diensten weg, dan komen ze niet vanzelf terug. */
 export function stoptVolgen(calendarId: unknown) {
   const v = db.prepare("SELECT user_id, soort FROM agenda_volgen WHERE calendar_id = ?").get(calendarId) as Pick<Volg, "user_id" | "soort"> | undefined;
-  if (v?.soort === "verjaardagen" || v?.soort === "rooster") setSetting(uitNaam(v.user_id, v.soort), "1");
+  if (v?.soort === "verjaardagen" || v?.soort === "rooster" || v?.soort === "oproep") setSetting(uitNaam(v.user_id, v.soort), "1");
 }
 
 const contactStand = new Map<number, string>();

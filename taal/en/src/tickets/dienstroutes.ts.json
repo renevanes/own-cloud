@@ -1,0 +1,12 @@
+{
+ "Je hebt weer gewoon storingsdienst": "You are on call again as usual",
+ "Je hebt die storingsdienst niet meer": "You are no longer on call then",
+ "Kies minstens één persoon voor de storingsdienst": "Choose at least one person for on call",
+ "Een ander dienst geven doet wie de groep beheert. Je kunt een beurt wel zelf overnemen.": "Only whoever manages the group can put someone else on call. You can take over a turn yourself.",
+ "Dit is al teruggedraaid": "This has already been undone",
+ "{0} geeft jou storingsdienst": "{0} put you on call",
+ "Dit kan alleen wie het overnam, of wie de groep beheert": "Only whoever took over, or whoever manages the group, can do this",
+ "{0} neemt storingsdienst van je over": "{0} takes over on call from you",
+ "Kies hooguit twee maanden tegelijk": "Choose two months at a time at most",
+ "Bij dit loket is geen storingsdienst": "This desk has no on-call rota"
+}

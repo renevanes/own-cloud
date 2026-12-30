@@ -33,6 +33,7 @@ export function stapZin(wie, { veld, van, naar, reden, zelf, heropend, wie: aan 
     return { nieuw: `${wie} legt het weer open voor iedereen`, bezig: `${wie} gaat verder`, wacht: `${wie} wacht op de melder`, extern: `${wie} wacht op een ander`, dicht: `${wie} sluit het` }[naar] ?? "";
   }
   if (veld === "wie") return naar === null ? `${wie} geeft het terug aan het loket` : naar && n === wie ? `${wie} pakt het op` : `${wie} geeft het aan ${n}`;
+  if (veld === "oproep") return naar === null ? "Oproep aan iedereen achter het loket" : `Oproep van de storingsdienst aan ${n}`;
   if (veld === "loket") return `${wie} zet het bij loket ${n}`;
   if (veld === "voorrang") return { 1: `${wie} zet de voorrang op direct`, 2: `${wie} zet de voorrang op hoog`, 3: `${wie} zet de voorrang op gewoon`, 4: `${wie} zet de voorrang op laag` }[naar];
   if (veld === "soort") return { storing: `${wie} maakt er een storing van`, vraag: `${wie} maakt er een vraag van`, probleem: `${wie} maakt er een probleem van`, wijziging: `${wie} maakt er een wijziging van` }[naar];

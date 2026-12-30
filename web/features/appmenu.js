@@ -22,15 +22,16 @@ function maak(_, delen) {
     zet(uitleg, scherm || !heet || tab === "meer" && diep ? "Uitleg over dit scherm" : `Uitleg over ${heet}`); uitleg.zet();
     menu.setAttribute("aria-label", heet ? `Menu van ${heet}` : "Menu");
   }
-  // Een app uit de winkel wordt pas opgehaald als je hem opent: komt zijn knop binnen terwijl het menu al openstaat, dan komt de regel erbij.
-  const later = new MutationObserver(vul);
-  knop.onclick = () => { vul(); menu.showModal(); knop.setAttribute("aria-expanded", "true"); if (tab === "deel") later.observe($("#tab-deel"), { childList: true, subtree: true }); };
+  // Een app uit de winkel wordt pas opgehaald als je hem opent, en Werk en Thuis laten hun knop pas zien als hun gegevens er zijn: komt die terwijl het
+  // menu al openstaat, dan komt de regel erbij.
+  const later = new MutationObserver(vul), kijk = () => { vul(); later.disconnect(); if (OP_SCHERM[tab]) later.observe($(`#tab-${tab}`), { childList: true, subtree: true, attributeFilter: ["hidden"] }); };
+  knop.onclick = () => { kijk(); menu.showModal(); knop.setAttribute("aria-expanded", "true"); };
   menu.addEventListener("close", () => { later.disconnect(); knop.setAttribute("aria-expanded", "false"); });
   // Naast het menu tikken sluit het, en een keuze ook.
   menu.addEventListener("click", (e) => { if (e.target === menu || e.target.closest("a, button")) menu.close(); });
   instellen.onclick = () => (keuzes.doe ? keuzes.doe() : (location.hash = keuzes.href));
 
-  return { /** Er staat een ander scherm. */ open(nu) { tab = nu; knop.setAttribute("aria-label", naam() ? `Menu van ${naam()}` : "Menu"); } };
+  return { /** Er staat een ander scherm. Wie heel snel is heeft het menu al open voor dat bekend is. */ open(nu) { tab = nu; knop.setAttribute("aria-label", naam() ? `Menu van ${naam()}` : "Menu"); if (menu.open) kijk(); } };
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */

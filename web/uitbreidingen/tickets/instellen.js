@@ -5,21 +5,22 @@ import { DAGEN, GEVOLG, HAAST, KORT, SOORT, TEKEN, VOORRANG } from "./woorden.js
 /** Hoe Tickets werkt, in een paar zinnen. */
 export const hoeWerktHet = ({ ds }) => ds.venster(`<h3>Zo werkt Tickets</h3><ol class="tk-hoe"><li>Iemand meldt iets of vraagt iets. Dat wordt een ticket met een nummer, en komt bij het loket dat erover gaat.</li>
   <li>Iemand achter dat loket pakt het op. Jullie praten erover in het ticket zelf, met bestanden erbij als dat helpt.</li><li>Hoe meer mensen er last van hebben en hoe meer haast het heeft, hoe hoger de voorrang. Bij elke voorrang hoort een afgesproken tijd. Die telt alleen onder werktijd, en staat stil zolang iemand op een antwoord wacht.</li>
-  <li>Is het opgelost, dan zegt wie het meldde of dat klopt. Zo niet, dan gaat het weer open.</li></ol><p class="muted">Alleen wie het meldde, wie meekijkt en wie achter het loket zit kan een ticket lezen. Zet de eigenaar een loket open voor klanten, dan lezen zij jullie antwoorden en de oplossing op een eigen pagina. Notities zien ze nooit.</p>`);
+  <li>Is er een storingsdienst, dan krijgt om de beurt iemand een oproep als er iets stukgaat terwijl het loket dicht is.</li><li>Is het opgelost, dan zegt wie het meldde of dat klopt. Zo niet, dan gaat het weer open.</li></ol><p class="muted">Alleen wie het meldde, wie meekijkt en wie achter het loket zit kan een ticket lezen. Zet de eigenaar een loket open voor klanten, dan lezen zij jullie antwoorden en de oplossing op een eigen pagina. Notities zien ze nooit.</p>`);
 
 /** Voor de eigenaar: loketten, waar mensen uit kiezen, afgesproken tijden, en wat er vanzelf gaat. */
 export function maakInstellen(ctx) {
-  const { st, ds, zet, esc, teken, dlg, melding } = ctx; let s = null; const vouw = { loketten: true, keuzes: false, buiten: false };
+  const { st, ds, zet, esc, teken, dlg, melding } = ctx; let s = null; const vouw = { loketten: true, keuzes: false, buiten: false, dienst: false };
   const uur = (m) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`, min = (t) => { const [u, m] = t.split(":").map(Number); return u * 60 + m; };
   const regel = (doe, id, ic, naam, klein) => `<li><button type="button" class="meer-row" data-doe="${doe}" data-id="${id}">${icoon(ic)}<span class="grow">${naam}<small>${klein}</small></span>${icoon("rechts", "chev")}</button></li>`;
   const wieZin = (l) => (l.wie.length ? esc(l.wie.slice(0, 3).join(", ")) + (l.wie.length > 3 ? ` en ${l.wie.length - 3} anderen` : "") : "Nog niemand");
-  async function html() {
-    if (!st.stand.eigenaar) throw new Error("Dit kan alleen de eigenaar van de cloud"); let klanten; [s, klanten] = await Promise.all([zet("/instellen", "GET"), ctx.buiten.blok()]); const r = s.regels;
+  async function html(open) {
+    if (!st.stand.eigenaar) throw new Error("Dit kan alleen de eigenaar van de cloud"); let klanten, dienst; [s, klanten, dienst] = await Promise.all([zet("/instellen", "GET"), ctx.buiten.blok(), ctx.dienst.blok()]); if (open in vouw && ctx.vak.innerHTML === "") for (const k in vouw) vouw[k] = k === open; const r = s.regels;
     const blok = (id, titel, teken_, in_) => `<details class="fold" data-nofold data-blok="${id}" data-teken="${teken_}" ${vouw[id] ? "open" : ""}><summary>${titel}</summary>${in_}</details>`;
     setTimeout(() => { for (const d of ctx.vak.querySelectorAll("[data-blok]")) d.ontoggle = () => { vouw[d.dataset.blok] = d.open; }; });
     return `<div class="tk-instel">${blok("loketten", "Loketten", "hulp", `<p class="muted tk-uitleg">Een loket is een groep mensen die ergens over gaat, zoals IT, personeelszaken of het gebouw.</p><ul class="files-acts">${s.loketten.map((l) => regel("loket", l.id, "personen", esc(l.naam), l.open ? `${wieZin(l)} · ${l.open} open` : wieZin(l))).join("")}</ul><button type="button" class="ghost" data-doe="loket">${icoon("plus")}Loket erbij</button>`)}
       ${blok("keuzes", "Waar mensen uit kiezen", "lijst", `<p class="muted tk-uitleg">Kant-en-klare meldingen en aanvragen, met de vragen en stappen die erbij horen.</p><ul class="files-acts">${s.keuzes.map((k) => regel("keuze", k.id, TEKEN[k.soort], esc(k.naam), esc(s.loketten.length > 1 ? `${s.loketten.find((l) => l.id === k.loket)?.naam ?? ""} · ${SOORT[k.soort]}` : SOORT[k.soort]))).join("")}</ul><button type="button" class="ghost" data-doe="keuze">${icoon("plus")}Keuze erbij</button>`)}
       ${blok("buiten", "Voor klanten en anderen", "wereld", klanten)}
+      ${blok("dienst", "Storingsdienst", "wekker", dienst)}
       <ul class="files-acts tk-los">${regel("tijden", "", "klok", "Afgesproken tijden", `${dagenZin(r.dagen)}, ${uur(r.van)} tot ${uur(r.tot)}`)}${regel("vanzelf", "", "bliksem", "Wat er vanzelf gaat", r.vanzelf ? "Een storing in je cloud wordt een ticket" : "Je cloud maakt zelf geen tickets")}</ul>
       <p class="tk-links"><button type="button" class="link" data-doe="hoe">Hoe werkt dit?</button><a href="#instellingen/rechten">Wie mag tickets oplossen</a></p></div>`;
   }

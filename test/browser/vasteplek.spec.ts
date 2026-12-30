@@ -72,6 +72,14 @@ for (const maat of ["smal", "computer"] as const) test(`achter de naam van de ap
   await naar(page, "#instellingen"); await page.getByRole("button", { name: "Uitloggen" }).click(); await expect(page.locator("#login")).toBeVisible();
 });
 
+test("wie het menu opent voor het scherm klaar is, krijgt de instellingen er alsnog bij", async ({ page, request }) => {
+  await request.put("/api/gebruik", { headers: kop, data: { soort: "zelfstandige" } }); await page.setViewportSize(MATEN.telefoon); await openOp(page, "#mail"); const menu = page.locator("#appMenu"), eerste = menu.locator(":is(a, button):visible").first();
+  // Het menu staat al open als het scherm nog wisselt.
+  await page.evaluate(() => { document.querySelector<HTMLElement>("#appMenuKnop")!.click(); location.hash = "#agenda"; }); await expect(eerste).toHaveText("Instellingen van Agenda"); await page.keyboard.press("Escape"); await expect(menu).toBeHidden();
+  // De knop van Werk komt er soms later bij, of verdwijnt even: het menu volgt hem.
+  const zet = (weg: boolean) => page.evaluate((h) => { document.querySelector<HTMLElement>("#werkKeuzes")!.hidden = h; }, weg); await naarRust(page, "#werk"); await zet(true); await page.locator("#appMenuKnop").click(); await expect(eerste).toHaveText("Verversen"); await zet(false); await expect(eerste).toHaveText("Instellingen van Werk");
+});
+
 test("de assistent opent over het scherm waar je bent, en het zwevende icoon staat uit tot je het aanzet", async ({ page }) => {
   await page.setViewportSize(MATEN.telefoon); await openOp(page, "agenda"); const paneel = page.getByRole("dialog", { name: "Assistent" }), knop = page.locator("#assistentKnop");
   await knop.click(); await expect(paneel).toBeVisible(); expect(await page.evaluate(() => location.hash)).toBe("#agenda"); await page.goBack(); await expect(paneel).toBeHidden(); await expect(page.locator("#tab-agenda")).toBeVisible();
