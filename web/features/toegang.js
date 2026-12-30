@@ -7,6 +7,7 @@ import { datumTijd } from "/shared/weergave.js";
 import { foldSections } from "./fold.js";
 import { LOG as NAMENS, magZin } from "./namens.js";
 import { kort } from "./sleutels.js";
+import { techniekZin } from "./techniek.js";
 
 const PER_PAGINA = 10;
 const WAT = { calendar: "een agenda", album: "een album", file: "een bestand of map", tasklist: "een takenlijst", note: "een notitie", addressbook: "een adresboek", wiki: "een wikiruimte", ontvangen: "een map om iets in te zetten", boeken: "een boekingspagina", vragen: "een vragenlijst", klantpagina: "een klantpagina", bestellen: "een bestelformulier", tekenen: "een stuk om te ondertekenen", geheim: "een geheim", meekijken: "de eigen cloud, om mee te kijken", nabestaande: "gegevens met een nabestaande", prullenbak: "alles in de prullenbak", sleutels: "een sleutel voor een programma", apps: "een app", koppelingen: "een koppeling met een dienst", keuken: "een keukenscherm" };
@@ -119,6 +120,8 @@ export function createToegang({ api, esc, me, section }) {
       case "noodhulp-ja": return `${a} liet ${b} bij het beheer`;
       case "noodhulp-open": return `${a} kan bij het beheer, want de eigenaar reageerde niet`;
       case "noodhulp-stop": return `${a} stopte de noodhulp`;
+      case "techniek-doet": return techniekZin(a, r.detail);
+      case "techniek-grens": return `${a} wijzigde wat het technisch beheer extra mag kosten`;
       case "noodhulp-doet": return `${a} liet als noodhulp ${NOOD_DOET[r.detail] ?? "iets herstellen"}`;
       case "onderhoud": return `${a} ${ONDERHOUD[r.detail] ?? ONDERHOUD.keuze}`;
       case "webtaak-bij": return `${a} maakte een webtaak op ${r.detail}`;

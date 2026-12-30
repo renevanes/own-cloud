@@ -58,7 +58,7 @@ function maak({ esc, me, section, gezond, logUit, klapTelefoon }, delen) {
   const NODIG = { beheer: "openConsole", google: "openOnPhone", gmail: "openGmail", nieuws: "whatsNew", aanbieder: "openConsoleAt", abonnement: "openConsoleAt", hulpvraag: "openConsoleAt", starten: "openConsole" };
   const ALS = {
     eigenaar: () => !!me()?.owner, lid: () => !me()?.owner, kosten: () => !!me()?.costs, logboek: () => !!me()?.logboek, gasten: () => !!me()?.gasten, klant: () => !!me()?.klant && !!info.console, app: () => !!phone, browser: () => !phone,
-    noodhulp: () => !!me()?.noodhulp,
+    noodhulp: () => !!me()?.noodhulp, techniek: () => !!me()?.techniek,
     groep: () => !!me()?.groepen?.length,
     kinderen: () => !!me()?.kinderen,
     vertrek: () => !!me()?.vertrek, veiligwerken: () => !!me()?.veiligwerken,

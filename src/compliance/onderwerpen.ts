@@ -49,7 +49,7 @@ export const ONDERWERPEN: Onderwerp[] = [
     voorstel: "",
     maanden: 6, naar: ["toegang", "Wie heeft toegang"], iso: "5.15 5.16 5.18 8.3", avg: "25 32", cbw: "i", soc2: "CC6.2,CC6.3", privacy: "A.3" },
   { id: "beheer", groep: "toegang", naam: "Beheer van de cloud", wat: "Wie de cloud beheert kan veel. Daarom is dat er zo weinig mogelijk, en is te zien wat die doet.",
-    vast: ["Eén persoon is eigenaar. Wat die aan mensen, rechten en regels wijzigt, komt in het logboek.", "Sleutels van aanbieders staan versleuteld in je cloud en komen niet terug op het scherm."],
+    vast: ["Eén persoon is eigenaar. Wat die aan mensen, rechten en regels wijzigt, komt in het logboek.", "Sleutels van aanbieders staan versleuteld in je cloud en komen niet terug op het scherm.", "Een technisch beheerder regelt servers en back-ups, en kan niet bij de gegevens van mensen."],
     naar: ["noodhulp", "Noodhulp"], iso: "8.2 8.18", avg: "32", cbw: "i", soc2: "CC6.1,CC6.3", privacy: "A.3" },
   { id: "toestellen", groep: "toegang", naam: "Telefoons en computers", wat: "Een toestel dat kwijt is, mag geen open deur zijn.",
     vast: ["Een toestel sluit je op afstand af. Zodra het weer verbinding heeft, wist het zelf wat de app bewaarde.", "Wat de app offline bewaart, staat versleuteld op het toestel."],

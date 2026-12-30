@@ -14,6 +14,7 @@ import { heeftKinderen } from "./gezin/stil.js";
 import { overgezet } from "./bedrijfover/routes.js";
 import { bewaarDagen, KORTST } from "./prullenbak.js";
 import { noodhulp } from "./noodhulp/stand.js";
+import { technisch } from "./techniek/stand.js";
 import { vertrekGevraagd } from "./vertrek/index.js";
 import { GEDRAGEN } from "./gedragen.js";
 import { regels } from "./inlogregels.js";
@@ -39,6 +40,7 @@ export const overMij = (id: number, persoon: number) => ({
   ...(id === OWNER_ID && gebruik() === "bedrijf" ? { bedrijf: true } : {}),
   ...(bewaarDagen(id) > KORTST ? { prullenbak: bewaarDagen(id) } : {}),
   ...(noodhulp()?.user_id === id ? { noodhulp: true } : {}),
+  ...(persoon !== OWNER_ID && technisch(persoon) ? { techniek: true } : {}),
   groepen: groepenVan(id).map((g) => ({ id: g.id, naam: g.naam, soort: g.soort })),
   ...(heeftKinderen(persoon) ? { kinderen: true } : {}),
   ...(samenAan() && !gast(persoon) ? { veiligwerken: true } : {}),
