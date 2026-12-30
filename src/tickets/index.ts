@@ -103,7 +103,7 @@ export async function ticketRoutes(app: FastifyInstance) {
     begin(); const ik = uid(req), mijn = mijnLoketten(ik), nu = Date.now(), tel = (w: string, ...p: unknown[]) => db.prepare(`SELECT COUNT(*) FROM tickets t WHERE ${w}`).pluck().get(...p) as number, bij = mijn.join(",") || "-1", r = regels();
     return { eigenaar: ik === OWNER_ID, helpt: mijn.length > 0 || tel(`t.wie = ? AND t.stand IN ${OPEN}`, ik) > 0, loketten: loketten().map((l) => ({ id: l.id, naam: l.naam, uitleg: l.uitleg, mijn: mijn.includes(l.id) })), keuzes: keuzes().filter((k) => loket(k.loket)?.weg === 0).map(({ volgorde: _v, weg: _w, stappen: _s, ...k }) => k),
       tel: { mijn: tel(`t.melder = ? AND t.stand IN ${OPEN}`, ik), antwoord: tel("t.melder = ? AND t.stand IN ('wacht','opgelost')", ik), vrij: tel(`t.loket IN (${bij}) AND t.wie IS NULL AND t.stand IN ${OPEN}`), vanMij: tel(`t.wie = ? AND t.stand IN ${OPEN}`, ik), laat: tel(`(t.wie = ? OR (t.wie IS NULL AND t.loket IN (${bij}))) AND t.stand IN ${OPEN} AND t.klaar_voor < ?`, ik, nu), akkoord: akkoordVoor(ik).length },
-      kiesbaar: kiesbaar(ik), klaar: r.klaar, reageer: r.reageer, wiki: onderdeelAan("wiki", ik), mensen: mijn.length ? mensen().filter((m) => m.id !== ik) : [] };
+      kiesbaar: kiesbaar(ik), klaar: r.klaar, reageer: r.reageer, wiki: onderdeelAan("wiki", ik), mensen: mensen().filter((m) => m.id !== ik) };
   });
 
   type Vraag = { Querystring: { van?: string; stand?: string; loket?: number; soort?: Soort; q?: string; aantal?: number; vanaf?: number; sorteer?: string } };

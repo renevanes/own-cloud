@@ -3,7 +3,8 @@ import { runtime } from "../cluster/runtime.js";
 import { db } from "../db.js";
 import { onderdeelAan } from "../gebruik/index.js";
 import { groep, groepenVan, isGroepslid, ledenVan } from "../groepen/index.js";
-import { heeftRecht, metRecht } from "../rollen/index.js";
+import { rechtVoor } from "../rechten/stand.js";
+import { metRecht } from "../rollen/index.js";
 import { vertaalBericht } from "../taal/berichten.js";
 import { taalVoor } from "../taal/gebruiker.js";
 import { fout, mensen, naam } from "../team/mensen.js";
@@ -40,9 +41,9 @@ export const loket = (id: number) => db.prepare("SELECT * FROM ticket_loketten W
 /** De groep achter het loket. Bestaat die niet meer, dan komt het bij de eigenaar en wie het recht heeft: er blijft nooit iets liggen waar niemand bij kan. */
 const groepVan = (l: Loket) => (l.groep_id !== null && groep(l.groep_id) ? l.groep_id : null);
 export const behandelaars = (l: Loket): number[] => { const g = groepVan(l), kan = new Set(mensen().map((m) => m.id)); return (g === null ? metRecht("tickets") : ledenVan(g).map((x) => x.id)).filter((id) => kan.has(id)); };
-export const zitAchter = (ik: number, l: Loket) => { const g = groepVan(l); return g === null ? heeftRecht(ik, "tickets") : isGroepslid(g, ik); };
+/** Zonder groep: de eigenaar en wie het recht kreeg. Noodhulp telt niet mee, want in een ticket staat wat mensen aan elkaar schrijven. */
+export const zitAchter = (ik: number, l: Loket) => { const g = groepVan(l); return g === null ? ik === OWNER_ID || rechtVoor(ik, "recht-tickets")?.mag === true : isGroepslid(g, ik); };
 export const mijnLoketten = (ik: number) => alle().filter((l) => zitAchter(ik, l)).map((l) => l.id);
-export const zonderEigenLoket = (ik: number) => !groepenVan(ik).length && !heeftRecht(ik, "tickets");
 
 export const keuzes = (ook = false) => (db.prepare(`SELECT * FROM ticket_keuzes ${ook ? "" : "WHERE weg = 0"} ORDER BY volgorde, id`).all() as (Omit<Keuze, "vragen" | "stappen"> & { vragen: string; stappen: string })[]).map((k): Keuze => ({ ...k, vragen: JSON.parse(k.vragen), stappen: JSON.parse(k.stappen) }));
 export const keuze = (id: number | null) => (id === null ? undefined : keuzes(true).find((k) => k.id === id));
