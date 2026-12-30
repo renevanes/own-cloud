@@ -36,7 +36,7 @@ export const BEPAALT = [
   ["kastje", "zekerheid", "Een schijf aan je kastje is een tweede plek voor je gegevens."],
   ["kastjes", "zekerheid", "Een kopie op je kastje telt mee als eigen plek, los van elke cloud."],
   ["afspraken", "kastjes", "Een regel bepaalt hoelang je kastje thuis bewaart wat uit je cloud verdween."],
-  ["kastjes", "thuiskopie", "Bij Kastjes thuis kies je een kastje dat een kopie van je cloud bewaart. Bij Kopie thuis regel je dat voor een NAS of telefoon."],
+  ["kastjes", "thuiskopie", "Een kopie kan op een kastje, bij Kastjes thuis, of op je NAS of telefoon, bij Kopie thuis."],
   ["thuiskopie", "zekerheid", "Een kopie thuis telt mee als eigen plek, los van elke cloud."],
   ["telefoon", "thuiskopie", "Bij Telefoon zet je een kopie op je telefoon aan. Bij Kopie thuis zie je op welke telefoons er een staat."],
   ["toestellen", "thuiskopie", "Sluit je een telefoon af, dan gooit de app ook de kopie op die telefoon weg."],
