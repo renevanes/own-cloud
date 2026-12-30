@@ -58,7 +58,7 @@ export async function computerDavRoutes(app: FastifyInstance) {
     s.addHook("onRequest", async (req) => { const c = wieVraagt(req); if (!c) throw fail(401, "Deze computer is niet meer gekoppeld. Koppel hem opnieuw."); req.computer = c;
       if (!regels.rechten.programma(c.user_id, ["bestanden"]).length) throw fail(403, "Bestanden op je computer bijhouden staat voor jou uit. De eigenaar van de cloud kan dat veranderen."); });
     const kijkt = (req: FastifyRequest) => ["GET", "HEAD"].includes(req.method) || /\/(?:stand|boom)$/.test(req.routeOptions.url ?? "");
-    s.addHook("preHandler", async (req, reply) => { const why = kijkt(req) ? null : blocked(); if (why) return reply.code(503).header("Retry-After", "30").send({ error: why }); const stop = kijkt(req) ? null : tegengehouden(ik(req)); if (stop) throw fail(423, stop); });
+    s.addHook("preHandler", async (req, reply) => { const why = kijkt(req) ? null : blocked(); if (why) return reply.code(503).header("Retry-After", "30").send({ error: why }); const stop = kijkt(req) ? null : tegengehouden(ik(req)); if (stop) return reply.code(423).send({ error: stop, rem: true }); });
     s.addHook("preHandler", (req, _reply, klaar) => { const c = req.computer!; alsProgramma({ soort: "computer", id: c.id, naam: c.naam, user: c.user_id }, klaar); });
     const ik = (req: FastifyRequest) => req.computer!.user_id;
     const mag = (req: FastifyRequest, id: number, wat: "lezen" | "write" | "beheer") => {

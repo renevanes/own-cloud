@@ -26,7 +26,7 @@ function maak({ api, esc, section, houdBij }) {
   const kop = (k) => (k.stand === "rem" ? "Je bestanden worden onleesbaar gemaakt" : som(k.wat.weg) + som(k.wat.leeg) >= som(k.wat.anders) ? "Er is ineens veel weg" : "Er is ineens veel veranderd");
   const vraag = (k) => `<div class="noodhulp-vak" role="alert"><h3>${kop(k)}</h3><p>${esc(wanneer(k))}${k.postvak ? `, in ${esc(k.postvak)}` : ""}</p>${namen(k)}
     ${k.stand === "rem" ? "<p>Je cloud houdt nu tegen wat je computers en gekoppelde mappen veranderen. Haal de computer waar dit op gebeurt van het internet.</p>" : ""}${wat(k)}${nietAlles(k)}
-    ${k.stand === "rem" && k.door.some((x) => x.los) ? '<p class="muted">Bij terugzetten gaat die computer of map los van je cloud. Maak hem eerst schoon en koppel hem dan opnieuw.</p>' : ""}
+    ${k.stand === "rem" && k.door.some((x) => x.los) ? '<p class="muted">Bij terugzetten gaat die computer of map los van je cloud. Maak hem eerst schoon en koppel hem dan opnieuw, met een lege map.</p>' : ""}
     <div class="row"><button type="button" class="ghost" data-klopt="${k.id}">Dit klopt</button><button type="button" class="primary" data-terug="${k.id}">Alles terugzetten</button></div></div>`;
   const loopt = (k) => `<div class="noodhulp-vak" role="status"><h3>Bezig met terugzetten</h3><p>${esc(k.terug ? `Al ${nf(k.terug)} dingen staan weer waar ze stonden.` : "Dit kan even duren. Je kunt gewoon verder.")}</p></div>`;
   const eerder = (k) => `<li>${icoon(k.stand === "terug" ? "terugdraai" : "vink")}<span class="grow">${esc(wanneer(k))}<small>${esc(k.stand === "terug" ? `${nf(k.terug)} dingen teruggezet` : "Dit klopte")}</small></span></li>`;

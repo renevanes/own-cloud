@@ -142,6 +142,19 @@ test("veel tegelijk weg: eerst vragen, terugzetten kan, en anders gaat het naar 
   const weg = fs.readdirSync(plek(".eigencloud/weg"), { recursive: true }).filter((p) => String(p).includes("stuk ")); assert.equal(weg.length, 60, "hier nog te vinden bij Weggehaald");
 });
 
+test("veel tegelijk veranderd: eerst vragen; en houdt de cloud deze computer tegen, dan wacht het programma op jouw antwoord", async () => {
+  const foto = (i: number) => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from(`foto ${i} `.repeat(300))]), naam = (i: number) => plek(`Beelden/${i}.jpg`), ruis = () => crypto.randomBytes(3000);
+  fs.mkdirSync(plek("Beelden")); for (let i = 0; i < 60; i++) fs.writeFileSync(naam(i), foto(i));
+  await gelijk("beelden"); const paar = (await pc("stand")).paren[0].id, wolk = async () => { const d = await daar(); return Array.from({ length: 60 }, (_, i) => d.get(`Beelden/${i}.jpg`)?.sha256).filter((s, i) => s === sha(foto(i))).length; };
+  for (let i = 0; i < 60; i++) fs.writeFileSync(naam(i), ruis());
+  const v = await tot("vraag", async () => { const x = (await pc("stand")).paren[0].vragen?.[0]; return x?.aantal === 60 && x; }); assert.equal(v.richting, 2); assert.equal(await wolk(), 60, "in de cloud is er nog niets veranderd");
+  await pc("beslis", { paar, richting: 2, weg: false }); await gelijk("teruggezet"); for (let i = 0; i < 60; i++) assert.ok(fs.readFileSync(naam(i)).equals(foto(i)), `foto ${i}`);
+  // Wie nooit vragen wil: dan houdt de cloud het tegen.
+  await pc("instellen", { vraag: 0 }); for (let i = 0; i < 60; i++) fs.writeFileSync(naam(i), ruis());
+  await tot("tegengehouden", async () => (await pc("stand")).paren[0].probleem === "tegen"); assert.ok(await wolk() > 0, "niet alles is veranderd"); const [k] = (await web("GET", "/api/ineens")).keren; assert.equal(k.stand, "rem");
+  await web("POST", `/api/ineens/${k.id}`, { doe: "klopt" }); await gelijk("daarna gewoon verder", 150); assert.equal(await wolk(), 0); await pc("instellen", { vraag: 50 });
+});
+
 test("een map van deze computer erbij, en een map die een ander deelt om te bekijken", async () => {
   const docs = path.join(thuis, "Documenten"); fs.mkdirSync(path.join(docs, "Belasting"), { recursive: true }); fs.writeFileSync(path.join(docs, "Belasting", "2026.txt"), "aangifte");
   await assert.rejects(pc("erbij", { map: 0, pad: path.join(hier, "Ander") }), /binnen/); await assert.rejects(pc("erbij", { nieuw: "Alles", pad: thuis }), /geenmap|binnen/);

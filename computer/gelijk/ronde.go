@@ -40,6 +40,7 @@ type ronde struct {
 	vragen    []Vraag
 	diep      int
 	anders    map[*Knoop]map[string]*Knoop
+	verschil  [2][]verschil // aan één kant veranderd: naar de cloud, en naar deze computer
 }
 
 // Ronde legt beide kanten naast elkaar en doet wat kan. Wat tijd kost (inhoud halen en sturen) komt in de rij; Neem en Klaar doen de rest.
@@ -49,6 +50,9 @@ func (p *Paar) Ronde(ctx context.Context) (straks time.Duration, err error) {
 	p.straks = time.Time{}
 	if err := p.verwerk(); err != nil {
 		return 0, err
+	}
+	if p.tegen.After(p.nu()) {
+		p.opnieuw(p.tegen)
 	}
 	if err := p.onzeMap(); err != nil {
 		return 0, err
@@ -152,6 +156,9 @@ func (p *Paar) Ronde(ctx context.Context) (straks time.Duration, err error) {
 	}
 	slices.SortFunc(p.toe.Missers, func(a, b Misser) int { return strings.Compare(a.Pad, b.Pad) })
 	stil := len(p.taken) == 0 && len(p.loopt) == 0 && p.straks.IsZero() && !r.vers
+	if stil {
+		p.houdt = false
+	}
 	p.toe.Gelijk = stil && r.stop == nil && len(p.mis) == 0 && len(r.vragen) == 0
 	if p.toe.Gelijk {
 		p.toe.Eerst = false
@@ -196,6 +203,9 @@ func (p *Paar) meld(err error) {
 	}
 	if p.toe.Probleem == "" && err != nil && schijfVol(err) {
 		p.toe.Probleem = "schijfvol"
+	}
+	if p.toe.Probleem == "" && p.houdt {
+		p.toe.Probleem = "tegen"
 	}
 }
 func (p *Paar) opnieuw(t time.Time) {
@@ -1472,6 +1482,131 @@ func (r *ronde) inhoud() {
 		}
 	}
 	loop(r.p.Map)
+	r.remAnders(InCloud)
+	r.remAnders(Hier)
+}
+
+// verschil is een bestand met een andere inhoud, terwijl het aan de andere kant nog is zoals het was.
+type verschil struct {
+	n   *Knoop
+	c   cloud.Rij
+	sha string // van het bestand op deze computer
+}
+
+// remAnders houdt tegen wat ineens te veel tegelijk een andere inhoud krijgt. Gijzelsoftware op deze computer komt zo niet in de cloud, en wat iemand
+// in de cloud vernielt niet op deze computer. Elk bestand telt één keer per uur, hoe vaak je het ook bewaart.
+func (r *ronde) remAnders(kant int) {
+	p, l, nu := r.p, r.verschil[kant], r.p.nu()
+	p.mu.Lock()
+	keus, terug := p.keus[kant+2], p.terug[kant+2]
+	p.keus[kant+2], p.terug[kant+2] = nil, false
+	p.mu.Unlock()
+	if len(keus) > 0 && !terug {
+		p.vrij[kant] = nu.Add(time.Hour) // wat er van hetzelfde nog achteraan komt, hoeft niet weer te vragen
+	}
+	if p.over[kant] == nil {
+		p.over[kant] = map[int64]time.Time{}
+	}
+	over := p.over[kant]
+	maps.DeleteFunc(over, func(_ int64, t time.Time) bool { return nu.Sub(t) > time.Hour })
+	n := len(over)
+	for i, v := range l {
+		id := v.c.ID
+		if keus[id] {
+			x := *v.n.e
+			x.Vraagt = ""
+			if terug {
+				x.Vraagt = "nee"
+			}
+			l[i].n.e = p.g.Zet(x)
+		}
+		if _, al := over[id]; !al && v.n.e.Vraagt != "nee" {
+			n++
+		}
+	}
+	grens := p.regels().Vraag
+	vragen := grens > 0 && !p.vrij[kant].After(nu)
+	vraag := Vraag{Richting: kant + 2, ids: map[int64]bool{}}
+	for _, v := range l {
+		if r.stop != nil {
+			return
+		}
+		_, al := over[v.c.ID]
+		switch {
+		case v.n.e.Vraagt == "nee":
+			r.andersTerug(kant, v)
+		case vragen && !al && (n > grens || v.n.e.Vraagt == "?"):
+			if v.n.e.Vraagt == "" {
+				x := *v.n.e
+				x.Vraagt = "?"
+				v.n.e = p.g.Zet(x)
+			}
+			vraag.Aantal++
+			vraag.ids[v.c.ID] = true
+			if len(vraag.Voorbeelden) < 5 {
+				vraag.Voorbeelden = append(vraag.Voorbeelden, p.toon(v.n))
+			}
+		default:
+			if !al {
+				over[v.c.ID] = nu
+			}
+			r.andersDoor(kant, v)
+		}
+	}
+	if vraag.Aantal > 0 {
+		r.vragen = append(r.vragen, vraag)
+	}
+}
+
+// andersDoor: de andere inhoud gaat ook naar de andere kant.
+func (r *ronde) andersDoor(kant int, v verschil) {
+	p, n, c := r.p, v.n, v.c
+	if kant == InCloud {
+		r.stuurOver(n, c, v.sha)
+	} else if klaar := r.gehaald(c, p.toon(n)); klaar != "" {
+		r.leg(n, c, klaar)
+	}
+}
+
+// andersTerug: de kant die niet veranderde, wint. Van de andere inhoud blijft er één bewaard: hier bij wat weggehaald is, en in de cloud als eerdere versie.
+func (r *ronde) andersTerug(kant int, v verschil) {
+	p, n, c := r.p, v.n, v.c
+	if kant == Hier && p.schrijven {
+		r.stuurOver(n, c, v.sha)
+		return
+	}
+	klaar := r.gehaald(c, p.toon(n))
+	if klaar == "" {
+		return
+	}
+	m := n.ouder
+	if kant == Hier { // in deze map mag je alleen kijken: allebei bewaren
+		if r.opzij(n) {
+			r.plaats(m, c, klaar)
+		}
+		return
+	}
+	naam := p.toon(n)
+	if err := p.nogZo(n); err != nil {
+		r.foutSchijf(sleutelID(c.ID), naam, err)
+		return
+	}
+	if _, err := p.naarWeg(p.padVan(n), naam); err != nil {
+		r.foutSchijf(sleutelID(c.ID), naam, err)
+		return
+	}
+	r.verhang(n, p.park, n.naam)
+	r.vergeet(c.ID)
+	r.plaats(m, c, klaar)
+}
+func (r *ronde) stuurOver(n *Knoop, c cloud.Rij, sha string) {
+	p := r.p
+	if n.e.Komt != sha {
+		x := *n.e
+		x.Komt = sha
+		n.e = p.g.Zet(x)
+	}
+	r.taak(&taak{soort: zet, sleutel: sleutelID(c.ID), pad: p.padVan(n), toon_: p.toon(n), grootte: n.grootte, knoop: n, rij: c, sha: sha})
 }
 
 // Een bestand dat aan beide kanten staat.
@@ -1488,9 +1623,9 @@ func (r *ronde) zelfde(n *Knoop, c cloud.Rij) {
 		e = n.e
 	}
 	if sha == c.Sha {
-		if sha != e.Sha || e.Komt != "" {
+		if sha != e.Sha || e.Komt != "" || e.Vraagt != "" {
 			x := *e
-			x.Komt = ""
+			x.Komt, x.Vraagt = "", ""
 			x.Sha, x.Mtime, x.Grootte, x.Inode = sha, n.mtime, n.grootte, n.inode
 			n.e = p.g.Zet(x)
 		}
@@ -1500,26 +1635,20 @@ func (r *ronde) zelfde(n *Knoop, c cloud.Rij) {
 		return
 	}
 	if c.Sha == e.Sha && p.schrijven {
-		if e.Komt != sha {
-			x := *e
-			x.Komt = sha
-			n.e = p.g.Zet(x)
-		}
-		r.taak(&taak{soort: zet, sleutel: sleutelID(c.ID), pad: p.padVan(n), toon_: p.toon(n), grootte: n.grootte, knoop: n, rij: c, sha: sha})
+		r.verschil[InCloud] = append(r.verschil[InCloud], verschil{n, c, sha})
 		return
 	}
-	klaar := r.gehaald(c, p.toon(n))
-	if klaar == "" {
+	if sha == e.Sha && (e.Komt == "" || e.Vraagt == "nee") {
+		r.verschil[Hier] = append(r.verschil[Hier], verschil{n, c, sha})
 		return
 	}
-	if sha != e.Sha || e.Komt != "" { // beide kanten veranderden (of dat weten we niet zeker): allebei bewaren
+	// Beide kanten veranderden (of dat weten we niet zeker): allebei bewaren.
+	if klaar := r.gehaald(c, p.toon(n)); klaar != "" {
 		m := n.ouder
 		if r.opzij(n) {
 			r.plaats(m, c, klaar)
 		}
-		return
 	}
-	r.leg(n, c, klaar)
 }
 
 // Een bestand dat we nog niet kennen.
@@ -1730,7 +1859,7 @@ func sleutelPad(pad string) string { return "/" + pad }
 // mag: is dit net misgegaan, dan wachten we even.
 func (r *ronde) mag(sleutel string) bool {
 	m := r.p.mis[sleutel]
-	return m == nil || !m.Tot.After(r.p.nu())
+	return !r.p.tegen.After(r.p.nu()) && (m == nil || !m.Tot.After(r.p.nu()))
 }
 func (r *ronde) fout(sleutel, pad, code, bericht string, wacht time.Duration) {
 	r.p.misser(sleutel, pad, code, bericht, wacht)
@@ -1757,6 +1886,9 @@ func (r *ronde) foutCloud(sleutel, pad string, err error) {
 func (p *Paar) foutCloud(sleutel, pad string, err error) (stop, vers bool) {
 	c := cloud.Code(err)
 	switch {
+	case cloud.Tegengehouden(err): // dit gaat niet over dit ene bestand: even alles laten rusten
+		p.tegen, p.houdt = p.nu().Add(time.Minute), true
+		p.opnieuw(p.tegen)
 	case c == 401 || cloud.Tijdelijk(err):
 		return true, false
 	case c == 404 || c == 409 || c == 422:

@@ -101,6 +101,9 @@ func (p *Paar) lever(u uitslag) {
 	p.mu.Lock()
 	u.t.af = true
 	p.klaar = append(p.klaar, u)
+	if cloud.Tegengehouden(u.err) {
+		p.taken = nil // de rest hoeft het nu niet te proberen
+	}
 	p.mu.Unlock()
 }
 
@@ -130,6 +133,9 @@ func (p *Paar) verwerk() error {
 			}
 			p.hashes[p.afdruk2(t)] = u.sha
 		}
+		if u.err == nil && t.knoop != nil && t.soort != rekent && !p.tegen.After(p.nu()) {
+			p.houdt = false // de cloud neemt weer aan wat hier verandert; wat net tegelijk nog lukte, zegt dat niet
+		}
 		if u.err == nil {
 			switch t.soort {
 			case stuur:
@@ -141,7 +147,7 @@ func (p *Paar) verwerk() error {
 			case zet:
 				if e := p.g.alles[u.rij.ID]; e != nil {
 					x := *e
-					x.Komt = ""
+					x.Komt, x.Vraagt = "", ""
 					x.Sha, x.Grootte, x.Mtime, x.Inode = u.sha, t.knoop.grootte, t.knoop.mtime, t.knoop.inode
 					p.g.Zet(x)
 					p.boom.Zet(u.rij)

@@ -22,6 +22,7 @@ type Fout struct {
 	Bericht string `json:"error"`
 	Rij     *Rij   `json:"rij"` // wat er nu staat
 	Tot     *int64 `json:"tot"` // bij een bestand in stukken: hoever we zijn
+	Rem     bool   `json:"rem"` // de cloud houdt alles van deze computer tegen, niet alleen dit bestand (src/ineens)
 }
 
 func (f *Fout) Error() string { return f.Bericht }
@@ -35,6 +36,12 @@ func Code(err error) int {
 		return f.Code
 	}
 	return 0
+}
+
+// Tegengehouden: er worden ineens veel bestanden onleesbaar, en de cloud wacht op een antwoord van de persoon zelf.
+func Tegengehouden(err error) bool {
+	var f *Fout
+	return errors.As(err, &f) && f.Rem
 }
 
 // Tijdelijk: later nog eens proberen heeft zin.

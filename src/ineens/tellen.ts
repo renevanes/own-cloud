@@ -29,10 +29,12 @@ const per = new Map<number, Stand>();
 export const MINST = 100, STUK = 20;
 export const bron: { kijk: (user: number) => void } = { kijk: () => {} };
 const straks = new Set<number>();
-function wek(user: number) {
+const nuKijken = (user: number) => { try { bron.kijk(user); } catch (e) { console.error("ineens veel:", (e as Error).message); } };
+function wek(user: number, meteen: boolean) {
+  // We zitten midden in het schrijven: pas daarna kijken. Worden bestanden onleesbaar, dan telt elke tel; bij de rest is één keer per seconde genoeg.
+  if (meteen) setImmediate(nuKijken, user);
   if (straks.has(user)) return;
-  // We zitten midden in het schrijven: pas daarna kijken, en bij duizend tegelijk één keer per seconde.
-  straks.add(user); setTimeout(() => { straks.delete(user); try { bron.kijk(user); } catch (e) { console.error("ineens veel:", (e as Error).message); } }, 1000).unref();
+  straks.add(user); setTimeout(() => { straks.delete(user); nuKijken(user); }, 1000).unref();
 }
 
 export function tel(user: number, wat: Wat, soort: string, nu = Date.now()) {
@@ -42,7 +44,7 @@ export function tel(user: number, wat: Wat, soort: string, nu = Date.now()) {
   for (const x of [t, s.los]) x[wat][soort] = (x[wat][soort] ?? 0) + 1;
   const p = programma(); if (p && s.door.size < 10) s.door.set(`${p.soort}:${p.id}`, p);
   const { alles } = laatsteUur(user, nu);
-  if (som(alles.stuk) >= STUK || som(alles.weg) + som(alles.anders) >= MINST || som(alles.leeg) >= MINST) wek(user);
+  if (som(alles.stuk) >= STUK || som(alles.weg) + som(alles.anders) >= MINST || som(alles.leeg) >= MINST) wek(user, wat === "stuk" && som(alles.stuk) === STUK);
 }
 /** Alles van het laatste uur, en wanneer het begon. */
 export function laatsteUur(user: number, nu = Date.now()): { alles: Telling; van: number } {

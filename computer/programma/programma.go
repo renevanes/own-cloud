@@ -28,7 +28,7 @@ type Instellingen struct {
 	Computer string         `json:"computer,omitempty"`
 	Wie      string         `json:"wie,omitempty"`
 	Paren    []gelijk.Keuze `json:"paren,omitempty"`
-	Vraag    int            `json:"vraag"`           // vanaf zoveel bestanden tegelijk weggooien eerst vragen; 0 = nooit
+	Vraag    int            `json:"vraag"`           // vanaf zoveel bestanden tegelijk weggooien of veranderen eerst vragen; 0 = nooit
 	Bewaar   int            `json:"bewaar"`          // dagen
 	Taal     string         `json:"taal"`            // nl, en, of leeg: die van de computer
 	Mee      bool           `json:"mee"`             // meestarten
