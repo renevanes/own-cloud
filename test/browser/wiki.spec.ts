@@ -74,6 +74,12 @@ test("met tickets: van een pagina een ticket maken, en van een ticket een pagina
   await expect(veld(ik)).toHaveText("Stekker eruit helpt."); await klaar(ik); expect((await vraag(ik, "GET", `/api/tickets/${t.id}`)).dingen.map((d: { titel: string }) => d.titel)).toEqual(["Scanner vastgelopen"]);
 });
 
+test("een pagina die nog binnenkomt heeft nog geen knoppen", async () => {
+  const r = await ruimte(ik, "Traag"), p = await maak(ik, r.id, "Boiler", "Staat op zolder."), pad = `**/api/wiki/paginas/${p.id}`; let laat = () => {}; const wacht = new Promise<void>((k) => { laat = k; });
+  await ik.context().route(pad, async (v) => { await wacht; await v.continue(); }); await naar(ik, `#deel/wiki/${p.id}`); await expect(ik.locator(".wiki-blad")).toBeVisible(); await expect(ik.locator(".wiki-kop [data-doe=menu]")).toBeHidden();
+  laat(); await menu(ik, "Labels"); await expect(dlg(ik)).toContainText("Labels"); await ik.keyboard.press("Escape"); await ik.context().unroute(pad);
+});
+
 test("samen: delen, tegelijk schrijven, een reactie, en wie alleen mag lezen", async ({ browser }) => {
   for (const n of ["Sanne", "Tim"]) await vraag(ik, "POST", "/api/users", { name: n, localpart: n.toLowerCase(), password: `${n.toLowerCase()}-password`, invite: false });
   const r = await ruimte(ik, "Ons huis"), p = await maak(ik, r.id, "Wifi", "Achter de tv."), uit = { wie: ik.locator("dialog[open]") }; await naar(ik, `#deel/wiki/r${r.id}`);
