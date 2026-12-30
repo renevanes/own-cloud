@@ -1,5 +1,16 @@
 [
   {
+    "version": "1.360",
+    "date": "2026-12-30",
+    "changes": [
+      "Er is een nieuwe app bij: Apparaten, voor bedrijven. Daarin staat wat jullie hebben, zoals laptops, telefoons, printers en sleutels: wie het heeft, tot wanneer er garantie op zit en wat ermee gebeurde.",
+      "Je hoeft niet alles over te typen: je neemt over welke toestellen je cloud al kent, of leest een lijst uit Excel in.",
+      "Is er iets stuk, dan maak je er met één tik een melding van. Met een etiket om te scannen kan dat ook bij de printer zelf.",
+      "Gaat iemand weg, dan blijft staan wat nog terug moet komen. Loopt een garantie bijna af, dan krijgt wie de apparaten beheert bericht in de app.",
+      "De hackoefening van je back-ups houdt je cloud niet meer op. Geeft een opslagplaats even geen antwoord, dan probeert hij het meteen nog een keer"
+    ]
+  },
+  {
     "version": "1.359",
     "date": "2026-12-30",
     "changes": [
