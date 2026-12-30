@@ -27,7 +27,7 @@ type Basis struct {
 	Nog     bool   `json:"w,omitempty"` // de cloud heeft tijdelijk een andere naam; de echte moet er nog heen
 	Vraagt  string `json:"v,omitempty"` // kreeg samen met veel andere ineens een andere inhoud: "?" wacht op een antwoord, "nee" moet weer worden zoals het was
 	Hol     int64  `json:"h,omitempty"` // dit bestand is hier leeg, of wordt dat zo; met dit nummer in zijn merk (zie leeg.go)
-	Sinds   int64  `json:"u,omitempty"` // zo lang staat de inhoud hier al, in seconden; alleen als er lege bestanden kunnen zijn
+	Sinds   int64  `json:"u,omitempty"` // zo lang staat de inhoud hier al, in seconden; alleen als er lege bestanden kunnen zijn. Met Hol erbij: misschien leeg, nog niet nagekeken
 }
 
 // wens is wat iemand in het venster koos voor een map, zolang het nog niet gedaan is.

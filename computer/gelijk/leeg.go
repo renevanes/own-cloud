@@ -234,7 +234,7 @@ func hoortErbij(m Merk, e *Basis) bool {
 // hoortBij: staat er op de plek van een bestand nu een leeg bestand, dan is het alleen hetzelfde als dat in zijn merk staat. Bij een gewoon
 // bestand geldt andere inhoud als een nieuwe versie; van een leeg bestand hebben we de inhoud niet, en die is ook nog gewoon in de cloud.
 func (r *ronde) hoortBij(n *Knoop, e *Basis) bool {
-	if r.p.inodes && n.inode == e.Inode && e.Hol != 0 {
+	if r.p.inodes && n.inode == e.Inode && e.Hol != 0 && e.Sinds == 0 {
 		return true
 	}
 	m, ok := r.merk(n)
@@ -425,9 +425,9 @@ func (r *ronde) vol(n *Knoop, c cloud.Rij) {
 	if n.los && n.grootte == 0 {
 		p.s.zetPin(p.padVan(n), pinGeen)
 	}
-	if e.Hol != 0 || e.Sinds == 0 { // iemand opende het, of het staat hier net
+	if e.Sinds == 0 { // het staat hier net
 		x := *e
-		x.Hol, x.Sinds = 0, p.nu().Unix()
+		x.Sinds = p.nu().Unix()
 		n.e = p.g.Zet(x)
 	}
 	if (!n.gemerkt || !n.afgevinkt) && !r.laat() {
@@ -454,9 +454,9 @@ func (r *ronde) maakLeeg(n *Knoop) {
 	if p.nietLeeg[e.ID].After(p.nu()) {
 		return
 	}
-	if e.Hol != e.ID {
+	if e.Hol != e.ID || e.Sinds == 0 {
 		x := *e
-		x.Hol = e.ID
+		x.Hol, x.Sinds = e.ID, max(e.Sinds, 1) // of het lukte staat pas vast als we het merk lazen
 		n.e = p.g.Zet(x)
 		e = n.e
 	}

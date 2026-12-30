@@ -155,7 +155,7 @@ func (p *Paar) verwerk() error {
 				if e := p.g.alles[u.rij.ID]; e != nil {
 					x := *e
 					x.Komt, x.Vraagt = "", ""
-					x.Sha, x.Grootte, x.Mtime, x.Inode, x.Sinds = u.sha, t.knoop.grootte, t.knoop.mtime, t.knoop.inode, 0
+					x.Sha, x.Grootte, x.Mtime, x.Inode, x.Hol, x.Sinds = u.sha, t.knoop.grootte, t.knoop.mtime, t.knoop.inode, 0, 0
 					p.g.Zet(x)
 					p.boom.Zet(u.rij)
 					p.gebeurd("gestuurd", t.toon_)

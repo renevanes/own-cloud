@@ -1652,6 +1652,15 @@ func (r *ronde) zelfde(n *Knoop, c cloud.Rij) {
 		r.zelfdeLeeg(n, c)
 		return
 	}
+	if e.Hol != 0 { // iemand opende het, of het leegmaken lukte niet
+		x := *e
+		x.Hol = 0
+		if x.Sinds <= 1 {
+			x.Sinds = p.nu().Unix()
+		}
+		n.e = p.g.Zet(x)
+		e = n.e
+	}
 	sha, ok := r.sha(n)
 	if !ok {
 		return
