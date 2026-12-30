@@ -26,6 +26,7 @@ const { postvakOpAdres } = await import("../../src/postvakken/toegang.js");
 const { vraag } = await import("../../src/gezin/kinderen.js");
 const { bron: stijlbron } = await import("../../src/stijlen/winkel.js"), { stijlwinkel } = await import("../helpers/stijlwinkel.js");
 const { sluitAf } = await import("../../src/nainbraak/start.js");
+const ineens = await import("../../src/ineens/tellen.js");
 const app = await buildApp();
 await (await import("../helpers/webtaakproef.js")).webtaakProef(app);
 /** De winkel met stijlen is dicht, behalve in de proef die er een opent; `null` sluit hem weer. */
@@ -43,6 +44,7 @@ app.post("/__test/reset", async () => {
   db.pragma("foreign_keys=OFF");
   for (const row of db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '%\\_fts%' ESCAPE '\\' AND name NOT LIKE '\\_%' ESCAPE '\\'").all() as { name: string }[]) db.prepare(`DELETE FROM "${row.name}"`).run();
   db.pragma("foreign_keys=ON");
+  for (const u of [...ineens.bezig()]) ineens.vergeet(u); // wat een vorige proef weggooide, telt niet mee
   verversEigenaar(); // een vorige proef kan de cloud hebben overgedragen
   setPassword("browser-test-password"); resetRateLimitsForTests(); // ook zonder de inlogpogingen van een vorige proef
   const token = createToken(undefined, "Chrome Linux");
