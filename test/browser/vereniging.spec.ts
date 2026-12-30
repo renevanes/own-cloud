@@ -1,6 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
 import { schermen } from "../helpers/hoogte.js";
-import { ADRES } from "./adres.js";
 import { vensterDicht } from "../helpers/vensterdicht.js";
 
 const fouten: string[] = [];
@@ -54,4 +53,34 @@ test("vereniging: beginnen, leden inlezen, wijzigen, opzeggen en het bestuur", a
   await page.setViewportSize({ width: 1280, height: 860 }); await sanne.setViewportSize({ width: 1280, height: 860 }); await sanne.goto("/#deel/vereniging/leden"); await expect(haar.locator(".vg-leden li")).toHaveCount(13); await beeld(sanne, "computer");
   await sanne.close(); expect(fouten).toEqual([]);
 });
-export { ADRES };
+
+/** Een afschrift zoals een bank het geeft. */
+const AFSCHRIFT = (dag: string, regels: [bedrag: string, naam: string, tekst: string][]) => `<?xml version="1.0"?><Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.08"><BkToCstmrStmt><Stmt><Acct><Id><IBAN>NL91ABNA0417164300</IBAN></Id></Acct>${regels.map(([b, n, t]) => `<Ntry><Amt Ccy="EUR">${b}</Amt><CdtDbtInd>CRDT</CdtDbtInd><BookgDt><Dt>${dag}</Dt></BookgDt><NtryDtls><TxDtls><RltdPties><Dbtr><Pty><Nm>${n}</Nm></Pty></Dbtr></RltdPties><RmtInf><Ustrd>${t}</Ustrd></RmtInf></TxDtls></NtryDtls></Ntry>`).join("")}</Stmt></BkToCstmrStmt></Document>`;
+
+test("contributie: innen, betalen, een afschrift ernaast leggen en een incasso", async ({ page, request }) => {
+  fouten.length = 0; expect((await request.post("/__test/reset")).ok()).toBeTruthy(); await page.setViewportSize({ width: 390, height: 780 }); await login(page); await stuur(page, "PUT", "/api/gebruik", { soort: "vereniging" });
+  const { id: v } = await stuur(page, "POST", "/api/vereniging", { naam: "Tennisclub De Bal", bestuur: [{ wie: 1, functie: 1 }, { wie: 1, functie: 2 }] }); await stuur(page, "POST", "/api/vereniging/inlezen", { v, tekst: LIJST, bewaar: true });
+  const { deze } = await stuur(page, "GET", "/api/vereniging"); for (const [i, bedrag] of [12000, 6000].entries()) { const s = deze.soorten[i]; await stuur(page, "PUT", `/api/vereniging/soorten/${s.id}`, { v, naam: s.naam, bedrag, vanaf: s.vanaf, tot: s.tot }); }
+  await page.goto("/#deel/vereniging/contributie"); await page.reload(); const vak = page.locator("[data-deel=vereniging]"), dlg = page.locator("#verenigingDlg"); await expect(vak).toContainText("Laat je cloud uitrekenen"); await beeld(page, "contributie-leeg", true);
+
+  // Innen: de cloud rekent het voor, en pas daarna staat het klaar.
+  await vak.locator("[data-doe=innen]").click(); await expect(dlg.locator("[data-uitkomst]")).toContainText("12 leden, samen"); await expect(dlg.locator("[name=naam]")).toHaveValue(/^Contributie \d{4}/); await beeld(page, "innen"); await dlg.locator("[name=soort]").selectOption("bedrag"); await dlg.locator("[name=bedrag]").fill("7,50"); await dlg.locator("[name=bedrag]").blur(); await expect(dlg.locator("[data-uitkomst]")).toContainText("€ 90,00");
+  await dlg.locator("[name=soort]").selectOption("contributie"); await expect(dlg.locator("[data-uitkomst]")).not.toContainText("€ 90,00"); await bewaar(page); await expect(vak.locator(".vg-posten li").first()).toBeVisible(); await expect(vak.locator(".vg-ronde")).toContainText("is binnen"); await beeld(page, "ronde", true);
+  // Eén lid betaalt contant; een betaalverzoek met QR-code kan pas met een rekening.
+  await vak.locator(".vg-posten button", { hasText: "Joost van Dekker" }).or(vak.locator(".vg-posten button").first()).first().click(); await beeld(page, "post"); await dlg.locator("[data-p=verzoek]").click(); await expect(dlg).toContainText("Vul bij de instellingen de rekening"); await page.keyboard.press("Escape"); await vensterDicht(page);
+  await stuur(page, "PATCH", "/api/vereniging", { v, gegevens: { iban: "NL91ABNA0417164300" } }); await vak.locator(".vg-posten button").first().click(); await expect(dlg.locator("[data-p=verzoek]")).toBeVisible(); const naam = await dlg.locator("h3").textContent(); await dlg.locator("[data-p=verzoek]").click(); await expect(dlg.locator(".vg-qr img")).toBeVisible(); await expect.poll(() => dlg.locator(".vg-qr img").evaluate((i) => (i as HTMLImageElement).naturalWidth)).toBeGreaterThan(20); await beeld(page, "verzoek"); await page.keyboard.press("Escape"); await vensterDicht(page);
+  await vak.locator(".vg-posten button").first().click(); await dlg.locator("[data-p=betaald]").click(); await dlg.locator("[name=hoe]").selectOption("contant"); await bewaar(page); await vak.locator("[name=toonp]").selectOption("betaald"); await expect(vak.locator(".vg-posten li")).toHaveCount(1); await expect(vak.locator(".vg-posten")).toContainText(naam!);
+  await vak.locator(".vg-posten button").first().click(); await dlg.locator("[data-weg]").click(); await dlg.locator("[data-weg]").click(); await expect(dlg.locator("[data-p=betaald]")).toBeVisible(); await dlg.locator("[data-p=anders]").click(); await dlg.locator("[data-alles]").click(); await dlg.locator("[name=reden]").fill("Blessure"); await beeld(page, "aanpassen"); await bewaar(page);
+
+  // Een afschrift: wat het kenmerk noemt gaat vanzelf goed, de rest komt op een lijstje.
+  const { items } = await stuur(page, "GET", `/api/vereniging/contributie/posten?v=${v}&aantal=50`), vandaag = (await stuur(page, "GET", "/api/vereniging")).deze.vandaag, [een, twee] = [items.find((p: any) => p.naam === "Piet de Vries"), items.find((p: any) => p.naam === "Lotte van der Berg")], euro = (n: number) => (n / 100).toFixed(2);
+  await page.goto("/#deel/vereniging/contributie"); const kies = page.waitForEvent("filechooser"); await vak.locator("[data-doe=afschrift]").click(); await (await kies).setFiles({ name: "afschrift.xml", mimeType: "text/xml", buffer: Buffer.from(AFSCHRIFT(vandaag, [[euro(een.open), "P. de Vries", `Contributie ${een.kenmerk}`], [euro(twee.open), "L van der Berg", "lidmaatschap"], ["15.00", "Oma", "gift voor de club"]])) });
+  await expect(page.locator("#melding")).toContainText("Eén betaling herkend"); await expect(vak.locator(".vg-bank li")).toHaveCount(2); await beeld(page, "uitzoeken", true); await vak.locator("[data-doe=klopt]").click(); await expect(vak.locator(".vg-bank li")).toHaveCount(1); await vak.locator("[data-doe=kiesLid]").click(); await dlg.locator("[name=zoek]").fill("mulder"); await expect(dlg.locator("[data-kies]")).toHaveCount(1); await beeld(page, "kieslid"); await dlg.locator("[name=zoek]").fill(""); await page.keyboard.press("Escape"); await vensterDicht(page); await vak.locator("[data-doe=niet]").click(); await expect(vak).toContainText("Elke betaling heeft een plek");
+
+  // Incasso: eerst het incassant-ID, dan een bestand om zelf bij de bank in te leveren.
+  const mulder = (await stuur(page, "GET", `/api/vereniging/leden?v=${v}&q=mulder`)).items[0].id; await stuur(page, "PATCH", `/api/vereniging/leden/${mulder}`, { wijze: "incasso", iban: "NL44RABO0123456789" }); const post = items.find((p: any) => p.lid === mulder); await stuur(page, "PATCH", `/api/vereniging/contributie/posten/${post.id}`, { wijze: "incasso", verval: vandaag });
+  await page.goto("/#deel/vereniging/contributie/incasso"); await expect(vak).toContainText("incassant-ID nodig"); await vak.locator("[data-doe=rekening]").click(); await dlg.locator("[name=incassant]").fill("NL12ZZZ123456780000"); await bewaar(page); await expect(vak.locator("#vgIncasso")).toContainText("Eén lid, samen"); await beeld(page, "incasso", true);
+  const bestand = page.waitForEvent("download"); await vak.locator("#vgIncasso button.primary").click(); expect((await bestand).suggestedFilename()).toMatch(/^incasso-.*\.xml$/); await expect(vak.locator(".vg-incasso")).toContainText("Bestand ophalen"); await beeld(page, "incasso-klaar", true); await page.goto("/#deel/vereniging/contributie"); await expect(vak.locator(".vg-rondes li")).toHaveCount(1); await beeld(page, "contributie", true);
+  await page.goto(`/#deel/vereniging/leden/${een.lid}`); await vak.locator("summary", { hasText: "Contributie" }).click(); await expect(vak.locator(".vg-posten")).toContainText("Betaald"); await page.goto("/#deel/vereniging"); await expect(vak.locator(".vg-tegels")).toBeVisible(); await beeld(page, "overzicht", true);
+  expect(fouten).toEqual([]);
+});

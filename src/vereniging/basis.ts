@@ -74,6 +74,8 @@ export function metMag(v: number, mag: Mag): number[] { const kan = new Set(mens
 export function noteer(v: number, ik: number | null, wat: string, gegevens: Record<string, unknown> = {}, lid: number | null = null) {
   db.prepare("INSERT INTO vereniging_logboek (groep_id, lid_id, wie, wat, gegevens, tijd) VALUES (?,?,?,?,?,?)").run(v, lid, ik === null ? "" : naam(ik), wat, JSON.stringify(gegevens), Date.now());
 }
+/** Wat over iemands geld gaat, ziet alleen wie de contributie mag zien. */
+export const GELD_WAT: ReadonlySet<string> = new Set(["kwijt", "storno", "betaling-weg"]);
 export interface Regel { id: number; wie: string; wat: string; gegevens: Record<string, unknown>; tijd: number }
 export const logboek = (v: number, lid?: number, n = 30) => (db.prepare(`SELECT id, wie, wat, gegevens, tijd FROM vereniging_logboek WHERE groep_id = ? ${lid ? "AND lid_id = ?" : ""} ORDER BY tijd DESC, id DESC LIMIT ?`).all(...(lid ? [v, lid, n] : [v, n])) as (Omit<Regel, "gegevens"> & { gegevens: string })[]).map((r): Regel => ({ ...r, gegevens: JSON.parse(r.gegevens) }));
 

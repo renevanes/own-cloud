@@ -38,6 +38,7 @@ const VENSTERS: Record<string, string[]> = {
   "deel/papieren": ["[data-doe=erbij]", "[data-doe=hoe]", "#appMenuKnop >> #appInstellen"],
   "deel/vereniging/instellen": ["gegevens", "rekening", "jaar", "vakken", "soorten", "klaarzetten", "sluitVereniging"].map((d) => `[data-doe=${d}]`).concat("[data-doe=soorten] >> #verenigingDlg [data-soort='']"),
   "deel/vereniging/bestuur": [".vg-functies button", ".vg-functies button >> #verenigingDlg [data-erbij]", "[data-doe=functieErbij]"], "deel/vereniging/leden": ["[data-doe=inlezen]", ".vg-leden a >> [data-doe=opzeggen]"],
+  "deel/vereniging/contributie": [".vg-erbij", ...["betaald", "verzoek", "anders"].map((d, i) => `${i ? "" : ".vg-rondes a >> "}.vg-posten button >> #verenigingDlg [data-p=${d}]`), "[data-doe=papier]", "[data-doe=rondeMeer]"], "deel/vereniging/contributie/bank": ["[data-doe=kiesLid]"],
   "instellingen/verbonden": ["[data-link]", "[data-heb]", "[data-nextcloud]"],
   "deel/vragenlijsten": ["[data-nieuw]", "[data-nieuw] >> #vragenVenster [data-begin=mening]"], "deel/later-lezen": ["#appMenuKnop >> #appInstellen"], "deel/muziek": ["[data-doe=sleutel]"], "deel/pakketten": ["[data-doe=instellen]", "[data-doe=nieuw]"], "deel/signalen": ["[data-doe=nieuw]"], "deel/uitschrijven": ["[data-doe=instellen]"], "deel/pdf": ["[data-doe=plak]"],
 };
@@ -68,6 +69,10 @@ async function vul(page: Page) {
     await doe("POST", "/api/tickets", { titel: `De printer van ${LANG} doet het niet`, tekst: `Vraag het aan ${ADRES}`, gevolg: 1, haast: 1 });
     const { id: v } = await doe("POST", "/api/vereniging", { naam: LANG, bestuur: [{ wie: 1, functie: 1 }, { wie: 1, functie: 2 }, { wie: user.id, functie: 0 }] }); await doe("PATCH", "/api/vereniging", { v, gegevens: { velden: [{ naam: LANG.slice(0, 40) }] } });
     await doe("POST", "/api/vereniging/leden", { v, voor: LANG, tussen: "van der", achter: LANG, geboren: "2015-02-03", ouder: LANG, oudermail: ADRES, straat: `${LANG} 123`, postcode: "1234 AB", plaats: LANG, teams: [LANG.slice(0, 60), "Heren 1"], sinds: "2001-02-03", notitie: LANG }); await doe("POST", "/api/vereniging/leden", { v, voor: "Kim", achter: LANG });
+    await doe("PATCH", "/api/vereniging", { v, gegevens: { iban: "NL91ABNA0417164300", tenaam: LANG.slice(0, 60), incassant: "NL12ZZZ123456780000" } }); const over = (n: number) => new Date(Date.now() + n * 864e5).toLocaleDateString("sv-SE", { timeZone: "Europe/Amsterdam" });
+    await doe("POST", "/api/vereniging/contributie/rondes", { v, naam: LANG.slice(0, 80), van: over(0), keuze: { soort: "bedrag", bedrag: 123456, soorten: [], team: "", verval: over(1), termijnen: 1, rato: false, gezin: 0 } });
+    const camt = `<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.08"><BkToCstmrStmt><Stmt><Acct><Id><IBAN>NL91ABNA0417164300</IBAN></Id></Acct><Ntry><Amt Ccy="EUR">12345.67</Amt><CdtDbtInd>CRDT</CdtDbtInd><BookgDt><Dt>${over(0)}</Dt></BookgDt><NtryDtls><TxDtls><RltdPties><Dbtr><Pty><Nm>${LANG}</Nm></Pty></Dbtr></RltdPties><RmtInf><Ustrd>${LANG}</Ustrd></RmtInf></TxDtls></NtryDtls></Ntry></Stmt></BkToCstmrStmt></Document>`;
+    if (!(await fetch(`/api/vereniging/contributie/bank?v=${v}`, { method: "POST", body: camt, headers: { "content-type": "application/octet-stream" } })).ok) throw new Error("het afschrift werd niet ingelezen");
     await doe("POST", "/api/groepen", { naam: LANG, soort: "gezin", adres: "algemene-ledenvergadering-oudercommissie", leden: [{ id: 1, beheer: true }, { id: user.id }], delen: ["calendar"] });
   }, { LANG, ADRES });
   expect(await (await page.request.post("/__test/melding", { data: { soort: "cloud.opslag", titel: `De ruimte van ${LANG} is bijna vol`, tekst: `Je gebruikt 92 procent van je ruimte met ${ADRES}.`, link: "instellingen/opslag" } })).json()).toEqual({ ok: true });
@@ -94,7 +99,7 @@ for (const taal of ["nl", "en"]) test(`niets valt buiten zijn kader op een small
     "instellingen", "meer/anderen", ...[...document.querySelectorAll("#settingsNav [data-sec]")].map((s) => `instellingen/${(s as HTMLElement).dataset.sec}`),
     ...(await (await fetch("/api/uitbreidingen")).json()).pakketten.flatMap((p: any) => p.delen).filter((o: any) => o.scherm).map((o: any) => `deel/${o.id}`)]);
   expect(schermen.length).toBeGreaterThan(60); expect(schermen).toContain("nodes");
-  const fout: string[] = [], rij = [...new Set([...schermen, "deel/vereniging/instellen" /* zit achter de naam linksboven */])], gehad = new Set(rij);
+  const fout: string[] = [], rij = [...new Set([...schermen, "deel/vereniging/instellen" /* zit achter de naam linksboven */, "deel/vereniging/contributie/incasso"])], gehad = new Set(rij);
   // Een enkel onderdeel gaat naar de pagina van de Kluis; die heeft zijn eigen proeven. Met 204 blijft de browser waar hij is.
   await context.route(/\/kluis\//, (r) => r.fulfill({ status: 204 }));
   // Drie tabbladen naast elkaar; er draaien al andere proeven tegelijk.

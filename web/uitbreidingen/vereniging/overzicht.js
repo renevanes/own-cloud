@@ -1,13 +1,16 @@
 import { icoon } from "/shared/iconen.js";
 import { keus, leeg } from "/shared/deelscherm.js";
-import { MAG } from "./woorden.js";
+import { euro } from "/shared/werkgetallen.js";
 
 /** Het eerste scherm: hoe het ervoor staat, en wat er te doen is. */
 export function maakOverzicht(ctx) {
-  const { st, esc, mag, regel, knop, ds, zet, teken, ga } = ctx;
+  const { st, esc, mag, regel, knop, ds, zet, lees, teken, ga } = ctx;
   const tegel = (naar, n, tekst) => `<a class="vg-tegel" href="#deel/vereniging/${naar}"><b>${n}</b><small>${tekst}</small></a>`;
-  function doen() {
+  function doen(c) {
     const v = st.v, t = v.tel, uit = [];
+    if (c?.tel.laatN) uit.push(regel("#deel/vereniging/contributie/laat", "klok", "Wie te laat is met betalen", `${c.tel.laatN === 1 ? "Eén bedrag" : `${c.tel.laatN} bedragen`}, samen ${euro(c.tel.laat)}`));
+    if (c?.bank && mag("geld")) uit.push(regel("#deel/vereniging/contributie/bank", "vraagteken", c.bank === 1 ? "Eén betaling om uit te zoeken" : `${c.bank} betalingen om uit te zoeken`, "Van het bankafschrift, met een voorstel erbij"));
+    if (c && !c.rondes.length && t?.leden && mag("geld")) uit.push(regel("#deel/vereniging/contributie", "munt", "Contributie innen", "Je cloud rekent uit wat ieder lid betaalt"));
     if (t && mag("leden")) {
       if (t.nakijken) uit.push(regel("nakijken", "gezond", t.nakijken === 1 ? "Eén lid om na te kijken" : `${t.nakijken} leden om na te kijken`, "Er mist iets, of de leeftijd past niet meer bij de soort"));
       if (t.per.some((p) => p.id === null)) uit.push(regel("nakijken", "personen", "Leden zonder soort", "Kies wat voor lid ze zijn"));
@@ -21,7 +24,7 @@ export function maakOverzicht(ctx) {
     const v = st.v, t = v.tel, kies = st.alles.lijst.length > 1 ? `<label class="vg-kies"><span class="sr">Welke vereniging</span><select name="welke">${st.alles.lijst.map((x) => `<option value="${x.id}" ${x.id === v.id ? "selected" : ""}>${esc(x.naam)}</option>`).join("")}</select></label>` : `<h3 class="vg-naam">${esc(v.naam)}</h3>`;
     if (!v.mag.length) return `${kies}${leeg("slot", st.alles.eigenaar ? "Jij beheert deze cloud, maar hebt geen functie in het bestuur. Daarom zie je de leden niet. Wel regel je wie welke functie heeft." : "Je zit in de groep van het bestuur, maar hebt nog geen functie. Vraag iemand van het bestuur om je die te geven.", `<a class="btn primary" href="#deel/vereniging/bestuur">${icoon("personen")}Naar het bestuur</a>`)}`;
     if (t && !t.leden && !t.oud && mag("leden")) return `${kies}${leeg("personen", "Er staan nog geen leden in. Heb je een lijst uit een ander programma of uit Excel? Lees die in één keer in.", `${knop("inlezen", "upload", "Ledenlijst inlezen", "primary")}<a class="btn ghost" href="#deel/vereniging/leden/nieuw">${icoon("persoon-erbij")}Eerste lid toevoegen</a>`)}`;
-    const punten = doen(); return `${kies}<p class="muted vg-wie">${v.functies.map(esc).join(", ")}</p>
+    const c = mag("geld-zien") ? await lees("/contributie").catch(() => null) : null, punten = doen(c); return `${kies}<p class="muted vg-wie">${v.functies.map(esc).join(", ")}</p>
       ${t ? `<div class="vg-tegels">${tegel("leden", t.leden, t.leden === 1 ? "lid" : "leden")}${tegel("leden/nieuw-dit-jaar", t.nieuw, "nieuw dit jaar")}${tegel("leden/gaat-weg", t.weg, "gaan weg")}</div>` : ""}
       ${punten.length ? `<h3>Te doen</h3><ul class="files-acts">${punten.join("")}</ul>` : `<p class="vg-goed">${icoon("goed")}<span>Alles is bij.</span></p>`}`;
   }
@@ -42,4 +45,3 @@ export function maakOverzicht(ctx) {
     change(e) { if (e.target.name === "welke") { st.v = { id: Number(e.target.value) }; teken(); } },
   };
 }
-export { MAG };

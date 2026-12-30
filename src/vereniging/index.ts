@@ -21,8 +21,10 @@ import { OWNER_ID } from "../users.js";
 import { registreerVertrek } from "../vertrek/index.js";
 import { csv } from "../werk/basis.js";
 import { zoekbron } from "../zoeken.js";
-import { boekjaar, DEEL, eindeNa, eis, fout, LEEG, logboek, magVan, MAG, mijnVerenigingen, naam, noteer, regelt, VERENIGING_FEATURE, vereniging, verenigingAan, verenigingDicht, zetVereniging, type Gegevens, type Mag } from "./basis.js";
+import { boekjaar, DEEL, eindeNa, eis, fout, GELD_WAT, LEEG, logboek, magVan, MAG, mijnVerenigingen, naam, noteer, regelt, VERENIGING_FEATURE, vereniging, verenigingAan, verenigingDicht, zetVereniging, type Gegevens, type Mag } from "./basis.js";
 import { benoem, eerder, functie, functies, maakFuncties, mijnFuncties, sluitFunctie, stopTermijn, vertaler, wijzigTermijn, zetFunctie, zittend } from "./bestuur.js";
+import { lidMagWeg } from "./contributie.js";
+import { contributieRoutes } from "./geldroutes.js";
 import { leesIn } from "./inlezen.js";
 import { blijft, gooiWeg, heet, kortLid, leesLid, lid, maakLid, sluitSoort, soorten, teamsVan, telLeden, toonLid, TOON, wijzigLid, zegOp, zetSoort, zoekLeden, type Lid, type LidIn, type LidRij, type SoortIn, type Toon } from "./leden.js";
 import { wisVereniging } from "./ruim.js";
@@ -103,7 +105,7 @@ export async function verenigingRoutes(app: FastifyInstance) {
     const er = eis(uid(req), req.query.v, "leden-zien"), r = await zoekLeden(er, { ...req.query, aantal: req.query.aantal ?? 25, vanaf: req.query.vanaf ?? 0 }), s = soorten(er.id, true); return { totaal: r.totaal, items: r.items.map((l) => kortLid(l, s)) };
   });
   const eenLid = (req: FastifyRequest, wil: Mag = "leden"): { ik: number; l: Lid; er: ReturnType<typeof eis> } => { const ik = uid(req), l = lid((req.params as { id: number }).id); if (!l || !mijnVerenigingen(ik).some((x) => x.id === l.groep_id)) throw fout(404, "Dit lid is er niet meer"); return { ik, l, er: eis(ik, l.groep_id, wil) }; };
-  const heel = (ik: number, l: Lid) => ({ ...toonLid(l, magVan(ik, l.groep_id), soorten(l.groep_id, true)), eindeBij: eindeNa(dagHier(), vereniging(l.groep_id)!.gegevens), logboek: magVan(ik, l.groep_id).has("leden") ? logboek(l.groep_id, l.id, 8) : [] });
+  const heel = (ik: number, l: Lid) => ({ ...toonLid(l, magVan(ik, l.groep_id), soorten(l.groep_id, true)), eindeBij: eindeNa(dagHier(), vereniging(l.groep_id)!.gegevens), logboek: magVan(ik, l.groep_id).has("leden") ? logboek(l.groep_id, l.id, 20).filter((r) => !GELD_WAT.has(r.wat) || magVan(ik, l.groep_id).has("geld-zien")).slice(0, 8) : [] });
   app.post<{ Body: LidIn & { v: number } }>("/api/vereniging/leden", { schema: { body: object({ v, ...LID }, ["v"]) } }, async (req) => {
     const ik = uid(req), { v: van, ...w } = req.body, er = eis(ik, van, "leden"); return db.transaction(() => { const nieuw = maakLid(er, w); noteer(er.id, ik, "nieuw", {}, nieuw); return heel(ik, lid(nieuw)!); })();
   });
@@ -112,7 +114,7 @@ export async function verenigingRoutes(app: FastifyInstance) {
     const { ik, l, er } = eenLid(req); if (l.gewist) throw fout(409, "De gegevens van dit lid zijn al gewist");
     db.transaction(() => { const w = wijzigLid(er, l, req.body); if (w.length) noteer(er.id, ik, "gewijzigd", { velden: w }, l.id); })(); return heel(ik, lid(l.id)!);
   });
-  app.delete<Id>("/api/vereniging/leden/:id", { schema: { params: id } }, async (req) => { const { ik, l } = eenLid(req); gooiWeg(ik, l); return { ok: true }; });
+  app.delete<Id>("/api/vereniging/leden/:id", { schema: { params: id } }, async (req) => { const { ik, l } = eenLid(req); db.transaction(() => { lidMagWeg(l.id); gooiWeg(ik, l); })(); return { ok: true }; });
   app.post<Id & { Body: { op: string; tot?: string; reden?: string } }>("/api/vereniging/leden/:id/opzeggen", { schema: { params: id, body: object({ op: dag, tot: dag, reden: string(300) }, ["op"]) } }, async (req) => { const { ik, l } = eenLid(req); if (l.gewist) throw fout(409, "De gegevens van dit lid zijn al gewist"); zegOp(ik, l, req.body); return heel(ik, lid(l.id)!); });
   app.post<Id & { Body: { sinds?: string } }>("/api/vereniging/leden/:id/blijft", { schema: { params: id, body: object({ sinds: dag }) } }, async (req) => { const { ik, l } = eenLid(req); blijft(ik, l, req.body.sinds); return heel(ik, lid(l.id)!); });
   /** Wanneer het lidmaatschap stopt als de opzegging op deze dag kwam. */
@@ -137,6 +139,8 @@ export async function verenigingRoutes(app: FastifyInstance) {
   app.delete<Id & { Body: { v: number } }>("/api/vereniging/soorten/:id", { schema: { params: id, body: metV } }, async (req) => { sluitSoort(magSoort(req, req.body.v).id, req.params.id); return { ok: true }; });
   /** Wat lid zijn kost gaat over geld en over leden: wie een van de twee doet, mag het aanpassen. */
   const magSoort = (req: FastifyRequest, van: number) => { const ik = uid(req), er = eis(ik, van), m = magVan(ik, van); if (!m.has("geld") && !m.has("leden") && !m.has("bestuur")) throw fout(403, "Met jouw functie in het bestuur wijzig je dit niet"); return er; };
+
+  await contributieRoutes(app);
 
   // ───────── Bestuur ─────────
   app.get<{ Querystring: { v: number } }>("/api/vereniging/bestuur", { schema: { querystring: metV } }, async (req) => {

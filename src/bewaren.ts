@@ -65,6 +65,10 @@ registreerInstelling({ id: "oudleden-bewaren", naam: "Hoe lang gegevens van oud-
   soort: "getal", vak: "bewaren", standaard: 730, alleenCloud: true, keuzes: [[365, "Een jaar"], [730, "Twee jaar"], [1825, "Vijf jaar"], [0, "Altijd"]] });
 /** 0 = altijd. */
 export const oudledenDagen = () => cloudGeldt("oudleden-bewaren") as number;
+registreerInstelling({ id: "contributie-bewaren", naam: "Hoe lang de contributie van je vereniging blijft", icoon: "betaal", uitleg: "De tijd telt vanaf het einde van het boekjaar. De Belastingdienst vraagt een administratie zeven jaar te bewaren.",
+  soort: "getal", vak: "bewaren", standaard: 2557, alleenCloud: true, keuzes: [[2557, "Zeven jaar"], [3653, "Tien jaar"], [0, "Altijd"]] });
+/** 0 = altijd. */
+export const contributieDagen = () => cloudGeldt("contributie-bewaren") as number;
 /** 0 = altijd. */
 export const ticketDagen = () => cloudGeldt("tickets-bewaren") as number;
 export const logboekDagen = () => cloudGeldt("cloudlogboek") as number;

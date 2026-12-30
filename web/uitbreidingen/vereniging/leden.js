@@ -2,7 +2,7 @@ import { icoon } from "/shared/iconen.js";
 import { keus, leeg, vink } from "/shared/deelscherm.js";
 import { leesTekst } from "/shared/leestekst.js";
 import { euro } from "/shared/werkgetallen.js";
-import { dag, GEBEURD, MIST, moment } from "./woorden.js";
+import { dag, GEBEURD, leden, MIST, moment } from "./woorden.js";
 
 /** Wat er in de lijst staat: het adres, wat de server ervan maakt, en de naam op het knopje. */
 export const ZEEF = [["", "nu", "Alle leden"], ["nieuw-dit-jaar", "nieuw", "Nieuw"], ["gaat-weg", "weg", "Gaat weg"], ["nakijken", "nakijken", "Nakijken"], ["jubileum", "jubileum", "Jubileum"], ["oud", "oud", "Oud-leden"]];
@@ -42,6 +42,7 @@ export function maakLeden(ctx) {
       <dl class="vg-feiten">${feit("Soort", esc(soort(m.soort)))}${feit("Teams", esc(m.teams.join(", ")))}${feit("Lidnummer", m.nummer)}${feit("Mail", aan(m.mail))}${feit("Telefoon", links(m.telefoon))}${feit("Adres", [m.straat, [m.postcode, m.plaats].filter(Boolean).join(" "), m.land].filter(Boolean).map(esc).join("<br>"))}${feit("Geboren", m.geboren && `${dag(m.geboren)} (${m.leeftijd} jaar)`)}
       ${feit("Ouder of verzorger", [esc(m.ouder), aan(m.oudermail), links(m.oudertelefoon)].filter(Boolean).join("<br>"))}${m.iban === undefined ? "" : feit("Betaalt", m.wijze === "incasso" ? `Met een incasso${m.iban ? ` van ${esc(m.iban.replace(/(.{4})(?=.)/g, "$1 "))}` : ""}` : "Zelf overmaken")}${velden.map((v) => feit(esc(v.naam), esc(m.velden[v.id]))).join("")}${feit("Notitie", esc(m.notitie).replace(/\n/g, "<br>"))}</dl>
       ${mag("leden") ? `<div class="vg-knoppen">${m.stand === "oud" || m.stand === "weg" ? knop("blijft", "terugdraai", m.stand === "oud" ? "Weer lid maken" : "Blijft toch lid") : knop("opzeggen", "deur", "Opzeggen")}${knop("wijzig", "schrijf", "Wijzigen", "primary")}</div>` : ""}
+      ${m.posten?.length ? `<details class="fold" data-nofold ${m.posten.some((p) => p.laat) ? "open" : ""}><summary data-teken="munt">Contributie</summary><ul class="file-list vg-posten">${m.posten.map((p) => `<li><button type="button" class="file-row" data-doe="post" data-id="${p.id}"><span class="grow"><b>${esc(p.ronde)}</b><small>${p.open <= 0 ? "Betaald" : p.laat ? `Te laat sinds ${dag(p.verval)}` : `Voor ${dag(p.verval)}`}</small></span><span class="vg-geldnr" ${p.laat ? "data-laat" : ""}>${euro(p.open > 0 ? p.open : p.betaald)}</span></button></li>`).join("")}</ul></details>` : ""}
       ${m.logboek.length ? `<details class="fold" data-nofold><summary data-teken="verloop">Wat er gebeurde</summary><ul class="vg-lijst">${m.logboek.map((r) => `<li><b>${esc(GEBEURD[r.wat]?.(r.gegevens) ?? r.wat)}</b><small>${moment(r.tijd)}${r.wie ? `, door ${esc(r.wie)}` : ""}</small></li>`).join("")}</ul></details>` : ""}</article>`;
   }
 
@@ -70,7 +71,6 @@ export function maakLeden(ctx) {
   }
 
   // ───────── Een lijst inlezen ─────────
-  const leden = (n) => (n === 1 ? "Eén lid" : `${n} leden`);
   function inlezen() {
     ds.venster(`<h3>Ledenlijst inlezen</h3><p>Bewaar de lijst in je oude programma of in Excel als csv, met een kop boven elke kolom. We herkennen namen, adressen, soorten, teams en rekeningen vanzelf.</p><label>Bestand<input type="file" name="lijst" required accept=".csv,.txt,text/csv"></label><p class="muted">Je ziet eerst wat we gevonden hebben. Er verandert nog niets.</p>`,
       async (f) => { const b = f.lijst.files[0]; if (/\.xlsx?$/i.test(b.name)) throw new Error("Dit is een Excel-bestand. Bewaar het in Excel eerst als csv."); if (b.size > 6e6) throw new Error("Dit bestand is te groot."); const tekst = await leesTekst(b); bekijk(tekst, await zet("/inlezen", "POST", { v: st.v.id, tekst })); return false; }, { knop: "Bekijken" });
@@ -94,10 +94,10 @@ export function maakLeden(ctx) {
     lidWeg: () => { ds.venster(`<h3>${`${esc(l.naam)} weggooien?`}</h3><p>Dit is voor iemand die er per ongeluk in staat. Heeft dit lid opgezegd, kies dan Opzeggen: dan blijft bekend dat het lid was.</p>`, async () => { await zet(`/leden/${l.id}`, "DELETE"); vak.querySelector("#vgLid")?.removeAttribute("data-houd"); melding("Weggegooid."); }, { knop: "Weggooien", daarna: () => vervang("leden") }); },
   };
   return {
-    html: async (ding) => { if (!ding || ZEEF.some(([a]) => a === ding)) return alles(); if (ding === "nieuw") { l = NIEUW; return formulier(NIEUW); } l = await lees(`/leden/${ding}`); if (l.v !== st.v.id) { st.v = { id: l.v }; st.alles = await ctx.api(`/api/vereniging?v=${l.v}`); st.v = st.alles.deze; } return st.sub.endsWith("/wijzig") ? formulier(l) : toon(l); },
+    html: async (ding) => { if (!ding || ZEEF.some(([a]) => a === ding)) return alles(); if (ding === "nieuw") { l = NIEUW; return formulier(NIEUW); } l = await lees(`/leden/${ding}`); if (l.v !== st.v.id) { st.v = { id: l.v }; st.alles = await ctx.api(`/api/vereniging?v=${l.v}`); st.v = st.alles.deze; } if (st.sub.endsWith("/wijzig")) return formulier(l); if (mag("geld-zien")) l.posten = (await lees("/contributie/posten", { toon: "alle", lid: l.id, aantal: 6 }).catch(() => ({ items: [] }))).items; return toon(l); },
     titel: (ding) => (ding === "nieuw" ? "Lid erbij" : /^\d+$/.test(ding ?? "") ? (st.sub.endsWith("/wijzig") ? "Lid wijzigen" : "Lid") : st.v.naam), doe,
     input(e) { if (e.target.name === "q" && e.target.closest(".vg-zeef")) { clearTimeout(klok); klok = setTimeout(async () => { q = e.target.value.trim(); ds.blad = 0; const html = await probeer(metBlad), rest = vak.querySelector(".vg-rest"); if (html && rest) rest.innerHTML = html; }, 200); } },
     change(e) { if (e.target.name === "zeef") { zeef = e.target.value; ds.blad = 0; teken(); } if (e.target.name === "wijze") { const r = vak.querySelector("[data-incasso]"); if (r) r.hidden = e.target.value !== "incasso"; } },
-    submit(e) { if (e.target.id === "vgLid") { e.preventDefault(); bewaar(e.target); } }, euro,
+    submit(e) { if (e.target.id === "vgLid") { e.preventDefault(); bewaar(e.target); } },
   };
 }

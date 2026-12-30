@@ -1,6 +1,7 @@
 {
  "Bijvoorbeeld verhuisd": "For example moved house",
  "Kiest je cloud": "Chosen by your cloud",
+ "Te laat sinds {0}": "Late since {0}",
  "Dit jaar is er geen jubileum.": "There are no anniversaries this year.",
  "Ledenlijst inlezen": "Import member list",
  "De gegevens van dit oud-lid zijn gewist": "This former member's details have been erased",
@@ -53,6 +54,7 @@
  "Blijft toch lid": "Stays a member after all",
  "Weer lid maken": "Make a member again",
  "Teams": "Teams",
+ "Contributie": "Membership fees",
  "{0} is lid.": "{0} is a member.",
  "{0} leden uit je cloud staan niet in deze lijst en blijven zoals ze zijn.": "{0} members in your cloud aren't in this list and stay as they are.",
  "Geboren": "Born",
