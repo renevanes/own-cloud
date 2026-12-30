@@ -205,6 +205,6 @@ export function maakBlad(kit, root, op) {
     delen.afdrukken.print(titelVan(n), `<h1>${esc(titelVan(n))}</h1>${doos.innerHTML}`, "table{border-collapse:collapse;width:100%}td,th{border:1px solid #999;padding:4px 8px;text-align:left;vertical-align:top}blockquote,.wiki-vak{border-left:3px solid #888;margin:8px 0;padding:2px 12px}.wiki-vinken{list-style:none;padding-left:4px}pre{background:#f3f3f3;padding:8px}figure{margin:12px 0}figcaption{color:#555;font-size:12px}.klein img{max-width:240px}a{color:inherit}.wiki-inhoud ul{list-style:none}h2,h3,h4{break-after:avoid}tr,figure{break-inside:avoid}");
   }
 
-  teken(); // nog geen pagina: dan ook geen knoppen die iets met een pagina doen
+  teken(); // Tot de pagina er is staat er niets, ook geen knoppen die nog niets doen.
   return { open, ververs, dicht, bewaar, stuurKladden, id: () => p?.id ?? null, pagina: () => p, schrijft: () => schrijft, vuil, /** Van scherm gewisseld: bewaren en niet meer meelezen. */ async weg() { if (schrijft) { await bewaar(); if (!root.closest("[hidden]")) return; sessie?.dicht(); sessie = null; toonMensen([]); } }, /** Weer in beeld: verder waar je was. */ terug() { if (schrijft && !sessie) koppel(); } };
 }

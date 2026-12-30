@@ -74,10 +74,11 @@ test("met tickets: van een pagina een ticket maken, en van een ticket een pagina
   await expect(veld(ik)).toHaveText("Stekker eruit helpt."); await klaar(ik); expect((await vraag(ik, "GET", `/api/tickets/${t.id}`)).dingen.map((d: { titel: string }) => d.titel)).toEqual(["Scanner vastgelopen"]);
 });
 
-test("een pagina die nog binnenkomt heeft nog geen knoppen", async () => {
-  const r = await ruimte(ik, "Traag"), p = await maak(ik, r.id, "Boiler", "Staat op zolder."), pad = `**/api/wiki/paginas/${p.id}`; let laat = () => {}; const wacht = new Promise<void>((k) => { laat = k; });
-  await ik.context().route(pad, async (v) => { await wacht; await v.continue(); }); await naar(ik, `#deel/wiki/${p.id}`); await expect(ik.locator(".wiki-blad")).toBeVisible(); await expect(ik.locator(".wiki-kop [data-doe=menu]")).toBeHidden();
-  laat(); await menu(ik, "Labels"); await expect(dlg(ik)).toContainText("Labels"); await ik.keyboard.press("Escape"); await ik.context().unroute(pad);
+test("een trage verbinding: de knoppen boven een pagina komen pas als de pagina er is", async () => {
+  const r = await ruimte(ik, "Traag"), p = await maak(ik, r.id, "Meterkast", "Achter de voordeur."), adres = `**/api/wiki/paginas/${p.id}`; let door = () => {}; const wacht = new Promise<void>((k) => { door = k; });
+  await ik.context().route(adres, async (x) => { await wacht; await x.continue(); }); const kop = ik.locator(".wiki-kop"); await naar(ik, `#deel/wiki/${p.id}`); await expect(kop).toBeVisible();
+  for (const wat of ["menu", "ster", "wissel"]) await expect(kop.locator(`[data-doe=${wat}]`)).toBeHidden();
+  door(); await expect(blad(ik)).toContainText("Achter de voordeur."); await menu(ik, "Labels"); await expect(dlg(ik)).toContainText("Labels, met een komma ertussen"); await ik.keyboard.press("Escape"); await ik.context().unroute(adres);
 });
 
 test("samen: delen, tegelijk schrijven, een reactie, en wie alleen mag lezen", async ({ browser }) => {

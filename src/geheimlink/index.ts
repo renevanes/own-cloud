@@ -19,7 +19,7 @@ import { reserveSpace } from "../work.js";
 import { DEEL, dicht, haal, isOp, keuzesVan, MAX_DELEN, MAX_GEHEIMEN, sha, UUR, wis, zetKeuzes, type Geheim, type Keuzes } from "./opslag.js";
 import { geheimPaginas } from "./pagina.js";
 
-registreerOnderdeel({ id: DEEL, naam: "Geheim versturen", uitleg: "Stuur een wachtwoord, tekst of bestand met een link die vanzelf verdwijnt.", voor: ["alleen", "gezin", "zelfstandige", "bedrijf"], label: "proef", pakket: "documenten", icoon: "verzonden", scherm: true, nodig: "kluis",
+registreerOnderdeel({ id: DEEL, naam: "Geheim versturen", uitleg: "Stuur een wachtwoord, tekst of bestand met een link die vanzelf verdwijnt.", voor: ["alleen", "gezin", "vereniging", "zelfstandige", "bedrijf"], label: "proef", pakket: "documenten", icoon: "verzonden", scherm: true, nodig: "kluis",
   kan: ["Eén keer te openen, of vaker als jij dat wilt", "Met een einddatum en een wachtwoord", "Ook een login of notitie uit je Kluis"],
   gegevens: "Gaat op je eigen toestel op slot. De sleutel staat alleen in de link, dus ook je cloud kan het niet lezen.",
 });

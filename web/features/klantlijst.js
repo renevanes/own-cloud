@@ -1,6 +1,5 @@
 // Klanten overnemen uit een lijst van een ander programma (src/werk/inlezen.ts): eerst kijken, dan pas bewaren.
-/** Excel bewaart een csv vaak niet als utf-8; anders worden letters met een accent onleesbaar. */
-export const leesTekst = async (f) => { const b = await f.arrayBuffer(); try { return new TextDecoder("utf-8", { fatal: true }).decode(b); } catch { return new TextDecoder("windows-1252").decode(b); } };
+import { leesTekst } from "../shared/leestekst.js";
 
 export function createInlezen({ api, esc, zeg, venster, dlg, ga }) {
   const klanten = (n) => (n === 1 ? "Eén klant" : `${n} klanten`);

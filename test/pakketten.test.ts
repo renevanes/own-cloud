@@ -27,7 +27,7 @@ test("instappakket met één server, met de echte kosten en eerlijke voorwaarden
   assert.ok(10.7 < Number(bundles[0].monthly.value) / 1.21, "het instappakket levert iets op");
 
   const een = bundles[0].placement[0];
-  assert.throws(() => checkPlacement([een, een], null), /heeft een witness nodig/, "twee zonder witness kan niemand beslissen");
+  assert.equal(checkPlacement([een, een], null).length, 2, "zonder witness beslist de opslag mee (dienst-zonderderde.test.ts)");
   assert.throws(() => checkPlacement([{ ...een, kind: "witness" }], null), /één server/);
   assert.equal(normalizeCosts({ servers: {} }, costs).customerMonthly, "1.35", "oude instellingen zonder deze bedragen blijven werken");
 

@@ -1,5 +1,5 @@
 import { icoon } from "/shared/iconen.js";
-import { leesTekst } from "./klantlijst.js";
+import { leesTekst } from "../shared/leestekst.js";
 import { melding } from "./melding.js";
 
 const MAX = 5e6;

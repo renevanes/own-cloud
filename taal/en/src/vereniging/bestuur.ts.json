@@ -1,0 +1,16 @@
+{
+ "Secretaris": "Secretary",
+ "Ledenadministratie": "Member administration",
+ "Kascommissie": "Audit committee",
+ "{0} heeft deze functie al": "{0} already has this role",
+ "Wie welke functie heeft, regelt iemand van het bestuur of de eigenaar van de cloud": "Who has which role is decided by someone on the board or the owner of the cloud",
+ "Penningmeester": "Treasurer",
+ "Bestuurslid": "Board member",
+ "Er zijn al 30 functies": "There are already 30 roles",
+ "Iemand heeft deze functie nog. Stop die eerst, of draag hem over.": "Someone still has this role. End that first, or hand it over.",
+ "Deze functie is er niet meer": "This role no longer exists",
+ "Aan deze groep hangen rechten in de cloud. Alleen de eigenaar van de cloud verandert wie erin zit.": "This group has permissions in the cloud. Only the owner of the cloud changes who is in it.",
+ "Geef de functie een naam": "Give the role a name",
+ "Deze functie is al gestopt": "This role has already ended",
+ "Voorzitter": "Chair"
+}

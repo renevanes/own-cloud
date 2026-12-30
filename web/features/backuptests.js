@@ -50,9 +50,10 @@ function maak({ api, esc, section, houdBij }) {
     return `<li><span class="grow"><b>${naam(p)}</b><small>${zin(p)}</small>${regels.map((r) => `<small>${r}</small>`).join("")}</span>${CHIP[uitkomst(p)]}</li>`;
   }
   /** Bij een oefening zonder je servers: hoe lang elk deel duurde. */
-  function oefening({ plek, server, terug, reserve, stil, kosten }) {
+  function oefening({ plek, server, terug, reserve, stil, kosten, scheids }) {
     const regels = [server && `De eerste server was er na ${hoelang(server)}.`, terug && `Je cloud was terug na ${hoelang(terug)}, vanaf het begin.`, reserve && `De reserve had alles na ${hoelang(reserve)}.`,
-      stil && `De eerste server viel uit. Na ${hoelang(stil)} kon je cloud weer alles opslaan, op de reserve.`, kosten !== null && `Het kostte ongeveer ${geld(kosten)}.`].filter(Boolean);
+      stil && `De eerste server viel uit. Na ${hoelang(stil)} kon je cloud weer alles opslaan, op de reserve.`,
+      scheids === "opslag" && "Je opslag besliste mee dat de reserve het over mocht nemen. Een derde server was daar niet voor nodig.", scheids === "server" && "Een derde server besliste mee, want de opslag kon dat hier niet.", kosten !== null && `Het kostte ongeveer ${geld(kosten)}.`].filter(Boolean);
     return `<p>Een oefening zonder je eigen servers${plek ? `, in ${esc(plek)}` : ""}.</p>${regels.length ? `<ul>${regels.map((r) => `<li>${r}</li>`).join("")}</ul>` : ""}`;
   }
   function open(id) {

@@ -28,6 +28,7 @@ import { type OvhServer, alle, eentje, vanOrder } from "./ovh/stand.js";
 import { stroom } from "./ovh/werk.js";
 import { heeftOvh } from "./ovh/winkel.js";
 import { ovhRoutes } from "./ovh/proxy.js";
+import { aantalVan, plaatsenVan } from "./plaatsen.js";
 
 type TokenProvider = "upcloud" | "hetzner";
 export type ProxiedProvider = TokenProvider | "ovh";
@@ -206,12 +207,12 @@ const matches = (labels: Record<string, string>, want: Record<string, string>) =
 async function checkNew(ctx: Ctx, o: OrderRow, p: ProxiedProvider, region: string, size: string): Promise<string | null> {
   const b = bundleOf(ctx, o.bundle);
   if (!b) return "Je bundel bestaat niet meer bij de Dienst";
-  const mine = b.placement.filter((x) => x.provider === p);
+  const mine = plaatsenVan(ctx, o, p), aantal = aantalVan(ctx, o, p);
   if (!mine.length) return `Je bundel heeft geen servers bij ${providerName(p)}`;
   if (!mine.some((x) => x.region === region && x.size.toUpperCase() === size.toUpperCase()))
     return `Deze plek hoort niet bij je bundel: ${size} in ${region}. Wel: ${[...new Set(mine.map((x) => `${x.size} in ${x.region}`))].join(", ")}`;
   const have = (await serverApi(ctx, p).orderServers(o.id)).length;
-  if (have >= mine.length + SPARE_SERVERS) return `Je hebt al ${have} servers bij ${providerName(p)}; je bundel staat er ${mine.length} toe (plus ${SPARE_SERVERS} tijdens verhuizen)`;
+  if (have >= aantal + SPARE_SERVERS) return `Je hebt al ${have} servers bij ${providerName(p)}; je bundel staat er ${aantal} toe (plus ${SPARE_SERVERS} tijdens verhuizen)`;
   return null;
 }
 

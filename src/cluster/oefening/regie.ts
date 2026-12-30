@@ -33,13 +33,14 @@ import type { ServerInfo } from "../providers.js";
 import { schijfBij } from "../schijfmaat.js";
 import type { ClusterService } from "../service.js";
 import { opVolgorde } from "../startopslag.js";
+import { kanBijOefening } from "../opslagstem/leden.js";
 import { kenmerk, makeStore, type ObjectStore } from "../stores.js";
 import { heeftInhoud } from "../testuitslag.js";
 import { noteerTijdelijk } from "../tijdelijk.js";
 import { telGelezen } from "../verkeerstand.js";
 import { zetDicht } from "./dicht.js";
 import { oefengroep } from "./groep.js";
-import { pakUit, VAK, verpak, type Lid, type Melding, type Oefening } from "./soort.js";
+import { pakUit, VAK, verpak, type Lid, type Melding, type Oefening, type Scheids } from "./soort.js";
 import { magNieuw } from "../toets/eisen.js";
 
 const INST = "oefening", GRENS = "oefening_grens", LATER = "oefening_later", OOIT = "oefening_ooit", REST = "oefening_rest";
@@ -60,7 +61,7 @@ export interface Stand {
   id: string; begin: number; /** Uiterlijk dan stopt hij, zodat hij nooit meer kost dan de grens. */ tot: number; uren: number; fase: Fase; sinds: number; vanzelf: boolean;
   bron: string; via: string; /** In die opslag mag je cloud niets wissen: de tijdelijke map blijft staan. */ blijft?: boolean; plek: Placement; /** Per server per uur. */ uurprijs: number; /** Zover was die back-up toen de oefening begon. */ seq: number;
   eerste: Server; tweede: Server; getuige: string; gedaan?: number; van?: number; stap?: Melding["stap"]; terug?: Melding; /** Wat je cloud zelf vond bij de bestanden die niet goed terugkwamen. */ na?: Nagekeken; tel?: number;
-  tijden: Partial<Record<"server" | "terug" | "reserve", number>>; gemeld?: number;
+  tijden: Partial<Record<"server" | "terug" | "reserve", number>>; /** Wie de derde stem had. */ scheids?: Scheids; gemeld?: number;
 }
 
 const lees = (svc: ClusterService): Stand | null => { try { return JSON.parse(svc.getSetting(INST) || "null") as Stand | null; } catch { return null; } };
@@ -292,13 +293,13 @@ const STAPPEN: Record<Exclude<Fase, "opruimen">, (svc: ClusterService, s: Stand,
   },
   async tweede(svc, s, w) { await bestel(svc, s, "tweede", w); w.naar("bij"); },
   async bij(svc, s, w) {
-    const { tweede, getuige } = s;
+    const { tweede, getuige } = s, opslag = kanBijOefening(svc, w.via) ? { opslag: true as const } : {};
     if (!tweede.klaargezet) await w.map.put(VAK.leden, verpak(geheim(svc, s, "sleutel"), "leden", [
-      { id: tweede.id, kind: "data", clusterUrl: tweede.clusterUrl!, hash: hash(geheim(svc, s, tweede.id)) },
+      { id: tweede.id, kind: "data", clusterUrl: tweede.clusterUrl!, hash: hash(geheim(svc, s, tweede.id)), ...opslag },
       { id: getuige, kind: "witness", clusterUrl: `${tweede.clusterUrl}/getuige`, hash: hash(geheim(svc, s, getuige)) }] satisfies Lid[]));
-    await zetKlaar(svc, s, "tweede", { rol: "reserve", getuige: { id: getuige, token: geheim(svc, s, getuige) } }, w);
+    await zetKlaar(svc, s, "tweede", { rol: "reserve", ...opslag, getuige: { id: getuige, token: geheim(svc, s, getuige) } }, w);
     const m = await hoor(svc, s, "tweede", w);
-    if (m?.stap === "bij") return w.naar("uitval", { tijden: { ...s.tijden, reserve: Date.now() - tweede.besteld! } });
+    if (m?.stap === "bij") return w.naar("uitval", { ...(m.scheids ? { scheids: m.scheids } : {}), tijden: { ...s.tijden, reserve: Date.now() - tweede.besteld! } });
     await hoor(svc, s, "eerste", w); // die moet intussen blijven werken
   },
   async uitval(svc, s, w) {
@@ -313,14 +314,14 @@ const STAPPEN: Record<Exclude<Fase, "opruimen">, (svc: ClusterService, s: Stand,
 };
 /** Schrijft op wat eruit kwam, en begint in dezelfde wijziging met opruimen: zo komt er nooit een uitslag twee keer in, en blijft er nooit een server staan. */
 function uitslag(svc: ClusterService, s: Stand, fout: Mis | null, eind?: Melding, nu = Date.now()) {
-  const t = s.terug, bron = svc.stores.find((x) => x.name === s.bron);
+  const t = s.terug, bron = svc.stores.find((x) => x.name === s.bron), tel = Math.round((eind?.stil ?? 0) / 1000);
   const rij = { store: s.bron, ...(bron ? { kenmerk: kenmerk(bron.config) } : {}), ok: !fout, stand: fout ? "mis" : "goed", oefening: true, ...(fout ? { stap: fout.waar } : {}), detail: fout?.message ?? "", durationMs: nu - s.begin, seq: t?.seq, lastTs: t?.lastTs ?? null,
     ...(t?.blobs ? { blobs: t.blobs } : {}), ...(s.na ? { nagekeken: s.na } : {}), ...(t?.inhoud ? { inhoud: t.inhoud } : {}), toen: toen(svc), plek: place(s.plek), kosten: kosten(Math.ceil((nu - s.begin) / UUR), s.uurprijs),
-    tijden: { ...s.tijden, ...(t?.duur ?? {}), ...(eind?.stil ? { stil: eind.stil } : {}) } };
+    ...(eind && s.scheids ? { scheids: s.scheids } : {}), tijden: { ...s.tijden, ...(t?.duur ?? {}), ...(eind?.stil ? { stil: eind.stil } : {}) } };
   svc.db!.transaction(() => {
     noteerTijdelijk(svc, { at: nu, aanbieder: s.plek.provider, wat: "oefening", bedrag: rij.kosten ?? 0 });
     if (bron && t?.blobs) telGelezen(svc, bron.config, t.blobs.bytes, s.plek, nu);
-    svc.event(SOORT.ramp, fout ? eind ? `De oefening zonder je servers mislukte: ${fout.message}. De rest lukte wel: alles opende, en de reserve nam het over` : `De oefening zonder je servers mislukte: ${fout.message}` : `De oefening zonder je servers is gelukt: alles kwam terug uit ${s.bron}, en de reserve nam het na ${Math.round((eind?.stil ?? 0) / 1000)} seconden over`, fout ? "error" : "info", [rij]);
+    svc.event(SOORT.ramp, fout ? eind ? `De oefening zonder je servers mislukte: ${fout.message}. De rest lukte wel: alles opende, en de reserve nam het over` : `De oefening zonder je servers mislukte: ${fout.message}` : s.scheids === "opslag" ? `De oefening zonder je servers is gelukt: alles kwam terug uit ${s.bron}, en de reserve nam het na ${tel} seconden over. Je opslag besliste mee, dus daar was geen derde server voor nodig` : `De oefening zonder je servers is gelukt: alles kwam terug uit ${s.bron}, en de reserve nam het na ${tel} seconden over`, fout ? "error" : "info", [rij]);
     svc.setSettingRaw(INST, JSON.stringify({ ...s, fase: "opruimen", sinds: nu }));
   })();
 }

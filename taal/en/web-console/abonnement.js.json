@@ -1,5 +1,6 @@
 {
  "Afschrijven is een paar keer niet gelukt en daarom gestopt; na deze betaling gaat dat weer vanzelf.": "The direct debit failed a few times and has therefore stopped; after this payment it runs by itself again.",
+ "Opzeggen": "Cancel subscription",
  "Je abonnement is opgeschort: je servers staan uit. Je gegevens zijn er nog. Reken {0} af, dan gaat je cloud vanzelf weer aan.{1}": "Your subscription is suspended: your servers are off. Your data is still there. Pay {0} and your cloud switches back on by itself.{1}",
  "Je abonnement is opgeschort: je servers staan uit. Je gegevens zijn er nog. Je aanbieder zet hem weer aan; vraag het bij Hulp vragen.": "Your subscription is suspended: your servers are off. Your data is still there. Your provider can switch it back on; ask under Ask for help.",
  "Er staat nog {0} open van vóór je opzegging.": "{0} is still outstanding from before you cancelled.",

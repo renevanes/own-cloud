@@ -1,0 +1,3 @@
+{
+ "Zonder witness beslist de opslag mee, en die staat bij Scaleway. Valt Scaleway uit, dan zijn de opslag en een van deze twee servers tegelijk weg. Zet er een witness bij, of zet beide servers bij een andere aanbieder.": "Without a witness the storage helps decide, and that is at Scaleway. If Scaleway fails, the storage and one of these two servers are gone at the same time. Add a witness, or put both servers with another provider."
+}

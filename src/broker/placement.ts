@@ -3,8 +3,8 @@
  * project van de klant, src/broker/provision.ts) en bij UpCloud, Hetzner en OVHcloud (via de serverproxy, src/broker/servers.ts),
  * ook gemengd. De keuzes komen uit de adapters in de registry: regio's met de formaten en live prijzen (`fetchSizes`, met
  * de sleutel van de Dienst). Opslag blijft bij Scaleway.
- * Controle bij het bewaren: bekende regio's en formaten, één server, of minstens twee met gegevens (≥ 2 GB geheugen) en een
- * witness, en de werkkopie en back-up op verschillende plekken.
+ * Controle bij het bewaren: bekende regio's en formaten, één of meer servers met gegevens (≥ 2 GB geheugen), zo nodig een
+ * witness, en de werkkopie en back-up op verschillende plekken. Wie er zonder witness beslist staat in scheids.ts.
  */
 import { getAdapter } from "../cluster/adapters.js";
 import type { SizeOption } from "../cluster/adapters/types.js";
@@ -92,7 +92,7 @@ export async function placementOptions(ctx: Ctx) {
  * gegevens genoeg geheugen heeft. `ready` zegt welke aanbieders de Dienst kan gebruiken (standaard alle).
  */
 export function checkPlacement(raw: unknown, sizes: Partial<Record<ServerProviderId, Sizes>> | null, ready: (p: ServerProviderId) => boolean = () => true): BundlePlacement[] {
-  if (!Array.isArray(raw) || !raw.length) throw new Error("Kies één server met gegevens, of minstens twee met een witness erbij");
+  if (!Array.isArray(raw) || !raw.length) throw new Error("Kies één server met gegevens, of minstens twee");
   if (raw.length > MAX_SERVERS) throw new Error(`Hooguit ${MAX_SERVERS} servers per bundel`);
   const out = raw.map((p: any, i: number) => {
     const n = `Server ${i + 1}`;
@@ -117,10 +117,8 @@ export function checkPlacement(raw: unknown, sizes: Partial<Record<ServerProvide
     }
     return { provider, region: r.id, size, country: r.country, kind } satisfies BundlePlacement;
   });
-  // Eén server: geen overname bij een storing, wel de laagste kosten. Daartussenin (twee zonder witness) kan niemand beslissen.
-  if (out.length === 1 && out[0].kind === "data") return out;
-  if (out.filter((p) => p.kind === "data").length < 2) throw new Error("Kies één server met gegevens, of minstens twee met een witness erbij");
-  if (!out.some((p) => p.kind === "witness")) throw new Error("Een bundel heeft een witness nodig: die beslist mee bij een storing");
+  // Eén server: geen overname bij een storing, wel de laagste kosten. Een witness heeft daar niets te beslissen.
+  if (out.filter((p) => p.kind === "data").length < Math.min(2, out.length)) throw new Error("Kies één server met gegevens, of minstens twee. Een witness erbij helpt pas vanaf twee");
   return out;
 }
 

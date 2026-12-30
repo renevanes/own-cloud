@@ -9,12 +9,21 @@ import type { AdminConfig } from "./vault.js";
 
 interface Server { id: string; kind: "data" | "witness"; status: string; provider: string; region: string; isLeader?: boolean }
 
+/** Heeft de opslag laten zien dat hij mee kan beslissen? Je cloud test dat zodra de keuze aankomt; dat duurt meestal een paar tellen. */
+async function opslagKan(c: AdminConfig, url: string, keren: number) {
+  for (let i = 0; i < keren; i++) {
+    if ((await rpc<{ opslagKlaar?: boolean }>(keysFor(c).cluster, url, { type: "clusterSummary" }, 5000).catch(() => null))?.opslagKlaar) return true;
+    await new Promise((r) => setTimeout(r, 5000));
+  }
+  return false;
+}
+
 /**
  * Het aantal servers van het nieuwe pakket. Meer servers bouwt je cloud zelf bij; servers die er te veel zijn, gaan er hier uit, want
  * anders blijven ze draaien zonder dat iemand het ziet. Een server gaat pas weg als alles ook ergens anders staat (jobs.ts, `remove`).
  * Nooit de leider, en eerst een plek die niet in het nieuwe pakket zit. Lukt het nu niet, dan de volgende keer dat je het abonnement opent.
  */
-export async function pasServersAan(c: AdminConfig) {
+export async function pasServersAan(c: AdminConfig, wachten = 12) {
   const d = c.console.dienst;
   if (!c.console.done || !d?.serversAanpassen) return;
   const st = await clusterStatus(c, bekend(c));
@@ -29,6 +38,7 @@ export async function pasServersAan(c: AdminConfig) {
     const van = servers.filter((n) => n.kind === kind), over = van.length - nodig;
     if (over <= 0) continue;
     if (van.some((n) => n.status !== "ready")) return; // eerst afwachten wat er nog in aanbouw is
+    if (kind === "witness" && c.console.opslagBeslist && !(await opslagKan(c, st.leaderUrl, wachten))) return; // eerst weten dat je opslag het overneemt
     for (const n of van.filter((x) => !x.isLeader).sort((a, b) => Number(past(a)) - Number(past(b))).slice(0, over)) await sendJob(c, st.leaderUrl, "remove", { nodeId: n.id });
   }
   delete d.serversAanpassen;

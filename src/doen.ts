@@ -19,6 +19,7 @@ import { wachtOpJa } from "./bewaartermijn/stand.js";
 import { ligtKlaar } from "./opslag/archief/regels.js";
 import { wachtOpJou } from "./tickets/tel.js";
 import { size } from "./bestanden/linkslot.js";
+import { wachtOpBestuur } from "./vereniging/overdracht.js";
 import { vertrekOpen } from "./vertrek/overdracht.js";
 
 /**
@@ -55,7 +56,7 @@ function alles(userId: number): Ding[] {
   if (openRem(userId)) uit.unshift({ id: "veilig:ineens", soort: "veilig", titel: "Je bestanden worden onleesbaar gemaakt", uitleg: "Je cloud houdt je computers even tegen. Kijk wat er gebeurde en zet alles terug.", naar: "ineens", weg: false });
   const helper = userId === OWNER_ID && noodhulpVraagt();
   if (helper) uit.unshift({ id: "veilig:noodhulp", soort: "veilig", titel: `${helper} wil je helpen met het beheer`, uitleg: "Zeg ja of nee. Reageer je niet, dan gaat het beheer na 7 dagen vanzelf open.", naar: "noodhulp", weg: false });
-  uit.push(...wachtOpJou(userId));
+  uit.push(...wachtOpJou(userId), ...wachtOpBestuur(userId));
   if (vertrekOpen(userId)) uit.push({ id: "cloud:vertrek", soort: "cloud", titel: "Je account wordt gesloten en overgedragen", uitleg: "Bekijk wat er overgaat en zeg of het goed is.", naar: "vertrek", weg: false });
   if (eigenaarGevraagd(userId)) uit.push({ id: "cloud:eigenaar", soort: "cloud", titel: "Je bent gevraagd de cloud over te nemen", uitleg: "Bekijk wat dat betekent en zeg ja of nee.", naar: "eigenaar", weg: false });
   const lijsten = wachtOpJa(userId);
