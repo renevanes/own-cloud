@@ -3,5 +3,6 @@
  "Op {0} heeft {1} deze telefoon afgesloten van {2}.": "{1} removed this phone from {2} on {0}.",
  "Deze telefoon is afgesloten": "This phone has been removed",
  "Wat er van die cloud op deze telefoon stond, is gewist. In de cloud zelf staat alles er nog. Opnieuw verbinden kan met het adres en je wachtwoord.": "What this phone kept from that cloud has been erased. In the cloud itself everything is still there. You can connect again with the address and your password.",
+ "Alleen de versleutelde kopie blijft nog dertig dagen staan. Die gaat niet open zonder je herstelsleutel.": "Only the encrypted copy stays for another thirty days. It does not open without your recovery key.",
  "Begrepen": "Got it"
 }

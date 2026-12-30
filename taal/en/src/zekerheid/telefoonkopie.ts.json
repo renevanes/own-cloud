@@ -1,6 +1,8 @@
 {
  "De eerste keer ophalen is niet klaar gekomen. Leg {0} een nacht aan de lader, op wifi.": "The first fetch did not finish. Leave {0} on the charger for a night, on Wi-Fi.",
+ "Je cloud heeft nieuwe sleutels. Zet de kopie op {0} opnieuw aan; de vorige blijft nog een maand staan.": "Your cloud has new keys. Turn on the copy on {0} again; the previous one stays for another month.",
  "Er staat al op tien telefoons een kopie. Zet er eerst een uit.": "Ten phones already hold a copy. Turn one off first.",
+ "In je cloud was ineens veel weg. De kopie op {0} blijft zoals hij was, tot je daar in de app zegt dat het klopt.": "A lot was suddenly gone from your cloud. The copy on {0} stays as it was until you say in the app there that this is right.",
  "{0}, en niet alles past. Het nieuwste staat erop.": "{0}, and not everything fits. The newest is on it.",
  "Deze telefoon houdt geen kopie bij": "This phone does not keep a copy",
  "Staat aan. De eerste keer ophalen is nog niet klaar.": "Turned on. The first fetch is not finished yet.",

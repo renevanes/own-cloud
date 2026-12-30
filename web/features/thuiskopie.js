@@ -1,12 +1,12 @@
 import { foldSections } from "./fold.js";
 import { melding } from "./melding.js";
 
-/** Per merk waar je het vindt. Nagekeken op 25-12-2026: alle drie halen WebDAV op in één richting. */
+/** Per merk waar je het vindt. Nagekeken op 25-12-2026: alle drie halen WebDAV op in één richting; de momentopnamen op 30-12-2026. */
 const NAS = {
-  synology: { naam: "Synology", stappen: ["Installeer Cloud Sync uit het Package Center en kies WebDAV.", "Vul het adres, de naam en het wachtwoord hieronder in.", "Kies een lege map op je NAS en als richting: alleen downloaden.", "Zet aan dat bestanden op de NAS blijven als ze in de cloud verdwijnen."] },
-  qnap: { naam: "QNAP", stappen: ["Open HBS 3 en voeg bij Opslagruimte een WebDAV-account toe.", "Vul het adres, de naam en het wachtwoord hieronder in.", "Maak een eenrichtingstaak van de cloud naar een lege map op je NAS.", "Kies als actie Kopiëren, niet Spiegelen, en laat hem elke nacht lopen."] },
-  truenas: { naam: "TrueNAS", stappen: ["Voeg bij Cloud Credentials een WebDAV-account toe.", "Vul het adres, de naam en het wachtwoord hieronder in.", "Maak een Cloud Sync Task met richting PULL en modus COPY.", "Kies een lege map en laat hem elke nacht lopen."] },
-  anders: { naam: "Anders", stappen: ["Elk programma dat WebDAV kan ophalen werkt, zoals rclone op een computer of Raspberry Pi.", "Vul het adres, de naam en het wachtwoord hieronder in.", "Kies kopiëren in plaats van spiegelen, zodat oude back-ups blijven staan.", "Laat het elke nacht vanzelf lopen."] },
+  synology: { naam: "Synology", stappen: ["Installeer Cloud Sync uit het Package Center en kies WebDAV.", "Vul het adres, de naam en het wachtwoord hieronder in.", "Kies een lege map op je NAS en als richting: alleen downloaden.", "Zet aan dat bestanden op de NAS blijven als ze in de cloud verdwijnen.", "Zet met Snapshot Replication elke dag een momentopname van die gedeelde map aan. Dat kan op een Btrfs-volume."] },
+  qnap: { naam: "QNAP", stappen: ["Open HBS 3 en voeg bij Opslagruimte een WebDAV-account toe.", "Vul het adres, de naam en het wachtwoord hieronder in.", "Maak een eenrichtingstaak van de cloud naar een lege map op je NAS.", "Kies als actie Kopiëren, niet Spiegelen, en laat hem elke nacht lopen.", "Zet bij Storage & Snapshots elke dag een momentopname aan van het volume met die map."] },
+  truenas: { naam: "TrueNAS", stappen: ["Voeg bij Cloud Credentials een WebDAV-account toe.", "Vul het adres, de naam en het wachtwoord hieronder in.", "Maak een Cloud Sync Task met richting PULL en modus COPY.", "Kies een lege map en laat hem elke nacht lopen.", "Maak bij Data Protection een Periodic Snapshot Task voor de dataset met die map."] },
+  anders: { naam: "Anders", stappen: ["Elk programma dat WebDAV kan ophalen werkt, zoals rclone op een computer of Raspberry Pi.", "Vul het adres, de naam en het wachtwoord hieronder in.", "Kies kopiëren in plaats van spiegelen, zodat oude back-ups blijven staan.", "Laat het elke nacht vanzelf lopen.", "Maak als het kan elke dag een momentopname (snapshot) van die map."] },
 };
 const dag = (t) => new Date(t).toLocaleDateString("nl-NL", { day: "numeric", month: "long" });
 const groot = (b) => (b < 1e9 ? `${Math.max(1, Math.round(b / 1e6))} MB` : `${(b / 1e9).toLocaleString("nl-NL", { maximumFractionDigits: 1 })} GB`);
@@ -42,7 +42,7 @@ export function createThuiskopie({ api, esc, section, houdBij }) {
       <h3>Is dat veilig?</h3>
       <ul><li>De kopie is versleuteld. Wie je NAS steelt, kan er niets mee zonder je herstelsleutel.</li><li>Je NAS haalt, je cloud brengt niets. Je hoeft thuis niets open te zetten.</li><li>Bewaar je herstelsleutel ergens anders dan bij je NAS, bijvoorbeeld op papier bij familie.</li></ul>
       <h3>Terughalen</h3>
-      <p>In de map op je NAS staat LEESMIJ.txt, met twee opdrachten om je cloud thuis te openen. Het programma zit in de kopie, dus dat werkt ook als er geen enkele cloud meer is. Probeer het één keer per jaar.</p>
+      <p>In de map op je NAS staat LEESMIJ.txt, met twee opdrachten om je cloud thuis te openen. Het programma zit in de kopie, dus dat werkt ook als er geen enkele cloud meer is. Je kiest zelf van welke dag, bijvoorbeeld van vlak voor een inbraak. Probeer het één keer per jaar.</p>
       ${s.aan ? `<h3>Stoppen</h3><p>Je NAS kan er dan niet meer bij. Wat er al op staat, blijft staan.</p><p><button type="button" class="ghost danger" data-stop>Stoppen met de kopie thuis</button></p>` : ""}${telefoons(l)}`}`;
     foldSections(root, fold);
     for (const b of root.querySelectorAll("[data-telefoon]")) b.onclick = async () => {
@@ -69,7 +69,7 @@ export function createThuiskopie({ api, esc, section, houdBij }) {
     const zet = (merk) => {
       d.innerHTML = `<h3>Koppel je NAS</h3><div class="files-soort" role="group" aria-label="Soort NAS">${Object.entries(NAS).map(([id, n]) => `<button type="button" class="ghost" data-soort="${id}" aria-pressed="${id === merk}">${n.naam}</button>`).join("")}</div>
         <ol class="files-stappen">${NAS[merk].stappen.map((s) => `<li>${s}</li>`).join("")}</ol>${veld("Adres", `${location.origin}/dav/thuis/`)}${veld("Naam", r.gebruiker)}${veld("Wachtwoord", r.wachtwoord)}
-        <p class="muted">Dit wachtwoord zie je maar één keer. Als je later je eigen wachtwoord wijzigt, heeft je NAS een nieuw wachtwoord nodig.</p><div class="row"><span class="grow"></span><button type="button" class="primary" data-dicht>Klaar</button></div>`;
+        <p class="muted">Met momentopnamen blijft ook staan wat later wordt overschreven, bijvoorbeeld door een inbreker.</p><p class="muted">Dit wachtwoord zie je maar één keer. Als je later je eigen wachtwoord wijzigt, heeft je NAS een nieuw wachtwoord nodig.</p><div class="row"><span class="grow"></span><button type="button" class="primary" data-dicht>Klaar</button></div>`;
       for (const b of d.querySelectorAll("[data-soort]")) b.onclick = () => zet(b.dataset.soort);
       d.querySelector("[data-dicht]").onclick = () => d.close();
       for (const b of d.querySelectorAll("[data-kopie]")) b.onclick = async () => { const i = b.previousElementSibling; i.select(); try { await navigator.clipboard.writeText(i.value); } catch { document.execCommand("copy"); } b.textContent = "Gekopieerd"; };

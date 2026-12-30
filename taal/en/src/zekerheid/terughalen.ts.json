@@ -1,7 +1,14 @@
 {
+ "Dag (of Enter voor het nieuwste):": "Day (or Enter for the newest):",
+ "Let op: deze back-up is van voor die dag, maar kwam pas later op dit apparaat aan. Kijk goed of alles klopt.": "Note: this backup is from before that day, but reached this device later. Check carefully that everything is right.",
  "In {0} staat geen kopie van een Eigen Cloud. Kies de map waar LEESMIJ.txt in staat.": "There is no copy of an Eigen Cloud in {0}. Choose the folder that contains LEESMIJ.txt.",
+ "De back-up is niet te openen. Klopt de herstelsleutel?": "The backup cannot be opened. Is the recovery key correct?",
+ "Van zo lang geleden staat hier geen volledige back-up. De oudste is van {0}.": "There is no full backup here from that long ago. The oldest one is from {0}.",
  "In {0} staat al een cloud. Kies een lege map.": "There already is a cloud in {0}. Choose an empty folder.",
+ "Dit is geen dag. Typ hem zoals 20-12-2026, of met een tijd erachter: 20-12-2026 14:30.": "This is not a day. Type it like 20-12-2026, or with a time after it: 20-12-2026 14:30.",
  "Dit is geen herstelsleutel. Hij bestaat uit 8 groepen van 8 tekens.": "This is not a recovery key. It has 8 groups of 8 characters.",
- "De back-up is niet te openen. Klopt de herstelsleutel? ({0})": "The backup can't be opened. Is the recovery key correct? ({0})",
+ "Er staat geen volledige back-up die te openen is in deze map.": "There is no full backup in this folder that can be opened.",
+ "De back-up is niet te openen. ({0})": "The backup cannot be opened. ({0})",
+ "Let op: een deel van de back-up is niet te openen. Dit is het nieuwste dat wel klopt.": "Note: part of the backup cannot be opened. This is the newest that is intact.",
  "Er staat nog geen volledige back-up in deze map.": "There is no complete backup in this folder yet."
 }

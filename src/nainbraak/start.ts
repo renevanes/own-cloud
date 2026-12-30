@@ -26,6 +26,8 @@ export function sluitAf(db: Database, at: number): NaInbraak {
   for (const tabel of ["app_credentials", "koppelsleutels"].filter(er)) db.prepare(`DELETE FROM ${tabel}`).run();
   const tweestap = er("user_mfa") ? ids("SELECT user_id FROM user_mfa WHERE secret IS NOT NULL ORDER BY user_id") : [];
   if (er("user_mfa")) db.prepare("DELETE FROM user_mfa").run();
+  // De kopie op een NAS begint opnieuw, in een nieuwe map: wat er al stond is met de oude sleutels op slot.
+  db.prepare("UPDATE settings SET value = json_object('sinds', json_extract(value, '$.sinds')) WHERE key = 'thuiskopie' AND json_valid(value) AND json_extract(value, '$.sinds') IS NOT NULL").run();
   // De handtekening onder je mail: zonder sleutel maakt de cloud een nieuwe, en zet die in je DNS als hij dat voor je bijhoudt.
   db.prepare("DELETE FROM settings WHERE key = 'dkim_private'").run();
   const s: NaInbraak = { at, mensen: nodig, tweestap, gedaan: [] };

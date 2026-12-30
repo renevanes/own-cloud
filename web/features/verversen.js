@@ -20,10 +20,12 @@ export function createVerversen({ api, ververs }, delen) {
   const knoppen = [...document.querySelectorAll("[data-ververs]")];
   /** gezien = de stand waarbij elk scherm voor het laatst is opgehaald. */
   const gezien = {};
-  let stand = null, tab = null, bezig = null, straks, aangeraakt = 0, vinger = false, gevraagd = 0;
+  let stand = null, tab = null, bezig = null, straks, aangeraakt = 0, vinger = false, gevraagd = 0, oud = 0;
 
   const doe = (naam) => (ververs[naam] ?? delen[DEEL[naam] ?? naam].ververs)();
   const nu = (naam) => stand && SCHERMEN[naam].map((o) => stand[o]).join();
+  /** Haalt een scherm op. Kreeg het intussen iets wat op dit toestel bewaard was, dan is het niet bijgewerkt: de volgende ronde nog eens. */
+  async function haalOp(naam, wil) { const keer = oud; if (await doe(naam) === false) return false; gezien[naam] = keer === oud ? wil : null; return true; }
   const zichtbaar = () => !document.hidden && !document.querySelector("#app").hidden, gast = () => !document.hidden && !!document.querySelector("#gast"); // een gast heeft een eigen scherm (gasten.js)
   /** Niet onder je handen vandaan verversen: een venster open, je vinger op het scherm, of net getikt of getypt. */
   const druk = () => vinger || Date.now() - aangeraakt < EVEN - 500 || !!document.querySelector("dialog:modal");
@@ -45,8 +47,7 @@ export function createVerversen({ api, ververs }, delen) {
     clearTimeout(straks);
     const naam = tab, wil = SCHERMEN[naam] && nu(naam);
     if (!wil || wil === gezien[naam] || !zichtbaar()) return;
-    if (!druk() && await doe(naam) !== false) gezien[naam] = wil;
-    else straks = setTimeout(() => kijk(false), EVEN);
+    if (druk() || !await haalOp(naam, wil)) straks = setTimeout(() => kijk(false), EVEN);
   }
   /** Eén tegelijk. Zonder verbinding gebeurt er niets; de volgende keer lukt het weer. */
   function kijk(vraag = true) {
@@ -88,7 +89,7 @@ export function createVerversen({ api, ververs }, delen) {
       if (tab === "instellingen") { await Promise.all((plekken[sectie] ?? []).map((v) => v.haal(true))); await klaar; return melding("Alles is bijgewerkt.", null, 2000); }
       await bezig; await haalStand();
       const wil = SCHERMEN[naam] && nu(naam);
-      if (naam === "zoeken") await delen.zoeken.show(); else if (await doe(naam) !== false || await doe(naam) !== false) gezien[naam] = wil;
+      if (naam === "zoeken") await delen.zoeken.show(); else if (!await haalOp(naam, wil)) await haalOp(naam, wil);
       await klaar; melding("Alles is bijgewerkt.", null, 2000);
     } catch (err) { melding(err.status ? err.message : "Geen verbinding met je cloud. Probeer het zo opnieuw."); }
     finally { knoppen.forEach((k) => k.classList.remove("draait")); }
@@ -112,7 +113,7 @@ export function createVerversen({ api, ververs }, delen) {
     /** De app gaat open. Is de stand er al voordat het eerste scherm zijn gegevens haalt, dan hoeft dat scherm niet meteen daarna alles nog eens op te halen. */
     begin() { void haalStand().catch(() => {}); },
     /** Een scherm kreeg wat er op dit toestel bewaard was, want je cloud antwoordde niet op tijd: de volgende ronde haalt het opnieuw op. */
-    bewaard() { if (!bezig) gezien[tab] = null; },
+    bewaard() { oud++; gezien[tab] = null; },
     /** Er is een andere omgeving gekozen: elk scherm haalt alles opnieuw op, dat wat je nu ziet meteen. */
     alles() { for (const k of Object.keys(gezien)) gezien[k] = null; aangeraakt = 0; vinger = false; return Promise.resolve(bezig).then(() => (stand || !SCHERMEN[tab] ? kijk(!stand) : doe(tab))); }, // zonder verbinding is er geen stand
     /** Je opent een scherm bij Instellingen. Een blok in een lijst loopt vanzelf mee, zonder knop erbij; met `ververs` in menu.js komt die er wel. */

@@ -7,6 +7,7 @@
  * Ook hier: halen, niet brengen. De telefoon krijgt hooguit twee leessleutels (een voor de database, een voor de bestanden), nooit de herstelsleutel zelf:
  * daarmee lees je alleen wat er op de telefoon staat. Je kunt er geen server en geen opslag mee openen.
  */
+import crypto from "node:crypto";
 import { Readable } from "node:stream";
 import type { FastifyInstance } from "fastify";
 import { integer, object, string } from "../apiContract.js";
@@ -32,6 +33,8 @@ export function telefoonKopieCheck(now = Date.now()): Check | null {
   const t = besteTelefoon();
   if (!t) return null;
   const basis = { id: "backup.telefoon", group: "Back-up" as const, title: "Kopie op je telefoon" };
+  if (t.reden === "veel") return { ...basis, status: "warn", detail: `In je cloud was ineens veel weg. De kopie op ${t.naam} blijft zoals hij was, tot je daar in de app zegt dat het klopt.` };
+  if (t.reden === "slot") return { ...basis, status: "warn", detail: `Je cloud heeft nieuwe sleutels. Zet de kopie op ${t.naam} opnieuw aan; de vorige blijft nog een maand staan.` };
   if (t.reden === "vol") return { ...basis, status: "warn", detail: `Er is te weinig ruimte voor de kopie op ${t.naam}. Maak ruimte vrij, of geef de kopie meer ruimte.` };
   if (!t.heel) return now - Math.max(t.sinds, t.gezien ?? 0) < 3 * DAG ? { ...basis, status: "ok", detail: "Staat aan. De eerste keer ophalen is nog niet klaar." }
     : { ...basis, status: "warn", detail: `De eerste keer ophalen is niet klaar gekomen. Leg ${t.naam} een nacht aan de lader, op wifi.` };
@@ -40,13 +43,23 @@ export function telefoonKopieCheck(now = Date.now()): Check | null {
     : { ...basis, status: "ok", detail: t.rest ? `${oud}, en niet alles past. Het nieuwste staat erop.` : oud };
 }
 
+/**
+ * Voor hoeveel databases er ruimte vrij blijft. De telefoon bewaart de nieuwste en vier oudere, tot ongeveer een maand terug (`houden` in KopieRonde.java).
+ * Samen nemen ze hooguit de helft, anders blijft er te weinig over voor je bestanden: met drie blijft er naast de vorige nog een oude, en twee is het minste.
+ * Het scherm rekent hetzelfde (`past` in web/features/telefoonkopie.js).
+ */
+export const databases = (size: number, max: number) => [5, 3].find((n) => size * n <= max / 2) ?? 2;
+
+/** Waaraan de telefoon ziet of zijn kopie nog bij de sleutels van deze cloud hoort (Leesslot.Sleutels.kenmerk). De sleutels zelf zijn er niet uit af te leiden. */
+export const slotVan = (keys: { db?: Buffer | null; blobs?: Buffer | null }) => (keys.db && keys.blobs ? crypto.createHash("sha256").update("telefoonkopie-slot").update(keys.db).update(keys.blobs).digest("hex").slice(0, 16) : "");
+
 /** Wat er op de telefoon hoort te staan, en wat er niet bij paste. */
 export interface Keuze { lijst: Item[]; rest: number; restBytes: number }
 /**
  * De nieuwste volledige back-up en de bestanden van de gekozen delen. Losse wijzigingen van na die back-up gaan niet mee: dat zijn er duizenden, en de
  * telefoon opent toch de volledige.
  *
- * `max` in bytes (0 = geen grens). Daarvan houden we de grootte van de database nog een keer over: de vorige blijft staan tot de nieuwe binnen is.
+ * `max` in bytes (0 = geen grens). Daarvan houden we ruimte over voor oudere back-ups van de database (`databases`).
  */
 export function voorTelefoon(alles: Iterable<Item>, delen: readonly Deel[], max = 0, sinds: (rel: string) => number = () => 0): Keuze {
   let snap: Item | null = null; const los: Item[] = [], uit: { i: Item; voor: number; op: number }[] = [], wil = new Set(delen);
@@ -56,7 +69,7 @@ export function voorTelefoon(alles: Iterable<Item>, delen: readonly Deel[], max 
     else if (k === "LEESMIJ.txt" || k === "manifest.enc") los.push(i);
     else if (k.startsWith("blobs/")) { const d = deelVan(k); if (wil.has(d)) uit.push({ i, voor: VOOR[d], op: sinds(k.slice(6)) || i.at }); }
   }
-  let ruimte = max ? max - [...los, ...(snap ? [snap, snap] : [])].reduce((n, i) => n + i.size, 0) : Infinity, rest = 0, restBytes = 0;
+  let ruimte = max ? max - los.reduce((n, i) => n + i.size, 0) - (snap ? snap.size * databases(snap.size, max) : 0) : Infinity, rest = 0, restBytes = 0;
   // Het nieuwste gaat voor. Wat niet meer past slaan we over; iets kleiners daarna kan nog wel.
   uit.sort((a, b) => a.voor - b.voor || b.op - a.op || (a.i.sleutel! < b.i.sleutel! ? -1 : 1));
   const mee = uit.filter(({ i }) => { if (i.size > ruimte) { rest++; restBytes += i.size; return false; } ruimte -= i.size; return true; }).map((x) => x.i);
@@ -123,7 +136,7 @@ export function telefoonkopieRoutes(app: FastifyInstance) {
       for (const i of k.lijst) { deel.push(`${i.size} ${i.sleutel}\n`); if (deel.length === 500) { yield deel.join(""); deel = []; } }
       yield `${deel.join("")}einde ${k.lijst.length} ${k.rest} ${k.restBytes}\n`;
     }
-    return reply.type("text/plain; charset=utf-8").header("Cache-Control", "no-store").send(Readable.from(regels()));
+    return reply.type("text/plain; charset=utf-8").header("Cache-Control", "no-store").header("x-kopie-slot", slotVan(cloud().keys)).send(Readable.from(regels()));
   });
 
   app.get<{ Querystring: { naam: string } }>("/api/telefoonkopie/bestand", { schema: { querystring: object({ naam: string(1000) }, ["naam"]) } }, async (req, reply) => {
@@ -140,7 +153,7 @@ export function telefoonkopieRoutes(app: FastifyInstance) {
     const l = telefoonKopieen(), t = l.find((x) => x.id === req.params.id);
     if (!t) return reply.code(404).send({ error: "Deze telefoon houdt geen kopie bij" });
     const { heel, bytes, bestanden, totaal, max, rest, restBytes, reden } = req.body, nu = Date.now();
-    Object.assign(t, { gezien: nu, toestel: toestelVan(req) ?? t.toestel, bytes, bestanden, totaal, max, rest: rest || undefined, restBytes: restBytes || undefined, delen: kiesDelen(req.body.delen), heel: heel && heel > 0 && heel <= nu + DAG ? heel : t.heel, reden: reden === "vol" ? "vol" : undefined });
+    Object.assign(t, { gezien: nu, toestel: toestelVan(req) ?? t.toestel, bytes, bestanden, totaal, max, rest: rest || undefined, restBytes: restBytes || undefined, delen: kiesDelen(req.body.delen), heel: heel && heel > 0 && heel <= nu + DAG ? heel : t.heel, reden: ["vol", "veel", "slot"].includes(reden ?? "") ? reden : undefined });
     bewaar(l);
     return { ok: true };
   });
