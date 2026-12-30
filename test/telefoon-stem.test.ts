@@ -76,7 +76,8 @@ test("raken de servers elkaar kwijt terwijl de telefoon beide bereikt, dan blijf
 });
 
 test("in rust wordt de telefoon bijna niet gestoord", async () => {
-  const n = new Net("tel-rust"); await n.erbij("a"); await n.erbij("b"); const tel = new Telefoon(n, "t"); tel.start(); await n.leider(); await meedoen(n, "t"); await wacht(500);
+  // Hapert de machine even, dan is de reserve stil en hoort de telefoon iets te merken. Met de snelle tijden was dat al na 267 ms (30-12-2026 in de CI), met de echte na 1,3 seconde.
+  const n = new Net("tel-rust", { ...GEWOON, lease: 4000, sticky: 6000, electionMin: 7000, electionMax: 10000 }); await n.erbij("a"); await n.erbij("b"); const tel = new Telefoon(n, "t"); tel.start(); await n.leider(); await meedoen(n, "t"); await wacht(500);
   const begin = tel.gevraagd; await wacht(4000); assert.ok(tel.gevraagd - begin <= 1, `${tel.gevraagd - begin} vragen in rust`);
 });
 
