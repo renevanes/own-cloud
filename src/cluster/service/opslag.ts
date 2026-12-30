@@ -1,7 +1,7 @@
 /** Wijzigingen en volledige back-ups naar de opslag, en opslag koppelen of loslaten. */
 import path from "node:path";
 import fs from "node:fs";
-import type { StoreConfig } from "../stores.js";
+import type { ObjectStore, StoreConfig } from "../stores.js";
 import { geenLeider } from "../fence.js";
 import { entriesAfter, lastSeq } from "../changelog.js";
 import { lijsten, tempo } from "../verdelen.js";
@@ -76,32 +76,48 @@ async function blobsIn(cluster: ClusterService, stores: ClusterService["stores"]
   } catch { return false; }
 }
 
-/** `upTo`: stop zodra één opslag tot en met deze wijziging bij is (voor het bevestigen van een schrijfactie). `stores`: alleen deze. */
-export async function uploadSegments(cluster: ClusterService, upTo?: number, stores = cluster.stores) {
-  const db = cluster.db!;
+/**
+ * `upTo`: stop zodra één opslag tot en met deze wijziging bij is (voor het bevestigen van een schrijfactie). In één stuk past maar een deel, dus dan
+ * gaat het door zolang er iets bij komt en `door` het goed vindt. Zonder `upTo` is het één stuk per keer. `stores`: alleen deze.
+ */
+export async function uploadSegments(cluster: ClusterService, upTo?: number, stores = cluster.stores, door: () => boolean = () => false) {
   const order = [...stores].sort((a, b) => Number(a.purpose === "backup") - Number(b.purpose === "backup"));
-  for (const s of order) {
-    if (upTo !== undefined && order.some((x) => (cluster.storeProgress.get(x.name) ?? 0) >= upTo)) break;
-    if (upTo === undefined && cluster.paused(s.name)) continue;
-    const from = cluster.storeProgress.get(s.name) ?? 0;
-    const eerste = entriesAfter(db, from, 1)[0];
-    if (!eerste && (from > 0 || !lastSeq(db))) continue;
-    if (!from || eerste.seq !== from + 1) {
-      // Lege opslag, of onze log begint later dan wat deze opslag mist: maak een snapshot, dat vult het gat.
-      await cluster.snapshot([s]).catch((e) => { backupMislukt(cluster, e); cluster.pauseStore(s.name, e); });
-      continue;
+  const ver = (s: ObjectStore) => cluster.storeProgress.get(s.name) ?? 0, bij = () => upTo !== undefined && order.some((s) => ver(s) >= upTo);
+  for (let verder = true; verder;) {
+    verder = false;
+    // Om de beurt een stuk, zodat een opslag die bijna bij is niet wacht op een die ver achterloopt.
+    for (const s of order) {
+      if (bij()) break;
+      if (upTo === undefined && cluster.paused(s.name)) continue;
+      const van = ver(s);
+      await stukNaar(cluster, s);
+      if (ver(s) > van) verder = true;
     }
-    // Wat naar een bestand verwijst dat nog alleen hier staat, wacht daarop (bestandeerst.ts).
-    const entries = cluster.eerst.wijzigingen(from, SEGMENT_MAX);
-    if (!entries.length) continue;
-    const res = await uploadSegment([s], cluster.keys.db!, entries);
-    const err = res.get(s.name);
-    if (err) {
-      cluster.pauseStore(s.name, err);
-      if (cluster.due(`storeErr:${s.name}`, 10 * 60_000)) cluster.event("store", `Upload naar ${s.name} mislukt: ${err.message}`, "warn");
-    } else { cluster.storeProgress.set(s.name, entries[entries.length - 1].seq); cluster.storeFout.delete(s.name); }
+    verder &&= upTo !== undefined && !bij() && door();
   }
-  cluster.uploadedSeq = totWaar(cluster.stores.map((s) => cluster.storeProgress.get(s.name) ?? 0), lastSeq(cluster.db!));
+  cluster.uploadedSeq = totWaar(cluster.stores.map(ver), lastSeq(cluster.db!));
+}
+
+/** Het volgende stuk wijzigingen naar één opslag, of een volledige back-up als er een gat in zit. */
+async function stukNaar(cluster: ClusterService, s: ObjectStore) {
+  const db = cluster.db!, from = cluster.storeProgress.get(s.name) ?? 0, eerste = entriesAfter(db, from, 1)[0];
+  if (!eerste && (from > 0 || !lastSeq(db))) return;
+  if (!from || eerste.seq !== from + 1) {
+    // Lege opslag, of onze log begint later dan wat deze opslag mist: maak een snapshot, dat vult het gat.
+    await cluster.snapshot([s]).catch((e) => { backupMislukt(cluster, e); cluster.pauseStore(s.name, e); });
+    return;
+  }
+  // Wat naar een bestand verwijst dat nog alleen hier staat, wacht daarop (bestandeerst.ts).
+  const entries = cluster.eerst.wijzigingen(from, SEGMENT_MAX);
+  if (!entries.length) return;
+  const err = (await uploadSegment([s], cluster.keys.db!, entries)).get(s.name);
+  if (err) {
+    cluster.pauseStore(s.name, err);
+    if (cluster.due(`storeErr:${s.name}`, 10 * 60_000)) cluster.event("store", `Upload naar ${s.name} mislukt: ${err.message}`, "warn");
+    return;
+  }
+  // De hoofdlus en het bevestigen kunnen hetzelfde wegbrengen: wat later klaar is, zet de stand niet terug.
+  cluster.storeProgress.set(s.name, Math.max(cluster.storeProgress.get(s.name) ?? 0, entries[entries.length - 1].seq)); cluster.storeFout.delete(s.name);
 }
 
 /** Geen ruimte voor een volledige back-up: zeggen, en verder met de rest. Losse wijzigingen gaan gewoon naar de opslag. */

@@ -92,6 +92,7 @@ export class RaftNode {
   peers = new Map<string, PeerState>();
   private electionTimeout = 0;
   private timer?: NodeJS.Timeout;
+  private gestopt = false;
   private waiters: { seq: number; resolve: (ok: boolean) => void; until: number }[] = [];
   private t = timings();
   private leaderSince = 0;
@@ -124,6 +125,7 @@ export class RaftNode {
   ) { this.telefoon = new TelefoonStem(() => this.t); }
 
   start(opts: { seeds: Member[]; bootstrapLeader?: boolean; bootstrapTerm?: number }) {
+    this.gestopt = false;
     const st = this.load();
     this.term = st?.term ?? 0;
     this.votedFor = st?.votedFor ?? null;
@@ -144,6 +146,7 @@ export class RaftNode {
   }
 
   stop() {
+    this.gestopt = true;
     clearInterval(this.timer);
     if (this.role === "leader") this.log?.setLease(0);
   }
@@ -338,6 +341,7 @@ export class RaftNode {
     p.inflight = true;
     const sentAt = Date.now();
     const term = this.term;
+    let meer = false;
     try {
       let prevSeq = 0, prevTerm = 0, entries: Entry[] = [], needsRestore = false;
       if (this.log && m.kind === "data") {
@@ -364,17 +368,22 @@ export class RaftNode {
       if (this.role !== "leader" || term !== this.term) return;
       if (resp.accepted) { p.lastAckSentAt = Math.max(p.lastAckSentAt, sentAt); p.lastContact = Date.now(); p.telefoons = resp.telefoons; p.kent = kent; }
       if (resp.ok) {
+        // Kwam er iets bij en is er nog meer, dan meteen het volgende stuk. Anders loopt een reserve bij veel wijzigingen tellen lang achter.
+        meer = entries.length > 0 && resp.lastSeq > prevSeq && resp.lastSeq < this.log!.last().seq && !this.gestopt;
         p.ackSeq = resp.lastSeq;
         p.nextSeq = resp.lastSeq + 1;
       } else if (!resp.conflict && m.kind === "data") {
         p.nextSeq = Math.max(1, Math.min(p.nextSeq - 1, resp.lastSeq + 1));
       }
       this.updateLease(Date.now());
+      this.flushWaiters();
     } catch {
       // onbereikbaar; volgende tick opnieuw
+      meer = false;
     } finally {
       p.inflight = false;
     }
+    if (meer) void this.sendAppend(m);
   }
 
   private updateLease(now: number) {

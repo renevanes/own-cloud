@@ -85,7 +85,7 @@ import { totWaar } from "./snoeien.js";
 import * as kosten from "./service/kosten.js";
 import * as gezondheid from "./service/gezondheid.js";
 import * as bestanden from "./service/bestanden.js";
-import { EersteKopie } from "./service/eerstekopie.js";
+import { EersteKopie, eenVan } from "./service/eerstekopie.js";
 import * as opslag from "./service/opslag.js"; import { waaromNiet, type OpslagFout } from "./opslagfout.js";
 import * as dns from "./service/dns.js"; import { mailnamen } from "../mailprogramma/namen.js"; import { kijkHier } from "../mailklaar/hier.js";
 import { DnsGezet } from "./dnsgezet.js";
@@ -319,6 +319,7 @@ export class ClusterService {
     this.eerst.isAf(); // hier is deze wijziging af: komt er zo meteen een bij die op een bestand wacht, dan houdt die deze niet op
     const pending = (this.db.prepare("SELECT rel FROM blob_queue").all() as { rel: string }[]).map((x) => x.rel);
     let waarom = "duurde te lang";
+    const tot = Date.now() + timeoutMs;
     const persist = async () => {
       // Eerst de bestanden: zolang die alleen hier staan, gaat wat ernaar verwijst de deur niet uit (bestandeerst.ts).
       let uit: "ok" | "weg" | "nergens" = "ok";
@@ -328,21 +329,32 @@ export class ClusterService {
       }));
       if ((uit as string) !== "ok") { waarom = (uit as string) === "weg" ? "een wachtend bestand staat niet op de schijf" : "een bestand kon nergens naartoe"; return false; }
       const reserve = this.raft.members.some((m) => m.kind === "data" && m.id !== this.self.id);
-      if (reserve && await this.raft.waitDurable(seq, Math.min(timeoutMs, 750))) return true;
-      // Eén veilige kopie is genoeg voor de bevestiging; de andere opslag volgt in de hoofdlus.
-      await this.uploadSegments(seq);
-      const store = this.stores.find((s) => (this.storeProgress.get(s.name) ?? 0) >= seq);
-      if (!store) { waarom = "geen reserve en geen opslag is bij"; return reserve && await this.raft.waitDurable(seq, timeoutMs); }
-      if (!(await this.heeftSnapshot(store))) await this.snapshot([store]);
-      return (this.storeProgress.get(store.name) ?? 0) >= seq && this.raft.isLeader();
+      const bijReserve = reserve ? this.raft.waitDurable(seq, timeoutMs) : Promise.resolve(false);
+      if (reserve && await Promise.race([bijReserve, new Promise<boolean>((r) => setTimeout(() => r(false), Math.min(timeoutMs, 750)))])) return true;
+      // Eén veilige kopie is genoeg voor de bevestiging; de andere opslag volgt in de hoofdlus. Is de reserve intussen toch eerder bij, dan is dat ook goed.
+      let klaar = false;
+      const bijOpslag = async () => {
+        await this.uploadSegments(seq, () => !klaar && Date.now() < tot && this.raft.isLeader());
+        const store = this.stores.find((s) => (this.storeProgress.get(s.name) ?? 0) >= seq);
+        if (!store) { waarom = "geen reserve en geen opslag is bij"; return false; }
+        if (!(await this.heeftSnapshot(store))) await this.snapshot([store]);
+        return (this.storeProgress.get(store.name) ?? 0) >= seq && this.raft.isLeader();
+      };
+      try { return await eenVan([bijReserve, bijOpslag()]); } finally { klaar = true; }
     };
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       const ok = await Promise.race([persist(), new Promise<boolean>((resolve) => { timer = setTimeout(() => resolve(false), timeoutMs); })]);
       // Alleen de oorzaak, nooit wat er gewijzigd werd: zonder dit is achteraf niet te zien waarom iemand het opnieuw moest proberen.
-      if (!ok || !this.raft.isLeader()) console.warn(`[bevestigen] nog niet bevestigd: ${ok ? "niet meer de leider" : waarom} (wijziging ${seq}, ${pending.length} bestanden wachten)`);
+      if (!ok || !this.raft.isLeader()) console.warn(`[bevestigen] nog niet bevestigd: ${ok ? "niet meer de leider" : waarom} (wijziging ${seq}, de beste kopie loopt ${this.kopieAchter(seq)} achter, ${pending.length} bestanden wachten)`);
       return ok && this.raft.isLeader();
     } finally { if (timer) clearTimeout(timer); }
+  }
+
+  /** Hoeveel wijzigingen de reserve of opslag die het verst is nog mist. */
+  private kopieAchter(seq: number) {
+    const reserves = this.raft.members.filter((m) => m.kind === "data" && m.id !== this.self.id).map((m) => this.raft.peers?.get(m.id)?.ackSeq ?? 0);
+    return Math.max(0, seq - Math.max(0, ...reserves, ...this.stores.map((s) => this.storeProgress.get(s.name) ?? 0)));
   }
 
   /** Opslag waarvan we weten dat er een volledige back-up staat. Eén keer kijken is genoeg: bij elke schrijfactie de hele lijst lezen duurt te lang. */
@@ -675,7 +687,7 @@ export class ClusterService {
   opslagStil = (name: string) => this.storeFout.has(name) || this.paused(name);
 
   /** `upTo`: stop zodra één opslag tot en met deze wijziging bij is (voor het bevestigen van een schrijfactie). */
-  uploadSegments(upTo?: number) { return opslag.uploadSegments(this, upTo); }
+  uploadSegments(upTo?: number, door?: () => boolean) { return opslag.uploadSegments(this, upTo, undefined, door); }
 
   /** Hoeveel er veranderde sinds de laatste volledige back-up. */
   sindsBackup() { return lastSeq(this.db!) - this.lastSnapshotSeq; }
