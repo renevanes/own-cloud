@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        wat: [cloud]
+        wat: [cloud, cloud2]
     defaults:
       run: { shell: bash }
     steps:

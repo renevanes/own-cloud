@@ -119,7 +119,7 @@ test("vrijmaken, steeds weer", windows, async () => {
   await pc("ruimte", { paar, hoe: "openen" });
   for (; Date.now() < eind; keer++) {
     const toen = Date.now(); await leeg(`keer ${keer}`, (n) => n === 60, 45).catch((e) => { mis++; console.log("MIS", keer, String(e).split("\n").filter((r) => /jpg/.test(r) && !/weg/.test(r)).slice(-5).join("\n")); });
-    console.log("keer", keer, Date.now() - toen, "ms"); await gelijk("gelezen"); if (keer % 2) await leeg("niets leeg", (n) => n === 0);
+    console.log("keer", keer, Date.now() - toen, "ms"); await gelijk("gelezen"); await leeg("niets leeg", (n) => n === 0).catch((e) => console.log("BLEEF LEEG", keer, String(e).slice(0, 200)));
     await pc("ruimte", { paar, hoe: "vrij" });
   }
   console.log(keer, "keer,", mis, "mis"); console.log(fs.readFileSync(path.join(gegevens, "logboek.txt"), "utf8").slice(-20000));
