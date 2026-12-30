@@ -8,6 +8,7 @@ import { renderHub } from "./hub.js";
 import { alsKlant, neemUitnodiging, renderKlant, renderKlantStart, uitnodiging } from "./klant.js";
 import { renderAanbiederCreate, renderLock, renderStart } from "./kluis.js";
 import { renderOphalen } from "./ophalen.js";
+import { renderNakijken } from "./nakijken.js";
 import { renderOpruimen } from "./opruimen.js";
 import { renderOpslagMaken } from "./opslagmaken.js";
 import { renderOpslot } from "./opslot.js";
@@ -61,6 +62,7 @@ export async function render() {
   if (hash === "bladproef") return renderBladProef();
   if (hash === "opslagmaken") return renderOpslagMaken();
   if (hash === "opslot") return renderOpslot();
+  if (hash === "nakijken") return renderNakijken();
   if (hash === "opruimen") return renderOpruimen();
   if (hash === "verder") return renderVerder();
   if (isOphalen(hash)) return renderOphalen(...hash.split("/").slice(1));

@@ -9,7 +9,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import fastifyStatic from "@fastify/static";
-import Fastify, { type FastifyReply, type FastifyRequest } from "fastify";
+import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
 import { writeClusterConfig } from "../cluster/config.js";
 import { taalSchermen } from "../taal/index.js";
 import { kastjeConfig } from "./config.js";
@@ -24,8 +24,8 @@ export const MIN_WACHTWOORD = 10;
 /** Op een kastje, en er is nog geen cloud. */
 export const nogLeeg = (cfgFile: string) => process.env.KASTJE === "1" && !fs.existsSync(cfgFile);
 
-/** Klaar zodra iemand het kastje in gebruik heeft genomen en de instellingen er staan. */
-export async function begin(cfgFile: string, dataDir: string, poort: number, web = WEB): Promise<void> {
+/** Het scherm van de eerste start. `ingericht`: iemand heeft het kastje in gebruik genomen en de instellingen staan er. */
+export async function beginApp(cfgFile: string, dataDir: string, web = WEB): Promise<{ app: FastifyInstance; ingericht: Promise<void> }> {
   // Zonder instellingen maar met gegevens: dan is er iets weg, en zou opnieuw beginnen een lege cloud over de oude heen zetten.
   const kwijt = fs.existsSync(path.join(dataDir, "eigen-cloud.sqlite"));
   const app = Fastify({ logger: false, bodyLimit: 16 * 1024, trustProxy: ["loopback"] });
@@ -85,6 +85,12 @@ export async function begin(cfgFile: string, dataDir: string, poort: number, web
     } finally { bezig = false; }
   });
 
+  return { app, ingericht };
+}
+
+/** Klaar zodra het kastje in gebruik is; daarna is de poort vrij voor de cloud zelf. */
+export async function begin(cfgFile: string, dataDir: string, poort: number): Promise<void> {
+  const { app, ingericht } = await beginApp(cfgFile, dataDir);
   await app.listen({ port: poort, host: "0.0.0.0" });
   console.log("🏠 Dit kastje is nog leeg: open het met de app of op https://eigencloud.local");
   await ingericht;

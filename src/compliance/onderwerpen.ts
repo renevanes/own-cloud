@@ -103,7 +103,7 @@ export const ONDERWERPEN: Onderwerp[] = [
     vast: ["Servers en app werken zichzelf bij, tenzij je dat uitzet. Ze nemen alleen een versie die echt van Eigen Cloud komt.", "Je kunt terug naar een vorige versie."],
     naar: ["onderhoud", "Onderhoud en back-ups"], iso: "8.8 8.19 8.32", avg: "32", cbw: "e", soc2: "CC7.1,CC8.1", privacy: "A.3" },
   { id: "software", groep: "techniek", naam: "Hoe de software gemaakt wordt", wat: "Dit regelt de maker van Eigen Cloud. Je kunt het zelf nakijken, want alle code is openbaar.",
-    vast: ["Elke wijziging gaat eerst door automatische tests, en een zoektocht naar lekken in de code en in de onderdelen van anderen.", "Testen gebeurt met verzonnen gegevens, nooit met die van jou.", "De lijst van alle onderdelen van anderen zit in het dossier voor de auditor.", "Een lek melden kan op een vast adres. Je cloud wijst de weg ernaartoe (security.txt)."],
+    vast: ["Elke wijziging gaat eerst door automatische tests, en een zoektocht naar lekken in de code en in de onderdelen van anderen.", "Testen gebeurt met verzonnen gegevens, nooit met die van jou.", "De lijst van alle onderdelen van anderen zit in het dossier voor de auditor.", "Een lek melden kan op een vast adres. Je cloud wijst de weg ernaartoe (security.txt).", "Bij elke versie staat op GitHub een technisch dossier, met de risicoanalyse van de software en de uitslagen van de tests."],
     iso: "8.4 8.25 8.26 8.27 8.28 8.29 8.30 8.31 8.33", avg: "25", cbw: "e", soc2: "CC8.1", privacy: "A.3" },
   { id: "netwerk", groep: "techniek", naam: "Servers en netwerk", wat: "Je servers staan alleen open voor wat nodig is, en zijn allemaal hetzelfde ingericht.",
     vast: ["Elke server wordt met hetzelfde recept ingericht. Er gaat niets met de hand."],

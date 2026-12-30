@@ -1,5 +1,18 @@
 [
   {
+    "version": "1.354",
+    "date": "2026-12-30",
+    "changes": [
+      "Is er ineens veel weg of veranderd, dan zegt je cloud dat. Je zet alles in één keer terug, bij Beveiliging",
+      "Maakt een computer je bestanden onleesbaar, zoals bij gijzelsoftware, dan houdt je cloud die meteen tegen",
+      "Vanaf hoeveel dingen in een uur je een bericht krijgt, kies je bij Regels",
+      "Het programma op je computer vraagt nu ook of het klopt als er ineens veel bestanden veranderen, hier of in je cloud",
+      "Beheer kan je servers bij UpCloud nu ook echt een eigen account geven, dat niet bij je back-ups kan. UpCloud weigerde dat eerst.",
+      "Elke scheidsrechter (de kleine server die alleen beslist welke server de baas is) krijgt een eigen sleutel. Daarmee kan hij alleen stemmen, en leest hij niets van wat je andere servers elkaar sturen. Dit gaat vanzelf: je huidige scheidsrechter krijgt zijn sleutel na ongeveer een week, als je cloud niet meer terug kan naar een versie die dit nog niet kende.",
+      "Tik je bij Mijn cloud op je scheidsrechter, dan zie je nu wat hij kan en of hij al een eigen sleutel heeft."
+    ]
+  },
+  {
     "version": "1.353",
     "date": "2026-12-30",
     "changes": [

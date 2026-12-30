@@ -9,6 +9,7 @@
  "Mollie staat op echte betalingen": "Mollie is set to real payments",
  "Een proefbestelling is betaald en de cloud was klaar": "A test order was paid and the cloud was ready",
  "Een proefbestelling is opgezegd": "A test order was cancelled",
+ "Let op: breng je de software zelf uit, dan geldt ook de Cyber Resilience Act. Het dossier daarvoor staat bij elke versie op GitHub, en de verklaring moet getekend zijn voor 11 december 2027": "Note: if you publish the software yourself, the Cyber Resilience Act applies too. The file for it comes with every version on GitHub, and the declaration has to be signed before 11 December 2027",
  "Een proefbestelling is terugbetaald": "A test order was refunded",
  "Mail komt aan": "Mail arrives",
  "Stuur vanuit een klantcloud een mail naar Gmail en naar Outlook. Kijk of hij in het gewone postvak staat, en antwoord terug.": "Send an email from a customer cloud to Gmail and to Outlook. Check that it is in the normal inbox, and reply to it.",

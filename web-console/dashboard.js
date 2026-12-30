@@ -3,6 +3,7 @@ import { europeMap } from "/shared/europe.js";
 import { icoon } from "/shared/iconen.js";
 import { inGebruik, nuHtml } from "/shared/soevereiniteit.js";
 import { adresNoot, koppelAdres } from "./adreswijzer.js";
+import { kijkVanzelf, nakijkNoot, nakijkRegel } from "./nakijken.js";
 import { nieuwNoot } from "./nieuwesleutels.js";
 import { bedenktijdRegel, renderAbo } from "./abonnement.js";
 import { $, api, busy, checkButton, esc, eur, eurStr, FLAGS, mbStr, NATIVE, openCheckout, placeName, root, time } from "./basis.js";
@@ -136,7 +137,7 @@ export const opstarten = (s) => (s.launch && (!s.launch.done || s.state !== "awa
 export const onderhoud = (s) => `${s.state === "awake" ? `<button class="btn" id="drillNow">Back-up testen</button><button class="btn" id="sleep">Laten slapen</button>${s.live?.update?.terug?.length && !s.live.update.running ? `<button class="btn" id="terug" data-versie="${esc(s.live.update.terug[0].version)}">Terug naar versie ${esc(s.live.update.terug[0].version)}</button>` : ""}` : ""}
         <a class="btn" href="#herstelsleutel">Herstelblad</a>`;
 export const versies = (s) => `${s.live?.update ? `<p class="muted"><small>${s.live.update.running ? s.live.update.running.terug ? `Je cloud gaat terug naar versie ${esc(s.live.update.running.version)}…` : `Bezig met bijwerken naar ${esc(s.live.update.running.version ?? s.live.update.latest?.version ?? "")}…` : s.live.update.failed?.terug ? `Teruggaan naar versie ${esc(s.live.update.failed.version)} lukte niet.` : s.live.update.failed ? `Bijwerken naar ${esc(s.live.update.failed.version)} lukte niet; de vorige versie draait door.` : `Software: versie ${esc([...new Set(Object.values(s.live.update.nodes).map((n) => n.version).filter(Boolean))].join(", "))}${s.live.update.teruggegaan ? ". Automatisch bijwerken wacht, omdat je terugging naar een eerdere versie." : s.live.update.mode === "auto" ? `, wordt ${s.live.update.window?.[0] === 0 && s.live.update.window[1] === 24 ? "" : "'s nachts "}automatisch bijgewerkt` : ""}`}</small></p>` : ""}
-      ${s.live?.lastDrill ? `<p class="muted"><small>Laatste back-uptest: ${time(s.live.lastDrill.ts)} — ${s.live.lastDrill.level === "info" ? "geslaagd" : "niet gelukt"}</small></p>` : ""}`;
+      ${s.live?.lastDrill ? `<p class="muted"><small>Laatste back-uptest: ${time(s.live.lastDrill.ts)} — ${s.live.lastDrill.level === "info" ? "geslaagd" : "niet gelukt"}</small></p>` : ""}${nakijkRegel()}`;
 export const serverLijst = (nodes) => `<h2>Servers</h2>
       <ul class="items">${nodes.length ? nodes.map((n) => `<li><span class="flag">${FLAGS[n.country] ?? icoon("server")}</span><b>${esc(placeName(n))}</b>
         <span class="sub">${n.kind === "witness" ? "Witness, beslist mee bij storingen" : n.isLeader ? "Dataserver, leidt nu" : "Dataserver, houdt alles bij"}${n.status !== "ready" ? ` · ${esc({ provisioning: "wordt aangemaakt", syncing: "haalt gegevens op", removing: "wordt opgeheven", asleep: "slaapt" }[n.status] ?? n.status)}` : ""}${n.monthly_cost && !huurt() ? ` · ${eur(n.monthly_cost)} p/m` : ""}</span></li>`).join("") : `<li><span></span><span class="muted">Nog geen servers</span></li>`}</ul>`;
@@ -204,7 +205,7 @@ export async function renderDash() {
     openAlsKlaar(s);
     // Op de telefoon staan onderhoud en versies in een uitklapblok, zodat het overzicht op één scherm past.
     side.innerHTML = `
-      <h1>${TITEL[s.state]}</h1>${s.live?.update?.current ? `<p class="cloudversie">Cloudversie <b>${esc(s.live.update.current)}</b></p>` : ""}<p class="state">${zin(s, nodes)}</p>${adresNoot(s.adres)}${nieuwNoot(s)}
+      <h1>${TITEL[s.state]}</h1>${s.live?.update?.current ? `<p class="cloudversie">Cloudversie <b>${esc(s.live.update.current)}</b></p>` : ""}<p class="state">${zin(s, nodes)}</p>${nakijkNoot()}${adresNoot(s.adres)}${nieuwNoot(s)}
       <div class="actions">
         ${openKnop(s)}${wekKnop(s)}${["asleep", "unreachable"].includes(s.state) ? `<a class="btn" href="#verder">Ergens anders verder</a>` : ""}
         ${s.state === "awake" && s.live?.update?.available && !s.live.update.running ? `<button class="btn" id="upd">Bijwerken naar ${esc(s.live.update.available)}</button>` : ""}
@@ -224,5 +225,6 @@ export async function renderDash() {
     koppelAdres(s.adres);
   };
   await draw();
+  void kijkVanzelf();
   zetTimer(setInterval(draw, 5000));
 }

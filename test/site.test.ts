@@ -38,6 +38,15 @@ test("elke link naar de site zelf en naar de broncode bestaat", () => {
   assert.doesNotMatch(lees("stijl.css"), /url\("?(?:https?:|\/)/);
 });
 
+test("een opgelost lek staat op de pagina Veiligheid, in elke taal, het nieuwste bovenaan", async () => {
+  const uit = path.join(path.dirname(doel), "lek"), lek = { ernst: "hoog", versies: "1.10 tot en met 1.12", opgelost: "1.13", gevolg: "Iemand kon meekijken.", doen: "Werk bij.", en: { wat: "A leak", gevolg: "Someone could look along.", doen: "Update." } };
+  await bouw(uit, undefined, [{ ...lek, datum: "2027-01-05", wat: "Een oud lek" }, { ...lek, datum: "2027-02-05", wat: "Een nieuw lek" }]);
+  const nl = fs.readFileSync(path.join(uit, "veiligheid.html"), "utf8"), en = fs.readFileSync(path.join(uit, "en/veiligheid.html"), "utf8");
+  assert.ok(nl.indexOf("Een nieuw lek") > 0 && nl.indexOf("Een nieuw lek") < nl.indexOf("Een oud lek"));
+  assert.match(nl, /opgelost in versie 1\.13 op 5 februari 2027/); assert.match(en, /A leak/); assert.doesNotMatch(en, /Een nieuw lek|Werk bij/);
+  assert.match(lees("veiligheid.html"), /Er is nog geen lek dat hier hoort te staan|opgelost in versie/);
+});
+
 test("de prijzen zijn die uit de code, en niemand denkt dat hij al kan bestellen", () => {
   for (const b of HETZNER_BUNDLES) { assert.ok(lees("prijzen.html").includes(`€&nbsp;${b.monthly.value.replace(".", ",")}`)); assert.ok(lees("en/prijzen.html").includes(`€&nbsp;${b.monthly.value}`)); }
   assert.match(lees("prijzen.html"), /Laat weten dat je interesse hebt[^]*Bestellen is nog niet open|Zet me op de wachtlijst[^]*als je aan de beurt bent/);

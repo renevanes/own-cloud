@@ -1,6 +1,8 @@
 /** Servers: je servers, de kaart en de software. */
 import { takenVan } from "/shared/apparaat.js";
+import { beloofdTot } from "/shared/cra.js";
 import { europeMap } from "/shared/europe.js";
+import { SITE } from "/shared/hulplink.js";
 import { icoon } from "/shared/iconen.js";
 import { rolZin } from "/shared/serverindeling.js";
 import { foldSections, phoneScreen } from "../features/fold.js";
@@ -99,8 +101,9 @@ function renderUpdate(u) {
     : u.available && u.wacht && u.mode === "auto" ? `${u.wacht.op.length ? `Versie <b>${esc(u.available)}</b> is beschikbaar, maar ${u.wacht.op.map(esc).join(" en ")} antwoordt nu niet.` : `Versie <b>${esc(u.available)}</b> is beschikbaar, maar er is nu geen reserve.`} ${u.wacht.vanzelf > Date.now() ? `Je cloud wacht tot ${fmtDate(u.wacht.vanzelf)} en gaat dan vanzelf verder.` : "Je cloud gaat zo vanzelf verder."} Met <b>Nu bijwerken</b> kan het meteen. Hij is dan een paar minuten weg.`
     : u.available ? `Versie <b>${esc(u.available)}</b> is beschikbaar. ${esc(features.bijwerktijd.komt(u))}`
     : u.rustig ? "Een nieuwe versie komt vanzelf zodra die een week goed draait." : u.echt?.onecht ? "" : "Dat is de nieuwste versie.");
+  const tot = beloofdTot(u.uitgave), taal = document.documentElement.lang, maand = tot && new Date(`${tot}T12:00:00`).toLocaleDateString(taal, { month: "long", year: "numeric" });
   const legacy = Object.entries(u.nodes).filter(([, n]) => n.updater === false).map(([id]) => id);
-  $("#updateBox").innerHTML = `<p class="versie-groot">Versie ${versions.map(esc).join(" en ") || esc(u.current)}</p><p>${line}</p><p><a href="#instellingen/voortgang">${u.running ? "Voortgang bekijken" : "Eerdere updates bekijken"}</a></p>${u.checkError && u.mode !== "uit" ? `<p class="muted"><small>Laatste controle mislukt: ${esc(u.checkError)}</small></p>` : ""}
+  $("#updateBox").innerHTML = `<p class="versie-groot">Versie ${versions.map(esc).join(" en ") || esc(u.current)}</p><p>${line}</p><p><a href="#instellingen/voortgang">${u.running ? "Voortgang bekijken" : "Eerdere updates bekijken"}</a></p><p class="muted"><small>${maand ? `Veiligheidsupdates komen er in elk geval tot en met ${maand}. ` : ""}<a href="${SITE}${taal === "nl" ? "" : `${taal}/`}veiligheid.html" target="_blank" rel="noopener">Veiligheid en updates</a></small></p>${u.checkError && u.mode !== "uit" ? `<p class="muted"><small>Laatste controle mislukt: ${esc(u.checkError)}</small></p>` : ""}
     ${legacy.length ? `<p class="muted"><small>${legacy.map(esc).join(", ")} ${legacy.length === 1 ? "is" : "zijn"} van vóór het bijwerken op de plek zelf; ${legacy.length === 1 ? "die wordt" : "die worden"} bij een update vervangen door een nieuwe server.</small></p>` : ""}`;
   const f = $("#updateForm");
   if (document.activeElement?.form !== f) {

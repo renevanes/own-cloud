@@ -14,6 +14,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"eigencloud/computer/cloud"
 )
 
 type proef struct {
@@ -265,6 +267,137 @@ func TestBotsing(t *testing.T) {
 	}
 	if _, ok := h["c/e.txt"]; ok {
 		t.Fatal("wat niet veranderde mag weg")
+	}
+}
+
+// Veel bestanden krijgen ineens een andere inhoud: eerst vragen, aan beide kanten. Dan blijft er altijd een goede over.
+func TestRemAnders(t *testing.T) {
+	x := nieuweProef(t)
+	x.regels.Vraag = 50
+	naam := func(i int) string { return fmt.Sprintf("Werk/%d.txt", i) }
+	for i := range 80 {
+		x.schrijf(naam(i), fmt.Sprint("tekst ", i))
+	}
+	x.schrijf("los.txt", "los")
+	x.gelijk()
+	rondes := func(n int) Toestand {
+		for range n {
+			x.ronde()
+		}
+		return x.p.Toestand()
+	}
+	stuk := func(m map[string]string, teken string) (n int) {
+		for i := range 80 {
+			if strings.HasPrefix(m[naam(i)], teken) {
+				n++
+			}
+		}
+		return n
+	}
+	// Vaak hetzelfde bestand bewaren telt één keer.
+	for i := range 60 {
+		x.schrijf("los.txt", fmt.Sprint("los ", i))
+		rondes(2)
+	}
+	if toe := rondes(4); len(toe.Vragen) != 0 || x.c.plat()["los.txt"] != "los 59" {
+		t.Fatalf("%+v", toe.Vragen)
+	}
+	x.klok = x.klok.Add(2 * time.Hour)
+	for i := range 80 {
+		x.schrijf(naam(i), fmt.Sprint("onleesbaar ", i))
+	}
+	toe := rondes(8)
+	if len(toe.Vragen) != 1 || toe.Vragen[0].Richting != AndersInCloud || toe.Vragen[0].Aantal != 80 || len(toe.Vragen[0].Voorbeelden) != 5 || toe.Gelijk || stuk(x.c.plat(), "onleesbaar") != 0 {
+		t.Fatalf("hoort eerst te vragen: %+v", toe)
+	}
+	// Ook na opnieuw starten, en als er intussen een paar anders worden bewaard.
+	x.p.Sluit()
+	x.open()
+	x.schrijf("nieuw.txt", "de rest gaat door")
+	if toe = rondes(8); len(toe.Vragen) != 1 || toe.Vragen[0].Aantal != 80 || stuk(x.c.plat(), "onleesbaar") != 0 || x.c.vind("nieuw.txt") == nil {
+		t.Fatalf("na opnieuw starten: %+v", toe)
+	}
+	x.p.Beslis(AndersInCloud, false)
+	x.ronde()
+	x.p.Sluit() // halverwege uit
+	x.open()
+	x.gelijk()
+	if h := x.hier(); stuk(h, "tekst") != 80 || stuk(x.c.plat(), "tekst") != 80 || len(h) != 83 {
+		t.Fatalf("hoort terug te komen: %d %d %d", stuk(h, "tekst"), stuk(x.c.plat(), "tekst"), len(h))
+	}
+	dag, _ := os.ReadDir(filepath.Join(x.pad, EigenMap, "weg", x.klok.Format("2006-01-02"), "Werk"))
+	if len(dag) != 80 {
+		t.Fatalf("de andere inhoud hoort bij Weggehaald te staan: %d", len(dag))
+	}
+	// Andersom: in de cloud wordt alles onleesbaar. Wat hier staat, is dan nog goed.
+	kapot := func(teken string) {
+		for i := range 80 {
+			x.c.schrijf(naam(i), fmt.Sprint(teken, i))
+		}
+	}
+	kapot("vernield ")
+	if toe = rondes(8); len(toe.Vragen) != 1 || toe.Vragen[0].Richting != AndersHier || toe.Vragen[0].Aantal != 80 || stuk(x.hier(), "tekst") != 80 {
+		t.Fatalf("ook hier eerst vragen: %+v", toe)
+	}
+	x.p.Beslis(AndersHier, false)
+	x.gelijk()
+	if stuk(x.c.plat(), "tekst") != 80 || stuk(x.hier(), "tekst") != 80 {
+		t.Fatal("wat hier stond hoort weer in de cloud te staan")
+	}
+	kapot("beter ")
+	if toe = rondes(8); len(toe.Vragen) != 1 {
+		t.Fatalf("%+v", toe)
+	}
+	x.p.Beslis(AndersHier, true)
+	x.gelijk()
+	kapot("nog beter ") // hoort bij hetzelfde werk
+	x.gelijk()
+	if stuk(x.hier(), "nog beter") != 80 {
+		t.Fatal("ja is ja")
+	}
+	// Een map waarin je alleen mag kijken: de goede en de andere staan er allebei.
+	x.klok = x.klok.Add(2 * time.Hour)
+	x.c.lezen = true
+	kapot("vernield ")
+	rondes(8)
+	x.p.Beslis(AndersHier, false)
+	rondes(20)
+	if h := x.hier(); stuk(h, "vernield") != 80 || len(h) != 163 {
+		t.Fatalf("allebei bewaren: %d van %d", stuk(h, "vernield"), len(h))
+	}
+}
+
+// De cloud houdt alles van deze computer tegen: dan vragen we het niet voor elk bestand, en gaat het vanzelf verder als het weer mag.
+func TestTegengehouden(t *testing.T) {
+	x := nieuweProef(t)
+	x.schrijf("a.txt", "a")
+	x.gelijk()
+	dicht, keer := true, 0
+	x.c.mis = func(wat string) (error, error) {
+		if !dicht || wat == "boom" || wat == "haal" {
+			return nil, nil
+		}
+		if keer++; keer == 2 {
+			return nil, nil // was al onderweg
+		}
+		return &cloud.Fout{Code: 423, Bericht: "Je cloud houdt dit tegen", Rem: true}, nil
+	}
+	for i := range 200 {
+		x.schrijf(fmt.Sprintf("m/%d.txt", i), fmt.Sprint(i))
+	}
+	x.schrijf("a.txt", "b")
+	for range 60 {
+		x.ronde()
+	}
+	toe := x.p.Toestand()
+	if toe.Probleem != "tegen" || toe.Gelijk || len(toe.Missers) != 0 || keer > 8 || keer == 0 {
+		t.Fatalf("%d keer gevraagd, %+v", keer, toe)
+	}
+	x.c.schrijf("c.txt", "in de cloud gemaakt")
+	dicht = false
+	x.gelijk()
+	if toe = x.p.Toestand(); toe.Probleem != "" || len(x.c.plat()) != 203 {
+		t.Fatalf("hoort weer gewoon te gaan: %d %+v", len(x.c.plat()), toe)
 	}
 }
 

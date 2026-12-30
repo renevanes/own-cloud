@@ -72,10 +72,14 @@ stopt). Code, schermen en taken nemen dus nooit een vaste indeling aan.
   leider. Anders zou de cloud juist stilvallen als de reserve of de scheidsrechter wegvalt. Verandert de indeling, dan telt de vorige groep mee tot genoeg
   servers de nieuwe kennen, ook na een herstart, zodat er nooit twee leiders zijn. Een geplande wissel (bijwerken, verhuizen, Hoofdcloud maken) kan ook met twee
   servers: het doel stemt dan alvast mee.
-- **Wat een scheidsrechter kan** (`src/cluster/bewezen.ts`): stemmen, zeggen hoe het gaat, en mail aannemen als je servers er even niet zijn. Hij kent de clustersleutel, want zonder die
-  kan hij geen bericht lezen. Een server met gegevens neemt een wijziging, een bestand, een update of een vraag om een stem alleen aan met een bewijs dat je maakt met de hoofdsleutel
-  (`transport.ts`, kop `x-eigen-bewijs`), en die heeft een scheidsrechter niet. Een nieuw soort bericht vraagt dus vanzelf om dat bewijs; mag een scheidsrechter het ook sturen, zet het dan
-  in `VRIJ`. Zolang een andere server met gegevens nog op een versie draait die het bewijs niet kent, telt een bericht zonder ook; dat vragen de servers elkaar zelf (`Ouderen`).
+- **Wat een scheidsrechter kan** (`src/cluster/bewezen.ts`, `getuigesleutel.ts`): stemmen en zeggen hoe het gaat. Elke scheidsrechter heeft een eigen sleutel, die je servers zelf afleiden uit de
+  hoofdsleutel (`sleutelVanLid`). Hij leest dus niet wat je servers elkaar sturen of wat een andere scheidsrechter krijgt, en kan bij een server met gegevens alleen vragen of hij zich
+  mag aansluiten. Praat je met een server, geef `rpc` dan mee wie het is (`aan`), anders krijgt een scheidsrechter een bericht dat hij niet kan lezen.
+- **Een scheidsrechter van voor die versie** kreeg de clustersleutel, die voor alle servers gelijk is. De leider geeft hem een eigen zodra elke server met gegevens dat kent, en ook elke versie
+  waar je cloud nog naar terug kan (`vorige.ts`, `getuige`): een oudere versie zou hem anders niet verstaan. Daarna gaat er nooit meer een bericht met de gedeelde sleutel naar hem toe.
+- **Bewijs van de hoofdsleutel** (`transport.ts`, kop `x-eigen-bewijs`): een server met gegevens neemt een wijziging, een mail, een bestand, een update of een vraag om een stem alleen daarmee aan.
+  Een nieuw soort bericht vraagt er vanzelf om; mag het zonder, zet het dan in `VRIJ`. Zolang een andere server met gegevens nog op een versie draait die het bewijs niet kent, telt
+  een bericht zonder ook; dat vragen de servers elkaar zelf (`Ouderen`).
 - **Wie het overneemt** (`opvolger.ts`): de dataserver die antwoordt en het meest bij is, niet de eerste in de lijst.
 - **Een opslag die het niet doet** houdt niets tegen: een nieuwe server start via een andere (`startopslag.ts`), een nieuwe leider wacht er hooguit 15 seconden op
   (`hoever.ts`), schijfruimte vrijmaken en back-ups gaan door met de rest, en oude wijzigingen blijven er niet eindeloos voor staan (`snoeien.ts`): na 100.000 krijgt

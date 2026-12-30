@@ -15,7 +15,7 @@ import { filmsKort, gegevens, hulp, nietGevonden } from "./hulp.js";
 
 const TOP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const ADRES = "https://renevanes.github.io/own-cloud/", REPO = "https://github.com/renevanes/own-cloud";
-export const PAGINAS = ["index.html", "mogelijkheden.html", "hoe-het-werkt.html", "prijzen.html", "stand.html", "meedoen.html", "kastje.html"];
+export const PAGINAS = ["index.html", "mogelijkheden.html", "hoe-het-werkt.html", "prijzen.html", "stand.html", "meedoen.html", "veiligheid.html", "kastje.html"];
 /** Aanbieders van servers, in de volgorde van de tabel. Bijwerken als er een bij komt. */
 const SERVERS = ["scaleway", "hetzner", "upcloud", "ovh", "transip", "leaseweb", "cyso", "leafcloud", "ionos", "syseleven", "safespring", "elastx", "binero", "exoscale", "infomaniak", "cloudscale", "aws", "azure", "google", "digitalocean", "vultr", "akamai"];
 
@@ -27,7 +27,7 @@ const OOG = '<svg viewBox="-46 -40 92 80" aria-hidden="true"><rect x="-40" y="-3
 
 /** Wat er op de site te zien is. Elke wijziging hieraan is een nieuwe versie van de site. */
 const HULPBRON = ["src/wegwijzer/hulp.ts", "web/shared/menu.js", "web/shared/basisapps.js", "scripts/hulp.ts"];
-const INHOUD = ["site", "aanbieders.json", ":(glob)taal/*/site/**", "scripts/site.ts", "src/broker/config.ts", "web/shared/soevereiniteit.js", "web/shared/aanbiederfeiten.js"];
+const INHOUD = ["site", "aanbieders.json", ":(glob)taal/*/site/**", "scripts/site.ts", "src/broker/config.ts", "web/shared/soevereiniteit.js", "web/shared/aanbiederfeiten.js", "web/shared/cra.js", "cra/lekken.json"];
 /**
  * Versie en datum van de site komen uit de geschiedenis: het aantal wijzigingen en de dag van de laatste. Niemand houdt dus iets bij, en
  * twee mensen botsen er niet op. Daarvoor is de hele geschiedenis nodig (fetch-depth: 0 in pages.yml).
@@ -97,8 +97,24 @@ function interesse(taal: string, z: Zinnen, lijst: Aanbieder[]) {
   return `<p><a class="knop" href="${naar}">${open ? z.wachtlijst : z.interesse}</a></p>\n<p class="klein">${open ? z.wachtlijst_uitleg : z.interesse_uitleg}</p>`;
 }
 
+/** Een opgelost lek (cra/lekken.json), met de tekst in elke andere taal onder de naam van die taal. */
+export type Lek = { datum: string; ernst: string; versies: string; opgelost: string; wat: string; gevolg: string; doen: string } & Partial<Record<string, unknown>>;
+const datum = (d: string, taal: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString(streek(taal), { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+function lekken(taal: string, z: Zinnen, lijst: Lek[]) {
+  if (!lijst.length) return `<p>${z.geen_lekken}</p>`;
+  return [...lijst].sort((a, b) => b.datum.localeCompare(a.datum)).map((l) => {
+    const t = { ...l, ...(l[taal] as Partial<Lek> | undefined) };
+    return `<h3>${esc(t.wat)}</h3><p>${esc(t.gevolg)}</p><p>${vul(z.lek_versies, esc(l.versies), esc(l.opgelost), datum(l.datum, taal), z[`ernst_${l.ernst}`])} ${esc(t.doen)}</p>`;
+  }).join("");
+}
+/** Tot wanneer er updates komen. Staat er pas als de maker de termijn koos (web/shared/cra.js), en telt vanaf de laatste versie. */
+async function termijn(taal: string, z: Zinnen) {
+  const { GEKOZEN, STOPT, updatesTot } = (await import(pathToFileURL(path.join(TOP, "web/shared/cra.js")).href)) as any;
+  return GEKOZEN ? `<p><b>${vul(z.updates_tot, datum(updatesTot(JSON.parse(lees("changelog.json"))[0].date), taal))}</b>${STOPT ? "" : ` ${z.updates_schuift}`}</p>` : "";
+}
+
 /** Bouwt de site en geeft de pagina's terug die er in elke taal zijn. */
-export async function bouw(doel: string, lijst: Aanbieder[] = JSON.parse(lees("aanbieders.json"))): Promise<string[]> {
+export async function bouw(doel: string, lijst: Aanbieder[] = JSON.parse(lees("aanbieders.json")), dicht: Lek[] = JSON.parse(lees("cra/lekken.json"))): Promise<string[]> {
   fs.rmSync(doel, { recursive: true, force: true }); fs.mkdirSync(doel, { recursive: true });
   for (const m of ["video", "beeld"]) fs.cpSync(path.join(TOP, "site", m), path.join(doel, m), { recursive: true });
   fs.copyFileSync(path.join(TOP, "web/icon.svg"), path.join(doel, "icon.svg"));
@@ -126,7 +142,7 @@ export async function bouw(doel: string, lijst: Aanbieder[] = JSON.parse(lees("a
         inhoud: bron.replace(titel[0], ""), titel: titel[1], omschrijving, wortel, taalmap: plek(taal), merk, repo: REPO, versie: v.nummer, bijgewerkt: v.datum.toLocaleDateString(streek(taal), { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Amsterdam" }), basis: ADRES, adres: url(taal, pagina), "pagina-js": "pagina.js",
         talen: TALEN.map((t) => `<link rel="alternate" hreflang="${t}" href="${url(t, pagina)}">`).join("\n"),
         taalkeuze: TALEN.filter((t) => t !== taal).map((t) => `<a class="taal" lang="${t}" hreflang="${t}" href="${wortel}${plek(t)}${pagina}">${t === BASIS ? "Nederlands" : boek(t).naam}</a>`).join(" "),
-        server: SERVER, kluis: KLUIS, oog: OOG, "video-kort": film("kort", taal, wortel, z), "video-lang": film("lang", taal, wortel, z), filmpjes: filmsKort(taal, ["rondleiding", "mail", "agenda", "toestel"], z.filmpjes, z.filmpjes_alle), aanbieders: tabel, bundels: bundels(taal, z), interesse: interesse(taal, z, lijst), verdeling: verdelingTabel(taal, z), "samen-totaal": geld(samen.toFixed(2), taal), "samen-per-persoon": geld((samen / SAMEN).toFixed(2), taal),
+        server: SERVER, kluis: KLUIS, oog: OOG, "video-kort": film("kort", taal, wortel, z), "video-lang": film("lang", taal, wortel, z), filmpjes: filmsKort(taal, ["rondleiding", "mail", "agenda", "toestel"], z.filmpjes, z.filmpjes_alle), aanbieders: tabel, termijn: await termijn(taal, z), lekken: lekken(taal, z, dicht), bundels: bundels(taal, z), interesse: interesse(taal, z, lijst), verdeling: verdelingTabel(taal, z), "samen-totaal": geld(samen.toFixed(2), taal), "samen-per-persoon": geld((samen / SAMEN).toFixed(2), taal),
         "prijs-klein": geld(HETZNER_BUNDLES[0].monthly.value, taal), nagekeken: new Date(`${NAGEKEKEN}T12:00:00Z`).toLocaleDateString(streek(taal), { day: "numeric", month: "long", year: "numeric" }),
       };
       const vulIn = (s: string): string => s.replace(/%%([\w-]+)%%/g, (_h, k) => { if (waarden[k] === undefined) throw new Error(`${pagina}: %%${k}%% bestaat niet`); return vulIn(waarden[k]); });

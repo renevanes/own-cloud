@@ -55,7 +55,7 @@ import { standRoutes } from "./stand.js";
 import { lijnRoutes } from "./lijn/index.js";
 import { indelingRoutes } from "./indeling.js";
 import { bedrijfInrichtRoutes } from "./bedrijfinrichten.js";
-import { noodhulpRoutes } from "./noodhulp/index.js";
+import { noodhulpRoutes } from "./noodhulp/index.js"; import { ineensRoutes } from "./ineens/index.js";
 import { GITHUB_ROUTE, onderhoudRoutes } from "./onderhoud/index.js";
 import { foutenRoutes } from "./fouten.js";
 import { bewaarProbleem, installProblemen, probleemRoutes, verzoek } from "./problemen.js";
@@ -344,7 +344,7 @@ export async function buildApp() {
   await app.register(async (s) => meldingRoutes(s));
   await app.register(async (s) => standRoutes(s)); await app.register(async (s) => lijnRoutes(s));
   await app.register(async (s) => foutenRoutes(s)); await app.register(async (s) => zelfcontroleRoutes(s)); await app.register(async (s) => inbraakRoutes(s)); probleemRoutes(app);
-  await app.register(async (s) => veiligheidRoutes(s)); await app.register(async (s) => eisenRoutes(s)); await app.register(async (s) => gastenBeheer(s)); await app.register(async (s) => noodhulpRoutes(s)); await app.register(async (s) => onderhoudRoutes(s)); await app.register(toestelRoutes);
+  await app.register(async (s) => veiligheidRoutes(s)); await app.register(async (s) => eisenRoutes(s)); await app.register(async (s) => gastenBeheer(s)); await app.register(async (s) => noodhulpRoutes(s)); await app.register(async (s) => ineensRoutes(s)); await app.register(async (s) => onderhoudRoutes(s)); await app.register(toestelRoutes);
   await app.register(async (s) => outboxRoutes(s));
   await app.register(async (s) => gemakRoutes(s));
   for (const g of GEDRAGEN) await app.register(async (s) => g.routes(s));
