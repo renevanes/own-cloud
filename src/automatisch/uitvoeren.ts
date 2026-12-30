@@ -27,6 +27,8 @@ import { defaultCalendar, getUser } from "../users.js";
 import { spoolUpload } from "../work.js";
 import { actief, dicht, fout, regelMet, stukken, zet, type Als, type Dan, type Regel } from "./regels.js";
 import { zonderGevolg } from "./gebeurd.js";
+import { begin as eersteLoket, ticketsAan } from "../tickets/basis.js";
+import { maakTicket } from "../tickets/opslag.js";
 import { getFile, type FileRow } from "../bestanden/basis.js";
 
 registreerSoort({ id: "automatisch.melding", onderdeel: "automatisch", naam: "Melding uit een regel", uitleg: "Een regel die je zelf maakte bij Automatisch geeft je een melding.", direct: true });
@@ -159,6 +161,12 @@ function doe(r: Regel, d: Dan, f: Feit, bijlagen: Los[], nu: number): Gemaakt[] 
     const titel = t(d.titel), start = Date.parse(`${over(d.dagen)}T00:00:00Z`);
     const id = db.prepare("INSERT INTO events (uid, calendar_id, title, start, end, all_day, updated, user_id) VALUES (?,?,?,?,?,1,?,?)").run(crypto.randomUUID(), defaultCalendar(me), titel, start, start + DAG, nu, me).lastInsertRowid;
     return [{ soort: d.soort, naam: titel, link: `agenda/${id}/${start}` }];
+  }
+  if (d.soort === "ticket") {
+    if (!ticketsAan(me)) throw fout("Tickets staat uit. Zet het weer aan, of haal dit uit de regel.", 409); eersteLoket();
+    const titel = t(d.titel, 200), m = f.mail ? db.prepare("SELECT body_text FROM messages WHERE id = ?").pluck().get(f.mail) as string | null : null;
+    const id = maakTicket(me, { titel, tekst: [f.van ? `${f.van}: ${f.naam}` : "", m ?? ""].filter(Boolean).join("\n\n"), ...(d.loket ? { loket: d.loket } : {}), dingen: f.mail ? [{ soort: "mail", id: String(f.mail) }] : [] }, { bron: "regel" }, nu).id;
+    return [{ soort: d.soort, naam: titel, link: `deel/tickets/${id}` }];
   }
   if (d.soort === "melding") {
     const titel = t(d.titel, 200);

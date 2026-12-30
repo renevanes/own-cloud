@@ -36,24 +36,11 @@ label.check { display: flex; gap: 8px; align-items: center; color: var(--text); 
 label.check input { width: auto; }
 [hidden] { display: none !important; }
 
-/* Inloggen: links het merk, rechts het formulier; op de telefoon alleen het formulier */
-.login { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); height: 100%; background: var(--panel); }
-.login::before { content: ""; margin: 12px 0 12px 12px; border-radius: 24px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none' stroke='%23fff' stroke-linecap='round'%3E%3Cpath stroke-width='1.1' stroke-opacity='.2' d='M33.5 34.8H20.5a10.8 10.8 0 1 1 10.3-13.9h2.7a6.95 6.95 0 1 1 0 13.9Z'/%3E%3Cpath stroke-width='1.1' stroke-opacity='.5' d='M20.5 29.2a5.2 5.2 0 1 1 5.2-5.2c0 1.5-1.2 2.6-2.6 2.6s-2.6-1.1-2.6-2.6'/%3E%3C/svg%3E") no-repeat 45% 50% / min(120%, 120vh), var(--huis-vlak, linear-gradient(150deg, #12805f, #0c6b4e 40%, #063a2b)); }
-.card { width: min(360px, 88vw); display: grid; gap: 12px; place-self: center; }
-.card .merk { width: 52px; height: 52px; margin-bottom: 12px; }
-.card h1 { margin: 0; font-size: 32px; line-height: 1.1; letter-spacing: -.03em; }
-.card > .muted { margin: 0 0 12px; }
-.card input, .card button { min-height: 48px; }
-.card .error { margin: 0; }
+/* Inloggen: zie shared/voorkant.css */
 .telefoon-vraag { display: grid; gap: 8px; padding: 16px; border-radius: var(--radius-s); background: var(--accent-soft); text-align: center; }
 .telefoon-vraag[hidden] { display: none; }
 .telefoon-vraag p { margin: 0; }
 .telefoon-getal { font-size: 52px; font-weight: 700; line-height: 1.15; letter-spacing: .06em; font-variant-numeric: tabular-nums; color: var(--accent); }
-#loginApp { margin: 0; }
-#loginKeuzes, p:has(> .login-hulp) { margin: 0; text-align: center; }
-#loginKeuzes a, .login-hulp { color: var(--accent); }
-#loginApp .btn { width: 100%; min-height: 48px; color: inherit; }
-
 /* Indeling: een smalle balk links, de inhoud op een wit vel */
 #app { display: grid; grid-template-columns: 88px minmax(0, 1fr); grid-template-rows: auto auto auto minmax(0, 1fr) auto; height: 100%; }
 .topbar { grid-row: 1 / -1; display: flex; flex-direction: column; align-items: center; gap: 22px; padding: 18px 8px 14px; min-height: 0; }
@@ -572,8 +559,6 @@ dialog::backdrop { background: rgb(8 16 13 / .45); }
 
 /* Mobiel */
 @media (max-width: 900px) {
-  .login { grid-template-columns: 1fr; }
-  .login::before { display: none; }
   #app { display: flex; flex-direction: column; }
   .tab { margin: 0; }
   .tab { flex: 1; border: 0; border-radius: 0; background: var(--bg); }

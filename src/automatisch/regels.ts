@@ -12,6 +12,7 @@ import { db } from "../db.js";
 import { FIELDS, type Condition } from "../mail/regels.js";
 import { losDicht } from "../omgevingen/gesprek.js";
 import { omgevingen } from "../omgevingen/index.js";
+import { loket, ticketsAan } from "../tickets/basis.js";
 import { registreerVertrek } from "../vertrek/index.js";
 
 export const AUTOMATISCH_FEATURE = "automatisch-v1";
@@ -32,6 +33,8 @@ export type Dan =
   | { soort: "taak"; titel: string; lijst?: number | null; dagen?: number | null }
   | { soort: "notitie"; titel: string; tekst: string; erbij?: boolean }
   | { soort: "agenda"; titel: string; dagen: number }
+  /** Een ticket bij een loket (src/tickets); zonder loket het eerste. Bij mail gaat de tekst van de mail mee. */
+  | { soort: "ticket"; titel: string; loket?: number | null }
   | { soort: "melding"; titel: string; altijd?: boolean }
   | { soort: "bijlagen"; map: string; pdf?: boolean }
   | { soort: "verplaats"; map: string }
@@ -52,6 +55,7 @@ export const danSchema = { type: "array", minItems: 1, maxItems: 5, items: { one
   object({ soort: soort("taak"), titel: tekst(300), lijst, dagen: { type: ["integer", "null"], minimum: 0, maximum: 365 } }, ["soort", "titel"]),
   object({ soort: soort("notitie"), titel: tekst(300), tekst: string(5000), erbij: boolean }, ["soort", "titel", "tekst"]),
   object({ soort: soort("agenda"), titel: tekst(300), dagen: integer(0, 365) }, ["soort", "titel", "dagen"]),
+  object({ soort: soort("ticket"), titel: tekst(200), loket: lijst }, ["soort", "titel"]),
   object({ soort: soort("melding"), titel: tekst(200), altijd: boolean }, ["soort", "titel"]),
   object({ soort: soort("bijlagen"), map: tekst(500), pdf: boolean }, ["soort", "map"]),
   object({ soort: soort("verplaats"), map: tekst(500) }, ["soort", "map"]),
@@ -86,6 +90,7 @@ function controleer(userId: number, i: Invoer) {
       const why = losDicht(); if (why) throw fout(why, 409);
     }
     if (d.soort === "taak") eigenLijst(userId, d.lijst);
+    if (d.soort === "ticket") { if (!ticketsAan(userId)) throw fout("Zet eerst Tickets aan", 409); if (d.loket && loket(d.loket)?.weg !== 0) throw fout("Dit loket is er niet meer. Kies een ander."); }
     if ("titel" in d && !d.titel.trim()) throw fout("Geef een naam op");
     if ("map" in d && !stukken(d.map).length) throw fout("Kies een map");
   }

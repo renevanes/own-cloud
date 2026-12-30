@@ -38,6 +38,8 @@ const TABELLEN: [tabel: string, onderdeel: string, ...wie: string[]][] = [
   ["rechten", "'rechten'", "1", "id FROM users"], ["rollen", "'rechten'", "1", "id FROM users"], ["eigen_rollen", "'rechten'", "1", "id FROM users"],
   ["diensten", "'rooster'", EIGENAAR, "1", "user_id FROM groep_leden WHERE groep_id = {rij}.rooster", "id FROM users WHERE {rij}.rooster = 0"], ["rooster_plan", "'rooster'", "1", "user_id FROM groep_leden WHERE groep_id = {rij}.rooster AND beheer = 1"],
   ["rooster_verzoek", "'rooster'", "1", "id FROM users"], ["rooster_niet", "'rooster'", EIGENAAR, "1", BEHEER], ["rooster_mens", "'rooster'", "1", BEHEER], ["afwezig", "'rooster'", "1", "id FROM users"],
+  ["tickets", "'tickets'", "1", "{rij}.melder", "{rij}.door", "{rij}.wie", "user_id FROM ticket_mensen WHERE ticket_id = {rij}.id", "user_id FROM groep_leden WHERE groep_id = (SELECT groep_id FROM ticket_loketten WHERE id = {rij}.loket)", "id FROM users WHERE (SELECT groep_id FROM ticket_loketten WHERE id = {rij}.loket) IS NULL"],
+  ["ticket_gezien", "'tickets'", EIGENAAR], ["ticket_loketten", "'tickets'", "1", "id FROM users"], ["ticket_keuzes", "'tickets'", "1", "id FROM users"],
   ["chat_leden", "'chat'", EIGENAAR], ["chat_gesprekken", "'chat'", PRAAT.replace("{gesprek}", "id")], ["chat_berichten", "'chat'", PRAAT.replace("{gesprek}", "gesprek_id")],
   ["user_notes", "'notities'", EIGENAAR], ["contacts", "'contacten'", EIGENAAR], ["adresboeken", "'contacten'", EIGENAAR], ["contact_boek", "'contacten'", "user_id FROM adresboeken WHERE id = {rij}.boek_id"], ["meldingen", "'meldingen'", EIGENAAR],
   ["persoonlijk", "'persoonlijk'", EIGENAAR], ["omgevingen", "'omgevingen'", EIGENAAR], ["omgeving_plek", "'omgevingen'", EIGENAAR],
@@ -48,7 +50,7 @@ const TABELLEN: [tabel: string, onderdeel: string, ...wie: string[]][] = [
   ["verbonden_delingen", "(SELECT CASE {rij}.soort WHEN 'calendar' THEN 'agenda' WHEN 'file' THEN 'bestanden' WHEN 'album' THEN 'fotos' ELSE 'taken' END)", EIGENAAR], // een uitnodiging uit een andere cloud
   ["resource_shares", DELEN, "{rij}.owner_id", "{rij}.member_id"],
 ];
-const ONDERDELEN = ["ereader", "spotify", "later-lezen", "papieren", "tekenen", "geheimlink", "webtaken", "mail", "agenda", "fotos", "bestanden", "taken", "notities", "contacten", "meldingen", "persoonlijk", "chat", "onkosten", "rooster", "vragenlijsten", "thuis", "werk", "omgevingen", "rechten"] as const;
+const ONDERDELEN = ["ereader", "spotify", "later-lezen", "papieren", "tekenen", "geheimlink", "webtaken", "mail", "agenda", "fotos", "bestanden", "taken", "notities", "contacten", "meldingen", "persoonlijk", "chat", "onkosten", "rooster", "tickets", "vragenlijsten", "thuis", "werk", "omgevingen", "rechten"] as const;
 type Onderdeel = (typeof ONDERDELEN)[number];
 const GEDEELD: Partial<Record<Onderdeel, string>> = { agenda: "calendar", fotos: "album", bestanden: "file", taken: "tasklist", notities: "note", contacten: "addressbook" };
 

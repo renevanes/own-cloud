@@ -1,5 +1,25 @@
 [
   {
+    "version": "1.351",
+    "date": "2026-12-30",
+    "changes": [
+      "Een scheidsrechter kan alleen nog stemmen en mail voor je aannemen als je servers er even niet zijn. Je servers nemen een wijziging, een update of een nieuwe leider alleen nog aan van een server die zelf je gegevens heeft",
+      "Nieuw bij Meer: Tickets. Meld wat niet werkt of vraag iets aan bij IT, personeelszaken of een ander loket, en zie steeds hoe het ervoor staat. Wie het oplost ziet wat de meeste haast heeft en hoeveel tijd er nog is.",
+      "Een ticket kan een storing, een vraag, een probleem of een wijziging zijn. Je vraagt er akkoord op, plant onderhoud in je agenda, werkt stappen af en ziet bij Cijfers wat vaak misgaat en wat op tijd klaar was.",
+      "Tickets hangt samen met de rest: gaat er iets stuk in je cloud, dan komt er vanzelf een ticket. Je maakt er ook een van een mail, een probleem, een server of een klant, of met een eigen regel bij Automatisch. Wat voor jou klaarstaat zie je op Vandaag."
+    ]
+  },
+  {
+    "version": "1.350",
+    "date": "2026-12-30",
+    "changes": [
+      "Bij UpCloud kan je cloud aan een back-up alleen nog iets toevoegen. Wissen kan alleen jij, met je eigen sleutel in Beheer",
+      "Staat je back-up er al, dan zet je hem in Beheer op slot: bij Opslag, Back-up op slot zetten",
+      "Je servers bij UpCloud krijgen daarbij een eigen account, dat niet bij je opslag kan",
+      "Back-ups opruimen in Beheer haalt nu ook weg wat er van een oefening bleef staan"
+    ]
+  },
+  {
     "version": "1.349",
     "date": "2026-12-30",
     "changes": [

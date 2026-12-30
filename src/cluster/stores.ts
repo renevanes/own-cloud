@@ -27,6 +27,8 @@ export interface StoreConfig {
   eigen?: string;
   /** Gekoppeld in de app (aanbiederroutes.ts). De beheerconsole kent hem niet; stuurt die zijn lijst, dan blijft hij staan. */
   uitApp?: boolean;
+  /** De sleutel van je cloud kan hier lezen en toevoegen, en niets wissen (opslagmaken.ts). Oude back-ups weghalen kan dan alleen de eigenaar. */
+  alleenToevoegen?: boolean;
   /** Wat er in deze tijden in de opslag kwam telt niet mee: je cloud ging terug naar een moment van ervoor (gat.ts). */
   over?: Gat[];
   /** Bestanden in deze back-up komen meteen in de goedkopere soort opslag, als de aanbieder die heeft (lagen.ts). Zo rekende de Dienst je pakket. */

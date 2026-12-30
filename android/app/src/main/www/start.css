@@ -1,5 +1,17 @@
-.start { margin-top: 5vh; padding-bottom: 20px; }
-.start .merk { width: 60px; height: 60px; margin: 0 0 22px; }
+.start { margin-top: 0; padding-top: 12px; padding-bottom: 20px; }
+.start .merk { width: 60px; height: 60px; margin: 0 0 16px; }
+/* Een landschap in de kleur van je thema, met het beeldmerk op de rand (startfoto.js). Is er weinig te kiezen, dan is hij groter. */
+#startFoto { position: relative; isolation: isolate; overflow: hidden; height: 112px; margin: 0 -8px; border-radius: calc(var(--radius-l) + 6px); background: var(--accent-soft); }
+#startFoto img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 62%; opacity: 0; }
+#startFoto.klaar img { opacity: 1; }
+#startFoto i { display: none; position: absolute; inset: 0; }
+#startFoto.klaar[data-hoe=kleur] i { display: block; }
+#startFoto[data-hoe=kleur] img { filter: grayscale(1); }
+#startFoto .vk-licht { background: var(--vk-licht); mix-blend-mode: multiply; }
+#startFoto .vk-diep { background: var(--vk-diep); mix-blend-mode: screen; }
+#startFoto[data-hoe=geen] { height: 40px; background: none; }
+#startFoto + #beeldmerk { position: relative; width: fit-content; margin: -32px 0 0 10px; border-radius: 18px; box-shadow: 0 0 0 4px var(--bg); }
+.start:has(> :is(#connecting, #offline):not([hidden])) #startFoto:not([data-hoe=geen]) { height: 27vh; }
 .start h1 { font-size: clamp(28px, 8vw, 40px); }
 .start .lead { margin-bottom: 26px; }
 .start .big { width: 100%; }

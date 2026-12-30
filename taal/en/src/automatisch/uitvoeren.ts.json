@@ -10,6 +10,7 @@
  "Een bijlage is nu niet beschikbaar": "An attachment is not available right now",
  "Gestopt: dit gebeurde meer dan {0} keer op één dag": "Stopped: this happened more than {0} times in one day",
  "Open de regel en kijk of alles waar hij iets mee doet nog bestaat, zoals een map of een lijst.": "Open the rule and check whether everything it works with still exists, such as a folder or a list.",
+ "Tickets staat uit. Zet het weer aan, of haal dit uit de regel.": "Tickets is off. Turn it on again, or take this out of the rule.",
  "Pas hem aan en zet hem weer aan als hij gestopt is.": "Change it, and turn it back on if it has stopped.",
  "Naar Automatisch": "Go to Automatic",
  "Deze omgeving bestaat niet meer. Kies een andere.": "This space no longer exists. Choose another one."

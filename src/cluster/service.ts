@@ -20,7 +20,7 @@ import { INBRAAK, sluitAf } from "../nainbraak/start.js";
 import { bronnen, herkomstRonde, nogOver } from "./herkomst.js";
 import { makeStore, type ObjectStore, type StoreConfig } from "./stores.js";
 import { RaftNode, type DataLog } from "./raft.js";
-import { openMsg, rpc, sealMsg, verifyGet } from "./transport.js";
+import { bewijsKop, getBewezen, kopBewezen, openMsg, rpc, sealMsg, verifyGet } from "./transport.js"; import { magZonder, Ouderen } from "./bewezen.js";
 import { makeProvider, type Provider } from "./providers.js";
 import { caddyfile } from "./cloudinit.js";
 import { geremd, volg } from "../druk.js";
@@ -276,13 +276,14 @@ export class ClusterService {
   private async startRpcServer() {
     const app = Fastify({ logger: false, bodyLimit: 64 * 1024 * 1024 });
     app.addContentTypeParser("application/octet-stream", { parseAs: "buffer" }, (_r, body, done) => done(null, body));
+    const ouderen = new Ouderen(this.keys.cluster, () => this.raft.servers.filter((m) => m.kind === "data" && m.id !== this.self.id));
     app.post("/cluster/rpc", async (req, reply) => {
       let msg: { type: string } & Record<string, unknown>;
       try { msg = openMsg(this.keys.cluster, req.body as Buffer); } catch { return reply.code(401).send("geweigerd"); }
+      if (this.keys.master && !magZonder(msg.type) && !kopBewezen(this.keys.cluster, req.body as Buffer, req.headers) && !(await ouderen.er())) return reply.code(403).send("alleen voor servers met je gegevens");
       try {
-        const resp = await this.raft.handle(msg);
-        reply.header("content-type", "application/octet-stream");
-        return reply.send(sealMsg(this.keys.cluster, resp ?? {}));
+        const uit = sealMsg(this.keys.cluster, await this.raft.handle(msg) ?? {});
+        return reply.headers({ "content-type": "application/octet-stream", ...bewijsKop(this.keys.cluster, uit) }).send(uit);
       } catch (e) {
         return reply.code(500).send((e as Error).message);
       }
@@ -290,6 +291,7 @@ export class ClusterService {
     app.get<{ Querystring: { p: string; t: string } }>("/cluster/blob", async (req, reply) => {
       const p = req.query.p;
       if (!this.keys.blobs || !verifyGet(this.keys.cluster, p, req.query.t) || p.includes("..")) return reply.code(401).send();
+      if (!getBewezen(this.keys.cluster, p, req.query.t) && !(await ouderen.er())) return reply.code(403).send();
       const abs = path.join(this.dataDir, p);
       if (!(await pakUit(abs))) return reply.code(404).send();
       reply.header("content-type", "application/octet-stream");
@@ -1026,7 +1028,9 @@ export class ClusterService {
     };
     delete base.bootstrapTerm;
     if (node.kind === "witness") {
-      return { ...base, masterKey: undefined, herkomst: undefined, vorigeGeheimen: undefined, clusterKey: this.keys.cluster.toString("hex"), stores: [], providers: {}, dns: [], appEnv: {} };
+      // Alleen wat hij nodig heeft om te stemmen. Komt er iets bij in de configuratie, dan krijgt hij dat dus niet vanzelf.
+      const { cluster, nodeId, kind, clusterPort, advertise, seeds, bootstrapLeader, domain, apiServername, image, policy } = base;
+      return { cluster, nodeId, kind, clusterPort, advertise, seeds, bootstrapLeader, joinToken, domain, apiServername, image, policy, clusterKey: this.keys.cluster.toString("hex"), stores: [], providers: {}, dns: [], appEnv: {} };
     }
     return base;
   }

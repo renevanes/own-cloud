@@ -1,0 +1,7 @@
+{
+ "Je cloud heeft een nieuwe sleutel, maar de vorige intrekken lukte niet. Probeer het over een paar minuten opnieuw.": "Your cloud has a new key, but the previous one could not be withdrawn. Try again in a few minutes.",
+ "Je cloud gaf geen antwoord toen alles klaarstond. Je back-up werkt gewoon door. Probeer het over een paar minuten opnieuw.": "Your cloud didn't answer once everything was ready. Your backup keeps working. Try again in a few minutes.",
+ "Je cloud geeft nu geen antwoord. Er is niets veranderd. Probeer het als hij weer draait.": "Your cloud isn't answering right now. Nothing has changed. Try again when it is running.",
+ "Hier staat alles al op slot.": "Everything here is already locked.",
+ "Je cloud gebruikt deze sleutel ook voor {0}. Geef die eerst een eigen sleutel. Er is niets veranderd.": "Your cloud also uses this key for {0}. Give that its own key first. Nothing has changed."
+}

@@ -39,7 +39,7 @@ import { bereikbaar, gemaakt, kostPerKeer, plekVoor, vraagExtra, type Extra } fr
 import { isWarm } from "../warm.js";
 import { besluit, loopt, type Keuze, type Proef } from "./proef.js";
 import { bijhalen, noteer, type Achter, type Fase } from "./updateverloop.js";
-import { rpc } from "./transport.js";
+import { rpc, sleutelVoor } from "./transport.js";
 import { sluitAlles, SLOTEN_FEATURE } from "../sloten.js";
 import { erbij, gedraaid, keuzes, magVersie, slotOveral, DRINGEND_LABEL, TERUG_LABEL, terugWacht, WACHT_MS } from "./vorige.js";
 import type { ClusterService, NodeRow } from "./service.js";
@@ -767,7 +767,7 @@ async function stap(svc: ClusterService, p: S, s: S, job?: { id: string }): Prom
       const store = opVolgorde(svc.stores, svc.opslagStil)[0];
       const save = !vanOns(p.image) && n.kind === "data" && info.soort !== "arm64" && !s.saved && store?.presignPut && store.config.type !== "fs" && !store.config.eigen;
       if (save) setSetting(svc, "image_tar", "");
-      await rpc(svc.keys.cluster, n.cluster_url!, {
+      await rpc(sleutelVoor(svc.keys.cluster, n.kind), n.cluster_url!, {
         type: "applyUpdate", id: reqId, app: p.image, caddy: p.caddyImage ?? null, version: p.version,
         saveApp: save ? store!.presignPut!("images/eigen-cloud.tar.gz", 3600) : null,
         saveCaddy: save ? store!.presignPut!("images/eigen-caddy.tar.gz", 3600) : null,

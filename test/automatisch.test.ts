@@ -27,13 +27,13 @@ before(async () => { app = await buildApp(); setPassword("long-test-password"); 
 after(async () => { await app.close(); db.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
 
 test("een factuur uit de mail: pdf in de map en een taak, precies één keer", async () => {
-  const jaar = new Date().getFullYear();
+  const jaar = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Amsterdam" }).slice(0, 4);
   await regel("Facturen", { soort: "mail", voorwaarden: [{ field: "subject", pattern: "factuur" }, { field: "attachment", pattern: "1" }] }, [{ soort: "bijlagen", map: "Facturen/{jaar}", pdf: true }, { soort: "taak", titel: "Betalen: {naam}", dagen: 7 }]);
   await mail("Factuur maart", { bijlagen: [["maart.pdf", "pdf"], ["logo.png", "png"]] });
   await mail("Factuur zonder iets"); await mail("Factuur oud", { bijlagen: [["oud.pdf", "x"]], datum: Date.now() - 3 * DAG }); await mail("Factuur spam", { bijlagen: [["spam.pdf", "y"]], folder: "spam" });
   await mail("Factuur april", { bijlagen: [["april.pdf", "pdf2"]], folder: "archive" });
   await automatischRonde(); await automatischRonde();
-  assert.deepEqual(inMap(String(jaar)), ["april.pdf", "maart.pdf"]); assert.deepEqual(titels(), ["Betalen: Factuur maart", "Betalen: Factuur april"]);
+  assert.deepEqual(inMap(jaar), ["april.pdf", "maart.pdf"]); assert.deepEqual(titels(), ["Betalen: Factuur maart", "Betalen: Factuur april"]);
   assert.equal((Date.parse(db.prepare("SELECT due FROM tasks").pluck().get() as string) - Date.parse(new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Amsterdam" }))) / DAG, 7);
   const [r] = (await call("GET", "/api/automatisch")).regels, g = await call("GET", `/api/automatisch/${r.id}/gedaan`);
   assert.equal(g.length, 2); assert.deepEqual(g[1].gemaakt.map((x: any) => [x.soort, x.naam]), [["bijlagen", "maart.pdf"], ["taak", "Betalen: Factuur maart"]]);
@@ -45,6 +45,15 @@ test("een afzender kan geen eigen mappen maken, en een vaste tekst blijft staan"
   await mail("Een", { van: '"../../Geheim/kpn" <a@kpn.test>', bijlagen: [["a.txt", "a"]] }); await mail("Twee", { van: '"../../Geheim/kpn" <a@kpn.test>' }); await automatischRonde();
   assert.equal(db.prepare("SELECT COUNT(*) FROM files WHERE name = 'Geheim'").pluck().get(), 0); assert.equal(db.prepare("SELECT COUNT(*) FROM files WHERE parent_id = (SELECT id FROM files WHERE name = 'Post')").pluck().get(), 1);
   assert.deepEqual(db.prepare("SELECT title, body FROM user_notes").all(), [{ title: "Lijst {onbekend}", body: "Een\nTwee" }]); await weg();
+});
+
+test("een ticket uit een mail: met de tekst en de mail eraan, en alleen als Tickets aan staat", async () => {
+  await call("PUT", "/api/gebruik", { onderdelen: { tickets: false } }); await regel("Hulp", KPN, [{ soort: "ticket", titel: "Storing: {naam}" }], 409); await call("PUT", "/api/gebruik", { onderdelen: { tickets: true } });
+  await regel("Hulp", KPN, [{ soort: "ticket", titel: "x", loket: 999 }], 400); await regel("Hulp", KPN, [{ soort: "ticket", titel: "Storing: {naam}" }]);
+  await mail("Internet weg"); await automatischRonde(); await automatischRonde();
+  const { items } = await call("GET", "/api/tickets?van=mij"); assert.deepEqual(items.map((t: any) => t.titel), ["Storing: Internet weg"]);
+  const t = await call("GET", `/api/tickets/${items[0].id}`); assert.match(t.tekst, /KPN.*: Internet weg/); assert.deepEqual(t.dingen.map((d: any) => [d.soort, d.titel]), [["mail", "Internet weg"]]);
+  const [r] = (await call("GET", "/api/automatisch")).regels; assert.equal((await call("GET", `/api/automatisch/${r.id}/gedaan`))[0].gemaakt[0].link, `deel/tickets/${t.id}`); await weg();
 });
 
 test("een regel zet geen andere regel in gang, ook niet zichzelf", async () => {

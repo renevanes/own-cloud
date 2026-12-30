@@ -1,0 +1,38 @@
+/* De voorkant: inloggen en een uitnodiging aannemen (features/voorkant.js). Een landschap over het hele scherm met een groet erop, en een vel met de velden. Het vel volgt je stijl: vorm, rand en schaduw. */
+.login { position: relative; isolation: isolate; display: grid; min-height: 100%; height: 100%; overflow: auto; background: var(--huis-vlak, linear-gradient(150deg, #12805f, #0c6b4e 40%, #063a2b)); }
+.login[data-hoe=geen] { background: var(--behang, var(--bg)); }
+
+.vk-beeld { position: fixed; z-index: -1; inset: 0; overflow: hidden; background: var(--vk-klein, none) center / cover; filter: brightness(var(--vk-dim, 1)); }
+.vk-beeld img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; } .vk-beeld img.klaar { opacity: 1; transition: opacity .6s; }
+.vk-beeld i { display: none; position: absolute; inset: 0; }
+/* In één kleur, die van je thema: maal het licht, en het donker erbij (`inKleur` in fotokleur.js). */
+[data-hoe=kleur] .vk-beeld > * { display: block; } [data-hoe=kleur] .vk-beeld > img { filter: grayscale(1); }
+.vk-licht { background: var(--vk-licht, #94ddbe); mix-blend-mode: multiply; } .vk-diep { background: var(--vk-diep, #001e13); mix-blend-mode: screen; }
+[data-hoe=geen] .vk-beeld { display: none; }
+[data-hoe=donker] { --vk-dim: .9; }
+:root[data-thema=donker] .login { --vk-dim: .66; } @media (prefers-color-scheme: dark) { :root:not([data-thema=licht]) .login { --vk-dim: .66; } }
+
+.vk-groet { position: relative; z-index: 0; color: var(--text); } .vk-groet > * { margin: 0; display: block; overflow-wrap: anywhere; } [data-letters=wit] .vk-groet { color: #fff; } [data-letters=inkt] .vk-groet { color: #0b1622; }
+.vk-groet p { font-weight: 380; line-height: 1.04; letter-spacing: -.045em; } .vk-groet small { font-weight: 480; line-height: 1.4; }
+/* Zo wijd en zo zacht dat je er geen rand aan ziet, en achter de letters overal even sterk. */
+[data-letters] .vk-groet::before { content: ""; position: absolute; z-index: -1; inset: -72px; border-radius: 90px; background: var(--vk-waas, transparent); filter: blur(34px); pointer-events: none; }
+
+.card { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); padding: 24px; border: var(--kaart-rand, 0); border-radius: calc(var(--radius-l) + 6px); background: var(--vol-panel); box-shadow: var(--venster-schaduw, var(--shadow-l)); }
+.card-kop { display: flex; align-items: center; gap: 13px; margin-bottom: 6px; } .card-kop > div { min-width: 0; }
+.card .merk { width: 46px; height: 46px; } .card h1 { margin: 0; font-size: 22px; line-height: 1.15; letter-spacing: -.025em; overflow-wrap: anywhere; } .card-kop p { margin: 3px 0 0; font-size: 13px; line-height: 1.35; }
+.card > p.muted { margin: 0 0 4px; } .card input, .card button { min-height: 48px; } .card .error { margin: 0; } .card .error:empty { display: none; }
+#loginApp { margin: 0; } #loginApp .btn { width: 100%; min-height: 48px; color: inherit; }
+#loginKeuzes, p:has(> .login-hulp) { margin: 0; text-align: center; } #loginKeuzes a, .login-hulp { color: var(--accent); }
+
+@media (max-width: 900px) {
+  .login { grid-template-rows: minmax(0, 1fr) auto; }
+  .vk-groet { align-self: start; padding: calc(9vh + env(safe-area-inset-top)) 26px 20px; } .vk-groet p { font-size: clamp(38px, 12.4vw, 52px); } .vk-groet small { margin-top: 10px; font-size: 16px; } [data-letters] .vk-groet::before { inset: 0 -72px -52px; }
+  .card { margin: 0 12px calc(12px + env(safe-area-inset-bottom)); padding: 20px; }
+}
+/* Staat het toetsenbord open, dan is er alleen plek voor de velden. */
+@media (max-width: 900px) and (max-height: 640px) { .vk-groet { display: none; } .login { grid-template-rows: auto; align-content: safe end; } }
+@media (min-width: 901px) {
+  .login { grid-template-columns: minmax(0, 1fr) minmax(360px, 400px); align-items: center; column-gap: 6vw; padding: 5vh 8vw 5vh 6vw; }
+  .vk-groet { align-self: end; justify-self: start; padding-bottom: 2vh; } .vk-groet p { font-size: clamp(56px, 6.6vw, 104px); } .vk-groet small { margin-top: 14px; font-size: 20px; }
+  .card { padding: 32px 30px 26px; }
+}

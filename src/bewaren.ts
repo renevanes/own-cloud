@@ -21,6 +21,8 @@ registreerInstelling({ id: "buiten-bewaren", naam: "Hoe lang blijft wat anderen 
   soort: "getal", vak: "bewaren", standaard: 0, strengst: (a: number, b: number) => (a && b ? Math.min(a, b) : a || b), keuzes: [[0, "Altijd"], [1095, "Drie jaar"], [730, "Twee jaar"], [365, "Een jaar"], [180, "Een half jaar"], [90, "90 dagen"], [30, "30 dagen"]] });
 registreerInstelling({ id: "rooster-bewaren", naam: "Hoe lang oude roosters blijven", icoon: "agenda", uitleg: "Daarna gaan de diensten van toen vanzelf weg. Een werkgever moet de uren een jaar kunnen laten zien.",
   soort: "getal", vak: "bewaren", standaard: 730, alleenCloud: true, keuzes: [[0, "Altijd"], [1825, "Vijf jaar"], [730, "Twee jaar"], [365, "Een jaar"]] });
+registreerInstelling({ id: "tickets-bewaren", naam: "Hoe lang afgesloten tickets blijven", icoon: "hulp", uitleg: "De tijd telt vanaf dat een ticket dicht is. Daarna gaat het vanzelf weg, met alles wat erbij geschreven is.",
+  soort: "getal", vak: "bewaren", standaard: 0, alleenCloud: true, keuzes: [[0, "Altijd"], [1825, "Vijf jaar"], [1095, "Drie jaar"], [730, "Twee jaar"], [365, "Een jaar"]] });
 registreerInstelling({ id: "cloudlogboek", naam: "Hoe lang het logboek van de cloud blijft", icoon: "logboek", uitleg: "Wie wat wijzigde aan de cloud. Voor een bedrijf kan langer nodig zijn.",
   soort: "getal", vak: "bewaren", standaard: 365, alleenCloud: true, keuzes: [[365, "Een jaar"], [730, "Twee jaar"], [1095, "Drie jaar"], [1825, "Vijf jaar"]] });
 registreerInstelling({ id: "centraallog", naam: "Hoe lang het centrale logboek blijft", icoon: "logboek", uitleg: "Wat er met je servers, de achtergrondtaken en de app gebeurde. Uitslagen van back-uptests blijven altijd.",
@@ -59,6 +61,8 @@ export const chatDagen = () => cloudGeldt("chat-bewaren") as number;
 /** 0 = altijd. */
 export const buitenDagen = (userId: number) => geldt("buiten-bewaren", userId).waarde as number;
 export const roosterDagen = () => cloudGeldt("rooster-bewaren") as number;
+/** 0 = altijd. */
+export const ticketDagen = () => cloudGeldt("tickets-bewaren") as number;
 export const logboekDagen = () => cloudGeldt("cloudlogboek") as number;
 export const centraallogDagen = () => cloudGeldt("centraallog") as number;
 export const oudeDatabasesWeg = () => cloudGeldt("oude-databases") as boolean;

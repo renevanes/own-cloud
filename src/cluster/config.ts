@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import { deriveKey, parseKey } from "./crypto.js";
+import { metBewijs } from "./transport.js";
 import type { Oefening } from "./oefening/soort.js";
 import type { Herkomst } from "./herkomst.js";
 import type { StoreConfig } from "./stores.js";
@@ -166,7 +167,7 @@ export interface Keys {
 export function keysFor(c: Pick<ClusterConfig, "masterKey" | "clusterKey">): Keys {
   if (c.masterKey) {
     const m = parseKey(c.masterKey);
-    return { master: m, cluster: deriveKey(m, "cluster"), db: deriveKey(m, "db"), blobs: deriveKey(m, "blobs"), manifest: deriveKey(m, "manifest") };
+    return { master: m, cluster: metBewijs(deriveKey(m, "cluster"), deriveKey(m, "cluster-gegevens")), db: deriveKey(m, "db"), blobs: deriveKey(m, "blobs"), manifest: deriveKey(m, "manifest") };
   }
   if (c.clusterKey) return { cluster: parseKey(c.clusterKey) };
   throw new Error("Geen sleutel in clusterconfiguratie");

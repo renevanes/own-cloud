@@ -48,6 +48,7 @@
  "Kijken of er nog oude servers staan": "Checking whether old servers are still there",
  "Reverse DNS ingesteld voor {0} server(s)": "Reverse DNS set for {0} server(s)",
  "Alle servers zijn al bijgewerkt": "All servers are already up to date",
+ "alleen voor servers met je gegevens": "only for servers that hold your data",
  "Je servers worden bijgewerkt naar versie {0}": "Your servers are being updated to version {0}",
  "De extra server opruimen": "Removing the extra server",
  "Brandoefening gestart": "Fire drill started",

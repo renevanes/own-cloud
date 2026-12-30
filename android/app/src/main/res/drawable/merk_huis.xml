@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Het slakkenhuis in de wolk; krijgt de kleur van het vlak eronder. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
+    <path android:strokeColor="#0c6b4e" android:strokeWidth="2.3" android:strokeLineCap="round" android:pathData="M20.5,29.2a5.2,5.2 0,1 1,5.2 -5.2c0,1.5 -1.2,2.6 -2.6,2.6s-2.6,-1.1 -2.6,-2.6" />
+</vector>
