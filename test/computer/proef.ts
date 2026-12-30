@@ -203,7 +203,7 @@ const windows = { skip: process.platform !== "win32" && "alleen op Windows" };
 const leeg = (wat: string, wil: (n: number, p: { bestanden: number; leegBytes: number }) => boolean, sec = 90) => tot(wat, async () => { const p = (await pc("stand")).paren[0]; return p.gelijk && !p.wachten && wil(p.leeg, p) ? p : null; }, sec);
 
 /** Openen zoals elk programma dat doet: dit is een ander proces dan het programma dat de inhoud haalt. */
-const lees = (p: string) => { try { return fs.readFileSync(plek(p)); } catch (e) { throw new Error(`${p}: ${(e as Error).message}\n${uitvoer.slice(-3000)}`); } };
+const lees = (p: string) => { try { return fs.readFileSync(plek(p)); } catch (e) { throw new Error(`${p}: ${(e as Error).message}\n${fs.readFileSync(path.join(gegevens, "logboek.txt"), "utf8").slice(-3000)}`); } };
 
 test("pas ophalen als je iets opent: alles staat er, en de inhoud komt bij het openen", windows, async () => {
   const wil = hierNu(), paar = (await pc("stand")).paren[0].id, ander = await cloudMap("Altijd hier"); await stuur("mee.txt", "ook in de trein", ander); await gelijk("alles hier");
@@ -216,7 +216,9 @@ test("pas ophalen als je iets opent: alles staat er, en de inhoud komt bij het o
   fs.appendFileSync(plek("onderweg.txt"), ", en thuis verder"); await tot("bewerkt in de cloud", async () => (await daar()).get("onderweg.txt")?.sha256 === sha("in de trein, en thuis verder"));
   await pc("ruimte", { paar, hoe: "vrij" }); await leeg("weer leeg", (x) => x === n);
   await stopCloud(); assert.throws(() => fs.readFileSync(plek("onderweg.txt")), "zonder verbinding is dat een fout, en geen leeg bestand"); assert.equal(String(lees("Altijd hier/mee.txt")), "ook in de trein"); await startCloud();
-  await tot("weer verbinding", async () => (await pc("stand")).staat === "online"); assert.equal(String(lees("onderweg.txt")), "in de trein, en thuis verder"); await gelijk("alles klopt", 120);
+  await tot("weer verbinding", async () => (await pc("stand")).staat === "online"); 
+  const toen = Date.now(); for (let i = 0; i < 6; i++) { try { fs.readFileSync(plek("onderweg.txt")); console.log("GELUKT na", Date.now() - toen); break; } catch (e) { console.log("MIS na", Date.now() - toen, String(e), (await pc("stand")).staat); await wacht(2000); } } console.log(fs.readFileSync(path.join(gegevens, "logboek.txt"), "utf8").slice(-3000));
+  assert.equal(String(lees("onderweg.txt")), "in de trein, en thuis verder"); await gelijk("alles klopt", 120);
 });
 
 test("het programma weg, of niet aan: in de cloud verandert er niets", windows, async () => {

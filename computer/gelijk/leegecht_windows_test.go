@@ -1,13 +1,15 @@
 package gelijk
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strings"
 	"testing"
 	"time"
+	"unicode/utf16"
+	"unsafe"
 
 	"golang.org/x/sys/windows"
 )
@@ -18,15 +20,63 @@ func proefLuik(k Keuze, w Wolk) (*Luik, error) {
 }
 func geschreven(string) {}
 
-// elders laat een ander programma iets doen. Dat is het echte werk: wijzelf mogen een leeg bestand niet eens lezen.
-func elders(t *testing.T, opdracht string, a ...any) string {
+// elders laat een ander programma iets doen. Dat is het echte werk: wijzelf mogen een leeg bestand niet eens lezen. Het is deze proef zelf,
+// nog een keer gestart; PowerShell deed er op de machines van GitHub twintig seconden over om te beginnen.
+func elders(t *testing.T, wat ...string) string {
 	t.Helper()
-	c := exec.Command("powershell", "-NoProfile", "-NonInteractive", "-Command", "$ErrorActionPreference='Stop'; "+fmt.Sprintf(opdracht, a...))
-	b, err := c.CombinedOutput()
+	s, err := probeerElders(wat...)
 	if err != nil {
-		t.Fatalf("%s: %v %s", c.Args[4], err, b)
+		t.Fatalf("%v: %v %s", wat, err, s)
 	}
-	return strings.TrimSpace(string(b))
+	return s
+}
+func probeerElders(wat ...string) (string, error) {
+	c := exec.Command(os.Args[0], wat...)
+	c.Env = append(os.Environ(), "PROEF_ELDERS=1")
+	b, err := c.CombinedOutput()
+	return string(b), err
+}
+func init() {
+	if os.Getenv("PROEF_ELDERS") == "" {
+		return
+	}
+	err := errors.New("onbekend")
+	switch a := os.Args[1:]; a[0] {
+	case "lees":
+		var b []byte
+		b, err = os.ReadFile(a[1])
+		os.Stdout.Write(b)
+	case "schrijf":
+		err = os.WriteFile(a[1], []byte(a[2]), 0o644)
+	case "verplaats":
+		err = os.Rename(a[1], filepath.Join(a[2], filepath.Base(a[1])))
+	case "prullenbak": // wat Verkenner doet bij Delete
+		van := append(utf16.Encode([]rune(a[1])), 0, 0)
+		o := struct {
+			venster   uintptr
+			doe       uint32
+			van, naar *uint16
+			hoe       uint16
+			gestopt   int32
+			namen     uintptr
+			titel     *uint16
+		}{doe: 3, van: &van[0], hoe: 0x40 | 0x10 | 0x4 | 0x400}
+		err = nil
+		if r, _, _ := windows.NewLazySystemDLL("shell32.dll").NewProc("SHFileOperationW").Call(uintptr(unsafe.Pointer(&o))); r != 0 || o.gestopt != 0 {
+			err = fmt.Errorf("prullenbak: %d %d", r, o.gestopt)
+		}
+	}
+	if err != nil {
+		fmt.Fprint(os.Stderr, err)
+		os.Exit(1)
+	}
+	os.Exit(0)
+}
+func kenmerk(t *testing.T, a ...string) {
+	t.Helper()
+	if b, err := exec.Command("attrib", a...).CombinedOutput(); err != nil {
+		t.Fatalf("attrib %v: %v %s", a, err, b)
+	}
 }
 func schijfruimte(t *testing.T, pad string) (n uint64) {
 	if err := windows.GetDiskFreeSpaceEx(tekst(pad), &n, nil, nil); err != nil {
@@ -54,13 +104,19 @@ func TestEchtOpenen(t *testing.T) {
 	}
 	leeg(true, "brief.txt", "Uit/diep/twee.txt", "Map/a.txt")
 	klaar("alles staat er leeg")
-	lees := func(rel string) string { t.Helper(); return elders(t, "[IO.File]::ReadAllText('%s')", x.naar(rel)) }
+	lees := func(rel string) string { t.Helper(); return elders(t, "lees", x.naar(rel)) }
 	if _, err := os.ReadFile(x.naar("brief.txt")); err == nil {
 		t.Fatal("zelf horen we een leeg bestand niet te lezen")
 	}
 	klaar("zelf lezen mag niet")
-	x.c.mis = func(string) (error, error) { return nee(500, nil), nil }
-	elders(t, "try { [IO.File]::ReadAllText('%s'); throw 'dat kan niet' } catch [IO.IOException] { 'fout' }", x.naar("brief.txt"))
+	for _, fout := range []error{nee(500, nil), errors.New("geen verbinding")} {
+		x.c.mis = func(string) (error, error) { return fout, nil }
+		if s, err := probeerElders("lees", x.naar("brief.txt")); err == nil {
+			t.Fatalf("dat kan niet: %q", s)
+		} else {
+			t.Log(s)
+		}
+	}
 	x.c.mis = nil
 	klaar("zonder cloud is het een fout")
 	if s := lees("brief.txt"); s != "inhoud van brief.txt" {
@@ -71,7 +127,7 @@ func TestEchtOpenen(t *testing.T) {
 	leeg(false, "brief.txt")
 
 	// Bewerken, en daarna weer leeg: het is dan de nieuwe versie die binnenkomt, ook al is die langer.
-	elders(t, "[IO.File]::WriteAllText('%s', 'een heel stuk langer dan wat er eerst in stond')", x.naar("brief.txt"))
+	elders(t, "schrijf", x.naar("brief.txt"), "een heel stuk langer dan wat er eerst in stond")
 	x.gelijk()
 	x.p.Kies(0, Vrijmaken)
 	x.gelijk()
@@ -83,13 +139,15 @@ func TestEchtOpenen(t *testing.T) {
 	klaar("bewerkt, leeggemaakt en weer geopend")
 
 	// Wat iemand in Verkenner kiest zijn kenmerken: P is altijd hier, U is ruimte vrijmaken.
-	elders(t, "attrib +P -U '%s' /D", x.naar("Map"))
+	kenmerk(t, "+P", "-U", x.naar("Map"), "/D")
 	x.gelijk()
 	leeg(false, "Map/a.txt", "Map/b.txt")
 	x.p.Kies(0, Vrijmaken)
 	x.gelijk()
 	leeg(false, "Map/a.txt")
-	elders(t, "attrib -P +U '%s' /D; attrib -P +U '%s'; attrib -P +U '%s'", x.naar("Map"), x.naar("Map/a.txt"), x.naar("Map/b.txt"))
+	for _, n := range []string{"Map", "Map/a.txt", "Map/b.txt"} {
+		kenmerk(t, "-P", "+U", x.naar(n), "/D")
+	}
 	x.gelijk()
 	leeg(true, "Map/a.txt", "Map/b.txt")
 
@@ -97,7 +155,8 @@ func TestEchtOpenen(t *testing.T) {
 
 	// Uit de map halen: daar hoort alles compleet aan te komen, en pas dan gaat het in de cloud weg.
 	buiten := t.TempDir()
-	elders(t, "Move-Item '%s' '%s'; Move-Item '%s' '%s'", x.naar("los eruit.txt"), buiten, x.naar("Uit"), buiten)
+	elders(t, "verplaats", x.naar("los eruit.txt"), buiten)
+	elders(t, "verplaats", x.naar("Uit"), buiten)
 	klaar("verplaatst door een ander")
 	x.gelijk()
 	klaar("daarna gelijk")
@@ -110,7 +169,8 @@ func TestEchtOpenen(t *testing.T) {
 		}
 	}
 	// Naar de prullenbak van Windows, zoals Verkenner dat doet.
-	elders(t, "Add-Type -AssemblyName Microsoft.VisualBasic; [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile('%s', 'OnlyErrorDialogs', 'SendToRecycleBin'); [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteDirectory('%s', 'OnlyErrorDialogs', 'SendToRecycleBin')", x.naar("bin.txt"), x.naar("Binmap"))
+	elders(t, "prullenbak", x.naar("bin.txt"))
+	elders(t, "prullenbak", x.naar("Binmap"))
 	klaar("naar de prullenbak")
 	x.gelijk()
 	klaar("daarna gelijk")
