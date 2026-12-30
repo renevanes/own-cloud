@@ -161,6 +161,19 @@ export class DecryptStream extends Transform {
   }
 }
 
+/** Zoveel van het begin is genoeg voor `beginKlopt`. */
+export const BEGIN = MAGIC.length + 8 + 4 + CHUNK + 16;
+/** Is dit het begin van een bestand dat met deze sleutel op slot ging, en is het niet beschadigd? Het eerste blok zegt dat al, dus de rest hoef je er niet voor op te halen. */
+export function beginKlopt(key: Buffer, buf: Buffer): boolean {
+  const klein = buf.subarray(0, 4).equals(MAGIC_KLEIN), len = buf.length > 16 ? buf.readUInt32BE(12) & ~FINAL : -1;
+  if ((!klein && !buf.subarray(0, 4).equals(MAGIC)) || len < 0 || len > CHUNK || buf.length < 32 + len) return false;
+  try {
+    const d = crypto.createDecipheriv("aes-256-gcm", key, chunkNonce(Buffer.from(buf.subarray(4, 12)), 0));
+    d.setAAD(Buffer.from([((buf.readUInt32BE(12) & FINAL) !== 0 ? 1 : 0) + (klein ? 2 : 0)])); d.setAuthTag(buf.subarray(16 + len, 32 + len));
+    d.update(buf.subarray(16, 16 + len)); d.final(); return true;
+  } catch { return false; }
+}
+
 export function encryptBuffer(key: Buffer, plain: Buffer): Promise<Buffer> {
   return collect(plain, new EncryptStream(key));
 }

@@ -1,7 +1,8 @@
-/** Opslag laten maken, een back-up op slot zetten en oude back-ups opruimen met een sterke sleutel, en die sleutels bewaren of wissen. */
+/** Opslag laten maken, een back-up op slot zetten, back-ups nakijken en oude opruimen, en sterke sleutels bewaren of wissen. */
 import { begin, stand, vergeet } from "../opslaglaten.js";
 import { DIENST_URL } from "../extras.js";
 import { pushAdminConfig } from "../gelijk.js";
+import * as nakijken from "../nakijken.js";
 import * as opruimen from "../opruimen.js";
 import * as opslot from "../opslot.js";
 import * as sterk from "../sterk.js";
@@ -47,6 +48,16 @@ export function sterkRoutes(s: Routes, k: Kluis) {
     } catch (e) { return reply.code(400).send({ error: (e as Error).message }); }
   });
   s.post("/api/opslot/gezien", async () => { opslot.vergeet(); return { ok: true }; });
+
+  // ── Je back-ups nakijken van buiten je servers. `vanzelf`: Beheer begon er zelf aan. ──
+  s.get("/api/nakijken", async () => { const c = k.nu(); return { bezig: nakijken.stand(), uitslag: c.console.nagekeken ?? null, opslot: opslot.open(c).length > 0 }; });
+  s.post<{ Body: { vanzelf?: boolean } }>("/api/nakijken", async (req, reply) => {
+    try {
+      const c = k.cfg(); if (req.body?.vanzelf && !nakijken.kort(c)?.tijd) return { ok: true };
+      void nakijken.begin(c, (zet) => { zet(k.nu()); k.bewaar(); }); return { ok: true };
+    } catch (e) { return reply.code(400).send({ error: (e as Error).message }); }
+  });
+  s.post("/api/nakijken/bekend", async () => { nakijken.bekend(k.cfg()); k.bewaar(); return { ok: true }; });
 
   // ── Oude back-ups opruimen waar je cloud het niet mag ──
   s.get("/api/opruimen", async () => {

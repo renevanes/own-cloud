@@ -178,6 +178,13 @@ const hmac = (k: Buffer | string, d: string) => crypto.createHmac("sha256", k).u
 /** Op slot tot die dag. GOVERNANCE: alleen de eigenaar kan het bij de aanbieder zelf nog openbreken. */
 const opSlot = (tot?: number): Record<string, string> => (tot ? { "x-amz-object-lock-mode": "GOVERNANCE", "x-amz-object-lock-retain-until-date": new Date(tot).toISOString() } : {});
 interface Versie { key: string; id: string; /** Een merkteken dat het bestand gewist is, zonder inhoud. */ weg: boolean; /** De versie die nu geldt. */ nu: boolean; size: number; klasse?: string; /** Wanneer hij erin kwam, volgens de opslag. */ at?: number }
+/** Eén bestand zoals het in de opslag staat, voor wie van buiten kijkt (../console/nakijken.ts). `at` komt van de aanbieder. */
+export interface Staat {
+  key: string; size: number; at?: number;
+  /** De versie die geldt, als dat niet de nieuwste is (gat.ts). */ id?: string;
+  /** Zoveel eerdere versies staan er nog onder. */ eerder: number;
+  /** Er staat alleen nog dat het gewist is. */ weg?: boolean;
+}
 /** Deze opslag bewaart geen oude versies, of laat ze niet zien. */
 class GeenVersies extends Error {}
 const tijd = (ms: number) => grens(Math.max(1, Math.round(ms)));
@@ -341,11 +348,38 @@ export class S3Store implements ObjectStore {
     catch (e) { if (!(e instanceof GeenVersies)) throw e; }
     return (await this.lijst(prefix, na)).filter((o) => vergeleken(o.key) || !inGat(this.over, o.at));
   }
-  private async lijst(prefix: string, na?: string) {
+  /** Een stukje van de lijst: ongeveer `hoeveel` bestanden, vanaf net na `na`, met of er iets overheen ging. Laat de opslag geen oude versies zien, dan is `eerder` 0. */
+  async blad(prefix: string, na = "", hoeveel = 1000): Promise<Staat[]> {
+    const uit: Staat[] = [], key = (v: Versie) => v.key.slice(this.voor.length); let rij: Versie[] = [], n = 0;
+    const klaar = () => {
+      const tel = rij.filter((v) => !inGat(this.over, v.at)), v = rij.length ? geldig(rij, this.over, key(rij[0])) : null, laatst = tel[0]; rij = [];
+      if (v) uit.push({ key: key(v), size: v.size, at: v.at, ...(v.nu ? {} : { id: v.id }), eerder: tel.filter((x) => !x.weg && x !== v).length });
+      else if (laatst?.weg) uit.push({ key: key(laatst), size: 0, at: laatst.at, eerder: tel.length - 1, weg: true });
+    };
+    try {
+      for await (const v of this.versies(this.voor + prefix, na && this.voor + na, hoeveel)) {
+        if (rij.length && rij[0].key !== v.key) klaar();
+        rij.push(v);
+        // Van het laatste bestand zagen we misschien nog niet elke versie: dat telt alleen mee als er niets anders is.
+        if (++n >= hoeveel) { if (!uit.length) klaar(); return uit; }
+      }
+      klaar(); return uit;
+    } catch (e) { if (!(e instanceof GeenVersies)) throw e; }
+    return (await this.lijst(prefix, na, hoeveel)).filter((o) => vergeleken(o.key) || !inGat(this.over, o.at)).map((o) => ({ key: o.key, size: o.size, at: o.at, eerder: 0 }));
+  }
+  /** Het begin van een bestand, hooguit `max` bytes. Null: het is er niet. */
+  async begin(o: Pick<Staat, "key" | "id">, max: number): Promise<Buffer | null> {
+    const r = await this.req("GET", o.key, o.id ? { versionId: o.id } : {}, undefined, undefined, { range: `bytes=0-${max - 1}` }), inhoud = Buffer.from(await r.body.arrayBuffer());
+    if (r.statusCode === 404) return null;
+    if (r.statusCode >= 300) { const t = inhoud.toString("utf8", 0, 200); throw /InvalidObjectState/.test(t) ? new InArchief(`${this.name}: ${o.key} staat in het archief`) : new Error(`${this.name}: GET ${o.key} → ${r.statusCode} ${t}`); }
+    return inhoud;
+  }
+  /** `hoeveel`: na zoveel is het genoeg; anders alles. */
+  private async lijst(prefix: string, na?: string, hoeveel?: number) {
     const out: { key: string; size: number; klasse?: string; at?: number }[] = [];
     let token: string | undefined;
     do {
-      const q: Record<string, string> = { "list-type": "2", prefix: this.voor + prefix };
+      const q: Record<string, string> = { "list-type": "2", prefix: this.voor + prefix, ...(hoeveel ? { "max-keys": String(hoeveel) } : {}) };
       if (na) q["start-after"] = this.voor + na;
       if (token) q["continuation-token"] = token;
       const r = await this.req("GET", "", q);
@@ -358,7 +392,7 @@ export class S3Store implements ObjectStore {
           klasse: /<StorageClass>([^<]+)<\/StorageClass>/.exec(m[1])?.[1], at: tijdIn(m[1]) });
       }
       token = /<IsTruncated>true<\/IsTruncated>/.test(xml) ? /<NextContinuationToken>([\s\S]*?)<\/NextContinuationToken>/.exec(xml)?.[1] : undefined;
-    } while (token);
+    } while (token && !(hoeveel && out.length >= hoeveel));
     return out;
   }
   async delete(key: string) {
@@ -395,15 +429,16 @@ export class S3Store implements ObjectStore {
     const text = await r.body.text();
     return r.statusCode >= 300 || /<Status>/.test(text);
   }
-  /** Alle versies onder een volledig pad, ook de oude; per bestand de nieuwste eerst. `na`: alleen wat in de volgorde daarna komt. */
-  private async *versies(heel: string, na?: string): AsyncGenerator<Versie> {
-    for (let q: Record<string, string> | null = { versions: "", prefix: heel, ...(na ? { "key-marker": na } : {}) }; q;) {
+  /** Alle versies onder een volledig pad, ook de oude; per bestand de nieuwste eerst. `na`: alleen wat in de volgorde daarna komt. `per`: zoveel per keer. */
+  private async *versies(heel: string, na?: string, per?: number): AsyncGenerator<Versie> {
+    const maat: Record<string, string> = per ? { "max-keys": String(per) } : {};
+    for (let q: Record<string, string> | null = { versions: "", prefix: heel, ...maat, ...(na ? { "key-marker": na } : {}) }; q;) {
       const r = await this.req("GET", "", q), xml = await r.body.text(), deel = (naam: string) => ontsnap(new RegExp(`<${naam}>([\\s\\S]*?)</${naam}>`).exec(xml)?.[1] ?? "");
       if ([400, 403, 405, 501].includes(r.statusCode)) throw new GeenVersies(`${this.name}: kent geen versies`);
       if (r.statusCode >= 300) throw new Error(`${this.name}: versies opvragen → ${r.statusCode}`);
       yield* versiesIn(xml);
       const sleutel = deel("IsTruncated") === "true" && deel("NextKeyMarker"), versie = deel("NextVersionIdMarker");
-      q = sleutel ? { versions: "", prefix: heel, "key-marker": sleutel, ...(versie ? { "version-id-marker": versie } : {}) } : null;
+      q = sleutel ? { versions: "", prefix: heel, ...maat, "key-marker": sleutel, ...(versie ? { "version-id-marker": versie } : {}) } : null;
     }
   }
   /** Hoeveel ruimte oude en gewiste versies innemen, per klasse. Een aanbieder rekent die gewoon mee. Mag de sleutel het niet zien, dan een fout. */
