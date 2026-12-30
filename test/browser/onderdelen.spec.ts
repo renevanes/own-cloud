@@ -83,7 +83,9 @@ test("een server aanpassen: een andere naam, opnieuw starten en groter maken, me
   await root.getByRole("button", { name: "Opnieuw starten" }).click(); await expect(dlg).toContainText("Eerst neemt je reserve het over"); await expect(dlg).toContainText("Er wordt niets gewist"); await shot(page, "herstart");
   await dlg.getByRole("button", { name: "Annuleren" }).click(); await vensterDicht(page); expect(gevraagd.map(([w]) => w)).toEqual(["naam"]);
   await root.getByRole("button", { name: "Opnieuw starten" }).click(); await dlg.getByRole("button", { name: "Opnieuw starten" }).click(); await vensterDicht(page);
-  await root.getByRole("button", { name: "Groter maken" }).click(); await expect(dlg.locator("[name=maat]")).toHaveCount(4); await expect(dlg).toContainText("8 vCPU, 16 GB geheugen, 160 GB schijf"); await expect(dlg).toContainText("€ 12,60 per maand, € 5,45 meer dan nu"); await shot(page, "groter");
+  await root.getByRole("button", { name: "Groter maken" }).click(); await expect(dlg.locator("[name=maat]")).toHaveCount(4); await expect(dlg).toContainText("8 vCPU, 16 GB geheugen, 160 GB schijf"); await expect(dlg).toContainText("€ 12,60 per maand, € 5,45 meer dan nu");
+  await expect(dlg).toContainText("Je grens is € 40,00 per maand voor je hele cloud. Nu kost die ongeveer € 25,65."); await expect(dlg.locator("label", { hasText: "8 vCPU, 16 GB geheugen, 160 GB" }).locator(".ond-over")).toHaveCount(0);
+  await expect(dlg.locator("label", { hasText: "16 vCPU" }).locator(".ond-over")).toHaveText("Je hele cloud kost dan ongeveer € 41,60 per maand. Dat is meer dan je grens."); await shot(page, "groter");
   await dlg.getByText("16 vCPU").click(); await dlg.getByRole("button", { name: "Groter maken" }).click(); await expect(dlg.getByRole("alert")).toHaveText("De prijs is net veranderd. Kijk nog eens.");
   await dlg.getByRole("button", { name: "Groter maken" }).click(); await vensterDicht(page);
   expect(gevraagd).toEqual([["naam", { naam: "Mijn server" }], ["herstart", {}], ...[0, 1].map(() => ["groter", { size: "cx53", schijf: 320, bedrag: 23.1 }])]);

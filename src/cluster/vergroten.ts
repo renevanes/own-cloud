@@ -3,10 +3,11 @@
  * nooit meer kleiner. Daarom doet je cloud het zoals bij Profiel (profiel.ts, `begin`): er komt een grotere server bij op dezelfde plek, die krijgt
  * alles, de hersteltest slaagt, en pas dan gaat de oude weg. Zo is terugdraaien ook gewoon mogelijk.
  */
+import { totaalBudget } from "../kosten.js";
 import { leesKeuzes } from "./aanbiederkeuze.js";
 import { getAdapter } from "./adapters.js";
 import { adresDomein, adresVanzelf } from "./adreshand.js";
-import { RUIMTE, type PlanServer } from "./afweging.js";
+import { RUIMTE, type PlanServer, type Staat } from "./afweging.js";
 import { fout } from "./clouds.js";
 import { r2 } from "./costs.js";
 import { lijst, TOON } from "./prijzen.js";
@@ -17,6 +18,15 @@ import type { ClusterService, NodeRow } from "./service.js";
 const VERS = 10 * 60_000, AANTAL = 6;
 export interface Maatkeuze { size: string; naam: string; cpus: number; ram: number; schijf: number | null; bedrag: number }
 
+/** Je grens per maand, en wat de rest van je cloud kost. `heel`: van alles is de prijs bekend. null = geen grens. */
+export interface Grens { max: number; rest: number; heel: boolean }
+async function grensBij(svc: ClusterService, n: NodeRow, alle: Staat[]): Promise<Grens | null> {
+  const v = voorkeur(svc), max = v ? v.max : totaalBudget();
+  if (max === null) return null;
+  const rest = alle.filter((s) => s.nodeId !== n.id && s.provider !== "manual"), { opslag, opslagBekend } = await opslagKosten(svc);
+  return { max, rest: r2(rest.reduce((a, s) => a + (s.bedrag ?? 0), opslag)), heel: opslagBekend && rest.every((s) => s.bedrag !== null) };
+}
+
 /** Alleen een server met je gegevens die je cloud zelf bij een aanbieder maakte. */
 export const kanGroter = (svc: ClusterService, n: NodeRow) => n.kind === "data" && n.status === "ready" && n.provider !== "manual" && !!n.server_id && !!n.region && !!svc.cfg.providers[n.provider] && !svc.cfg.providers[n.provider].api && !!getAdapter(n.provider)?.servers;
 
@@ -25,20 +35,22 @@ export async function groter(svc: ClusterService, n: NodeRow, maxOud = TOON) {
   if (!kanGroter(svc, n)) throw fout(400, "Deze server kan je cloud niet groter maken.");
   const l = await lijst(svc, n.provider, n.region!, maxOud);
   if (!l) throw fout(409, "De prijzen van deze aanbieder zijn nu niet bekend. Probeer het later opnieuw.");
-  const oud = staat(svc, leesKeuzes(svc)).find((s) => s.nodeId === n.id)!, nu = l.sizes.find((x) => x.size === n.size), s = getAdapter(n.provider)!.servers!.schijf, velden = svc.cfg.providers[n.provider];
+  const alle = staat(svc, leesKeuzes(svc)), oud = alle.find((s) => s.nodeId === n.id)!, nu = l.sizes.find((x) => x.size === n.size), s = getAdapter(n.provider)!.servers!.schijf, velden = svc.cfg.providers[n.provider];
   const cpus = nu?.cpus ?? oud.cpus ?? 0, ram = nu?.ramGb ?? oud.ram ?? 0, vol = schijfNu();
   // Een server meet zijn schijf iets kleiner dan wat je bestelde.
   const heeft = oud.schijf ? Math.ceil((oud.schijf * 1.04) / 5) * 5 : 0;
+  // Een schijf die bij het formaat hoort is in GiB en meet dus juist iets meer; dan telt even groot ook als genoeg.
+  const minstens = !s?.kies ? vol : Math.max(vol, s.prijsGb ? heeft : Math.floor((oud.schijf ?? 0) * 0.9));
   const maak = (x: (typeof l.sizes)[number], gb: number): Maatkeuze[] => {
     const d = x.uit || x.monthly === null ? null : schijfBij(s, velden, l.schijf[x.size], gb);
     return d ? [{ size: x.size, naam: x.label || x.size, cpus: x.cpus, ram: x.ramGb, schijf: d.gb ?? null, bedrag: r2(x.monthly! + d.extra + l.bij) }] : [];
   };
-  const sneller = l.sizes.filter((x) => x.size !== n.size && x.cpus >= cpus && x.ramGb >= ram && (x.cpus > cpus || x.ramGb > ram)).flatMap((x) => maak(x, s?.kies ? Math.max(vol, heeft) : vol)).sort((a, b) => a.bedrag - b.bedrag);
+  const sneller = l.sizes.filter((x) => x.size !== n.size && x.cpus >= cpus && x.ramGb >= ram && (x.cpus > cpus || x.ramGb > ram)).flatMap((x) => maak(x, minstens)).sort((a, b) => a.bedrag - b.bedrag);
   // Van elke combinatie van snelheid en geheugen alleen de goedkoopste.
   const uniek = sneller.filter((x, i) => sneller.findIndex((y) => y.cpus === x.cpus && y.ram === x.ram) === i).slice(0, AANTAL);
-  // Kies je de schijf zelf, dan kan ook alleen die groter.
-  const ruimer = s?.kies && s.prijsGb && nu && heeft ? RUIMTE.filter((gb) => gb > heeft).flatMap((gb) => maak(nu, gb)) : [];
-  return { nu: { size: n.size ?? "", cpus, ram, schijf: oud.schijf ?? null, bedrag: oud.bedrag === null ? null : r2(oud.bedrag) }, keuzes: [...uniek, ...ruimer], hand: !adresVanzelf(svc), domein: !!adresDomein(svc), oud };
+  // Kies je de schijf zelf, dan kan ook alleen die groter. Zit hij bij de prijs in, dan kost de hele schijf niets extra.
+  const ruimer = !s?.kies || !nu || !heeft ? [] : s.prijsGb ? RUIMTE.filter((gb) => gb > heeft).flatMap((gb) => maak(nu, gb)) : maak(nu, vol).filter((k) => k.schijf! > heeft);
+  return { nu: { size: n.size ?? "", cpus, ram, schijf: oud.schijf ?? null, bedrag: oud.bedrag === null ? null : r2(oud.bedrag) }, keuzes: [...uniek, ...ruimer], grens: await grensBij(svc, n, alle), hand: !adresVanzelf(svc), domein: !!adresDomein(svc), oud };
 }
 
 export async function maakGroter(svc: ClusterService, n: NodeRow, keus: { size: string; schijf: number | null; bedrag: number }) {
