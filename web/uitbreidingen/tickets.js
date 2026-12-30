@@ -70,6 +70,7 @@ export function createTickets(kit) {
   async function teken({ stil = false } = {}) {
     const mij = ++beurt, deel = st.sub.split("/")[0], id = NUMMER.test(deel) ? Number(deel) : null, diep = id !== null || ["nieuw", "instellen", "dienst"].includes(deel); let html, titel = "Tickets", mis = false, r = null;
     if (stil && (dlg.open || (deel === "nieuw" && $("form")))) return false;
+    if (!stil) clearTimeout(klok); // wie net iets zocht en meteen verder tikt: anders houdt dat zoeken het nieuwe scherm tegen, en blijft het leeg
     try {
       const [s, t] = await Promise.all([zet("/stand", "GET"), id === null ? null : zet(`/${id}`, "GET")]); if (mij !== beurt) return; st.stand = s; if (stil && t && detail.zelfde(t)) return; r = t; st.deze = t;
       html = id !== null ? detail.html(t) : deel === "nieuw" ? melden.html(st.sub.split("/")[1]) : deel === "instellen" ? await instellen.html(st.sub.split("/")[1]) : deel === "dienst" ? await dienst.html() : deel === "werk" ? await werk() : deel === "gepland" ? await gepland() : deel === "cijfers" ? await cijfers.html() : await mijn();
