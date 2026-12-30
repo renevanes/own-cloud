@@ -101,6 +101,7 @@ jobs:
         with: { name: weigering, path: toestel-uitvoer, if-no-files-found: ignore }
   aanmelden:
     if: github.event_name == 'workflow_dispatch' && inputs.stukje != '' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    environment: ondertekenen   # alleen deze omgeving kent de sleutel, en alleen main mag erin (android/signing/README.md)
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -117,6 +118,7 @@ jobs:
         with: { path: bewijs/Eigen-Cloud-bewijs-voor-Google.apk, archive: false, retention-days: 30 }   # niet ingepakt: de link geeft meteen de APK
   bestanden:
     if: github.event_name == 'workflow_dispatch' && inputs.stukje == '' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    environment: ondertekenen   # alleen deze omgeving kent de sleutel, en alleen main mag erin (android/signing/README.md)
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:

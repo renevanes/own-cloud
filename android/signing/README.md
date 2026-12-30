@@ -34,9 +34,20 @@ de ondertekening raakt.
 1. Breng eerst een versie uit met de updater die een opvolger herkent, en wacht tot de telefoons die hebben.
 2. Rene opent [sleutel-maken.html](sleutel-maken.html) in zijn browser. De sleutel ontstaat daar en gaat nergens heen. Hij
    bewaart hem in zijn wachtwoordkluis en plakt hem in GitHub als secret `ANDROID_SLEUTEL`
-   (Settings → Secrets and variables → Actions).
+   in de omgeving `ondertekenen` (zie hieronder).
 3. Start de workflow "Handtekening van de app" met de hand. Die toont `certificaat.pem` en `overstap.lineage` (base64).
 4. Leg beide vast in `android/signing/eigen/`. De eerstvolgende versie draagt de eigen handtekening.
+
+## De omgeving `ondertekenen`
+
+Elke taak die ondertekent draait in de GitHub-omgeving `ondertekenen`. Zet het secret daar neer en niet bij de gewone secrets: dan krijgt alleen code die op `main`
+staat de sleutel te zien, en een taak op een andere tak nooit (`test/geheimengithub.test.ts` bewaakt dat elke taak met een sleutel in zo'n omgeving zit).
+
+1. *Settings → Environments → ondertekenen* (ontbreekt hij, maak hem dan met *New environment*). Kies bij *Deployment branches and tags* voor *Selected branches and
+   tags* en voeg alleen `main` toe. *Required reviewers* blijft uit: anders wacht elke versie op je.
+2. *Add environment secret*, naam `ANDROID_SLEUTEL`, en plak de sleutel uit je wachtwoordkluis.
+3. Kijk of de volgende versie gewoon uitkomt. Haal daarna `ANDROID_SLEUTEL` weg bij *Settings → Secrets and variables → Actions*. Heb je hem niet in je wachtwoordkluis,
+   laat hem daar dan staan: GitHub laat hem nooit meer zien.
 
 ## De sleutel bewaren
 
