@@ -94,7 +94,7 @@ export async function vraagMet<T>(key: Buffer, url: string, msg: unknown, timeou
     const zijn = r.wil && (msg as { type?: string }).type === "status" ? sleutelVanLid(key, r.wil) : null;
     if (zijn) { k = zijn; r = await stuur(zijn, url, msg, timeoutMs); }
   }
-  if (r.status !== 200) throw new Error(`RPC ${url}: ${r.status} ${r.buf.toString("utf8").slice(0, 200)}`);
+  if (r.status !== 200) throw new Error(`RPC ${url}: ${r.status} ${r.buf.toString("utf8").slice(0, 200)}${r.wil && !aan ? ` (${r.wil} is een scheidsrechter met een eigen sleutel: geef mee aan wie dit gaat)` : ""}`);
   return { antwoord: openMsg<T>(k, r.buf), bewezen: kopBewezen(k, r.buf, r.koppen) };
 }
 

@@ -772,7 +772,7 @@ async function stap(svc: ClusterService, p: S, s: S, job?: { id: string }): Prom
         saveApp: save ? store!.presignPut!("images/eigen-cloud.tar.gz", 3600) : null,
         saveCaddy: save ? store!.presignPut!("images/eigen-caddy.tar.gz", 3600) : null,
         ...(zonderKenmerk(svc, p.image) ? { zonder: true } : {}),
-      }, 5000);
+      }, 5000, n);
       svc.event("update", `${n.id} wordt bijgewerkt (op de plek zelf)`);
       return { state: { ...s, queue, geenAntwoord: null, step: "waiting", fase: "ophalen", current: n.id, reqId, saving: !!save, started: Date.now() } };
     }
