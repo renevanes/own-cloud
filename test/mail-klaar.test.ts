@@ -15,6 +15,7 @@ import { caddyfile } from "../src/cluster/cloudinit.js";
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "eigen-mailklaar-")), key = path.join(tmp, "k.pem"), cert = path.join(tmp, "c.pem");
 Object.assign(process.env, { DATA_DIR: path.join(tmp, "data"), MAIL_DOMAINS: "een.test", MAIL_FROM: "owner@een.test", HOSTNAME_FQDN: "mail.een.test", SMTP_PORT: "0", TLS_CERT_FILE: cert, TLS_KEY_FILE: key });
+console.log = () => {}; // losse regels tussen de uitslagen door laten Node soms struikelen ("Unable to deserialize cloned data")
 const { buildApp } = await import("../src/server.js");
 const { setPassword, createToken } = await import("../src/auth.js");
 const { db, setSetting, getSetting } = await import("../src/db.js");
