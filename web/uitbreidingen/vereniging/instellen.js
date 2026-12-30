@@ -36,7 +36,7 @@ export function maakInstellen(ctx) {
   };
   function soort(s) {
     const getal = (v) => (v.trim() ? Number(v) : null);
-    ds.venster(`<h3>${s ? "Soort wijzigen" : "Soort erbij"}</h3><div class="vg-twee"><label>Naam<input name="naam" maxlength="60" required autocomplete="off" value="${esc(s?.naam ?? "")}" placeholder="Bijvoorbeeld studentlid"></label><label>Contributie per keer<input name="bedrag" inputmode="decimal" maxlength="12" value="${s?.bedrag ? euro(s.bedrag, false) : ""}" placeholder="Bijv. 120"></label></div>
+    ds.venster(`<h3>${s ? "Soort wijzigen" : "Soort erbij"}</h3><div class="vg-twee"><label>Naam<input name="naam" maxlength="60" required autocomplete="off" value="${esc(s?.naam ?? "")}" placeholder="Bijv. student"></label><label>Contributie per keer<input name="bedrag" inputmode="decimal" maxlength="12" value="${s?.bedrag ? euro(s.bedrag, false) : ""}" placeholder="Bijv. 120"></label></div>
       <div class="vg-twee"><label>Vanaf welke leeftijd<input name="vanaf" type="number" min="0" max="120" value="${s?.vanaf ?? ""}"></label><label>Tot en met<input name="tot" type="number" min="0" max="120" value="${s?.tot ?? ""}"></label></div><p class="muted">Laat de leeftijd leeg als die niet uitmaakt. Een ander bedrag telt vanaf de volgende keer dat je int.</p>`,
     async (f) => { const b = { v: st.v.id, naam: f.naam.value, bedrag: f.bedrag.value.trim() ? leesEuro(f.bedrag.value) : 0, vanaf: getal(f.vanaf.value), tot: getal(f.tot.value) }; await zet(s ? `/soorten/${s.id}` : "/soorten", s ? "PUT" : "POST", b); }, { daarna: teken });
     if (s && st.v.soorten.length > 1) weg("Weghalen", "Weet je het zeker?", () => zet(`/soorten/${s.id}`, "DELETE", { v: st.v.id }));

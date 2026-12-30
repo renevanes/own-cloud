@@ -17,8 +17,8 @@ const beeld = async (page: Page, naam: string, kort = false) => {
 /** Opslaan, en pas verder als het venster echt dicht is. */
 const bewaar = async (page: Page) => { const d = page.locator("#verenigingDlg"); await d.locator("button.primary").click(); await expect.poll(async () => await d.evaluate((x) => (x as HTMLDialogElement).open) && (await d.locator(".error").textContent() || "open")).toBe(false); await vensterDicht(page); };
 const TELEFOON = { viewport: { width: 390, height: 780 }, locale: "nl-NL", timezoneId: "Europe/Amsterdam", deviceScaleFactor: 2 };
-const LIJST = `Lidnummer;Voornaam;Tussenvoegsel;Achternaam;Geboortedatum;E-mail;Mobiel;Adres;Postcode;Woonplaats;Lidsoort;Team;Lid sinds
-${["Piet;de;Vries", "Mia;;Kok", "Ank;;Visser", "Joost;van;Dekker", "Noor;;Bakker", "Sem;;Smit", "Lotte;van der;Berg", "Bram;;Mulder", "Fleur;;Bos", "Daan;;Peters", "Eva;de;Groot", "Luuk;;Hendriks"].map((n, i) => `${100 + i};${n};${String(i + 1).padStart(2, "0")}-04-${i === 5 ? 2005 : i > 7 ? 2015 : 1970 + i};${i === 1 ? "" : `lid${i}@voorbeeld.test`};06${10000000 + i};Dorpsstraat ${i + 1};1234 AB;Hoorn;${i > 7 || i === 5 ? "Jeugdlid" : "Lid"};${i % 2 ? "Dames 1" : "Heren 1"};01-09-${i === 2 ? 2001 : 2015 + (i % 8)}`).join("\n")}`;
+const JAAR = new Date().getFullYear(), LIJST = `Lidnummer;Voornaam;Tussenvoegsel;Achternaam;Geboortedatum;E-mail;Mobiel;Adres;Postcode;Woonplaats;Lidsoort;Team;Lid sinds
+${["Piet;de;Vries", "Mia;;Kok", "Ank;;Visser", "Joost;van;Dekker", "Noor;;Bakker", "Sem;;Smit", "Lotte;van der;Berg", "Bram;;Mulder", "Fleur;;Bos", "Daan;;Peters", "Eva;de;Groot", "Luuk;;Hendriks"].map((n, i) => `${100 + i};${n};${String(i + 1).padStart(2, "0")}-04-${JAAR - (i === 5 ? 21 : i > 7 ? 11 : 50 - i)};${i === 1 ? "" : `lid${i}@voorbeeld.test`};06${10000000 + i};Dorpsstraat ${i + 1};1234 AB;Hoorn;${i > 7 || i === 5 ? "Jeugdlid" : "Lid"};${i % 2 ? "Dames 1" : "Heren 1"};01-09-${i === 2 ? 2001 : 2015 + (i % 8)}`).join("\n")}`;
 
 test("vereniging: beginnen, leden inlezen, wijzigen, opzeggen en het bestuur", async ({ page, browser, request }) => {
   fouten.length = 0; expect((await request.post("/__test/reset")).ok()).toBeTruthy();
