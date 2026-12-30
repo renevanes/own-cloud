@@ -59,6 +59,10 @@ func TestEchtOpenen(t *testing.T) {
 		t.Fatal("zelf horen we een leeg bestand niet te lezen")
 	}
 	klaar("zelf lezen mag niet")
+	x.c.mis = func(string) (error, error) { return nee(500, nil), nil }
+	elders(t, "try { [IO.File]::ReadAllText('%s'); throw 'dat kan niet' } catch [IO.IOException] { 'fout' }", x.naar("brief.txt"))
+	x.c.mis = nil
+	klaar("zonder cloud is het een fout")
 	if s := lees("brief.txt"); s != "inhoud van brief.txt" {
 		t.Fatalf("geopend: %q", s)
 	}

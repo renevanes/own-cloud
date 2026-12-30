@@ -14,14 +14,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        wat: [echt]
+        wat: [echt, cloud]
     defaults:
       run: { shell: bash }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - if: matrix.wat == 'echt'
         timeout-minutes: 4
-        run: cd computer && go test -count=1 -timeout 3m -run 'TestVerken' -v ./gelijk
+        run: cd computer && go test -count=1 -timeout 3m -run 'TestVerken|TestEcht' -v ./gelijk
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         if: matrix.wat == 'cloud'
         with: { node-version: 26, cache: npm }
