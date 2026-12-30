@@ -113,7 +113,7 @@ test("is er iets niet in orde, of zijn niet alle servers bijgewerkt, dan gaat er
 
 test("waar je cloud niets mag wissen komt een lijst voor de eigenaar, en die wist pas na twee weken", async () => {
   svc.stores = [een, schot]; const a = await maak("op slot"); gooiWeg(a); await controle(); verstrijk(366); const later = await maak("later"), log: string[] = [];
-  const x = { stores: [schot.config, een.config], eigenaar: { accessKey: "eigenaar", secretKey: "e" }, sleutel: keys.manifest, log: (s: string) => void log.push(s) };
+  const x = { stores: [schot.config, een.config], eigenaar: async () => ({ accessKey: "eigenaar", secretKey: "e" }), sleutel: keys.manifest, log: (s: string) => void log.push(s) };
   await zoLang(365, async () => { await controle(); await controle(); await controle(); });
   assert.ok(staat(schot, a) && !staat(een, a)); assert.deepEqual(JSON.parse(getSetting("backup_dicht")!).length, 1);
   const lijsten = await schot.list(LIJSTEN); assert.equal(lijsten.length, 1); assert.equal(s3.buckets.get(schot.name)!.objects.get(lijsten[0].key)!.length, 1, "één keer per maand, niet elke dag");
@@ -172,7 +172,7 @@ test("een losse back-up houdt vast wat erbij hoort, tot hij weg mag", async () =
     db.exec("UPDATE losse_backups SET tot = 1 WHERE id = 'net op tijd'"); assert.equal(weggooikeuze(db).vanaf, 0); await controle(); await controle(); assert.ok(!staat(een, a));
   });
   // Wat al op de lijst voor de eigenaar stond, blijft als er daarna nog iets vastgehouden is.
-  const log: string[] = [], x = { stores: [schot.config], eigenaar: { accessKey: "eigenaar", secretKey: "e" }, sleutel: keys.manifest, log: (s: string) => void log.push(s), nu: Date.now() + WACHT + DAG }; assert.equal((await schot.list(LIJSTEN)).length, 1);
+  const log: string[] = [], x = { stores: [schot.config], eigenaar: async () => ({ accessKey: "eigenaar", secretKey: "e" }), sleutel: keys.manifest, log: (s: string) => void log.push(s), nu: Date.now() + WACHT + DAG }; assert.equal((await schot.list(LIJSTEN)).length, 1);
   s3.st.nietWissen.delete(schot.name);
   try {
     assert.equal(await wisWeggegooid({ ...x, keuze: { dagen: 365, vanaf: Date.now() + 1000 } }), true); assert.ok(staat(schot, a));

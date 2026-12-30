@@ -6,7 +6,7 @@ import http from "node:http";
 
 export type FakeCall = { method: string; path: string; auth: string; body: any };
 
-export function fakeServers(token = "dienst-token", extra: { bucket?: (naam: string) => void; bucketWeg?: (naam: string) => void; proefaccount?: boolean; vernieuwFaalt?: () => boolean } = {}) {
+export function fakeServers(token = "dienst-token", extra: { bucket?: (naam: string) => void; bucketWeg?: (naam: string) => void; proefaccount?: boolean; vernieuwFaalt?: () => boolean; /** Het adres van nieuwe opslag. */ adres?: string; /** UpCloud kent in een eigen beleid alleen deze rechten. */ kent?: string[]; /** Een eigen account kan toch bij de opslag. */ ruim?: boolean } = {}) {
   const calls: FakeCall[] = [];
   let n = 100;
   const hz = new Map<string, any>();
@@ -22,13 +22,22 @@ export function fakeServers(token = "dienst-token", extra: { bucket?: (naam: str
 
   // UpCloud Managed Object Storage: instantie → buckets en gebruikers met beleid en sleutels (geheim alleen bij het maken).
   const diensten = new Map<string, any>();
+  /** Eigen accounts naast het hoofdaccount: naam en wat er is opgegeven. */
+  const accounts = new Map<string, any>();
+  /** Wat een sleutel voor de opslag mag, zoals zijn beleid zegt. undefined: die sleutel is er niet. */
+  const mag = (sleutel: string, actie: string, bucket: string): boolean | undefined => {
+    for (const d of diensten.values()) for (const g of d.gebruikers.values()) if (g.keys.some((k: any) => k.access_key_id === sleutel))
+      return g.policies.some(({ name }: any) => name === "ECSS3FullAccess" || (name === "ECSS3ReadOnlyAccess" && /^s3:(Get|List)/.test(actie))
+        || (d.beleid.get(name)?.Statement ?? []).some((s: any) => s.Action.includes(actie) && s.Resource.some((r: string) => r === `arn:aws:s3:::${bucket}` || r === `arn:aws:s3:::${bucket}/*`)));
+    return undefined;
+  };
   const opslag = (c: FakeCall, p: string, force: boolean): [number, unknown] => {
     if (p === "/regions") return [200, [{ name: "apac-1" }, { name: "europe-1" }, { name: "europe-2" }]];
     if (p === "" && c.method === "GET") return [200, [...diensten.values()].map((d) => d.dienst)];
     if (p === "" && c.method === "POST") {
       if (!/^[a-zA-Z0-9_-]{1,64}$/.test(c.body.name) || !c.body.region) return [400, { title: "Validation error" }];
       const dienst = { uuid: uuid(), ...c.body, operational_state: "pending", endpoints: [] };
-      diensten.set(dienst.uuid, { dienst, buckets: [] as string[], gebruikers: new Map<string, any>() });
+      diensten.set(dienst.uuid, { dienst, buckets: [] as string[], gebruikers: new Map<string, any>(), beleid: new Map<string, any>() });
       return [201, dienst];
     }
     const [, id, soort, naam, sub, sleutel] = p.split("/");
@@ -43,7 +52,7 @@ export function fakeServers(token = "dienst-token", extra: { bucket?: (naam: str
       // Zoals de echte API op 22-12-2026: tijdens het klaarzetten soms een 500.
       if (!d.haperde) { d.haperde = true; return [500, { title: "Your request could not be fulfilled due to a technical issue." }]; }
       const nu = { ...d.dienst };
-      Object.assign(d.dienst, { operational_state: "running", endpoints: [{ domain_name: "nep.upcloudobjects.com", mode: "api", type: "public" }] });
+      Object.assign(d.dienst, { operational_state: "running", endpoints: [{ domain_name: extra.adres ?? "nep.upcloudobjects.com", mode: "api", type: "public" }] });
       return [200, nu];
     }
     if (soort === "buckets") {
@@ -52,12 +61,23 @@ export function fakeServers(token = "dienst-token", extra: { bucket?: (naam: str
       d.buckets.push(c.body.name); extra.bucket?.(c.body.name);
       return [201, { name: c.body.name }];
     }
+    if (soort === "policies") {
+      if (c.method === "POST") {
+        const doc = JSON.parse(decodeURIComponent(c.body.document));
+        if (extra.kent && doc.Statement.some((s: any) => s.Action.some((a: string) => !extra.kent!.includes(a)))) return [400, { title: "Validation error", detail: "invalid action" }];
+        d.beleid.set(c.body.name, doc); return [201, { name: c.body.name }];
+      }
+      return naam && !d.beleid.has(naam) ? [404, { title: "not found" }] : [200, { name: naam }];
+    }
+    if (soort === "users" && !naam && c.method === "GET") return [200, [...d.gebruikers.keys()].map((username) => ({ username }))];
     if (soort === "users" && !naam) { d.gebruikers.set(c.body.username, { policies: [], keys: [] }); return [201, { username: c.body.username }]; }
     const g = d.gebruikers.get(naam);
     if (!g) return [404, { title: "not found" }];
     if (!sub) return [200, { username: naam }];
     if (sub === "policies") {
       if (c.method === "GET") return [200, g.policies];
+      if (c.method === "DELETE") { g.policies = g.policies.filter((x: any) => x.name !== sleutel); return [204, null]; }
+      if (!/^ECSS3/.test(c.body.name) && !d.beleid.has(c.body.name)) return [404, { title: "policy not found" }];
       g.policies.push({ name: c.body.name }); return [200, null];
     }
     if (c.method === "GET") return [200, g.keys.map((k: any) => ({ access_key_id: k.access_key_id, status: "Active" }))];
@@ -70,8 +90,10 @@ export function fakeServers(token = "dienst-token", extra: { bucket?: (naam: str
   /** Plekken bij Hetzner waar even geen server over is, en met welke code dat gaat (die staat niet in de documentatie, dus elke 4xx of 5xx kan). */
   const op = new Map<string, number>();
   const handle = (c: FakeCall, url: URL): [number, unknown] => {
-    if (c.auth !== `Bearer ${token}`) return [401, { error: { code: "unauthorized", message: "invalid token" } }];
-    const p = url.pathname;
+    const p = url.pathname, [naam, woord] = c.auth.startsWith("Basic ") ? Buffer.from(c.auth.slice(6), "base64").toString().split(":") : [], eigen = !!naam && accounts.get(naam)?.password === woord && p.startsWith("/upc/");
+    if (c.auth !== `Bearer ${token}` && !eigen) return [401, { error: { code: "unauthorized", message: "invalid token" } }];
+    // Een eigen account kan alleen waar het toegang toe kreeg: niet bij andere accounts, en niet bij de opslag.
+    if (eigen && (p.startsWith("/upc/account/") || (p.startsWith("/upc/object-storage-2") && !extra.ruim))) return [403, { error: { error_code: "FORBIDDEN", error_message: "forbidden" } }];
     let m: RegExpExecArray | null;
     // ── Hetzner ──
     if (p === "/hz/server_types") return [200, { server_types: [
@@ -110,6 +132,14 @@ export function fakeServers(token = "dienst-token", extra: { bucket?: (naam: str
     }
     // ── UpCloud ──
     if (p === "/upc/account") return [200, { account: { username: "dienst-hoofdaccount", credits: 1000 } }];
+    if (p === "/upc/account/list") return [200, { accounts: { account: [{ username: "dienst-hoofdaccount", type: "main" }, ...[...accounts.keys()].map((username) => ({ username, type: "sub" }))] } }];
+    if (p === "/upc/account/details/dienst-hoofdaccount") return [200, { account: { username: "dienst-hoofdaccount", email: "proef@voorbeeld.test", phone: "+31.201234567", currency: "EUR", language: "nl", timezone: "Europe/Amsterdam" } }];
+    if (p === "/upc/account/sub" && c.method === "POST") {
+      const s = c.body.sub_account;
+      if (!s.username || !s.password || !s.email || !s.phone || accounts.has(s.username)) return [400, { error: { error_code: "INVALID", error_message: "invalid" } }];
+      accounts.set(s.username, s); return [201, { account: { username: s.username } }];
+    }
+    if ((m = /^\/upc\/account\/sub\/([a-z0-9]+)$/.exec(p)) && c.method === "DELETE") return accounts.delete(m[1]) ? [204, null] : [404, { error: { error_message: "not found" } }];
     // Alleen Frankfurt heeft een prijs; elders is hij onbekend.
     if (p === "/upc/price") return [200, { prices: { zone: [{ name: "de-fra1", "server_plan_2xCPU-4GB": { amount: 1, price: 2.5 } }] } }];
     if (p === "/upc/plan") return [200, { plans: { plan: [{ name: "1xCPU-1GB", core_number: 1, memory_amount: 1024 }, { name: "2xCPU-4GB", core_number: 2, memory_amount: 4096 }] } }];
@@ -203,5 +233,5 @@ export function fakeServers(token = "dienst-token", extra: { bucket?: (naam: str
     });
   });
   const listening = new Promise<number>((r) => server.listen(0, "127.0.0.1", () => r((server.address() as { port: number }).port)));
-  return { calls, op, hz, upc, schijven, diensten, templates, listening, close: () => new Promise<void>((r) => server.close(() => r())) };
+  return { calls, op, hz, upc, schijven, diensten, accounts, mag, templates, listening, close: () => new Promise<void>((r) => server.close(() => r())) };
 }

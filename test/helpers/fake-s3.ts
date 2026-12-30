@@ -10,13 +10,20 @@ type Bucket = { lock: boolean; versioning: boolean; retentionDays: number; objec
 const dicht = (v: Version) => v.klasse === "GLACIER" && (v.terug === undefined || v.terug > Date.now());
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
+/** Welk recht dit verzoek nodig heeft, zoals in een beleid staat. */
+function actie(m: string, key: string, q: URLSearchParams): string {
+  if (!key) return `s3:${m === "DELETE" ? "DeleteBucket" : q.has("versioning") ? `${m === "PUT" ? "Put" : "Get"}BucketVersioning` : q.has("object-lock") ? `${m === "PUT" ? "Put" : "Get"}BucketObjectLockConfiguration` : q.has("versions") ? "ListBucketVersions" : m === "PUT" ? "CreateBucket" : "ListBucket"}`;
+  const v = q.has("versionId") ? "Version" : "";
+  return `s3:${m === "DELETE" ? `DeleteObject${v}` : m === "PUT" ? "PutObject" : m === "POST" ? "RestoreObject" : `GetObject${v}`}`;
+}
+
 export function fakeS3() {
   const buckets = new Map<string, Bucket>();
   let n = 0;
   /** `hangt`: geen antwoord geven, zoals bij een storing. `ingetrokken`: toegangssleutels die niet meer werken.
    *  `bestandMs`: zo lang duurt het voordat een bestand (mail, foto) is aangenomen. Wijzigingen in de database gaan gewoon door.
    *  `traag`: waar hij met dit verzoek op wacht. */
-  const st = { /** Wie wat deed: "PUT bucket sleutel". */ wie: new Set<string>(), hangt: false, /** Buckets die een slot per bestand weigeren, zoals een aanbieder zonder object-lock. */ geenSlot: new Set<string>(), /** Buckets die oude versies niet laten zien. */ geenVersies: new Set<string>(), /** Buckets waar de sleutel mag lezen en toevoegen, maar niets wissen. */ nietWissen: new Set<string>(), /** Wie daar toch mag wissen: de sleutel van de eigenaar. */ eigenaar: new Set<string>(), /** Zoveel oude versies per antwoord op ListObjectVersions. */ versiesPerBlad: 1000, bestandMs: 0, /** Zo lang duurt het voordat iets uit het archief te lezen is. */ terugMs: 0, ingetrokken: new Set<string>(), traag: (_methode: string, _bucket: string, _key: string): Promise<void> | null => null,
+  const st = { /** Wat een sleutel mag (uit fake-servers.ts); undefined: die sleutel is er niet. */ mag: null as null | ((sleutel: string, actie: string, bucket: string) => boolean | undefined), /** Wie wat deed: "PUT bucket sleutel". */ wie: new Set<string>(), hangt: false, /** Buckets die een slot per bestand weigeren, zoals een aanbieder zonder object-lock. */ geenSlot: new Set<string>(), /** Buckets die oude versies niet laten zien. */ geenVersies: new Set<string>(), /** Buckets waar de sleutel mag lezen en toevoegen, maar niets wissen. */ nietWissen: new Set<string>(), /** Wie daar toch mag wissen: de sleutel van de eigenaar. */ eigenaar: new Set<string>(), /** Zoveel oude versies per antwoord op ListObjectVersions. */ versiesPerBlad: 1000, bestandMs: 0, /** Zo lang duurt het voordat iets uit het archief te lezen is. */ terugMs: 0, ingetrokken: new Set<string>(), traag: (_methode: string, _bucket: string, _key: string): Promise<void> | null => null,
     /** Alleen schrijven als er nog staat wat je las: `goed`, `negeert` (schrijft altijd, zoals een aanbieder die het niet kent) of `los` (kijkt wel, maar twee tegelijk lukken allebei). */
     voorwaarde: "goed" as "goed" | "negeert" | "los", /** Wil het merk zonder aanhalingstekens. */ kaal: false };
   const merk = (b: Buffer) => crypto.createHash("md5").update(b).digest("hex");
@@ -36,6 +43,7 @@ export function fakeS3() {
       const wie = /Credential=([^/]+)/.exec(`${req.headers.authorization ?? ""} ${u.searchParams.get("X-Amz-Credential") ? `Credential=${u.searchParams.get("X-Amz-Credential")}` : ""}`)?.[1];
       if (wie) st.wie.add(`${req.method} ${bucketName} ${wie}`);
       if (wie && st.ingetrokken.has(wie)) return err(403, "InvalidAccessKeyId");
+      if (st.mag && bucketName) { const mag = st.mag(wie ?? "", actie(req.method!, key, u.searchParams), bucketName); if (!mag) return err(403, mag === undefined ? "InvalidAccessKeyId" : "AccessDenied"); }
       if (!bucketName) return send(200, `<ListAllMyBucketsResult><Buckets>${[...buckets.keys()].map((b) => `<Bucket><Name>${b}</Name></Bucket>`).join("")}</Buckets></ListAllMyBucketsResult>`);
       const b = buckets.get(bucketName);
       if (!key) {

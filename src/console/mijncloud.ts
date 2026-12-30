@@ -28,7 +28,7 @@ import { sleutelWerkt } from "../cluster/opslagmaken.js";
 import { scwKeys } from "./extras.js";
 import { hersteltestKopie, oefen } from "./hersteltest.js";
 import { terugUitKopie } from "./terugkopie.js";
-import { KOPIE_BUCKET } from "./kopie.js";
+import { eigenOf, KOPIE_BUCKET } from "./kopie.js";
 import { wissel } from "./wissel.js";
 import type { AdminConfig } from "./vault.js";
 import { type Actie, type Antwoord, type Opties, SLEUTEL, EXTRA, EXTRA_BUCKET, verpakSleutel, slot, openSleutel, metGeduld, inlogbewijs, vraagServer, webserverKlaar, extraConfig, leesExtra, zoekExtra } from "./mijncloud-basis.js";
@@ -259,9 +259,9 @@ export async function mijnCloud(actie: Actie, o: Opties): Promise<{ domein: stri
     // DNS die je in de app bij een andere aanbieder koppelde, blijft staan.
     const eigenDns = !!c && c.dns.some((d) => d.type !== "desec" || !!d.api);
     const andereDns = !!c && !eigenDns && (c.dns[0]?.token ?? "") !== (o.desecToken ?? "");
-    const gewijzigd = !!c && (uitExtra || anderAdres || andereDns || c.providers.upcloud?.token !== o.upcloudToken);
+    const eigen = await eigenOf(c?.providers.upcloud, velden), gewijzigd = !!c && (uitExtra || anderAdres || andereDns || (eigen === velden && c.providers.upcloud?.token !== o.upcloudToken));
     if (anderAdres || andereDns) Object.assign(cfg, adres(domein));
-    if (gewijzigd) cfg.providers = { ...cfg.providers, upcloud: { ...cfg.providers.upcloud, ...velden } };
+    if (gewijzigd) cfg.providers = { ...cfg.providers, upcloud: { ...cfg.providers.upcloud, ...eigen } };
     await saveAdminCopy(cfg);
 
     const eerste = { provider: "upcloud", region: regio, size: maat.size, country: servers.country(regio) };

@@ -132,6 +132,7 @@ export interface Field {
   placeholder?: string;
 }
 
+export interface BeperktAccount { /** Wat je cloud voortaan gebruikt. */ velden: Record<string, string>; /** Je cloud gebruikt het: eerdere accounts voor deze cloud kunnen weg. */ klaar(): Promise<void>; /** Toch niet. */ terug(): Promise<void> }
 export interface ServersCapability {
   regions: RegionInfo[];
   /** Een Provider met de ingevulde velden (config.providers[id]). */
@@ -140,6 +141,13 @@ export interface ServersCapability {
   fetchSizes(fields: Record<string, string>, region: string): Promise<SizeOption[]>;
   /** Welke plekken dit account heeft, zoals ze in `regions` staan ("REGIO" of "REGIO@ZONE"). Alleen lezen. */
   vindPlekken?(fields: Record<string, string>): Promise<string[]>;
+  /**
+   * Een eigen account voor je servers, gemaakt met de sterke sleutel van de eigenaar: het kan bij de servers en niet bij de opslag. Bewijst zelf dat dat zo is, en
+   * laat anders niets achter. Alleen waar de gewone sleutel van de servers overal bij kan.
+   */
+  eigenAccount?(fields: Record<string, string>, w: { cluster: string; wachtMs?: number }): Promise<BeperktAccount>;
+  /** Is dit zo'n eigen account? Dan kan je cloud er geen opslag mee maken of openen. */
+  isEigenAccount?(fields: Record<string, string>): boolean;
   /** De schijf van een server in GB, zover bekend. Ontbreekt dit, dan weten we het niet. */
   schijf?: {
     /** Wat er per formaat bij zit; met `kies` erbij is dat het meeste wat zonder extra kosten kan. */
@@ -228,11 +236,17 @@ export interface OpslagMaken {
   weg?(velden: Record<string, string>, w: { bucket: string; naam: string }): Promise<boolean>;
   /**
    * Bij een opslagplaats waar je cloud niets mag wissen: de sleutel van de eigenaar in de vorm die daar werkt. Alleen Beheer vraagt dit, om oude back-ups weg te
-   * halen (console/opruimen.ts). `sleutel`: de toegangssleutel die je cloud er heeft.
+   * halen (console/opruimen.ts). `sleutel`: de toegangssleutel die je cloud er heeft. `klaar` trekt hem weer in, als hij alleen hiervoor gemaakt is.
    */
-  eigenaar?(velden: Record<string, string>, sleutel: string): Promise<{ accessKey: string; secretKey: string }>;
+  eigenaar?(velden: Record<string, string>, sleutel: string, endpoint?: string): Promise<{ accessKey: string; secretKey: string; klaar?: () => Promise<void> }>;
+  /**
+   * Een back-up die er al is op slot: een nieuwe sleutel voor je cloud die lezen en toevoegen kan, en niets wissen (../opslagmaken.ts). `klaar` trekt de vorige
+   * sleutel in, en `terug` de nieuwe. `beheer` is alleen om in te stellen en te proberen, en gaat met `beheerWeg`.
+   */
+  opSlot?(velden: Record<string, string>, w: { endpoint: string; bucket: string; accessKey: string; wachtMs: number }): Promise<{ accessKey: string; secretKey: string; beheer: { accessKey: string; secretKey: string }; beheerWeg(): Promise<void>; klaar(): Promise<void>; terug(): Promise<void> }>;
 }
-export interface NieuweOpslag { endpoint: string; region: string; accessKey: string; secretKey: string; /** Mag de beperkte sleutel geen bucket maken of instellen, dan gaat dat hiermee. */ beheer?: { accessKey: string; secretKey: string } }
+export interface NieuweOpslag { endpoint: string; region: string; accessKey: string; secretKey: string; /** Mag de beperkte sleutel geen bucket maken of instellen, dan gaat dat hiermee. */ beheer?: { accessKey: string; secretKey: string };
+  /** `beheer` is alleen hiervoor gemaakt en gaat hiermee weer weg. */ klaar?: () => Promise<void>; /** Je cloud kan hier niets wissen. */ alleenToevoegen?: boolean }
 
 export interface StoragePriceInfo {
   /** Afgerekend in stappen van zoveel GB, met minstens één stap (UpCloud: per 250 GB). */

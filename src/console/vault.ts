@@ -57,6 +57,8 @@ export interface ConsoleState {
   bladElders?: boolean;
   /** Sleutels waarmee Beheer bij een aanbieder iets kan maken (sterk.ts). Alleen hier; je cloud krijgt ze nooit. */
   sterk?: Record<string, import("./sterk.js").Sterk>;
+  /** Een back-up kreeg een nieuwe sleutel (opslot.ts), en de vorige moet nog weg: naam van de opslag en het nummer van die sleutel. */
+  vorigeSleutels?: Record<string, string>;
   /** Na een inbraak met alles nieuw verder (nieuwesleutels.ts): wat er klaarstaat, en waar je cloud eerder zijn opslag had. Je servers krijgen dit niet. */
   nieuweStart?: import("./nieuwesleutels.js").NieuweStart;
   vorige?: import("./nieuwesleutels.js").Vorige[];
