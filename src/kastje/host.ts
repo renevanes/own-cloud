@@ -32,6 +32,12 @@ export function kastjeStand(): KastjeStand | null {
   } catch { return laatst?.stand ?? null; }
 }
 
+/** Wat er in de code staat waarmee een telefoon dit kastje vindt; dezelfde als op het scherm van het kastje (kastje.py, SITE). null: geen kastje. */
+export function kastjeLink(): string | null {
+  const s = opKastje() ? kastjeStand() : null;
+  return s?.adressen[0] ? `https://renevanes.github.io/own-cloud/kastje.html#a=${s.adressen[0]}&v=${s.vinger}` : null;
+}
+
 const FOUT: Record<string, string> = {
   weg: "Deze schijf zit niet meer aan je kastje. Kijk of de stekker goed vastzit.",
   aankoppelen: "Deze schijf is niet te openen. Komt hij van een Windows-computer, sluit hem daar dan eerst netjes af en probeer het opnieuw.",

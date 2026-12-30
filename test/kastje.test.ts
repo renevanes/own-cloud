@@ -8,6 +8,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import QRCode from "qrcode";
 import { freePort, waitFor } from "./helpers/cluster.js";
 import { leesMetBlad } from "../src/console/herstelsleutel.js";
 import { adresNaam, kastjeConfig, THUISDOMEIN } from "../src/kastje/config.js";
@@ -59,6 +60,9 @@ test("daarna staat je cloud er, met jou als eigenaar", async () => {
   assert.equal((await vraag("/api/kastje/nieuw", { naam: "Boef", wachtwoord: "nog-een-wachtwoord" })).status, 401, "wie daarna komt kan het kastje niet overnemen");
   token = (await vraag("/api/login", { password: WACHT })).j.token; assert.ok(token);
   const { user, mailFrom } = (await vraag("/api/me")).j; assert.deepEqual([user.name, user.owner, user.kastje, mailFrom], ["Anna de Vries", true, true, `anna@${THUISDOMEIN}`]);
+  // De app komt langs een eigen lijn binnen; een ander apparaat moet het echte adres horen, en de code om te koppelen heeft ook de vingerafdruk.
+  assert.equal(user.cloudAdres, "https://192.168.1.20");
+  assert.equal((await vraag("/api/settings/app-qr")).tekst, await QRCode.toString(`https://renevanes.github.io/own-cloud/kastje.html#a=192.168.1.20&v=${"ab".repeat(32)}`, { type: "svg", margin: 1, color: { dark: "#1c2b2d", light: "#ffffff" } }));
   const conf = JSON.parse(fs.readFileSync(path.join(base, "data", "cluster.json"), "utf8")); assert.ok(!conf.initialSettings, "je wachtwoord blijft niet in het bestand staan");
   assert.equal(fs.statSync(path.join(base, "data", "cluster.json")).mode & 0o077, 0, "de sleutels zijn alleen voor het programma zelf");
 });

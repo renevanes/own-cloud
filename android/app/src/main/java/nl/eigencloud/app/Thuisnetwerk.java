@@ -37,7 +37,11 @@ final class Thuisnetwerk {
     static boolean mag(Context c) { return Build.VERSION.SDK_INT < 37 || c.checkSelfPermission(MAG) == PackageManager.PERMISSION_GRANTED; }
 
     /** Waar: dit adres zit in je thuisnetwerk en Android houdt de app daar tegen. Zoekt het adres op: niet op de UI-thread. */
-    static boolean dicht(Context c, String url) { return !mag(c) && inHuis(c, Uri.parse(url).getHost()); }
+    static boolean dicht(Context c, String url) {
+        if (mag(c)) return false;
+        String kastje = Kastje.huis(c, url); // een kastje heeft in de app een adres op de telefoon zelf; het gaat om waar het echt staat
+        return inHuis(c, kastje != null ? kastje : Uri.parse(url).getHost());
+    }
 
     private static boolean inHuis(Context c, String host) {
         ConnectivityManager cm = c.getSystemService(ConnectivityManager.class);
@@ -57,8 +61,11 @@ final class Thuisnetwerk {
     }
 
     /** Vraagt het als het nodig is, met uitleg vooraf, en wacht op het antwoord. Niet op de UI-thread. Waar: de app kan verder. */
-    boolean vraag(String url) {
-        if (!dicht(scherm, url)) return true;
+    boolean vraag(String url) { return !dicht(scherm, url) || vraag(); }
+
+    /** Om te zoeken op je netwerk: dan is er nog geen adres. */
+    boolean vraag() {
+        if (mag(scherm)) return true;
         CountDownLatch l;
         synchronized (this) {
             l = wacht;

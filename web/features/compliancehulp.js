@@ -1,3 +1,4 @@
+import { cloudAdres } from "/shared/cloudadres.js";
 import { icoon } from "/shared/iconen.js";
 import { icoonVan } from "/shared/keuzeiconen.js";
 import { kern } from "/shared/schrijfhulp.js";
@@ -116,7 +117,7 @@ export function maakHulp({ api, esc, toon, mis, dialog, knoppen, ververs, lijste
   // ───────── Stukken ─────────
   async function stuk(id, melding = "") {
     let s; try { s = await api(`/api/compliance/stuk/${nette(id)}`); } catch (err) { return mis(err); }
-    const v = s.vast, privacy = id === "privacyverklaring", nieuw = !v || s.anders, adres = `${location.origin}${s.adres}`;
+    const v = s.vast, privacy = id === "privacyverklaring", nieuw = !v || s.anders, adres = `${cloudAdres()}${s.adres}`;
     toon(`<h3>${esc(s.titel)}</h3><p>${privacy ? "Hierin staat voor je klanten wat je met hun gegevens doet. Je cloud maakt hem uit je lijsten." : id === "afspraken" ? "Dit vraag je van iedereen die in je cloud werkt. Ze lezen het bij Veilig werken en zeggen of ze akkoord gaan." : "Dit onderzoek laat zien dat je vooraf nadacht over de risico's voor mensen."}</p>
       ${v ? `<p class="muted">Vastgelegd door ${esc(v.naam)} op ${esc(dag(v.at))}. ${s.anders ? "Er veranderde daarna iets in je lijsten. Hieronder staat een nieuwe tekst." : v.oud ? "Kijk of het nog klopt." : `Opnieuw nakijken op ${esc(dag(v.tot))}.`}</p>` : ""}
       ${s.mist.length ? `<p class="muted">Er mist nog iets: ${esc(s.mist.join(", "))}. Zet je dat bij <a href="#werk/facturen">Werk, Facturen</a> bij je bedrijfsgegevens, dan staat het hier voortaan vanzelf.</p>` : ""}<p class="form-msg ok" role="status">${esc(melding)}</p>

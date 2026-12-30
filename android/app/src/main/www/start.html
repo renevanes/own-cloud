@@ -35,6 +35,12 @@
           <p class="msg" role="status"></p>
           <div><button class="btn primary big">Verbinden</button></div>
         </form>
+        <button class="choice" id="kastje" aria-expanded="false" aria-controls="kastjes" hidden><span class="tegel"><i data-icoon="huis"></i></span><b>Ja, een kastje thuis</b><span class="muted">De app zoekt het op je eigen netwerk.</span></button>
+        <div class="choices kastjes" id="kastjes" hidden>
+          <div class="choices" id="kastjeLijst"></div>
+          <p class="muted" id="kastjeStand" role="status"></p>
+          <div class="actions" id="kastjeWeer" hidden><button class="btn" id="kastjeZoek">Opnieuw zoeken</button><button class="btn" id="kastjeAdres">Adres invullen</button></div>
+        </div>
         <button class="choice" id="setup"><span class="tegel"><i data-icoon="plus"></i></span><b>Nee, ik wil er een</b><span class="muted">Laat hem voor je regelen, of zet hem zelf op. Vanaf deze telefoon.</span></button>
         <button class="choice" id="phoneOnly" aria-expanded="false" aria-controls="onPhone" hidden><span class="tegel"><i data-icoon="telefoon"></i></span><b>Eerst alleen op deze telefoon</b><span class="muted">Je Gmail, Google-agenda en foto's hier bekijken. Een cloud kan later.</span></button>
         <div class="choices onphone" id="onPhone" hidden>
@@ -47,8 +53,8 @@
     </section>
 
     <section id="offline" hidden>
-      <h1>Je cloud is niet bereikbaar</h1>
-      <p class="lead">Zodra je cloud weer antwoordt, gaat de app vanzelf verder. Slaapt hij? Bij Beheer maak je hem wakker.</p>
+      <h1 id="offlineKop">Je cloud is niet bereikbaar</h1>
+      <p class="lead" id="offlineUitleg">Zodra je cloud weer antwoordt, gaat de app vanzelf verder. Slaapt hij? Bij Beheer maak je hem wakker.</p>
       <p class="muted" id="offlineStand" role="status"></p>
       <div class="actions">
         <button class="btn primary" id="retry">Nu proberen</button>

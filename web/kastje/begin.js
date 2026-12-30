@@ -35,7 +35,11 @@ async function start() {
   for (let n = 0; ; n++) {
     try {
       const r = await fetch("/healthz?klaar=1", { cache: "no-store" });
-      if (r.ok) { await vraag("/api/login", { password: $("#wachtwoord").value }); return location.replace("/"); }
+      if (r.ok) {
+        await vraag("/api/login", { password: $("#wachtwoord").value });
+        try { window.EigenPhone?.loggedIn("", $("#wachtwoord").value, true); } catch { /* dan typ je het later zelf */ } // in de app: hij onthoudt het, net als bij gewoon inloggen
+        return location.replace("/");
+      }
     } catch (err) { if (err.status && err.status < 500) return location.replace("/"); } // dan gewoon het inlogscherm
     if (n === 45) $("#hoever").textContent = "Het duurt wat langer dan gewoon. Laat het kastje aan staan; dit scherm gaat vanzelf verder.";
     await slaap(2000);

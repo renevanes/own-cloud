@@ -14,7 +14,7 @@ async function start(page: Page, info: object, hash = "") {
   });
   await page.addInitScript((i) => {
     const calls: unknown[][] = ((window as any).calls = []);
-    const names = ["connect", "connectPreset", "ownChoice", "openConsole", "openConsoleAt", "openOnPhone", "openGmail", "retry", "forget", "bereikbaar", "checkUpdate", "installUpdate"];
+    const names = ["connect", "connectPreset", "ownChoice", "openConsole", "openConsoleAt", "openOnPhone", "openGmail", "retry", "forget", "bereikbaar", "checkUpdate", "installUpdate", "kastjes", "kastje"];
     (window as any).EigenPhone = Object.fromEntries(names.map((n) => [n, (...a: unknown[]) => { calls.push([n, ...a]); }]));
     (window as any).EigenPhone.info = () => JSON.stringify(i);
   }, info);
@@ -125,4 +125,36 @@ test("houdt Google de nieuwe versie tegen, dan staat ook op het startscherm wat 
   await page.locator("#weigeringDlg").getByRole("button", { name: "Nu proberen" }).click(); expect(await calls(page)).toEqual([["installUpdate"]]);
   await page.goto("about:blank"); await start(page, { version: "1.0", cloud: PRESET, updates: { on: true, status: { available: "9.9" } } }, "#over");
   await expect(page.locator("#install")).toBeVisible(); await expect(page.locator("[data-weigering]").first()).toBeHidden();
+});
+
+test("een kastje thuis: de app zoekt het, jij kiest het, en is er niets te vinden dan staat er waar je op let", async ({ page }) => {
+  const stuur = (detail: object) => page.evaluate((d) => window.dispatchEvent(new CustomEvent("eigenphone", { detail: d })), detail);
+  const lengte = () => page.evaluate(() => document.documentElement.scrollHeight / innerHeight), vinger = "0".repeat(64);
+  await start(page, {});
+  expect(await lengte()).toBeLessThan(1.3);
+  await page.locator("#kastje").click();
+  expect(await calls(page)).toEqual([["kastjes"]]);
+  await expect(page.locator("#kastjeStand")).toHaveText("Bezig met zoeken…");
+  await stuur({ type: "kastje", klaar: true });
+  await expect(page.locator("#kastjeStand")).toContainText("Geen kastje gevonden");
+  expect(await lengte()).toBeLessThan(1.3);
+  await page.locator("#kastjeZoek").click();
+  await stuur({ type: "kastje", kastje: { adres: "192.168.1.20", vinger, code: "AAAA AAAA" } });
+  await stuur({ type: "kastje", klaar: true });
+  await expect(page.locator("#kastjeStand")).toHaveText("Tik op je kastje.");
+  await page.getByRole("button", { name: "Kastje op 192.168.1.20" }).click();
+  expect(await calls(page)).toEqual([["kastjes"], ["kastjes"], ["ownChoice"], ["kastje", "192.168.1.20", vinger]].filter((c) => c[0] !== "ownChoice"));
+  await stuur({ type: "connect", error: "Het lukte niet." });
+  await expect(page.locator("#kastjeStand")).toHaveText("Het lukte niet.");
+  await page.locator("#kastjeAdres").click();
+  await expect(page.locator("#connect input")).toBeVisible();
+  await expect(page.locator("#kastjes")).toBeHidden();
+
+  // Onderweg is een kastje niet te bereiken. Dat is geen storing, en slapen kan het ook niet.
+  await page.goto("about:blank");
+  await start(page, { cloud: "http://127.0.77.1:20001", cloudNaam: "Kastje thuis", kastje: { adres: "192.168.1.20", code: "AAAA AAAA" } }, "#offline");
+  await expect(page.locator("#offlineKop")).toHaveText("Je kastje is niet bereikbaar");
+  await expect(page.locator("#offlineUitleg")).toContainText("Buitenshuis kun je er nog niet bij");
+  await expect(page.locator("#manage")).toBeHidden();
+  await expect(page.locator("#cloud")).toHaveText("Kastje thuis, 192.168.1.20");
 });

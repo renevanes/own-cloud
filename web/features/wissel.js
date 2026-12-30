@@ -1,3 +1,4 @@
+import { cloudAdres } from "/shared/cloudadres.js";
 import { icoon } from "/shared/iconen.js";
 
 // Meer clouds in één app (Clouds.java): een tik op je naam bij Instellingen laat zien welke er zijn. Elke cloud houdt zijn eigen keuzes bij
@@ -8,7 +9,7 @@ const lijst = () => { try { return kan() ? JSON.parse(app.clouds()) : []; } catc
 
 function maak({ esc, me }) {
   const dlg = document.createElement("dialog"); dlg.className = "dlg"; dlg.id = "wisselDlg"; dlg.setAttribute("aria-labelledby", "wisselTitel"); document.body.append(dlg);
-  const hier = () => lijst().find((c) => c.open)?.naam ?? location.host;
+  const hier = () => lijst().find((c) => c.open)?.naam ?? cloudAdres().replace(/^https?:\/\//, "");
 
   function open() {
     app.wie?.(me()?.name || me()?.address || "");

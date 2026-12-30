@@ -117,7 +117,9 @@ chroot "$R" /bin/bash /root/inrichten.sh "$SOORT"
 
 # ───────── Dichtmaken ─────────
 rm -f "$R/usr/sbin/policy-rc.d" "$R/etc/resolv.conf"; [ ! -e "$R/etc/resolv.conf.kastje" ] && [ ! -L "$R/etc/resolv.conf.kastje" ] || mv "$R/etc/resolv.conf.kastje" "$R/etc/resolv.conf"
-! grep -rqs 'PRIVATE KEY' "$R/opt" "$R/etc/ssh" "$R/root" || { echo "er zit een sleutel in het bestand" >&2; exit 1; }
+# Een echte sleutel, met inhoud: alleen het woord staat ook in programma's zoals Caddy.
+MET=$(grep -rlaPzs -- '-----BEGIN [A-Z ]*PRIVATE KEY-----\s+[A-Za-z0-9+/=]{24}' "$R/opt" "$R/etc/ssh" "$R/root" "$R/home" | tr '\0' ' ' || true)
+[ -z "$MET" ] || { echo "er zit een sleutel in het bestand: $MET" >&2; exit 1; }
 [ -z "$(awk -F: '$2 !~ /^[!*]/ { print $1 }' "$R/etc/shadow")" ] || { echo "iemand kan inloggen" >&2; exit 1; }
 df -h "$R" | tail -1; fstrim "$R" || true
 klaar; trap - EXIT; rmdir "$R"

@@ -4,10 +4,17 @@
  "Uitnodiging van {0}": "Invitation from {0}",
  "Deze koppellink klopt niet. Open hem opnieuw vanuit je cloud.": "This link is not valid. Open it again from your cloud.",
  "Deze telefoon is al verbonden met {0}": "This phone is already connected to {0}",
+ "Zie je op een scherm aan het kastje of in je cloud ook een controlecode? Kijk dan of die hetzelfde is.": "Do you also see a check code on a screen connected to the box, or in your cloud? Then check that it is the same.",
+ "Deze telefoon is al verbonden met dit kastje.": "This phone is already connected to this home box.",
+ "Deze code klopt niet. Scan hem opnieuw op het scherm van je kastje.": "This code is not right. Scan it again on the screen of your home box.",
+ "Controlecode: {0}": "Check code: {0}",
  "Verbinden met {0}?": "Connect to {0}?",
  "Je wachtwoord vul je daarna zelf in. Ga alleen verder als dit het adres van je eigen cloud is.": "You enter your password yourself afterwards. Only continue if this is the address of your own cloud.",
  "Cookie": "Cookie",
  "Downloaden: {0}": "Downloading: {0}",
+ "De app vindt je kastje niet. Staat het aan, en zit deze telefoon op de wifi van thuis?": "The app cannot find your home box. Is it switched on, and is this phone on your home Wi-Fi?",
+ "Adres: {0}": "Address: {0}",
  "Kon niet kijken: {0}": "Could not check: {0}",
+ "Verbinden met dit kastje?": "Connect to this home box?",
  "Hij komt erbij: {0} blijft ook verbonden.": "It is added: {0} stays connected too."
 }

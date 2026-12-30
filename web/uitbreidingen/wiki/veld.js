@@ -1,3 +1,4 @@
+import { cloudAdres } from "/shared/cloudadres.js";
 import { icoon } from "/shared/iconen.js";
 import { eenStuk } from "/shared/tekstverschil.js";
 import { CODE, CURSIEF, DOOR, kaleTekst, leesRegel, LOS, VET, zonderTekst } from "/shared/wikitekst.js";
@@ -223,7 +224,7 @@ export function maakVeld(el, { ding, bijlagen, bij, bijKeuze, bestanden, opdrach
   el.addEventListener("paste", (e) => {
     const c = e.clipboardData; if (!c) return; e.preventDefault(); if (uit) return; leesKeuze(); const html = c.getData("text/html"), t = c.getData("text/plain"), files = [...c.files];
     if (files.length && !t.trim()) return bestanden(files); const kaal = t.trim();
-    if (/^https?:\/\/\S+$/i.test(kaal)) { const hash = kaal.startsWith(`${location.origin}/#`) ? kaal.slice(location.origin.length + 1) : ""; if (/^#(deel\/[a-z-]+\/[\w-]+|(taken|notities|bestanden)\/\d+)$/.test(hash)) return opdracht("ding", hash); if (!leeg()) return doe(B.koppel(regels, van(), tot(), kaal)); }
+    if (/^https?:\/\/\S+$/i.test(kaal)) { const hash = kaal.startsWith(`${cloudAdres()}/#`) ? kaal.slice(cloudAdres().length + 1) : ""; if (/^#(deel\/[a-z-]+\/[\w-]+|(taken|notities|bestanden)\/\d+)$/.test(hash)) return opdracht("ding", hash); if (!leeg()) return doe(B.koppel(regels, van(), tot(), kaal)); }
     const inCode = gekozen === null && B.open(regels[f.r]).b.soort === "code", r = html && !inCode ? uitHtml(html, (nr) => nr in bijlagen()) : []; zetRegels(r.length ? r : inCode ? t.replace(/\r\n?/g, "\n").replace(/\n$/, "").split("\n").map((x) => `\t${x.replace(/\t/g, "    ")}`) : uitPlat(t));
   });
   el.addEventListener("dragstart", (e) => e.preventDefault());

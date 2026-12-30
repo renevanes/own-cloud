@@ -95,6 +95,13 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="eigencloud" android:host="verbinden" />
             </intent-filter>
+            <!-- De code op het scherm van een kastje thuis: eigencloud://kastje?a=<adres in huis>&v=<vingerafdruk van zijn certificaat> -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="eigencloud" android:host="kastje" />
+            </intent-filter>
         </activity>
 
         <!-- Beheer van een Eigen Cloud Dienst (voor aanbieders en hun medewerkers) -->

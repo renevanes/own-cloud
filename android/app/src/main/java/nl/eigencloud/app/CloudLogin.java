@@ -127,7 +127,7 @@ final class CloudLogin {
         Map<String, Object> m = stored(c, base);
         if (m == null) return false;
         LAATST.put(base, System.currentTimeMillis());
-        if (Toestel.afgesloten(c)) return false;
+        if (!Kastje.klaar(c) || Toestel.afgesloten(c)) return false;
         try {
             login(base, Json.str(m, "user"), Json.str(m, "password"));
             return true;

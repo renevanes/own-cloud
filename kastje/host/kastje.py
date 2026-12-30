@@ -16,7 +16,7 @@ WEB, BRUG, SCHIJVEN = (os.path.join(ROOT, x) for x in ("web", "brug", "schijven"
 COMPOSE, KEUZE = os.path.join(ROOT, "docker-compose.yml"), os.path.join(ROOT, "schijven.json")
 SCHERM = os.environ.get("EIGEN_SCHERM", "/dev/tty1")
 DOCKER = os.environ.get("DOCKER_SOCK", "/var/run/docker.sock")
-SITE = "https://renevanes.github.io/own-cloud/kastje/"
+SITE = "https://renevanes.github.io/own-cloud/kastje.html"
 # Wat we kunnen aankoppelen, en met welke opties. Bestandssystemen zonder eigenaars geven alles aan root.
 SOORTEN = {"ext4": "", "btrfs": "", "xfs": "", "exfat": "uid=0,gid=0,umask=077", "ntfs": "uid=0,gid=0,umask=077", "vfat": "uid=0,gid=0,umask=077"}
 MINSTENS = 7 * 10**9

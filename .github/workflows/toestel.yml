@@ -15,6 +15,8 @@ on:
       - test/toestel/**
       - .github/workflows/toestel.yml
       - src/auth.ts
+      - src/kastje/begin.ts
+      - web/kastje/**
       - src/inloggen/routes.ts
       - src/calendar/**
       - src/contacten/**

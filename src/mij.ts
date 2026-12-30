@@ -11,6 +11,7 @@ import { heeftRegels } from "./beleid/index.js";
 import { gast, groepenVan } from "./groepen/index.js";
 import { eigenaarGevraagd } from "./eigenaar/index.js";
 import { opKastje } from "./kastje/host.js";
+import { publicBase } from "./adres.js";
 import { heeftKinderen } from "./gezin/stil.js";
 import { overgezet } from "./bedrijfover/routes.js";
 import { bewaarDagen, KORTST } from "./prullenbak.js";
@@ -56,6 +57,6 @@ export function mijRoutes(app: FastifyInstance) {
     const u = getUser(uid(req))!;
     taalGezien(u.id, req); regels.toestellen.koppel(req, reply, sessieVan(tokenFrom(req)));
     const cloudInstance = crypto.createHmac("sha256", config.sessionSecret).update("offline-cache-identity").digest("hex").slice(0, 32);
-    return { ok: true, version: VERSION(), mailFrom: u.address, taal: taalKeuze(u.id), indeling: indelingNu(u.id), tweedeStap: regels.eisen.wacht(persoon(req)) ?? undefined, user: { id: u.id, name: u.name, address: u.address, owner: u.owner, costs: heeftRecht(u.id, "kosten") || getSetting("cost_show_users") === "1", logboek: heeftRecht(u.id, "logboek"), gebruik: gebruik(), ...inEenKeer(() => ({ onderdelen: onderdelenAan(u.id), uitbreidingen: schermenVan(u.id, taalVan(req)), uitbreidbaar: uitbreidbaar(u.id) })), ...overMij(u.id, persoon(req)), klant: u.owner && !!getSetting("dienst_report"), ...(u.owner ? {} : { eigenaar: { naam: getUser(OWNER_ID)?.name ?? "", adres: getUser(OWNER_ID)?.address ?? "" } }), sessionGeneration: u.sessionGen, cloudInstance } };
+    return { ok: true, version: VERSION(), mailFrom: u.address, taal: taalKeuze(u.id), indeling: indelingNu(u.id), tweedeStap: regels.eisen.wacht(persoon(req)) ?? undefined, user: { id: u.id, name: u.name, address: u.address, owner: u.owner, costs: heeftRecht(u.id, "kosten") || getSetting("cost_show_users") === "1", logboek: heeftRecht(u.id, "logboek"), gebruik: gebruik(), ...inEenKeer(() => ({ onderdelen: onderdelenAan(u.id), uitbreidingen: schermenVan(u.id, taalVan(req)), uitbreidbaar: uitbreidbaar(u.id) })), ...overMij(u.id, persoon(req)), ...(opKastje() ? { cloudAdres: publicBase(req) } : {}), klant: u.owner && !!getSetting("dienst_report"), ...(u.owner ? {} : { eigenaar: { naam: getUser(OWNER_ID)?.name ?? "", adres: getUser(OWNER_ID)?.address ?? "" } }), sessionGeneration: u.sessionGen, cloudInstance } };
   });
 }

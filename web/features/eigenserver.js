@@ -1,3 +1,4 @@
+import { cloudAdres } from "/shared/cloudadres.js";
 import { takenVan } from "/shared/apparaat.js";
 import { icoon } from "/shared/iconen.js";
 import { onderdeelLink } from "/shared/onderdeellink.js";
@@ -116,7 +117,7 @@ export function createEigenserver({ api, esc, section, me, houdBij }) {
 
   /** De opdracht voor op de machine. De code erin zie je maar één keer. */
   function opdracht(d, rol, code) {
-    const kopie = rol === "opslag", regel = `curl -fsS4 -H 'x-code: ${code}' ${location.origin}/api/aansluiten${kopie ? "/opslag" : ""} | sudo bash`;
+    const kopie = rol === "opslag", regel = `curl -fsS4 -H 'x-code: ${code}' ${cloudAdres()}/api/aansluiten${kopie ? "/opslag" : ""} | sudo bash`;
     d.innerHTML = `<h3>${kopie ? "Geef deze opdracht op je machine" : "Geef deze opdracht op je server"}</h3><p class="kopie"><input readonly aria-label="Opdracht" value="${esc(regel)}"><button type="button" class="primary" data-kopie>Kopiëren</button></p>
       <ol class="files-stappen"><li>${kopie ? "Open een terminal op de machine. Op een NAS zet je daarvoor eerst SSH aan en installeer je Docker." : "Log in op de machine die je wilt toevoegen en open daar een terminal."}</li><li>Plak de opdracht en druk op Enter. Hij kijkt eerst of de machine geschikt is.</li><li>${kopie ? "Daarna vult je cloud de back-up. Dat kan bij veel foto's dagen duren; je cloud werkt gewoon door." : rol === "getuige" ? "Na een paar minuten doet hij mee." : "Daarna haalt hij je gegevens op. Dat kan bij veel foto's uren duren; je cloud werkt gewoon door."}</li>
       ${rol !== "getuige" && !kopie && !nu.adresVanzelf ? "<li>Zet het internetadres van deze server daarna ook bij de beheerder van je domein. Je cloud kan dat bij jou niet zelf.</li>" : ""}</ol>

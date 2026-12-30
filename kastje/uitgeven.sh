@@ -17,6 +17,6 @@ def f(s):
 json.dump({"versie": sys.argv[1], "gemaakt": time.strftime("%Y-%m-%d"), "raspberry-pi": f("raspberry-pi"), "computer": f("computer")}, open("kastje.json", "w"), indent=1)
 PY
 cat kastje.json; jq -r '."raspberry-pi", .computer | .sha256 + "  " + .naam' kastje.json > SHA256SUMS; sha256sum -c SHA256SUMS
-UITLEG="Je eigen cloud op een Raspberry Pi of een kleine computer thuis. Hoe je begint staat op https://renevanes.github.io/own-cloud/kastje/"
+UITLEG="Je eigen cloud op een Raspberry Pi of een kleine computer thuis. Hoe je begint staat op https://renevanes.github.io/own-cloud/kastje.html"
 gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --target "$GITHUB_SHA" --prerelease --latest=false --title "Eigen Cloud op een kastje thuis" --notes "$UITLEG"
 gh release upload "$TAG" --clobber Eigen-Cloud-kastje-*.img.xz SHA256SUMS kastje.json

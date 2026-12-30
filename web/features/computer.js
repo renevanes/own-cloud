@@ -1,3 +1,4 @@
+import { cloudAdres } from "/shared/cloudadres.js";
 import { icoon } from "/shared/iconen.js";
 import { melding } from "./melding.js";
 
@@ -47,7 +48,7 @@ export function openComputer({ api, esc, dialog, open, houdBij }) {
       <ul class="feature-list" id="computerLijst">${lijst()}</ul>
       ${dicht ? `<p class="note">${esc(dicht)}</p>` : `<div class="files-soort" role="group" aria-label="Soort computer">${Object.entries(SOORT).map(([id, naam]) => `<button type="button" class="ghost" data-soort="${id}" aria-pressed="${id === soort}">${naam}</button>`).join("")}</div>
       <div class="row">${w.knoppen.map(([pakket, tekst], i) => `<a class="btn ${i ? "ghost" : "primary"}" href="/api/security/computers/programma?soort=${pakket}">${tekst}</a>`).join("")}</div>
-      <ol class="files-stappen">${w.stappen.map((s) => `<li>${s}</li>`).join("")}<li>Klik daarna op <a href="${HIER}/koppel?cloud=${encodeURIComponent(location.origin)}" target="_blank" rel="noopener">Deze computer koppelen</a>.</li></ol>`}
+      <ol class="files-stappen">${w.stappen.map((s) => `<li>${s}</li>`).join("")}<li>Klik daarna op <a href="${HIER}/koppel?cloud=${encodeURIComponent(cloudAdres())}" target="_blank" rel="noopener">Deze computer koppelen</a>.</li></ol>`}
       ${UITLEG}<p class="error" role="alert"></p><div class="row"><button type="button" class="ghost" data-netwerkmap>Liever niets installeren</button><span class="grow"></span><button type="button" class="ghost" data-close>Sluiten</button></div>`);
     $("[data-netwerkmap]").onclick = netwerkmap;
     const s = $(".files-soort"); if (s) s.onclick = (e) => { const b = e.target.closest("[data-soort]"); if (b) { soort = b.dataset.soort; begin(); $(`[data-soort="${soort}"]`).focus(); } };
@@ -69,7 +70,7 @@ export function openComputer({ api, esc, dialog, open, houdBij }) {
       catch (err) { $(".error").textContent = err.message; }
     };
   }
-  const folder = `${location.origin}/dav/files/`;
+  const folder = `${cloudAdres()}/dav/files/`;
   const HOW = {
     windows: { steps: ["Open Verkenner en klik met rechts op Deze pc.", "Kies Netwerkverbinding maken en plak het adres bij Map.", "Vink Verbinding maken met andere referenties aan en vul naam en wachtwoord in."], tip: "Windows opent zo bestanden tot 50 MB; grotere haal je op in de app. Komt er geen verbinding? Start dan de Windows-service WebClient." },
     mac: { steps: ["Open Finder en kies Ga, Verbind met server.", "Plak het adres en klik Verbind.", "Vul naam en wachtwoord in en laat je Mac ze bewaren."], tip: "Kopieer je oude bestanden, dan geeft een Mac hun datum niet door. Upload ze in de app als je die wilt houden." },

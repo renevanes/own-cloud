@@ -40,6 +40,7 @@ final class Bereikbaar {
 
     /** De vaste ronde lukte niet. Kijk of het echt aan de cloud ligt, en meld het als het te lang duurt. */
     static void mis(Context c, String base) {
+        if (Kastje.is(c)) return; // buitenshuis kun je er gewoon niet bij; dat is geen storing
         if (!internet(c) || Thuisnetwerk.dicht(c, base)) return; // zonder toestemming voor je thuisnetwerk zegt geen antwoord niets over de cloud
         if (antwoordt(base)) { weer(c); return; }
         long nu = System.currentTimeMillis(), sinds = Storing.sinds(Prefs.num(c, SINDS), Prefs.num(c, VORIGE), nu);

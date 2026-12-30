@@ -1,3 +1,4 @@
+import { cloudAdres } from "/shared/cloudadres.js";
 import { foldSections } from "./fold.js";
 import { melding } from "./melding.js";
 
@@ -68,7 +69,7 @@ export function createThuiskopie({ api, esc, section, houdBij }) {
     const veld = (naam, waarde) => `<label>${naam}<span class="kopie"><input readonly value="${esc(waarde)}"><button type="button" class="ghost" data-kopie>Kopiëren</button></span></label>`;
     const zet = (merk) => {
       d.innerHTML = `<h3>Koppel je NAS</h3><div class="files-soort" role="group" aria-label="Soort NAS">${Object.entries(NAS).map(([id, n]) => `<button type="button" class="ghost" data-soort="${id}" aria-pressed="${id === merk}">${n.naam}</button>`).join("")}</div>
-        <ol class="files-stappen">${NAS[merk].stappen.map((s) => `<li>${s}</li>`).join("")}</ol>${veld("Adres", `${location.origin}/dav/thuis/`)}${veld("Naam", r.gebruiker)}${veld("Wachtwoord", r.wachtwoord)}
+        <ol class="files-stappen">${NAS[merk].stappen.map((s) => `<li>${s}</li>`).join("")}</ol>${veld("Adres", `${cloudAdres()}/dav/thuis/`)}${veld("Naam", r.gebruiker)}${veld("Wachtwoord", r.wachtwoord)}
         <p class="muted">Dit wachtwoord zie je maar één keer. Als je later je eigen wachtwoord wijzigt, heeft je NAS een nieuw wachtwoord nodig.</p><div class="row"><span class="grow"></span><button type="button" class="primary" data-dicht>Klaar</button></div>`;
       for (const b of d.querySelectorAll("[data-soort]")) b.onclick = () => zet(b.dataset.soort);
       d.querySelector("[data-dicht]").onclick = () => d.close();

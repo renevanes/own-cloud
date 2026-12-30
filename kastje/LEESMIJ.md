@@ -30,6 +30,19 @@ Een kastje heeft geen domein, dus ook geen gewoon certificaat. Het maakt er éé
 daarna met geen ander. De controlecode is het begin van die vingerafdruk (40 bits, in letters en cijfers): die staat op een aangesloten scherm en bij Je
 kastje, zodat je kunt vergelijken. Het kastje meldt zich op je netwerk als `_eigen-cloud._tcp` (mDNS). Daar staat niets geheims in.
 
+## Hoe de app erbij komt
+
+- **Vinden.** Op het startscherm: Ja, een kastje thuis. `Kastje.java` vraagt het netwerk wie er een kastje is (mDNS), dan de router naar de naam `eigencloud`,
+  en als dat allebei niets geeft kijkt hij op de adressen van je eigen netwerk. Een code scannen van het scherm van het kastje kan ook
+  (`eigencloud://kastje?a=<adres in huis>&v=<vingerafdruk>`), net als het adres intypen. De app vraagt altijd eerst of het klopt, met de controlecode erbij.
+- **De lijn.** Android kent het certificaat van een kastje niet, en een webweergave kan geen eigen certificaat vertrouwen zonder offline werken kwijt te raken.
+  Daarom luistert de app op de telefoon zelf op `http://127.0.77.x:poort` en stuurt hij alles versleuteld door naar het kastje (`KastjeLijn.java`), alleen
+  als de vingerafdruk klopt. Voor de rest van de app is het een gewone cloud op een adres dat nooit verandert. Is de poort bezet door een andere app, dan gaat er
+  niets heen (`Kastje.klaar`). Een website die zijn eigen naam naar dat adres laat wijzen wordt geweigerd.
+- **Verhuisd.** Geeft de router het kastje een ander adres, dan zoekt de app het zelf op, aan de vingerafdruk.
+- **Het adres voor een ander.** In de app is `location.origin` bij een kastje dus niet het adres dat een ander apparaat nodig heeft. Laat je een adres zien of
+  maak je een link, neem dan `cloudAdres()` (`web/shared/cloudadres.js`), en op de server `publicBase(req)`.
+
 ## De afspraak tussen cloud en kastje
 
 De cloud draait in een container zonder rechten en kan het kastje maar vier dingen vragen, via de map `brug`: een schijf gebruiken, een schijf loskoppelen,

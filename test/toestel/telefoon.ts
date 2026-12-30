@@ -839,6 +839,65 @@ await step("Twee clouds: allebei bijgewerkt, elk met zijn eigen gegevens, wissel
 });
 
 voor(1);
+await step("Een kastje thuis: koppelen met zijn code, in gebruik nemen, en nooit praten met een ander apparaat", async () => {
+  // De echte eerste start (src/kastje), met een nagebootste voordeur: een eigen certificaat, zoals Caddy op het kastje (kastje/host/web/Caddyfile).
+  const { freePort } = await import("../helpers/cluster.js"), binnen = await freePort(), deur = await freePort(), map = path.join(data, "kastje"), brug = path.join(map, "brug"), wachtwoord = "kastje-wachtwoord-789";
+  fs.mkdirSync(brug, { recursive: true }); fs.mkdirSync(path.join(map, "data"));
+  const cert = (naam: string) => {
+    const [k, c] = [path.join(map, `${naam}.key`), path.join(map, `${naam}.crt`)];
+    execFileSync("openssl", ["req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes", "-days", "9000", "-subj", "/CN=eigencloud.local", "-keyout", k, "-out", c], { stdio: "ignore" });
+    return { key: fs.readFileSync(k), cert: fs.readFileSync(c), vinger: crypto.createHash("sha256").update(new crypto.X509Certificate(fs.readFileSync(c)).raw).digest("hex") };
+  };
+  const mijn = cert("mijn"), ander = cert("ander"), { default: https } = await import("node:https"), { default: http } = await import("node:http");
+  const voordeur = async (wie: typeof mijn, hoort: string[] = []) => {
+    const s = https.createServer(wie, (req, res) => {
+      hoort.push(req.url!);
+      if (req.url === "/kastje-stand.json") return void res.end(JSON.stringify({ fase: "klaar", deel: null }));
+      req.pipe(http.request({ port: binnen, path: req.url, method: req.method, headers: { ...req.headers, "x-forwarded-proto": "https" } }, (r) => {
+        // Op een echt kastje zijn de cookies alleen voor een versleutelde verbinding; de app moet ze op zijn eigen adres dan ook houden.
+        res.writeHead(r.statusCode!, { ...r.headers, ...(r.headers["set-cookie"] ? { "set-cookie": r.headers["set-cookie"].map((c) => (/; *secure/i.test(c) ? c : `${c}; Secure`)) } : {}) }); r.pipe(res);
+      }).on("error", () => res.writeHead(502).end()));
+    });
+    await new Promise<void>((ok) => s.listen(deur, "0.0.0.0", ok));
+    return { hoort, dicht: () => new Promise((ok) => { s.close(ok); s.closeAllConnections(); }) };
+  };
+  fs.writeFileSync(path.join(brug, "stand.json"), JSON.stringify({ v: 1, adressen: ["192.168.1.20"], naam: "eigencloud.local", vinger: mijn.vinger, code: "", apparaat: "Proefkastje", schijven: [] }));
+  const kastje = spawn("node", ["--import", "tsx", "src/main.ts"], { stdio: ["ignore", fs.openSync(path.join(out, "kastje.log"), "a"), "inherit"], env: { ...process.env, KASTJE: "1", KASTJE_BRUG: brug, KASTJE_SCHIJVEN: path.join(map, "schijven"), DATA_DIR: path.join(map, "data"), HTTP_PORT: String(binnen), CLUSTER_PORT: String(await freePort()), CLUSTER_CONFIG: "", NODE_ID: "", CLUSTER_FAST: "1", DISABLE_SMTP: "1", DISABLE_IMAP: "1" } });
+  let v = await voordeur(mijn);
+  try {
+    await until("het kastje antwoordt", async () => (await fetch(`http://127.0.0.1:${binnen}/healthz`)).ok);
+    sh(`pm grant ${PKG} android.permission.ACCESS_LOCAL_NETWORK || true`);
+    const koppel = (code: string) => sh(`am start -W -a android.intent.action.VIEW -d ${q(`eigencloud://kastje?a=10.0.2.2:${deur}&v=${code}`)} ${PKG}`);
+    // De code van een ander kastje: dan staat het jouwe daar niet, en gebeurt er niets.
+    koppel(ander.vinger); await sleep(8000); need(!ziet(/Verbinden met dit kastje/), "een kastje met een ander certificaat mag niet gekoppeld worden");
+    koppel(mijn.vinger); await until("de vraag of dit het kastje is", () => ziet(/Verbinden met dit kastje/), 30_000); shot("kastje-vraag"); await tap(/^Verbinden$/i);
+
+    await until("het eerste scherm van het kastje", async () => /^http:\/\/127\.0\.7\d\.\d+:\d+\/kastje\//.test(page.url()) && await page.locator("#naam").isVisible(), 30_000);
+    const adres = new URL(page.url()).origin; shot("kastje-begin");
+    await page.locator("#naam").fill("Anna de Vries"); await page.locator("#wachtwoord").fill(wachtwoord); await page.locator("#wie .hoofd").click();
+    await page.locator("#blad").waitFor(); shot("kastje-herstelsleutel"); await page.locator("#bewaard").click();
+    await page.waitForURL(`${adres}/**`); await page.locator("#app").waitFor({ timeout: 60_000 }); shot("kastje-klaar");
+    const nu = async () => ({ i: await info(), c: await within(page.evaluate(() => JSON.parse((window as any).EigenPhone.clouds())), 15_000, "clouds") as any[] });
+    const { i, c } = await nu(); need(i.cloud === adres && i.kastje.adres === "10.0.2.2" && c.length === 2 && c.some((x) => x.open && x.naam === "Kastje thuis" && x.ingelogd), `niet goed gekoppeld: ${JSON.stringify([i.cloud, i.kastje, c])}`);
+    need(await page.evaluate(() => isSecureContext && navigator.serviceWorker.ready.then(() => true)), "de app kan van dit kastje niets bewaren voor zonder verbinding");
+    // Op de achtergrond gaat het langs dezelfde lijn.
+    const was = i.sync.last; await sleep(1100); sh(`cmd jobscheduler run -f ${PKG} 1`);
+    await until("bijgewerkt op de achtergrond", async () => { const x = (await info()).sync; return x.last > was && !x.error; }, 40_000);
+
+    // Op dat adres staat nu een ander apparaat. De app stuurt er niets heen, ook je inlog niet.
+    await v.dicht(); v = await voordeur(ander); await page.reload().catch(() => {});
+    await until("je kastje is niet bereikbaar", async () => (await page.locator("#offlineKop").textContent()) === "Je kastje is niet bereikbaar", 40_000); shot("kastje-weg");
+    need(v.hoort.length === 0, `het andere apparaat kreeg iets te horen: ${v.hoort.join(" ")}`);
+    // Je eigen kastje is er weer, en de app begint helemaal opnieuw: zelfde adres, nog ingelogd.
+    await v.dicht(); v = await voordeur(mijn); sh(`am force-stop ${PKG}`); open(); await sleep(1500);
+    await until("weer bij het kastje", async () => { const p = await (await device.webView({ pkg: PKG })).page(); page = p; p.setDefaultTimeout(20_000); return p.url().startsWith(adres) && await p.locator("#app").isVisible(); }, 60_000);
+    need(!(await page.locator("#loginForm").isVisible()), "na opnieuw starten moet je weer inloggen");
+    await page.evaluate(() => (window as any).EigenPhone.forget());
+    await until("terug bij de eerste cloud", async () => (await info())?.cloud === BASE, 30_000); need((await nu()).c.length === 1, "het kastje staat er nog");
+  } finally { kastje.kill("SIGTERM"); await v.dicht(); }
+});
+
+voor(1);
 await step("Zelfcontrole: een foto die mist valt op, en daarna is alles echt gelijk", async () => {
   await opWifi(); await page.evaluate(() => { location.hash = "#instellingen/zelfcontrole"; }); const knop = page.locator("[data-doe=alles]"); await knop.waitFor();
   const loop = async () => {
