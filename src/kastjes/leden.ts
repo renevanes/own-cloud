@@ -54,6 +54,7 @@ export function meldAan(o: { code: string; geheim: string; vinger: string; stand
     for (let n = 1; !naam; n++) { const x = n === 1 ? "Kastje thuis" : `Kastje thuis ${n}`; if (!al.has(x)) naam = x; }
     // Hetzelfde kastje opnieuw aangemeld: de vorige keer telt niet meer, de naam blijft.
     db.prepare("UPDATE kastjes SET ingetrokken = ? WHERE vinger = ? AND ingetrokken IS NULL").run(nu, o.vinger);
+    db.prepare("DELETE FROM kastjes WHERE ingetrokken < ?").run(nu - 365 * 864e5);
     db.prepare("INSERT INTO kastjes (id, naam, vinger, geheim, gemaakt, gezien, stand) VALUES (?, ?, ?, ?, ?, ?, ?)").run(id, naam, o.vinger, h, nu, nu, JSON.stringify(o.stand));
     db.prepare("UPDATE kastje_codes SET geheim = ?, kastje = ? WHERE hash = ?").run(h, id, sha(o.code));
     return { id, nieuw: true };
@@ -66,8 +67,6 @@ export function vanWie(kop: string | undefined): Kastje | "weg" | null {
   if (!m || !r || !crypto.timingSafeEqual(Buffer.from(sha(m[2])), Buffer.from(r.geheim))) return null;
   return r.ingetrokken ? "weg" : van(r);
 }
-/** Het kastje weet nu dat het weg is: dan hoeft er niets meer van te blijven staan. */
-export function vergeet(kop: string | undefined) { const id = /^Kastje (k-[0-9a-f]{12})\./.exec(kop ?? "")?.[1]; if (id && vanWie(kop) === "weg") { db.prepare("DELETE FROM kastjes WHERE id = ?").run(id); vers.delete(id); } }
 
 export function hoorde(k: Kastje, stand: Stand, nu = Date.now()) {
   const r = lees(k.id)!, was = leesStand(json(r.stand)), klaar = k.nu !== null && stand.kopie?.klaar && stand.kopie.klaar > Number(k.nu);
@@ -83,5 +82,5 @@ export const hernoem = (id: string, naam: string) => { db.prepare("UPDATE kastje
 export const vraagNu = (id: string, nu = Date.now()) => { db.prepare("UPDATE kastjes SET nu = ? WHERE id = ?").run(String(nu), id); };
 /** Alle kastjes weg: er is een andere eigenaar. */
 export const allesWeg = (nu = Date.now()) => { for (const k of kastjes()) trekIn(k.id, nu); db.prepare("DELETE FROM kastje_codes").run(); };
-/** De toegang stopt meteen. De regel blijft tot het kastje het zelf gehoord heeft. */
+/** De toegang stopt meteen. De regel blijft een jaar staan: het kastje kan uit staan, en moet later nog kunnen horen dat het weg is. */
 export const trekIn = (id: string, nu = Date.now()) => { db.prepare("UPDATE kastjes SET ingetrokken = ?, rol = NULL, schijf = NULL, stand = '{}' WHERE id = ?").run(nu, id); vers.delete(id); };

@@ -19,7 +19,7 @@ import { checkRateLimit } from "../security/rateLimit.js";
 import { OWNER_ID } from "../users.js";
 import { slotVan } from "../zekerheid/telefoonkopie.js";
 import { bestandUit, bestandenIn, etag } from "../zekerheid/thuiskopie.js";
-import { geefRol, GEHEIM, hernoem, hoorde, kastje, kastjes, maakCode, meldAan, trekIn, vanWie, vergeet, VINGER, vraagNu, type Kastje } from "./leden.js";
+import { geefRol, GEHEIM, hernoem, hoorde, kastje, kastjes, maakCode, meldAan, trekIn, vanWie, VINGER, vraagNu, type Kastje } from "./leden.js";
 import { isRol, MET_SCHIJF, ROLLEN, ruimteVoor } from "./rollen.js";
 import { leesStand } from "./stand.js";
 
@@ -113,7 +113,7 @@ export function thuiskastjeRoutes(app: FastifyInstance) {
   /** 410 zegt het kastje dat het weg is. Alleen dan vergeet het zijn geheim; bij elke andere fout probeert het gewoon weer. */
   const wie = (req: FastifyRequest, reply: FastifyReply): Kastje | null => {
     const k = vanWie(req.headers.authorization);
-    if (k === "weg") { vergeet(req.headers.authorization); void reply.code(410).send({ weg: true }); return null; }
+    if (k === "weg") { void reply.code(410).send({ weg: true }); return null; }
     if (!k) { strafpunt(req.ip, 1, req.headers.authorization ?? ""); checkRateLimit(`thuiskastje:${visitorKey(req.ip)}`, 60); void reply.code(401).send({ error: "Onbekend kastje" }); return null; }
     return k;
   };

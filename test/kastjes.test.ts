@@ -103,12 +103,13 @@ test("met de taak haalt het de lijst en de bestanden op, en verder niets", async
   const r = (await ik("GET", "/api/kastjes/ruimte")).json; assert.ok(r.bytes > 0 && r.ruim > r.bytes);
 });
 
-test("weghalen werkt meteen; het kastje hoort het één keer, en een verkeerd geheim is iets anders dan weg", async () => {
+test("weghalen werkt meteen; het kastje hoort dat zelf, en een verkeerd geheim is iets anders dan weg", async () => {
   const k = await erbij(); await rol(k.id); assert.equal((await ik("DELETE", `/api/kastjes/${k.id}`)).code, 200);
   assert.equal((await ik("GET", "/api/kastjes")).json.kastjes.length, 0);
   assert.equal((await roep("POST", "/api/thuiskastje/stand", STAND, `Kastje ${k.id}.${geheim()}`)).code, 401, "een ander hoort niet dat dit kastje bestond");
   const w = await roep("GET", "/api/thuiskastje/lijst", undefined, k.kop); assert.deepEqual([w.code, w.json], [410, { weg: true }]);
-  assert.equal(db.prepare("SELECT COUNT(*) FROM kastjes").pluck().get(), 0); assert.equal((await roep("POST", "/api/thuiskastje/stand", STAND, k.kop)).code, 401);
+  assert.equal((await roep("POST", "/api/thuiskastje/stand", STAND, k.kop)).code, 410, "ook als het eerste antwoord niet aankwam");
+  assert.deepEqual(db.prepare("SELECT stand, rol, schijf FROM kastjes").all(), [{ stand: "{}", rol: null, schijf: null }], "wat het vertelde is weg");
 });
 
 test("een geblokkeerd thuisnetwerk houdt de kopie niet tegen, en gokken levert zelf een blokkade op", async () => {
@@ -156,6 +157,7 @@ test("na een inbraak zijn alle kastjes weg, en horen ze dat zelf", async () => {
 });
 
 test("krijgt de cloud een andere eigenaar, dan gaat het kastje van de vorige niet mee", async () => {
+  setPassword(PW); token = createToken(undefined, "test"); // de inbraak hierboven logde iedereen uit
   const { allesWeg } = await import("../src/kastjes/leden.js"), k = await erbij(); await rol(k.id); allesWeg();
   assert.equal(kastjes().length, 0); assert.equal((await roep("GET", "/api/thuiskastje/lijst", undefined, k.kop)).code, 410);
   assert.match(fs.readFileSync(path.resolve(import.meta.dirname, "../src/eigenaar/index.ts"), "utf8"), /allesWeg\(\)/);
