@@ -31,6 +31,8 @@ export interface Loket { id: number; naam: string; uitleg: string; groep_id: num
 export interface Keuze { id: number; loket: number; naam: string; uitleg: string; soort: Soort; gevolg: number; haast: number; akkoord: "" | "leiding" | "eigenaar"; vragen: string[]; stappen: string[]; volgorde: number; weg: number }
 
 export const rij = (id: number) => db.prepare("SELECT * FROM tickets WHERE id = ?").get(id) as Ticket | undefined;
+/** Wie iets doet zonder account: de klant op zijn eigen pagina, of iemand die mailt (buiten.ts). In de database staat dan geen nummer. */
+export const BUITEN = -1;
 /** Meldde de cloud het zelf, dan is dat 0. Leeg: iemand die hier niet meer werkt. */
 export const wieIs = (id: number | null) => ({ id, naam: id === 0 ? "" : id === null ? null : naam(id) });
 
@@ -76,7 +78,7 @@ export function zetKeuze(k: Omit<Keuze, "id" | "weg">, id?: number): number {
 // ───────── Wie mag wat zien ─────────
 /** Een ticket zien: wie het meldde of het voor een ander invulde, wie het oplost, wie achter het loket zit, wie meekijkt en wie erover beslist. */
 export const zichtSql = (ik: number, t = "t") => `(${t}.melder = ${Number(ik)} OR ${t}.door = ${Number(ik)} OR ${t}.wie = ${Number(ik)} OR ${t}.loket IN (${mijnLoketten(ik).join(",") || "-1"}) OR EXISTS (SELECT 1 FROM ticket_mensen m WHERE m.ticket_id = ${t}.id AND m.user_id = ${Number(ik)}))`;
-export const behandelt = (ik: number, t: Pick<Ticket, "loket" | "wie">) => { if (t.wie === ik) return true; const l = loket(t.loket); return !!l && zitAchter(ik, l); };
+export const behandelt = (ik: number, t: Pick<Ticket, "loket" | "wie">) => { if (ik === BUITEN) return false; if (t.wie === ik) return true; const l = loket(t.loket); return !!l && zitAchter(ik, l); };
 export const magZien = (ik: number, id: number) => !!db.prepare(`SELECT 1 FROM tickets t WHERE t.id = ? AND ${zichtSql(ik)}`).get(id);
 export function zie(ik: number, id: number): Ticket { const t = Number.isSafeInteger(id) ? rij(id) : undefined; if (!t || !magZien(ik, id)) throw fout(404, "Dit ticket is er niet, of je mag het niet zien"); return t; }
 export function achter(ik: number, id: number): Ticket { const t = zie(ik, id); if (!behandelt(ik, t)) throw fout(403, "Dit kan alleen wie achter het loket zit"); return t; }

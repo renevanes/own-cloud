@@ -1,12 +1,12 @@
 import { icoon } from "/shared/iconen.js";
 
-const SOORT = { bestand: "Bestand of map", album: "Album", ontvangen: "Map om iets in te zetten", boeken: "Boekingspagina", offerte: "Offerte", uren: "Urenbriefje", vragen: "Vragenlijst", klant: "Klantpagina", bestellen: "Bestelformulier", tekenen: "Om te ondertekenen", geheim: "Geheim" };
+const SOORT = { bestand: "Bestand of map", album: "Album", ontvangen: "Map om iets in te zetten", boeken: "Boekingspagina", offerte: "Offerte", uren: "Urenbriefje", vragen: "Vragenlijst", klant: "Klantpagina", bestellen: "Bestelformulier", melden: "Formulier om iets te melden", tekenen: "Om te ondertekenen", geheim: "Geheim" };
 /** Deze gaan alleen uit: dezelfde link kan later weer werken. */
 const ALLEEN_UIT = ["boeken", "bestellen"];
 
 /** Alles wat je met een link deelt (src/deellinks.ts), onder "Delen": zien wat er open staat en het intrekken. */
 export function createDeellinks({ api, esc }) {
-  const keer = (l) => (l.soort === "vragen" ? (l.aantal === 1 ? "1 antwoord" : `${l.aantal} antwoorden`) : l.soort === "boeken" ? (l.aantal === 1 ? "1 afspraak" : `${l.aantal} afspraken`) : l.soort === "bestellen" ? (l.aantal === 1 ? "1 bestelling" : `${l.aantal} bestellingen`) : l.soort === "ontvangen" ? (l.aantal === 1 ? "1 bestand ontvangen" : `${l.aantal} bestanden ontvangen`)
+  const keer = (l) => (l.soort === "vragen" ? (l.aantal === 1 ? "1 antwoord" : `${l.aantal} antwoorden`) : l.soort === "boeken" ? (l.aantal === 1 ? "1 afspraak" : `${l.aantal} afspraken`) : l.soort === "bestellen" ? (l.aantal === 1 ? "1 bestelling" : `${l.aantal} bestellingen`) : l.soort === "melden" ? (l.aantal === 1 ? "1 melding" : `${l.aantal} meldingen`) : l.soort === "ontvangen" ? (l.aantal === 1 ? "1 bestand ontvangen" : `${l.aantal} bestanden ontvangen`)
     : l.soort === "offerte" || l.soort === "uren" ? "wacht op antwoord" : !l.aantal ? "nog niet geopend" : l.aantal === 1 ? "1 keer geopend" : `${l.aantal} keer geopend`);
   const dag = (ms) => new Date(ms).toLocaleDateString("nl-NL", { day: "numeric", month: "long" });
   function html({ aan, links }) {

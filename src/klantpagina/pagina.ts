@@ -31,6 +31,7 @@ import { checkRateLimit } from "../security/rateLimit.js";
 import { vertaalBericht } from "../taal/berichten.js";
 import { taalVoor } from "../taal/gebruiker.js";
 import { streek, taalVan } from "../taal/index.js";
+import { voorKlant } from "../tickets/buiten.js";
 import { getUser } from "../users.js";
 import { stuurPdf } from "../werk/akkoord.js";
 import { fail } from "../werk/basis.js";
@@ -107,14 +108,15 @@ export async function klantpaginaPaginas(app: FastifyInstance) {
     // Wat al bij "Wacht op jou" staat, staat er niet nog een keer onder.
     const boven = new Set(wacht.slice(0, WACHT)), rest = (Object.keys(LIJSTEN) as Lijst[]).map((s) => [s, op[s].filter((d) => !boven.has(d))] as const).filter(([, l]) => l.length);
     const blok = (kop: string, inhoud: string) => (inhoud ? `<section><h2>${z(kop)}</h2>${inhoud}</section>` : ""), lijst = (l: Ding[], w = false) => (l.length ? `<ul>${l.map((d) => regel(d, pad, reply, w)).join("")}</ul>` : "");
-    const boeken = p.boeken ? db.prepare("SELECT token FROM boekingspaginas WHERE id = ? AND user_id = ? AND aan = 1").pluck().get(p.boeken, p.user_id) as string | undefined : undefined, vragen = vragenVan(k.id), beantwoord = vragen.filter((v) => v.antwoord).length;
+    const boeken = p.boeken ? db.prepare("SELECT token FROM boekingspaginas WHERE id = ? AND user_id = ? AND aan = 1").pluck().get(p.boeken, p.user_id) as string | undefined : undefined, vragen = vragenVan(k.id), beantwoord = vragen.filter((v) => v.antwoord).length, tickets = voorKlant(k.id);
     const knop = (href: string, tekst: string) => `<p class="knoppen"><a class="knop licht" href="${href}">${z(tekst)}</a></p>`;
     return html(reply, afzender(o), `<h1>${esc(afzender(o))}</h1><p>${z("Voor")} ${esc(k.naam)}</p>${p.tekst ? `<p class="welkom">${esc(p.tekst)}</p>` : ""}
       ${blok("Wacht op jou", `${lijst(wacht.slice(0, WACHT), true)}${wacht.length > WACHT ? `<p class="klein">${z(wacht.length - WACHT === 1 ? "En nog 1 hieronder." : `En nog ${wacht.length - WACHT} hieronder.`)}</p>` : ""}`)}
       ${blok("Afspraken", `${lijst(op.afspraak.slice(0, 3))}${boeken ? knop(`/d/afspraak/${boeken}`, "Afspraak maken") : ""}`)}
       ${blok("Vragen", `${lijst(op.vragen)}${vragen.length ? `<ul><li><a href="${pad}/vraag"><b>${z("Je vragen")}</b><small>${z(`${beantwoord} van ${vragen.length} beantwoord`)}</small></a></li></ul>` : ""}${p.vragen ? knop(`${pad}/vraag`, "Stel een vraag") : ""}`)}
+      ${blok("Meldingen", `${tickets.items.length ? `<ul>${tickets.items.slice(0, IN_BLOK).map((t) => `<li><a href="${t.adres}"><b>${esc(t.titel)}</b><small>${z(t.stand)} · ${f.moment(t.op)}</small></a></li>`).join("")}</ul>` : ""}${tickets.melden.length === 1 ? knop(tickets.melden[0].adres, "Iets melden") : tickets.melden.length ? `<p class="klein">${z("Iets melden bij")}</p><p class="knoppen">${tickets.melden.map((m) => `<a class="knop licht" href="${m.adres}">${esc(m.naam)}</a>`).join("")}</p>` : ""}`)}
       ${rest.map(([s, l]) => `<details${alles <= 6 ? " open" : ""}><summary>${z(LIJSTEN[s][0])}<small>${l.length}</small></summary>${lijst(l.slice(0, IN_BLOK))}${l.length > IN_BLOK ? `<p class="terug"><a href="${pad}/lijst/${s}">${z(LIJSTEN[s][1])}</a></p>` : ""}</details>`).join("")}
-      ${alles || op.afspraak.length || op.vragen.length ? "" : `<p>${z("Er staat nog niets voor je klaar. Kijk later nog eens.")}</p>`}
+      ${alles || op.afspraak.length || op.vragen.length || tickets.items.length ? "" : `<p>${z("Er staat nog niets voor je klaar. Kijk later nog eens.")}</p>`}
       <p class="klein">${z(`Deze pagina werkt tot ${f.moment(p.expires)}. Deel de link niet met anderen.`)}</p>`, "klant");
   });
   app.post<Vraag>(`${PAD}/:token`, { ...quiet, bodyLimit: 4096 }, async (req, reply) => {

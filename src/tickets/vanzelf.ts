@@ -48,7 +48,8 @@ export function ruimTickets(nu = Date.now()) {
   for (const id of db.prepare("SELECT id FROM tickets WHERE stand = 'dicht' AND gesloten < ? LIMIT 500").pluck().all(nu - dagen * DAG) as number[]) wis(id);
 }
 export const wis = db.transaction((id: number) => {
-  for (const t of ["ticket_regels", "ticket_mensen", "ticket_gezien", "ticket_stappen", "ticket_dingen", "ticket_bijlagen"]) db.prepare(`DELETE FROM ${t} WHERE ticket_id = ?`).run(id);
+  for (const t of ["ticket_regels", "ticket_mensen", "ticket_gezien", "ticket_stappen", "ticket_dingen", "ticket_bijlagen", "ticket_buiten"]) db.prepare(`DELETE FROM ${t} WHERE ticket_id = ?`).run(id);
+  db.prepare("UPDATE ticket_mails SET ticket_id = NULL WHERE ticket_id = ?").run(id); // de mail blijft bekeken, anders komt het ticket vanzelf terug
   db.prepare("UPDATE tickets SET hoort_bij = NULL WHERE hoort_bij = ?").run(id); db.prepare("DELETE FROM tickets WHERE id = ?").run(id);
 });
 /** De eigenaar koos andere tijden of vrije dagen: reken alles wat openstaat opnieuw uit. */
