@@ -1,6 +1,6 @@
 import { watWasTraag } from "../tragevragen.js";
 import fs from "node:fs";
-import { rpc } from "./transport.js";
+import { rpc, sleutelVoor } from "./transport.js";
 import { ConflictError, type Entry } from "./changelog.js";
 import { timings, type Member } from "./config.js";
 import { bevestigdOp, meerderheid, metTelefoon, stemmers, voorbij, type EerdereGroep } from "./stemmers.js";
@@ -67,6 +67,9 @@ export interface Telefoonlijnen {
 interface PeerState { nextSeq: number; ackSeq: number; lastAckSentAt: number; lastContact: number; inflight: boolean; needsRestoreSent: number; /** Welke telefoons deze server bereikt. */ telefoons?: string[]; /** De groep die hij het laatst van ons kreeg. */ kent?: Member[] }
 
 interface Persisted { term: number; votedFor: string | null; members: Member[]; knownDurable: number; eerder?: EerdereGroep[] }
+
+/** Een term gaat met kleine stapjes omhoog. Noemt een ander ineens een heel hoge, dan klopt dat antwoord niet: hem overnemen zou elke verkiezing daarna in de weg zitten. */
+const klopt = (term: number, nu: number) => Number.isSafeInteger(term) && term < nu + 1_000_000;
 
 export type Role = "leader" | "follower" | "candidate";
 
@@ -168,7 +171,7 @@ export class RaftNode {
 
   /** Een bericht aan een ander lid. Een telefoon is niet te bellen: die hangt zelf aan de lijn, en heeft soms even nodig om wakker te worden. Je opslag ook niet (opslagstem/). */
   private vraag<T>(m: Member, bericht: unknown): Promise<T> {
-    if (!m.telefoon) return rpc<T>(this.key, m.clusterUrl, bericht, this.t.rpcTimeout);
+    if (!m.telefoon) return rpc<T>(sleutelVoor(this.key, m.kind), m.clusterUrl, bericht, this.t.rpcTimeout);
     return this.hooks.telefoons ? this.hooks.telefoons.vraag<T>(m.id, bericht, 3 * this.t.rpcTimeout) : Promise.reject(new Error("geen lijn met een telefoon"));
   }
 
@@ -356,6 +359,7 @@ export class RaftNode {
         type: "append", term, leaderId: this.self.id, prevSeq, prevTerm, entries, needsRestore,
         durableSeq: this.durableSeq, members: kent, ...(this.hooks.leaderExtras?.() ?? { uploadedSeq: 0 }),
       });
+      if (!klopt(resp.term, this.term)) return;
       if (resp.term > this.term) return this.stepDown(resp.term);
       if (this.role !== "leader" || term !== this.term) return;
       if (resp.accepted) { p.lastAckSentAt = Math.max(p.lastAckSentAt, sentAt); p.lastContact = Date.now(); p.telefoons = resp.telefoons; p.kent = kent; }
@@ -466,6 +470,7 @@ export class RaftNode {
       const vragen = [...new Map(groepen.flat().map((v) => [v.id, v])).values()].filter((v) => v.id !== this.self.id).map(async (v) => {
         try {
           const r = await this.vraag<VoteResp>(v, { type: "vote", peil: true, term: term + 1, candidateId: this.self.id, lastSeq: last.seq, lastTerm: last.term });
+          if (!klopt(r.term, this.term)) return;
           hoogste = Math.max(hoogste, r.term); achter ||= !!r.achter;
           if (r.granted) ja.add(v.id);
         } catch { /* geen antwoord */ }
@@ -505,6 +510,7 @@ export class RaftNode {
     await Promise.all([...new Map(groepen.flat().map((v) => [v.id, v])).values()].filter((v) => v.id !== this.self.id).map(async (v) => {
       try {
         const r = await this.vraag<VoteResp>(v, { type: "vote", term, candidateId: this.self.id, lastSeq: last.seq, lastTerm: last.term, transfer });
+        if (!klopt(r.term, this.term)) return;
         if (r.term > this.term) return this.stepDown(r.term);
         if (r.granted && this.role === "candidate" && this.term === term) {
           stemmen.add(v.id);
