@@ -38,6 +38,7 @@ const inhoud = new Map<string, Buffer>();
 async function zet(naam: string, b: Buffer) { inhoud.set(naam, b); await store.put(`blobs/files/${naam}`, await encryptBuffer(keys.blobs!, b)); vergeetLijst(); }
 for (let i = 0; i < 300; i++) await zet(`klein-${i}.txt`, Buffer.from(`bestand ${i}`));
 await zet("foto.jpg", crypto.randomBytes(40e6)); await store.put("manifest.enc", Buffer.from("manifest"));
+for (const n of ["foto.jpg", "klein-12.txt"]) db.prepare("INSERT INTO files (user_id,is_folder,name,path,size,created,updated) VALUES (1,0,?,?,?,1,1)").run(n, `files/${n}`, inhoud.get(n)!.length);
 const snap = await makeSnapshot(db, keys.db!, W); await store.put(snap.key, fs.readFileSync(snap.file));
 
 // ───────── De nagebootste oude computer ─────────
@@ -109,7 +110,8 @@ try {
     const m = spawnSync("mount", ["-o", "ro", `${lus}p2`, M], { encoding: "utf8" }); assert.equal(m.status, 0, m.stderr);
     const kopie = path.join(M, fs.readdirSync(M).find((x) => x.startsWith("kopie-"))!), dag = fs.readdirSync(path.join(kopie, ".oud"))[0]; assert.ok(fs.existsSync(path.join(kopie, ".oud", dag, "blobs/files/klein-7.txt"))); assert.ok(!fs.readFileSync(path.join(kopie, "blobs/files/foto.jpg")).includes(inhoud.get("foto.jpg")!.subarray(0, 64)), "versleuteld op de schijf");
     for (const n of ["foto.jpg", "tijdens-storing.txt", "klein-12.txt"]) assert.ok(fs.readFileSync(path.join(kopie, "blobs/files", n)).equals(fs.readFileSync(path.join(opslag, "blobs/files", n))), n);
-    const r = await terughalen(kopie, path.join(W, "terug"), MASTER); zeg("✓ teruggehaald van de schijf:", JSON.stringify(r));
+    const r = await terughalen(kopie, path.join(W, "terug"), MASTER); assert.equal(r.bestanden.checked, 2);
+    for (const n of ["foto.jpg", "klein-12.txt"]) assert.ok(fs.readFileSync(path.join(W, "terug/files", n)).equals(inhoud.get(n)!), `${n} is weer zoals hij was`); zeg("✓ teruggehaald van de schijf:", JSON.stringify(r));
   } finally { spawnSync("umount", [M]); spawnSync("losetup", ["-d", lus]); }
   zeg("klaar");
 } catch (e) { await foto("mislukt").catch(() => {}); console.error(e); process.exitCode = 1; } finally { if (vm && vm.exitCode === null) vm.kill("SIGKILL"); setClusterService(null as never); setTimeout(() => process.exit(), 1000).unref(); await app.close().catch(() => {}); process.exit(); }

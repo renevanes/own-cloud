@@ -85,6 +85,7 @@ const weg = async () => { db.exec("DELETE FROM kastjes; DELETE FROM kastje_codes
 test("van aanmelden tot een kopie die terug te halen is, met uitval ertussen, en weer weghalen", { skip: !KAN }, async () => {
   fs.mkdirSync(path.join(tmp, "data", "files"), { recursive: true });
   installReplication(db); setTerm(db, 1); setLease(db, Date.now() + 1e9);
+  db.prepare("INSERT INTO files (user_id,is_folder,name,path,size,created,updated) VALUES (1,0,?,?,?,1,1)").run("7.txt", "files/7.txt", 9);
   const snap = await makeSnapshot(db, keys.db!, tmp); await store.put(snap.key, fs.readFileSync(snap.file)); await store.put("manifest.enc", Buffer.from("manifest"));
   for (let i = 0; i < 60; i++) await zet(`blobs/files/${i}.txt`, `bestand ${i}`);
   const k = metSchijf(); k.start();
@@ -134,6 +135,7 @@ test("van aanmelden tot een kopie die terug te halen is, met uitval ertussen, en
 
   // En dan waar het om gaat: alles terug uit alleen deze map.
   const r = await terughalen(k.kopie(), path.join(tmp, "terug"), MASTER); assert.equal(r.tot! > 0, true); assert.ok(fs.existsSync(path.join(tmp, "terug", "eigen-cloud.sqlite")));
+  assert.deepEqual([r.bestanden.total, r.bestanden.checked], [1, 1]); assert.equal(fs.readFileSync(path.join(tmp, "terug", "files", "7.txt"), "utf8"), "bestand 7", "weer leesbaar, zoals het in de cloud stond");
 
   // Opnieuw aanmelden: op de schijf staat al een kopie, dus die gaat gewoon verder. Ook als de cloud toch om wissen vraagt.
   k.start(); await waitFor("het loket is er weer", async () => (await k.meld({}).catch(() => null))?.code === 400, 20_000, 100); assert.equal((await k.erbij()).code, 200);
