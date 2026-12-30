@@ -66,7 +66,9 @@ test("verwijzen: naar een pagina en een taak, een nieuwe pagina onderweg, en de 
 
 test("met tickets: van een pagina een ticket maken, en van een ticket een pagina", async () => {
   await vraag(ik, "PUT", "/api/uitbreidingen/tickets", { aan: true, anderen: true }); const r = await ruimte(ik, "Storingen"), p = await maak(ik, r.id, "Printer", "Eerst uit en aan.");
-  await naar(ik, `#deel/wiki/${p.id}`); await menu(ik, "Ticket maken"); const f = ik.locator("#tkForm"); await expect(f).toContainText("Printer"); await f.locator("[name=titel]").fill("Printer pakt geen papier"); await f.locator("button.primary").click(); await expect(ik).toHaveURL(/#deel\/tickets\/\d+$/);
+  // Zolang de pagina er nog niet is, staat haar menu er ook niet: een snelle tik zou niets doen.
+  let laat = () => {}; const straks = new Promise<void>((r) => { laat = r; }), adres = `**/api/wiki/paginas/${p.id}`; await ik.context().route(adres, async (r) => { await straks; await r.fallback(); });
+  await naar(ik, `#deel/wiki/${p.id}`); await expect(ik.locator(".wiki-kop")).toBeVisible(); await expect(ik.locator(".wiki-kop [data-doe=menu]")).toBeHidden(); laat(); await menu(ik, "Ticket maken"); await ik.context().unroute(adres); const f = ik.locator("#tkForm"); await expect(f).toContainText("Printer"); await f.locator("[name=titel]").fill("Printer pakt geen papier"); await f.locator("button.primary").click(); await expect(ik).toHaveURL(/#deel\/tickets\/\d+$/);
   // Onder de pagina staat het ticket.
   await naar(ik, `#deel/wiki/${p.id}`); await expect(ik.locator(".wiki-blad a[href^='#deel/tickets/']")).toHaveText(/Printer pakt geen papier/);
   // Andersom: de tekst van het ticket wordt een pagina, die meteen opengaat en bij het ticket staat.
