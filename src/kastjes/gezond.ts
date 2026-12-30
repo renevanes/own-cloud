@@ -15,6 +15,7 @@ const REDEN: Record<(typeof REDENEN)[number], string> = {
   "schijf-stuk": "De schijf geeft fouten. Vervang hem snel, en kies bij Kopie thuis de nieuwe.",
   "schijf-bezig": "De schijf is in gebruik voor iets anders. Start het kastje opnieuw.",
   wissen: "De schijf klaarmaken lukt niet. Kies bij Kopie thuis een andere schijf.",
+  klok: "Het kastje weet niet hoe laat het is en wacht daarom met de kopie. Start het opnieuw, en kijk of je internet het doet.",
   verbinding: "Het kastje kan de kopie niet ophalen. Kijk of je internet het doet.",
   opslag: "Je cloud kon de back-up niet lezen. Het kastje probeert het vanzelf weer.",
   schrijven: "Op de schijf schrijven lukt niet. Misschien gaat hij stuk.",

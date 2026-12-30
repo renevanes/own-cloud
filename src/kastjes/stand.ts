@@ -8,7 +8,7 @@ import { isRol, type KastjeRol } from "./rollen.js";
 export interface Schijf { id: string; naam: string; bytes: number; inhoud: string; van: "deze" | "ander" | null; zelf: boolean; slecht: boolean }
 export const FASEN = ["wacht", "schijf", "wissen", "kijken", "halen", "klaar", "vol", "mis"] as const;
 /** Waarom het niet verder gaat. De zinnen staan in web/features/kastjes.js en in gezond.ts. */
-export const REDENEN = ["schijf-weg", "schijf-anders", "schijf-klein", "schijf-stuk", "schijf-bezig", "wissen", "verbinding", "opslag", "schrijven"] as const;
+export const REDENEN = ["schijf-weg", "schijf-anders", "schijf-klein", "schijf-stuk", "schijf-bezig", "wissen", "klok", "verbinding", "opslag", "schrijven"] as const;
 export interface Kopie {
   fase: (typeof FASEN)[number]; reden: (typeof REDENEN)[number] | null;
   /** Zo oud is de laatste complete kopie: het tijdstip van de volledige back-up waarvan alles op de schijf staat. */ heel: number | null;
