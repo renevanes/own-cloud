@@ -49,6 +49,7 @@ export function overzicht(nu = Date.now()) {
     ...(db.prepare("SELECT id, user_id FROM boekingspaginas WHERE aan = 1 ORDER BY gemaakt").all() as { id: string; user_id: number }[]).map((p) => ({ soort: "boeken", id: p.id, van: naam(p.user_id), tot: null })),
     ...(db.prepare("SELECT id, user_id, link_tot FROM vragenlijsten WHERE token IS NOT NULL AND link_tot > ? ORDER BY link_tot").all(nu) as { id: string; user_id: number; link_tot: number }[]).map((l) => ({ soort: "vragen", id: l.id, van: naam(l.user_id), tot: l.link_tot })),
     ...(db.prepare("SELECT id, user_id FROM bestelformulieren WHERE aan = 1 ORDER BY gemaakt").all() as { id: string; user_id: number }[]).map((f) => ({ soort: "bestellen", id: f.id, van: naam(f.user_id), tot: null })),
+    ...(db.prepare("SELECT b.loket AS id FROM ticket_loket_buiten b JOIN ticket_loketten l ON l.id = b.loket WHERE l.weg = 0 AND (b.link = 1 OR b.klantpagina = 1) ORDER BY b.loket").all() as { id: number }[]).map((x) => ({ soort: "melden", id: String(x.id), van: naam(OWNER_ID), tot: null })),
     ...(db.prepare("SELECT id, user_id, expires FROM klant_paginas WHERE token_hash IS NOT NULL AND expires > ? ORDER BY expires").all(nu) as { id: string; user_id: number; expires: number }[]).map((p) => ({ soort: "klantpagina", id: p.id, van: naam(p.user_id), tot: p.expires })),
     ...(db.prepare("SELECT id, user_id, expires FROM teken_mensen WHERE token_hash IS NOT NULL AND expires > ? ORDER BY expires").all(nu) as { id: string; user_id: number; expires: number }[]).map((p) => ({ soort: "tekenen", id: p.id, van: naam(p.user_id), tot: p.expires })),
     ...(db.prepare("SELECT id, user_id, expires FROM geheimlinks WHERE klaar = 1 AND expires > ? AND (max IS NULL OR opened < max) ORDER BY expires").all(nu) as { id: string; user_id: number; expires: number }[]).map((p) => ({ soort: "geheim", id: p.id, van: naam(p.user_id), tot: p.expires })),
@@ -123,6 +124,7 @@ export function toegangRoutes(app: FastifyInstance) {
     else if (soort === "boeken") van = db.prepare("UPDATE boekingspaginas SET aan = 0 WHERE id = ? AND aan = 1 RETURNING user_id").pluck().get(id) as number | undefined;
     else if (soort === "bestellen") van = db.prepare("UPDATE bestelformulieren SET aan = 0 WHERE id = ? AND aan = 1 RETURNING user_id").pluck().get(id) as number | undefined;
     else if (soort === "vragen") van = db.prepare("UPDATE vragenlijsten SET token = NULL, link_tot = NULL WHERE id = ? AND token IS NOT NULL RETURNING user_id").pluck().get(id) as number | undefined;
+    else if (soort === "melden") van = db.prepare("UPDATE ticket_loket_buiten SET link = 0, klantpagina = 0, gewijzigd = ? WHERE loket = ? AND (link = 1 OR klantpagina = 1)").run(Date.now(), Number(id)).changes ? OWNER_ID : undefined;
     else if (soort === "klantpagina") { const p = db.prepare("SELECT * FROM klant_paginas WHERE id = ? AND token_hash IS NOT NULL").get(id) as Pagina | undefined; if (p) { trekIn(p); van = p.user_id; } }
     else if (soort === "tekenen") van = sluitLink(id);
     else if (soort === "geheim") { van = geheimVan(id)?.user_id; wisGeheim([id]); }

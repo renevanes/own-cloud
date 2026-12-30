@@ -9,6 +9,7 @@ import { bak } from "../persoonlijk/bak.js";
 import { mijnPostvakken } from "../postvakken/toegang.js";
 import { vertaalBericht } from "../taal/berichten.js";
 import { streek } from "../taal/index.js";
+import { zonderHerhaling } from "../mail/herhaling.js";
 import type { Bron } from "./gegevens.js";
 import { fail, type Bericht } from "./motor.js";
 import { notitieAccessSql } from "../delen/toegang.js";
@@ -18,13 +19,7 @@ export interface Over { soort: (typeof STUKKEN)[number]; id: string; deel?: numb
 /** Meer dan dit leest hij niet: twaalf delen is ongeveer twee uur praten. */
 export const MAX_DELEN = 12;
 
-const EERDER = /^(>|(op|on|le|am) .{6,120}(schreef|wrote|a écrit|schrieb).{0,80}:\s*$|-{2,} ?(oorspronkelijk|original|doorgestuurd|forwarded).{0,30}-{2,})/i;
-/** Alleen wat iemand zelf schreef. Wat daaronder herhaald wordt, staat al in de eerdere berichten. */
-export function zonderHerhaling(tekst: string): string {
-  const regels = tekst.split("\n"), i = regels.findIndex((r) => !r.startsWith(">") && EERDER.test(r.trim()));
-  const eigen = (i > 0 ? regels.slice(0, i) : regels).filter((r) => !r.startsWith(">")).join("\n").trim();
-  return eigen || tekst;
-}
+export { zonderHerhaling };
 export const netjes = (t: string) => t.replace(/https?:\/\/\S+/g, "").replace(/[ \t\u00a0]+/g, " ").split("\n").map((r) => r.trim()).filter(Boolean).join("\n").trim();
 
 interface Bericht1 { id: number; user_id: number; thread_key: string; subject: string | null; from_name: string | null; from_addr: string | null; body_text: string | null; snippet: string | null; date: number }

@@ -90,7 +90,7 @@ export async function deliverInbound(input: Buffer, direct: Verbinding & { recip
     if (folder === "inbox" && !place.isRead) notify.push({ userId, id });
     if (!runtime.featuresBlocked()) db.prepare("INSERT OR REPLACE INTO mail_security VALUES (?,?,?,?,?)").run(id, scan.status, scan.score, scan.action, JSON.stringify(details));
     if (oordeel && !dicht()) bewaarOordeel(id, userId, oordeel);
-    out.push(id);
+    out.push(id); mailEvents.emit("binnen", id, connection.local ? () => true : echt);
     // Het antwoord van een gast telt alleen als de afzender bewezen echt is; anders zou een ander namens hem kunnen antwoorden.
     if (folder !== "spam") await noteReply(raw, userId, (from) => genuine(from, { sender, envelopeSender: connection.sender, local: connection.local })).catch((e) => console.error("antwoord van gast:", (e as Error).message));
     // Een antwoord dat niet lukt mag het aannemen van mail nooit tegenhouden.

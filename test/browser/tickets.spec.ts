@@ -73,6 +73,31 @@ test("tickets: vanuit een mail, een probleem en een regel", async ({ page, reque
   await page.goto("/#instellingen/automatisch"); await page.getByRole("button", { name: "Nieuwe regel" }).click(); const regel = page.locator("#automatischDlg"); await regel.getByText("Ticket van een mail").click(); await expect(regel).toContainText("komt de tekst van de mail in het ticket"); await beeld(page, "uit-regel"); expect(fouten).toEqual([]);
 });
 
+test("tickets: een klant zonder account meldt iets met een link en leest het antwoord", async ({ page, browser, request }) => {
+  fouten.length = 0; expect((await request.post("/__test/reset")).ok()).toBeTruthy(); await page.setViewportSize(TELEFOON.viewport); await login(page); await stuur(page, "PUT", "/api/gebruik", { soort: "bedrijf" });
+  await page.goto("/#deel/tickets/instellen"); await page.reload(); const vak = page.locator("[data-deel=tickets]"), dlg = page.locator("#ticketsDlg"); await vak.locator("summary", { hasText: "Voor klanten en anderen" }).click(); await expect(vak).toContainText("Alleen voor mensen met een account");
+  await vak.locator("[data-doe=linksAan]").click(); await dlg.locator("[name=password]").fill("browser-test-password"); await dlg.locator("button.primary").click(); await expect(vak.locator("[data-doe=linksAan]")).toHaveCount(0); await beeld(page, "buiten-uit", true);
+  await vak.locator("[data-doe=buiten]").click(); await dlg.locator("[name=link]").check(); await dlg.getByText("Wat ze zien en krijgen").click(); await dlg.locator("[name=uitleg]").fill("We lezen dit op werkdagen."); await dlg.locator("[name=keuze]").first().check(); await beeld(page, "buiten-loket"); await dlg.locator("button.primary").click();
+  // Meteen daarna staat de link klaar om door te geven.
+  const adres = await dlg.locator("[data-doe=linkKopie]").getAttribute("data-adres"); await beeld(page, "buiten-link"); await page.keyboard.press("Escape"); await vensterDicht(page); await expect(vak.locator("[data-doe=buiten]")).toContainText("Met een link");
+
+  const klant = await (await browser.newContext(TELEFOON)).newPage(); await klant.goto(new URL(adres!).pathname); await expect(klant.locator("body")).toContainText("We lezen dit op werkdagen."); await beeld(klant, "klant-kiezen"); await klant.getByRole("link").first().click();
+  await klant.locator("[name=titel]").fill("De poort gaat niet open"); await klant.locator("[name=naam]").fill("Jan Jansen"); await klant.locator("[name=mail]").fill("jan@klant.test"); await klant.locator("[name=tekst]").fill("Hij klikt alleen."); await beeld(klant, "klant-melden"); await klant.getByRole("button", { name: "Versturen" }).click();
+  await expect(klant.locator("body")).toContainText("De poort gaat niet open"); await beeld(klant, "klant-gemeld");
+
+  // Zo snel vult geen mens het in: het valt op als spam, en één tik zegt dat het echt is.
+  await page.goto("/#deel/tickets/werk"); await expect(vak.locator(".tk-lijst")).toContainText("Lijkt op spam"); await vak.locator(".tk-lijst a").click(); await vak.locator("[data-doe=echt]").click(); await expect(vak.locator("[data-doe=pak]")).toBeVisible(); await expect(vak.locator(".tk-komt")).toContainText("Jan Jansen leest dit op de eigen pagina.");
+  await vak.locator("[data-doe=pak]").click(); await vak.locator("summary", { hasText: "Wie het meldde" }).click(); await expect(vak.locator(".tk-rechts")).toContainText("jan@klant.test"); await beeld(page, "buiten-ticket"); await vak.locator("[name=daarna]").selectOption("intern"); await expect(vak.locator(".tk-komt")).toHaveCount(0); await vak.locator("#tkTekst").fill("Vast de motor"); await vak.locator("#tkSchrijf .primary").click(); await expect(vak.locator("[data-notitie].tk-zegt")).toBeVisible();
+  await vak.locator("[name=daarna]").selectOption("wacht"); await vak.locator("#tkTekst").fill("Brandt het lampje?"); await vak.locator("#tkSchrijf .primary").click(); await expect(vak.locator(".tk-stand")).toContainText("Wacht op de melder");
+  await klant.reload(); await expect(klant.locator("body")).toContainText("Brandt het lampje?"); await expect(klant.locator("body")).not.toContainText("Vast de motor"); await klant.locator("[name=tekst]").first().fill("Nee, het is uit."); await beeld(klant, "klant-vraag"); await klant.getByRole("button", { name: "Versturen" }).first().click(); await expect(vak.locator(".tk-verloop")).toContainText("Nee, het is uit.");
+  await vak.locator("[data-doe=wieWijzig]").click(); await dlg.locator("[name=btel]").fill("010 1234567"); await beeld(page, "buiten-wie"); await dlg.locator("button.primary").click(); await expect(vak.locator(".tk-rechts")).toContainText("010 1234567");
+  await vak.locator("[data-doe=paginaDicht]").click(); await dlg.locator("button.primary").click(); await expect(vak.locator(".tk-komt")).toContainText("ziet dit antwoord niet vanzelf"); expect((await klant.reload())!.status()).toBe(404); await klant.context().close();
+
+  // Aan de telefoon: zelf invullen voor iemand zonder account.
+  await page.goto("/#deel/tickets/nieuw/anders"); await vak.getByText("Voor een ander melden").click(); await vak.locator("[name=voor]").selectOption("buiten"); await vak.locator("[name=bnaam]").fill("Mevrouw Bos"); await vak.locator("[name=titel]").fill("Lekkage"); await beeld(page, "buiten-hand"); await vak.locator("#tkForm button.primary").click();
+  await expect(vak.locator(".tk-komt")).toContainText("Geef de link zelf door"); expect(fouten).toEqual([]);
+});
+
 test("tickets: alles past op een smalle telefoon, ook met lange namen en in het Engels", async ({ browser, request }) => {
   test.setTimeout(150_000); expect((await request.post("/__test/reset")).ok()).toBeTruthy(); const LANG = "Burgemeester van der Heijden-Oosterhuis", fout: string[] = [];
   const nieuw = async (wie?: string) => { const p = await (await browser.newContext({ baseURL: ADRES, viewport: { width: 320, height: 640 }, locale: "nl-NL", timezoneId: "Europe/Amsterdam" })).newPage(); await p.addInitScript(volgLaden); await login(p, wie); return p; };
@@ -81,12 +106,16 @@ test("tickets: alles past op een smalle telefoon, ook met lange namen en in het 
   const a = await maak(ander, "storing", { gevolg: 1, haast: 1 }), b = await maak(ander, "vraag"), c = await maak(baas, "wijziging"), d = await maak(ander, "probleem");
   await stuur(baas, "PATCH", `/api/tickets/${a}`, { wie: 1, hoort_bij: d }); await stuur(baas, "POST", `/api/tickets/${a}/regels`, { tekst: `Alweer ${LANG}`, intern: true }); await stuur(baas, "POST", `/api/tickets/${b}/regels`, { tekst: `Wat staat er bij ${LANG}?`, daarna: "wacht" }); await stuur(baas, "POST", `/api/tickets/${d}/regels`, { tekst: LANG, daarna: "opgelost" });
   await stuur(baas, "PATCH", `/api/tickets/${c}`, { plan_van: Date.UTC(2027, 2, 4, 19), plan_tot: Date.UTC(2027, 2, 4, 21), risico: 3, terugweg: `Vraag het aan ${LANG}` });
-  for (const taal of ["nl", "en"]) for (const [wiens, delen] of [[baas, ["", "werk", "gepland", "cijfers", "nieuw", "nieuw/anders", "instellen", a, b, c, d]], [ander, ["", "nieuw", "nieuw/anders", a, b, d]]] as [Page, (string | number)[]][]) {
+  // Van iemand zonder account, met een lang adres en een lang nummer.
+  await stuur(baas, "POST", "/api/security/file-links", { open: true, password: "browser-test-password" }); await stuur(baas, "POST", "/api/postvakken", { name: LANG, localpart: "algemene-ledenvergadering-oudercommissie", members: [1] }); const { loketten: [{ loket: it }] } = await stuur(baas, "GET", "/api/tickets/buiten"), k = (await stuur(baas, "GET", "/api/tickets/stand")).keuzes.map((x: { id: number }) => x.id);
+  await stuur(baas, "PUT", `/api/tickets/loketten/${it}/buiten`, { link: true, uitleg: `Alles over ${LANG}`, keuzes: k, bijlagen: true, klantpagina: true, postvak: (await stuur(baas, "GET", "/api/tickets/buiten")).postvakken[0].id, antwoord: true, bevestig: true });
+  const e = await maak(baas, "storing", { buiten: { naam: LANG, mail: "algemene.ledenvergadering.penningmeester@basisscholengemeenschap.voorbeeld.test", telefoon: "+31 (0)20 123 45 67 toestel 1234" } }); await stuur(baas, "POST", `/api/tickets/${e}/regels`, { tekst: `Bel ${LANG}`, daarna: "wacht" });
+  for (const taal of ["nl", "en"]) for (const [wiens, delen] of [[baas, ["", "werk", "gepland", "cijfers", "nieuw", "nieuw/anders", "instellen", a, b, c, d, e]], [ander, ["", "nieuw", "nieuw/anders", a, b, d]]] as [Page, (string | number)[]][]) {
     const p = taal === "nl" ? wiens : await inTaal(wiens, taal), wie = wiens === baas ? "baas" : "ander";
     for (const deel of delen) {
       await p.goto(`/#deel/tickets/${deel}`); await p.reload(); await expect(p.locator("[data-deel=tickets] .ds-vak > *").first()).toBeVisible(); await p.evaluate(() => document.querySelectorAll<HTMLDetailsElement>("[data-deel=tickets] details").forEach((x) => { x.open = true; }));
       if (process.env.SCHERM) await p.screenshot({ path: `${process.env.SCHERM}/tk-${taal}-${wie}-${delen.indexOf(deel)}.png` }); for (const f of await p.evaluate(meet) as string[]) fout.push(`${taal} ${deel} ${wie}: ${f}`);
-      const vensters = deel === c ? ["plan", "stappen", "gaatOverDit", "mee"] : deel === "instellen" ? ["loket", "keuze", "tijden", "vanzelf", "hoe"] : [];
+      const vensters = deel === c ? ["plan", "stappen", "gaatOverDit", "mee"] : deel === "instellen" ? ["loket", "keuze", "tijden", "vanzelf", "hoe", "buiten"] : deel === e ? ["wieWijzig", "paginaDicht"] : [];
       for (const knop of vensters) for (const f of await meetVenster(p, `[data-deel=tickets] [data-doe=${knop}]`)) fout.push(`${taal} ${knop}: ${f}`);
     }
     if (p !== wiens) await p.context().close();
