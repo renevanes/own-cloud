@@ -23,10 +23,11 @@ export function leesSleutel(t: string): string | null {
 /** De schijven die er nu aan zitten. Welke een back-up heeft weten we pas als hij aangekoppeld is, en dat gebeurt pas als iemand hem kiest. */
 export const schijven = () => (kastjeStand()?.schijven ?? []).filter((d) => d.id && d.kan).map((d) => ({ id: d.id!, naam: d.naam, bytes: d.bytes }));
 
-export async function uitBackup(schijf: string, getypt: string): Promise<ClusterConfig & { kastje: Kastje }> {
+export async function uitBackup(gekozen: string, getypt: string): Promise<ClusterConfig & { kastje: Kastje }> {
   const sleutel = leesSleutel(getypt);
   if (!sleutel) throw fout(400, "Een herstelsleutel heeft acht groepjes van acht letters en cijfers. Kijk of je niets oversloeg.");
-  if (!schijven().some((d) => d.id === schijf)) throw fout(404, "Deze schijf zit niet meer aan je kastje. Kijk of de stekker goed vastzit.");
+  const schijf = schijven().find((d) => d.id === gekozen)?.id; // de naam uit onze eigen lijst: wat iemand opstuurt wordt nooit zelf een pad
+  if (!schijf) throw fout(404, "Deze schijf zit niet meer aan je kastje. Kijk of de stekker goed vastzit.");
   await vraagKastje({ doe: "schijf", schijf });
   const store = opslagVan(schijf);
   if (!fs.existsSync(store.dir!) || !(await makeStore(store).getBuffer("admin-config.enc"))) {
