@@ -283,6 +283,11 @@ In de app, bij *Aanbieders*, zet de eigenaar een aanbieder naar zijn hand (`src/
   toevoegen, en waar de sleutel voor de servers ook bij de opslag kan, een eigen account voor de servers (`servers.eigenAccount`). Eerst staat alles klaar en is het geprobeerd, dan neemt je cloud het over, en
   dan pas gaat de vorige sleutel weg. Geeft je cloud halverwege geen antwoord, dan blijven beide sleutels werken en onthoudt de kluis welke nog weg moet (`console.vorigeSleutels`). Een nieuwe aanbieder vult
   `storage.maken.opSlot` in.
+- **Back-ups nakijken van buiten je servers** (Beheer, *Instellingen*, *Back-ups nakijken*, en elke week vanzelf als je Beheer opent; `src/console/nakijken.ts`): Beheer vraagt het rechtstreeks aan de aanbieder, met
+  de sleutels uit de kluis. Van elke map bekijkt het een stuk (`S3Store.blad`) en daarvan opent het er een paar, liefst wat pas overschreven is: gaat het open met jouw sleutel, en klopt de inhoud met de naam?
+  Is er iets kapot, dan zoekt het door te halveren vanaf wanneer, op de klok van de aanbieder, en is er een knop om van voor dat moment verder te gaan. Het zegt het ook als er iets gewist is waar je cloud niet
+  kan wissen, als er al dagen niets bij kwam, en als je cloud ergens zelf nog kan wissen. Hooguit een paar MB per opslagplaats, want het draait ook op een telefoon. De uitslag staat alleen in de kluis
+  (`console.nagekeken`). De back-uptests van je cloud (CLUSTER.md) blijven de grondige: die lezen alles.
 - **Oude back-ups opruimen**: waar de sleutel van je cloud niets mag wissen, doet de eigenaar het in Beheer (*Instellingen*, *Back-ups opruimen*; `src/console/opruimen.ts`). Eerst laat
   Beheer met de gewone sleutel zien wat er per opslagplaats weg mag, hoeveel back-ups er blijven en van wanneer de oudste is. Pas na een ja gaat precies dat weg, met de sterke sleutel. Wat weg mag volgt uit de
   keuze bij Back-ups en Regels, die je cloud in `manifest.enc` zet. Geeft je cloud geen antwoord, dan gaat er niets weg. Een andere aanbieder met zo'n beperkte sleutel vult `storage.maken.eigenaar` in.

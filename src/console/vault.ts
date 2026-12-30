@@ -64,6 +64,9 @@ export interface ConsoleState {
   /** Na een inbraak met alles nieuw verder (nieuwesleutels.ts): wat er klaarstaat, en waar je cloud eerder zijn opslag had. Je servers krijgen dit niet. */
   nieuweStart?: import("./nieuwesleutels.js").NieuweStart;
   vorige?: import("./nieuwesleutels.js").Vorige[];
+  /** Wat eruit kwam toen Beheer je back-ups van buiten nakeek (nakijken.ts), en tot wanneer je van gewiste bestanden al weet. Alleen hier; je servers zien dit niet. */
+  nagekeken?: import("./nakijken.js").Uitslag;
+  gewistBekend?: number;
   /** Een nieuw herstelblad dat al gemaakt is, maar nog niet bevestigd. */
   herstelNieuw?: import("./herstelsleutel.js").Klaargezet;
   /** Wachtwoorden die de console maakte en bewaart (zie wachtwoorden.ts), later op te vragen. */

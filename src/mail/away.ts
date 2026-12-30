@@ -6,7 +6,7 @@ import { awayActive, gemakBlocked, mailPrefs } from "./gemak.js";
 import { enqueueMail } from "./outbox.js";
 import { isLocalRecipient, senderFor } from "./send.js";
 import { mailOutOpen } from "./slot.js";
-import { ROBOT } from "./robot.js";
+import { automatisch, ROBOT } from "./robot.js";
 
 /**
  * Afwezigheidsbericht. Het mag nooit een bron van spam of een maillus worden (RFC 3834):
@@ -45,12 +45,9 @@ export async function replyAway(raw: Buffer, userId: number, inbound: Inbound, n
   if (me?.status !== "active" || !me.address) return false;
 
   const m = await simpleParser(raw, { skipHtmlToText: true, skipTextToHtml: true, skipImageLinks: true });
-  const header = (name: string) => m.headerLines.filter((h) => h.key === name).map((h) => h.line.slice(h.line.indexOf(":") + 1).trim().toLowerCase());
   const senders = addresses(m.from), from = senders[0] ?? "";
   if (senders.length !== 1 || !/^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(from) || [me.address.toLowerCase(), addressOf(senderFor(userId).from)].includes(from) || ROBOT.test(from.split("@")[0])) return false;
-  if (header("auto-submitted").some((v) => !v.startsWith("no")) || header("precedence").some((v) => /bulk|junk|list|auto/.test(v))) return false;
-  if (header("x-auto-response-suppress").some((v) => /all|oof|autoreply/.test(v)) || header("return-path").some((v) => v === "<>")) return false;
-  if (m.headerLines.some((h) => /^(list-|x-autoreply|x-autorespond|x-loop|feedback-id)/.test(h.key))) return false;
+  if (automatisch(m)) return false;
   const plain = (a: string) => a.replace(/\+[^@]*@/, "@");
   if (![...addresses(m.to), ...addresses(m.cc)].some((a) => plain(a) === me.address.toLowerCase())) return false;
   if (!genuine(from, inbound)) return false;

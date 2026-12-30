@@ -23,7 +23,7 @@ cloud is geen end-to-end versleutelde mailbox of fotobibliotheek; alleen de klui
 | Offline gegevens in een browser | Versleuteld, maar met de sleutel in dezelfde browser: een browser heeft er geen veilige plek voor. Wie het hele browserprofiel heeft, kan ze lezen. Gebruik een vertrouwd apparaat met schijfversleuteling. |
 | Een toestel op afstand afsluiten | De inlog vervalt meteen op de server. Het toestel wist wat het bewaarde zodra het de cloud weer spreekt: de app vraagt dat elk kwartier en bij het openen, een browser bij de eerste vraag aan de cloud (`src/toestellen`, `Toestel.java`, `web/shared/afgesloten.js`). Een toestel dat uit staat of geen verbinding krijgt wist dus niets; daar beschermen het slot van de telefoon en de versleuteling hierboven. Wat al is gedownload of in de galerij staat, blijft staan. "Gewist" is wat het toestel zelf meldt: wie de app of browser aanpast, kan dat namaken. |
 | ZIP-export | Standaard op slot met een wachtwoord: AES-256 in een zip volgens WinZip AE-2 (`src/slotzip.ts`), met de hele export als één bestand erin, zodat ook namen en aantallen niet te zien zijn. De sleutel komt uit het wachtwoord met PBKDF2-SHA1, 1000 rondes; dat ligt in het formaat vast en is weinig, daarom is het voorgestelde wachtwoord lang en willekeurig en is minder dan 14 tekens niet toegestaan. De server bewaart het wachtwoord hooguit een kwartier in het geheugen, tot het downloaden begint. Zonder slot kan ook; dan is het een gewoon zipbestand. |
-| Internetmail | SMTP tussen mailservers gebruikt beschikbare STARTTLS; externe aflevering heeft geen gegarandeerde end-to-end versleuteling. Ontvangende servers kunnen de mail lezen. |
+| Internetmail | SMTP tussen mailservers gebruikt beschikbare STARTTLS, en eist dat bij een domein dat erom vraagt (MTA-STS); externe aflevering heeft geen gegarandeerde end-to-end versleuteling. Ontvangende servers kunnen de mail lezen. |
 
 De eigenaar kan accounts en wachtwoorden beheren. Serverbeheerders, hostingaanbieders
 met voldoende toegang tot de draaiende machine en iemand met je herstel-/master-
@@ -51,7 +51,8 @@ keuze in het algoritme: iedereen krijgt hetzelfde, en wat zwakker blijkt wordt v
 | Tussen servers | AES-256-GCM met een clustersleutel; doorgestuurde bezoekers via HTTPS |
 | App en browser | TLS 1.2 of 1.3 (Caddy) |
 | Mailprogramma's | IMAP en SMTP met TLS 1.2 of hoger |
-| Mail naar buiten | STARTTLS als de ander het aanbiedt, zonder controle van het certificaat. Met "Mail alleen versleuteld versturen" aan: TLS 1.2 of hoger met een geldig certificaat, anders gaat het bericht niet weg (`src/mail/streng.ts`) |
+| Mail naar buiten | STARTTLS als de ander het aanbiedt, zonder controle van het certificaat. Vraagt het domein van de ander om een veilige verbinding (MTA-STS, `enforce`), dan altijd TLS 1.2 of hoger met een geldig certificaat, en alleen bij de mailservers die het noemt (`src/mail/mtasts.ts`). Met "Mail alleen versleuteld versturen" aan: TLS 1.2 of hoger met een geldig certificaat, anders gaat het bericht niet weg (`src/mail/streng.ts`) |
+| Mail naar jou | STARTTLS met het certificaat van je mailserver. Of de ander het gebruikt bepaalt die ander, tenzij de eigenaar het eist: dan staat er een MTA-STS-beleid klaar, eerst op proef en daarna streng (`src/mailklaar`). Verslagen van andere mailservers (TLS-RPT) tellen alleen met een geldige handtekening, en er staat niet in wie mailde |
 | Meldingen | Web Push, RFC 8291 (AES-128-GCM) |
 | Wachtwoorden | scrypt met eigen zout (N=16384, r=8, p=5). Wachtwoorden van voor januari 2027 hebben p=1 tot de volgende keer inloggen |
 | Sleutels van koppelingen, MFA | AES-256-GCM met een sleutel uit het sessiegeheim |

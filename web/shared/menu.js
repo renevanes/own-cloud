@@ -159,6 +159,7 @@ export const MENU = {
   maildomein: { naam: "Domein en mail", onder: "mijncloud", als: ["eigenaar"], regels: [
     { sec: "adressen", naam: "Domeinen en adressen", sub: "Je domein en extra mailadressen", icoon: "wereld" },
     { sec: "mail", naam: "Mailadres en verzenden", sub: "Je afzender, en wie een bericht krijgt", icoon: "mail" },
+    { sec: "mailklaar", naam: "Klaar voor mail naar buiten", sub: "Nakijken of je mail goed aankomt", icoon: "verzonden" },
   ] },
   plekken: { naam: "Servers en aanbieders", onder: "mijncloud", als: ["eigenaar"], regels: [
     { naar: "nodes", naam: "Servers", sub: "Waar ze staan, erbij zetten en bijwerken", icoon: "server", als: ["cluster"] },

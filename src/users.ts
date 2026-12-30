@@ -110,7 +110,7 @@ export function recipientUser(address: string): number | null {
 
 const LOCALPART = /^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$/;
 /** Adressen die bij de eigenaar blijven (meldingen van andere mailservers, DMARC-rapporten, …). */
-const RESERVED = new Set(["postmaster", "abuse", "hostmaster", "webmaster", "mailer-daemon", "noreply", "no-reply", "dmarc", "root", "admin", "security"]);
+const RESERVED = new Set(["postmaster", "abuse", "hostmaster", "webmaster", "mailer-daemon", "noreply", "no-reply", "dmarc", "tls-rapporten", "root", "admin", "security"]);
 /** Waarom een nieuw adres (deel vóór de @) niet kan, of null. */
 export function adresFout(localpart: string, domein = mailDomain()): string | null {
   if (!LOCALPART.test(localpart)) return "Kies een adres met alleen kleine letters, cijfers, punt, streepje of liggend streepje";

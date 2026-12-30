@@ -32,11 +32,11 @@ export function setSenderResolver(r?: Resolver) { resolver = r ?? timed; }
 
 export const senderCheckEnabled = () => getSetting("sender_check") !== "off";
 
-
 const empty = (status: SenderCheck["status"]): SenderCheck => ({ status, spf: null, dkim: null, dmarc: null, policy: null, domain: null, spam: false, reason: null });
 
-export async function checkSender(raw: Buffer, connection: { ip?: string; helo?: string; sender?: string }): Promise<SenderCheck> {
-  if (!senderCheckEnabled()) return empty("off");
+/** `altijd`: ook als de eigenaar dit uitzette, voor iets dat alleen telt als de afzender echt is (mailklaar/verslagen.ts). */
+export async function checkSender(raw: Buffer, connection: { ip?: string; helo?: string; sender?: string }, altijd = false): Promise<SenderCheck> {
+  if (!altijd && !senderCheckEnabled()) return empty("off");
   const ip = connection.ip?.replace(/^::ffff:(?=\d)/i, "");
   if (!ip || !net.isIP(ip) || privateIp(ip)) return empty("skipped");
   try {

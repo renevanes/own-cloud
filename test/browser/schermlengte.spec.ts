@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { schermen } from "../helpers/hoogte.js";
 import { volgLaden } from "../helpers/kaders.js";
+import { mailklaarStand } from "../helpers/mailklaar.js";
 // Geen lange pagina's op de telefoon: elk scherm past in ongeveer één scherm en een kwart. Wat langer is krijgt uitklapblokken (features/fold.js) of bladen.
 test.use({ serviceWorkers: "block", viewport: { width: 390, height: 780 } });
 const GRENS = 1.3, foto = async (page: Page, naam: string) => { if (process.env.SCHERM) await page.screenshot({ path: `${process.env.SCHERM}/${naam}.png` }); };
@@ -13,6 +14,7 @@ test.beforeEach(async ({ page, request }) => {
 
 test("elk scherm past op de telefoon, ook een nieuw", async ({ page }) => {
   await page.request.post("/__test/opslag", { data: {} }); // met wat erin, want een leeg scherm is altijd kort
+  await page.route("**/api/mailklaar", (r) => r.fulfill({ json: mailklaarStand() }));
   const alle = await page.evaluate(() => [...new Set([...[...document.querySelectorAll('[id^="tab-"]')].map((t) => t.id.slice(4)).filter((t) => !["instellingen", "deel"].includes(t)), "notities/nieuw",
     ...[...document.querySelectorAll<HTMLElement>("#settingsNav [data-sec]")].map((s) => `instellingen/${s.dataset.sec}`)])]);
   expect(alle.length).toBeGreaterThan(80); expect(alle).toEqual(expect.arrayContaining(["nodes", "instellingen/afspraken", "instellingen/telefoon"]));
