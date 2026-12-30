@@ -143,17 +143,20 @@ test("de telefoon haalt alles op, gaat verder waar hij was, en ruimt pas laat op
 
 test("met een limiet: het nieuwste staat erop, en hij gaat er nooit overheen", { skip: !JAVA && "zonder de Java-klassen (android/core/test.sh)" }, async () => {
   const hier = path.join(tmp, "krap"), vol = () => staat(path.join(hier, "kopie")).filter((x) => x.startsWith("blobs/files/")).map((x) => x.slice(12)).sort(), maat = () => staat(path.join(hier, "kopie")).reduce((n, x) => n + fs.statSync(path.join(hier, "kopie", x)).size, 0);
-  const haal = (max: number, o: object = {}) => ronde({ map: hier, delen: "bestanden", max, ...o }), MB = 1e6;
-  for (let i = 1; i <= 4; i++) { await zetBlob(`files/krap${i}`, crypto.randomBytes(MB)); db.prepare("INSERT INTO files (id,user_id,parent_id,is_folder,name,size,sha256,path,created,updated) VALUES (?,1,NULL,0,?,?,?,?,?,?)").run(100 + i, `krap${i}`, MB, `k${i}`, `files/krap${i}`, nu, nu + i * 1000); }
+  const haal = (max: number, o: object = {}) => ronde({ map: hier, delen: "bestanden", max, ...o });
+  // De bestanden zijn altijd een stuk groter dan een lege database, want die groeit met elke nieuwe tabel.
   vergeetLijst(); const base = (await vraag("GET", "/api/telefoonkopie/ruimte")).json.basis / 2;
-  // Plek voor twee bestanden en een half, naast de databases. Hoeveel dat er zijn hangt af van hoe groot een lege database is, en die groeit met elke nieuwe tabel.
-  let twee = Math.ceil(2 * base); while (twee - base * databases(base, twee) < 2.5 * MB || databases(base * 1.1, twee) !== databases(base, twee)) twee += MB / 10;
+  const MB = Math.max(1e6, Math.ceil(4 * base));
+  for (let i = 1; i <= 4; i++) { await zetBlob(`files/krap${i}`, crypto.randomBytes(MB)); db.prepare("INSERT INTO files (id,user_id,parent_id,is_folder,name,size,sha256,path,created,updated) VALUES (?,1,NULL,0,?,?,?,?,?,?)").run(100 + i, `krap${i}`, MB, `k${i}`, `files/krap${i}`, nu, nu + i * 1000); }
+  vergeetLijst();
+  // Plek voor twee bestanden met alle vijf de databases erbij, en niet voor drie bestanden met de twee databases die er straks staan: daar precies tussenin.
+  const twee = Math.ceil(2.5 * MB + 3.5 * base); assert.equal(databases(base, twee), 5);
   const a = await haal(twee); assert.equal(a.klaar, true); assert.ok(a.rest >= 2); assert.deepEqual(vol().filter((x) => x.startsWith("krap")), ["krap3", "krap4"]); assert.ok(maat() <= twee);
   // Er komt iets nieuws bij: het oudste maakt plaats, ook al is het net uit de lijst.
   await zetBlob("files/krap5", crypto.randomBytes(MB)); db.prepare("INSERT INTO files (id,user_id,parent_id,is_folder,name,size,sha256,path,created,updated) VALUES (105,1,NULL,0,'krap5',?,'k5','files/krap5',?,?)").run(MB, nu, nu + 5000); await backup(nu + 1);
   const b = await haal(twee); assert.equal(b.klaar, true); assert.equal(b.heel, nu + 1); assert.deepEqual(vol().filter((x) => x.startsWith("krap")), ["krap4", "krap5"]); assert.ok(maat() <= twee); assert.ok(staat(path.join(hier, "kopie")).filter((x) => x.includes("snapshots")).length >= 1);
   // Meer ruimte: alles past weer. Loopt de telefoon zelf vol, dan geeft de kopie ruimte terug.
-  assert.equal((await haal(0)).rest, 0); assert.equal(vol().length, 6); const c = await haal(0, { vrij: 1e9 - 2 * MB }); assert.equal(c.klaar, true); assert.equal(c.rest, 1); assert.deepEqual(vol(), ["krap1", "krap2", "krap3", "krap4", "krap5"], "het contract is het oudst");
+  assert.equal((await haal(0)).rest, 0); assert.equal(vol().length, 6); const c = await haal(0, { vrij: 1e9 - 2e6 }); assert.equal(c.klaar, true); assert.equal(c.rest, 1); assert.deepEqual(vol(), ["krap1", "krap2", "krap3", "krap4", "krap5"], "het contract is het oudst");
   // Te klein, zelfs voor de database: dan blijft staan wat er staat.
   const voor = staat(path.join(hier, "kopie")), d = await haal(1000); assert.equal(d.vol, true); assert.equal(d.klaar, false); assert.deepEqual(staat(path.join(hier, "kopie")), voor);
   // Een deel uitzetten haalt het meteen weg.
