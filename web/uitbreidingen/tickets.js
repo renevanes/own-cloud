@@ -67,15 +67,14 @@ export function createTickets(kit) {
   /** `stil`: er veranderde iets in de cloud; wie aan het typen is houdt zijn tekst. */
   async function teken({ stil = false } = {}) {
     const mij = ++beurt, deel = st.sub.split("/")[0], id = NUMMER.test(deel) ? Number(deel) : null, diep = id !== null || ["nieuw", "instellen"].includes(deel); let html, titel = "Tickets", mis = false, r = null;
-    if (stil && (dlg.open || (deel === "nieuw" && $("form")))) return;
+    if (stil && (dlg.open || (deel === "nieuw" && $("form")))) return false;
     try {
-      const [s, t] = await Promise.all([zet("/stand", "GET"), id === null ? null : zet(`/${id}`, "GET")]); if (mij !== beurt) return; st.stand = s; r = t; st.deze = t;
+      const [s, t] = await Promise.all([zet("/stand", "GET"), id === null ? null : zet(`/${id}`, "GET")]); if (mij !== beurt) return; st.stand = s; if (stil && t && detail.zelfde(t)) return; r = t; st.deze = t;
       html = id !== null ? detail.html(t) : deel === "nieuw" ? melden.html(st.sub.split("/")[1]) : deel === "instellen" ? await instellen.html() : deel === "werk" ? await werk() : deel === "gepland" ? await gepland() : deel === "cijfers" ? await cijfers.html() : await mijn();
-      titel = id !== null ? `${SOORT[t.soort]} ${t.id}` : { nieuw: "Iets melden", instellen: "Tickets instellen" }[deel] ?? titel;
+      titel = id !== null ? `${SOORT[t.soort]} ${t.id}` : { nieuw: "Iets melden", instellen: "Instellen" }[deel] ?? titel;
     } catch (e) { mis = true; html = leeg("fout", esc(navigator.onLine ? e.message : "Geen verbinding. Probeer het straks opnieuw.")); }
     if (mij !== beurt) return;
     ds.kop(diep ? "" : deel, titel, diep); if (!diep && !mis) tabs(); $(".tk-erbij").hidden = diep || deel === "cijfers"; root.classList.toggle("tk-diep", diep);
-    if (id !== null && r && stil && detail.houd(r)) return;
     const plek = stil && deel === "werk" && document.activeElement?.name === "q" ? document.activeElement.selectionStart : null; vak.innerHTML = html;
     if (plek !== null) { const q = $("[name=q]"); q.focus({ preventScroll: true }); q.setSelectionRange(plek, plek); }
     if (r) detail.klaar(r); if (deel === "nieuw" && !mis) melden.klaar();

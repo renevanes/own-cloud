@@ -17,7 +17,6 @@ import { herinneringen } from "../photos/herinneringen.js";
 import { streek } from "../taal/index.js";
 import { calendarAccessSql, takenAccessSql } from "../delen/toegang.js";
 import { kindStil } from "../gezin/stil.js";
-import { gezondheidTickets } from "../tickets/vanzelf.js";
 
 const DAY = 864e5, HOUR = 36e5;
 const actief = () => listUsers().filter((u) => u.status === "active").map((u) => u.id);
@@ -125,9 +124,11 @@ export function meldRonde(now = Date.now()) {
   if (now - uur >= HOUR || now < uur) { uur = now; opslagRonde(now); ruimOp(now); }
 }
 
+/** Wie ook iets met de uitkomst doet, zet zijn functie hierin (src/tickets/vanzelf.ts). */
+export const bijGezondheid: ((eerder: Record<string, Status>, checks: Check[]) => void)[] = [];
 /** Na elke gezondheidscontrole. `eerder` = de uitkomst van de vorige keer. */
 export function meldGezondheid(eerder: Record<string, Status>, checks: Check[]) {
-  logGezondheid(eerder, checks); gezondheidTickets(eerder, checks);
+  logGezondheid(eerder, checks); for (const f of bijGezondheid) f(eerder, checks);
   const mis = checks.filter((c) => c.status === "fail");
   if (!mis.length) return afgehandeld("cloud.gezondheid");
   const nieuw = mis.filter((c) => eerder[c.id] !== "fail");

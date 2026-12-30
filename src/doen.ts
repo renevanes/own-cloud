@@ -15,6 +15,7 @@ import { OWNER_ID } from "./users.js";
 import { eigenaarGevraagd } from "./eigenaar/index.js";
 import { wachtOpJa } from "./bewaartermijn/stand.js";
 import { ligtKlaar } from "./opslag/archief/regels.js";
+import { wachtOpJou } from "./tickets/tel.js";
 import { size } from "./bestanden/linkslot.js";
 import { vertrekOpen } from "./vertrek/overdracht.js";
 
@@ -23,7 +24,7 @@ import { vertrekOpen } from "./vertrek/overdracht.js";
  * plek waar je het oplost; hier staat alleen wat er is en waar je heen moet. Wat je niet wilt doen, haal je van de lijst. Een
  * probleem met je cloud kan er niet af: dat gaat vanzelf weg als het is opgelost.
  */
-export interface Ding { id: string; soort: "cloud" | "veilig" | "over" | "mij"; titel: string; uitleg: string; naar: string; /** Van de lijst te halen. */ weg: boolean }
+export interface Ding { id: string; soort: "cloud" | "veilig" | "over" | "mij"; titel: string; uitleg: string; /** Een scherm bij Instellingen, of met een schuine streep ergens anders in de app. */ naar: string; /** Van de lijst te halen. */ weg: boolean }
 
 const sleutel = (userId: number) => `doen_weg:${userId}`;
 const weggehaald = (userId: number): string[] => { try { return JSON.parse(getSetting(sleutel(userId)) ?? "[]"); } catch { return []; } };
@@ -49,6 +50,7 @@ function alles(userId: number): Ding[] {
   if (veilig) uit.push({ id: "mij:veiligwerken", soort: "mij", titel: veilig.afspraken ? "Lees de afspraken over veilig werken" : "Doe de lessen over veilig werken", uitleg: veilig.afspraken ? "Zeg daarna of je akkoord gaat. Het kost een paar minuten." : veilig.lessen === 1 ? "Nog één korte les van een minuut." : `Nog ${veilig.lessen} korte lessen van een minuut.`, naar: "veiligwerken", weg: !veilig.afspraken });
   const helper = userId === OWNER_ID && noodhulpVraagt();
   if (helper) uit.unshift({ id: "veilig:noodhulp", soort: "veilig", titel: `${helper} wil je helpen met het beheer`, uitleg: "Zeg ja of nee. Reageer je niet, dan gaat het beheer na 7 dagen vanzelf open.", naar: "noodhulp", weg: false });
+  uit.push(...wachtOpJou(userId));
   if (vertrekOpen(userId)) uit.push({ id: "cloud:vertrek", soort: "cloud", titel: "Je account wordt gesloten en overgedragen", uitleg: "Bekijk wat er overgaat en zeg of het goed is.", naar: "vertrek", weg: false });
   if (eigenaarGevraagd(userId)) uit.push({ id: "cloud:eigenaar", soort: "cloud", titel: "Je bent gevraagd de cloud over te nemen", uitleg: "Bekijk wat dat betekent en zeg ja of nee.", naar: "eigenaar", weg: false });
   const lijsten = wachtOpJa(userId);

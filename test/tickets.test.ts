@@ -52,7 +52,7 @@ test("melden, oppakken, vragen, oplossen en bevestigen; een ander ziet er niets 
   for (const [m, u, b] of [["GET", "", undefined], ["POST", "/regels", { tekst: "Hoi" }], ["PATCH", "", { stand: "bezig" }], ["POST", "/akkoord", { goed: true }], ["PUT", "/stappen", { stappen: [] }]] as const) await doe(m, `/${t.id}${u}`, b, eva, 404);
   await doe("PATCH", `/${t.id}`, { voorrang: 1 }, tim, 403); await doe("POST", `/${t.id}/regels`, { tekst: "Stiekem", intern: true }, tim, 403); await doe("DELETE", `/${t.id}`, undefined, tim, 403);
 
-  await doe("PATCH", `/${t.id}`, { wie: 1 }, baas); await doe("POST", `/${t.id}/regels`, { tekst: "Alweer die printer", intern: true }, baas); const v = await doe("POST", `/${t.id}/regels`, { tekst: "Staat er een code bij?", daarna: "wacht" }, baas);
+  const haar = standVan(timId).tickets; await doe("PATCH", `/${t.id}`, { wie: 1 }, baas); assert.notEqual(standVan(timId).tickets, haar, "en dat van de melder ook"); await doe("POST", `/${t.id}/regels`, { tekst: "Alweer die printer", intern: true }, baas); const v = await doe("POST", `/${t.id}/regels`, { tekst: "Staat er een code bij?", daarna: "wacht" }, baas);
   assert.deepEqual([v.stand, v.staatStil, v.klaarVoor, v.wie.naam], ["wacht", true, null, v.wie.naam]); assert.equal(v.regels.filter((r: any) => r.soort === "notitie").length, 1);
   const bij = await doe("GET", `/${t.id}`); assert.equal(bij.regels.some((r: any) => r.soort === "notitie"), false, "een notitie ziet de melder nooit"); assert.deepEqual(meldingen(timId, "team.ticket").length, 1); assert.equal((await doe("GET", "/stand")).tel.antwoord, 1);
   const a = await doe("POST", `/${t.id}/regels`, { tekst: "Ja, E42" }); assert.deepEqual([a.stand, a.staatStil], ["bezig", false]); assert.ok(a.klaarVoor);

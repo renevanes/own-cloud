@@ -4,7 +4,7 @@ export const UITLEG = { storing: "Iets doet het niet", vraag: "Iemand heeft iets
 export const TEKEN = { storing: "let-op", vraag: "vraag", probleem: "zoek", wijziging: "gereedschap" };
 export const VOORRANG = { 1: "Direct", 2: "Hoog", 3: "Gewoon", 4: "Laag" };
 export const HAAST = { 1: "Ik kan niet verder", 2: "Het lukt met moeite", 3: "Het kan wachten" };
-export const GEVOLG = { 3: "Alleen voor mij", 2: "Voor een paar mensen", 1: "Voor iedereen" };
+export const GEVOLG = { 3: "Alleen ik", 2: "Een paar mensen", 1: "Iedereen" };
 export const RISICO = { 1: "Klein", 2: "Gemiddeld", 3: "Groot" };
 /** Hoe het ervoor staat, gezien door wie het meldde en door wie het oplost. */
 export const STAND = { nieuw: "Nieuw", bezig: "Bezig", wacht: "Wacht op de melder", extern: "Wacht op een ander", opgelost: "Opgelost", dicht: "Dicht" };

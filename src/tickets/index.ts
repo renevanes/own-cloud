@@ -89,7 +89,7 @@ const leesStap = (s: Stap) => { const n = (x: unknown) => (x == null ? null : s.
 
 const nr = integer(1), ja = { type: "boolean" }, leeg = (n: object) => ({ ...n, type: ["integer", "null"] }), drie = integer(1, 3), dingen = list(object({ soort: string(40), id: string(80) }, ["soort", "id"]), 20), mee = list(object({ soort: { enum: ["bestand", "foto"] }, id: nr }, ["soort", "id"]), 20);
 type Id = { Params: { id: string } };
-const nieuwBody = { titel: string(200), tekst: string(20_000), loket: nr, soort: { enum: SOORTEN }, keuze: leeg(nr), gevolg: drie, haast: drie, antwoorden: list(string(2000), 10), dingen, voor: nr, wie: leeg(nr), hoort_bij: leeg(nr), bijlagen: mee, bron: { enum: ["", "mail", "probleem"] } };
+const nieuwBody = { titel: string(200), tekst: string(20_000), loket: nr, soort: { enum: SOORTEN }, keuze: leeg(nr), gevolg: drie, haast: drie, antwoorden: list(string(2000), 10), dingen, voor: nr, wie: leeg(nr), hoort_bij: leeg(nr), bijlagen: mee, bron: { enum: ["", "mail", "probleem", "api"] } };
 const wijzigBody = { titel: string(200), soort: { enum: SOORTEN }, loket: nr, wie: leeg(nr), gevolg: drie, haast: drie, voorrang: integer(1, 4), stand: { enum: STANDEN }, hoort_bij: leeg(nr), plan_van: leeg(integer()), plan_tot: leeg(integer()), risico: leeg(drie), terugweg: string(5000), oplossing: string(20_000), ook: ja };
 
 export async function ticketRoutes(app: FastifyInstance) {
@@ -131,7 +131,7 @@ export async function ticketRoutes(app: FastifyInstance) {
   });
   app.get<{ Querystring: { soort: string; q?: string } }>("/api/tickets/dingen", { schema: { querystring: object({ soort: string(40), q: string(200) }, ["soort"]) } }, async (req) => ({ items: await zoekDing(uid(req), req.query.soort, req.query.q ?? "") }));
 
-  app.post<{ Body: Nieuw & { bijlagen?: Mee[]; bron?: "" | "mail" | "probleem" } }>("/api/tickets", { schema: { body: object(nieuwBody, ["titel"]) } }, async (req) => {
+  app.post<{ Body: Nieuw & { bijlagen?: Mee[]; bron?: "" | "mail" | "probleem" | "api" } }>("/api/tickets", { schema: { body: object(nieuwBody, ["titel"]) } }, async (req) => {
     begin(); const ik = uid(req), { bijlagen, bron, ...n } = req.body, t = maakTicket(ik, { ...n, dingen: goed(ik, n.dingen ?? []) }, { bron: bron ?? "" });
     if (bijlagen?.length) hang(ik, t, bijlagen, null, false); db.prepare("INSERT OR REPLACE INTO ticket_gezien (ticket_id, user_id, tijd) VALUES (?,?,?)").run(t.id, ik, Date.now()); return heel(ik, rij(t.id)!);
   });

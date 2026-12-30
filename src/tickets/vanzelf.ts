@@ -4,6 +4,7 @@ import { runtime } from "../cluster/runtime.js";
 import { db } from "../db.js";
 import type { Check, Status } from "../health.js";
 import { meld } from "../meldingen/index.js";
+import { bijGezondheid } from "../meldingen/rondes.js";
 import { vertaalBericht } from "../taal/berichten.js";
 import { taalVoor } from "../taal/gebruiker.js";
 import { OWNER_ID } from "../users.js";
@@ -28,6 +29,7 @@ export function gezondheidTickets(eerder: Record<string, Status>, checks: Check[
     }
   } catch (e) { console.error("tickets:", (e as Error).message); } // een ticket mag de controle zelf nooit tegenhouden
 }
+bijGezondheid.push((eerder, checks) => gezondheidTickets(eerder, checks));
 
 /** Elk kwartier. */
 export function ticketRonde(nu = Date.now()) {
