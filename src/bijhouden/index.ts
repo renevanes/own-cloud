@@ -233,7 +233,7 @@ function dubbel(p: PlekRij): number | null {
 export function ontdubbel(p: PlekRij): number {
   if (!p.dubbel || !p.doel) return 0;
   const n = db.prepare(`DELETE FROM events WHERE calendar_id = ? AND user_id = ? AND EXISTS (SELECT 1 FROM events f WHERE f.user_id = events.user_id AND f.calendar_id = ? AND f.uid = ? || events.uid
-    AND f.title = events.title AND f.start = events.start AND f.end = events.end AND f.rrule IS events.rrule AND COALESCE(f.location, '') = COALESCE(events.location, ''))`).run(p.dubbel, p.user_id, p.doel, voorUid(p.doel!)).changes;
+    AND f.title = events.title AND f.start = events.start AND f.all_day = events.all_day AND (f.end = events.end OR (f.all_day = 1 AND MAX(f.end, f.start + 86400000) = MAX(events.end, events.start + 86400000))) AND f.rrule IS events.rrule AND COALESCE(f.location, '') = COALESCE(events.location, ''))`).run(p.dubbel, p.user_id, p.doel, voorUid(p.doel!)).changes;
   zetRij(p, { dubbel: null }); return n;
 }
 

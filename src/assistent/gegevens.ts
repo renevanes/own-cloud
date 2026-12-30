@@ -4,7 +4,7 @@
  * nooit iets wat je zelf niet kunt openen. Het model leest alleen; het kan niets wijzigen of versturen.
  */
 import { db } from "../db.js";
-import { expand, utcToWall, wallToUtc, type EventRow } from "../calendar/recurrence.js";
+import { eindVan, expand, utcToWall, wallToUtc, type EventRow } from "../calendar/recurrence.js";
 import { onderdeelAan } from "../gebruik/index.js";
 import { formatDay, parseDay } from "../taken/store.js";
 import { mijnPostvakken } from "../postvakken/toegang.js";
@@ -105,7 +105,7 @@ export async function verzamel(me: number, vraag: string, o: { tz: string; ruimt
 
   // ───────── Agenda ─────────
   const afspraak = (e: EventRow & { agenda: string }, start: number, gewicht: number) => {
-    const eind = start + (e.end - e.start), hele = !!e.all_day;
+    const eind = start + (eindVan(e) - e.start), hele = !!e.all_day;
     const wanneer = hele ? `${datum(start, "UTC")}${eind - start > DAG ? ` ${zeg("tot en met")} ${datum(eind - DAG, "UTC")}` : ""}, ${zeg("hele dag")}` : `${datum(start)} ${klok(start)} ${zeg("tot")} ${eind - start > DAG ? `${datum(eind)} ` : ""}${klok(eind)}`;
     const extra = [e.location, e.description && stuk(e.description, woorden, 160)].filter(Boolean).join(", ");
     return { tekst: `${wanneer}: ${e.title}${extra ? ` (${extra})` : ""}`, gewicht, volgorde: start, bron: { soort: "agenda" as const, id: e.id, titel: e.title, datum: start, heleDag: hele } };

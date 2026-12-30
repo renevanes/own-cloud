@@ -3,7 +3,7 @@ import type { FastifyInstance } from "fastify";
 import { db } from "../db.js";
 import { requireAuth, uid } from "../auth.js";
 import { OWNER_ID, defaultCalendar, getUser } from "../users.js";
-import { expand, validateRecurrence, type EventRow } from "./recurrence.js";
+import { eindVan, expand, validateRecurrence, type EventRow } from "./recurrence.js";
 import { exportIcs, importIcs } from "./ics.js";
 import { cancelGuests } from "./gasten.js";
 import { verwijderDeel } from "./reeks.js";
@@ -90,7 +90,7 @@ export function calendarRoutes(app: FastifyInstance) {
       const from = Number(req.query.from), to = Number(req.query.to);
       if (!Number.isFinite(from) || !Number.isFinite(to) || to <= from) return reply.code(400).send({ error: "Geef from en to (unix ms)" });
       if (to - from > 400 * 864e5) return reply.code(400).send({ error: "Periode te lang (max. ruim een jaar)" });
-      const rows = db.prepare(`SELECT e.* FROM events e WHERE ${calendarAccessSql("e")} AND ((rrule IS NULL AND start < ? AND MAX(end, start + 1) > ?) OR (rrule IS NOT NULL AND start < ?))`).all(uid(req), uid(req), to, from, to) as EventRow[];
+      const rows = db.prepare(`SELECT e.* FROM events e WHERE ${calendarAccessSql("e")} AND ((rrule IS NULL AND start < ? AND MAX(end, start + CASE all_day WHEN 1 THEN 86400000 ELSE 1 END) > ?) OR (rrule IS NOT NULL AND start < ?))`).all(uid(req), uid(req), to, from, to) as EventRow[];
       const q = plat(req.query.q), daar = req.query.toestel ? agendasVanTelefoon(uid(req), req.query.toestel) : null;
       return rows
         .filter((e) => !daar?.has(e.calendar_id) && (!q || plat(`${e.title} ${e.location ?? ""} ${e.description ?? ""}`).includes(q)))
@@ -101,7 +101,7 @@ export function calendarRoutes(app: FastifyInstance) {
     api.get<{ Params: { id: string } }>("/api/events/:id", async (req, reply) => {
       const e = db.prepare("SELECT * FROM events WHERE id = ?").get(req.params.id) as EventRow | undefined;
       if (e && resourceAccess("calendar", e.calendar_id, uid(req))) reply.header("ETag", revisionTag("event", e.id, e.updated ?? 0));
-      return e && resourceAccess("calendar", e.calendar_id, uid(req)) ? e : reply.code(404).send({ error: "Niet gevonden" });
+      return e && resourceAccess("calendar", e.calendar_id, uid(req)) ? { ...e, end: eindVan(e) } : reply.code(404).send({ error: "Niet gevonden" });
     });
 
     api.post<{ Body: EventInput }>("/api/events", async (req, reply) => {

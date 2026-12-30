@@ -89,21 +89,35 @@ export interface EventRow {
 
 export interface Occurrence extends Omit<EventRow, "exdates"> { occurrence_start: number; occurrence_end: number; recurring: boolean }
 
+/** Zoveel dagen past er hooguit tussen twee keren van een jaarlijkse, maandelijkse, wekelijkse of dagelijkse afspraak. */
+const TUSSEN: Record<string, number> = { YEARLY: 366, MONTHLY: 31, WEEKLY: 7, DAILY: 1 };
+/**
+ * Wanneer één keer klaar is. Andere agenda's leveren soms een einde dat niet kan. Een hele dag die eindigt op de dag dat hij begint, viel hier helemaal
+ * weg. En een verjaardag met een einde van jaren later stond op elke dag van het jaar, één keer voor elk jaar dat hij al meeloopt. Een hele dag duurt
+ * dus minstens die dag, en een keer die langer duurt dan tot ver in de volgende telt als één dag (met een tijd erbij: één uur).
+ */
+export function eindVan(e: Pick<EventRow, "start" | "end" | "all_day" | "rrule">): number {
+  const duur = e.end - e.start, minst = e.all_day ? DAG : 0; if (!(duur >= minst)) return e.start + minst;
+  if (!e.rrule || duur <= 32 * DAG) return e.end;
+  const tussen = (TUSSEN[/FREQ=([A-Z]+)/i.exec(e.rrule)?.[1].toUpperCase() ?? ""] ?? 0) * Number(/INTERVAL=(\d+)/i.exec(e.rrule)?.[1] ?? 1);
+  return duur <= (tussen + 1) * DAG ? e.end : e.start + (e.all_day ? DAG : 36e5);
+}
+
 /**
  * Breidt terugkerende events uit binnen [from, to).
  * Herhaling wordt in lokale wandkloktijd berekend, zodat "elke maandag 09:00"
  * ook na de overgang naar wintertijd om 09:00 blijft.
  */
 export function expand(ev: EventRow, from: number, to: number): Occurrence[] {
-  const dur = ev.end - ev.start, zicht = Math.max(dur, 1); // een afspraak zonder duur valt ook op het randje van een dag nog in beeld
-  const { exdates, ...base } = ev;
+  const end = eindVan(ev), dur = end - ev.start, zicht = Math.max(dur, 1); // een afspraak zonder duur valt ook op het randje van een dag nog in beeld
+  const { exdates, ...rest } = ev, base = { ...rest, end };
   const eens = () => {
-    return ev.start < to && Math.max(ev.end, ev.start + 1) > from ? [{ ...base, occurrence_start: ev.start, occurrence_end: ev.end, recurring: false }] : [];
+    return ev.start < to && Math.max(end, ev.start + 1) > from ? [{ ...base, occurrence_start: ev.start, occurrence_end: end, recurring: false }] : [];
   };
   if (!ev.rrule) return eens();
   const tz = ev.all_day ? "UTC" : ev.tz || "Europe/Amsterdam";
   // Een reeks die al lang voorbij is, hoeft niet uitgerekend of nagekeken te worden.
-  const [, j, m, d] = /UNTIL=(\d{4})(\d\d)(\d\d)/.exec(ev.rrule) ?? []; if (j && Date.UTC(+j, +m - 1, +d + 2) + dur < from && Math.max(ev.end, ev.start + 1) <= from) return [];
+  const [, j, m, d] = /UNTIL=(\d{4})(\d\d)(\d\d)/.exec(ev.rrule) ?? []; if (j && Date.UTC(+j, +m - 1, +d + 2) + dur < from && Math.max(end, ev.start + 1) <= from) return [];
   // Een afspraak van een ander met een herhaling die niet kan, staat er één keer. Anders gaat je hele agenda niet meer open.
   try { validateRecurrence(ev.rrule, tz); } catch { return eens(); }
   const ex = new Set((JSON.parse(exdates || "[]") as number[]));
