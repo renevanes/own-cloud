@@ -15,7 +15,7 @@ test("een postvak van KPN toevoegen, map en periode kiezen, en de mail verschijn
   await expect(form.locator(".error")).toContainText("accepteert dit adres of wachtwoord niet");
   await form.locator("[name=password]").fill("postvak-wachtwoord"); await foto(page, "toevoegen"); await form.locator("button.primary").click();
   const box = page.locator("form[data-source]"); await expect(box).toBeVisible();
-  await expect(box.locator("[name=days]")).toHaveValue("30"); await foto(page, "kiezen");
+  await expect(box.locator("[name=periode]")).toHaveValue("30d"); await foto(page, "kiezen");
   await box.locator("[name=folder]").selectOption("INBOX"); await box.getByRole("button", { name: "Begin met kopiëren" }).click();
   await expect(box.locator("[data-status]")).toContainText("1 mail gekopieerd", { timeout: 15_000 }); await expect(box.locator("[data-status]")).toContainText("Bijgewerkt om"); await foto(page, "bezig");
   await page.goto("/#mail"); await expect(page.locator("#messages")).toContainText("Nieuwe inbox"); await expect(page.locator("#messages")).not.toContainText("Oude inbox");
@@ -35,5 +35,5 @@ test("Microsoft vraagt een app-ID en toont daarna de code; Gmail verwijst naar h
   await form.locator("[name=provider]").selectOption("gmail"); await form.getByRole("link", { name: "Gmail koppelen" }).click();
   await expect(page.locator("#gmailForm")).toBeVisible();
   await page.locator("#gmailMode label", { hasText: "Naast Gmail" }).click(); await page.locator("#gmailForm summary", { hasText: "Wat kopiëren" }).click();
-  await expect(page.locator("[name=scopeDays]")).toHaveValue("30"); await foto(page, "gmail");
+  await expect(page.locator("#gmailPeriode [name=periode]")).toHaveValue("30d"); await foto(page, "gmail");
 });

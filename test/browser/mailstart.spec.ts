@@ -44,7 +44,7 @@ test("naast je oude mail: adres intypen, inloggen, kiezen, en de mail verschijnt
   await expect(dlg.locator("[name=provider]")).toHaveValue("kpn"); await foto(page, "inloggen");
   await dlg.locator("[name=password]").fill("fout"); await dlg.getByRole("button", { name: "Verbinden" }).click(); await expect(dlg.locator(".error")).toContainText("accepteert dit adres of wachtwoord niet");
   await dlg.locator("[name=password]").fill("postvak-wachtwoord"); await dlg.getByRole("button", { name: "Verbinden" }).click();
-  await expect(dlg.locator("[name=days][value='30']")).toBeChecked(); await expect(dlg.locator("[name=apart][value='1']")).toBeChecked(); await foto(page, "kiezen"); expect(await past(page)).toBe(true);
+  await expect(dlg.locator("[name=periode]")).toHaveValue("30d"); await expect(dlg.locator("[name=apart][value='1']")).toBeChecked(); await foto(page, "kiezen"); expect(await past(page)).toBe(true);
   await dlg.getByRole("button", { name: "Begin met ophalen" }).click(); await expect(dlg.locator("[data-stand]")).toContainText("2 mails opgehaald", { timeout: 15_000 }); await foto(page, "gelukt");
   await dlg.getByRole("button", { name: "Naar je mail" }).click(); await expect(page.locator("#messages")).toContainText("Nieuwe inbox"); await expect(page.locator("#messages .mailstart")).toHaveCount(0);
 });
@@ -53,7 +53,7 @@ test("overstappen geeft een verhuisplan dat je later weer opent", async ({ page 
   await page.goto("/#instellingen/mailstart"); const dlg = page.locator("#mailstartDlg"), sec = page.locator('[data-blok="mailstart"]');
   await sec.locator('[data-doel="over"]').click(); await dlg.locator("[name=address]").fill("rene@kpnmail.nl"); await dlg.getByRole("button", { name: "Verder" }).click();
   await dlg.locator("[name=password]").fill("postvak-wachtwoord"); await dlg.getByRole("button", { name: "Verbinden" }).click();
-  await expect(dlg.locator("[name=days][value='0']")).toBeChecked(); await dlg.getByRole("button", { name: "Begin met ophalen" }).click();
+  await expect(dlg.locator("[name=periode]")).toHaveValue("alles"); await dlg.getByRole("button", { name: "Begin met ophalen" }).click();
   await expect(dlg.locator(".start-plan li")).toHaveCount(6); await expect(dlg.locator(".start-plan li").first()).toHaveClass("af", { timeout: 15_000 });
   await expect(dlg.locator('[data-stap="doorsturen"]')).toBeDisabled(); await expect(dlg).toContainText("Kan pas als mail van buiten hier aankomt");
   await dlg.locator('[data-stap="adressen"]').check(); await expect(dlg.locator("[data-kop]")).toContainText("2 van 6 klaar"); await foto(page, "plan"); expect(await past(page)).toBe(true);

@@ -10,6 +10,7 @@ import { isNotLeader } from "../cluster/fence.js";
 import { runtime } from "../cluster/runtime.js";
 import { OWNER_ID } from "../users.js";
 import { mailSettings } from "../mail/instellingen.js";
+import type { Periode } from "../mail/periode.js";
 import { haalOp } from "../veiligophalen.js";
 
 /**
@@ -22,7 +23,7 @@ import { haalOp } from "../veiligophalen.js";
  */
 
 /** Wat er gekopieerd wordt: hoe ver terug (0 = alles) en eventueel één label. `since` ligt vast vanaf het moment van kiezen. */
-export interface GmailScope { days: number; since: number | null; label: string }
+export interface GmailScope extends Periode { label: string }
 export const ALLES: GmailScope = { days: 0, since: null, label: "" };
 /** Voor wie nog niets koos: klein beginnen. */
 export const START_DAYS = 30;

@@ -1,17 +1,18 @@
 import { icoon } from "/shared/iconen.js";
-import { inlogVelden, mapNaam, microsoftCode, PERIODS, wachtOpMicrosoft } from "./kopie.js";
+import { periodeKeuze } from "/shared/periodekeuze.js";
+import { bronPeriode, inlogVelden, mapNaam, microsoftCode, wachtOpMicrosoft } from "./kopie.js";
 
 /** Waarvoor je deze mailbox wilt gebruiken. `haal` = wat er dan vast is ingevuld bij het ophalen van een ander postvak. */
 const DOELEN = {
   nieuw: { icoon: "plus", titel: "Nieuw e-mailadres", sub: "Begin met een schoon postvak" },
-  naast: { icoon: "wissel", titel: "Naast je oude mail", sub: "Alles hier lezen, daar verandert niets", haal: { days: 30, apart: true } },
-  over: { icoon: "verhuis", titel: "Helemaal overstappen", sub: "Alles mee, stap voor stap", haal: { days: 0, apart: false } },
-  eenkeer: { icoon: "ophalen", titel: "Eén keer ophalen", sub: "Een kopie van nu, daarna stopt het", haal: { days: 0, apart: false, once: true } },
+  naast: { icoon: "wissel", titel: "Naast je oude mail", sub: "Alles hier lezen, daar verandert niets", haal: { periode: "30d", apart: true } },
+  over: { icoon: "verhuis", titel: "Helemaal overstappen", sub: "Alles mee, stap voor stap", haal: { periode: "alles", apart: false } },
+  eenkeer: { icoon: "ophalen", titel: "Eén keer ophalen", sub: "Een kopie van nu, daarna stopt het", haal: { periode: "alles", apart: false, once: true } },
   bestand: { icoon: "bestand", titel: "Uit een bestand", sub: "Google, Apple, Thunderbird, Proton" },
   samen: { icoon: "personen", titel: "Samen een postvak", sub: "Eén adres voor meer mensen" },
-  klein: { icoon: "zoek", titel: "Eerst klein proberen", sub: "Alleen de inbox van de laatste 30 dagen", haal: { days: 30, apart: true, folder: "INBOX" } },
-  oud: { icoon: "archief", titel: "Oud postvak bewaren", sub: "Alles veilig hier, dan kan het oude weg", haal: { days: 0, apart: true, once: true } },
-  gezin: { icoon: "persoon", titel: "Voor een gezinslid", sub: "Hun oude mail in een eigen postvak", haal: { days: 0, apart: true, voor: true } },
+  klein: { icoon: "zoek", titel: "Eerst klein proberen", sub: "Alleen de inbox van de laatste 30 dagen", haal: { periode: "30d", apart: true, folder: "INBOX" } },
+  oud: { icoon: "archief", titel: "Oud postvak bewaren", sub: "Alles veilig hier, dan kan het oude weg", haal: { periode: "alles", apart: true, once: true } },
+  gezin: { icoon: "persoon", titel: "Voor een gezinslid", sub: "Hun oude mail in een eigen postvak", haal: { periode: "alles", apart: true, voor: true } },
   doorsturen: { icoon: "doorsturen", titel: "Laten doorsturen", sub: "Je oude adres stuurt nieuwe mail hierheen" },
   domein: { icoon: "wereld", titel: "Je eigen domein", sub: "Je adres houden, alleen de plek verandert" },
   programma: { icoon: "computer", titel: "In een mailprogramma", sub: "Outlook, Thunderbird of Apple Mail" },
@@ -208,16 +209,19 @@ export function createMailstart({ api, me, esc, section, metTerugknop, reloadMai
     const mensen = haal.voor ? ((await api("/api/postvakken").catch(() => null))?.people ?? []) : [];
     if (!staat()) return;
     const map = w.folders.find((x) => x.toUpperCase() === haal.folder) ?? "", keuze = (naam, opties, nu) => `<div class="seg">${opties.map(([v, t]) => `<label><input type="radio" name="${naam}" value="${v}" ${v === nu ? "checked" : ""}> ${t}</label>`).join("")}</div>`;
-    scherm("Wat neem je mee?", `<form><fieldset><legend>Hoe ver terug</legend>${keuze("days", PERIODS, haal.days)}</fieldset>
+    scherm("Wat neem je mee?", `<form><div data-periode></div>
       ${haal.voor ? `<label>Voor wie<select name="wie">${mensen.map((m) => `<option value="${m.id}" ${m === mensen[1] ? "selected" : ""}>${esc(m.name)}</option>`).join("")}</select></label><small>Alleen deze persoon kan het lezen.${mensen.length < 2 ? " Nodig je gezinslid eerst uit bij Gebruikers; je kunt het postvak ook later delen." : ""}</small>`
         : `<fieldset><legend>Waar komt het</legend>${keuze("apart", [["", "Bij mijn mail"], ["1", "In een eigen postvak"]], haal.apart ? "1" : "")}</fieldset>`}
       <details ${map ? "open" : ""}><summary>Alleen één map</summary><label>Map<select name="folder"><option value="">Alle mappen</option>${w.folders.map((x) => `<option value="${esc(x)}" ${x === map ? "selected" : ""}>${esc(mapNaam(x))}</option>`).join("")}</select></label></details>
       ${haal.once ? '<p class="muted">Zodra alles binnen is, stopt het en wordt je wachtwoord gewist.</p>' : ""}${knoppen("Begin met ophalen")}</form>`);
-    const form = dlg.querySelector("form"), f = form.elements;
+    const form = dlg.querySelector("form"), f = form.elements, plek = form.querySelector("[data-periode]"), eigen = !!info.eigenPeriode, folder = () => f.folder.value;
+    const periode = w.gmail ? periodeKeuze(plek, { periode: haal.periode, eigen, gmail: true, schat: (k) => api("/api/gmail/schatting", { method: "POST", body: { address: w.address, password: w.gmail, scope: { ...k, label: folder() } } }) })
+      : bronPeriode(plek, { id: w.id, periode: haal.periode }, { api, folder, eigen, nieuw: true });
+    f.folder.addEventListener("change", periode.opnieuw);
     form.onsubmit = (e) => { e.preventDefault(); doe(async () => {
-      const days = Number(f.days.value), apart = haal.voor || f.apart.value === "1", folder = f.folder.value, id = w.gmail ? "gmail" : w.id;
-      if (w.gmail) await api("/api/gmail", { method: "PUT", body: { mode: "naast", address: w.address, password: w.gmail, scope: { days, label: folder }, apart } });
-      else await api(`/api/mail-kopie/${id}`, { method: "PATCH", body: { on: true, days, folder, apart, once: !!haal.once, ...(haal.voor ? { members: [Number(f.wie.value)] } : {}) } });
+      const k = periode.waarde(), apart = haal.voor || f.apart.value === "1", map = folder(), id = w.gmail ? "gmail" : w.id;
+      if (w.gmail) await api("/api/gmail", { method: "PUT", body: { mode: "naast", address: w.address, password: w.gmail, scope: { ...k, label: map }, apart } });
+      else await api(`/api/mail-kopie/${id}`, { method: "PATCH", body: { on: true, ...k, folder: map, apart, once: !!haal.once, ...(haal.voor ? { members: [Number(f.wie.value)] } : {}) } });
       await postvakken.load();
       if (w.doel === "over") { info = await api(`/api/mail-start/plan/${id}`, { method: "PUT", body: { done: [] } }); plan(id); } else bezig(id);
     }); };

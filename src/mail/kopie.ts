@@ -12,6 +12,7 @@ import { PROEF_UITLEG, proefHoudtMailTegen } from "./bereik.js";
 import { MicrosoftError, microsoftAppId, refreshLogin, type Tokens } from "./microsoft.js";
 import { gmailLabelListToOptions } from "../import/gmail.js";
 import { boxDone, connectImap, pullBox, selectable, sinceDays, storageFull, type BoxState } from "./ophalen.js";
+import type { Periode } from "./periode.js";
 import { OWNER_ID } from "../users.js";
 
 /**
@@ -25,7 +26,7 @@ import { OWNER_ID } from "../users.js";
 export interface Bron {
   id: string; provider: string; address: string; host: string;
   user: string; password?: string;
-  on: boolean; days: number; since: number | null;
+  on: boolean; days: number; since: number | null; gekozen?: Periode["gekozen"];
   /** Leeg = alle mappen. */
   folder: string;
   folders: string[];

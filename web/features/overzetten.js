@@ -1,4 +1,6 @@
 import { icoon } from "/shared/iconen.js";
+import { vanDagen } from "/shared/periode.js";
+import { periodeKeuze } from "/shared/periodekeuze.js";
 import { bytes } from "/shared/weergave.js";
 import { foldSections } from "./fold.js";
 import { melding } from "./melding.js";
@@ -20,7 +22,7 @@ const JAREN = 5;
 export function createOverzetten({ api, esc, section, metTerugknop, houdBij }, { mailstart }) {
   const root = section("overzetten", "Wat mist er nog?"), fold = { open: "Nog te doen" }, dlg = document.createElement("dialog");
   dlg.className = "dlg overzetten-dlg"; dlg.id = "overzettenDlg"; document.body.append(dlg);
-  let info = null, vorige = "", open = null, wacht = false;
+  let info = null, vorige = "", open = null, wacht = false, keuze = null;
   const nf = (n) => Number(n).toLocaleString("nl-NL"), mails = (n) => `${nf(n)} ${n === 1 ? "mail" : "mails"}`;
   const bronVan = (id) => info.bronnen.find((s) => s.id === id);
   const bezig = (s) => s.on && !s.complete && !s.error;
@@ -73,7 +75,7 @@ export function createOverzetten({ api, esc, section, metTerugknop, houdBij }, {
   // ───────── Eén postvak: per jaar ─────────
   const jaarRij = (naam, h, t) => `<li><span>${esc(naam)}</span>${balk(h, t)}<small>${nf(h)} van ${nf(t)}</small></li>`;
   function tekenPostvak() {
-    const s = bronVan(open); if (!s) return dlg.close();
+    keuze = null; const s = bronVan(open); if (!s) return dlg.close();
     const t = s.telling, eerste = t?.jaren.slice(0, JAREN) ?? [], rest = t?.jaren.slice(JAREN) ?? [], som = (k) => rest.reduce((n, j) => n + j[k], 0);
     const past = t && t.bytes * 1.2 < info.vrij, kan = t && mist(s) > 0 && !bezig(s) && !s.finished;
     dlg.innerHTML = `<div class="row"><h2 class="grow">${esc(s.address)}</h2><button type="button" class="ghost" data-dicht>Sluiten</button></div>
@@ -83,25 +85,36 @@ export function createOverzetten({ api, esc, section, metTerugknop, houdBij }, {
       ${bezig(s) ? '<p class="muted">Je kunt dit sluiten. Het gaat vanzelf door.</p>' : ""}
       ${s.failed ? `<p class="muted">${s.failed === 1 ? "1 mail was niet te lezen en is overgeslagen." : `${nf(s.failed)} mails waren niet te lezen en zijn overgeslagen.`}</p>` : ""}
       <p class="muted">Prullenbak en ongewenste mail tellen niet mee.</p><p class="error" role="alert"></p>
-      <div class="row-actions">${kan && past ? '<button type="button" class="primary" data-haal="0">Alles ophalen</button>' : ""}${kan && s.days && s.days < 365 ? '<button type="button" class="ghost" data-haal="365">Laatste jaar ophalen</button>' : ""}<button type="button" class="ghost" data-instel>Instellingen</button></div>`;
+      <div class="row-actions">${kan && past ? '<button type="button" class="primary" data-haal>Alles ophalen</button>' : ""}${kan && s.days ? '<button type="button" class="ghost" data-kies>Andere periode</button>' : ""}<button type="button" class="ghost" data-instel>Instellingen</button></div>`;
   }
-  async function haal(knop) {
-    const s = bronVan(open), days = Number(knop.dataset.haal);
+  function tekenPeriode() {
+    const s = bronVan(open), gmail = s.id === "gmail";
+    dlg.innerHTML = `<div class="row"><h2 class="grow">Andere periode</h2><button type="button" class="ghost" data-dicht>Sluiten</button></div><p class="muted">${esc(s.address)}</p>
+      <form><div data-periode></div><div class="row-actions"><button class="primary">Ophalen</button><button type="button" class="ghost" data-terug>Terug</button></div></form>`;
+    keuze = periodeKeuze(dlg.querySelector("[data-periode]"), { periode: s.periode ?? vanDagen(s.days), since: s.since, eigen: s.periode !== undefined, gmail,
+      schat: (k) => (gmail ? api("/api/gmail/schatting", { method: "POST", body: { scope: { ...k, label: "" } } }) : api(`/api/mail-kopie/${s.id}/schatting`, { method: "POST", body: { ...k, folder: "" } })) });
+    dlg.querySelector("form").onsubmit = (e) => { e.preventDefault(); void haal(keuze.waarde()); };
+  }
+  async function haal(k) {
+    const s = bronVan(open);
     dlg.querySelectorAll("button").forEach((b) => (b.disabled = true)); wacht = true;
     let fout = "";
     try {
-      if (s.id === "gmail") await api("/api/gmail", { method: "PUT", body: { scope: { days, label: "" } } });
-      else await api(`/api/mail-kopie/${s.id}`, { method: "PATCH", body: { on: true, days, folder: "" } });
+      if (s.id === "gmail") await api("/api/gmail", { method: "PUT", body: { scope: { ...k, label: "" } } });
+      else await api(`/api/mail-kopie/${s.id}`, { method: "PATCH", body: { on: true, ...k, folder: "" } });
     } catch (e) { fout = e.message; }
     wacht = false; await laad().catch(() => {});
     if (!dlg.open) return;
     tekenPostvak(); dlg.querySelector(".error[role=alert]").textContent = fout;
   }
   const toon = (id) => { open = id; tekenPostvak(); dlg.showModal(); metTerugknop(dlg); };
-  dlg.addEventListener("close", () => { open = null; dlg.innerHTML = ""; });
+  dlg.addEventListener("close", () => { open = keuze = null; dlg.innerHTML = ""; });
   dlg.onclick = (e) => {
     const b = e.target.closest("button"); if (!b) return;
-    if (b.dataset.haal) return haal(b);
+    if (b.type === "submit") return; // het formulier kijkt de periode eerst na
+    if ("haal" in b.dataset) return haal({ days: 0 });
+    if ("kies" in b.dataset) return tekenPeriode();
+    if ("terug" in b.dataset) return tekenPostvak();
     if ("instel" in b.dataset) { const hash = open === "gmail" ? "instellingen/gmail" : "instellingen/mailkopie"; addEventListener("popstate", () => setTimeout(() => { location.hash = hash; }), { once: true }); }
     dlg.close();
   };
@@ -124,7 +137,7 @@ export function createOverzetten({ api, esc, section, metTerugknop, houdBij }, {
     info = nieuw;
     // Alleen opnieuw tekenen als er iets anders staat; de vrije ruimte schommelt altijd een beetje.
     const nu = JSON.stringify({ ...info, vrij: 0 }); if (nu === vorige) return;
-    vorige = nu; teken(); if (dlg.open) tekenPostvak();
+    vorige = nu; teken(); if (dlg.open && !keuze) tekenPostvak(); // een periode die je aan het kiezen bent, blijft staan
   }
   houdBij("overzetten", async () => { await laad(); return info.bronnen.some((s) => bezig(s) || s.telt); });
   return { show: async (naam) => {
