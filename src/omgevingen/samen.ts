@@ -8,7 +8,7 @@ import { plekVan, type DingSoort } from "./index.js";
 import type { SharedKind } from "../delen/toegang.js";
 
 /** Wat je kunt delen, met hoe het bij delen heet. */
-const KINDS: [DingSoort, SharedKind][] = [["bestand", "file"], ["agenda", "calendar"], ["takenlijst", "tasklist"], ["album", "album"], ["adresboek", "addressbook"]];
+const KINDS: [DingSoort, SharedKind][] = [["bestand", "file"], ["agenda", "calendar"], ["takenlijst", "tasklist"], ["album", "album"], ["adresboek", "addressbook"], ["wiki", "wiki"]];
 
 export function samen(me: number, omgeving: number) {
   const naam = (id: number) => getUser(id)?.name ?? "", mensen = new Map<number, { id: number; naam: string; gast: boolean; dingen: string[] }>();

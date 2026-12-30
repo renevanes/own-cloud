@@ -71,6 +71,7 @@ import { stop as stopScanner } from "./virus/clamav.js";
 import { drainVirus, teDoen, virusRonde } from "./virus/ronde.js";
 import { ruimVondsten } from "./virus/routes.js";
 import { contactRonde } from "./werk/klanten.js";
+import { ruimWiki } from "./wiki/index.js";
 import { weekRonde } from "./werk/week.js";
 
 export function vasteRondes(app: FastifyInstance) {
@@ -121,6 +122,7 @@ export function vasteRondes(app: FastifyInstance) {
   elke(app, UUR, "taken opruimen", () => purgeTaken());
   elke(app, UUR, "kluis opruimen", () => purgeKluis());
   elke(app, UUR, "chat opruimen", () => ruimChat());
+  elke(app, UUR, "wiki opruimen", () => ruimWiki());
   elke(app, UUR, "verplaatst", () => ruimVerplaatst());
   elke(app, UUR, "back-ups van apps", () => purgeAppbackups());
   elke(app, UUR, "nabestaanden", () => nabestaandenRonde());

@@ -52,6 +52,10 @@ const selections = {
   snoozed: "SELECT * FROM mail_snooze WHERE user_id=?",
   invitations: "SELECT * FROM mail_invites WHERE user_id=?",
   notes: "SELECT id,title,body,pinned,created,updated,deleted_at FROM user_notes WHERE user_id=? ORDER BY id",
+  wikiSpaces: "SELECT id,name,uitleg,gemaakt FROM wiki_ruimtes WHERE user_id=? AND deleted_at IS NULL ORDER BY id",
+  wikiPages: "SELECT p.id,p.ruimte_id,p.boven,p.plek,p.titel,p.tekst,p.labels,p.sjabloon,p.gemaakt,p.gewijzigd FROM wiki_paginas p JOIN wiki_ruimtes r ON r.id=p.ruimte_id WHERE r.user_id=? AND r.deleted_at IS NULL AND p.deleted_at IS NULL ORDER BY p.ruimte_id,p.id",
+  wikiAttachments: "SELECT b.id,b.pagina_id,b.file_id,b.naam FROM wiki_bijlagen b JOIN wiki_paginas p ON p.id=b.pagina_id JOIN wiki_ruimtes r ON r.id=p.ruimte_id WHERE r.user_id=? ORDER BY b.id",
+  wikiComments: "SELECT c.pagina_id,c.maker,c.tekst,c.citaat,c.gemaakt FROM wiki_reacties c JOIN wiki_paginas p ON p.id=c.pagina_id JOIN wiki_ruimtes r ON r.id=p.ruimte_id WHERE r.user_id=? ORDER BY c.id",
   taskLists: "SELECT id,name,created FROM task_lists WHERE user_id=? ORDER BY id",
   // Gesprekken waar je in zit, met wat je daar nu ziet: dus ook wat anderen aan je schreven.
   chatMessages: `SELECT g.id AS gesprek,g.soort,g.naam,b.nr,b.user_id AS van_id,COALESCE((SELECT COALESCE(NULLIF(name,''),localpart) FROM users u WHERE u.id=b.user_id),(SELECT value FROM settings WHERE key='owner_name' AND b.user_id=COALESCE((SELECT value+0 FROM settings WHERE key='owner_id'),1))) AS van,b.user_id=l.user_id AS ik,b.tekst,b.antwoord_op,b.gemaakt,b.gewijzigd,(SELECT group_concat(naam,', ') FROM chat_bijlagen WHERE bericht_id=b.id) AS bijlagen
