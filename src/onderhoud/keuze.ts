@@ -17,9 +17,9 @@ const vraagNu = ({ sleutel }: Rij) => {
   const id = sleutel?.replace(/^vraag:/, "").replace(/:\d+$/, ""), q = vragen({ getSetting, setSettingRaw: () => {} }).find((x) => x.id === id);
   return !q ? { klaar: true, tekst: "Je antwoord is niet meer nodig." } : !q.antwoord ? { klaar: false, tekst: "Je cloud wacht op je antwoord." } : { klaar: true, tekst: q.antwoord === "ja" ? "Je zei al ja." : "Je zei al nee." };
 };
-registreerSoort({ id: "cloud.vraag", onderdeel: "cloud", naam: "Je cloud vraagt of iets mag", uitleg: "Alleen voor onderhoud waarvan je koos dat je cloud het eerst vraagt.", eigenaar: true,
+registreerSoort({ id: "cloud.vraag", onderdeel: "cloud", naam: "Je cloud vraagt of iets mag", uitleg: "Alleen voor onderhoud waarvan je koos dat je cloud het eerst vraagt.", eigenaar: true, techniek: true,
   doen: ["Lees wat je cloud wil doen.", "Zeg ja of nee. Bij de vraag staat of hij ook zonder antwoord verdergaat."], knop: "Antwoord geven", nu: vraagNu });
-registreerSoort({ id: "cloud.onderhoud", onderdeel: "cloud", naam: "Je cloud deed zelf onderhoud", uitleg: "Alleen voor onderhoud waarvan je koos dat je er bericht van wilt.", eigenaar: true, standaard: { belang: "stil" },
+registreerSoort({ id: "cloud.onderhoud", onderdeel: "cloud", naam: "Je cloud deed zelf onderhoud", uitleg: "Alleen voor onderhoud waarvan je koos dat je er bericht van wilt.", eigenaar: true, techniek: true, standaard: { belang: "stil" },
   doen: ["Je hoeft niets te doen, het is al gebeurd.", "Wil je dat je cloud dit eerst vraagt, of er niets over zegt? Dat kies je bij Wat je cloud zelf doet."], knop: "Naar Bewaking" });
 
 export type Stand = "regel" | "ingrepen" | "alles";
@@ -85,7 +85,7 @@ export function mag(b: Bron, actie: VraagId, v: { sleutel: string; titel: string
   if (q && !q.antwoord && v.altijd && !q.altijd) { q.altijd = true; q.tekst = v.tekst; zetVragen(b, alle); }
   if (q) return q.antwoord ? q.antwoord === "ja" : k.na > 0 && nu - q.sinds >= k.na * UUR;
   zetVragen(b, [...alle.filter((x) => nu - x.sinds < BEWAAR && !(actie === "bijwerken" && x.actie === actie)), { id, actie, titel: v.titel, tekst: v.tekst, sinds: nu, ...(v.altijd ? { altijd: true } : {}) }]);
-  meld(OWNER_ID, "cloud.vraag", { titel: v.titel, tekst: v.tekst, link: "instellingen/vanzelf", sleutel: `vraag:${id}:${nu}` });
+  meld(OWNER_ID, "cloud.vraag", { titel: v.titel, tekst: v.tekst, link: "instellingen/vanzelf", sleutel: `vraag:${id}:${nu}`, nietDelen: actie === "wissen" || v.altijd });
   return false;
 }
 export function antwoord(b: Bron, id: string, ja: boolean): Vraag | null {

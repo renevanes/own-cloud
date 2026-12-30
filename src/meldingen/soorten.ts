@@ -40,6 +40,8 @@ export interface Soort {
   opties?: Optie[]; standaard?: Partial<Keuze>;
   /** Gaat over het beheer van de cloud: alleen voor de eigenaar. */
   eigenaar?: boolean;
+  /** Ook voor wie het technisch beheer doet (src/techniek). */
+  techniek?: boolean;
   /** Hoort bij een onderdeel dat uit kan staan (src/gebruik): dan is er ook niets in te stellen. */
   deel?: string;
   /** Gaat over één ding (een mail, een afspraak, een factuur): een tik opent dat meteen. Anders opent het venster met uitleg (details.ts). */
@@ -62,6 +64,10 @@ export function registreerSoort(s: Aanmelding) {
   if (alle.has(s.id)) throw new Error(`Soort bestaat al: ${s.id}`);
   alle.set(s.id, s);
 }
+/** Wie er naast de eigenaar meldingen over de techniek krijgt; src/techniek vult dit in, zodat dit bestand niets van rechten hoeft te weten. */
+export const techniek: { wie: () => number[] } = { wie: () => [] };
+/** Is deze soort er voor deze persoon? */
+export const voorWie = (s: Soort, id: number) => !s.eigenaar || id === OWNER_ID || (!!s.techniek && techniek.wie().includes(id));
 export const soort = (id: string) => alle.get(id);
 export const soorten = () => [...alle.values()];
 export const standaard = (s: Soort): Keuze => ({ ...BASIS, ...s.standaard });
@@ -85,7 +91,7 @@ registreerSoort({ id: "delen.ingetrokken", onderdeel: "delen", naam: "De eigenaa
 registreerSoort({ id: "delen.link", onderdeel: "delen", naam: "Je deellink is geopend", uitleg: "Hooguit één keer per dag voor elke link.", standaard: { telefoon: false, computer: false, belang: "stil" },
   doen: ["Verwachtte je dit? Dan hoef je niets te doen.", "Verwachtte je dit niet? Zoek het bestand op, kies Delen en haal de link weg."], knop: "Naar het bestand" });
 registreerSoort({ id: "delen.ontvangen", onderdeel: "delen", naam: "Iemand stuurt je bestanden", uitleg: "Via een link die jij daarvoor maakte. Hooguit één keer per uur voor elke afzender.", direct: true });
-registreerSoort({ id: "cloud.gezondheid", onderdeel: "cloud", naam: "Er is iets mis met je cloud", uitleg: "Bijvoorbeeld als de back-up niet lukt.",
+registreerSoort({ id: "cloud.gezondheid", onderdeel: "cloud", naam: "Er is iets mis met je cloud", uitleg: "Bijvoorbeeld als de back-up niet lukt.", techniek: true,
   doen: (m) => (m.user_id === OWNER_ID ? ["Open Gezondheid. Daar staat bij elk punt wat je kunt doen."] : ["Je hoeft niets te doen. De eigenaar van de cloud krijgt deze melding ook en ziet wat er mis is.", "Merk je dat iets niet werkt? Vertel de eigenaar dan wat je ziet."]), knop: "Naar Gezondheid" });
 registreerSoort({ id: "cloud.storing", onderdeel: "cloud", naam: "Je cloud is of was niet bereikbaar", uitleg: "Je telefoon merkt zelf dat je cloud langer dan een half uur niet te bereiken is. Werkt hij weer, dan lees je hoe lang het duurde.", eigenaar: true,
   doen: ["Je hoeft niets te doen. Je cloud werkt weer.", "Gebeurt dit vaker? Kijk bij Bewaking hoe druk hij het had op dat moment, of bij Gezondheid of er iets mis is."], knop: "Naar Bewaking" });

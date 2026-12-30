@@ -46,3 +46,9 @@ test("wat alleen voor de eigenaar is, ziet een ander niet", () => {
   const geheim = alles.filter((w) => w.als.includes("eigenaar"));
   for (const w of geheim.slice(0, 40)) assert.ok(!zoekWijzer(w.titel, lid, true).some((x) => x.w.als.includes("eigenaar")), w.titel);
 });
+
+test("technisch beheer: de eigenaar vindt waar hij het geeft, de beheerder wat hij kan doen, en een ander niets", () => {
+  const van = (k: object) => wijzers({ ...lid, ...k }).filter((w) => w.naar === "#instellingen/techniek" && w.soort !== "hulp").map((w) => w.titel), baas = van({ eigenaar: true, techniek: true }), beheer = van({ techniek: true });
+  assert.ok(baas.includes("Wat het extra mag kosten") && !baas.includes("Servers") && !baas.includes("Versie"), baas.join(", ")); assert.ok(beheer.includes("Versie") && beheer.includes("Servers") && !beheer.includes("Wat het extra mag kosten"), beheer.join(", "));
+  assert.deepEqual(van({}).filter((t) => t !== "Wie het technisch beheer doet"), []);
+});
