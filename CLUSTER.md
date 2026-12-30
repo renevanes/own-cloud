@@ -72,6 +72,10 @@ stopt). Code, schermen en taken nemen dus nooit een vaste indeling aan.
   leider. Anders zou de cloud juist stilvallen als de reserve of de scheidsrechter wegvalt. Verandert de indeling, dan telt de vorige groep mee tot genoeg
   servers de nieuwe kennen, ook na een herstart, zodat er nooit twee leiders zijn. Een geplande wissel (bijwerken, verhuizen, Hoofdcloud maken) kan ook met twee
   servers: het doel stemt dan alvast mee.
+- **Wat een scheidsrechter kan** (`src/cluster/bewezen.ts`): stemmen, zeggen hoe het gaat, en mail aannemen als je servers er even niet zijn. Hij kent de clustersleutel, want zonder die
+  kan hij geen bericht lezen. Een server met gegevens neemt een wijziging, een bestand, een update of een vraag om een stem alleen aan met een bewijs dat je maakt met de hoofdsleutel
+  (`transport.ts`, kop `x-eigen-bewijs`), en die heeft een scheidsrechter niet. Een nieuw soort bericht vraagt dus vanzelf om dat bewijs; mag een scheidsrechter het ook sturen, zet het dan
+  in `VRIJ`. Zolang een andere server met gegevens nog op een versie draait die het bewijs niet kent, telt een bericht zonder ook; dat vragen de servers elkaar zelf (`Ouderen`).
 - **Wie het overneemt** (`opvolger.ts`): de dataserver die antwoordt en het meest bij is, niet de eerste in de lijst.
 - **Een opslag die het niet doet** houdt niets tegen: een nieuwe server start via een andere (`startopslag.ts`), een nieuwe leider wacht er hooguit 15 seconden op
   (`hoever.ts`), schijfruimte vrijmaken en back-ups gaan door met de rest, en oude wijzigingen blijven er niet eindeloos voor staan (`snoeien.ts`): na 100.000 krijgt
