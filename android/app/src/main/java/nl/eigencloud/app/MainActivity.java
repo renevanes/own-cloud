@@ -340,7 +340,7 @@ public final class MainActivity extends Scherm {
             g = null;
             for (Kastje.Gevonden x : Kastje.zoek(this, 5_000, false, x -> vinger == null || x.vinger.equals(vinger), null)) if (vinger == null || x.vinger.equals(vinger)) g = x;
         }
-        if (g == null) throw new IOException("De app vindt je kastje niet. Staat het aan, en zit deze telefoon op de wifi van thuis?");
+        if (g == null) throw new IOException("De app vindt je kastje niet. Staat het aan, zit het met een netwerkkabel aan je router, en zit deze telefoon op de wifi van thuis?");
         Kastje.Gevonden dit = g;
         main.post(() -> kastjeVraag(dit, vinger != null));
     }
