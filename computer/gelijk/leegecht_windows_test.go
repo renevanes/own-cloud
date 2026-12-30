@@ -27,7 +27,7 @@ func elders(t *testing.T, opdracht string, a ...any) string {
 	}
 	return strings.TrimSpace(string(b))
 }
-func vrij(t *testing.T, pad string) (n uint64) {
+func schijfruimte(t *testing.T, pad string) (n uint64) {
 	if err := windows.GetDiskFreeSpaceEx(tekst(pad), &n, nil, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -128,7 +128,7 @@ func TestHonderdGigabyte(t *testing.T) {
 		x.c.rijen[id] = r
 	}
 	x.maakLicht()
-	voor := vrij(t, x.pad)
+	voor := schijfruimte(t, x.pad)
 	for range 5 {
 		x.doe(x.ronde())
 	}
@@ -138,7 +138,7 @@ func TestHonderdGigabyte(t *testing.T) {
 	if d, err := os.Stat(x.naar("Films 3/deel 3.mp4")); err != nil || d.Size() != 50_000_000 {
 		t.Fatal(d, err)
 	}
-	if na := vrij(t, x.pad); na+50_000_000 < voor {
+	if na := schijfruimte(t, x.pad); na+50_000_000 < voor {
 		t.Fatalf("100 GB zichtbaar kost %d MB", (voor-na)/1e6)
 	}
 }
