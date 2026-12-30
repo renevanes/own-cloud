@@ -26,7 +26,7 @@ const { EncryptStream } = await import("../src/cluster/crypto.js");
 const { FsStore } = await import("../src/cluster/stores.js");
 const { storeRawMessage } = await import("../src/mail/store.js");
 const { vergeetLijst } = await import("../src/zekerheid/thuiskopie.js");
-const { telefoonKopieCheck, voorTelefoon } = await import("../src/zekerheid/telefoonkopie.js");
+const { databases, telefoonKopieCheck, voorTelefoon } = await import("../src/zekerheid/telefoonkopie.js");
 const { besteTelefoon, telefoonKopieen, kiesDelen, VERS_TELEFOON_MS } = await import("../src/zekerheid/kopiestand.js");
 
 const keys = keysFor({ masterKey: MASTER }), store = new FsStore({ name: "scaleway-nl-ams", type: "fs", purpose: "backup", dir: path.join(tmp, "opslag") } as never);
@@ -104,7 +104,7 @@ test("Gezondheid zegt het als de kopie oud wordt, of als de telefoon vol is", as
 const ALLES = "bijlagen,bestanden,mail", map = path.join(tmp, "telefoon"), kopie = path.join(map, "kopie");
 /** Nooit wachtend (execFileSync): de cloud die hij vraagt draait in dit proces. */
 const java = (...a: (string | number)[]) => new Promise<any>((ja, nee) => execFile("java", ["-cp", JAVA!, "nl.eigencloud.core.KopieProef", ...a.map(String)], { timeout: 30_000 }, (e, uit, err) => { try { ja(JSON.parse(uit.trim().split("\n").at(-1)!)); } catch { nee(e ?? new Error(uit + err)); } }));
-const ronde = (o: { delen?: string; max?: number; nu?: number; vrij?: number; stop?: number; sessie?: string; adres?: string; map?: string } = {}) => java("ronde", o.map ?? map, o.adres ?? adres, o.sessie ?? token, o.delen ?? ALLES, o.nu ?? nu, o.vrij ?? 50e9, o.stop ?? 0, o.max ?? 0);
+const ronde = (o: { delen?: string; max?: number; nu?: number; vrij?: number; stop?: number; sessie?: string; adres?: string; map?: string; slot?: string; akkoord?: boolean } = {}) => java("ronde", o.map ?? map, o.adres ?? adres, o.sessie ?? token, o.delen ?? ALLES, o.nu ?? nu, o.vrij ?? 50e9, o.stop ?? 0, o.max ?? 0, o.slot ?? "-", o.akkoord ? "ja" : "nee");
 const staat = (m = kopie): string[] => (fs.readdirSync(m, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => path.relative(m, path.join(f.parentPath, f.name))).sort());
 
 test("de telefoon haalt alles op, gaat verder waar hij was, en ruimt pas laat op", { skip: !JAVA && "zonder de Java-klassen (android/core/test.sh)" }, async () => {
@@ -129,10 +129,16 @@ test("de telefoon haalt alles op, gaat verder waar hij was, en ruimt pas laat op
     const uit = await ronde({ adres: `http://127.0.0.1:${(s.address() as { port: number }).port}` });
     s.close(); assert.match(uit.fout, reden); assert.deepEqual(staat(), eerder);
   }
-  const t = (d: number) => `db/snapshots/000000000001-1-${nu - d * DAG}.snap`, houd = (...d: number[]) => java("houden", ...d.map(t));
-  assert.deepEqual(await houd(0, 1, 2, 3, 8, 9, 30), [t(0), t(3), t(8)], "vandaag, een week terug, en wat dat straks wordt"); assert.deepEqual(await houd(0), [t(0)]);
-  // Elke dag een ronde, een maand lang: nooit meer dan drie, en altijd een van een week terug of ouder.
-  let l: string[] = []; for (let d = 40; d >= 0; d--) { l = await java("houden", ...l, t(d)) as string[]; assert.ok(l.length <= 3); } assert.ok(l.some((x) => Number(x.match(/-(\d+)\.snap/)![1]) <= nu - 7 * DAG));
+  const t = (d: number) => `db/snapshots/000000000001-1-${nu - d * DAG}.snap`, op = (naam: string) => `${naam.match(/-(\d+)\.snap/)![1]}:${naam}`, houd = (...d: number[]) => java("houden", ...d.map(t).map(op));
+  assert.deepEqual(await houd(0, 1, 2, 3, 8, 9, 20, 33, 60), [t(0), t(3), t(8), t(20), t(33)], "vandaag, een week en een maand terug, en wat dat straks wordt"); assert.deepEqual(await houd(0), [t(0)]);
+  // Wat de cloud als tijd in de naam zet, telt niet: het gaat erom wanneer het hier binnenkwam.
+  const vals = (jaar: number, binnen: number) => `${nu - binnen * DAG}:db/snapshots/000000000001-1-${nu + jaar * 365 * DAG}.snap`;
+  assert.deepEqual((await java("houden", vals(9, 0), vals(8, 1), vals(7, 2), op(t(3)), op(t(9)), op(t(40)))).filter((x: string) => [t(3), t(9), t(40)].includes(x)), [t(3), t(9), t(40)]);
+  // Elke dag een ronde, maanden lang: nooit meer dan vijf, en altijd een van een week en een van een maand terug.
+  let l: string[] = []; for (let d = 80; d >= 0; d--) {
+    l = await java("houden", ...l.map(op), op(t(d))) as string[]; const oud = l.map((x) => (nu - d * DAG - Number(x.match(/-(\d+)\.snap/)![1])) / DAG);
+    assert.ok(l.length <= 5); if (d <= 72) assert.ok(oud.some((x) => x >= 7 && x <= 14), String(oud)); if (d <= 49) assert.ok(oud.some((x) => x >= 30), String(oud));
+  }
 });
 
 test("met een limiet: het nieuwste staat erop, en hij gaat er nooit overheen", { skip: !JAVA && "zonder de Java-klassen (android/core/test.sh)" }, async () => {
@@ -151,6 +157,43 @@ test("met een limiet: het nieuwste staat erop, en hij gaat er nooit overheen", {
   // Een deel uitzetten haalt het meteen weg.
   assert.equal((await haal(0, { delen: "-" })).klaar, true); assert.ok(!staat(path.join(hier, "kopie")).some((x) => x.startsWith("blobs/")));
   for (let i = 1; i <= 5; i++) fs.rmSync(path.join(tmp, `opslag/blobs/files/krap${i}`)); db.prepare("DELETE FROM files WHERE id > 100").run(); vergeetLijst();
+});
+test("de telefoon gelooft de cloud niet blind: ineens veel weg, iets anders onder dezelfde naam, of andere sleutels", { skip: !JAVA && "zonder de Java-klassen (android/core/test.sh)" }, async () => {
+  const hier = path.join(tmp, "vast"), k = path.join(hier, "kopie"), namen = Array.from({ length: 80 }, (_, i) => `files/veel${String(i).padStart(2, "0")}`), weg = (l: string[]) => { for (const n of l) fs.rmSync(path.join(tmp, "opslag/blobs", n), { force: true }); vergeetLijst(); };
+  const haal = (o: object = {}) => ronde({ map: hier, ...o }), er = () => staat(k).filter((x) => x.includes("files/veel")).length;
+  for (const n of namen) await zetBlob(n, crypto.randomBytes(300)); vergeetLijst();
+  const kenmerk = await java("kenmerk", sleutels.db, sleutels.bestanden), a = await haal(); assert.equal(a.klaar, true); assert.equal(a.slot, kenmerk, "aan twee kanten hetzelfde"); assert.equal((await haal({ slot: kenmerk })).klaar, true);
+
+  // Een paar weg is gewoon opruimen. Ineens veel weg: niets doen, ook niets nieuws, tot de eigenaar het zegt.
+  weg(namen.slice(0, 20)); const paar = await haal(); assert.equal(paar.veel, false); assert.equal(paar.klaar, true); assert.equal(er(), 80, "die blijven nog een maand");
+  weg(namen.slice(20)); await zetBlob("files/nieuw", Buffer.from("iets nieuws")); vergeetLijst(); const voor = staat(k), veel = await haal({ nu: nu + 40 * DAG });
+  assert.equal(veel.veel, true); assert.equal(veel.klaar, false); assert.deepEqual(veel.namen, []); assert.deepEqual(staat(k), voor); assert.equal((await haal({ nu: nu + 80 * DAG, max: 50_000 })).veel, true); assert.deepEqual(staat(k), voor, "ook niet als er weinig ruimte is");
+  const ja = await haal({ akkoord: true }); assert.equal(ja.klaar, true); assert.ok(staat(k).includes("blobs/files/nieuw")); assert.equal(er(), 80, "ook dan nog een maand"); assert.equal((await haal()).veel, false, "daarna is er niets nieuws meer weg");
+
+  // Onder dezelfde naam ineens iets anders: wat er stond blijft, en pas na een maand komt het nieuwe.
+  const doc = () => fs.readFileSync(path.join(k, "blobs/files/nieuw")), goed = doc(); await zetBlob("files/nieuw", crypto.randomBytes(5000)); vergeetLijst();
+  const anders = await haal(); assert.equal(anders.klaar, true); assert.ok(!anders.namen.includes("blobs/files/nieuw")); assert.ok(doc().equals(goed)); await haal({ nu: nu + 29 * DAG }); assert.ok(doc().equals(goed)); await haal({ nu: nu + 31 * DAG }); assert.ok(!doc().equals(goed));
+
+  // Andere sleutels: samen in één map gaat het niet meer open.
+  const vorige = staat(k), slot = await haal({ slot: "0".repeat(16) }); assert.equal(slot.anderSlot, true); assert.equal(slot.klaar, false); assert.deepEqual(slot.namen, []); assert.deepEqual(staat(k), vorige);
+  // De database ineens veel kleiner.
+  const snap = path.join(k, "db/snapshots", fs.readdirSync(path.join(k, "db/snapshots")).sort().at(-1)!); fs.appendFileSync(snap, Buffer.alloc(3e6)); const nieuw = path.join(tmp, "opslag/db/snapshots", `000000999999-1-${nu + 5}.snap`); fs.writeFileSync(nieuw, crypto.randomBytes(900_000)); vergeetLijst();
+  assert.equal((await haal()).veel, true); assert.ok(!staat(k).some((x) => x.includes("000000999999"))); assert.equal((await haal({ akkoord: true })).klaar, true); assert.ok(staat(k).some((x) => x.includes("000000999999")));
+  fs.rmSync(nieuw); weg(["files/nieuw"]);
+
+  // De cloud hoort waarop hij wacht.
+  const zeg = (reden: string) => vraag("POST", `/api/telefoonkopie/${ID}/stand`, { bytes: 1, bestanden: 1, totaal: 1, delen: "bestanden", max: 0, reden });
+  await zeg("veel"); assert.equal(telefoonKopieCheck()!.status, "warn"); assert.match(telefoonKopieCheck()!.detail, /ineens veel weg/); await zeg("slot"); assert.match(telefoonKopieCheck()!.detail, /nieuwe sleutels/); await zeg("onzin"); assert.equal(telefoonKopieCheck()!.status, "ok");
+});
+test("de databases nemen samen hooguit de helft van de ruimte, als dat kan", () => {
+  for (const [max, n] of [[1000, 5], [999, 3], [600, 3], [599, 2], [10, 2]]) assert.equal(databases(100, max), n);
+});
+test("met weinig ruimte blijven de nieuwste database en een oude, en die oude wordt nooit ouder dan een week of vijf", { skip: !JAVA && "zonder de Java-klassen (android/core/test.sh)" }, async () => {
+  const hier = path.join(tmp, "smal"), er = () => fs.readdirSync(path.join(hier, "kopie/db/snapshots")).map((n) => (Number(n.match(/-(\d+)\.snap/)![1]) - begin) / DAG).sort((a, b) => a - b), begin = nu + 100 * DAG;
+  const snaps = () => fs.readdirSync(path.join(tmp, "opslag/db/snapshots")), eerst = new Set(snaps());
+  const dag = async (d: number) => { await backup(begin + d * DAG); const max = Math.ceil((await vraag("GET", "/api/telefoonkopie/ruimte")).json.basis / 2 * 3.3); assert.equal((await ronde({ map: hier, delen: "-", max, nu: begin + d * DAG })).klaar, true, `dag ${d}`); return er(); };
+  for (const [d, blijft] of [[0, [0]], [1, [0, 1]], [2, [0, 2]], [10, [0, 2, 10]], [20, [0, 10, 20]], [34, [0, 20, 34]], [36, [20, 34, 36]], [37, [20, 36, 37]]] as const) assert.deepEqual(await dag(d), blijft, `dag ${d}`);
+  for (const n of snaps()) if (!eerst.has(n)) fs.rmSync(path.join(tmp, "opslag/db/snapshots", n)); vergeetLijst();
 });
 test("zonder cloud open je hem met je herstelsleutel of met de sleutel op je telefoon", { skip: !JAVA && "zonder de Java-klassen (android/core/test.sh)" }, async () => {
   const snap = path.join(kopie, "db/snapshots", fs.readdirSync(path.join(kopie, "db/snapshots")).sort().at(-1)!), uit = path.join(tmp, "open.sqlite");

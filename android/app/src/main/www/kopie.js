@@ -50,21 +50,27 @@ async function slot() {
   if (!kopieen.length) return toon("Kopie op deze telefoon", `${leeg("Er staat nog geen kopie op deze telefoon.")}<p>Je zet hem aan in je cloud, bij Instellingen, Telefoon.</p>`);
   toon("Kopie op deze telefoon", `<p class="lead">Alles om in te kijken, ook als je cloud weg is. Wijzigen kan hier niet.</p>${kopieen.map((k, i) => `
     <form class="block" data-kopie="${i}"><h2>${esc(k.naam)}</h2>
-      <p class="state">${k.info.heel ? `Compleet tot ${moment(k.info.heel)}` : `Nog niet alles is opgehaald: ${nf(k.info.bestanden)} van ${nf(k.info.totaal)} bestanden`}</p>
+      <p class="state">${k.bewaard ? (k.bytes ? `Eerdere kopie (${groot(k.bytes)}), blijft staan tot ${datum(k.tot, { day: "numeric", month: "long" })}` : `Eerdere kopie, blijft staan tot ${datum(k.tot, { day: "numeric", month: "long" })}`) : k.info.heel ? `Compleet tot ${moment(k.info.heel)}` : `Nog niet alles is opgehaald: ${nf(k.info.bestanden)} van ${nf(k.info.totaal)} bestanden`}</p>
       ${k.tijden.length > 1 ? `<label>Welke kopie<select name="tijd">${k.tijden.map((t) => `<option value="${t}">${moment(t)}</option>`).join("")}</select></label>` : ""}
       ${k.sleutel ? `<div class="actions"><button class="btn primary" name="slot">Openen</button></div>` : ""}
       <details ${k.sleutel ? "" : "open"}><summary>Openen met je herstelsleutel</summary>
         <label>Herstelsleutel<input name="sleutel" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Bijv. 8 groepen van 8 tekens"></label>
         <div class="actions"><button class="btn" name="met" type="button">Openen met de sleutel</button></div></details>
+      ${k.bewaard ? `<div class="actions"><button class="btn small" name="weg" type="button">Nu weghalen</button></div>` : ""}
       <p class="msg" role="alert"></p></form>`).join("")}`);
   for (const f of box.querySelectorAll("[data-kopie]")) {
     const k = kopieen[Number(f.dataset.kopie)], msg = f.querySelector(".msg");
     const doe = async (sleutel) => {
       msg.className = "msg"; msg.textContent = "Bezig met openen. Bij een grote cloud duurt dat even."; for (const b of f.querySelectorAll("button")) b.disabled = true;
-      try { open = await app("open", { cloud: k.nr, tijd: Number(f.elements.tijd?.value ?? k.tijden[0]), sleutel }); Object.assign(st, { vak: 1, map: "inbox", zoek: "", vanaf: 0, waar: null }); $("#stand").textContent = `Stand van ${moment(open.tijd)}`; await teken(); }
+      try { open = await app("open", { cloud: k.nr, bewaard: k.bewaard, naam: k.naam, tijd: Number(f.elements.tijd?.value ?? k.tijden[0]), sleutel }); Object.assign(st, { vak: 1, map: "inbox", zoek: "", vanaf: 0, waar: null }); $("#stand").textContent = `Stand van ${moment(open.tijd)}`; await teken(); }
       catch (e) { msg.className = "msg error"; msg.textContent = e.message; for (const b of f.querySelectorAll("button")) b.disabled = false; }
     };
     f.onsubmit = (e) => { e.preventDefault(); void doe(f.elements.sleutel.value && !k.sleutel ? f.elements.sleutel.value : ""); };
+    // Pas bij de tweede tik: weg is weg.
+    if (k.bewaard) f.elements.weg.onclick = async (e) => {
+      if (!e.target.dataset.zeker) { e.target.dataset.zeker = "ja"; e.target.textContent = "Echt weghalen? Tik nog een keer"; return; }
+      await app("weg", { bewaard: k.bewaard }); await slot();
+    };
     f.elements.met.onclick = () => (f.elements.sleutel.value.trim() ? doe(f.elements.sleutel.value) : f.elements.sleutel.focus());
   }
 }
