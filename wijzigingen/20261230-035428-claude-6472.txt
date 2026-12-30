@@ -1,1 +1,0 @@
-Open je in de Wiki heel snel het menu van een pagina, dan gebeurt er niet meer niets: de knop komt pas als de pagina er is.
