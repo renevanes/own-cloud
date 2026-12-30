@@ -145,7 +145,9 @@ test("met een limiet: het nieuwste staat erop, en hij gaat er nooit overheen", {
   const hier = path.join(tmp, "krap"), vol = () => staat(path.join(hier, "kopie")).filter((x) => x.startsWith("blobs/files/")).map((x) => x.slice(12)).sort(), maat = () => staat(path.join(hier, "kopie")).reduce((n, x) => n + fs.statSync(path.join(hier, "kopie", x)).size, 0);
   const haal = (max: number, o: object = {}) => ronde({ map: hier, delen: "bestanden", max, ...o }), MB = 1e6;
   for (let i = 1; i <= 4; i++) { await zetBlob(`files/krap${i}`, crypto.randomBytes(MB)); db.prepare("INSERT INTO files (id,user_id,parent_id,is_folder,name,size,sha256,path,created,updated) VALUES (?,1,NULL,0,?,?,?,?,?,?)").run(100 + i, `krap${i}`, MB, `k${i}`, `files/krap${i}`, nu, nu + i * 1000); }
-  vergeetLijst(); const basis = (await vraag("GET", "/api/telefoonkopie/ruimte")).json.basis, twee = Math.ceil(basis + 2.5 * MB);
+  vergeetLijst(); const base = (await vraag("GET", "/api/telefoonkopie/ruimte")).json.basis / 2;
+  // Plek voor twee bestanden en een half, naast de databases. Hoeveel dat er zijn hangt af van hoe groot een lege database is, en die groeit met elke nieuwe tabel.
+  let twee = Math.ceil(2 * base); while (twee - base * databases(base, twee) < 2.5 * MB || databases(base * 1.1, twee) !== databases(base, twee)) twee += MB / 10;
   const a = await haal(twee); assert.equal(a.klaar, true); assert.ok(a.rest >= 2); assert.deepEqual(vol().filter((x) => x.startsWith("krap")), ["krap3", "krap4"]); assert.ok(maat() <= twee);
   // Er komt iets nieuws bij: het oudste maakt plaats, ook al is het net uit de lijst.
   await zetBlob("files/krap5", crypto.randomBytes(MB)); db.prepare("INSERT INTO files (id,user_id,parent_id,is_folder,name,size,sha256,path,created,updated) VALUES (105,1,NULL,0,'krap5',?,'k5','files/krap5',?,?)").run(MB, nu, nu + 5000); await backup(nu + 1);
