@@ -9,7 +9,7 @@ import { db } from "../db.js";
 import { versieDagen } from "../bewaren.js";
 import { removeUnreferencedFiles } from "../users.js";
 import { spoolUpload } from "../work.js";
-import { kan, type VersieRow, vervang, wis } from "./versies.js";
+import { kan, type VersieRow, wis, zetVersieTerug } from "./versies.js";
 import { sendContent, view } from "./stuur.js";
 import { blocked, fail, type FileRow, getFile } from "./basis.js";
 
@@ -43,12 +43,8 @@ export function versieRoutes(app: FastifyInstance) {
   });
   /** De oude inhoud komt terug; wat er nu in staat wordt zelf een oude versie. */
   app.post<{ Params: { id: string; versie: string } }>("/api/bestanden/:id/versies/:versie/terugzetten", async (req) => {
-    const { file } = mag(req, req.params.id), v = versie(file, req.params.versie);
-    removeUnreferencedFiles(vervang(file, () => {
-      wis([v]);
-      db.prepare("UPDATE files SET size=?, sha256=?, path=?, updated=? WHERE id=?").run(v.size, v.sha256, v.path, Date.now(), file.id);
-    }));
-    return view(getFile(file.id)!);
+    const { file } = mag(req, req.params.id);
+    return view(zetVersieTerug(file, versie(file, req.params.versie)));
   });
   /** Nieuwe inhoud voor dit bestand (multipart, één bestand). De naam, het delen en de links blijven. */
   app.post<{ Params: { id: string } }>("/api/bestanden/:id/versies", async (req) => {

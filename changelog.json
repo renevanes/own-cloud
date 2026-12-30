@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.353",
+    "date": "2026-12-30",
+    "changes": [
+      "Facturen ophalen bij KPN, Ziggo en Cursor: je tikt de website aan in Werk, bij Leveranciers, en logt in. Daarna haalt de app op je telefoon je facturen elke maand op.",
+      "Je hoeft geen wachtwoord in de app te zetten om facturen op te halen. Je kunt ook zelf inloggen op de website; de app gaat verder zolang de website je ingelogd houdt.",
+      "Lukt het ophalen bij een website niet, dan kun je na het meekijken een verslag bekijken en kopiëren om door te geven. Je ziet eerst zelf wat erin staat.",
+      "Nieuw bij Meer: Wiki. Schrijf op hoe dingen werken, samen met je gezin, team of bedrijf. Pagina's hangen onder elkaar in ruimtes, en je deelt per ruimte wie mag lezen of meeschrijven",
+      "In een wikipagina zet je kopjes, lijsten, tabellen, foto's en links naar je taken, notities en bestanden. Elke eerdere versie zet je zo terug",
+      "De wiki werkt ook zonder verbinding: lezen, zoeken en doorschrijven. Wat je schreef komt daarna vanzelf in je cloud"
+    ]
+  },
+  {
     "version": "1.352",
     "date": "2026-12-30",
     "changes": [

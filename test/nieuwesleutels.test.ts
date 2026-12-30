@@ -8,7 +8,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
-import { api, servers, waitFor } from "./helpers/cluster.js";
+import { api, inOpslag, servers, waitFor } from "./helpers/cluster.js";
 
 const base = fs.mkdtempSync(path.join(os.tmpdir(), "nieuwesleutels-")), kluis = path.join(base, "kluis.json"), VROEGER = "f".repeat(64);
 Object.assign(process.env, { EIGEN_CONSOLE_LOCAL: "1", EIGEN_VAULT: kluis, CLUSTER_FAST: "1", EIGEN_AANBIEDERS_URL: "http://127.0.0.1:1/", DATA_DIR: path.join(base, "data"), SESSION_SECRET: "e".repeat(64), SESSION_SECRET_VORIGE: VROEGER });
@@ -56,7 +56,7 @@ test("ingebroken: verder met een nieuwe hoofdsleutel, een nieuwe opslag en een n
   const inhoud = crypto.randomBytes(300_000), f = new FormData(); f.append("file", new Blob([inhoud]), "foto.bin");
   const [bestand] = await (await fetch(`${eerst.appUrl}/api/bestanden/upload`, { method: "POST", headers: { authorization: `Bearer ${token}`, "idempotency-key": crypto.randomUUID() }, body: f })).json() as { id: number }[];
   assert.equal((await api(eerst.appUrl, "/api/users", { method: "POST", token, body: { name: "Sanne", localpart: "sanne", password: "sanne-oud-wachtwoord" } })).status, 200);
-  await notitie(eerst.appUrl, token, "Van mij"); await wacht(6000); const moment = Date.now(); await wacht(1500); await notitie(eerst.appUrl, token, "Van de inbreker"); await wacht(3000);
+  await notitie(eerst.appUrl, token, "Van mij"); await inOpslag(eerst.appUrl, token); await wacht(1500); const moment = Date.now(); await wacht(1500); await notitie(eerst.appUrl, token, "Van de inbreker"); await inOpslag(eerst.appUrl, token);
 
   // Alles klaarzetten. Zolang er niets begint, weet de oude cloud van niets.
   const oud = inKluis(), plek = { id: "local", plek: "hel", maat: "s", moment, inbraak: true }, w = "drie blauwe olifanten fietsen", opslag = path.join(base, "opslag-nieuw");

@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
-import { api, servers, waitFor } from "./helpers/cluster.js";
+import { api, inOpslag, servers, waitFor } from "./helpers/cluster.js";
 
 const base = fs.mkdtempSync(path.join(os.tmpdir(), "verder-"));
 Object.assign(process.env, { EIGEN_CONSOLE_LOCAL: "1", EIGEN_VAULT: path.join(base, "kluis.json"), CLUSTER_FAST: "1", EIGEN_AANBIEDERS_URL: "http://127.0.0.1:1/" });
@@ -40,7 +40,7 @@ test("de cloud is weg: met de laatste back-up verder op een andere plek", { time
   const inloggen = async (url: string) => (await waitFor("inloggen", async () => { const r = await api(url, "/api/login", { method: "POST", body: { password: "mijn-cloud-wachtwoord" } }); return r.status === 200 && r; })).json.token as string;
   const token = await inloggen(eerst.appUrl); assert.equal((await api(eerst.appUrl, "/api/notities", { method: "POST", token, body: { titel: "Van voor de ramp", tekst: "x" } })).status, 200);
   assert.equal((await goed("GET", "/api/verder")).toestand, "draait"); assert.match((await c("POST", "/api/verder", { id: "local", plek: "fra", maat: "s" })).json.error, /draait gewoon/);
-  await new Promise((r) => setTimeout(r, 6000));
+  await inOpslag(eerst.appUrl, token);
 
   // De hele aanbieder valt weg: alles staat nog, maar niets geeft antwoord.
   const oud = alle().map(([, s]) => s), wie = eerst.live.nodes as { id: string; kind: string }[], rechter = oud.find((s) => wie.find((n) => n.id === s.nodeId)!.kind === "witness")!, data = oud.filter((s) => s !== rechter);

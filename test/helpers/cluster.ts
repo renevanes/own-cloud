@@ -83,6 +83,15 @@ export async function api(url: string, p: string, opts: Vraag = {}) {
     console.log(`${p}: nog niet bevestigd, opnieuw sturen.`); await new Promise((klaar) => setTimeout(klaar, 300));
   }
 }
+/**
+ * Wacht tot elke opslag alles heeft wat er nu in de cloud staat. De cloud brengt dat er elke vijf seconden heen, maar op een drukke machine duurt het langer:
+ * wacht dus nooit een vast aantal seconden voordat je een server weghaalt of naar een eerder moment teruggaat.
+ */
+export async function inOpslag(url: string, token: string): Promise<void> {
+  const stand = async () => { const r = await api(url, "/api/cluster/status", { token }); if (r.status !== 200) throw new Error(`${r.status} ${r.text}`); return r.json as { lastSeq: number; stores: { uploadedSeq: number | null }[] }; };
+  const { lastSeq } = await waitFor("de stand van de cloud", stand);
+  await waitFor("alles staat in de opslag", async () => { const { stores } = await stand(); return stores.length > 0 && stores.every((s) => (s.uploadedSeq ?? 0) >= lastSeq); });
+}
 async function eenKeer(url: string, p: string, opts: Vraag) {
   const method = opts.method ?? "GET", mutating = !["GET", "HEAD"].includes(method);
   const fingerprint = crypto.createHash("sha256").update(JSON.stringify([p, method, opts.token, opts.body])).digest("hex");
