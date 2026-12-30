@@ -10,12 +10,12 @@ export const STIL_MS = 2 * DAG;
 const gb = (n: number) => `${Math.max(1, Math.ceil(n / 1e9))} GB`;
 const REDEN: Record<(typeof REDENEN)[number], string> = {
   "schijf-weg": "De schijf voor de kopie is niet te vinden. Kijk of de kabel nog vastzit.",
-  "schijf-anders": "Er zit een andere schijf in dan je koos. Kies bij Kopie thuis opnieuw een schijf.",
-  "schijf-klein": "De schijf is te klein voor een kopie van je cloud. Kies bij Kopie thuis een grotere.",
-  "schijf-stuk": "De schijf geeft fouten. Vervang hem snel, en kies bij Kopie thuis de nieuwe.",
+  "schijf-anders": "Er zit een andere schijf in dan je koos. Kies bij Kastjes thuis opnieuw een schijf.",
+  "schijf-klein": "De schijf is te klein voor een kopie van je cloud. Kies bij Kastjes thuis een grotere.",
+  "schijf-stuk": "De schijf geeft fouten. Vervang hem snel, en kies bij Kastjes thuis de nieuwe.",
   "schijf-bezig": "De schijf is in gebruik voor iets anders. Start het kastje opnieuw.",
-  wissen: "De schijf klaarmaken lukt niet. Kies bij Kopie thuis een andere schijf.",
   klok: "Het kastje weet niet hoe laat het is en wacht daarom met de kopie. Start het opnieuw, en kijk of je internet het doet.",
+  wissen: "De schijf klaarmaken lukt niet. Kies bij Kastjes thuis een andere schijf.",
   verbinding: "Het kastje kan de kopie niet ophalen. Kijk of je internet het doet.",
   opslag: "Je cloud kon de back-up niet lezen. Het kastje probeert het vanzelf weer.",
   schrijven: "Op de schijf schrijven lukt niet. Misschien gaat hij stuk.",
@@ -29,7 +29,7 @@ export function kastjeCheck(k: Kastje, nu = Date.now()): Check | null {
   const basis = { id: `backup.kastje.${k.id}`, group: "Back-up" as const, title: `Kopie op ${k.naam}` }, mis = (detail: string): Check => ({ ...basis, status: "warn", detail }), c = k.stand.kopie;
   const stil = nu - (k.gezien ?? k.gemaakt); if (stil >= STIL_MS) return mis(`Het kastje liet al ${Math.floor(stil / DAG)} dagen niets horen. Kijk of het aanstaat en of de netwerkkabel erin zit.`);
   // Vol gaat voor: dan komt er niets meer bij, ook al is de kopie van gisteren nog goed.
-  if (c?.fase === "vol") return mis(`De schijf is vol: er is ${gb(c.tekort)} te weinig ruimte. Wat er al op staat blijft staan, maar nieuwe bestanden passen er niet bij. Kies bij Kopie thuis een grotere schijf.`);
+  if (c?.fase === "vol") return mis(`De schijf is vol: er is ${gb(c.tekort)} te weinig ruimte. Wat er al op staat blijft staan, maar nieuwe bestanden passen er niet bij. Kies bij Kastjes thuis een grotere schijf.`);
   if (k.stand.schijven.some((d) => d.id === k.schijf?.id && d.slecht)) return mis(REDEN["schijf-stuk"]);
   if (c?.fase === "mis" && c.reden && !["verbinding", "opslag"].includes(c.reden)) return mis(REDEN[c.reden]);
   if (c?.veel) return mis("In je cloud was ineens veel weg. Het kastje bewaart wat er stond een half jaar. Kijk of dat klopt.");

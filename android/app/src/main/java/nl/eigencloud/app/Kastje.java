@@ -47,16 +47,25 @@ final class Kastje {
     /** Per cloud: {vinger, adres}. */
     private static final String KASTJE = "kastje";
     private static final String SOORT = "_eigen-cloud._tcp.";
+    /** Een kastje dat al bij een cloud hoort die ergens anders staat. */
+    private static final String LID = "_eigen-kastje._tcp.";
     private static final Map<Integer, KastjeLijn> LIJNEN = new ConcurrentHashMap<>();
     private static boolean let;
 
     /** Een kastje dat op je netwerk antwoordt. */
     static final class Gevonden {
         final String adres, vinger;
+        /** Wat het over zichzelf zegt, of null als de app dat nog niet vroeg. */
+        final Map<String, Object> stand;
 
-        Gevonden(String adres, String vinger) { this.adres = adres; this.vinger = vinger; }
+        Gevonden(String adres, String vinger) { this(adres, vinger, null); }
 
-        Map<String, Object> json() { return Json.obj("adres", adres, "vinger", vinger, "code", KastjeRegel.code(vinger)); }
+        Gevonden(String adres, String vinger, Map<String, Object> stand) { this.adres = adres; this.vinger = vinger; this.stand = stand; }
+
+        /** Is het nog van niemand? */
+        boolean vrij() { return stand != null && Boolean.TRUE.equals(stand.get("vrij")); }
+
+        Map<String, Object> json() { return Json.obj("adres", adres, "vinger", vinger, "code", KastjeRegel.code(vinger), "stand", stand); }
     }
 
     // ───────── Een cloud die een kastje is ─────────
@@ -205,8 +214,8 @@ final class Kastje {
     static Gevonden kijk(Context c, String adres, int ms) {
         try {
             String[] r = KastjeLijn.kijk(naar(c, KastjeRegel.host(adres), KastjeRegel.poort(adres), ms));
-            int leeg = r[1].indexOf("\r\n\r\n");
-            return KastjeRegel.vinger(r[0]) && r[1].matches("(?s)HTTP/1\\.1 200 .*") && leeg > 0 && Json.str(Json.parse(r[1].substring(leeg + 4).trim()), "fase") != null ? new Gevonden(adres, r[0]) : null;
+            Map<String, Object> stand = KastjeRegel.stand(r[1]);
+            return KastjeRegel.vinger(r[0]) && stand != null ? new Gevonden(adres, r[0], stand) : null;
         } catch (IOException | RuntimeException e) { return null; }
     }
 
@@ -222,7 +231,7 @@ final class Kastje {
             if (meld != null) meld.accept(g);
             return genoeg != null && genoeg.test(g);
         };
-        if (roep(c, ms, bij) || !uit.isEmpty()) return new ArrayList<>(uit.values());
+        if (roep(c, ms, bij, SOORT) || !uit.isEmpty()) return new ArrayList<>(uit.values());
         for (String naam : namen(c)) {
             try {
                 for (InetAddress a : InetAddress.getAllByName(naam)) {
@@ -235,12 +244,51 @@ final class Kastje {
         synchronized (uit) { return new ArrayList<>(uit.values()); }
     }
 
+    /**
+     * Voor een cloud die er al is: elk kastje op je netwerk, ook als het al van iemand is, met wat het over zichzelf zegt. {@code alles}: hoort de app
+     * niets, kijk dan ook op elk adres. Blokkeert.
+     */
+    static void thuis(Context c, int ms, boolean alles, java.util.function.Consumer<Gevonden> meld) {
+        Set<String> al = ConcurrentHashMap.newKeySet();
+        Predicate<Gevonden> bij = g -> { if (g != null && al.add(g.vinger)) meld.accept(g); return false; };
+        // Wat het kastje rondroept is niet te vertrouwen: we kijken zelf welk certificaat er hangt.
+        roep(c, ms, g -> g != null && !al.contains(g.vinger) && bij.test(kijk(c, g.adres, 2_500)), SOORT, LID);
+        if (alles && al.isEmpty()) langs(c, bij);
+    }
+
+    /** Geeft het kastje het adres van je cloud en een code die één keer werkt. null: gelukt, anders een woord voor het scherm. Blokkeert. */
+    static String meldAan(Context c, String adres, String vinger, String cloud, String code) {
+        try {
+            // Het kastje belt eerst zelf je cloud, en probeert dat een paar keer; dan pas komt er antwoord.
+            return KastjeRegel.aangemeld(KastjeLijn.stuur(naar(c, KastjeRegel.host(adres), KastjeRegel.poort(adres), 5_000), vinger, "/kastje/aanmelden", Json.stringify(Json.obj("cloud", cloud, "code", code)), 75_000));
+        } catch (IOException | RuntimeException e) { return "weg"; }
+    }
+
     /** Geeft true als er genoeg is. */
-    private static boolean roep(Context c, int ms, Predicate<Gevonden> bij) {
+    private static boolean roep(Context c, int ms, Predicate<Gevonden> bij, String... soorten) {
         NsdManager m = c.getSystemService(NsdManager.class);
         if (m == null) return false;
         BlockingQueue<NsdServiceInfo> rij = new LinkedBlockingQueue<>();
-        NsdManager.DiscoveryListener oor = new NsdManager.DiscoveryListener() {
+        List<NsdManager.DiscoveryListener> oren = new ArrayList<>();
+        long eind = SystemClock.elapsedRealtime() + ms;
+        for (String soort : soorten) {
+            NsdManager.DiscoveryListener oor = oor(rij);
+            try { m.discoverServices(soort, NsdManager.PROTOCOL_DNS_SD, oor); oren.add(oor); } catch (RuntimeException e) { /* dan zonder deze */ }
+        }
+        if (oren.isEmpty()) return false;
+        try {
+            for (long nog; (nog = eind - SystemClock.elapsedRealtime()) > 0; ) {
+                NsdServiceInfo s = rij.poll(nog, TimeUnit.MILLISECONDS);
+                if (s != null && bij.test(waar(m, s, Math.max(1_000, nog)))) return true;
+            }
+        } catch (InterruptedException e) { Thread.currentThread().interrupt(); } finally {
+            for (NsdManager.DiscoveryListener oor : oren) try { m.stopServiceDiscovery(oor); } catch (RuntimeException e) { /* was nog niet begonnen */ }
+        }
+        return false;
+    }
+
+    private static NsdManager.DiscoveryListener oor(BlockingQueue<NsdServiceInfo> rij) {
+        return new NsdManager.DiscoveryListener() {
             @Override public void onServiceFound(NsdServiceInfo s) { rij.add(s); }
             @Override public void onServiceLost(NsdServiceInfo s) {}
             @Override public void onDiscoveryStarted(String soort) {}
@@ -248,17 +296,6 @@ final class Kastje {
             @Override public void onStartDiscoveryFailed(String soort, int fout) {}
             @Override public void onStopDiscoveryFailed(String soort, int fout) {}
         };
-        long eind = SystemClock.elapsedRealtime() + ms;
-        try { m.discoverServices(SOORT, NsdManager.PROTOCOL_DNS_SD, oor); } catch (RuntimeException e) { return false; }
-        try {
-            for (long nog; (nog = eind - SystemClock.elapsedRealtime()) > 0; ) {
-                NsdServiceInfo s = rij.poll(nog, TimeUnit.MILLISECONDS);
-                if (s != null && bij.test(waar(m, s, Math.max(1_000, nog)))) return true;
-            }
-        } catch (InterruptedException e) { Thread.currentThread().interrupt(); } finally {
-            try { m.stopServiceDiscovery(oor); } catch (RuntimeException e) { /* was nog niet begonnen */ }
-        }
-        return false;
     }
 
     @SuppressWarnings("deprecation") // de opvolger is er pas vanaf Android 14

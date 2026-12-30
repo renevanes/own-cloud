@@ -36,6 +36,7 @@ const HEEN = {
   alerts: [{ naam: "Meldingen instellen", naar: "#instellingen/telefoon", plek: ["Meldingen"] }, { naam: "Mailadres invullen", naar: "#instellingen/mail", plek: ["Adressen", "Bericht als er iets misgaat"] }],
   "backup.schijf": [{ naam: "Je kastje openen", naar: "#instellingen/kastje" }],
   "backup.telefoon": [{ naam: "Kopie bekijken", naar: "#instellingen/thuiskopie" }],
+  "backup.kastje": [{ naam: "Naar Kastjes thuis", naar: "#instellingen/kastjes" }],
   "backup.thuis": [{ naam: "Kopie thuis bekijken", naar: "#instellingen/thuiskopie" }],
   disk: [{ naam: "Naar Bestanden", naar: "#bestanden" }],
   "cluster.nodes": [{ naam: "Servers bekijken", naar: "#nodes" }],

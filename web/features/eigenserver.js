@@ -1,5 +1,5 @@
 import { cloudAdres } from "/shared/cloudadres.js";
-import { takenVan } from "/shared/apparaat.js";
+import { beeldVan, takenVan } from "/shared/apparaat.js";
 import { icoon } from "/shared/iconen.js";
 import { onderdeelLink } from "/shared/onderdeellink.js";
 import { vlag } from "/shared/soevereiniteit.js";
@@ -31,7 +31,7 @@ export function createEigenserver({ api, esc, section, me, houdBij }) {
   const gb = (n) => (n >= 1e12 ? `${(n / 1e12).toLocaleString("nl-NL", { maximumFractionDigits: 1 })} TB` : `${Math.floor(n / 1e9)} GB`);
 
   /** Je telefoon of NAS: geen server, wel iets wat voor je cloud draait. */
-  const rijApparaat = (a) => { const l = takenVan(a), mis = l.find((t) => t.let); return `<li data-teken="${a.soort === "nas" ? "huis" : "telefoon"}"><div><span class="sv-naam"><b><a href="${esc(onderdeelLink(a.id))}">${esc(a.naam)}</a></b><small>${esc((mis ? [mis] : l).map((t) => (t === mis ? `${t.wat}. ${t.hoe}` : t.wat)).join(" · "))}</small></span>${merk(!mis, mis ? "Let op" : "Doet mee")}</div></li>`; };
+  const rijApparaat = (a) => { const l = takenVan(a), mis = l.find((t) => t.let); return `<li data-teken="${beeldVan(a)}"><div><span class="sv-naam"><b><a href="${esc(onderdeelLink(a.id))}">${esc(a.naam)}</a></b><small>${esc((mis ? [mis] : l).map((t) => (t === mis ? `${t.wat}. ${t.hoe}` : t.wat)).join(" · "))}</small></span>${merk(!mis, mis ? "Let op" : "Doet mee")}</div></li>`; };
 
   function teken() {
     const { lopend: l, servers, apparaten = [] } = nu;

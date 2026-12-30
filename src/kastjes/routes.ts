@@ -19,7 +19,8 @@ import { checkRateLimit } from "../security/rateLimit.js";
 import { OWNER_ID } from "../users.js";
 import { slotVan } from "../zekerheid/telefoonkopie.js";
 import { bestandUit, bestandenIn, etag } from "../zekerheid/thuiskopie.js";
-import { geefRol, GEHEIM, hernoem, hoorde, kastje, kastjes, maakCode, meldAan, trekIn, vanWie, VINGER, vraagNu, type Kastje } from "./leden.js";
+import { controlecode, geefRol, GEHEIM, hernoem, hoorde, kastje, kastjes, maakCode, meldAan, trekIn, vanWie, VINGER, vraagNu, type Kastje } from "./leden.js";
+import { kastjeCheck } from "./gezond.js";
 import { isRol, MET_SCHIJF, ROLLEN, ruimteVoor } from "./rollen.js";
 import { leesStand } from "./stand.js";
 
@@ -33,7 +34,7 @@ export const kentKastje = (req: FastifyRequest) => req.url.startsWith("/api/thui
 
 const cloud = () => { const svc = clusterService(); if (!svc?.db) throw fout(400, "Deze cloud heeft nog geen back-up buiten de server. Regel dat eerst."); return svc; };
 /** Zonder wat alleen je cloud hoeft te weten. */
-const tonen = (k: Kastje) => ({ id: k.id, naam: k.naam, vinger: k.vinger, gemaakt: k.gemaakt, gezien: k.gezien, rol: k.rol, rolOp: k.rolOp, nu: !!k.nu, schijf: k.schijf && { id: k.schijf.id, naam: k.schijf.naam, bytes: k.schijf.bytes }, stand: k.stand });
+const tonen = (k: Kastje) => ({ id: k.id, naam: k.naam, vinger: k.vinger, code: controlecode(k.vinger), check: kastjeCheck(k), gemaakt: k.gemaakt, gezien: k.gezien, rol: k.rol, rolOp: k.rolOp, nu: !!k.nu, schijf: k.schijf && { id: k.schijf.id, naam: k.schijf.naam, bytes: k.schijf.bytes }, stand: k.stand });
 
 export function kastjesRoutes(app: FastifyInstance) {
   const eigenaar = { preHandler: requireOwner };

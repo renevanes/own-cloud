@@ -21,6 +21,9 @@ export interface Kastje { id: string; naam: string; vinger: string; gemaakt: num
 interface Rij { id: string; naam: string; vinger: string; geheim: string; gemaakt: number; gezien: number | null; rol: string | null; schijf: string | null; rol_op: number | null; nu: string | null; stand: string; ingetrokken: number | null }
 
 /** Wat een kastje net vertelde, voordat het in de database staat. */
+const TEKENS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+/** Acht tekens uit de vingerafdruk van het certificaat; dezelfde als op het scherm van het kastje en in de app (KastjeRegel.java). */
+export const controlecode = (vinger: string) => Array.from({ length: 8 }, (_, i) => TEKENS[Number(BigInt(`0x${vinger.slice(0, 10)}`) >> BigInt(5 * (7 - i)) & 31n)]).join("").replace(/^.{4}/, "$& ");
 const vers = new Map<string, { gezien: number; stand: Stand }>();
 const json = <T>(x: string | null): T | null => { try { return x ? JSON.parse(x) as T : null; } catch { return null; } };
 function van(r: Rij): Kastje {

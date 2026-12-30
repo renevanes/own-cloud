@@ -32,6 +32,8 @@ public final class KastjeLijnTest {
         final SSLServerSocket deur;
         final String vinger;
         final AtomicInteger vragen = new AtomicInteger();
+        volatile String gehoord = "";
+        volatile boolean bezet;
 
         Nagebootst(File map, String naam) throws Exception {
             File p12 = new File(map, naam + ".p12");
@@ -60,6 +62,7 @@ public final class KastjeLijnTest {
                 vragen.incrementAndGet();
                 String vraag = new String(b, 0, n, StandardCharsets.UTF_8);
                 if (vraag.startsWith("GET /kastje-stand.json ")) { s.getOutputStream().write("HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n{\"fase\":\"klaar\"}".getBytes(StandardCharsets.UTF_8)); return; }
+                if (vraag.startsWith("POST /kastje/aanmelden ")) { gehoord = vraag; s.getOutputStream().write((bezet ? "HTTP/1.1 409 Conflict\r\nConnection: close\r\n\r\n{\"fout\":\"bezet\"}" : "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n{\"ok\":true}").getBytes(StandardCharsets.UTF_8)); return; }
                 for (; n > 0; n = s.getInputStream().read(b)) { s.getOutputStream().write(b, 0, n); s.getOutputStream().flush(); }
             } catch (IOException e) { /* de proef hing op */ }
         }
@@ -134,6 +137,14 @@ public final class KastjeLijnTest {
             }
             String[] k = KastjeLijn.kijk(new Socket(InetAddress.getLoopbackAddress(), mijn.deur.getLocalPort()));
             waar(k[0].equals(mijn.vinger) && k[1].contains("\"fase\""), "kennismaken: het certificaat en wat het kastje zegt");
+
+            // Aanmelden: het adres en de code gaan alleen naar het kastje waarvan jij de controlecode zag.
+            int gehoord = ander.vragen.get();
+            try { KastjeLijn.stuur(new Socket(InetAddress.getLoopbackAddress(), ander.deur.getLocalPort()), mijn.vinger, "/kastje/aanmelden", "{\"code\":\"geheim\"}", 5_000); throw new AssertionError("een ander kastje kreeg de code"); } catch (IOException e) { waar(ander.vragen.get() == gehoord, "het andere kastje hoorde niets"); }
+            String[] uit = new String[2];
+            for (int i = 0; i < 2; i++) { mijn.bezet = i == 1; uit[i] = String.valueOf(KastjeRegel.aangemeld(KastjeLijn.stuur(new Socket(InetAddress.getLoopbackAddress(), mijn.deur.getLocalPort()), mijn.vinger, "/kastje/aanmelden", "{\"code\":\"één\"}", 5_000))); }
+            waar(uit[0].equals("null") && uit[1].equals("bezet"), "gelukt, en daarna al van iemand");
+            waar(mijn.gehoord.contains("\r\nX-Eigen-Cloud: app\r\n") && mijn.gehoord.endsWith("\r\n\r\n{\"code\":\"één\"}") && !mijn.gehoord.contains("Origin"), "zoals het kastje het vraagt");
         }
     }
 }
