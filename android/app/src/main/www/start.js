@@ -92,7 +92,7 @@
 
   // ── "Nieuwe of andere cloud" (Meer, of het inlogscherm) terwijl deze telefoon al een cloud heeft ──
   if (info.cloud && home === "welcome") {
-    var host = info.cloud.replace(/^https?:\/\//, "");
+    var host = info.cloudNaam || info.cloud.replace(/^https?:\/\//, "");
     $("#backToCloud").hidden = false;
     $("#backToCloud span").textContent = host;
     $("#backToCloud button").addEventListener("click", function () { phone.retry(); });
@@ -130,7 +130,7 @@
     $("#upd").textContent = line;
     $("#install").hidden = !u.available;
     $("#autoUpd").checked = !!(info.updates || {}).on;
-    $("#cloud").textContent = info.cloud ? info.cloud.replace(/^https:\/\//, "") : "nog niet verbonden";
+    $("#cloud").textContent = info.kastje ? info.cloudNaam + ", " + info.kastje.adres : info.cloud ? info.cloud.replace(/^https:\/\//, "") : "nog niet verbonden";
     $("#beheer").textContent = info.console ? "kluis op deze telefoon" : "nog niet ingesteld";
     $("#device").textContent = (info.device || "") + (info.android ? " · Android " + info.android : "");
     $("#resetConsole").hidden = !info.console;
@@ -240,6 +240,41 @@
     });
   }
   toggle($("#haveCloud"), $("#connect"), function () { $("#connect input").focus(); });
+
+  // ── Een kastje thuis: de app zoekt het op je eigen netwerk (Kastje.java); jij zegt of het klopt ──
+  var kastjes = 0, zoekt = false;
+  function zoekKastjes() {
+    if (zoekt) return;
+    zoekt = true; kastjes = 0;
+    $("#kastjeLijst").textContent = "";
+    $("#kastjeWeer").hidden = true;
+    $("#kastjeStand").className = "muted";
+    $("#kastjeStand").textContent = "Bezig met zoeken…";
+    phone.kastjes();
+  }
+  function kastjeKnop(k) {
+    var b = document.createElement("button"), naam = document.createElement("b"), code = document.createElement("span");
+    b.className = "choice"; naam.textContent = "Kastje op " + k.adres.replace(/:\d+$/, ""); code.className = "muted"; code.textContent = "Controlecode: " + k.code;
+    b.append(naam, code);
+    b.addEventListener("click", function () { ownChoice(); phone.kastje(k.adres, k.vinger); });
+    $("#kastjeLijst").append(b);
+  }
+  if (phone.kastjes) {
+    $("#kastje").hidden = false;
+    toggle($("#kastje"), $("#kastjes"), zoekKastjes);
+    $("#kastjeZoek").addEventListener("click", zoekKastjes);
+    $("#kastjeAdres").addEventListener("click", function () { $("#kastje").click(); if ($("#connect").hidden) $("#haveCloud").click(); });
+    window.addEventListener("eigenphone", function (e) {
+      var d = e.detail || {};
+      if (d.type === "connect" && d.error && !$("#kastjes").hidden) { $("#kastjeStand").textContent = d.error; $("#kastjeStand").className = "msg err"; }
+      if (d.type !== "kastje") return;
+      if (d.kastje) { kastjes++; kastjeKnop(d.kastje); return; }
+      zoekt = false;
+      $("#kastjeWeer").hidden = false;
+      if (d.error) { $("#kastjeStand").textContent = d.error; $("#kastjeStand").className = "msg err"; return; }
+      $("#kastjeStand").textContent = kastjes ? "Tik op je kastje." : "Geen kastje gevonden. Zit deze telefoon op de wifi van thuis, staat het kastje aan en zit de netwerkkabel erin? Net aangezet? Wacht dan een paar minuten.";
+    });
+  }
   toggle($("#phoneOnly"), $("#onPhone"), ownChoice);
   $("#provider").addEventListener("click", openProvider);
   $("#dienstOwn").addEventListener("click", openProvider);
@@ -273,6 +308,11 @@
     wekker = setTimeout(kijk, WACHT[Math.min(n, WACHT.length - 1)] * 1000);
   }
   function offlineUpdate() { $("#offlineUpdate").hidden = !((info.updates || {}).status || {}).available; }
+  if (home === "offline" && info.kastje) {
+    $("#offlineKop").textContent = "Je kastje is niet bereikbaar";
+    $("#offlineUitleg").textContent = "Ben je thuis, en op de wifi? Kijk dan of het kastje aan staat en de netwerkkabel erin zit. Buitenshuis kun je er nog niet bij. Zodra het antwoordt, gaat de app vanzelf verder.";
+    $("#manage").hidden = true;
+  }
   if (home === "offline") {
     $("#offlineToestel").hidden = typeof phone.openOnPhone !== "function";
     // Staat er een kopie op deze telefoon (Kopie.java), dan kun je daar ook zonder cloud in kijken.

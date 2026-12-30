@@ -137,7 +137,7 @@ ${tabel(null, [["Naam", h(PRODUCT.naam)], ["Versie", h(st.versie)], ["Soort", h(
 ${tabel(["Risico", "Zonder", "Met", "Eisen"], RISICOS.map((r) => [h(r.naam), merk(niveau(r.voor)), merk(niveau(r.na)), h(r.eisen.join(", "))]))}
 <h3>Per risico</h3>${RISICOS.map((r) => `<div class="risico"><h3>${h(r.naam)} ${merk(niveau(r.na))}</h3><p>${h(r.wat)}</p>${lijst(r.maatregelen.map((m) => `${h(m.wat)}${bewijs(m.bewijs)}`))}<p><b>Wat overblijft:</b> ${h(r.rest)}</p></div>`).join("")}
 <h3>Alle ingangen</h3><p>Waar iemand bij kan zonder in te loggen, en wat de app van een telefoon mag. Bij elke versie vergelijkt een proef deze lijst met wat er echt open staat.</p>
-<h3>Webadressen van een cloud</h3>${tabel(["Ingang", "Wat het tegenhoudt", "Risico's"], web("server"))}
+<h3>Webadressen van een cloud</h3>${tabel(["Ingang", "Wat het tegenhoudt", "Risico's"], [...web("server"), ...web("kastje")])}
 <h3>Webadressen van de Dienst en de adressendienst</h3>${tabel(["Ingang", "Wat het tegenhoudt", "Risico's"], [...web("dienst"), ...web("adressen")])}
 <h3>Poorten van een server</h3>${tabel(["Poort", "Waarvoor", "Wat het tegenhoudt"], POORTEN.map((p) => [`<b>${p.poort}</b>`, h(p.naam), h(p.slot)]))}
 <h3>De Android-app</h3>${tabel(["Wat de app mag vragen", "Waarvoor"], TOESTEMMINGEN.map((t) => [`<b>${h(t.naam)}</b>`, h(t.waarvoor)]))}

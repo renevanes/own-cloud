@@ -5,6 +5,7 @@
  * De lijst komt uit de schermen zelf (lezen.ts), de soorten meldingen uit src/meldingen en losse handelingen uit hulp.ts. Hij wordt
  * bij de eerste zoekvraag gemaakt en blijft in het geheugen. Je zoekt altijd in alle talen tegelijk; je ziet je eigen taal.
  */
+import { opKastje } from "../kastje/host.js";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -91,7 +92,7 @@ function* maak(): Generator<void, Alles> {
   // In het menu staat hoe een scherm heet, in welke lijst het staat en voor wie het is. Zelfde plek in elke taal: [lijst, nummer].
   const BEGIN = "instellingen/begin", rij = new Map<string, [string, number]>();
   for (const [id, m] of Object.entries(nl.menu)) m.regels.forEach((r, i) => { if (r.sec && !r.ook) rij.set(r.sec, [id, i]); });
-  const eigen = (als: string[] = []) => als.filter((a): a is Als => ["eigenaar", "kosten", "logboek", "app", "browser", "veiligwerken"].includes(a));
+  const eigen = (als: string[] = []) => als.filter((a): a is Als => ["eigenaar", "kosten", "logboek", "app", "browser", "veiligwerken", "kastje", "gehuurd"].includes(a));
   const alsKop = (v: Taalversie, scherm: string, kop: string) => [kop, ...(v.rauw.find((r) => r.scherm === scherm && r.soort === "kop" && r.titel === kop)?.anders ?? [])].join("\n");
   /** De weg naar een lijst: "Instellingen", "Mijn cloud", "Mensen". Bij de instellingen van een app begint hij bij die app zelf. */
   const lijstPad = (v: Taalversie, id: string): string[] => {
@@ -124,12 +125,14 @@ function* maak(): Generator<void, Alles> {
     if (tab !== "instellingen") return tab && `app-${tab}`;
     return sec && (p && nl.menu[p[0]].regels[p[1]].recht || `app-${nl.menu[sec]?.tab ?? (p && nl.menu[p[0]].tab) ?? sec}`);
   };
+  /** Is een scherm er op een kastje niet (of juist alleen daar), dan geldt dat voor alles wat ernaartoe gaat. */
+  const kastjeOfNiet = (naar: string) => { const p = rij.get(/^#instellingen\/([\w-]+)$/.exec(naar)?.[1] ?? ""); return p ? eigen(nl.menu[p[0]].regels[p[1]].als).filter((a) => a === "kastje" || a === "gehuurd") : []; };
   /** Zelfde plek in elke taal; `extra` telt mee bij het zoeken maar staat niet op het scherm. */
   const zet = (per: (taal: string, v: Taalversie) => Omit<Wijzer, "als" | "soort" | "naar"> & { anders?: string[] }, vast: Pick<Wijzer, "soort" | "naar" | "als">, extra = "") => {
     const w = { titel: "", plek: "", uitleg: "" }, titels: string[][] = [];
     for (const t of talen) {
       const { anders = [], ...r } = per(t, versies.get(t)!);
-      lijst.get(t)!.push({ ...r, ...vast, als: [...new Set(vast.als)], uitleg: zonderGat(r.uitleg).slice(0, 500), recht: rechtVan(vast.naar) });
+      lijst.get(t)!.push({ ...r, ...vast, als: [...new Set([...vast.als, ...kastjeOfNiet(vast.naar)])], uitleg: zonderGat(r.uitleg).slice(0, 500), recht: rechtVan(vast.naar) });
       titels.push([...new Set(splits(r.titel))].map(stam));
       w.titel += ` ${r.titel} ${anders.join(" ")}`; w.plek += ` ${r.pad.join(" ")}`; w.uitleg += ` ${r.uitleg}`;
     }
@@ -157,7 +160,7 @@ function* maak(): Generator<void, Alles> {
     if (r.soort !== "kop" && (plekken.get(r.titel)!.size > 2 || (r.soort === "knop" && !/\s/.test(r.titel)))) return;
     if (r.titel === r.kop) return;
     const sleutel = `${r.scherm}|${r.kop}|${r.titel}`, al = gezien.get(sleutel);
-    if (al !== undefined) { if (!r.als.length) for (const l of lijst.values()) l[al].als = l[al].als.filter((a) => ["eigenaar", "kosten", "logboek", "techniek"].includes(a)); return; }
+    if (al !== undefined) { if (!r.als.length) for (const l of lijst.values()) l[al].als = l[al].als.filter((a) => ["eigenaar", "kosten", "logboek", "techniek", "kastje", "gehuurd"].includes(a)); return; }
     gezien.set(sleutel, woorden.length);
     zet((_t, v) => {
       const x = v.rauw[i], kop = heel(x.kop) ? [x.kop] : [];
@@ -203,7 +206,7 @@ export const wijzers = (k: Kijker) => (alles().lijst.get(k.taal) ?? alles().lijs
 // ───────── Zoeken ─────────
 
 /** Veilig werken kan de eigenaar vast bekijken voordat het aanstaat; de uitleg voor iedereen hoort er dan nog niet bij. */
-const mag = (w: Wijzer, k: Kijker) => !(w.recht && k.magNiet?.includes(w.recht)) && !(w.deel && !k.delen?.includes(w.deel)) && !(w.zonder && k.delen?.includes(w.zonder)) && magApp(/^#meer\/([a-z-]+)$/.exec(w.naar)?.[1], k) && !(w.als.includes("eigenaar") && !k.eigenaar) && !(w.als.includes("kosten") && !k.kosten) && !(w.als.includes("logboek") && !k.logboek) && !(w.als.includes("techniek") && !k.eigenaar && !k.techniek) && !(w.als.includes("beheerder") && (k.eigenaar || !k.techniek)) && !(w.als.includes("browser") && k.app) && !(w.als.includes("veiligwerken") && !samenAan() && !(k.eigenaar && w.soort !== "hulp")) && !staatUit(/^#([a-z-]+)/.exec(w.naar)?.[1] ?? "");
+const mag = (w: Wijzer, k: Kijker) => !(w.recht && k.magNiet?.includes(w.recht)) && !(w.deel && !k.delen?.includes(w.deel)) && !(w.zonder && k.delen?.includes(w.zonder)) && magApp(/^#meer\/([a-z-]+)$/.exec(w.naar)?.[1], k) && !(w.als.includes("eigenaar") && !k.eigenaar) && !(w.als.includes("kosten") && !k.kosten) && !(w.als.includes("logboek") && !k.logboek) && !(w.als.includes("techniek") && !k.eigenaar && !k.techniek) && !(w.als.includes("beheerder") && (k.eigenaar || !k.techniek)) && !(w.als.includes("browser") && k.app) && !(w.als.includes("veiligwerken") && !samenAan() && !(k.eigenaar && w.soort !== "hulp")) && !w.als.includes(opKastje() ? "gehuurd" : "kastje") && !staatUit(/^#([a-z-]+)/.exec(w.naar)?.[1] ?? "");
 /** Een app die er in deze cloud niet is, of die een ander voor je dichthoudt, komt niet in beeld. */
 function magApp(id: string | undefined, k: Kijker) { return !id || id === "anderen" || !!k.kiesbaar?.includes(id); }
 /** Woorden die in elke vraag kunnen staan en niets zeggen over welke instelling iemand zoekt. */

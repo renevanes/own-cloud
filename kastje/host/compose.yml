@@ -1,0 +1,39 @@
+# Eigen Cloud op een kastje thuis. kastje.py maakt hier docker-compose.yml van; het bijwerken rekent op de regels met "# eigen-".
+name: eigen
+services:
+  app:
+    image: {{app}}  # eigen-app
+    restart: unless-stopped
+    network_mode: host
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      - KASTJE=1
+      - KASTJE_BRUG=/brug
+      - DATA_DIR=/data
+      - HTTP_PORT=3000
+      - CLUSTER_PORT=7946
+      - DISABLE_SMTP=1
+      - DISABLE_IMAP=1
+      - TZ=Europe/Amsterdam
+    volumes:
+      - {{root}}/data:/data
+      - {{root}}/tmp:/tmp
+      - {{root}}/brug:/brug
+      - type: bind
+        source: {{root}}/schijven
+        target: /schijven
+        bind: { propagation: rslave }
+
+  caddy:
+    image: {{caddy}}  # eigen-caddy
+    restart: unless-stopped
+    network_mode: host
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+    command: caddy run --config /etc/eigen/Caddyfile --adapter caddyfile
+    volumes:
+      - {{root}}/web:/etc/eigen:ro
+      - {{root}}/caddy:/data

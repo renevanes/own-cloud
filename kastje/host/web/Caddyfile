@@ -1,0 +1,43 @@
+# De voordeur van een kastje thuis. Eén eigen certificaat voor elk adres waarop iemand het kastje vindt; de app kent de vingerafdruk (kastje/LEESMIJ.md).
+{
+	admin off
+	auto_https disable_redirects
+	servers {
+		protocols h1 h2
+	}
+}
+
+:443 {
+	tls /etc/eigen/kastje.crt /etc/eigen/kastje.key
+	handle /kastje-stand.json {
+		root * /etc/eigen/wacht
+		rewrite * /stand.json
+		header Cache-Control no-store
+		file_server
+	}
+	handle {
+		encode zstd gzip
+		request_body {
+			max_size 8GB
+		}
+		reverse_proxy 127.0.0.1:3000
+	}
+	# Je cloud wordt nog opgehaald, of hij start net opnieuw.
+	handle_errors {
+		root * /etc/eigen/wacht
+		rewrite * /wacht.html
+		header Cache-Control no-store
+		header Retry-After 5
+		file_server {
+			status 503
+		}
+	}
+}
+
+# Zonder slotje laten we niets van je cloud zien, alleen hoe je er wel komt.
+:80 {
+	root * /etc/eigen/wacht
+	rewrite * /http.html
+	header Cache-Control no-store
+	file_server
+}

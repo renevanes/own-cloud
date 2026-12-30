@@ -65,6 +65,7 @@ final class Clouds {
     /** "cloud.jansen.nl": zo heet een cloud op de telefoon. */
     static String naam(Context c) {
         String url = Prefs.cloudUrl(c);
+        if (url != null && Kastje.is(c)) return Taal.t(c, "Kastje thuis");
         return url == null ? "" : url.replaceFirst("^https?://", "");
     }
 
@@ -98,14 +99,22 @@ final class Clouds {
         List<Integer> alle = alle(c);
         // Op het adres zonder poort: het inloggen (de cookie) maakt daar ook geen verschil tussen.
         for (int nr : alle) if (String.valueOf(host).equals(Uri.parse(Prefs.cloudUrl(in(c, nr))).getHost())) return nr;
-        int nr = alle.isEmpty() ? actief(c) : (int) Prefs.num(c, TELLER) + 1;
+        int nr = vrij(c);
+        zetErbij(c, nr, url, host);
+        return nr;
+    }
+
+    /** Het nummer voor de volgende cloud. */
+    static int vrij(Context c) { return alle(c).isEmpty() ? actief(c) : (int) Prefs.num(c, TELLER) + 1; }
+
+    /** {@code naam} komt achter het account in de agenda- en contacten-app, als daar al een van een andere cloud staat. */
+    static synchronized void zetErbij(Context c, int nr, String url, String naam) {
         Context hier = in(c, nr);
         String rekening = "Eigen Cloud";
-        for (int ander : alle) if (rekening(in(c, ander)).equals(rekening)) { rekening = "Eigen Cloud (" + host + ")"; break; }
+        for (int ander : alle(c)) if (rekening(in(c, ander)).equals(rekening)) { rekening = "Eigen Cloud (" + naam + ")"; break; }
         Prefs.get(c).edit().putLong(TELLER, Math.max(nr, Prefs.num(c, TELLER)))
                 .putString(CloudSleutel.van(nr, REKENING), rekening).putString(CloudSleutel.van(nr, Prefs.CLOUD_URL), url).apply();
         Notify.channels(hier);
-        return nr;
     }
 
     /** De app begint opnieuw, maar met nummers die nog niet gebruikt zijn. */
@@ -163,6 +172,7 @@ final class Clouds {
             wis(Prefs.get(hier), nr);
             wis(OnPhonePrefs.get(hier), nr);
             klaar.run();
+            Kastje.weg(nr);
         }, "eigen-loskoppelen").start();
     }
 

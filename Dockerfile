@@ -38,6 +38,8 @@ COPY spraak ./spraak
 COPY kern/ai-modellen.json ./kern/
 COPY web ./web
 COPY apps ./apps
+# Het deel dat op een kastje thuis buiten de container draait (kastje/LEESMIJ.md)
+COPY kastje/host ./kastje/host
 COPY stijlen ./stijlen
 COPY web-dienst ./web-dienst
 COPY taal ./taal

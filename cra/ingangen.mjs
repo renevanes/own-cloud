@@ -44,6 +44,10 @@ export const WEB = [
   { id: "server-erbij", deel: "server", naam: "Een eigen server die zich bij de cloud aansluit", slot: "Alleen met een code die de eigenaar net maakte. Hij laat één server toe en verloopt na twee uur.", risicos: ["sleutels", "gehackt"], adressen: ["/api/aansluiten"] },
   { id: "vangithub", deel: "server", naam: "Onderhoud vanaf GitHub", slot: "Alleen met een verklaring van GitHub zelf of met een bewijs van de hoofdsleutel.", risicos: ["bouwstraat", "sleutels"], adressen: ["/api/onderhoud/github", "/api/beheer/extra-backup"] },
 
+  // Een kastje thuis (kastje/LEESMIJ.md), zolang er nog geen cloud op staat. Daarna gelden de adressen hierboven.
+  { id: "kastje-begin", deel: "kastje", naam: "De eerste start van een kastje thuis", slot: "Alleen op je eigen netwerk, en alleen zolang het kastje leeg is. Wie het invult is de eigenaar. Een back-up terugzetten kan alleen met de herstelsleutel.", risicos: ["account", "invoer"],
+    adressen: ["*", "/healthz", "/api/kastje", "/taal/kies/:taal"] },
+
   // De Dienst
   { id: "dienst-pagina", deel: "dienst", naam: "De openbare pagina's van een aanbieder", slot: "Vaste tekst, zonder gegevens van klanten. De wachtlijst en het herroepen hebben een grens per bezoeker.", risicos: ["invoer", "spam"],
     adressen: ["/voorwaarden", "/privacy", "/verwerkersovereenkomst", "/storingen", "/wachtlijst", "/uitnodiging/:code", "/herroepen", "/betaald", "/oordeel/:id/:code", "/taal/kies/:taal", "/.well-known/security.txt", "/v1/info", "/v1/brand", "/v1/juridisch", "/v1/status", "/v1/domains/check", "/v1/invite/:code"] },

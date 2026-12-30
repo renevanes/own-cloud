@@ -15,7 +15,7 @@ import { filmsKort, gegevens, hulp, nietGevonden } from "./hulp.js";
 
 const TOP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const ADRES = "https://renevanes.github.io/own-cloud/", REPO = "https://github.com/renevanes/own-cloud";
-export const PAGINAS = ["index.html", "mogelijkheden.html", "hoe-het-werkt.html", "prijzen.html", "stand.html", "meedoen.html", "veiligheid.html"];
+export const PAGINAS = ["index.html", "mogelijkheden.html", "hoe-het-werkt.html", "prijzen.html", "stand.html", "meedoen.html", "veiligheid.html", "kastje.html"];
 /** Aanbieders van servers, in de volgorde van de tabel. Bijwerken als er een bij komt. */
 const SERVERS = ["scaleway", "hetzner", "upcloud", "ovh", "transip", "leaseweb", "cyso", "leafcloud", "ionos", "syseleven", "safespring", "elastx", "binero", "exoscale", "infomaniak", "cloudscale", "aws", "azure", "google", "digitalocean", "vultr", "akamai"];
 

@@ -66,7 +66,7 @@ final class CloudApi {
     /** De cloud van deze Context ({@link Clouds}). null als er nog geen cloud gekoppeld is of je niet bent ingelogd. */
     static CloudApi fromApp(Context c) {
         String base = Prefs.cloudUrl(c);
-        if (base == null) return null;
+        if (base == null || !Kastje.klaar(c)) return null;
         String token = sessionToken(base);
         return token == null || afgemeld(token) ? null : new CloudApi(base, token, Taal.nu(c));
     }

@@ -27,7 +27,7 @@ async function naast(deel: string, app: Parameters<typeof openAdressen>[0]) {
   assert.deepEqual(lijst.filter((a) => !echt.some((r) => hoortBij(r, a))), [], "Deze ingang bestaat niet meer. Haal hem uit cra/ingangen.mjs.");
 }
 
-test("elke ingang van je cloud, de Dienst en de adressendienst staat in de lijst", async () => {
+test("elke ingang van je cloud, de Dienst, de adressendienst en een leeg kastje staat in de lijst", async () => {
   const { buildApp } = await import("../src/server.js"), { setPassword } = await import("../src/auth.js"), { db } = await import("../src/db.js");
   const app = await buildApp(); setPassword("een-lang-proefwachtwoord"); await app.ready();
   try { await naast("server", app); } finally { await app.close(); db.close(); }
@@ -37,6 +37,8 @@ test("elke ingang van je cloud, de Dienst en de adressendienst staat in de lijst
   const { createAdressen } = await import("../src/adressen/app.js"), { loadAdresConfig } = await import("../src/adressen/config.js");
   const adressen = await createAdressen(loadAdresConfig({ ADRES_DATA_DIR: path.join(tmp, "adressen") }));
   try { await adressen.app.ready(); await naast("adressen", adressen.app); } finally { await adressen.close(); }
+  const kastje = (await (await import("../src/kastje/begin.js")).beginApp(path.join(tmp, "leeg", "cluster.json"), path.join(tmp, "leeg"))).app;
+  try { await kastje.ready(); await naast("kastje", kastje); } finally { await kastje.close(); }
 });
 
 test("poorten, toestemmingen en open delen van de app staan in de lijst", async () => {

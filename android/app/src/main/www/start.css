@@ -36,7 +36,11 @@
 .start .onphone h2 { font-size: var(--fs-1); margin: 0 0 10px; }
 .start h2.ask { font-size: var(--fs-1); margin: 8px 0 12px; }
 .start .choice.on { border-color: var(--accent); }
-.start #connect, .start #onPhone { margin: 0 0 6px 12px; }
+.start #connect, .start #onPhone, .start #kastjes { margin: 0 0 6px 12px; }
+.start .kastjes p { margin: 0; }
+.start .kastjes .actions { margin: 0; }
+.start .choices:has(> #kastjes:not([hidden])) > .choice:not(#kastje) { display: none; }
+.start .kastjes #kastjeLijst:empty { display: none; }
 .smalllinks { margin-top: 28px; text-align: center; font-size: 15px; }
 /* Korte schermen (blokken.js) */
 #about .block.fold { padding: 0; }

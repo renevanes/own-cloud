@@ -1,0 +1,12 @@
+[Unit]
+Description=Eigen Cloud: alleen je eigen netwerk kan bij dit kastje
+DefaultDependencies=no
+Before=network-pre.target docker.service
+Wants=network-pre.target
+After=local-fs.target systemd-modules-load.service
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /opt/eigen/host/muur.nft
+[Install]
+WantedBy=sysinit.target

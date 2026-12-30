@@ -312,6 +312,8 @@ export class ClusterService {
   async waitDurable(timeoutMs = 5000): Promise<boolean> {
     if (!this.db) return true;
     if (!this.raft.isLeader()) return false;
+    // Een kastje thuis staat op zichzelf. De back-up volgt binnen een paar tellen als de schijf eraan zit; zit die er even niet aan, dan werkt je cloud gewoon door.
+    if (this.cfg.kastje && !this.raft.members.some((m) => m.kind === "data" && m.id !== this.self.id)) return true;
     const seq = lastSeq(this.db);
     this.eerst.isAf(); // hier is deze wijziging af: komt er zo meteen een bij die op een bestand wacht, dan houdt die deze niet op
     const pending = (this.db.prepare("SELECT rel FROM blob_queue").all() as { rel: string }[]).map((x) => x.rel);
@@ -664,6 +666,8 @@ export class ClusterService {
   pauseStore(name: string, fout?: Error) { this.storePause.set(name, this.retryAt()); if (fout) this.storeFout.set(name, waaromNiet(fout.message)); }
   /** Waarom een opslag nu niets aanneemt, voor Gezondheid. Weg zodra het weer lukt. */
   storeFout = new Map<string, OpslagFout>();
+  /** Er is een reden om het meteen weer te proberen. */
+  opnieuw(name: string) { this.storePause.delete(name); }
   paused(name: string) { return (this.storePause.get(name) ?? 0) > Date.now(); }
   /** Nam deze opslag de laatste keer niets aan? */
   opslagStil = (name: string) => this.storeFout.has(name) || this.paused(name);

@@ -122,7 +122,7 @@ public final class MainActivity extends Scherm {
         web.addJavascriptInterface(new Phone(), "EigenPhone");
         Assistent.get(this).melder(this::event);
         web.setDownloadListener((url, ua, disposition, mime, length) -> download(url, disposition, mime));
-        if (b != null) { preset = b.getString("preset"); presetTried = b.getBoolean("presetTried"); web.restoreState(b); }
+        if (b != null && Kastje.klaar(this)) { preset = b.getString("preset"); presetTried = b.getBoolean("presetTried"); web.restoreState(b); }
         else open(getIntent());
         if (b == null && !invite(getIntent())) link(getIntent());
         // Altijd inplannen: ook zonder cloud (tijdens het opzetten) moet de app zichzelf bijwerken.
@@ -247,6 +247,7 @@ public final class MainActivity extends Scherm {
         if (cloud == null) { web.loadUrl(Assets.ORIGIN + "/start.html"); return; }
         String hash = i != null ? i.getStringExtra(EXTRA_HASH) : null;
         String url = cloud + "/" + (hash != null && hash.startsWith("#") ? hash : "");
+        if (!Kastje.klaar(this)) { web.loadUrl(Assets.ORIGIN + "/start.html#offline"); return; }
         if (CloudApi.sessionToken(cloud) != null && Thuisnetwerk.mag(this)) { web.loadUrl(url); return; }
         Context hier = Clouds.vast(this);
         // Niet (meer) ingelogd: eerst zelf inloggen met het bewaarde wachtwoord, dan pas laden (geen inlogscherm).
@@ -289,8 +290,10 @@ public final class MainActivity extends Scherm {
         if (i == null || !Intent.ACTION_VIEW.equals(i.getAction()) || i.getData() == null) return false;
         if ((i.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return false;
         Uri u = i.getData();
+        if ("eigencloud".equals(u.getScheme()) && "kastje".equals(u.getHost())) { kastjeLink(KastjeRegel.adres(u.getQueryParameter("a")), u.getQueryParameter("v")); return true; }
         if (!"eigencloud".equals(u.getScheme()) || !"verbinden".equals(u.getHost())) return false;
-        String url = validDienst(u.getQueryParameter("cloud"));
+        String url = validDienst(u.getQueryParameter("cloud")), thuis = KastjeRegel.getypt(url);
+        if (thuis != null) { kastjeLink(thuis, null); return true; }
         if (url == null || url.indexOf('/', "https://".length()) >= 0) {
             Toast.makeText(this, Taal.t(this, "Deze koppellink klopt niet. Open hem opnieuw vanuit je cloud."), Toast.LENGTH_LONG).show();
             return true;
@@ -314,6 +317,56 @@ public final class MainActivity extends Scherm {
                 .setNegativeButton(Taal.t(this, "Annuleren"), null)
                 .show();
         return true;
+    }
+
+    /** De code op het scherm van een kastje ({@code eigencloud://kastje?a=<adres in huis>&v=<vingerafdruk>}), of de link op zijn inlogscherm; daar staat geen vingerafdruk in. */
+    private void kastjeLink(String adres, String vinger) {
+        if (adres == null || vinger != null && !KastjeRegel.vinger(vinger)) { Toast.makeText(this, Taal.t(this, "Deze code klopt niet. Scan hem opnieuw op het scherm van je kastje."), Toast.LENGTH_LONG).show(); return; }
+        for (int nr : Clouds.alle(this)) if (vinger != null && vinger.equals(Kastje.vinger(Clouds.in(this, nr)))) {
+            Toast.makeText(this, Taal.t(this, "Deze telefoon is al verbonden met dit kastje."), Toast.LENGTH_LONG).show();
+            return;
+        }
+        new Thread(() -> {
+            try { zoekKastje(adres, vinger); } catch (IOException e) { main.post(() -> Toast.makeText(this, Taal.t(this, e.getMessage()), Toast.LENGTH_LONG).show()); }
+        }, "eigen-kastje-link").start();
+    }
+
+    /** Staat er een kastje op dit adres (of heet het zo)? Dan vraagt de app of het dat van jou is. Blokkeert. */
+    private void zoekKastje(String waar, String vinger) throws IOException {
+        if (!(KastjeRegel.local(waar) ? thuisnetwerk.vraag() : thuisnetwerk.vraag("https://" + waar))) throw new IOException(Thuisnetwerk.GEEN_TOEGANG);
+        Kastje.Gevonden g = KastjeRegel.local(waar) ? null : Kastje.kijk(this, waar, 5_000);
+        // Niet daar, maar misschien gaf je router het intussen een ander adres.
+        if (g == null || vinger != null && !vinger.equals(g.vinger)) {
+            g = null;
+            for (Kastje.Gevonden x : Kastje.zoek(this, 5_000, false, x -> vinger == null || x.vinger.equals(vinger), null)) if (vinger == null || x.vinger.equals(vinger)) g = x;
+        }
+        if (g == null) throw new IOException("De app vindt je kastje niet. Staat het aan, en zit deze telefoon op de wifi van thuis?");
+        Kastje.Gevonden dit = g;
+        main.post(() -> kastjeVraag(dit, vinger != null));
+    }
+
+    /** Is dit jouw kastje? {@code zeker}: de vingerafdruk komt van zijn eigen scherm, dan hoef je niets te vergelijken. */
+    private void kastjeVraag(Kastje.Gevonden g, boolean zeker) {
+        if (isFinishing() || isDestroyed()) return;
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
+                .setTitle(Taal.t(this, "Verbinden met dit kastje?"))
+                .setMessage(Taal.t(this, "Adres: " + KastjeRegel.host(g.adres)) + "\n" + Taal.t(this, "Controlecode: " + KastjeRegel.code(g.vinger))
+                        + (zeker ? "" : "\n\n" + Taal.t(this, "Zie je op een scherm aan het kastje of in je cloud ook een controlecode? Kijk dan of die hetzelfde is."))
+                        + (Clouds.alle(this).isEmpty() ? "" : "\n\n" + Taal.t(this, "Hij komt erbij: " + Clouds.naam(this) + " blijft ook verbonden.")))
+                .setPositiveButton(Taal.t(this, "Verbinden"), (d, w) -> new Thread(() -> {
+                    try {
+                        int nr = Kastje.erbij(this, g.vinger, g.adres);
+                        preset = null;
+                        main.post(() -> {
+                            if (!kies(nr)) vergeetTerug = true;
+                            SyncJob.schedule(this);
+                            open(null);
+                        });
+                    } catch (IOException e) { event(Json.obj("type", "connect", "error", e.getMessage())); }
+                }, "eigen-kastje-erbij").start())
+                .setNegativeButton(Taal.t(this, "Annuleren"), (d, w) -> event(Json.obj("type", "connect", "error", "")))
+                .setOnCancelListener(d -> event(Json.obj("type", "connect", "error", "")))
+                .show();
     }
 
     /** Controleren of er een Eigen Cloud draait, hem erbij zetten en openen. Blokkeert: niet op de UI-thread. */
@@ -419,6 +472,7 @@ public final class MainActivity extends Scherm {
 
         /** De webserver antwoordt wel, maar de cloud erachter niet (502): dan ons eigen scherm, dat zelf opnieuw probeert, in plaats van een kale foutpagina. */
         @Override public void onReceivedHttpError(WebView v, WebResourceRequest r, WebResourceResponse a) {
+            if (a.getStatusCode() == 503 && Kastje.is(MainActivity.this)) return; // het kastje laat zelf zien hoe ver het is, en gaat vanzelf verder
             if (r.isForMainFrame() && isCloud(r.getUrl()) && Storing.weg(a.getStatusCode())) v.loadUrl(Assets.ORIGIN + "/start.html#offline");
         }
     }
@@ -573,7 +627,7 @@ public final class MainActivity extends Scherm {
                     "wifiOnly", Prefs.flag(c, Prefs.BACKUP_WIFI_ONLY), "chargingOnly", Prefs.flag(c, Prefs.BACKUP_CHARGING_ONLY),
                     "permitted", PhotoBackup.permitted(c), "mappen", true, "pending", Prefs.flag(c, Prefs.BACKUP_PHOTOS) ? PhotoBackup.pending(c) : null,
                     "last", Prefs.num(c, "backup.last"), "failed", Prefs.num(c, "backup.failed"), "state", Prefs.str(c, "backup.state"), "stateText", Taal.t(c, Prefs.str(c, "backup.state")), "blocker", Prefs.flag(c, Prefs.BACKUP_PHOTOS) ? PhotoBackup.blocker(c) : null);
-            return Json.stringify(Taal.van(c).antwoord(Json.obj("version", BuildConfig.VERSION_NAME, "versionCode", BuildConfig.VERSION_CODE, "repo", BuildConfig.UPDATE_REPO,
+            return Json.stringify(Taal.van(c).antwoord(Json.obj("version", BuildConfig.VERSION_NAME, "versionCode", BuildConfig.VERSION_CODE, "repo", BuildConfig.UPDATE_REPO, "cloudNaam", Clouds.naam(c), "kastje", Kastje.is(c) ? Json.obj("adres", KastjeRegel.host(Kastje.adres(c)), "code", KastjeRegel.code(Kastje.vinger(c))) : null,
                     "android", android.os.Build.VERSION.RELEASE, "device", android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL, "cloud", cloud,
                     "voorkant", VoorkantRegel.nu(Prefs.str(c, Prefs.THEMA), java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)), "preset", Prefs.presetCloud(), "presetAuto", cloud == null && !presetTried && !"1".equals(Prefs.str(c, Prefs.PRESET_OFF)),
                     "backgroundLogin", cloud != null && CloudApi.sessionToken(cloud) != null,
@@ -1068,11 +1122,31 @@ public final class MainActivity extends Scherm {
             if (!trusted()) return;
             new Thread(() -> {
                 try {
+                    String thuis = KastjeRegel.getypt(address);
+                    if (thuis != null) { zoekKastje(thuis, null); return; }
                     connectTo(CloudApi.normalize(address));
                 } catch (IOException | IllegalArgumentException e) {
                     event(Json.obj("type", "connect", "error", e.getMessage()));
                 }
             }).start();
+        }
+
+        /** Startscherm: welke kastjes staan er op dit netwerk? Elk kastje komt als event {type:"kastje", kastje}, en aan het eind {type:"kastje", klaar, error}. */
+        @JavascriptInterface
+        public void kastjes() {
+            if (!trusted()) return;
+            new Thread(() -> {
+                boolean mag = thuisnetwerk.vraag();
+                if (mag) Kastje.zoek(MainActivity.this, 5_000, true, null, g -> event(Json.obj("type", "kastje", "kastje", g.json())));
+                event(Json.obj("type", "kastje", "klaar", true, "error", mag ? null : Thuisnetwerk.GEEN_TOEGANG));
+            }, "eigen-kastje-zoeken").start();
+        }
+
+        /** Startscherm: dit kastje (uit {@link #kastjes}) is het mijne. */
+        @JavascriptInterface
+        public void kastje(String adres, String vinger) {
+            if (!trusted() || !KastjeRegel.vinger(vinger) || KastjeRegel.adres(adres) == null) return;
+            main.post(() -> kastjeVraag(new Kastje.Gevonden(KastjeRegel.adres(adres), vinger), false));
         }
 
         /** Startscherm: naar de voorgekozen cloud, zonder adres te typen. Een fout komt als event {type:"preset"}. */
@@ -1173,7 +1247,7 @@ public final class MainActivity extends Scherm {
         public void bereikbaar() {
             String cloud = Prefs.cloudUrl(MainActivity.this);
             if (!trusted() || cloud == null) return;
-            new Thread(() -> { String waarom = Bereikbaar.waarom(cloud); event(Json.obj("type", "bereikbaar", "ok", waarom == null, "waarom", waarom, "sinds", Bereikbaar.sinds(MainActivity.this), "internet", Bereikbaar.internet(MainActivity.this), "dicht", Thuisnetwerk.dicht(MainActivity.this, cloud) ? Thuisnetwerk.GEEN_TOEGANG : null)); }).start();
+            new Thread(() -> { String w = Kastje.klaar(MainActivity.this) ? Bereikbaar.waarom(cloud) : "poort", waarom = "HTTP 503".equals(w) && Kastje.is(MainActivity.this) ? null : w; event(Json.obj("type", "bereikbaar", "ok", waarom == null, "waarom", waarom, "sinds", Bereikbaar.sinds(MainActivity.this), "internet", Bereikbaar.internet(MainActivity.this), "dicht", Thuisnetwerk.dicht(MainActivity.this, cloud) ? Thuisnetwerk.GEEN_TOEGANG : null)); }).start();
         }
 
         /**

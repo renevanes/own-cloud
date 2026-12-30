@@ -163,7 +163,7 @@ export function createZekerheid({ api, esc, section, me, houdBij }) {
       <div id="zk-tekening" role="tabpanel" aria-labelledby="zk-knop-tekening"><div class="ct-toneel">${tekening(beeld, { waar, esc })}</div></div>
       <div id="zk-kaart" role="tabpanel" aria-labelledby="zk-knop-kaart" hidden>${kaart ? `<div data-kaart></div>` : `<p>Van geen enkele plek weten we waar hij op de kaart ligt.</p>`}${kaart && buiten.length ? `<p class="muted">Niet op de kaart: ${esc(buiten.join(", "))}.</p>` : ""}</div>
       <p class="zk-nu zk-stand${stuk.length ? " let" : ""}">${weg || wissel || `<b>Alles werkt</b><small>${aantal.length > 1 ? `Al je gegevens op ${aantal[0]} en in ${aantal[1]}.` : `Al je gegevens op ${aantal[0]}.`}</small>`}</p>
-      ${me()?.owner ? `<a class="meer-row zk-profiel" href="#instellingen/profiel"><span class="tegel">${icoon("weergave")}</span><span class="grow">Profiel<small>Hoe je cloud het liefst draait</small></span>${icoon("rechts", "chev")}</a>` : ""}
+      ${me()?.owner && !me().kastje ? `<a class="meer-row zk-profiel" href="#instellingen/profiel"><span class="tegel">${icoon("weergave")}</span><span class="grow">Profiel<small>Hoe je cloud het liefst draait</small></span>${icoon("rechts", "chev")}</a>` : ""}
       <div id="zk-lijst" role="tabpanel" aria-labelledby="zk-knop-lijst" hidden>
       <p class="zk-samen">${n === 1 ? "Al je gegevens staan op één plek. Er is nog geen tweede kopie." : `Al je gegevens staan op ${n} plekken, in ${landenData.length === 1 ? "1 land" : `${landenData.length} landen`}, bij ${clouds.length === 1 ? "1 cloudbedrijf" : `${clouds.length} cloudbedrijven`}.`}${thuis ? " En er is een kopie thuis." : ""}</p>
       ${wissel ? `<p class="zk-nu">${wissel}</p>` : ""}
@@ -196,7 +196,7 @@ export function createZekerheid({ api, esc, section, me, houdBij }) {
     foldSections(root.querySelector("#zk-lijst"), fold); kies(gekozen, false);
     if (kaart) cloudKaart(root.querySelector("[data-kaart]"), z.plekken, { api, waar, esc, land, stand: standen.kaart, groot: openGroot });
     if (groot.open) vulGroot();
-    if (me()?.owner) void toonProfiel();
+    if (me()?.owner && !me().kastje) void toonProfiel();
   }
 
   /** Welk profiel je koos en of je cloud daar al naar staat: dat bepaalt wat je hierboven ziet. De tekening van straks staat bij Profiel zelf. */

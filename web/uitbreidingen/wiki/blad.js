@@ -1,3 +1,4 @@
+import { cloudAdres } from "/shared/cloudadres.js";
 import { icoon } from "/shared/iconen.js";
 import { haal, lees as uitLade, zet as inLade } from "/shared/lade.js";
 import { wieErZijn } from "/shared/meetypen.js";
@@ -194,7 +195,7 @@ export function maakBlad(kit, root, op) {
       versies: () => vensters.versies(n, s ? async (id) => { const r = await api(`${pad(n.id)}/versies/${id}/terug`, { method: "POST", body: {} }); if (p === n) neem(r); op.veranderd(r); melding("De eerdere versie staat er weer. Wat er stond is nu zelf een eerdere versie."); } : null),
       sjabloon: async () => { const x = await api(`${pad(n.id)}/kopie`, { method: "POST", body: { titel: titelVan(n), sjabloon: true } }); vensters.dlg.close(); op.veranderd(x); melding("Een nieuwe pagina in deze ruimte kan hier nu mee beginnen.", () => op.ga(String(x.id)), 8000, "Bekijken"); },
       ticket: dicht2(() => delen.tickets.nieuw({ dingen: [{ soort: "wiki", id: String(n.id), titel: titelVan(n) }] })),
-      link: async () => { await navigator.clipboard.writeText(`${location.origin}/#deel/wiki/${n.id}`); vensters.dlg.close(); melding("De link is gekopieerd."); }, print: dicht2(() => druk(n)),
+      link: async () => { await navigator.clipboard.writeText(`${cloudAdres()}/#deel/wiki/${n.id}`); vensters.dlg.close(); melding("De link is gekopieerd."); }, print: dicht2(() => druk(n)),
       weg: async () => { const { aantal } = await api(pad(n.id), { method: "DELETE" }); vensters.dlg.close(); const naar = n.pad.at(-1)?.id ?? `r${n.ruimte.id}`; p = null; teken(); op.ga(String(naar)); op.veranderd(n); melding(aantal > 1 ? `${titelVan(n)} en wat eronder staat liggen in de prullenbak.` : `${titelVan(n)} ligt in de prullenbak.`, async () => { await api(`/api/wiki/weg/pagina/${n.id}/terug`, { method: "POST", body: {} }); op.veranderd(n); op.ga(String(n.id)); }); },
     });
   }

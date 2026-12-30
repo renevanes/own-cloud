@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Je kastje instellen</title>
+<link rel="icon" href="/icon.svg">
+<link rel="stylesheet" href="/shared/tokens.css">
+<link rel="stylesheet" href="/kastje/begin.css">
+<script src="/kastje/begin.js" type="module"></script>
+</head>
+<body>
+<main>
+  <img class="logo" src="/icon.svg" alt="" width="48" height="48">
+
+  <form id="wie">
+    <h1>Je eigen cloud, hier in huis</h1>
+    <p>Je kastje staat klaar. Nog twee dingen, dan kun je beginnen.</p>
+    <label for="naam">Hoe heet je?</label>
+    <input id="naam" name="naam" autocomplete="name" maxlength="60" placeholder="Bijvoorbeeld Anna" required>
+    <label for="wachtwoord">Kies een wachtwoord</label>
+    <span class="veld"><input id="wachtwoord" name="wachtwoord" type="password" autocomplete="new-password" minlength="10" maxlength="200" aria-describedby="lang" required><button type="button" class="licht" id="toon" aria-pressed="false">Toon</button></span>
+    <small id="lang">Minstens 10 tekens. Een paar woorden achter elkaar onthoud je makkelijk.</small>
+    <p class="mis" id="mis" role="alert" hidden></p>
+    <button class="hoofd">Verder</button>
+    <button type="button" class="licht" id="had">Ik heb al een back-up</button>
+  </form>
+
+  <form id="terug" hidden>
+    <h1 tabindex="-1">Verder met je back-up</h1>
+    <p id="zoek" role="status">Steek de schijf met je back-up in dit kastje. Hij verschijnt hier vanzelf.</p>
+    <fieldset id="schijven" hidden><legend>Op welke schijf staat hij?</legend></fieldset>
+    <label for="sleutel">Je herstelsleutel</label>
+    <textarea id="sleutel" rows="4" maxlength="200" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="telt" required></textarea>
+    <small id="telt">De acht groepjes die je opschreef.</small>
+    <p class="mis" id="mis2" role="alert" hidden></p>
+    <button class="hoofd">Zet alles terug</button>
+    <button type="button" class="licht" id="toch">Toch opnieuw beginnen</button>
+  </form>
+
+  <section id="blad" hidden>
+    <h1 tabindex="-1">Schrijf deze sleutel op</h1>
+    <p>Gaat je kastje ooit stuk, dan haal je met deze sleutel alles terug uit je back-up. Bewaar hem buiten huis of bij je belangrijke papieren.</p>
+    <ol id="groepen" aria-label="Je herstelsleutel"></ol>
+    <button class="hoofd" id="bewaard">Ik heb hem opgeschreven</button>
+    <button class="licht" id="later">Dat doe ik later</button>
+    <small>Je vindt hem later terug bij Instellingen, Je kastje.</small>
+  </section>
+
+  <section id="start" hidden>
+    <h1 tabindex="-1">Je cloud wordt klaargezet</h1>
+    <p role="status" id="hoever">Dit duurt meestal minder dan een minuut.</p>
+    <progress aria-label="Bezig"></progress>
+  </section>
+
+  <section id="kwijt" hidden>
+    <h1>Er is iets niet in orde</h1>
+    <p>Op dit kastje staan gegevens, maar de instellingen zijn weg. Heb je een back-up op een schijf? Zet het bestand voor het kastje dan opnieuw op een kaartje, start op en kies: Ik heb al een back-up.</p>
+  </section>
+</main>
+</body>
+</html>

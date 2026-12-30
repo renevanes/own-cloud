@@ -1,5 +1,6 @@
 /** Inloggen, uitloggen, een uitnodiging, en het opstarten van de app daarna. */
 import { afgeslotenTekst, maaktAf, weerIngelogd } from "/shared/afgesloten.js";
+import { zetCloudAdres } from "/shared/cloudadres.js";
 import { loginWithPasskey, passkeySupported } from "../features/passkey.js";
 import { taalVanAccount } from "../features/taal.js";
 import { loginMetTelefoon, telefoonWeg } from "../features/telefoon.js";
@@ -67,7 +68,7 @@ export async function boot() {
   if (maaktAf()) return;
   clearTimeout(straksWeer); // logde je intussen zelf in, dan zou de app straks onder je handen opnieuw laden
   let r;
-  try { r = await api("/api/me"); me = r.user; features.bijwerken.versie(r.version); kijkVersie(); } catch (err) { return err.status === undefined || err.status >= 502 ? cloudWeg() : showLogin(); }
+  try { r = await api("/api/me"); me = r.user; zetCloudAdres(me.cloudAdres); features.bijwerken.versie(r.version); kijkVersie(); } catch (err) { return err.status === undefined || err.status >= 502 ? cloudWeg() : showLogin(); }
   if (await taalVanAccount(r.taal)) return;
   features.indeling.zet(r.indeling); features.achterfoto.zet(me.achterfoto); features.thema.zet(me.thema); features.agendagedrag.start(); features.opbouw.bij();
   // Het beginscherm staat in het adres voordat de app zichtbaar is; ga je meteen ergens heen, dan loopt dat niet door elkaar.

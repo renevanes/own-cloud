@@ -3,6 +3,7 @@
  *  1. Losse server (geen cluster.json): zoals voorheen.
  *  2. Nieuwe cloudserver (BOOTSTRAP_URL + JOIN_TOKEN): haalt versleutelde configuratie op, herstelt data, sluit aan.
  *  3. Clusternode (cluster.json aanwezig): data-node of witness.
+ * Een kastje thuis (KASTJE=1) maakt cluster.json zelf, bij de eerste start (kastje/begin.ts), en is daarna 3.
  */
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -123,6 +124,8 @@ async function main() {
   if (process.env.NODE_ID && !process.env.CLUSTER_CONFIG) delete process.env.CLUSTER_CONFIG;
   const cfgFile = process.env.CLUSTER_CONFIG || path.join(DATA_DIR, "cluster.json");
   if (!fs.existsSync(cfgFile) && process.env.BOOTSTRAP_URL) await bootstrap(cfgFile);
+  // Een kastje thuis dat nog niemand in gebruik nam: eerst vragen wie de eigenaar is (kastje/begin.ts).
+  if (process.env.KASTJE === "1" && !fs.existsSync(cfgFile)) await (await import("./kastje/begin.js")).begin(cfgFile, DATA_DIR, Number(process.env.HTTP_PORT ?? 3000));
 
   if (!fs.existsSync(cfgFile)) {
     // ── Losse server ──

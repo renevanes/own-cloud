@@ -41,7 +41,7 @@ final class Toestel {
     static boolean afgesloten(Context c) {
         Context hier = Clouds.vast(c);
         String base = Prefs.cloudUrl(hier);
-        if (base == null || (getal(base).isEmpty() && CloudApi.cookie(base, "session") == null)) return false;
+        if (base == null || !Kastje.klaar(hier) || (getal(base).isEmpty() && CloudApi.cookie(base, "session") == null)) return false;
         try {
             Http.Response r = Http.request("GET", base + "/api/toestel/stand", wie(CloudApi.cookie(base, "session"), getal(base)), null, 15_000);
             Object dicht = r.ok() ? Json.path(Json.parse(r.text()), "afgesloten") : null; // een oudere cloud kent dit niet
@@ -67,6 +67,7 @@ final class Toestel {
             String base = Prefs.cloudUrl(hier);
             if (base == null) { klaar.countDown(); return; } // al gebeurd
             String melden = Json.stringify(Json.obj("url", base, "sessie", CloudApi.cookie(base, "session"), "getal", getal(base)));
+            boolean kastje = Kastje.is(hier); // straks is er geen lijn meer naar dat kastje: dan één keer proberen
             Map<String, Object> bericht = Json.obj("cloud", Clouds.naam(hier));
             try { bericht.putAll(Json.parseObject(dicht)); } catch (RuntimeException e) { /* dan zonder naam en dag */ }
             try { WebView w = new WebView(telefoon); w.clearCache(true); w.destroy(); } catch (RuntimeException e) { /* geen WebView op dit toestel */ }
@@ -75,6 +76,7 @@ final class Toestel {
             Clouds.koppelLos(telefoon, Clouds.nr(hier), () -> {
                 Prefs.setStr(telefoon, MELDEN, melden);
                 meld(telefoon);
+                if (kastje) Prefs.setStr(telefoon, MELDEN, null);
                 klaar.countDown();
             });
             if (scherm != null) toon(scherm);

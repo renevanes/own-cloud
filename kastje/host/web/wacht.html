@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Je kastje</title>
+<style>
+:root { color-scheme: light dark; --bg: #f3f5f4; --vlak: #fff; --rand: #e1e6e4; --tekst: #101916; --zacht: #5a6763; --groen: #0c6b4e; }
+@media (prefers-color-scheme: dark) { :root { --bg: #0c1110; --vlak: #141b19; --rand: #27322e; --tekst: #e8efec; --zacht: #97a7a1; --groen: #52c9a0; } }
+body { margin: 0; min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 16px; box-sizing: border-box; background: var(--bg); color: var(--tekst); font: 16px/1.5 system-ui, sans-serif; }
+main { width: min(100%, 440px); box-sizing: border-box; padding: 24px; background: var(--vlak); border: 1px solid var(--rand); border-radius: 18px; }
+h1 { font-size: 22px; line-height: 1.25; margin: 14px 0 6px; }
+p { margin: 0 0 14px; color: var(--zacht); }
+progress { width: 100%; height: 10px; accent-color: var(--groen); }
+</style>
+</head>
+<body>
+<main>
+<svg width="48" height="48" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="12" fill="#0c6b4e"/><path d="M33.5 34.8H20.5a10.8 10.8 0 1 1 10.3-13.9h2.7a6.95 6.95 0 1 1 0 13.9Z" fill="#fff"/><path d="M20.5 29.2a5.2 5.2 0 1 1 5.2-5.2c0 1.5-1.2 2.6-2.6 2.6s-2.6-1.1-2.6-2.6" fill="none" stroke="#0b6048" stroke-width="2.3" stroke-linecap="round"/></svg>
+<h1 id="kop">Je cloud start op</h1>
+<p id="uitleg" role="status">Dit duurt meestal minder dan een minuut. Dit scherm gaat vanzelf verder.</p>
+<progress id="balk" aria-label="Hoe ver het is"></progress>
+</main>
+<script>
+// Alleen terwijl je cloud zelf nog niet antwoordt. De teksten staan hier in twee talen, want het vertalen zit in de cloud.
+(function () {
+  var en = !/^nl/i.test(navigator.language || "nl"), $ = function (id) { return document.getElementById(id); };
+  var T = {
+    starten: en ? ["Your cloud is starting", "This usually takes less than a minute. This page continues by itself."] : ["Je cloud start op", "Dit duurt meestal minder dan een minuut. Dit scherm gaat vanzelf verder."],
+    ophalen: en ? ["Your cloud is being downloaded", "This only happens the first time and takes 5 to 20 minutes. Leave the box switched on; this page continues by itself."] : ["Je cloud wordt opgehaald", "Dat gebeurt alleen de eerste keer en duurt 5 tot 20 minuten. Laat het kastje aan staan; dit scherm gaat vanzelf verder."],
+    internet: en ? ["Waiting for internet", "The box needs internet once, to download your cloud. Check the network cable between the box and your router."] : ["Wachten op internet", "Het kastje heeft één keer internet nodig, om je cloud op te halen. Kijk of de netwerkkabel goed in het kastje en in je router zit."],
+    vol: en ? ["Not enough space", "Your cloud does not fit on this card or disk. Put the file on one of at least 64 GB and start again with that."] : ["Te weinig ruimte", "Je cloud past niet op dit kaartje of deze schijf. Zet het bestand op een van minstens 64 GB en begin daarmee opnieuw."]
+  };
+  document.documentElement.lang = en ? "en" : "nl";
+  function zet(s) {
+    var t = T[s.fase] || T.starten; $("kop").textContent = t[0]; $("uitleg").textContent = t[1];
+    if (s.fase === "ophalen" && s.deel !== null) { $("balk").max = 1; $("balk").value = s.deel; } else $("balk").removeAttribute("value");
+  }
+  function kijk() {
+    fetch("/healthz", { cache: "no-store" }).then(function (r) {
+      if (r.ok) return location.reload();
+      return fetch("/kastje-stand.json", { cache: "no-store" }).then(function (x) { return x.json(); }).then(zet);
+    }).catch(function () {}).then(function () { setTimeout(kijk, 3000); });
+  }
+  kijk();
+})();
+</script>
+</body>
+</html>

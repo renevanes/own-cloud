@@ -4,6 +4,7 @@
  * en vraagt eerst hier of de naam klopt.
  */
 import { db, getSetting } from "../db.js";
+import { zonderDomein } from "../adres.js";
 import { config } from "../config.js";
 import { net } from "../health.js";
 import { stsNamen } from "../mailklaar/beleid.js";
@@ -18,7 +19,7 @@ export const ZOEKT_ZELF = UIT;
 /** Het eerste domein vooraan, dan wat er bewezen bij hoort. */
 export function mailDomeinen(): string[] {
   const extra = db.prepare("SELECT domein FROM domeinen WHERE bewezen IS NOT NULL ORDER BY gemaakt, domein").pluck().all() as string[];
-  return [...new Set([mailDomain(), ...config.mailDomains, ...extra])].filter((d) => d && d !== "example.nl");
+  return [...new Set([mailDomain(), ...config.mailDomains, ...extra])].filter((d) => d && !zonderDomein(d));
 }
 /** Alle namen waar de webserver op let: die voor mailprogramma's, tenzij de eigenaar dat uitzette, en die van het beleid voor veilige mail (src/mailklaar). */
 export const mailnamen = () => [...(zoektZelf() ? mailDomeinen().flatMap((d) => Object.values(PROGRAMMAS).map((p) => `${p}.${d}`)) : []), ...stsNamen()];

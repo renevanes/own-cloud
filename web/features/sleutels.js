@@ -1,3 +1,4 @@
+import { cloudAdres } from "/shared/cloudadres.js";
 import { icoon } from "/shared/iconen.js";
 
 /** De rechten per onderdeel. Bekijken zit in wijzigen, dus één keuze per onderdeel is genoeg. */
@@ -49,7 +50,7 @@ export function createSleutels({ api, esc, section }) {
   }
   function klaar(token) {
     open(`${kop("Je sleutel is klaar")}<p>Zet hem nu in het programma. Hierna is hij niet meer te zien.</p><p class="row"><input class="grow" readonly aria-label="Sleutel" value="${esc(token)}"><button type="button" class="primary" data-kopie>Kopiëren</button></p>
-      <p class="muted">Het programma vraagt misschien ook om het adres:</p><p><code>${esc(location.origin)}/api/v1</code></p>`);
+      <p class="muted">Het programma vraagt misschien ook om het adres:</p><p><code>${esc(cloudAdres())}/api/v1</code></p>`);
     $("[data-kopie]").onclick = async (e) => { const i = $("input"); i.select(); try { await navigator.clipboard.writeText(token); } catch { document.execCommand("copy"); } e.target.textContent = "Gekopieerd"; };
   }
   function toon(s) {

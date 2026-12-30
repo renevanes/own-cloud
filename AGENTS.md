@@ -12,6 +12,7 @@ beheerconsole (`src/console` + `web-console/`), de Eigen Cloud Dienst voor aanbi
 de gratis-adressendienst (`src/adressen`) en de Android-app (`android/app`, Java zonder externe libraries; de console
 in de app is dezelfde TypeScript-code, en de Java-kern `android/core` doet daar de kluis, het internet en het rekenen met sleutels voor)
 en het programma op je computer (`computer/`, Go; lees `computer/LEESMIJ.md`, het heeft een eigen versie en eigen workflow).
+Het bestand voor een kastje thuis (`kastje/`) heeft een eigen workflow en eigen uitgave; lees `kastje/LEESMIJ.md`.
 Achtergrond: README.md, ROLLEN.md,
 BROKER.md, PROVIDERS.md, TRUST.md, CLUSTER.md.
 
@@ -109,6 +110,7 @@ Lijsten waar iedereen iets aan toevoegt, ontstaan uit de bestanden zelf. Werk er
 - **Cloud of telefoon**: een onderdeel laat altijd zien wat in je cloud staat; zet er nooit een keuze tussen cloud en telefoon boven. Wat op de telefoon zelf staat zit bij de
   instellingen van die app, onder "Op je telefoon" (`web/shared/menu.js`), en hoort in het blok van dat onderdeel in `web/schermen/telefoon.js`. Komt het nog niet vanzelf in de cloud, dan zegt
   `web/features/vantelefoon.js` dat met één regel. In teksten: "in je cloud", "op deze telefoon" (alleen in de app) en "op dit apparaat" (overal). `test/cloudoftelefoon.test.ts` bewaakt dit.
+- **Het adres van de cloud** op een scherm of in een link: `cloudAdres()` (`web/shared/cloudadres.js`), niet `location.origin`. Bij een kastje thuis (`kastje/LEESMIJ.md`) werkt wat er in de app als adres staat nergens anders.
 - **Schermen die samenhangen**: verandert een keuze op jouw scherm iets op een ander scherm, zet dat dan als één regel in `web/shared/verband.js`. Onder allebei de schermen komt het vanzelf bij
   "Hangt samen met", met een link ernaartoe. Volgt jouw scherm op een ander (eerst je mensen, dan een groep), dan is het een regel in `VOLGT`. Hoe het daar nu staat ("Goede balans", "3 servers") is een regel in `nuVan` (`src/verband.ts`). Schrijf dus geen losse "zie ook" in een scherm.
 - **Een server, schijf, adres of opslag noemen**: maak er een link van met `onderdeelLink(…)` (`web/shared/onderdeellink.js`; het nummer van de server of de naam van de opslag is genoeg). Daar staat alles

@@ -1,0 +1,11 @@
+[Unit]
+Description=Eigen Cloud op een kastje thuis
+After=docker.service network.target
+Requires=docker.service
+StartLimitIntervalSec=0
+[Service]
+ExecStart=/opt/eigen/host/kastje.py
+Restart=always
+RestartSec=10
+[Install]
+WantedBy=multi-user.target

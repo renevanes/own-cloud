@@ -1,0 +1,2 @@
+Je eigen cloud kan nu thuis draaien op een kastje, zoals een Raspberry Pi of een kleine computer. Zet het kant-en-klare bestand op een kaartje, sluit het kastje aan en kies in de app Ja, een kastje thuis. Je hebt geen aanbieder, geen domeinnaam en geen technische kennis nodig. De stappen staan op de site, bij Een kastje thuis
+Op je kastje kies je een USB-schijf voor je back-up, onder Mijn cloud bij Je kastje. Gaat het kastje stuk, dan ga je met die schijf en je herstelsleutel verder op een nieuw kastje

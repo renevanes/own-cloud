@@ -1,0 +1,10 @@
+[Unit]
+Description=Eigen Cloud: het hele kaartje of de hele schijf gebruiken
+After=local-fs.target
+Before=docker.service
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/opt/eigen/host/ruimte.sh
+[Install]
+WantedBy=multi-user.target

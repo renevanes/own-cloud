@@ -65,6 +65,7 @@ function maak({ esc, me, section, gezond, logUit, klapTelefoon }, delen) {
     gevraagd: () => !!me()?.eigenaarGevraagd,
     regels: () => !!me()?.regels,
     overgezet: () => !!me()?.overgezet,
+    kastje: () => !!me()?.kastje, gehuurd: () => !me()?.kastje, // een kastje thuis, of servers bij een aanbieder
     bedrijf: () => !!me()?.bedrijf,
     cluster: () => !$('[data-tab="nodes"]').hidden, aanbieder: () => !!(info.dienstOwn ? phone?.openConsoleAt : info.dienst && phone?.openDienst),
   };

@@ -34,6 +34,7 @@ const RAAD = {
 const HEEN = {
   domain: [{ naam: "Adres invullen", naar: "#instellingen/mail", plek: ["Adressen", "Je e-mailadres"] }],
   alerts: [{ naam: "Meldingen instellen", naar: "#instellingen/telefoon", plek: ["Meldingen"] }, { naam: "Mailadres invullen", naar: "#instellingen/mail", plek: ["Adressen", "Bericht als er iets misgaat"] }],
+  "backup.schijf": [{ naam: "Je kastje openen", naar: "#instellingen/kastje" }],
   "backup.telefoon": [{ naam: "Kopie bekijken", naar: "#instellingen/thuiskopie" }],
   "backup.thuis": [{ naam: "Kopie thuis bekijken", naar: "#instellingen/thuiskopie" }],
   disk: [{ naam: "Naar Bestanden", naar: "#bestanden" }],

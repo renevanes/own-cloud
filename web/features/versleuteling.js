@@ -1,3 +1,4 @@
+import { langsEigenLijn } from "/shared/cloudadres.js";
 import { SOEV_CSS, venster } from "/shared/soevereiniteit.js";
 import { foldSections } from "./fold.js";
 
@@ -102,7 +103,7 @@ export function createVersleuteling({ api, esc, section }, delen) {
       <p class="muted">Tik op een regel voor hoe het werkt en wie erbij kan.</p>
       <h3>Je gegevens</h3>${lijst(["kluis", "gegevens", "appbackup"])}
       <h3>Je servers en back-ups</h3>${lijst([...servers.map(([id]) => id), ...(v.opslag ? ["opslag"] : []), ...(v.thuis ? ["thuis"] : []), ...(v.opTelefoon ? ["telefoon"] : [])])}
-      <h3>Onderweg</h3>${lijst([location.protocol === "http:" ? "vervoerOpen" : "vervoer", ...((v.servers ?? []).length > 1 ? ["servers"] : []), v.streng?.mail ? "mailStreng" : "mail", "programmas", "meldingen", ...(v.links ? ["links"] : [])])}
+      <h3>Onderweg</h3>${lijst([location.protocol === "http:" && !langsEigenLijn() ? "vervoerOpen" : "vervoer", ...((v.servers ?? []).length > 1 ? ["servers"] : []), v.streng?.mail ? "mailStreng" : "mail", "programmas", "meldingen", ...(v.links ? ["links"] : [])])}
       <h3>Op je telefoon en computer</h3>${lijst(["app", offline, "uitvoer"])}
       <h3>Wachtwoorden en sleutels</h3>${lijst(["wachtwoord", "tweede", "koppeling", v.slot ? "mailww" : "mailwwOpen", ...(v.cluster ? ["herstel"] : [])])}
       <h3>Zelf kiezen</h3><p class="muted">Wij kiezen de standaard; hier kun je ervan afwijken.${v.streng?.wijzigen ? "" : " Alleen de eigenaar van de cloud kan dit wijzigen."}</p>

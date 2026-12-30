@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Je kastje</title>
+<style>
+:root { color-scheme: light dark; --bg: #f3f5f4; --vlak: #fff; --rand: #e1e6e4; --tekst: #101916; --zacht: #5a6763; --groen: #0c6b4e; --op: #fff; }
+@media (prefers-color-scheme: dark) { :root { --bg: #0c1110; --vlak: #141b19; --rand: #27322e; --tekst: #e8efec; --zacht: #97a7a1; --groen: #52c9a0; --op: #05231a; } }
+body { margin: 0; min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 16px; box-sizing: border-box; background: var(--bg); color: var(--tekst); font: 16px/1.5 system-ui, sans-serif; }
+main { width: min(100%, 440px); box-sizing: border-box; padding: 24px; background: var(--vlak); border: 1px solid var(--rand); border-radius: 18px; }
+h1 { font-size: 22px; line-height: 1.25; margin: 0 0 6px; } h2 { font-size: 16px; margin: 18px 0 4px; }
+p { margin: 0 0 12px; color: var(--zacht); }
+a { display: block; text-align: center; padding: 12px; border-radius: 12px; background: var(--groen); color: var(--op); font-weight: 600; text-decoration: none; }
+</style>
+</head>
+<body>
+<main>
+<div id="nl">
+<h1>Hier staat je eigen cloud</h1>
+<h2>Op je telefoon</h2>
+<p>Open de app Eigen Cloud en kies Kastje thuis. De app vindt dit kastje vanzelf.</p>
+<h2>Op een computer</h2>
+<p>Je browser waarschuwt straks dat hij dit adres niet kent. Dat klopt: je kastje staat alleen bij jou thuis en heeft geen naam op internet. Kies Geavanceerd en ga door. De verbinding is wel versleuteld.</p>
+<a href="/" data-door>Verder in de browser</a>
+</div>
+<div id="en" lang="en" hidden>
+<h1>This is your own cloud</h1>
+<h2>On your phone</h2>
+<p>Open the Eigen Cloud app and choose Box at home. The app finds this box by itself.</p>
+<h2>On a computer</h2>
+<p>Your browser will warn that it does not know this address. That is right: your box is only in your home and has no name on the internet. Choose Advanced and continue. The connection is still encrypted.</p>
+<a href="/" data-door>Continue in the browser</a>
+</div>
+</main>
+<script>
+var en = !/^nl/i.test(navigator.language || "nl");
+document.getElementById("nl").hidden = en; document.getElementById("en").hidden = !en;
+document.querySelectorAll("[data-door]").forEach(function (a) { a.href = "https://" + location.host + "/"; });
+</script>
+</body>
+</html>

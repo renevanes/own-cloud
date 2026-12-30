@@ -32,6 +32,8 @@ export const BEPAALT = [
   ["prijzen", "profiel", "Het advies van je profiel rekent met de prijzen van je aanbieders."],
   ["onderdelen", "profiel", "Maak je een server groter, dan zie je bij Profiel hoe ver het is en kun je het terugdraaien."],
   ["nodes", "zekerheid", "Een server erbij of eraf verandert wat er gebeurt als er iets uitvalt."],
+  ["kastje", "backups", "Zonder schijf aan je kastje heeft je cloud geen back-up."],
+  ["kastje", "zekerheid", "Een schijf aan je kastje is een tweede plek voor je gegevens."],
   ["thuiskopie", "zekerheid", "Een kopie thuis telt mee als eigen plek, los van elke cloud."],
   ["telefoon", "thuiskopie", "Bij Telefoon zet je een kopie op je telefoon aan. Bij Kopie thuis zie je op welke telefoons er een staat."],
   ["toestellen", "thuiskopie", "Sluit je een telefoon af, dan gooit de app ook de kopie op die telefoon weg."],
