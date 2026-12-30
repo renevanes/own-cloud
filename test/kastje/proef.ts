@@ -13,6 +13,7 @@ import net from "node:net";
 import path from "node:path";
 import tls from "node:tls";
 import { chromium, type Page } from "playwright";
+import sharp from "sharp";
 
 const ADRES = process.env.ADRES!, u = new URL(ADRES), BEELDEN = process.env.BEELDEN ?? "kastje-beelden", WACHT = "proef-wachtwoord-1", t0 = Date.now();
 fs.mkdirSync(BEELDEN, { recursive: true });
@@ -36,13 +37,21 @@ async function qmp(...cmd: [string, object?][]) {
   const s = net.connect(process.env.QMP), regels: any[] = []; let rest = "";
   s.on("data", (d) => { const l = (rest + d).split("\n"); rest = l.pop()!; for (const x of l) if (x.trim()) regels.push(JSON.parse(x)); });
   await new Promise((g, m) => { s.once("connect", g); s.once("error", m); });
-  for (const [execute, args] of [["qmp_capabilities"] as [string], ...cmd]) {
-    const id = crypto.randomUUID(); s.write(`${JSON.stringify({ execute, arguments: args, id })}\n`);
-    for (let i = 0; ; i++) { const r = regels.find((x) => x.id === id); if (r) { if (r.error) throw new Error(`${execute}: ${r.error.desc}`); break; } if (i > 100) throw new Error(`${execute}: geen antwoord`); await slaap(50); }
-  }
-  s.destroy(); return true;
+  try {
+    for (const [execute, args] of [["qmp_capabilities"] as [string], ...cmd]) {
+      const id = crypto.randomUUID(); s.write(`${JSON.stringify({ execute, arguments: args, id })}\n`);
+      for (let i = 0; ; i++) { const r = regels.find((x) => x.id === id); if (r) { if (r.error) throw new Error(`${execute}: ${r.error.desc}`); break; } if (i > 100) throw new Error(`${execute}: geen antwoord`); await slaap(50); }
+    }
+    return true;
+  } finally { s.destroy(); } // er past er maar één tegelijk op deze lijn
 }
-const foto = (naam: string) => qmp(["screendump", { filename: path.resolve(BEELDEN, `${naam}-scherm.png`), format: "png" }]);
+const fotoVan = (naam: string) => path.resolve(BEELDEN, `${naam}-scherm.png`), foto = (naam: string) => qmp(["screendump", { filename: fotoVan(naam), format: "png" }]);
+/** Leest de code op het aangesloten beeldscherm, zoals een telefoon dat doet. */
+async function schermcode() {
+  await foto("code"); const { default: jsQR } = await import(new URL("../../web/kluis/hulp/qrlezer.mjs", import.meta.url).href);
+  const { data, info } = await sharp(fotoVan("code")).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  return jsQR(new Uint8ClampedArray(data), info.width, info.height, { inversionAttempts: "attemptBoth" })?.data as string | undefined;
+}
 
 const cert = await wacht("het kastje antwoordt", 420, certificaat), vinger = cert.fingerprint256.replace(/:/g, "").toLowerCase();
 const pin = crypto.createHash("sha256").update(cert.publicKey.export({ type: "spki", format: "der" })).digest("base64");
@@ -54,6 +63,11 @@ const beeld = (naam: string, q: Page = p) => q.screenshot({ path: path.join(BEEL
 await p.goto(ADRES); await beeld("1-wachten"); await foto("1"); zeg("wachtscherm:", (await p.locator("body").innerText()).replace(/\s+/g, " ").slice(0, 160));
 await wacht("je cloud is opgehaald en vraagt een naam", 1500, async () => { if (!(await p.locator("#naam").isVisible())) { await slaap(4000); return false; } return true; });
 await beeld("2-begin"); await foto("2");
+if (process.env.QMP) {
+  // Verdergaan met een back-up: het lege kastje koppelt de schijf aan, kijkt erop en laat hem weer los.
+  await p.click("#had"); await p.waitForSelector("#schijven label", { timeout: 60_000 }); await p.locator("#schijven input").first().check(); await p.fill("#sleutel", "0".repeat(64)); await p.click("#terug .hoofd");
+  await wacht("op de lege schijf staat nog geen back-up", 60, async () => { const t = await p.locator("#mis2").innerText().catch(() => ""); if (t && !/geen back-up/.test(t)) throw new Error(t); return !!t; }); await beeld("2-terug"); await p.click("#toch");
+}
 await p.fill("#naam", "Anna de Vries"); await p.fill("#wachtwoord", WACHT); await p.click("#wie .hoofd");
 await p.waitForSelector("#blad:not([hidden])"); const sleutel = (await p.locator("#groepen").innerText()).replace(/\s+/g, ""); assert.ok(sleutel.length >= 64); await beeld("3-sleutel");
 await p.click("#bewaard"); await p.waitForSelector("#app:not([hidden])", { timeout: 120_000 }); zeg("✓ ingelogd in de eigen cloud"); await slaap(2000); await beeld("4-vandaag");
@@ -65,6 +79,7 @@ const k = await wacht("het kastje vertelt waar het staat", 60, async () => { con
 assert.equal(k.code, code(vinger), "de controlecode hoort bij het certificaat"); zeg("kastje:", k.apparaat || "onbekend", k.adressen.join(" "), k.naam, k.code);
 
 const naarKastje = async () => { await p.evaluate(() => { location.hash = "#instellingen/kastje"; }); await p.waitForSelector("[data-sec=kastje] .meer-status"); await slaap(500); };
+if (process.env.QMP) assert.equal(await wacht("de code op het beeldscherm is te scannen", 30, schermcode), `https://renevanes.github.io/own-cloud/kastje.html#a=${k.adressen[0]}&v=${vinger}`);
 if (process.env.QMP) {
   await wacht("de USB-schijf staat in de lijst", 60, async () => (await kast()).schijven.some((s: any) => s.kan));
   await naarKastje(); await beeld("5-schijf-kiezen"); await p.locator("[data-kies]").first().click();

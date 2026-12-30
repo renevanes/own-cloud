@@ -12,6 +12,8 @@ const doel = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "site-")), "uit");
 /** Alleen de knop naar de wachtlijst van de standaardaanbieder mag naar buiten; die is hier al nagekeken en telt verder niet mee. */
 const LIJST = /<a class="knop" href="https:\/\/[a-z0-9.-]+\/wachtlijst(?:\?taal=[a-z]+)?">/g;
 const lees = (f: string) => fs.readFileSync(path.join(doel, f), "utf8").replace(LIJST, '<a class="knop">');
+/** Het programma waarmee je het bestand voor een kastje op een kaartje zet. Alleen een link: er wordt niets van geladen. */
+const NAAR_BUITEN = new Set(["https://www.raspberrypi.com/software/"]);
 let alle: string[] = [];
 before(async () => { const paginas = await bouw(doel); alle = TALEN.flatMap((t) => paginas.map((p) => (t === BASIS ? p : `${t}/${p}`))); });
 after(() => fs.rmSync(path.dirname(doel), { recursive: true, force: true }));
@@ -28,7 +30,7 @@ test("elke pagina is er in elke taal, zonder lege plekken", () => {
 test("elke link naar de site zelf en naar de broncode bestaat", () => {
   for (const f of alle) for (const [, soort, doelwit] of lees(f).matchAll(/ (href|src|poster)="([^"]+)"/g)) {
     if (doelwit.startsWith(`${REPO}/blob/main/`)) { assert.ok(fs.existsSync(doelwit.slice(`${REPO}/blob/main/`.length)), `${f}: ${doelwit}`); continue; }
-    if (/^https:/.test(doelwit)) { assert.equal(soort, "href", `${f} laadt iets van buiten: ${doelwit}`); assert.match(doelwit, /^https:\/\/(renevanes\.github\.io|github\.com\/renevanes)\/own-cloud/, f); continue; }
+    if (/^https:/.test(doelwit)) { assert.equal(soort, "href", `${f} laadt iets van buiten: ${doelwit}`); if (!NAAR_BUITEN.has(doelwit)) assert.match(doelwit, /^https:\/\/(renevanes\.github\.io|github\.com\/renevanes)\/own-cloud/, f); continue; }
     const [pad, anker] = doelwit.split("#"), bestand = pad ? path.join(path.dirname(f), pad) : f;
     assert.ok(fs.existsSync(path.join(doel, bestand)), `${f}: ${doelwit}`);
     if (anker) assert.ok(lees(bestand).includes(`id="${anker}"`), `${f}: ${doelwit}`);

@@ -10,13 +10,9 @@ import type { StoreConfig } from "../cluster/stores.js";
 import { secondFactor } from "../security/account.js";
 import { noteer } from "../security/logboek.js";
 import { checkRateLimit } from "../security/rateLimit.js";
-import { kastjeStand, opKastje, schijfMap, vraagKastje } from "./host.js";
+import { kastjeStand, opKastje, opslagVan, vanSchijf, vraagKastje } from "./host.js";
 
 const fout = (statusCode: number, tekst: string) => Object.assign(new Error(tekst), { statusCode });
-/** Zo heet de schijf aan je kastje tussen de back-ups. */
-const VOOR = "schijf-";
-const opslagVan = (id: string): StoreConfig => ({ name: `${VOOR}${id.toLowerCase().replace(/-/g, "").slice(0, 6)}`, type: "fs", purpose: "backup", dir: schijfMap(id) });
-const vanSchijf = (s: StoreConfig) => s.type === "fs" && s.name.startsWith(VOOR);
 
 function kern(): ClusterService {
   const svc = clusterService();

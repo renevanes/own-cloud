@@ -12,6 +12,7 @@ beheerconsole (`src/console` + `web-console/`), de Eigen Cloud Dienst voor aanbi
 de gratis-adressendienst (`src/adressen`) en de Android-app (`android/app`, Java zonder externe libraries; de console
 in de app is dezelfde TypeScript-code, en de Java-kern `android/core` doet daar de kluis, het internet en het rekenen met sleutels voor)
 en het programma op je computer (`computer/`, Go; lees `computer/LEESMIJ.md`, het heeft een eigen versie en eigen workflow).
+Het bestand voor een kastje thuis (`kastje/`) heeft een eigen workflow en eigen uitgave; lees `kastje/LEESMIJ.md`.
 Achtergrond: README.md, ROLLEN.md,
 BROKER.md, PROVIDERS.md, TRUST.md, CLUSTER.md.
 

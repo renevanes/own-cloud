@@ -1,0 +1,45 @@
+<title>Een kastje thuis: Eigen Cloud op een Raspberry Pi</title>
+<div class="vak lees">
+<h1>Een kastje thuis</h1>
+<p class="inleiding">Je mail, agenda, foto's en bestanden op een kastje in je eigen huis, zoals een Raspberry Pi of een kleine computer. Zonder abonnement, zonder aanbieder en zonder technische kennis.</p>
+<section class="koppel" id="koppel" hidden><h2>Dit is jouw kastje</h2>
+<p>Het staat op <b data-adres></b> in je eigen netwerk. Controlecode: <b data-code></b>.</p>
+<p class="knoppen"><a class="knop" data-app>Openen in de app</a> <a class="knop" data-web>Openen in je browser</a></p>
+<p class="klein" data-bij-app>Heb je de app nog niet? <a href="%%repo%%/releases/latest">Haal hem eerst op</a> en scan de code dan nog een keer.</p>
+<p class="klein" data-bij-web>Je browser waarschuwt de eerste keer, want je kastje maakt zijn eigen slotje. Dat hoort zo.</p></section>
+<ul class="aansluiten" aria-label="Wat er aan je kastje zit">
+  <li><svg viewBox="0 0 96 72" aria-hidden="true"><path d="M26 34V12M70 34V12" class="lijn"/><rect x="12" y="34" width="72" height="26" rx="7" class="vlak"/><circle cx="26" cy="47" r="3.500" class="licht"/><circle cx="38" cy="47" r="3.500" class="licht"/><path d="M54 47h18" class="streep"/></svg>Je router</li>
+  <li><svg viewBox="0 0 96 72" aria-hidden="true"><rect x="16" y="14" width="64" height="46" rx="9" class="vlak"/><path d="M34 60v6h28v-6" class="lijn"/><path d="M36 40a8 8 0 0 1 3-15 11 11 0 0 1 21 3 7 7 0 0 1-1 14H38z" class="wolkje"/><circle cx="70" cy="51" r="3" class="licht"/></svg>Je kastje, met het kaartje erin</li>
+  <li><svg viewBox="0 0 96 72" aria-hidden="true"><rect x="20" y="16" width="56" height="42" rx="7" class="vlak"/><path d="M30 28h36M30 38h36" class="streep"/><circle cx="64" cy="49" r="3.500" class="licht"/></svg>Een tweede schijf voor je back-up</li>
+</ul>
+
+<section id="nodig"><h2>Wat je nodig hebt</h2>
+<dl class="rij">
+  <div><dt>Het kastje</dt><dd>Een Raspberry Pi 5 of 4, of een kleine computer. Met minstens 4 GB geheugen.</dd></div>
+  <div><dt>Iets om van te starten</dt><dd>Een micro-SD-kaartje voor een Raspberry Pi, een USB-schijf voor een kleine computer. Minstens 64 GB. Wat erop staat gaat weg.</dd></div>
+  <div><dt>Een netwerkkabel</dt><dd>Van het kastje naar je router.</dd></div>
+  <div><dt>Een tweede schijf</dt><dd>Een gewone USB-schijf voor je back-up. Wat er al op staat, blijft staan.</dd></div>
+  <div><dt>De app</dt><dd>Op je Android-telefoon. <a href="%%repo%%/releases/latest">Haal de app op</a>. Met alleen een computer gaat het ook, in je browser.</dd></div>
+</dl></section>
+
+<section id="beginnen"><h2>Zo begin je</h2>
+<ol class="zo">
+  <li><h3>Haal het bestand op</h3><p>Uitpakken hoeft niet.</p>
+    <p class="knoppen"><a class="knop" href="%%repo%%/releases/download/kastje/Eigen-Cloud-kastje-raspberry-pi.img.xz">Voor een Raspberry Pi</a> <a class="knop" href="%%repo%%/releases/download/kastje/Eigen-Cloud-kastje-computer.img.xz">Voor een kleine computer</a></p></li>
+  <li><h3>Zet het op het kaartje of de schijf</h3><p>Dat doe je op je computer met het gratis programma <a href="https://www.raspberrypi.com/software/">Raspberry Pi Imager</a>, ook als je geen Raspberry Pi hebt. Ga bij het besturingssysteem helemaal onderaan de lijst naar het eigen bestand (Use custom) en wijs aan wat je net ophaalde.</p></li>
+  <li><h3>Sluit het kastje aan</h3><p>Eerst het kaartje erin en de netwerkkabel vast, dan pas de stekker. Je kastje haalt nu je cloud op. Dat is eenmalig en duurt vijf tot twintig minuten.</p></li>
+  <li><h3>Open de app</h3><p>Kies Ja, een kastje thuis. De app zoekt het in je eigen netwerk. Op een computer ga je naar <b>https://eigencloud.local</b>.</p></li>
+  <li><h3>Kies een naam en een wachtwoord</h3><p>Je krijgt ook een herstelsleutel. Schrijf die op papier, want daarmee open je je back-up.</p></li>
+  <li><h3>Steek de tweede schijf erin</h3><p>Open Mijn cloud, Je kastje, en kies de schijf. Vanaf dan staat alles op twee plekken.</p></li>
+</ol></section>
+
+<section id="weten"><h2>Goed om te weten</h2>
+<details><summary>Wie kan erbij?</summary><p>Alleen apparaten in je eigen netwerk, en alleen mensen met een account. Van internet is het kastje niet te bereiken.</p></details>
+<details><summary>Werkt het ook als ik niet thuis ben?</summary><p>Wat je op je telefoon hebt bewaard kun je overal lezen, en wat je onderweg maakt gaat mee zodra je weer thuis bent. Heeft je router een eigen VPN, dan werkt alles ook onderweg.</p></details>
+<details><summary>Hoe zit het met mijn mail?</summary><p>Je kastje haalt je mail op uit het postvak dat je al hebt, zoals Gmail of dat van je internetprovider. Dat postvak blijft je adres.</p></details>
+<details><summary>Hoe weet ik dat ik met mijn eigen kastje praat?</summary><p>Elk kastje heeft een eigen controlecode. Hij staat op een scherm dat je eraan hangt, en in je cloud bij Je kastje. De app onthoudt hem en praat daarna met geen enkel ander apparaat.</p></details>
+<details><summary>En als het kastje stukgaat?</summary><p>Maak een nieuw kaartje en sluit het kastje weer aan, met je tweede schijf eraan. Kies bij de eerste start Ik heb al een back-up en vul je herstelsleutel in. Daarna staat alles er weer.</p></details>
+<details><summary>Moet ik het bijhouden?</summary><p>Nee. Je cloud en het kastje krijgen hun updates vanzelf.</p></details>
+<details><summary>Wat als iemand het kastje meeneemt?</summary><p>De back-up op de tweede schijf is versleuteld, het kaartje zelf niet. Zet het kastje dus op een plek waar niet iedereen bij kan.</p></details>
+</section>
+</div>

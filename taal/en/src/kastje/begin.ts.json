@@ -1,6 +1,8 @@
 {
  "Op dit kastje staan al gegevens. Zet het bestand voor het kastje opnieuw op een kaartje om leeg te beginnen.": "There is already data on this box. To start empty, put the file for the box on a card again.",
+ "Dat lukte niet. Probeer het zo nog eens.": "That did not work. Try again in a moment.",
  "Iemand anders nam dit kastje net in gebruik.": "Someone else has just set up this box.",
+ "Je kastje kijkt nog op de schijf. Wacht even.": "Your box is still looking at the drive. Please wait a moment.",
  "Open dit scherm op het kastje zelf.": "Open this screen on the box itself.",
  "Kies een wachtwoord van minstens {0} tekens.": "Choose a password of at least {0} characters.",
  "Dit kastje is nog niet in gebruik genomen.": "This box has not been set up yet."

@@ -30,6 +30,12 @@ Een kastje heeft geen domein, dus ook geen gewoon certificaat. Het maakt er éé
 daarna met geen ander. De controlecode is het begin van die vingerafdruk (40 bits, in letters en cijfers): die staat op een aangesloten scherm en bij Je
 kastje, zodat je kunt vergelijken. Het kastje meldt zich op je netwerk als `_eigen-cloud._tcp` (mDNS). Daar staat niets geheims in.
 
+## Verder op een nieuw kastje
+
+Is het kastje stuk, dan zet je een nieuw kaartje in een (ander) kastje, met de back-upschijf eraan. Bij de eerste start kies je *Ik heb al een back-up* en vul je de
+herstelsleutel in (`src/kastje/terug.ts`). Het kastje koppelt de schijf aan, opent er `admin-config.enc` mee, en gaat verder als dezelfde cloud: zelfde wachtwoord, zelfde
+herstelsleutel, zelfde schijf. De gegevens zelf komen terug zoals na elke andere storing (CLUSTER.md). Het nieuwe kastje heeft wel een eigen certificaat, dus de app koppel je opnieuw.
+
 ## Hoe de app erbij komt
 
 - **Vinden.** Op het startscherm: Ja, een kastje thuis. `Kastje.java` vraagt het netwerk wie er een kastje is (mDNS), dan de router naar de naam `eigencloud`,

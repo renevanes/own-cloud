@@ -71,3 +71,20 @@ for (const f of document.querySelectorAll(".filmpje")) {
   film.ontimeupdate = () => { const nu = film.paused && !film.currentTime ? -1 : stappen.findLastIndex((s) => Number(s.dataset.naar) <= film.currentTime + 0.1); stappen.forEach((s, i) => (i === nu ? s.setAttribute("aria-current", "step") : s.removeAttribute("aria-current"))); };
   for (const s of stappen) s.onclick = () => { film.currentTime = Number(s.dataset.naar); film.play(); };
 }
+
+// Het kastje thuis: wie de code van zijn kastje scant komt hier. Het adres en de vingerafdruk staan achter het hekje, dus die krijgt niemand te zien.
+const koppel = document.getElementById("koppel");
+if (koppel) {
+  const wat = new URLSearchParams(location.hash.slice(1)), adres = wat.get("a") ?? "", vinger = (wat.get("v") ?? "").toLowerCase(), stuk = adres.split(".").map(Number);
+  // Alleen een adres in huis. Een link naar een ander adres is geen kastje.
+  const thuis = /^\d{1,3}(\.\d{1,3}){3}$/.test(adres) && stuk.every((n) => n < 256) && (stuk[0] === 10 || (stuk[0] === 192 && stuk[1] === 168) || (stuk[0] === 172 && stuk[1] >= 16 && stuk[1] < 32));
+  if (thuis && /^[0-9a-f]{64}$/.test(vinger)) {
+    const zet = (naam, doe) => koppel.querySelectorAll(`[data-${naam}]`).forEach(doe), android = /android/i.test(navigator.userAgent);
+    // Dezelfde acht tekens als op het scherm van het kastje: de eerste veertig bits van de vingerafdruk.
+    let n = BigInt(`0x${vinger.slice(0, 10)}`), code = ""; for (let i = 0; i < 8; i++) { code = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"[Number(n & 31n)] + code; n >>= 5n; }
+    zet("adres", (e) => { e.textContent = adres; }); zet("code", (e) => { e.textContent = `${code.slice(0, 4)} ${code.slice(4)}`; });
+    zet("app", (e) => { e.href = `eigencloud://kastje?a=${adres}&v=${vinger}`; e.hidden = !android; }); zet("bij-app", (e) => { e.hidden = !android; });
+    zet("web", (e) => { e.href = `https://${adres}/`; e.hidden = android; }); zet("bij-web", (e) => { e.hidden = android; });
+    koppel.hidden = false;
+  }
+}

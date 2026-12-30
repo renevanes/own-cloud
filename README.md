@@ -127,6 +127,11 @@ Meer over hoe het cluster werkt: [CLUSTER.md](CLUSTER.md).
 
 ---
 
+## Op een kastje thuis
+
+Een kant-en-klaar bestand voor een Raspberry Pi of een kleine computer: op een kaartje zetten, aansluiten, en openen met de app. Zonder aanbieder, domein of
+opdrachten. De stappen staan op de [site](https://renevanes.github.io/own-cloud/kastje.html), hoe het werkt in [kastje/LEESMIJ.md](kastje/LEESMIJ.md).
+
 ## Handmatig: één losse server (voor gevorderden)
 
 Wil je geen cluster maar één server die je zelf beheert, dan kan dat ook. Je mist dan automatische back-ups, de tijdmachine en zelfherstel.

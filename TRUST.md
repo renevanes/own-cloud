@@ -185,6 +185,15 @@ Teruggaan naar een versie van vóór de kenmerken kan als die inhoud hier al een
 Wie een server al helemaal in handen heeft, kan de controle daar uitzetten. De kopie van het programma in je eigen opslag, waarmee
 een nieuwe server ook zonder GitHub begint, wordt nagekeken op onze handtekening, elke keer dat hij gebruikt wordt (CLUSTER.md, *Het programma in je eigen opslag*). En maak je de software zelf (een andere registry), dan ondertekenen wij niets en zegt de app dat.
 
+## Een kastje thuis
+
+Een kastje (`kastje/LEESMIJ.md`) heeft geen domein en dus geen certificaat dat een browser kent. Het maakt er zelf een, en de app vertrouwt alleen dat ene: hij
+onthoudt de vingerafdruk (SHA-256) en praat met geen ander apparaat, ook niet als dat op hetzelfde adres antwoordt. Bij het koppelen laat de app acht tekens van die
+vingerafdruk zien; dezelfde staan op een beeldscherm aan het kastje. Een browser op een computer waarschuwt de eerste keer.
+
+Van buiten je eigen netwerk is het kastje niet te bereiken (`kastje/host/muur.nft`). Wie de eerste start invult is de eigenaar, dus doe dat meteen na het aansluiten.
+De hoofdsleutel staat op het kaartje: wie het kastje meeneemt kan bij je gegevens. De back-up op de tweede schijf is versleuteld en gaat alleen open met je herstelsleutel.
+
 ## Wie er inlogt en wie er aanklopt
 
 Elke gebruiker heeft een eigen beveiligingslogboek (*Instellingen → Veiligheidscheck*, `src/security/logboek.ts`): inloggen, mislukte

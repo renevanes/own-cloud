@@ -12,6 +12,7 @@ import QRCode from "qrcode";
 import { freePort, waitFor } from "./helpers/cluster.js";
 import { leesMetBlad } from "../src/console/herstelsleutel.js";
 import { adresNaam, kastjeConfig, THUISDOMEIN } from "../src/kastje/config.js";
+import { leesSleutel } from "../src/kastje/terug.js";
 import { kastjeControles } from "../src/kastje/gezond.js";
 import type { Check } from "../src/health.js";
 
@@ -46,7 +47,7 @@ after(() => { clearInterval(gastheer); kind?.kill("SIGKILL"); if (!process.env.L
 test("een leeg kastje vraagt alleen een naam en een wachtwoord", async () => {
   assert.equal((await vraag("/")).kop.get("location"), "/kastje/");
   const p = await vraag("/kastje/"); assert.equal(p.status, 200); assert.match(p.kop.get("content-security-policy") ?? "", /default-src 'none'/);
-  assert.deepEqual((await vraag("/api/kastje")).j, { kastje: "nieuw" });
+  assert.deepEqual((await vraag("/api/kastje")).j, { kastje: "nieuw", schijven: [{ id: SCHIJF, naam: "Reisschijf", bytes: 5e11 }] });
   assert.equal((await vraag("/healthz?klaar=1")).status, 503, "er is nog geen cloud");
   assert.equal((await vraag("/api/me")).status, 401);
   assert.equal((await vraag("/api/kastje/nieuw", { naam: "Anna", wachtwoord: "kort" })).status, 400);
@@ -107,7 +108,30 @@ test("na uit en aan staat alles er nog, en uitzetten vraagt het kastje zelf", as
   const k = (await vraag("/api/kastje")).j; assert.deepEqual(k.backups, []);
 });
 
+test("is je kastje stuk, dan ga je op een leeg kastje verder met de schijf en je herstelsleutel", async () => {
+  const dood = new Promise((r) => kind.once("exit", r)); kind.kill("SIGKILL"); await dood;
+  fs.renameSync(path.join(base, "data"), path.join(base, "oud")); fs.mkdirSync(path.join(base, "data")); token = ""; stand(); await start();
+  await waitFor("het lege kastje antwoordt", async () => (await vraag("/api/kastje")).j?.kastje === "nieuw");
+  const terug = (s: string, schijf = SCHIJF) => vraag("/api/kastje/terug", { schijf, sleutel: s });
+  assert.equal((await terug(sleutel.slice(1))).status, 400);
+  const mis = await terug("0".repeat(64)); assert.equal(mis.status, 400); assert.match(mis.j.error, /hoort niet bij/);
+  assert.equal((await terug(sleutel, "aaaa-bestaat-niet")).status, 404);
+  assert.equal((await vraag("/api/kastje/terug", { schijf: SCHIJF, sleutel }, { "sec-fetch-site": "cross-site" })).status, 403);
+  const kern = path.join(schijven, SCHIJF); fs.renameSync(path.join(kern, "Eigen Cloud"), path.join(kern, "weg"));
+  assert.match((await terug(sleutel)).j.error, /geen back-up/); fs.renameSync(path.join(kern, "weg"), path.join(kern, "Eigen Cloud"));
+  // Zoals iemand hem van papier overtypt.
+  const papier = sleutel.toUpperCase().match(/.{8}/g)!.map((g) => `${g.slice(0, 4)} ${g.slice(4)}`).join("\n").replace(/0/g, "O");
+  const r = await terug(papier); assert.equal(r.status, 200, r.tekst);
+  await waitFor("de cloud is terug", async () => (await vraag("/healthz?klaar=1")).status === 200);
+  token = (await waitFor("inloggen met het oude wachtwoord", async () => (await vraag("/api/login", { password: WACHT })).j?.token)) as string;
+  assert.match((await vraag("/api/taken/lijsten")).tekst, /Schijf kopen/);
+  assert.equal((await vraag("/api/security/kastje-sleutel", { password: WACHT })).j.sleutel, sleutel, "je papier blijft geldig");
+  await waitFor("en bewaart weer op dezelfde schijf", async () => { const b = (await vraag("/api/kastje")).j?.backups; return b?.length === 1 && b[0].aan && b[0].achter === 0 && !b[0].stil; });
+  assert.ok((await vraag("/api/taken/lijsten", { naam: "Op het nieuwe kastje" })).status < 300);
+});
+
 test("naam, adres en gezondheid zonder cloud eromheen", () => {
+  assert.deepEqual(["", "abc", "g".repeat(64), "AB".repeat(32), "Oo Il-".repeat(16)].map(leesSleutel), [null, null, null, "ab".repeat(32), "0011".repeat(16)]);
   assert.deepEqual(["Anna de Vries", "René", "Ömer", "李", " "].map(adresNaam), ["anna", "rene", "omer", "ik", "ik"]);
   const a = kastjeConfig({ naam: "Anna", wachtwoord: WACHT }), b = kastjeConfig({ naam: "Anna", wachtwoord: WACHT });
   assert.notEqual(a.masterKey, b.masterKey); assert.notEqual(a.masterKey, a.kastje.sleutel); assert.ok(!JSON.stringify(a).includes(WACHT)); assert.equal(a.policy.minDataNodes, 1);

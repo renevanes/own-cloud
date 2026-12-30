@@ -12,6 +12,7 @@
  "Alles wat je van een cloud verwacht": "Everything you expect from a cloud",
  "Je eigen adres, mappen, zoeken en een spamfilter. Je oude mail kopieer je erbij.": "Your own address, folders, search and a spam filter. You can copy your old mail into it.",
  "Agenda en contacten": "Calendar and contacts",
+ "Je huurt zelf servers en opslag en betaalt die rechtstreeks aan de aanbieder. Of je zet alles op <a>een kastje thuis</a>, zoals een Raspberry Pi. Een installatiehulp op je computer of telefoon helpt je stap voor stap.": "You rent servers and storage yourself and pay the provider directly. Or you put everything on <a>a home box</a>, such as a Raspberry Pi. A setup assistant on your computer or phone helps you step by step.",
  "Ook in de agenda van je telefoon, en te delen met anderen.": "Also in the calendar on your phone, and you can share them.",
  "Taken en notities": "Tasks and notes",
  "Met herinneringen, alleen of samen.": "With reminders, on your own or together.",
@@ -68,6 +69,5 @@
  "Wat er per dienst meekomt": "What comes along per service",
  "Kies clouds die weinig met elkaar te maken hebben: andere eigenaar, andere stad, ander land. Bij elke aanbieder zie je wie de eigenaar is en welk recht er geldt. Zo weet je of je cloud echt Europees is. Een aanbieder die je niet wilt, sluit je uit.": "Choose clouds that have little to do with each other: another owner, another city, another country. For every provider you see who the owner is and which law applies. So you know whether your cloud is really European. You can exclude any provider you don't want.",
  "Een grote cloud, een kleine Europese aanbieder, je eigen server of een Raspberry Pi: het mag allemaal, ook door elkaar. Je kunt verhuizen zonder je gegevens kwijt te raken. De broncode is openbaar, dus iedereen kan ermee verder als wij stoppen.": "A big cloud, a small European provider, your own server or a Raspberry Pi: anything goes, also mixed. You can move without losing your data. The source code is public, so anyone can carry on with it if we stop.",
- "Wat er op slot zit, en wie de sleutel heeft": "What is locked, and who has the key",
- "Je huurt zelf servers en opslag en betaalt die rechtstreeks aan de aanbieder. Of je gebruikt je eigen machine, zoals een Raspberry Pi. Een installatiehulp op je computer of telefoon helpt je stap voor stap.": "You rent servers and storage yourself and pay the provider directly. Or you use your own machine, such as a Raspberry Pi. An installation guide on your computer or phone helps you step by step."
+ "Wat er op slot zit, en wie de sleutel heeft": "What is locked, and who has the key"
 }

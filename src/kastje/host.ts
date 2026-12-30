@@ -5,6 +5,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import type { StoreConfig } from "../cluster/stores.js";
 
 export interface KastjeSchijf {
   /** Het kenmerk van de schijf zelf; null als hij nog niet is ingedeeld. */
@@ -20,6 +21,10 @@ export const opKastje = () => process.env.KASTJE === "1";
 const brug = () => process.env.KASTJE_BRUG ?? "/brug";
 /** Waar een gekozen schijf in de container te vinden is. */
 export const schijfMap = (id: string) => path.join(process.env.KASTJE_SCHIJVEN ?? "/schijven", id, "Eigen Cloud");
+/** Zo heet de schijf aan je kastje tussen de back-ups. */
+const VOOR = "schijf-";
+export const opslagVan = (id: string): StoreConfig => ({ name: `${VOOR}${id.toLowerCase().replace(/-/g, "").slice(0, 6)}`, type: "fs", purpose: "backup", dir: schijfMap(id) });
+export const vanSchijf = (s: StoreConfig) => s.type === "fs" && s.name.startsWith(VOOR);
 
 let laatst: { mtime: number; stand: KastjeStand } | null = null;
 /** Hoe het kastje ervoor staat; null als het nog niets liet horen. */

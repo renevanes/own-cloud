@@ -24,6 +24,19 @@
     <small id="lang">Minstens 10 tekens. Een paar woorden achter elkaar onthoud je makkelijk.</small>
     <p class="mis" id="mis" role="alert" hidden></p>
     <button class="hoofd">Verder</button>
+    <button type="button" class="licht" id="had">Ik heb al een back-up</button>
+  </form>
+
+  <form id="terug" hidden>
+    <h1 tabindex="-1">Verder met je back-up</h1>
+    <p id="zoek" role="status">Steek de schijf met je back-up in dit kastje. Hij verschijnt hier vanzelf.</p>
+    <fieldset id="schijven" hidden><legend>Op welke schijf staat hij?</legend></fieldset>
+    <label for="sleutel">Je herstelsleutel</label>
+    <textarea id="sleutel" rows="4" maxlength="200" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="telt" required></textarea>
+    <small id="telt">De acht groepjes die je opschreef.</small>
+    <p class="mis" id="mis2" role="alert" hidden></p>
+    <button class="hoofd">Zet alles terug</button>
+    <button type="button" class="licht" id="toch">Toch opnieuw beginnen</button>
   </form>
 
   <section id="blad" hidden>
@@ -43,7 +56,7 @@
 
   <section id="kwijt" hidden>
     <h1>Er is iets niet in orde</h1>
-    <p>Op dit kastje staan gegevens, maar de instellingen zijn weg. Begin niet opnieuw zolang je die gegevens nog wilt hebben: haal ze terug uit je back-up.</p>
+    <p>Op dit kastje staan gegevens, maar de instellingen zijn weg. Heb je een back-up op een schijf? Zet het bestand voor het kastje dan opnieuw op een kaartje, start op en kies: Ik heb al een back-up.</p>
   </section>
 </main>
 </body>
