@@ -17,7 +17,7 @@ import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import sharp from "sharp";
-import { _android, type AndroidDevice, type Page } from "@playwright/test";
+import { _android, type AndroidDevice, type Dialog, type Page } from "@playwright/test";
 import "./verbinding.js";
 
 const [apk, ntfy] = process.argv.slice(2);
@@ -968,7 +968,11 @@ voor(1);
 await step("Koppeling uit: agenda en contacten weg van de telefoon, niet uit de cloud", async () => {
   const before = (await events()).length;
   await phoneSection("Agenda"); await schakel("calendar", false);
-  await phoneSection("Contacten"); await schakel("contacts", false);
+  // Bij Dora Draad staat een website die alleen op de telefoon staat: uitzetten vraagt dan eerst of je die kwijt wilt.
+  const eigen = !!(await info()).contacts.let, vragen: string[] = [], ja = (d: Dialog) => { vragen.push(d.message()); void d.accept(); };
+  await phoneSection("Contacten"); page.on("dialog", ja);
+  try { await schakel("contacts", false); } finally { page.off("dialog", ja); }
+  need(!eigen || /Toch uitzetten/.test(vragen[0] ?? ""), "uitzetten vroeg niet of je kwijt wilt wat alleen op de telefoon staat");
   await until("agenda weg", () => !rows("content://com.android.calendar/calendars", "_id:account_name", "account_name='Eigen Cloud'").length);
   await until("contacten weg", () => !rows("content://com.android.contacts/raw_contacts", "_id", "account_type='nl.eigencloud.app' AND deleted=0").length);
   need((await events()).length === before, "er verdween iets uit de cloud");
