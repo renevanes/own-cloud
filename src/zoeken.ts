@@ -17,7 +17,7 @@ import { herkendeTekst, NAAM_OF_TEKST } from "./bestanden/scannen.js";
 import { pathOf } from "./bestanden/store.js";
 import { parseDay } from "./taken/store.js";
 import { ftsQuery } from "./mail/routes.js";
-import { expand, type EventRow } from "./calendar/recurrence.js";
+import { eindVan, expand, type EventRow } from "./calendar/recurrence.js";
 import { IN_BIJLAGE } from "./documenttekst.js";
 import { magApp } from "./rechten/stand.js";
 import { taalVan } from "./taal/index.js";
@@ -139,7 +139,7 @@ zoekbron({ soort: "agenda", titel: "Agenda", icoon: "agenda", async zoek(me, woo
     let keer: number | undefined;
     if (e.rrule && ++reeksen <= MAX_REEKSEN) try { keer = (expand(e, nu, nu + 32 * 864e5)[0] ?? expand(e, nu, nu + 400 * 864e5)[0])?.occurrence_start; } catch { /* een vreemde herhaling uit een import: dan de eerste keer */ }
     const datum = keer ?? e.start;
-    return { e, datum, komt: datum + (e.end - e.start) > nu };
+    return { e, datum, komt: datum + (eindVan(e) - e.start) > nu };
   });
   // Eerst wat nog komt (dichtstbij bovenaan), dan wat geweest is (laatste bovenaan).
   wanneer.sort((a, b) => Number(b.komt) - Number(a.komt) || (a.komt ? a.datum - b.datum : b.datum - a.datum));

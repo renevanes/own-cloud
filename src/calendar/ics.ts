@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import ICAL from "ical.js";
 import { db } from "../db.js";
-import { utcToWall, validateRecurrence, type EventRow } from "./recurrence.js";
+import { eindVan, utcToWall, validateRecurrence, type EventRow } from "./recurrence.js";
 import { bekendeZone, STANDAARD, tijdstip, vtimezone, zoneVan } from "./tijdzone.js";
 
 type ICALTime = InstanceType<typeof ICAL.Time>;
@@ -83,6 +83,7 @@ export function importIcs(text: string, calendarId: number, userId = 1, opts: { 
           start, end, all_day: allDay ? 1 : 0, tz: tzid, rrule: recur && !ev.recurrenceId ? recur.toString() : null,
           exdates: JSON.stringify(exdates), reminder_min: reminder, updated: Date.now(), user_id: userId,
         };
+        rij.end = eindVan(rij);
         if (opts.volgt) {
           opts.volgt.gezien.add(uid);
           if (existed && existed.calendar_id === calendarId && velden.every((k) => existed[k] === rij[k])) continue;
@@ -134,8 +135,8 @@ export function exportIcs(events: EventRow[], name = "Eigen Agenda"): string {
   const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//eigen-cloud//NL", `X-WR-CALNAME:${esc(name)}`, "CALSCALE:GREGORIAN"];
   for (const tz of [...new Set(events.filter((e) => !e.all_day && e.tz).map((e) => e.tz!))].sort()) lines.push(...vtimezone(tz));
   const keren = new Set(events.map((e) => e.uid));
-  for (const e of events) {
-    const [uid, rec] = e.uid.split("#");
+  for (const rij of events) {
+    const e = { ...rij, end: eindVan(rij) }, [uid, rec] = e.uid.split("#");
     lines.push("BEGIN:VEVENT", `UID:${uid}`, `DTSTAMP:${utcStamp(e.updated ?? e.start)}`);
     if (rec) lines.push(`RECURRENCE-ID:${e.all_day ? dateStamp(Number(rec)) : utcStamp(Number(rec))}`);
     if (e.all_day) lines.push(`DTSTART;VALUE=DATE:${dateStamp(e.start)}`, `DTEND;VALUE=DATE:${dateStamp(e.end)}`);
