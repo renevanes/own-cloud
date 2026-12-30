@@ -53,7 +53,8 @@ after(async () => { await app.close(); db.close(); fs.rmSync(tmp, { recursive: t
 
 test("een factuur uit je mail nakijken: hij komt in de bewaarmap en ligt vast", async () => {
   mail([["Factuur 123.pdf", tekst()], ["Algemene voorwaarden.pdf", "Algemene voorwaarden\nArtikel 1. Definities en toepasselijkheid van deze voorwaarden."]]);
-  mail([["Factuur 9.pdf", tekst({ nr: "OUD-0009" })]], { dag: `${JAAR - 1}-12-30` }); mail([["Factuur 8.pdf", tekst({ nr: "ZELF-0008" })]], { map: "sent" });
+  mail([["Factuur 9.pdf", tekst({ nr: "OUD-0009" })]], { dag: `${JAAR - 2}-12-30` }); // tot en met maart telt ook het vorige jaar nog mee
+  mail([["Factuur 8.pdf", tekst({ nr: "ZELF-0008" })]], { map: "sent" });
   const r = await eerste(); assert.deepEqual([r.leverancier, r.nummer, r.datum, r.incl, r.btw, r.iban, r.anderIban, r.dubbel], ["Voorbeeld Energie", "F-2026-00123", D("02-05"), 12100, 2100, "NL91ABNA0417164300", false, null]);
   assert.equal((await call("GET", `/api/inkoop/${r.id}/document/x.pdf`)).statusCode, 200);
   const g = await doe("POST", `/api/inkoop/${r.id}/goed`, { categorie: "kantoor" }); assert.equal(g.status, "goed"); assert.equal(g.tot, `${JAAR + 7}-12-31`);

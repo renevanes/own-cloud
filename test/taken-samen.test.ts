@@ -55,12 +55,13 @@ test("een taak uitdelen: alleen bij wie hem doet in het overzicht, met een meldi
 });
 
 test("afvinken: de uitdeler hoort het, en een taak die terugkomt begint weer vooraan", async () => {
-  const t = await taak("Week plannen", { voor: sanneId, datum: "2027-01-04", herhaal: "week" });
+  const jaar = new Date().getUTCFullYear() + 1; // altijd nog te komen: wat al voorbij is slaat een herhaling over
+  const t = await taak("Week plannen", { voor: sanneId, datum: `${jaar}-01-04`, herhaal: "week" });
   const voor = await stand(tim);
   assert.equal(ok(await call("PATCH", `/api/taken/${t.id}`, { stand: "bezig" }, sanne)).stand, "bezig");
   assert.notEqual(await stand(tim), voor, "het bord van een ander ververst");
-  const na = ok(await call("POST", `/api/taken/${t.id}/klaar`, { klaar: true, datum: "2027-01-04" }, sanne));
-  assert.deepEqual([na.klaar, na.datum, na.stand, na.voor.id], [null, "2027-01-11", "", sanneId]);
+  const na = ok(await call("POST", `/api/taken/${t.id}/klaar`, { klaar: true, datum: `${jaar}-01-04` }, sanne));
+  assert.deepEqual([na.klaar, na.datum, na.stand, na.voor.id], [null, `${jaar}-01-11`, "", sanneId]);
   assert.deepEqual(meldingen(1, "taken.klaar").map((m) => m.tekst), ["Week plannen"]);
   assert.equal((await call("PATCH", `/api/taken/${t.id}`, { stand: "weg" })).statusCode, 400);
 });

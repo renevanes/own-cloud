@@ -74,7 +74,7 @@ test("van open uren en ritten naar een factuur, en weer los", async () => {
 });
 
 test("definitief: doorlopend nummer, en daarna verandert er niets meer", async () => {
-  const k = await klant(), a = await maak(k), b = await maak(k); assert.equal(a.wordt, "2027-0001".replace("2027", String(new Date().getUTCFullYear())));
+  const k = await klant(), a = await maak(k), b = await maak(k); assert.equal(a.wordt, "2027-0001".replace("2027", new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Amsterdam" }).slice(0, 4)));
   assert.equal((await vast(b)).nummer, "2027-0001"); const x = await vast(a); assert.deepEqual([x.nummer, x.datum, x.vervalt, x.open], ["2027-0002", NU, "2027-02-19", 12100]);
   assert.equal((await vast(await maak(k), "2028-01-03")).nummer, "2028-0001");
   await fout(409, "PATCH", `/api/facturen/${a.id}`, { tekst: "Anders" }); await fout(409, "DELETE", `/api/facturen/${a.id}`); await fout(409, "POST", `/api/facturen/${a.id}/definitief`, { vandaag: NU });

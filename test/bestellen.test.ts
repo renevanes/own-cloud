@@ -17,7 +17,7 @@ const { leesBestelling, nieuwFormulier, reken } = await import("../src/bestellen
 const { stukBij } = await import("../src/facturen/index.js");
 
 let app: Awaited<ReturnType<typeof buildApp>>, eigenaar = "", lid = "", plek = 0;
-const DAG = 864e5, NU = new Date().toISOString().slice(0, 10);
+const DAG = 864e5, NU = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Amsterdam" });
 const call = (method: string, url: string, payload?: unknown, token = eigenaar) => app.inject({ method: method as "GET", url, payload: payload as never, headers: { authorization: `Bearer ${token}` } });
 const doe = async (method: string, url: string, body?: unknown, token = eigenaar) => { const r = await call(method, url, body, token); assert.equal(r.statusCode, 200, r.body); return r.json(); };
 const fout = async (code: number, method: string, url: string, body?: unknown, token = eigenaar) => { const r = await call(method, url, body, token); assert.equal(r.statusCode, code, r.body); return r.json().error as string; };
