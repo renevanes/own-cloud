@@ -53,10 +53,9 @@ function maak({ api, esc, section, houdBij }, delen) {
       : v.traag ? ["Deze stap duurt langer dan normaal", "Je hoeft niets te doen. Lukt het niet, dan stopt de update vanzelf en blijft je cloud op de oude versie werken."] : null;
     return `<div class="vg-kop"><b>${kop}</b><span>${v.procent}%</span></div>
       <progress class="vg-balk" max="100" value="${v.procent}" aria-label="${kop}"></progress>
-      <p class="vg-tijden">${v.bezig < MINUUT ? `Net begonnen. ${nog}` : `Al ${duurt(v.bezig)} bezig. ${nog}`}</p>
+      <p class="vg-tijden">${v.bezig < MINUUT ? `Net begonnen. ${nog}` : `Al ${duurt(v.bezig)} bezig. ${nog}`} ${nieuws()}</p>
       ${let_ ? `<div class="meer-status warn" role="status"><i></i><span class="grow"><b>${let_[0]}</b><small>${let_[1]}</small></span></div>` : ""}
       <ol class="vg-stappen">${v.stappen.map((s) => stapRij(s, v)).join("")}</ol>
-      <div class="row vg-knoppen">${nieuws()}</div>
       <p class="muted">${v.reserve ? "Je kunt gewoon doorwerken." : "Je hebt geen reserve. Je cloud is daarom een paar minuten weg als hij opnieuw start."}</p>`;
   }
 
@@ -65,7 +64,7 @@ function maak({ api, esc, section, houdBij }, delen) {
     const s = d.straks, laatste = eerder.find((u) => u.ok && u.versie === d.versie), status = (soort, kop, tekst) => `<div class="meer-status ${soort}"><i></i><span class="grow"><b>${kop}</b><small>${tekst}</small></span></div>`;
     const draait = laatste ? `Versie ${esc(d.versie)}, sinds ${esc(moment(laatste.begon + laatste.duur))}` : `Versie ${esc(d.versie)}`;
     if (s.mislukt) return status("fail", `Versie ${esc(s.mislukt.versie)} lukte niet`, `Je cloud werkt gewoon door op versie ${esc(d.versie)}. Melding: ${esc(s.mislukt.fout)}`);
-    if (!s.klaar) return status("ok", "Je cloud is bijgewerkt", draait);
+    if (!s.klaar) return status("ok", "Je cloud is bijgewerkt", `${draait}<br>${nieuws()}`);
     const wanneer = s.volgt ? `${s.volgt.map(esc).join(", ")} antwoordt nu niet en krijgt hem zodra hij weer meedoet.`
       : s.wacht?.op.length ? `${s.wacht.op.map(esc).join(", ")} antwoordt nu niet. Je cloud wacht daar op tot ${esc(moment(s.wacht.vanzelf))} en gaat dan vanzelf verder.`
       : s.om === null ? "Je cloud wacht tot jij hem installeert." : s.om - Date.now() > 10 * MINUUT ? `Komt vanzelf, ${esc(moment(s.om))}.` : "Komt vanzelf, binnen een paar minuten.";
@@ -73,14 +72,14 @@ function maak({ api, esc, section, houdBij }, delen) {
   }
   /** Wat er verandert van de oudste versie die nu ergens draait tot wat er klaarstaat, of wat de laatste update bracht. */
   function nieuws() {
-    const l = d.loopt, s = d.straks, komt = s.mislukt?.versie ?? s.komt ?? s.klaar, laatste = eerder.find((u) => u.ok && !u.terug && u.versie === d.versie);
-    if (l) return l.terug || !l.versie ? "" : delen.watnieuw.knop(l.van ?? "", l.versie, "cloud", "Wat is er nieuw");
+    const l = d.loopt, komt = d.straks?.mislukt?.versie ?? d.straks?.komt ?? d.straks?.klaar, laatste = eerder.find((u) => u.ok && !u.terug && u.versie === d.versie);
+    if (l) return l.terug || !l.versie ? "" : delen.watnieuw.knop(l.van ?? "", l.versie, "cloud", "Wat is er nieuw", "linkknop");
     if (komt) return delen.watnieuw.knop((d.versies?.servers ?? []).map((x) => x.versie).filter(Boolean).reduce((a, b) => (nieuwer(a, b) ? b : a), d.versie), komt, "cloud", "Wat verandert er");
-    return delen.watnieuw.knop(laatste?.van ?? "", d.versie, "cloud", "Wat is er nieuw");
+    return delen.watnieuw.knop(laatste?.van ?? "", d.versie, "cloud", "Wat is er nieuw", "linkknop");
   }
   /** Welke versie elke server en je app nu hebben. Een server van voor deze versie zegt dat hier nog niet. */
   const versies = () => (d.versies ? delen.serverversies.lijst(d.versies) : "");
-  const knoppen = () => `<div class="row vg-knoppen">${d.straks.klaar || d.straks.mislukt ? `<button type="button" class="primary" data-nu ${bezig ? "disabled" : ""}>${d.straks.mislukt ? "Opnieuw proberen" : "Nu bijwerken"}</button>` : `<button type="button" class="ghost" data-kijk ${bezig ? "disabled" : ""}>Zoeken naar nieuwe versie</button>`}${nieuws()}<button type="button" class="ghost" data-wanneer>Wanneer bijwerken</button>${d.straks.mislukt ? `<button type="button" class="ghost" data-probleem>Probleem kopiëren</button>` : ""}</div>`;
+  const knoppen = () => `<div class="row vg-knoppen">${d.straks.klaar || d.straks.mislukt ? `<button type="button" class="primary" data-nu ${bezig ? "disabled" : ""}>${d.straks.mislukt ? "Opnieuw proberen" : "Nu bijwerken"}</button>` : `<button type="button" class="ghost" data-kijk ${bezig ? "disabled" : ""}>Zoeken naar nieuwe versie</button>`}${d.straks.klaar || d.straks.mislukt ? nieuws() : ""}<button type="button" class="ghost" data-wanneer>Wanneer bijwerken</button>${d.straks.mislukt ? `<button type="button" class="ghost" data-probleem>Probleem kopiëren</button>` : ""}</div>`;
 
   // ───────── Eerdere updates ─────────
   const chip = (u) => (u.ok ? `<span class="sv-merk goed">Gelukt</span>` : u.teruggezet ? `<span class="sv-merk slecht">Teruggezet</span>` : `<span class="sv-merk slecht">Gestopt</span>`);

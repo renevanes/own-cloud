@@ -61,6 +61,7 @@ button.versie:hover { color: var(--text); background: none; }
 .bijwerk-balk > div { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 36px; }
 .bijwerk-balk small { color: var(--muted); }
 .bijwerk-balk button { min-height: 36px; padding: 4px 14px; }
+.bijwerk-balk .linkknop { padding: 0; }
 .bijwerk-balk .icoonknop { width: 36px; padding: 0; color: var(--muted); }
 .bijwerk-balk a { display: inline-flex; align-items: center; min-height: 36px; color: var(--accent); }
 .bijwerk-balk dl { flex-basis: 100%; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; margin: 4px 10px 6px 0; }

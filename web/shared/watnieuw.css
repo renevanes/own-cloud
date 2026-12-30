@@ -1,6 +1,7 @@
 /* Wat is er nieuw (web/features/watnieuw.js): wat er nu draait, de lijst met versies, en het venster met alles tussen twee versies. */
 [data-sec="watnieuw"] .meer-status { margin: 0 0 10px; }
 [data-sec="watnieuw"] > input[type="search"] { width: 100%; max-width: 720px; margin: 10px 0; }
+[data-sec="watnieuw"] > [data-wn="nu"] > .row-actions { margin-top: 12px; }
 .wn-nu { list-style: none; margin: 0; padding: 0; max-width: 720px; }
 .wn-nu li { display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 5px 2px; border-bottom: 1px solid var(--line); }
 .wn-nu .grow { flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: 1.35; }
@@ -13,7 +14,7 @@
 .wn-lijst details[open] .chev { transform: rotate(90deg); }
 .wn-merken { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; max-width: 45%; }
 .wn-tekst { padding: 2px 12px 12px; }
-.wn-tekst ul, .wn-venster ul { margin: 6px 0 0; padding-left: 20px; }
+.wn-tekst ul, .wn-venster ul { list-style: disc; margin: 6px 0 0; padding-left: 20px; }
 :is(.wn-tekst, .wn-venster) li { margin: 5px 0; overflow-wrap: anywhere; }
 .wn-cloud { display: flex; gap: 8px; margin: 0 0 8px; color: var(--muted); font-size: 14px; }
 .wn-cloud svg { flex: none; width: 18px; height: 18px; }

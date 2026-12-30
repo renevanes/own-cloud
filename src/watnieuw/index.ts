@@ -36,7 +36,7 @@ const updates = () => db.prepare(`SELECT status = 'done' AS ok, created AS begon
 /** Wanneer deze cloud een versie kreeg, uit de updates (de nieuwste eerst). Leeg: dat weten we niet. */
 export function opCloud(versie: string, lijst: Update[]): OpCloud {
   const zelfde = (v: string | null) => compareVersions(v, versie) === 0, vooruit = lijst.filter((u) => !u.terug);
-  const kwam = vooruit.find((u) => u.ok && (zelfde(u.versie) ? !zelfde(u.van) : ouder(u.van, versie) && ouder(versie, u.versie)));
+  const kwam = vooruit.find((u) => u.ok && zelfde(u.versie) && !zelfde(u.van)) ?? vooruit.find((u) => u.ok && ouder(u.van, versie) && ouder(versie, u.versie));
   const terug = lijst.find((u) => u.ok && u.terug && zelfde(u.versie)), mis = vooruit.find((u) => !u.ok && zelfde(u.versie));
   const eerste = kwam ? undefined : [...lijst].reverse().find((u) => kaal(u.van)), al = eerste && !ouder(eerste.van, versie) ? eerste.begon : undefined;
   return {

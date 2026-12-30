@@ -12,7 +12,7 @@ import { moment } from "./voortgang.js";
  */
 const PER_BLAD = 8, PER_KEER = 15, OPHALEN = 60;
 const nf = (n) => Number(n).toLocaleString("nl-NL");
-const datum = (d) => (d ? new Date(`${d}T12:00:00`).toLocaleDateString("nl-NL", { day: "numeric", month: "long", year: "numeric" }) : "Datum niet bekend");
+const datum = (d) => (d ? new Date(`${d}T12:00:00`).toLocaleDateString("nl-NL", { day: "numeric", month: "short", year: "numeric" }) : "Datum niet bekend");
 const gelijk = (a, b) => !!a && !!b && !nieuwer(a, b) && !nieuwer(b, a);
 
 function maak({ api, esc, section }) {
@@ -66,15 +66,15 @@ function maak({ api, esc, section }) {
     if (v.cloud?.mis && !v.cloud.sinds) merk("slecht", "Lukte niet");
     return uit.join("");
   }
-  const rij = (v, a) => `<li><details name="watnieuw" data-versie="${esc(v.versie)}"><summary class="meer-row"><span class="grow">Versie ${esc(v.versie)}<small>${esc(datum(v.datum))} · ${v.regels.length === 1 ? "1 verandering" : `${nf(v.regels.length)} veranderingen`}</small></span><span class="wn-merken">${merken(v, a)}</span>${icoon("rechts", "chev")}</summary><div class="wn-tekst">${opCloud(v)}${regels(v)}</div></details></li>`;
+  const rij = (v, a) => `<li><details data-versie="${esc(v.versie)}"><summary class="meer-row"><span class="grow">Versie ${esc(v.versie)}<small>${esc(datum(v.datum))} · ${v.regels.length === 1 ? "1 verandering" : `${nf(v.regels.length)} veranderingen`}</small></span><span class="wn-merken">${merken(v, a)}</span>${icoon("rechts", "chev")}</summary><div class="wn-tekst">${opCloud(v)}${regels(v)}</div></details></li>`;
 
   // ───────── Het scherm ─────────
   root.innerHTML = `<h2>Wat is er nieuw</h2><div data-wn="nu"><p class="muted">Bezig met laden…</p></div>
-    <input type="search" data-wn="zoek" maxlength="100" placeholder="Bijv. agenda of 1.300" aria-label="Zoeken in alle versies" hidden><div data-wn="lijst"></div><h3>Wat je hier ziet</h3><div data-wn="uitleg"></div>`;
+    <input type="search" data-wn="zoek" maxlength="100" placeholder="Bijv. agenda of 1.300" aria-label="Zoeken in alle versies" hidden><div data-wn="lijst"></div><h3 data-teken="hulp">Wat je hier ziet</h3><div data-wn="uitleg"></div>`;
   const vak = Object.fromEntries(["nu", "zoek", "lijst", "uitleg"].map((n) => [n, $(`[data-wn="${n}"]`)]));
   foldSections(root);
 
-  const knop = (van, tot, wie, tekst) => `<button type="button" class="ghost" data-watnieuw="${esc(van)}" data-tot="${esc(tot)}" data-wie="${wie}">${tekst}</button>`;
+  const knop = (van, tot, wie, tekst, soort = "ghost") => `<button type="button" class="${soort}" ${soort === "linkknop" ? "data-geen-icoon" : ""} data-watnieuw="${esc(van)}" data-tot="${esc(tot)}" data-wie="${wie}">${tekst}</button>`;
   function nu(a) {
     const servers = d?.servers ?? [], los = servers.some((s) => s.versie && !gelijk(s.versie, d.cloud)), k = d?.klaar, regel = (naam, versie, erbij = "") => `<li><span class="grow">${naam}${erbij ? `<small>${erbij}</small>` : ""}</span><b>${versie}</b></li>`;
     const sinds = lijst.find((v) => gelijk(v.versie, d?.cloud))?.cloud, dan = sinds?.terug > (sinds?.sinds ?? 0) ? sinds.terug : sinds?.sinds;
@@ -113,6 +113,12 @@ function maak({ api, esc, section }) {
     gevonden = d && !weg ? [...erbij(a).filter(past), ...l] : alles(a).filter(past); return bladen();
   }
   vak.zoek.addEventListener("input", () => { clearTimeout(straks); straks = setTimeout(() => { zoek = vak.zoek.value.trim(); zoeken().catch(mis); }, 250); });
+  // Eén tegelijk open, met de hand: met een `name` op de blokken laat de browser ze nooit samen open, en dat heeft test/helpers/kaders.ts nodig.
+  vak.lijst.addEventListener("toggle", (e) => {
+    if (!e.target.open) return;
+    for (const d of vak.lijst.querySelectorAll("details[open]")) if (d !== e.target) d.open = false;
+    e.target.scrollIntoView({ block: "nearest" });
+  }, true);
   root.addEventListener("click", (e) => {
     const b = e.target.closest("[data-blad]"); if (!b) return;
     const stap = Number(b.dataset.blad); blad += stap; b.disabled = true;
