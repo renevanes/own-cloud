@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.367",
+    "date": "2026-12-30",
+    "changes": [
+      "Een kastje thuis: er staat nu duidelijk dat het kastje een netwerkkabel naar je router nodig heeft en dat wifi er niet op werkt. Je telefoon blijft gewoon op de wifi."
+    ]
+  },
+  {
     "version": "1.366",
     "date": "2026-12-30",
     "changes": [
