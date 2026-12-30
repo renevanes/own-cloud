@@ -195,7 +195,7 @@ export function techniekRoutes(app: FastifyInstance) {
     schema: { body: object({ wat: { type: "string", enum: [...doen.keys()] }, server: string(80), versie: string(20), vraag: string(200), soort: { type: "string", enum: ["data", "witness"] }, size: string(80), schijf: { type: ["integer", "null"], minimum: 1, maximum: 100_000 }, bedrag: { type: "number", minimum: 0, maximum: 100_000 } }, ["wat"]) },
   }, async (req, reply) => {
     const wie = persoon(req), { wat } = req.body, doe = doen.get(wat);
-    if (!doe) throw fout(400, "Dit kan niet vanzelf bij deze cloud");
+    if (typeof doe !== "function") throw fout(400, "Dit kan niet vanzelf bij deze cloud");
     const r = await doe(req.body, wie, reply); opnieuw();
     if (wat !== "kijken") schrijf(wie, { soort: "techniek-doet", over: OWNER_ID, detail: r.over ? `${wat}|${r.over}` : wat });
     if (r.meld && wie !== OWNER_ID) meld(OWNER_ID, "cloud.techniek", { titel: r.meld[0], tekst: r.meld[1], link: LINK });
