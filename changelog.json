@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.395",
+    "date": "2026-12-31",
+    "changes": [
+      "Wie opschrijft wat er nieuw is, kan erbij zetten op welk scherm je dat vindt. Wat is er nieuw laat oude versies zonder die plek gewoon zien."
+    ],
+    "plek": [
+      "#instellingen/watnieuw"
+    ]
+  },
+  {
     "version": "1.394",
     "date": "2026-12-31",
     "changes": [
