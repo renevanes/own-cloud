@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.394",
+    "date": "2026-12-31",
+    "changes": [
+      "Kosten, Opslag en kosten en Profiel tonen hetzelfde bedrag voor je hele cloud.",
+      "Bij Profiel zegt het advies apart wat servers en opslag kosten."
+    ]
+  },
+  {
     "version": "1.393",
     "date": "2026-12-31",
     "changes": [
