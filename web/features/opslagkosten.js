@@ -1,5 +1,5 @@
 import { bytes } from "/shared/weergave.js";
-import { eur } from "./profielschuiven.js";
+import { eur as bedrag } from "./profielschuiven.js";
 
 /**
  * Boven aan Opslag en kosten: wat je cloud nu kost en straks, je grens, en een profiel voor je opslag met wat het scheelt. Rekenen doet de server
@@ -10,7 +10,9 @@ const UITLEG = {
   2: "Wat groter is dan 1 MB en 90 dagen niet open was, gaat van je servers af en in goedkopere opslag als dat echt scheelt. Een oud groot bestand opent de eerste keer trager.",
   3: "Als Goede balans, maar al na 30 dagen. Je merkt vaker dat een groot bestand trager opent.",
 };
+const NAAM = { 0: "Alles bij de hand", 2: "Goede balans", 3: "Zuinig" };
 const KOSTEN = "#instellingen/kosten";
+const eur = (n) => bedrag(n).replace(" ", "\u00a0");
 
 export function maakOpslagKosten({ api, esc, root, klaar }) {
   const pad = "/api/cluster/opslagkosten"; let k = null;
@@ -44,15 +46,15 @@ export function maakOpslagKosten({ api, esc, root, klaar }) {
   function profiel() {
     if (!k?.enabled) return "";
     const eigen = k.trede !== null && !nu(), a = k.archief;
-    return `<h3 data-teken="recht" data-state="${nu() ? esc(nu().naam) : eigen ? "Volgens je profiel" : "Vanzelf"}">Profiel voor je opslag</h3><form class="form os-profiel">
+    return `<h3 data-teken="recht" data-state="${nu() ? NAAM[k.trede] : eigen ? "Volgens je profiel" : "Vanzelf"}">Profiel voor je opslag</h3><form class="form os-profiel">
       ${k.trede === null ? !k.telt ? "" : `<p>Je koos nog niets. Grote bestanden die je drie maanden niet opende, gaan dan van je servers af.</p>` : eigen ? `<p>Je koos bij Profiel dat oude bestanden na een jaar goedkoper gaan staan.</p>` : ""}
       ${k.telt ? "" : `<p class="note">Vanzelf ruimte maken staat niet aan. Dit profiel telt pas als je dat aanzet.</p>`}
-      ${k.profielen.map((p) => `<label class="check os-wijze"><input type="radio" name="trede" value="${p.trede}" ${p.trede === k.trede ? "checked" : ""}><span>${esc(p.naam)}<small>${UITLEG[p.trede]}</small><small><b>${scheelt(p)}</b></small></span></label>`).join("")}
+      ${k.profielen.map((p) => `<label class="check os-wijze"><input type="radio" name="trede" value="${p.trede}" ${p.trede === k.trede ? "checked" : ""}><span>${NAAM[p.trede]}<small>${UITLEG[p.trede]}</small><small><b>${scheelt(p)}</b></small></span></label>`).join("")}
       ${a.kan ? `<div data-archief><label class="check os-wijze"><input type="checkbox" name="archief" ${a.aan ? "checked" : ""}><span>Ook één back-up in het archief<small>Je merkt dat niet: openen gaat via een andere kopie. Moet die back-up ooit terug, dan duurt dat uren. Zet je dit uit, dan blijft wat er al in het archief staat daar.${a.scheelt >= 0.01 ? ` Scheelt ongeveer ${eur(a.scheelt)} per maand voor elke 100 GB die erbij komt.` : ""}</small></span></label></div>` : ""}
       <p class="muted">Een map, bestand of soort waar je zelf iets voor koos, blijft zoals jij het wilde.</p><p class="error" role="alert"></p><button class="primary">Opslaan</button></form>`;
   }
   const toon = (f) => { const a = f?.querySelector("[data-archief]"); if (a) a.hidden = Number(f.elements.trede.value || -1) !== zuinig(); };
-  root.addEventListener("change", (e) => { const f = e.target.closest(".os-profiel"); if (f) toon(f); });
+  root.addEventListener("change", (e) => { const f = e.target.closest(".os-profiel"); if (f) { toon(f); f.querySelector(".error").textContent = ""; } });
   root.addEventListener("submit", async (e) => {
     const f = e.target.closest(".os-profiel"); if (!f) return;
     e.preventDefault(); const knop = f.querySelector(".primary"), err = f.querySelector(".error"); err.textContent = "";

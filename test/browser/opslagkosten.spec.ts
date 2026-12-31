@@ -6,7 +6,7 @@ import { inTaal, naar, openOp, past } from "./toestel.js";
 test.use({ serviceWorkers: "block", deviceScaleFactor: process.env.SCHERM ? 2 : 1 });
 
 const nul = { gewoon: 0, zuinig: 0, archief: 0 }, GELD = () => ({ enabled: true, bedrag: 41, bekend: true, slaapt: false, btw: true, grens: { bedrag: 60 as number | null, bevestigd: true }, maanden: 6, meet: false, straks: 52 as number | null, vol: null as object | null, plekken: 2, goedkoper: { bytes: 180e9, scheelt: 1.6 },
-  trede: null as number | null, telt: true, gerekend: true, profielen: [{ trede: 0, naam: "Alles bij de hand", verschil: 1.6 as number | null }, { trede: 2, naam: "Goede balans", verschil: -2.35 as number | null }, { trede: 3, naam: "Zuinig", verschil: -4.1 as number | null }], archief: { kan: true, aan: false, scheelt: 0.6 } });
+  trede: null as number | null, telt: true, gerekend: true, profielen: [{ trede: 0, verschil: 1.6 as number | null }, { trede: 2, verschil: -2.35 as number | null }, { trede: 3, verschil: -4.1 as number | null }], archief: { kan: true, aan: false, scheelt: 0.6 } });
 async function doeAlsof(page: Page, geld: any) {
   const s = { geld, gevraagd: [] as object[], log: [] as object[], fout: "" };
   await page.context().route("**/api/cluster/opslagkosten", (r) => {
@@ -34,7 +34,7 @@ test("bovenaan staat wat het kost, je grens en over een half jaar; een profiel k
   await klap(page, "Profiel voor je opslag"); await expect(vak(page)).toContainText("Je koos nog niets"); await expect(vak(page).locator("input:checked")).toHaveCount(0); await expect(vak(page).getByRole("checkbox")).toBeHidden();
   await expect(vak(page)).toContainText("Je cloud kost dan ongeveer € 38,65 per maand, € 2,35 minder dan nu."); await expect(vak(page)).toContainText("€ 1,60 meer dan nu");
   await vak(page).getByRole("button", { name: "Opslaan" }).click(); await expect(vak(page).getByRole("alert")).toHaveText("Kies eerst een profiel."); expect(s.gevraagd).toEqual([]);
-  await vak(page).getByRole("radio", { name: /^Goede balans/ }).check(); await expect(vak(page).getByRole("checkbox")).toBeHidden(); await vak(page).scrollIntoViewIfNeeded(); await shot(page, "opslagprofiel");
+  await vak(page).getByRole("radio", { name: /^Goede balans/ }).check(); await expect(vak(page).getByRole("alert")).toBeEmpty(); await expect(vak(page).getByRole("checkbox")).toBeHidden(); await vak(page).scrollIntoViewIfNeeded(); await shot(page, "opslagprofiel");
   s.fout = "Je servers worden nog bijgewerkt."; await vak(page).getByRole("button", { name: "Opslaan" }).click(); await expect(vak(page).getByRole("alert")).toHaveText("Je servers worden nog bijgewerkt."); s.fout = "";
   await vak(page).getByRole("button", { name: "Opslaan" }).click(); await expect(vak(page)).not.toContainText("Je koos nog niets"); expect(s.gevraagd).toEqual([{ trede: 2 }]);
   await vak(page).getByRole("radio", { name: /^Zuinig/ }).check(); const archief = vak(page).getByRole("checkbox"); await expect(archief).toBeVisible(); await expect(archief).not.toBeChecked(); await expect(vak(page)).toContainText("Scheelt ongeveer € 0,60 per maand voor elke 100 GB"); await past(page, "met archief"); 
@@ -57,5 +57,5 @@ test("mist er een prijs, dan staat er geen verzonnen bedrag; de grens is nog nie
 test("in het Engels past het ook, en zonder antwoord blijft de rest van het scherm werken", async ({ page, request }) => {
   await start(page, request, 320); await doeAlsof(page, GELD()); await page.context().route("**/api/cluster/opslagkosten", (r) => r.fulfill({ status: 500, json: { error: "stuk" } }));
   await openOp(page, WEG); await expect(root(page).locator('[data-soort="mail"]')).toBeVisible(); await expect(kop(page)).toHaveCount(0); const en = await inTaal(page, "en"); await en.addInitScript(volgLaden); await en.setViewportSize({ width: 320, height: 780 }); await doeAlsof(en, { ...GELD(), trede: 3 });
-  await naar(en, WEG); await expect(kop(en)).toContainText("Your limit is"); await expect(kop(en)).toContainText("in six months"); await shot(en, "kosten-en"); await klap(en, "Profile for your storage"); await expect(vak(en).getByRole("checkbox")).toBeVisible(); await vak(en).scrollIntoViewIfNeeded(); await shot(en, "opslagprofiel-en"); await past(en, "Engels, smal");
+  await naar(en, WEG); await expect(kop(en)).toContainText("Your limit is"); await expect(kop(en)).toContainText("in six months"); await shot(en, "kosten-en"); await klap(en, "Profile for your storage"); await expect(vak(en).getByRole("checkbox")).toBeVisible(); await expect(vak(en).getByRole("radio", { name: /^Good balance/ })).toBeVisible(); await vak(en).scrollIntoViewIfNeeded(); await shot(en, "opslagprofiel-en"); await past(en, "Engels, smal");
 });
