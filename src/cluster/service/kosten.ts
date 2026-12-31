@@ -7,20 +7,63 @@ import { leesKosten } from "../klassekosten.js";
 import { aanbieder, laagVan, telOp } from "../lagen.js";
 import { TOON, lijst, ophaalPrijs, prijsBij, serverPrijs } from "../prijzen.js";
 import { nuDubbel } from "../dubbel.js";
+import { schijfExtra, STANDAARD } from "../schijfmaat.js";
 import { tijdelijkeKosten } from "../tijdelijk.js";
 import { achtergebleven } from "../onderdelen/prijs.js";
 import { verkeerErbij, verkeerNu } from "../verkeerstand.js";
 import { ditVerbruik, maandTotaal, schat } from "../verbruik.js";
 import { type Stand } from "../../kosten.js";
+import { maat, nodeInfos } from "../updates.js";
 import type { ClusterService } from "../service.js";
 
 /** Wat er in elke opslag staat, bewaard: na een herstart hoeft een scherm dan niet te wachten tot alles opnieuw geteld is. */
 const MATEN = "cost_maten", METEN = 6 * 3600e3, OUD_METEN = 24 * 3600e3;
 
-/** Een server met zijn vaste adres en schijf, zoals Profiel hem ook telt. */
-export function metBij(cluster: ClusterService, n: { provider: string; region: string | null; size: string | null; monthly_cost?: number | null }) {
+/** Hoe groot de schijf van deze server is, zoals hij hem zelf meet. */
+function gemetenSchijf(cluster: ClusterService, n: { id?: string }) {
+  if (!n.id) return undefined;
+  if (n.id === cluster.self?.id) return maat().schijf;
+  return nodeInfos(cluster)[n.id]?.maat?.schijf;
+}
+
+/** Is de schijf of de prijs per GB onbekend, terwijl de aanbieder per GB rekent? */
+export function schijfOnbekend(cluster: ClusterService, n: { id?: string; provider: string }) {
+  const prijsGb = getAdapter(n.provider)?.servers?.schijf?.prijsGb;
+  return !!prijsGb && schijfExtra(prijsGb, gemetenSchijf(cluster, n)) === null;
+}
+
+const SCHIJF_MEER = "cost_schijf_meer";
+/** Wat Kosten eerder telde: server, adres en 25 GB schijf. */
+const zonderExtra = (cluster: ClusterService, n: { provider: string; region: string | null; size: string | null; monthly_cost?: number | null }) => {
   const p = serverPrijs(cluster, n);
   return p === null ? null : p + prijsBij(cluster, n.provider, n.region);
+};
+
+/**
+ * Eén keer, als grotere schijven het bedrag hoger maken terwijl de eigenaar al kosten zag: bewaren hoeveel het scheelt.
+ * Een nieuwe cloud, of een schijf die later groeit, krijgt die zin niet.
+ */
+function onthoudSchijfMeer(cluster: ClusterService, servers: { id: string; provider: string; monthly: number | null; schijfOnbekend: boolean }[]) {
+  if (cluster.getSetting(SCHIJF_MEER) || cluster.raft?.isLeader?.() === false) return;
+  if (servers.some((n) => n.schijfOnbekend || n.monthly === null)) return;
+  let meer = 0;
+  for (const n of servers) {
+    const oud = zonderExtra(cluster, cluster.nodes("status IN ('provisioning','syncing','ready')").find((x) => x.id === n.id) ?? { provider: n.provider, region: null, size: null });
+    if (oud !== null && n.monthly !== null) meer += n.monthly - oud;
+  }
+  const eerder = !!cluster.getSetting("cost_history");
+  try { cluster.setSettingRaw(SCHIJF_MEER, JSON.stringify(eerder && meer > 0.005 ? { meer: Math.round(meer * 100) / 100, gezien: false } : { meer: 0, gezien: true })); } catch (e) { if (!isNotLeader(e)) throw e; }
+}
+
+/** Een server met zijn vaste adres en schijf, zoals Profiel hem ook telt. Is de maat onbekend, dan zonder de aangenomen 25 GB. */
+export function metBij(cluster: ClusterService, n: { id?: string; provider: string; region: string | null; size: string | null; monthly_cost?: number | null }) {
+  const p = serverPrijs(cluster, n);
+  if (p === null) return null;
+  const prijsGb = getAdapter(n.provider)?.servers?.schijf?.prijsGb, extra = schijfExtra(prijsGb, gemetenSchijf(cluster, n));
+  const bij = prijsBij(cluster, n.provider, n.region);
+  // prijsBij rekent de eerste 25 GB al mee. Is de maat onbekend, dan halen we die eraf in plaats van 25 GB te blijven tellen.
+  if (extra === null) return Math.max(p, p + bij - STANDAARD * prijsGb!);
+  return p + bij + extra;
 }
 
 /**
@@ -32,7 +75,7 @@ export async function refreshCosts(cluster: ClusterService, vers = false) {
   // Een prijs die nog niemand kent: eerst de prijslijst van die plek ophalen.
   for (const n of nodes) if (n.region && serverPrijs(cluster, n) === null && cluster.cfg.providers[n.provider] && getAdapter(n.provider)?.servers) await lijst(cluster, n.provider, n.region, TOON);
   // Wat bij een verhuizing weggaat, telt niet voor een hele maand: dat staat bij de eenmalige kosten.
-  const dubbel = nuDubbel(cluster), alle = nodes.map((n) => ({ id: n.id, provider: n.provider, monthly: metBij(cluster, n), created: n.created ?? 0 })), servers = alle.filter((n) => !dubbel.weg.has(n.id));
+  const dubbel = nuDubbel(cluster), alle = nodes.map((n) => ({ id: n.id, provider: n.provider, monthly: metBij(cluster, n), created: n.created ?? 0, schijfOnbekend: schijfOnbekend(cluster, n) })), servers = alle.filter((n) => !dubbel.weg.has(n.id));
   const ids = adapters().filter((a) => a.storage).map((a) => a.id);
   if (!cluster.storeBytes.size) try { for (const [naam, m] of Object.entries(JSON.parse(cluster.getSetting(MATEN) || "{}"))) cluster.storeBytes.set(naam, m as never); } catch { /* opnieuw meten */ }
   const stores: ClusterService["opslagMaten"] = [];
@@ -73,12 +116,14 @@ export async function refreshCosts(cluster: ClusterService, vers = false) {
     servers: servers.length, opslagen: stores.filter((s) => !cluster.cfg.stores.find((c) => c.name === s.name)?.eigen).length, verkeer, tijdelijk,
     oud: { bytes: stores.reduce((a, s) => a + (s.oud?.bytes ?? 0), 0), bedrag: som(kaal) - som(zonder), onbekend: cluster.stores.some((s) => cluster.storeBytes.get(s.name)?.oud?.bytes === null) },
     ophalen: archief.length ? Math.max(...archief) : null, los: los && { aantal: los.aantal, onbekend: los.onbekend },
+    schijfOnbekend: servers.some((n) => n.schijfOnbekend),
   };
   const providers = await Promise.all(e.providers.map(async (p) => {
     const { spent, balance, uitleg } = await ditVerbruik(cluster, p.id, vers ? 60e3 : 3600e3, now);
     return { ...p, spent, balance, uitleg: uitleg ?? null, totNu: spent ?? schat(cluster, p, alle.filter((s) => s.provider === p.id), now) };
   }));
-  cluster.costs = { delen, providers, total: e.total, complete: e.complete, sleeping: cluster.getSetting("cluster_mode") === "sleeping", at: now };
+  cluster.costs = { delen, providers, total: e.total, complete: e.complete && !delen.schijfOnbekend, sleeping: cluster.getSetting("cluster_mode") === "sleeping", at: now };
+  onthoudSchijfMeer(cluster, servers);
   return cluster.costs;
 }
 

@@ -58,7 +58,7 @@ export function opslagKostenRoutes(app: FastifyInstance, kern: () => ClusterServ
     const stores = svc.stores.map((s) => s.config), prijs = (naam: string) => (stores.find((s) => s.name === naam)?.eigen ? 0 : svc.gewonePrijs(naam)), nieuw = (archief: boolean) => per100(tempoVanTrede(ZUINIG, archief), stores, prijs, rekenVan(svc)).scheelt;
     const met = nieuw(true), zonder = nieuw(false), verschil = (n: number | null | undefined) => (n == null ? null : r2(n * keer));
     return {
-      enabled: true, bedrag: stand ? nu : null, bekend: g.bekend, slaapt: o.slaapt, btw: !!o.btw, grens: { bedrag: g.bedrag, bevestigd: g.bevestigd }, maanden: MAANDEN, meet: perDag === null, straks: erbij === null ? null : r2(nu + erbij * keer),
+      enabled: true, bedrag: stand ? nu : null, bekend: g.bekend, schijfOnbekend: !!stand?.delen?.schijfOnbekend, slaapt: o.slaapt, btw: !!o.btw, grens: { bedrag: g.bedrag, bevestigd: g.bevestigd }, maanden: MAANDEN, meet: perDag === null, straks: erbij === null ? null : r2(nu + erbij * keer),
       vol: v && v.dagen < 90 ? { id: v.id, naam: m.length > 1 ? v.naam : null, dagen: v.past ? v.dagen : 0 } : null, plekken: new Set(svc.cfg.stores.map((s) => plekVan(s))).size,
       goedkoper: { bytes: Math.max(0, ...oud.map((x) => x.bytes.zuinig + x.bytes.archief)), scheelt: verschil(oud.reduce((a, x) => a + (x.kosten === null || x.zonder === null ? 0 : x.zonder - x.kosten), 0)) },
       trede: opslagTrede(svc) ?? null, telt: !["uit", "vraag"].includes(leesVanzelf(svc)?.stand ?? ""), profielen: OPSLAGPROFIELEN.map(({ trede }) => ({ trede, verschil: verschil(svc.verdeling?.profielen?.[trede]) })), gerekend: !!svc.verdeling?.profielen,

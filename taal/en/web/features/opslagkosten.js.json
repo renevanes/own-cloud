@@ -1,6 +1,7 @@
 {
  "{0} is over ongeveer {1} dagen vol.": "{0} will be full in about {1} days.",
  "Je opslag staat op één plek buiten je servers.": "Your storage is in one place outside your servers.",
+ "Van een schijf is de grootte of de prijs niet bekend. Die telt niet als 25 GB mee, en wat het straks kost is niet te zeggen.": "The size or price of a disk is unknown. It is not counted as 25 GB, and what it will cost later can't be predicted.",
  "Profiel voor je opslag: Goede balans": "Profile for your storage: Good balance",
  "Profiel voor je opslag": "Profile for your storage",
  "Je grens is <a>{0}</a>.": "Your limit is <a>{0}</a>.",
