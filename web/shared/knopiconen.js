@@ -18,7 +18,7 @@ const REGELS = [
   ["personen", /^(collectief|aan al mijn klanten)$/],
   ["plus", /^lid worden$/],
   ["sluit", /^niet meer doen$/],
-  ["map-in", /^(nu verplaatsen|move now|verplaatsen|een hele omgeving verplaatsen)$/],
+  ["map-in", /^(nu verplaatsen|move now|ruimte maken|make room|verplaatsen|een hele omgeving verplaatsen)$/],
   ["herhaal", /^(herstarten|nu proberen)$/],
   ["vergroot", /^inzoomen$/],
   ["notitie", /^als notitie$/],
