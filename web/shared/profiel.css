@@ -8,3 +8,5 @@
 .pf-was { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-bottom: 6px; color: var(--muted); font-size: 13.5px; line-height: 1.35; } .pf-was[hidden] { display: none; }
 .pf-was > span { min-width: 0; overflow-wrap: anywhere; } .pf-was button { flex: none; min-height: 36px; padding: 4px 12px; font-size: 13.5px; }
 .eis-lijst label:has(+ .pf-was:not([hidden])) { border-bottom: 0; } .eis-lijst .pf-was { border-bottom: 1px solid var(--line); }
+.pf-houd { margin: 0 0 12px; padding: 0; border: 0; } .pf-houd legend { font-weight: 650; margin-bottom: 4px; }
+.pf-houd .check { align-items: flex-start; min-height: 44px; } .pf-houd .check small { display: block; color: var(--muted); font-weight: 400; }

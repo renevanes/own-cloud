@@ -20,6 +20,28 @@ export function telVerschil(lijst) {
   return eigen ? `${eigen} aangepast` : nieuw ? `${nieuw} nieuw` : "";
 }
 
+/**
+ * Wat je zelf aanpaste, om mee te nemen naar een ander profiel. `later` hoort er niet bij: dat koos je niet zelf.
+ * `straks` is wat het nieuwe profiel zou invullen.
+ */
+export function houdLijst({ voorkeur, oud, nieuw, treden, eisen, criteria, wegingen, later }) {
+  return verschillen({ voorkeur, profiel: oud, treden, eisen, criteria, wegingen, later }).filter((x) => !x.later).map((x) => ({
+    ...x, straks: x.eis ? wegingen[nieuw.eisen[x.id]] : treden.find((t) => t.id === x.id).opties[nieuw.v[x.id]],
+  }));
+}
+
+/**
+ * Het nieuwe profiel, met de aangevinkte aanpassingen eroverheen. Wat niet is aangevinkt, vult het nieuwe profiel in.
+ * Grens en zelf doorvoeren blijven zoals ze waren.
+ */
+export function metKeuze(voorkeur, nieuw, houden) {
+  const eisen = {};
+  const basis = { ...voorkeur, profiel: nieuw.id, ...nieuw.v, eisen };
+  for (const x of houden) { if (x.eis) eisen[x.id] = x.nu; else basis[x.id] = x.nu; }
+  if (houden.some((x) => x.id === "eigendom")) delete eisen.soevereiniteit;
+  return basis;
+}
+
 /** De voorkeur met deze criteria weer zoals het profiel. In `eisen` staat alleen wat anders is, dus daar gaat de regel weg. */
 export function zonder(voorkeur, lijst) {
   const weg = new Set(lijst.flatMap((x) => (x.id === "eigendom" ? ["soevereiniteit"] : x.eis ? [x.id] : [])));

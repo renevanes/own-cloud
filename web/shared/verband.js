@@ -53,7 +53,7 @@ export const BEPAALT = [
   ["prijzen", "kosten", "Je kosten worden geschat met de prijzen van je aanbieders."],
   ["opslagsoorten", "kosten", "Oude bestanden goedkoper bewaren verlaagt wat je voor opslag betaalt."],
   ["archief", "opslaggebruik", "Wat je archiveert gaat van je server af en maakt daar ruimte vrij."],
-  ["opslagsoorten", "opslaggebruik", "Bij Opslag en kosten kies je wat goedkoper mag staan, en of een grotere server vanzelf mag komen."],
+  ["opslagsoorten", "opslaggebruik", "Bij Opslag en kosten kies je wat goedkoper mag staan, en of een grotere of kleinere server vanzelf mag komen."],
   ["gebruikers", "kosten", "Servers worden gelijk verdeeld over iedereen in je cloud, opslag naar wat iemand gebruikt."],
   ["achtergrond", "backuptests", "Zet je de tests stil bij Op de achtergrond, dan wordt je back-up niet meer getest."],
   ["vanzelf", "nodes", "Bij Wat je cloud zelf doet kies je of een kapotte server vanzelf vervangen wordt."],

@@ -1,6 +1,6 @@
 import { icoon } from "/shared/iconen.js";
 import { icoonVan, tegel } from "/shared/keuzeiconen.js";
-import { eisVerschillen, telVerschil, verschillen } from "/shared/profielverschil.js";
+import { eisVerschillen, houdLijst, metKeuze, telVerschil, verschillen } from "/shared/profielverschil.js";
 import { foldSections } from "./fold.js";
 import { kopieer } from "/shared/persoonlijk.js";
 import { melding } from "./melding.js";
@@ -121,7 +121,7 @@ export function createProfiel({ api, esc, section, me, houdBij }) {
     });
     root.querySelectorAll("[data-ip]").forEach((b) => { b.onclick = async () => melding(await kopieer(b.dataset.ip) ? "Gekopieerd" : "Kopiëren lukt hier niet. Houd het adres ingedrukt om het te kopiëren."); });
     op("[data-stop]", async () => { if (confirm("Stoppen? De nieuwe servers gaan weer weg en alles blijft zoals het was.")) await stuur("stop", "Gestopt. Alles blijft zoals het was."); });
-    op("[data-terug]", async () => { if (confirm([p.werk?.groter ? "Terug naar de server van hiervoor? Een grotere server vraagt je cloud dan weer eerst." : "Terug naar de servers en back-ups van hiervoor? Vanzelf doorvoeren gaat dan uit.", p.terugOver].filter(Boolean).join("\n\n"))) await stuur("terug", "Je cloud gaat terug naar hoe het was."); });
+    op("[data-terug]", async () => { if (confirm([p.werk?.kleiner ? "Terug naar de server van hiervoor? Een kleinere server vraagt je cloud dan weer eerst." : p.werk?.groter ? "Terug naar de server van hiervoor? Een grotere server vraagt je cloud dan weer eerst." : "Terug naar de servers en back-ups van hiervoor? Vanzelf doorvoeren gaat dan uit.", p.terugOver].filter(Boolean).join("\n\n"))) await stuur("terug", "Je cloud gaat terug naar hoe het was."); });
 
     const kiezen = root.querySelector("[data-aanbieders]");
     if (kiezen) kiezen.onclick = () => wie.open(p.aanbieders, !!v, bewaarWie);
@@ -149,18 +149,40 @@ export function createProfiel({ api, esc, section, me, houdBij }) {
     return d;
   }
 
-  /** Eerst zien wat een profiel zou veranderen, dan pas kiezen. Kiezen zelf verandert nog niets aan je servers; oude bestanden volgen wel meteen. */
+  /** Oude bestanden en het testen van de back-up volgen een keuze meteen. De rest wacht op Nu doorvoeren. */
+  const METEEN = new Set(["Oude bestanden", "Back-up getest", "Volledige back-up"]);
+  const gekozenZin = () => (p.voorkeur?.zelf
+    ? "Profiel gekozen. Oude bestanden en het testen van de back-up gaan meteen in. Wat je cloud vanzelf gaat doen, hoor je een dag van tevoren."
+    : "Profiel gekozen. Oude bestanden en het testen van de back-up gaan meteen in. Je servers en je aantal back-ups veranderen pas als je het advies doorvoert.");
+  const delen = (lijst) => {
+    const meteen = [], straks = [];
+    for (const g of lijst ?? []) (METEEN.has(g.naam) ? meteen : straks).push(g);
+    const blok = (kop, rows) => (rows.length ? `<h4>${esc(kop)}</h4>${gevolgen(rows)}` : "");
+    return blok("Meteen na Kiezen", meteen) + blok("Pas als je op Nu doorvoeren tikt", straks);
+  };
+
+  /** Eerst zien wat een profiel zou veranderen, dan pas kiezen. Aangevinkte aanpassingen gaan mee; de rest vult het nieuwe profiel in. */
   async function bekijk(x) {
-    const keuze = { max: p.max, zelf: false, ...p.voorkeur, profiel: x.id, ...x.v, eisen: {} };
-    const d = venster(`<h3 class="pf-nu">${tegel(icoonVan(x.naam) ?? "recht")}<span>${esc(x.naam)}</span></h3><p>${esc(x.uitleg)}</p><div data-plan><p class="muted">Bezig met uitrekenen…</p></div><p class="error" role="alert"></p>
+    const oud = p.voorkeur && gekozen();
+    const houden = oud && oud.id !== x.id ? houdLijst({ ...p, voorkeur: p.voorkeur, oud, nieuw: x }) : [];
+    const basis = p.voorkeur ?? { max: p.max, zelf: false, eisen: {} };
+    const gekozenNu = () => metKeuze(basis, x, houden.filter((g) => d.querySelector(`[data-houd="${g.id}"]`)?.checked));
+    const d = venster(`<h3 class="pf-nu">${tegel(icoonVan(x.naam) ?? "recht")}<span>${esc(x.naam)}</span></h3><p>${esc(x.uitleg)}</p>
+      ${houden.length ? `<fieldset class="pf-houd"><legend>Wat je houdt</legend><p class="muted">Dit koos je zelf anders. Alles staat aan. Zet uit wat ${esc(x.naam)} mag invullen.</p>${houden.map((g) => `<label class="check"><input type="checkbox" data-houd="${esc(g.id)}" checked>${esc(g.naam)}<small>Nu: ${esc(g.tekst)}. ${esc(x.naam)}: ${esc(g.straks)}</small></label>`).join("")}</fieldset>` : ""}
+      <div data-plan><p class="muted">Bezig met uitrekenen…</p></div><p class="error" role="alert"></p>
       <div class="row wrap"><button type="button" class="ghost" data-schuif>Bijstellen</button><span class="grow"></span><button type="button" class="ghost" data-dicht>Annuleren</button><button type="button" class="primary" data-kies>Kiezen</button></div>`);
-    const err = d.querySelector(".error"), kies = d.querySelector("[data-kies]");
-    d.querySelector("[data-schuif]").onclick = () => { d.close(); bijstellen(keuze); };
-    kies.onclick = async () => { kies.disabled = true; try { await bewaar(keuze, p.voorkeur?.zelf ? "Profiel gekozen. Wat je cloud vanzelf gaat doen, hoor je een dag van tevoren." : "Profiel gekozen. Je servers en back-ups veranderen pas als je het advies doorvoert."); d.close(); } catch (e) { err.textContent = e.message; kies.disabled = false; } };
-    try {
-      const { plan, gevolgen: wat, straks: dan } = await api(`${pad}/voorbeeld`, { method: "POST", body: keuze });
-      d.querySelector("[data-plan]").innerHTML = `${plan ? `<p><b>Ongeveer ${eur(plan.bedrag)} per maand voor servers en opslag</b>, nu ${eur(plan.nu)}</p>${plan.los.length || !p.adresVanzelf && plan.weg.some((s) => s.kind === "data") ? plan.letOp.map((t) => `<p class="note">${esc(t)}</p>`).join("") : ""}${gevolgen(wat)}<p class="muted">Oude bestanden en het testen van de back-up gaan meteen in. Je servers en je aantal back-ups veranderen pas als je het advies doorvoert.</p>` : ""}${straks(dan)}${plan ? `<details><summary>Welke servers</summary>${planHtml(plan)}</details>` : planHtml(plan)}`;
-    } catch (e) { d.querySelector("[data-plan]").innerHTML = ""; err.textContent = e.message; }
+    const err = d.querySelector(".error"), kies = d.querySelector("[data-kies]"), planVak = d.querySelector("[data-plan]");
+    const toon = async () => {
+      const keuze = gekozenNu();
+      try {
+        const { plan, gevolgen: wat, straks: dan } = await api(`${pad}/voorbeeld`, { method: "POST", body: keuze });
+        planVak.innerHTML = `${plan ? `<p><b>Ongeveer ${eur(plan.bedrag)} per maand voor servers en opslag</b>, nu ${eur(plan.nu)}</p>${plan.los.length || !p.adresVanzelf && plan.weg.some((s) => s.kind === "data") ? plan.letOp.map((t) => `<p class="note">${esc(t)}</p>`).join("") : ""}` : ""}${delen(wat)}${straks(dan)}${plan ? `<details><summary>Welke servers</summary>${planHtml(plan)}</details>` : planHtml(plan)}`;
+      } catch (e) { planVak.innerHTML = ""; err.textContent = e.message; }
+    };
+    d.querySelector("[data-schuif]").onclick = () => { d.close(); bijstellen(gekozenNu()); };
+    d.querySelectorAll("[data-houd]").forEach((b) => { b.onchange = () => { err.textContent = ""; void toon(); }; });
+    kies.onclick = async () => { kies.disabled = true; try { await bewaar(gekozenNu(), gekozenZin()); d.close(); } catch (e) { err.textContent = e.message; kies.disabled = false; } };
+    await toon();
   }
 
   function bevestig(doe) {
