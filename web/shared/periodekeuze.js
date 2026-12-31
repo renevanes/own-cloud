@@ -32,7 +32,7 @@ function naam(periode) {
 function gevolg(s, gmail) {
   if (!s) return ["Een lange periode kan veel ruimte en tijd kosten.", false];
   if (!s.mails) return ["Er komt geen oudere mail bij.", false];
-  const past = s.bytes * OP_SCHIJF < s.vrij, zinnen = [`Ongeveer ${mails(s.mails)}, samen zo'n ${bytes(Math.max(s.bytes, 1000))}.`];
+  const past = s.bytes * OP_SCHIJF < (s.erbij ?? s.vrij), zinnen = [`Ongeveer ${mails(s.mails)}, samen zo'n ${bytes(Math.max(s.bytes, 1000))}.`];
   zinnen.push(vrijZin(s));
   if (!past) zinnen.push(s.server ? `Dat is misschien te weinig. Kies een kortere periode of maak eerst ruimte op ${s.server}.` : "Dat past misschien niet. Kies een kortere periode of maak eerst ruimte.");
   const vraag = onbekendZin(s); if (vraag) zinnen.push(vraag);

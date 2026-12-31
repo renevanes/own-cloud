@@ -53,7 +53,7 @@ export async function enqueuePrepared(raw: Buffer, summary: { from: string; to: 
   let outside = 0;
   for (const recipient of recipients) if (!(await isLocalRecipient(recipient))) outside++;
   if (outside) { eisMailBuiten(summary.by ?? userId); assertMailOut(); }
-  const release = reserveSpace(userId, raw.length);
+  const release = reserveSpace(userId, raw.length, { voor: "post" });
   try {
     if (getUser(userId)?.status !== "active") throw Object.assign(new Error("Dit account is niet meer actief"), { statusCode: 401 });
     const sha = crypto.createHash("sha256").update(raw).digest("hex");
@@ -177,7 +177,7 @@ export function outboxRoutes(app: FastifyInstance) {
     const mail = { to, cc, bcc, subject: m.subject ?? "", text: tekst.text, ...(tekst.html === undefined ? {} : { html: tekst.html }), ...(voor ? { ondertekening: true } : {}), ...(original ? { replyToId: original } : {}), ...(me !== person ? { postvak: me } : {}),
       attachments: m.attachments.filter((a) => !voor || a.cid !== voor.cid).map((a) => ({ filename: a.filename ?? "bijlage", contentType: a.contentType, base64: a.content.toString("base64") })) };
     const id = crypto.randomUUID(), updated = Date.now(), json = JSON.stringify(mail);
-    const release = reserveSpace(person, Buffer.byteLength(json));
+    const release = reserveSpace(person, Buffer.byteLength(json), { voor: "post" });
     try {
       // Tussen lezen en hier kan het versturen begonnen zijn: dan blijft het bericht staan en komt er geen concept.
       const moved = db.transaction(() => {
@@ -208,7 +208,7 @@ export function outboxRoutes(app: FastifyInstance) {
     checkRevision(req, row ? revisionTag("draft", req.params.id, row.updated) : null);
     const updated = Math.max(Date.now(), (row?.updated ?? 0) + 1);
     const mail = JSON.stringify(req.body);
-    const release = reserveSpace(uid(req), Math.max(0, Buffer.byteLength(mail) - (row?.size ?? 0)));
+    const release = reserveSpace(uid(req), Math.max(0, Buffer.byteLength(mail) - (row?.size ?? 0)), { voor: "post" });
     try { db.prepare("INSERT INTO mail_drafts VALUES (?,?,?,?) ON CONFLICT(id) DO UPDATE SET mail=excluded.mail,updated=excluded.updated").run(req.params.id, uid(req), mail, updated); } finally { release(); }
     return { ok: true, id: req.params.id, updated };
   });

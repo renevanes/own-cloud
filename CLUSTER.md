@@ -302,9 +302,14 @@ Zware acties mogen de cloud niet laten omvallen, en valt er toch een server om, 
   Vóór een geplande wissel en vóór een volledige back-up gaan de bestanden ook eerst.
 - **Elkaar vragen**: wat een server mist en ook niet in de opslag staat, vraagt hij aan elke andere dataserver. Een vorige leider brengt zijn eigen wachtrij nog weg. Een
   server die antwoordt wordt pas weggehaald als er niets meer op staat wat nergens anders staat (`alleendaar.ts`); lukt dat een uur niet, dan blijft hij.
-- **Schijfruimte** (`src/schijfruimte.ts`, `src/cluster/plaats.ts`, `schijfwacht.ts`): grote acties blijven van de laatste 3% af (hooguit 1 GB). Gezondheid
+- **Schijfruimte** (`src/schijfruimte.ts`, `src/cluster/plaats.ts`, `schijfwacht.ts`): grote acties blijven van de laatste 3% af (hooguit 1 GB), en wat kan wachten stopt al eerder ("Bij de grens"). Gezondheid
   kijkt naar de schijf van elke server, ook de reserve en de getuige: onder 20% een waarschuwing, onder 10% een probleem. Onder 10% ruimt een dataserver zelf
   op wat zeker weg kan: kopieën van een afgebroken back-up, opzij gezette databases die in twee opslagplaatsen staan, en resten. Terughalen begint pas als het past en stopt vóór de schijf vol is. Past het niet, dan wacht de server, krijgt de eigenaar bericht en gaat hij verder zodra er ruimte is.
+- **Bij de grens** (`VRIJ` in `src/schijfruimte.ts`, `src/krapste.ts`, `src/opslag/wachtruimte.ts`): raakt een server vol, dan gaat er niets weg en wordt er niets gekocht. Eerst
+  wachten oude mail, imports en bestanden van andere diensten (onder 10% vrij, hooguit 5 GB; op elke server, want elke server bewaart alles), dan ook nieuwe foto's en bestanden
+  (onder 5%, hooguit 2 GB, op de server die het werk doet). Wat er dan nog vrij is, blijft over voor nieuwe mail. Alles gaat vanzelf verder als er ruimte is. Komt een server onder
+  15% vrij, dan begint hij meteen een ronde om grote bestanden van zijn schijf te halen; de keuzes van de eigenaar gelden daarbij voor elk bestand opnieuw. Wie iets
+  opslaat, zegt met `voor` waar het voor is (`reserveSpace`, `src/work.ts`).
 - **Bijna vol, de noodregel** (`src/cluster/noodruimte.ts`): is er minder dan 5% vrij, of past er geen volledige back-up, dan gaan er grote bestanden (vanaf 1 MB) van de schijf
   die een dag niet open waren, de langst ongebruikte eerst en niet meer dan nodig. Dat geldt voor elke dataserver, ook als vanzelf ruimte maken uit staat of op eerst vragen, nog in de bedenktijd
   zit of deze server niet meedoet (terughalen begint pas weer bij ruim 22% vrij, dus dat gaat niet heen en weer): een volle schijf legt alles stil. De controle is die van gewoon verplaatsen (`goedekopie.ts`): goede kopieën op twee verschillende plekken.
@@ -437,7 +442,8 @@ Elk profiel is te kiezen vanaf elk ander profiel (`src/cluster/profiel.ts`). Kie
 - **Voorstel om te groeien** (`src/cluster/groeivoorstel.ts`): één keer per dag kijkt de leider welke server als eerste vol is. Is dat binnen 30 dagen en helpt verplaatsen naar
   de opslag niet genoeg, dan komt er één melding met wat een grotere schijf op dezelfde plek extra kost. Bij Opslag staan Doen, Later en Andere mogelijkheden. Er begint niets
   zonder Doen, en vlak ervoor haalt je cloud de prijs opnieuw op. Een langzamere schijf stelt hij niet voor. Later vraagt hij opnieuw na de helft van de tijd die er nog is, hooguit
-  14 dagen. Het voorstel verdwijnt pas als er weer ruimte is voor meer dan 45 dagen.
+  14 dagen. Kost het meer dan de grens, dan zijn er drie keuzes: de grens verhogen met een genoemd bedrag, zuiniger bewaren, of zo laten. Een hogere grens koopt niets; daarna
+  staat Doen er. Het voorstel verdwijnt pas als er weer ruimte is voor meer dan 45 dagen.
 - **Hoe lang overzetten duurt** (`src/cluster/kopieertijd.ts`): zolang er minder bestanden te halen zijn dan ooit eerder, loopt de tijd door. Komt het een dag lang niet verder, dan
   gaat alles terug. Bij Profiel staat hoeveel er nog komt en wat twee servers intussen kosten. Duurt het langer dan een dag, dan krijgt de eigenaar daar één melding over.
 - **DNS die je zelf bijhoudt** (`src/cluster/adreshand.ts`): je cloud kan de regels niet wijzigen, maar wel lezen, bij de nameservers van het domein zelf. Hij laat

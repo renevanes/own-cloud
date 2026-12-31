@@ -122,9 +122,9 @@ test("past een import? De server met de minste ruimte telt, en wie niets zegt wo
   t.after(() => { runtime.ruimtes = echt.ruimtes; });
   const s = (naam: string, vrij: number | null, hier = false) => ({ id: naam, naam, hier, ruimte: vrij === null ? null : { totaal: 1e18, vrij } }), zet = (...l: ReturnType<typeof s>[]) => { runtime.ruimtes = async () => l; };
   const alleen = await plaats(); assert.ok(alleen.vrij > 0); assert.equal(alleen.server, undefined); assert.equal(alleen.onbekend, undefined);
-  zet(s("Amsterdam", 5000, true), s("Praag", 100)); assert.deepEqual(await plaats(), { vrij: 100, server: "Praag" });
-  zet(s("Amsterdam", 50, true), s("Praag", 100)); assert.deepEqual(await plaats(), { vrij: 50, server: "Amsterdam" }, "ook als de leider de kleinste is");
-  zet(s("Amsterdam", 5000, true), s("Praag", 100), s("Helsinki", null)); assert.deepEqual(await plaats(), { vrij: 100, server: "Praag", onbekend: ["Helsinki"] });
+  zet(s("Amsterdam", 5000, true), s("Praag", 100)); assert.deepEqual(await plaats(), { vrij: 100, erbij: 0, server: "Praag" });
+  zet(s("Amsterdam", 50, true), s("Praag", 100)); assert.deepEqual(await plaats(), { vrij: 50, erbij: 0, server: "Amsterdam" }, "ook als de leider de kleinste is");
+  zet(s("Amsterdam", 5000, true), s("Praag", 100), s("Helsinki", null)); assert.deepEqual(await plaats(), { vrij: 100, erbij: 0, server: "Praag", onbekend: ["Helsinki"] });
   zet(s("Amsterdam", 5000, true), s("Helsinki", null)); assert.deepEqual((await plaats()).onbekend, ["Helsinki"]);
   // Mag dit account zelf minder bewaren, dan is niet de server de grens.
   ok(await call("PUT", "/api/admin/resources", { userId: 1, bytes: 3_000_000 })); zet(s("Amsterdam", 1e15, true), s("Praag", 1e15)); const p = await plaats(); assert.equal(p.server, undefined); assert.ok(p.vrij < 3_000_000);

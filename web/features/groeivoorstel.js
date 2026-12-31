@@ -6,7 +6,8 @@ import { eur } from "./profielschuiven.js";
 
 /**
  * Bovenaan Opslag: het voorstel om een server groter te maken voor hij vol is (src/cluster/groeivoorstel.ts). Doen laat eerst zien wat er gebeurt en
- * wat het kost; pas daarna begint er iets.
+ * wat het kost; pas daarna begint er iets. Kost het meer dan je grens, dan zijn er drie keuzes: de grens hoger, zuiniger bewaren, of zo laten. Een hogere
+ * grens koopt niets: daarna staat Doen er, en dat blijft een eigen tik.
  */
 const PAD = "/api/cluster/groeien", nf = (n) => Number(n).toLocaleString("nl-NL");
 const maat = (k) => [`${nf(k.cpus)} vCPU`, `${nf(k.ram)} GB geheugen`, `${nf(Math.round(k.schijf))} GB schijf`].join(", ");
@@ -20,8 +21,9 @@ export function maakGroeivoorstel({ api, esc, teken }) {
   function html() {
     if (!v) return "";
     if (v.later > Date.now()) return `<div class="note groei" data-nofold><p>Je cloud vraagt op ${new Date(v.later).toLocaleDateString("nl-NL", { day: "numeric", month: "long" })} opnieuw of er een grotere schijf mag komen.</p><div class="row wrap"><button type="button" class="ghost" data-groei="open">Nu bekijken</button></div></div>`;
+    const drie = v.keus && v.boven?.naar;
     return `<div class="note groei" data-nofold><p><b>Je cloud heeft binnenkort meer ruimte nodig</b></p><p>${wanneer(`<a href="${onderdeelLink(v.server)}">${esc(v.naam)}</a>`)} ${kost()}</p>${boven()}
-      <div class="row wrap">${v.keus ? `<button type="button" class="primary" data-groei="doen">Doen</button>` : ""}<button type="button" class="ghost" data-groei="later">Later</button><button type="button" class="ghost" data-groei="anders">Andere mogelijkheden</button></div></div>`;
+      <div class="row wrap">${drie ? `<button type="button" class="primary" data-groei="grens">Grens verhogen naar ${eur(v.boven.naar)}</button><a class="btn ghost" href="#instellingen/opslagsoorten">Zuiniger bewaren</a>` : v.keus ? `<button type="button" class="primary" data-groei="doen">Doen</button>` : ""}<button type="button" class="ghost" data-groei="later">${drie ? "Zo laten" : "Later"}</button><button type="button" class="ghost" data-groei="anders">Andere mogelijkheden</button></div></div>`;
   }
   function venster(inhoud) {
     const d = document.createElement("dialog"); d.className = "dlg files-dlg clouds-dlg"; d.innerHTML = inhoud; document.body.append(d); d.onclose = () => d.remove();
@@ -31,11 +33,21 @@ export function maakGroeivoorstel({ api, esc, teken }) {
   const DOE = {
     open: () => { v = { ...v, later: 0 }; teken(); },
     later: async () => { await api(`${PAD}/later`, { method: "POST", body: {} }); await haal(); melding("Je cloud vraagt het later opnieuw."); },
+    grens: () => {
+      const { naar, grens } = v.boven, d = venster(`<h3>Grens verhogen</h3><p>Je grens gaat van ${eur(grens)} naar ${eur(naar)} per maand. Er wordt nu niets gekocht. Daarna staat bij het voorstel de knop Doen.</p>
+        <p class="muted">Je grens geldt voor alles samen. Binnen dat bedrag mag je cloud het advies bij Profiel zelf uitvoeren, als je dat daar aanzette.</p><p class="error" role="alert"></p>
+        <div class="row"><span class="grow"></span><button type="button" class="ghost" data-dicht>Annuleren</button><button type="button" class="primary" data-ja>Verhogen</button></div>`), ja = d.querySelector("[data-ja]");
+      ja.onclick = async () => {
+        ja.disabled = true;
+        try { await api("/api/kosten", { method: "PUT", body: { budget: naar, bevestig: true } }); await haal(); d.close(); melding(`Je grens is nu ${eur(naar)} per maand.`); } catch (e) { ja.disabled = false; d.querySelector(".error").textContent = e.message; }
+      };
+    },
     anders: () => {
       const rij = (icon, href, naam, uitleg) => `<li><a class="meer-row" href="${href}">${icoon(icon)}<span class="grow">${naam}<small>${uitleg}</small></span>${icoon("rechts", "chev")}</a></li>`;
-      venster(`<h3>Andere mogelijkheden</h3><ul class="meer-group">${rij("opslag", "#instellingen/opslagsoorten", "Grote oude bestanden verplaatsen", v.eraf ? `Er kan ongeveer ${bytes(v.eraf)} van deze server af. Dat kost niets extra.` : "Ze staan dan alleen in je opslag, niet meer op je server.")}
+      const toch = v.keus && v.boven?.naar ? `<li><button type="button" class="meer-row" data-toch>${icoon("schijf")}<span class="grow">Toch een grotere schijf<small>Je grens blijft staan. Je ziet eerst wat het kost.</small></span>${icoon("rechts", "chev")}</button></li>` : "";
+      const d = venster(`<h3>Andere mogelijkheden</h3><ul class="meer-group">${toch}${rij("opslag", "#instellingen/opslagsoorten", "Grote oude bestanden verplaatsen", v.eraf ? `Er kan ongeveer ${bytes(v.eraf)} van deze server af. Dat kost niets extra.` : "Ze staan dan alleen in je opslag, niet meer op je server.")}
         ${rij("server", onderdeelLink(v.server), "Een andere grootte kiezen", "Je ziet alle groottes op deze plek met hun prijs.")}${rij("kaart", "#instellingen/profiel", "Een andere plek kiezen", "Bij Profiel zie je welke servers groot genoeg zijn.")}</ul>
-        <p class="muted">Opruimen kan ook. Dat staat op dit scherm onder Opruimen.</p><div class="row"><span class="grow"></span><button type="button" class="ghost" data-dicht>Sluiten</button></div>`);
+        <p class="muted">Opruimen kan ook. Dat staat op dit scherm onder Opruimen.</p><div class="row"><span class="grow"></span><button type="button" class="ghost" data-dicht>Sluiten</button></div>`), k = d.querySelector("[data-toch]"); if (k) k.onclick = () => { d.close(); DOE.doen(); };
     },
     doen: () => {
       const dicht = `<div class="row"><span class="grow"></span><button type="button" class="ghost" data-dicht>Sluiten</button></div>`;

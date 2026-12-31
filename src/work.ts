@@ -5,8 +5,8 @@ import { Transform, type Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { db } from "./db.js";
 import { config } from "./config.js";
-import { storageLimit, storageUsage } from "./users.js";
-import { houdVrij } from "./schijfruimte.js";
+import { OWNER_ID, storageLimit, storageUsage } from "./users.js";
+import { ruimteVoor, schijfmeter, ServerVol, wachtZin, type Voor } from "./schijfruimte.js";
 
 /** Schijf vol of de limiet van het account bereikt: stoppen en later verder, anders ontbreekt er stil iets. */
 export const storageFull = (e: unknown) => (e as { statusCode?: number }).statusCode === 507 || /^(ENOSPC|EDQUOT|SQLITE_FULL|SQLITE_IOERR)/.test((e as { code?: string }).code ?? "");
@@ -45,7 +45,14 @@ export function vrijeRuimte(userId: number): number {
   return limiet ? Math.max(0, Math.min(ruimte, limiet - (storageUsage().get(userId)?.total ?? 0))) : ruimte;
 }
 
-export function reserveSpace(userId: number, bytes: number, lifetimeMs = 30 * 60_000, existingData = false) {
+/** Er past iets niet. Wat er al wacht op ruimte zegt dat het vanzelf verdergaat; ligt het aan dit ene bestand, dan staat dat er. */
+function pastNiet(userId: number, voor: Voor, over: number): Error {
+  if (voor === "oud") return new ServerVol(wachtZin(userId === OWNER_ID));
+  return Object.assign(new Error(voor === "nieuw" && over <= 0 ? "Je cloud is bijna vol. Wat er nog vrij is, blijft over voor nieuwe mail. Maak eerst ruimte." : "Niet genoeg vrije opslagruimte voor dit bestand"), { statusCode: 507 });
+}
+
+/** `voor` bepaalt hoeveel er vrij blijft (schijfruimte.ts). `bestaat`: het stond er al, dus het telt niet nog eens voor de limiet van het account. */
+export function reserveSpace(userId: number, bytes: number, { duur = 30 * 60_000, bestaat = false, voor = "nieuw" }: { duur?: number; bestaat?: boolean; voor?: Voor } = {}) {
   if (!Number.isSafeInteger(bytes) || bytes < 0) throw Object.assign(new Error("Ongeldige bestandsgrootte"), { statusCode: 400 });
   const id = crypto.randomUUID();
   const resize = db.transaction((amount: number) => {
@@ -53,14 +60,12 @@ export function reserveSpace(userId: number, bytes: number, lifetimeMs = 30 * 60
     db.prepare("DELETE FROM _resource_reservations WHERE expires < ?").run(Date.now());
     const total = (db.prepare("SELECT COALESCE(SUM(bytes),0) AS n FROM _resource_reservations WHERE id<>?").get(id) as { n: number }).n;
     const mine = (db.prepare("SELECT COALESCE(SUM(bytes),0) AS n FROM _resource_reservations WHERE user_id=? AND id<>?").get(userId, id) as { n: number }).n;
-    const disk = fs.statfsSync(config.dataDir);
-    const free = disk.bavail * disk.bsize;
-    const quota = storageLimit(userId);
-    if (amount + total + Math.max(64 * 1024 * 1024, houdVrij(disk.blocks * disk.bsize)) > free) throw Object.assign(new Error("Niet genoeg vrije opslagruimte voor dit bestand"), { statusCode: 507 });
-    if (!existingData && quota > 0 && gebruikt(userId) + mine + amount > quota && gebruikt(userId, true) + mine + amount > quota) {
+    const quota = storageLimit(userId), schijf = schijfmeter.ruimte(config.dataDir), over = schijf ? ruimteVoor(schijf, voor) - total : Infinity;
+    if (amount > over) throw pastNiet(userId, voor, over);
+    if (!bestaat && quota > 0 && gebruikt(userId) + mine + amount > quota && gebruikt(userId, true) + mine + amount > quota) {
       throw Object.assign(new Error("De opslagruimte van dit account is vol. Maak ruimte vrij, of vraag de eigenaar van de cloud om meer."), { statusCode: 507 });
     }
-    db.prepare("INSERT INTO _resource_reservations VALUES (?,?,?,?) ON CONFLICT(id) DO UPDATE SET bytes=excluded.bytes,expires=excluded.expires").run(id, userId, amount, Date.now() + lifetimeMs);
+    db.prepare("INSERT INTO _resource_reservations VALUES (?,?,?,?) ON CONFLICT(id) DO UPDATE SET bytes=excluded.bytes,expires=excluded.expires").run(id, userId, amount, Date.now() + duur);
   });
   resize(bytes);
   return Object.assign(() => {
@@ -73,9 +78,9 @@ export function reserveSpace(userId: number, bytes: number, lifetimeMs = 30 * 60
  * Ontvangen bestand naar schijf, met de ruimte vooraf gereserveerd en de grootte begrensd. Roep daarna altijd release() aan.
  * Meer dan twee tegelijk wachten op elkaar; met een eigen `rij` houden bezoekers de uploads van de gebruikers zelf niet op.
  */
-export async function spoolUpload(source: Readable, file: string, userId: number, { maximum: hooguit = Infinity, rij = "uploads", teGroot = "Bestand is te groot" } = {}) {
+export async function spoolUpload(source: Readable, file: string, userId: number, { maximum: hooguit = Infinity, rij = "uploads", teGroot = "Bestand is te groot", voor }: { maximum?: number; rij?: string; teGroot?: string; voor?: Voor } = {}) {
   const maximum = Math.min(hooguit, Number(process.env.EIGEN_MAX_UPLOAD_BYTES ?? 8 * 1024 ** 3));
-  const release = reserveSpace(userId, 0), hash = crypto.createHash("sha256");
+  const release = reserveSpace(userId, 0, { voor }), hash = crypto.createHash("sha256");
   let size = 0, reserved = 0;
   const budget = new Transform({ transform(chunk, _encoding, callback) {
     try {

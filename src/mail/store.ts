@@ -6,6 +6,7 @@ import { gesprekVerhuist } from "../postvakken/team.js";
 import { db } from "../db.js";
 import { paths, config } from "../config.js";
 import { fsyncFile, reserveSpace } from "../work.js";
+import type { Voor } from "../schijfruimte.js";
 import { OWNER_ID, getUser, removeUnreferencedFiles } from "../users.js";
 import { bestandBinnen } from "../virus/bij.js";
 import { blobWritten, relData } from "../blobs.js";
@@ -27,6 +28,8 @@ export interface StoreOptions {
   datum?: number;
   /** Binnengehaald van elders: oude mail is dan ook hier al oud, en blijft niet eerst maanden op de server staan. */
   oud?: boolean;
+  /** Hoeveel er vrij moet blijven (schijfruimte.ts). Zonder keuze gaat nieuwe mail het langst door, en wacht wat `oud` is. */
+  voor?: Voor;
   reserved?: boolean;
   inbound?: boolean;
 }
@@ -88,7 +91,7 @@ export async function storeRawMessage(raw: Buffer, opts: StoreOptions = {}): Pro
       return null;
     }
   }
-  const release = opts.reserved ? () => {} : reserveSpace(userId, raw.length + m.attachments.reduce((n, a) => n + a.size, 0));
+  const release = opts.reserved ? () => {} : reserveSpace(userId, raw.length + m.attachments.reduce((n, a) => n + a.size, 0), { voor: opts.voor ?? (opts.oud ? "oud" : "post") });
   try {
 
   const sha = crypto.createHash("sha256").update(raw).digest("hex");

@@ -35,6 +35,8 @@ export interface ImportProgress {
   /** In welke omgeving alles hoort (src/omgevingen); mail komt altijd in je eigen postvak. */
   omgeving?: number;
   photos: { done: number; added: number; duplicates: number; failed: number };
+  /** Gestopt omdat er geen ruimte was: zoveel kon er toen nog bij (`overNu` in krapste.ts). Is er duidelijk meer, dan gaat de import vanzelf verder. */
+  vol?: number;
   /** Wat iemand had staan toen dit begon: zo is te zien hoeveel er al binnen is (opslag/onderweg.ts). */
   had?: number;
   log: string[];
@@ -319,7 +321,7 @@ export async function processTakeout(files: Bron[], workDir: string, p: ImportPr
             try {
               await pipeline(await safeEntry(zip, entry), fs.createWriteStream(tmp));
               const mt = entry.getLastModDate?.(); if (mt) fs.utimesSync(tmp, mt, mt);
-              const r = await voegFotoToe(tmp, wat, userId, { move: true });
+              const r = await voegFotoToe(tmp, wat, userId, { move: true, voor: "oud" });
               if (r.duplicate) s.duplicates++; else { s.added++; binnen.zet("foto", r.id); if (!wat.google) zonder.n++; }
             } finally { fs.rmSync(tmp, { force: true }); }
           }, s);
@@ -343,7 +345,7 @@ export async function processTakeout(files: Bron[], workDir: string, p: ImportPr
             await pipeline(await safeEntry(zip, entry), fs.createWriteStream(tmp));
             if (mt) fs.utimesSync(tmp, mt, mt);
             const wat = await apple.van(f, name, tmp, mt?.getTime()); if (!wat) { weg++; return; }
-            const r = await voegFotoToe(tmp, { meta: wat.meta, google: wat.zeker }, userId, { move: true });
+            const r = await voegFotoToe(tmp, { meta: wat.meta, google: wat.zeker }, userId, { move: true, voor: "oud" });
             if (r.duplicate) s.duplicates++; else {
               s.added++; binnen.zet("foto", r.id);
               if (wat.verborgen) { apple.verborgen++; db.prepare("INSERT OR IGNORE INTO photo_tags (photo_id, tag) VALUES (?, 'verborgen')").run(r.id); }

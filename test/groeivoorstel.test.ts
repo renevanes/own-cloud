@@ -75,9 +75,16 @@ test("verplaatsen gaat voor: doet je cloud dat al en is het genoeg, dan komt er 
 });
 
 test("boven je grens staat het erbij, en zonder grotere server ook", async () => {
-  setSetting("cost_budget", "20"); meet(12, 0.5); await ronde(); assert.deepEqual((await voorstel()).boven, { totaal: 24, grens: 20 });
-  setSetting("cost_btw", "21"); await ronde(); assert.deepEqual((await voorstel()).boven, { totaal: 29.04, grens: 20 }, "de nieuwe server telt ook met btw"); setSetting("cost_btw", "");
+  setSetting("cost_budget", "20"); meet(12, 0.5); await ronde(); assert.deepEqual((await voorstel()).boven, { totaal: 24, grens: 20, naar: 25 });
+  setSetting("cost_btw", "21"); await ronde(); assert.deepEqual((await voorstel()).boven, { totaal: 29.04, grens: 20, naar: 30 }, "de nieuwe server telt ook met btw"); setSetting("cost_btw", "");
   meet(2, 5); await ronde(); const v = await voorstel(); assert.equal(v.keus, null); assert.equal(v.extra, null); assert.equal((await vraag("POST", "/api/cluster/groeien/doen", { size: "groot", schijf: 200, bedrag: 21 })).code, 409); assert.match(berichten()[0].titel, /meer ruimte nodig/);
+});
+
+test("de grens hoger zetten koopt niets: daarna staat Doen er weer gewoon", async () => {
+  setSetting("cost_budget", "20"); meet(12, 0.5); await ronde(); const { naar } = (await voorstel()).boven;
+  assert.equal((await vraag("PUT", "/api/kosten", { budget: naar, bevestig: true })).code, 200);
+  const v = await voorstel(); assert.equal(v.boven, undefined); assert.equal(v.keus.bedrag, 14); assert.equal(db.prepare("SELECT COUNT(*) FROM cluster_jobs").pluck().get(), 0);
+  setSetting("cost_budget", "10"); assert.deepEqual((await voorstel()).boven, { totaal: 24, grens: 10, naar: 25 }, "een lagere grens telt ook meteen"); setSetting("cost_budget", "");
 });
 
 test("doen: alleen voor de prijs die je zag, en daarna is het voorstel weg", async () => {

@@ -17,6 +17,8 @@ import { adem } from "../druk.js";
 import { DaarWeg, Later, leesFout, netwerk, Verlopen } from "../gdrive/lezer.js";
 import { fout, type Koppeling } from "../koppelingen/basis.js";
 import { storeRawMessage, type Folder } from "../mail/store.js";
+import { eisServersStraks, ServerVol } from "../krapste.js";
+import { OWNER_ID } from "../users.js";
 import { storageFull } from "../work.js";
 import { basis, Niet, samen, vraag, weiger, WIE, type Blad } from "./graph.js";
 import { DAG, mensVan, zetMens, zin, type Mens } from "./stand.js";
@@ -24,6 +26,10 @@ import { DAG, mensVan, zetMens, zin, type Mens } from "./stand.js";
 const MIN = 60_000, ELKE = 10 * MIN, MAX_BERICHT = 150 * 1024 ** 2, NOOIT = 9e15;
 /** Zo vaak proberen we een bericht dat niet lukt. Daarna staat het op het scherm, met een knop om het opnieuw te proberen. */
 const KEREN = 6;
+/** Zoveel ruimte moet er zijn voor een paar oude berichten tegelijk. */
+const PLEK = 24 * 1024 ** 2;
+/** Net binnengekomen: dat is nieuwe mail, ook als hij nog bij Microsoft aankomt. Die wacht niet als de cloud bijna vol is. */
+const vers = (r: Pick<MailRij, "datum">) => r.datum > Date.now() - DAG;
 /** Een bericht houdt dan hetzelfde nummer als iemand het verplaatst. */
 const KOP = { Prefer: 'IdType="ImmutableId", odata.maxpagesize=200' }, VELDEN = "$select=internetMessageId,receivedDateTime,sentDateTime,isRead,flag,isDraft";
 /** De vaste mappen. null = komt niet mee. */
@@ -140,7 +146,7 @@ async function een(k: Koppeling, m: Mens, r: MailRij) {
     // Bij een wijziging noemt Microsoft soms alleen wat er anders is.
     if (!r.nr) { const b = await vraag<Bericht>(k, `${van(m)}/messages/${encodeURIComponent(r.extern)}?${VELDEN}`, KOP); if (b.isDraft) return weg(); r = { ...r, nr: b.internetMessageId ?? null, verzonden: tijd(b.sentDateTime), datum: tijd(b.receivedDateTime) ?? r.datum, gelezen: r.gelezen ?? janee(b.isRead), ster: r.ster ?? janee(b.flag?.flagStatus === "flagged") }; }
     const er = hier(m, r.nr); if (er && r.verzonden !== null && Math.abs(er.date - r.verzonden) < 2000) { bijwerken(er, r, plek); return weg(); }
-    const id = await storeRawMessage(await haal(k, m, r.extern), { userId: m.user_id!, folder: plek.folder, labels: plek.labels, isRead: !!r.gelezen, isStarred: !!r.ster, datum: r.datum, oud: true });
+    const id = await storeRawMessage(await haal(k, m, r.extern), { userId: m.user_id!, folder: plek.folder, labels: plek.labels, isRead: !!r.gelezen, isStarred: !!r.ster, datum: r.datum, oud: true, ...(vers(r) ? { voor: "post" as const } : {}) });
     db.transaction(() => { if (id !== null) db.prepare("UPDATE bedrijf_over_mens SET gezet = gezet + 1 WHERE id = ?").run(m.id); else { const h = hier(m, r.nr); if (h) bijwerken(h, r, plek); } weg(); })();
   } catch (e) {
     if (e instanceof DaarWeg) return weg(); // daar intussen weggegooid
@@ -153,7 +159,9 @@ async function haalOp(k: Koppeling, m: Mens, tot: number) {
   for (;;) {
     if (Date.now() > tot || !runtime.isLeader() || mensVan(m.id)?.stand !== "bezig") return;
     const l = db.prepare("SELECT * FROM bedrijf_over_mail WHERE mens_id = ? AND opnieuw <= ? ORDER BY datum DESC LIMIT 12").all(m.id, Date.now()) as MailRij[]; if (!l.length) return;
-    let mis: unknown; await samen(l, async (r) => { if (mis) return; try { await een(k, m, r); } catch (e) { mis ??= e; } });
+    const geenPlek = await eisServersStraks(OWNER_ID, PLEK).then(() => null, (e: unknown) => { if (e instanceof ServerVol) return e; throw e; }), nu = geenPlek ? l.filter(vers) : l;
+    if (geenPlek && !nu.length) throw geenPlek;
+    let mis: unknown; await samen(nu, async (r) => { if (mis) return; try { await een(k, m, r); } catch (e) { mis ??= e; } });
     if (mis) throw mis;
     await adem();
   }
@@ -174,6 +182,6 @@ export async function eenPostvak(k: Koppeling, m: Mens, o: { vanaf: number; duur
     const vol = storageFull(e), status = (e as { statusCode?: number }).statusCode; if (status === 401) throw e;
     // Zonder postvak valt er niets te lezen; de rest van deze persoon gaat gewoon door.
     if (e instanceof Niet) zetMens(m.id, { gekeken: begin });
-    zetMens(m.id, { fout: vol ? "De opslag van deze persoon is vol. Geef meer ruimte of kies minder mail." : e instanceof Niet ? "Hier hoort geen postvak bij, of Microsoft laat het niet toe." : zin(e), wacht: Date.now() + (vol || e instanceof Niet ? 60 * MIN : e instanceof Later ? e.seconden * 1000 : ELKE) });
+    zetMens(m.id, { fout: e instanceof ServerVol ? e.message : vol ? "De opslag van deze persoon is vol. Geef meer ruimte of kies minder mail." : e instanceof Niet ? "Hier hoort geen postvak bij, of Microsoft laat het niet toe." : zin(e), wacht: Date.now() + (e instanceof ServerVol ? 15 * MIN : vol || e instanceof Niet ? 60 * MIN : e instanceof Later ? e.seconden * 1000 : ELKE) });
   }
 }

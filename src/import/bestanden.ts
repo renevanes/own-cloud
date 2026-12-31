@@ -92,7 +92,7 @@ export class BestandenImport {
     const dicht = blocked(); if (dicht) { inhoud.destroy(); throw new Error(`IMPORT_WACHT ${dicht}`); }
     const delen = [...plek.map, ...plek.rel.split("/").map(netteNaam)], kaal = delen.pop()!, tmp = path.join(this.staging, "bestand");
     try {
-      const { size, sha256, release } = await spoolUpload(inhoud, tmp, this.userId, { rij: "import-bestanden" });
+      const { size, sha256, release } = await spoolUpload(inhoud, tmp, this.userId, { rij: "import-bestanden", voor: "oud" });
       try {
         const parent = this.map(delen), ext = path.extname(kaal), begin = kaal.slice(0, kaal.length - ext.length), sleutel = `${parent}/${kaal}`;
         // In Drive mogen twee bestanden in een map hetzelfde heten. Het tweede heet hier altijd "(2)", dus ook bij een volgende import.

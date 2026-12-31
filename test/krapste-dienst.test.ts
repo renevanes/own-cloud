@@ -41,7 +41,7 @@ test("Google Drive: het scherm noemt de server met de minste ruimte, en het opha
   await ronde(); let s = await stand(); assert.deepEqual([s.vrij, s.server, s.b.aantal], [64 * MB + 1000, "Praag", 2]);
 
   await doe("PUT", `/api/gdrive/${k.id}`, { aan: true }); await ronde(); s = await stand();
-  assert.match(s.b.fout, /^Op Praag is niet genoeg ruimte vrij\. .*vanzelf verder\.$/); assert.ok(s.b.binnen < 2); assert.ok(!g.staat.opgehaald.includes("film"), "niet eerst ophalen en dan pas kijken");
+  assert.match(s.b.fout, /^Op Praag is niet genoeg ruimte vrij\. .*vanzelf verder\. Nieuwe mail komt gewoon binnen\.$/); assert.ok(s.b.binnen < 2); assert.ok(!g.staat.opgehaald.includes("film"), "niet eerst ophalen en dan pas kijken");
   assert.equal(db.prepare("SELECT COUNT(*) FROM meldingen WHERE soort = 'cloud.googledrive' AND tekst LIKE 'Op Praag%'").pluck().get(), 1, "de eigenaar hoort het één keer");
 
   await praag(50 * MB); await ronde(); s = await stand(); assert.deepEqual([s.b.fout, s.b.binnen], [null, 2]);

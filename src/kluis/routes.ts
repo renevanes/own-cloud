@@ -153,7 +153,7 @@ export function kluisRoutes(app: FastifyInstance) {
   app.put<{ Params: { id: string }; Body: Kop }>("/api/kluis/items/:id", {
     schema: { params, body: object({ kop: b64(MAX_HEAD, 40), versie: integer(1), delen: integer(0, MAX_PARTS) }, ["kop", "versie", "delen"]) },
   }, async (req) => {
-    vault(req); const release = reserveSpace(uid(req), req.body.kop.length);
+    vault(req); const release = reserveSpace(uid(req), req.body.kop.length, { voor: "post" });
     try { return zet(uid(req), req.params.id, req.body); } finally { release(); }
   });
   /**
@@ -163,7 +163,7 @@ export function kluisRoutes(app: FastifyInstance) {
   app.put<{ Body: { items: (Kop & { id: string })[] } }>("/api/kluis/items", {
     bodyLimit: MAX_VEEL, schema: { body: object({ items: { type: "array", minItems: 1, maxItems: 200, items: object({ id: uuid, kop: b64(MAX_HEAD, 40), versie: integer(1), delen: integer(0, MAX_PARTS) }, ["id", "kop", "versie", "delen"]) } }, ["items"]) },
   }, async (req) => {
-    vault(req); const release = reserveSpace(uid(req), req.body.items.reduce((n, i) => n + i.kop.length, 0));
+    vault(req); const release = reserveSpace(uid(req), req.body.items.reduce((n, i) => n + i.kop.length, 0), { voor: "post" });
     try {
       return { items: db.transaction(() => req.body.items.map((i) => {
         try { return zet(uid(req), i.id, i); } catch (err) { const { statusCode, message } = err as Error & { statusCode?: number }; if (![404, 409].includes(statusCode ?? 0)) throw err; return { id: i.id, fout: statusCode, error: message }; }

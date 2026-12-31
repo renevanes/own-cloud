@@ -71,6 +71,13 @@ export function createOpslaggebruik({ api, esc, section, openers, melding, reloa
     return `<div class="kosten-kop"><p><b>${bytes(in_)}</b> in gebruik</p>${van ? `${meter(in_, van, "In gebruik")}<p class="muted">${deel(in_, van)} van ${bytes(van)}, nog ${bytes(vrij)} vrij</p>` : ""}</div>`;
   }
 
+  /** Wacht er iets op ruimte (src/opslag/wachtruimte.ts)? */
+  function wacht() {
+    const w = cloud?.wacht; if (!w) return "";
+    const waar = meerServers() ? `Op <a href="${onderdeelLink(w.server)}">${esc(w.naam)}</a> is bijna geen ruimte meer.` : "Er is bijna geen ruimte meer.";
+    return `<p class="note groei" data-nofold data-wacht>${waar} ${w.wat === "nieuw" ? "Foto's en bestanden wachten nu, ook nieuwe." : "Oude mail, imports en bestanden van andere diensten wachten nu."} Nieuwe mail komt gewoon binnen. Is er weer ruimte, dan gaat het vanzelf verder.</p>`;
+  }
+
   /** Waar de schijf van de gekozen server vol mee staat. */
   function opServer() {
     if (o.cluster && !cloud) return fout ? `<p class="error" role="alert">${esc(fout)}</p>` : `<p class="muted">Bezig met laden…</p>`;
@@ -130,7 +137,7 @@ export function createOpslaggebruik({ api, esc, section, openers, melding, reloa
 
   function teken() {
     const som = o.delen.reduce((n, d) => n + d.bytes, 0), eigen = () => (o.delen.length ? balken(o.delen) : `<p class="muted">Je hebt nog niets bewaard.</p>`), kan = kansen().reduce((n, x) => n + (x.wis ? x.bytes : 0), 0);
-    root.innerHTML = `<h2>Opslag</h2>${kop()}${groei.html()}
+    root.innerHTML = `<h2>Opslag</h2>${kop()}${wacht()}${groei.html()}
       <h3>Waar het aan opgaat</h3>${o.schijf ? opServer() : eigen()}
       <h3 data-state="${bytes(kan)}">Opruimen</h3>${opruimen()}
       <h3 data-state="${bytes(o.dubbel.bytes)}">Dubbele bestanden</h3>${dubbelen()}

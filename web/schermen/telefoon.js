@@ -38,7 +38,8 @@ export function renderPhone() {
   // Wat op de telefoon zelf staat, los van je cloud, opent hier en nergens anders (OnPhoneActivity.java).
   const hier = (adres, naam, wat) => (typeof phone.openOnPhone !== "function" ? "" : `<div class="phone-hier"><p class="muted"><small>${wat}</small></p><div class="row-actions"><button class="ghost" data-hier="${adres}">${naam}</button></div></div>`);
   // Alleen wat je moet weten: niet dat hij later verder gaat of net pas aan staat.
-  const stuck = b.state === "verbinding weg" ? "Je cloud was even niet bereikbaar; de app probeert het straks weer" : /^(Log opnieuw|Je cloud heeft)/.test(b.state ?? "") ? b.stateText ?? b.state : "";
+  const stuck = b.state === "verbinding weg" ? "Je cloud was even niet bereikbaar; de app probeert het straks weer"
+    : b.state === "Je cloud heeft geen ruimte meer" ? "Je cloud heeft geen ruimte meer. Je foto's wachten op deze telefoon en gaan vanzelf verder als er weer ruimte is" : /^Log opnieuw/.test(b.state ?? "") ? b.stateText ?? b.state : "";
   const backupLine = !b.photos ? "" : b.blocker ? `<p class="phone-state warn">${esc(b.blocker)}${b.pending > 0 ? ` · nog ${b.pending} te gaan` : ""}</p>`
     : `<p class="phone-state${stuck ? " warn" : ""}">${stuck ? `${esc(stuck)} · ` : ""}${b.pending > 0 ? `Nog ${b.pending} te gaan · ` : b.failed ? "" : "Alles staat erin · "}laatste back-up ${when(b.last)}${b.failed ? ` · ${b.failed} ${b.failed === 1 ? "bestand kon" : "bestanden konden"} niet mee` : ""}</p>`;
   // De app zet "let" ook in "error", voor een cloud van voor 30-12-2026.

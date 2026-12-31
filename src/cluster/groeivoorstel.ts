@@ -6,6 +6,7 @@
 import type { FastifyInstance } from "fastify";
 import { object, string } from "../apiContract.js";
 import { requireOwner, uid } from "../auth.js";
+import { kostenGrens } from "../kostengrens.js";
 import { meld } from "../meldingen/index.js";
 import { registreerSoort } from "../meldingen/soorten.js";
 import { komtNog } from "../opslag/onderweg.js";
@@ -35,7 +36,7 @@ export interface Voorstel {
   /** null: op deze plek is er geen grotere server. */ keus: Maatkeuze | null; /** Zo groot moet de schijf worden (GB). */ doel: number;
   nu: { schijf: number | null; bedrag: number | null };
   /** Per maand erbij; null als niet bekend is wat de server nu kost. */ extra: number | null;
-  /** Je hele cloud kost dan zoveel, en dat is meer dan je grens. */ boven?: { totaal: number; grens: number };
+  /** Je hele cloud kost dan zoveel, en dat is meer dan je grens. */ boven?: { totaal: number; grens: number; /** Zo hoog moet je grens zijn om dit te laten passen. */ naar?: number };
   /** Zoveel bytes kunnen er ook van deze server af, zonder extra kosten. */ eraf?: number;
   gemeld?: number; /** Later: tot dan vraagt je cloud het niet. */ later?: number;
 }
@@ -79,6 +80,12 @@ async function prijs(svc: ClusterService, n: NodeRow, doel: number): Promise<Pic
   return { keus, nu: { schijf: g.nu.schijf, bedrag: g.nu.bedrag }, extra: keus && g.nu.bedrag !== null ? r2(keus.bedrag - g.nu.bedrag) : null, boven: g.grens && samen > g.grens.max ? { totaal: samen, grens: g.grens.max } : undefined };
 }
 
+/** Je grens zoals hij nu is: verhoogde de eigenaar hem net, dan past het voorstel. Een grens die nu lager is telt pas bij de volgende ronde. */
+function bovenNu(svc: ClusterService, b: Voorstel["boven"]): Voorstel["boven"] {
+  const grens = b && kostenGrens((k) => svc.getSetting(k)).bedrag; if (!b || typeof grens !== "number" || b.totaal <= grens) return undefined;
+  return { ...b, grens, naar: Math.ceil(b.totaal / 5) * 5 };
+}
+
 /** Hele zinnen, zodat ze te vertalen zijn. */
 export function groeiTekst(v: Voorstel) {
   const kost = !v.keus ? "Op de plek van je server is er geen grotere. Je ziet bij Opslag wat je wel kunt doen." : v.extra === null ? `Een grotere server kost ongeveer ${euro(v.keus.bedrag)} per maand.`
@@ -109,7 +116,7 @@ export function groeiRoutes(app: FastifyInstance, kern: () => ClusterService | n
   const pad = "/api/cluster/groeien", staat = () => { const svc = kern(), v = svc?.db && !rustig(svc) ? lees(svc) : null; if (!svc || !v) throw fout(409, "Dit voorstel geldt niet meer. Kijk bij Opslag hoeveel er nog vrij is."); return { svc, v }; };
   app.get(pad, { preHandler: requireOwner }, async () => {
     const svc = kern(), v = svc?.db && !rustig(svc) ? lees(svc) : null, n = v && svc!.nodes("status = 'ready'").find((x) => x.id === v.server);
-    return { voorstel: v && n ? { ...v, naam: place(n), hand: !adresVanzelf(svc!), domein: !!adresDomein(svc!) } : null };
+    return { voorstel: v && n ? { ...v, boven: bovenNu(svc!, v.boven), naam: place(n), hand: !adresVanzelf(svc!), domein: !!adresDomein(svc!) } : null };
   });
   app.post<{ Body: { size: string; schijf: number | null; bedrag: number } }>(`${pad}/doen`, { preHandler: requireOwner, schema: { body: object({ size: string(200), schijf: { type: ["number", "null"] }, bedrag: { type: "number" } }, ["size", "schijf", "bedrag"]) } }, async (req) => {
     const { svc, v } = staat(), n = svc.nodes("status = 'ready'").find((x) => x.id === v.server); if (!n) throw fout(409, "Deze server is er niet meer.");
