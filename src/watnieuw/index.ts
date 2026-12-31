@@ -6,8 +6,10 @@
 import type { FastifyInstance } from "fastify";
 import { integer, object, string } from "../apiContract.js";
 import { persoon, requireAuth, uid } from "../auth.js";
+import { isNotLeader } from "../cluster/fence.js";
 import { place } from "../cluster/places.js";
 import { clusterService } from "../cluster/routes.js";
+import { runtime } from "../cluster/runtime.js";
 import { updateSummary } from "../cluster/updates.js";
 import { TERUGGEZET } from "../cluster/voortgang.js";
 import { db, getSetting, setSetting } from "../db.js";
@@ -55,7 +57,10 @@ function kwamVan(versie: string, gedaan: Update[]): number | null {
   if (typeof bekend[versie] === "number") return bekend[versie];
   if (versie !== VERSION()) return null;
   const nu = Date.now();
-  setSetting(KWAM, JSON.stringify({ ...bekend, [versie]: nu }));
+  // Een reserve mag niet schrijven. Bij het bijwerken start die als eerste op de nieuwe versie, terwijl de leider nog de oude draait.
+  if (runtime.enabled && !runtime.isLeader()) return null;
+  try { setSetting(KWAM, JSON.stringify({ ...bekend, [versie]: nu })); }
+  catch (e) { if (!isNotLeader(e)) throw e; return null; }
   return nu;
 }
 const wijzenVan = (userId: number) => getSetting(`watnieuw:${userId}`) !== "uit";
