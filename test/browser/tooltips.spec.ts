@@ -39,7 +39,8 @@ test("elk icoon zonder tekst heeft uitleg, op elk scherm", async ({ page, contex
 
 test("het wolkje komt bij de muis en bij Tab, ook in een venster, en niet dubbel", async ({ page, request }) => {
   await request.post("/__test/reset"); await inloggen(page); await page.goto("/#bestanden"); const wolk = page.locator("#tooltip");
-  // Alleen een icoon: de naam uit het aria-label.
+  // Alleen een icoon: de naam uit het aria-label. Die van het menu komt pas als het scherm open is.
+  await expect(page.locator("#appMenuKnop")).toHaveAccessibleName("Menu van Bestanden");
   const knop = page.locator("#app button[aria-label]:has(svg):visible").filter({ hasNotText: /\p{L}/u }).first(), naam = (await knop.getAttribute("title")) ?? (await knop.getAttribute("aria-label"))!;
   await knop.hover(); await expect(wolk).toBeVisible(); await expect(wolk).toHaveText(naam); await expect(knop).not.toHaveAttribute("title");
   const b = (await wolk.boundingBox())!; expect(b.x >= 0 && b.x + b.width <= 1280 && b.y >= 0 && b.y + b.height <= 800).toBe(true);
