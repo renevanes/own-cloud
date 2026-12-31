@@ -94,7 +94,7 @@ export function createOpslaggebruik({ api, esc, section, openers, melding, reloa
     const rij = (naam, wat) => `<li><span class="grow">${naam}</span><b class="kosten-bedrag">${wat}</b></li>`, link = (x) => `<a href="${onderdeelLink(x.id)}">${esc(x.naam)}</a>`, alle = cloud.servers.length;
     const bekend = cloud.servers.filter((s) => s.ruimte), samen = bytes(bekend.reduce((n, s) => n + s.ruimte.totaal - s.ruimte.vrij, 0));
     return `<h3>Je hele cloud</h3><ul class="feature-list">${alle === 1 ? rij(link(cloud.servers[0]), samen) : rij(bekend.length < alle ? `Op ${bekend.length} van je ${alle} servers` : `Op je ${alle} servers samen`, samen)}${cloud.opslag.map((s) => rij(link(s), s.bytes === null ? "Nog niet geteld" : bytes(s.bytes))).join("")}</ul>
-      <p class="muted">${meerServers() ? "Elke server heeft een eigen kopie van je gegevens. " : ""}${cloud.opslag.length ? "Bij je opslag tellen de bestanden mee, en niet de back-ups van de database." : ""} Wat snel moet zijn en wat goedkoper mag, kies je bij <a href="#instellingen/opslagsoorten">Soorten opslag</a>.</p>`;
+      <p class="muted">${meerServers() ? "Elke server heeft een eigen kopie van je gegevens. " : ""}${cloud.opslag.length ? "Bij je opslag tellen de bestanden mee, en niet de back-ups van de database." : ""} Wat snel moet zijn en wat goedkoper mag, kies je bij <a href="#instellingen/opslagsoorten">Opslag en kosten</a>.</p>`;
   }
 
   /** Alles wat ruimte kan opleveren, het meeste eerst: wat je hier leegt, en wat je ergens anders naloopt. */

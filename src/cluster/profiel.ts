@@ -48,6 +48,7 @@ import { besteld, goedkoopst, STANDAARD } from "./schijfmaat.js";
 import { houdInhoudBij, metRuimte, schijfNodig, type SchijfNodig } from "./schijfnodig.js";
 import type { ClusterService } from "./service.js";
 import { noteerTijdelijk } from "./tijdelijk.js";
+import { ARCHIEF, archiefBijKeuze } from "./opslagprofiel.js";
 import { terugStand, type Terug } from "./terugpast.js";
 import { makeStore, type StoreConfig } from "./stores.js";
 import { achterstand, eisenVan, gemist, KIESBAAR, namen, schoon, standaardEisen, WEGINGEN } from "./toets/eisen.js";
@@ -688,6 +689,7 @@ export function profielRoutes(app: FastifyInstance, kern: () => ClusterService |
       if (v.kracht && !svc.getSetting("plaats_basis")) svc.setSettingRaw("plaats_basis", String(ramNu()));
       // Wie alleen een ander profiel kiest, zegt niets over zijn grens: die blijft zoals hij was, en ook of hij is bevestigd.
       const zelfde = v.max === g.bedrag && !bevestig;
+      const diep = archiefBijKeuze(svc, v.opslag); if (diep !== null) svc.setSettingRaw(ARCHIEF, diep);
       zet(svc, "plaats_voorkeur", zelfde && oud ? { ...v, max: oud.max } : v);
       if (!zelfde) for (const [k, x] of Object.entries(kiesGrens((key) => svc.getSetting(key), v.max, bevestig))) svc.setSettingRaw(k, x);
       zet(svc, "cluster_policy", { ...(lees<Partial<Policy>>(svc, "cluster_policy") ?? {}), ...BACKUP[v.backup] });

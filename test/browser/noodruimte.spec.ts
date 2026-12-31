@@ -1,4 +1,4 @@
-/** Een server die bijna vol is: wat er bij Soorten opslag en Gezondheid staat over wat eraf ging, en waar niets meer af kan. */
+/** Een server die bijna vol is: wat er bij Opslag en kosten en Gezondheid staat over wat eraf ging, en waar niets meer af kan. */
 import { expect, test, type Page } from "@playwright/test";
 import { volgLaden } from "../helpers/kaders.js";
 import { openOp, past } from "./toestel.js";
@@ -38,5 +38,5 @@ test("Gezondheid brengt je van het probleem naar het scherm met uitleg", async (
   await page.context().route("**/api/health*", (r) => r.fulfill({ json: { checkedAt: Date.now(), summary: { fail: 0, warn: 1, ok: 0 }, checks: [{ id: "noodkopie.b", group: "Back-up", title: "Grote bestanden met kopieën op maar één plek", status: "warn", detail: "Grote bestanden die van Server Wenen af gingen en nu alleen nog in je opslag op één plek staan: 3." }] } }));
   const blok = await scherm(page, request, [VAST]); await page.evaluate(() => { location.hash = "#instellingen/gezondheid"; });
   const punt = page.locator('.settings-sec[data-sec="gezondheid"]'); await expect(punt).toContainText("Koppel opslag op een andere plek"); await past(page, "gezondheid"); await shot(page, "gezondheid");
-  await punt.getByRole("button", { name: "Bekijken bij Soorten opslag" }).or(punt.getByRole("link", { name: "Bekijken bij Soorten opslag" })).click(); await expect(blok).toBeVisible();
+  await punt.getByRole("button", { name: "Bekijken bij Opslag en kosten" }).or(punt.getByRole("link", { name: "Bekijken bij Opslag en kosten" })).click(); await expect(blok).toBeVisible();
 });

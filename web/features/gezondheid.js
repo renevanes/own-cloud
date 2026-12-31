@@ -41,7 +41,7 @@ const HEEN = {
   "backup.thuis": [{ naam: "Kopie thuis bekijken", naar: "#instellingen/thuiskopie" }],
   disk: [{ naam: "Zien waar de ruimte aan opgaat", naar: "#instellingen/opslaggebruik", server: true }],
   "disk.growth": [{ naam: "Zien waar de ruimte aan opgaat", naar: "#instellingen/opslaggebruik" }],
-  noodkopie: [{ naam: "Bekijken bij Soorten opslag", naar: "#instellingen/opslagsoorten" }],
+  noodkopie: [{ naam: "Bekijken bij Opslag en kosten", naar: "#instellingen/opslagsoorten" }],
   "cluster.nodes": [{ naam: "Servers bekijken", naar: "#nodes" }],
   "backup.store": [{ naam: "Opslag bekijken", naar: "#nodes" }],
   software: [{ naam: "Voortgang bekijken", naar: "#instellingen/voortgang" }],

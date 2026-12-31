@@ -1,5 +1,5 @@
 /**
- * Wat deze server van zijn schijf haalde omdat die bijna vol was, in een bestand op de server zelf. De eigenaar ziet het bij Gezondheid en Soorten opslag.
+ * Wat deze server van zijn schijf haalde omdat die bijna vol was, in een bestand op de server zelf. De eigenaar ziet het bij Gezondheid en Opslag en kosten.
  * Zonder database: vóór het terughalen (noodherstel.ts) is die er nog niet.
  */
 import fs from "node:fs";

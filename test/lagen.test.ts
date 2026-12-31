@@ -6,6 +6,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { PROFIELEN, TREDEN } from "../src/cluster/afweging.js";
+import { tempoVanTrede } from "../src/cluster/opslagprofiel.js";
 import { TEMPO, aanbieder, klasse, laagBijSchrijven, laagVan, telOp, teVerplaatsen, type Lijsten } from "../src/cluster/lagen.js";
 import { S3Store, type StoreConfig } from "../src/cluster/stores.js";
 import { kijkOpslagsoorten } from "../src/console/opslagsoorten.js";
@@ -34,7 +35,7 @@ test("klassen per aanbieder: ook aan het adres te herkennen, en alleen waar ze b
 });
 
 test("archief: hooguit één back-up, nooit de werkopslag, nooit de enige kopie", () => {
-  const snel = TEMPO[3], tweede = { ...kopie, name: "scaleway-extra", region: "nl-ams" };
+  const snel = tempoVanTrede(3, true)!, tweede = { ...kopie, name: "scaleway-extra", region: "nl-ams" };
   const laag = (s: StoreConfig, alle: StoreConfig[], rel = F, size = MB) => laagBijSchrijven(snel, s, alle, rel, size);
   assert.equal(laag(kopie, [werk, kopie, upcloud]), "archief");
   assert.equal(laag(tweede, [werk, kopie, tweede]), "zuinig");
@@ -91,7 +92,7 @@ test("op een echte server: van de schijf, goedkoper bewaard, en weer terug bij o
   await waitFor("in beide", () => obj("werk", a.rel) && obj("kopie", a.rel));
   assert.equal(obj("kopie", a.rel)!.klasse, undefined, "zonder profiel gebeurt er niets");
 
-  await kies("zuinig");
+  await kies("zuinig"); const archief = await api(url, "/api/cluster/opslagkosten", { method: "PUT", token, timeout: 60_000, body: { trede: 3, archief: true } }); assert.equal(archief.status, 200, archief.text);
   const tweede = crypto.randomBytes(2 * MB), b = await stuur("nieuw.bin", tweede), klein = await stuur("klein.bin", crypto.randomBytes(200 * 1024));
   await waitFor("nieuw in het archief", () => obj("kopie", b.rel)?.klasse === "GLACIER" && obj("werk", b.rel));
   const oud = nu - 40 * DAG;

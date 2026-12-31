@@ -1,6 +1,6 @@
 /**
  * De eigen prijslijst van je cloud: wat elke server en elke soort opslag kost bij de aanbieders waar hij een sleutel van heeft. De leider
- * kijkt hem vanzelf na (standaard elke dag) en bewaart hem in de database, zodat Profiel, Kosten en Soorten opslag nooit op een
+ * kijkt hem vanzelf na (standaard elke dag) en bewaart hem in de database, zodat Profiel, Kosten en Opslag en kosten nooit op een
  * aanbieder hoeven te wachten. Verandert er een prijs, dan staat dat in prijs_wijzigingen; is het iets wat je gebruikt, dan hoor je het.
  *
  * Geld uitgeven op een oude prijs doet je cloud niet: vlak voor een advies wordt uitgevoerd vraagt profiel.ts om een verse lijst.

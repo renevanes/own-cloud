@@ -29,7 +29,7 @@ export interface Tempo {
 }
 
 /** Per trede van `opslag` in het profiel; null = alles direct bij de hand. */
-export const TEMPO: (Tempo | null)[] = [null, { dagen: 365, backup: "gewoon" }, { dagen: 90, backup: "zuinig" }, { dagen: 30, backup: "archief" }];
+export const TEMPO: (Tempo | null)[] = [null, { dagen: 365, backup: "gewoon" }, { dagen: 90, backup: "zuinig" }, { dagen: 30, backup: "zuinig" }];
 
 /** Wat je cloud uit zichzelf doet voor wie niets koos (opslag/vanzelf.ts). Hetzelfde object, zodat te zien is dat het de standaard is. */
 export const STANDAARD: Tempo = { dagen: 90, backup: "gewoon", zonderKosten: true };

@@ -1,5 +1,5 @@
 /**
- * Wat de cloud slim doet met bewaren, en wat de eigenaar daarvan uit of aan zet (scherm Soorten opslag). Zonder de database te laden: ook
+ * Wat de cloud slim doet met bewaren, en wat de eigenaar daarvan uit of aan zet (scherm Opslag en kosten). Zonder de database te laden: ook
  * een getuige en een server die nog begint gebruiken dit.
  */
 /** Kent elke server deze tabellen al (updates.ts, FEATURES)? */

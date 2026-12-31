@@ -1,17 +1,17 @@
 {
  "Je opslag wordt per maand niet duurder; ophalen kan bij sommige aanbieders iets kosten.": "Your storage does not get more expensive per month; fetching can cost something at some providers.",
  "Vooraf, voordat grote oude bestanden voor het eerst van je servers af gaan.": "In advance, before large old files leave your servers for the first time.",
- "Naar Soorten opslag": "Go to Storage types",
- "Wil je het niet? Open Soorten opslag en kies Niet doen.": "Don't want this? Open Storage types and choose Don't.",
- "Grote bestanden die je drie maanden niet opende, gaan dan van je servers af, en eerder als een server bijna vol is. Ze blijven versleuteld in je opslag staan, op twee plekken. Er raakt niets kwijt. Openen kan gewoon, maar duurt de eerste keer langer.{0}{1} Wil je dit niet? Tik op Soorten opslag en kies Niet doen.": "Large files you did not open for three months then leave your servers, and sooner when a server is almost full. They stay encrypted in your storage, in two places. Nothing gets lost. You can still open them, but the first time takes longer.{0}{1} Don't want this? Tap Storage types and choose Don't do this.",
  "Je aanbieder zette dit uit. Je cloud maakt niet zelf ruimte.": "Your provider turned this off. Your cloud does not make room by itself.",
  "Je cloud vraagt het voortaan eerst.": "Your cloud asks first from now on.",
- "Dit is begonnen. Uitzetten kan altijd bij Soorten opslag.": "This has started. You can always turn it off under Storage types.",
  "Je abonnement wordt er niet duurder van.": "Your subscription does not get more expensive.",
+ "Grote bestanden die je drie maanden niet opende, gaan dan van je servers af, en eerder als een server bijna vol is. Ze blijven versleuteld in je opslag staan, op twee plekken. Er raakt niets kwijt. Openen kan gewoon, maar duurt de eerste keer langer.{0}{1} Wil je dit niet? Tik op Opslag en kosten en kies Niet doen.": "Large files you did not open for three months then leave your servers, and sooner when a server is almost full. They stay encrypted in your storage, in two places. Nothing gets lost. You can still open them, but the first time takes longer.{0}{1} Don't want this? Tap Storage and costs and choose Don't.",
  "Je cloud maakt vanaf {0} zelf ruimte": "Your cloud will make room by itself from {0}",
  "Nu zou dit ongeveer {0} GB vrijmaken.": "Right now this would free up about {0} GB.",
  "Je zette dit uit. Je cloud maakt niet zelf ruimte.": "You turned this off. Your cloud does not make room by itself.",
  "Voor één map of bestand kies je het bij Bestanden.": "For one folder or file you choose it under Files.",
  "Vind je het goed, dan hoef je niets te doen.": "If this is fine, you do not have to do anything.",
- "Je cloud maakt zelf ruimte": "Your cloud makes room by itself"
+ "Naar Opslag en kosten": "Go to Storage and costs",
+ "Je cloud maakt zelf ruimte": "Your cloud makes room by itself",
+ "Dit is begonnen. Uitzetten kan altijd bij Opslag en kosten.": "This has started. You can always turn it off under Storage and costs.",
+ "Wil je het niet? Open Opslag en kosten en kies Niet doen.": "Don't want this? Open Storage and costs and choose Don't."
 }

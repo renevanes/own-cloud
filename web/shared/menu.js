@@ -91,7 +91,7 @@ export const MENU = {
   ] },
   bewaren: { naam: "Opslag en gegevens", onder: "begin", regels: [
     { sec: "opslaggebruik", naam: "Opslag", sub: "Waar de ruimte aan opgaat, en opruimen", icoon: "opslag" },
-    { sec: "opslagsoorten", naam: "Soorten opslag", sub: "Snel, goedkoop of archief, met prijzen", icoon: "archief", als: ["eigenaar"], ook: true },
+    { sec: "opslagsoorten", naam: "Opslag en kosten", sub: "Wat het kost, en wat goedkoper mag", icoon: "archief", als: ["eigenaar"], ook: true },
     { sec: "tijdmachine", naam: "Tijdmachine", sub: "Terughalen wat je kwijt bent", icoon: "terugdraai" },
     { sec: "bewaartermijnen", naam: "Bewaartermijnen", sub: "Hoe lang iets blijft, en wat vastligt", icoon: "klok" },
     { sec: "appbackups", naam: "Back-ups van andere apps", sub: "Zoals sms en oproepen van je telefoon", icoon: "telefoon" },
@@ -174,7 +174,7 @@ export const MENU = {
     { sec: "meebeslissen", naam: "Meebeslissen", sub: "Je opslag of telefoon helpt bij uitval", icoon: "recht", als: ["cluster", "gehuurd"] },
     { sec: "zekerheid", naam: "Waar alles staat", sub: "Je cloud op een tekening of kaart", icoon: "kaart", ook: true },
     { sec: "prijzen", naam: "Prijzen", sub: "Wat alles kost bij je aanbieders", icoon: "euro", als: ["gehuurd"] },
-    { sec: "opslagsoorten", naam: "Soorten opslag", sub: "Snel, goedkoop of archief, met prijzen", icoon: "archief", als: ["gehuurd"] },
+    { sec: "opslagsoorten", naam: "Opslag en kosten", sub: "Wat het kost, en wat goedkoper mag", icoon: "archief", als: ["gehuurd"] },
     { sec: "beoordeling", naam: "Beoordeling", sub: "Hoe goed aanbieders zijn, en wat jij eist", icoon: "wereld", als: ["gehuurd"] },
   ] },
   onderhoud: { naam: "Onderhoud en back-ups", onder: "mijncloud", als: ["eigenaar"], regels: [

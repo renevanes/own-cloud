@@ -24,7 +24,7 @@ let vol = 0;
 after(() => { (fs as any).statfsSync = echt; fs.rmSync(tmp, { recursive: true, force: true }); });
 
 const winkels = [["ams", "nl-ams"], ["par", "fr-par"]].map(([name, region]) => ({ name, type: "s3", purpose: "backup", region, endpoint: "https://s3.voorbeeld.eu", bucket: name, accessKey: "a", secretKey: "b" }));
-let objecten: Record<string, { key: string; size: number; at: number }[]>, rels: string[], groei: Record<string, number | undefined>, stuk: string[];
+let objecten: Record<string, { key: string; size: number; at: number; klasse?: string }[]>, rels: string[], groei: Record<string, number | undefined>, stuk: string[];
 const maakSvc = (): any => ({
   self: { id: "n1" }, db, dataDir: tmp, keys: { blobs: Buffer.alloc(32) }, cfg: { stores: winkels, providers: {} }, getSetting, referencedBlobs: async () => rels, due: () => true,
   stores: winkels.map((c) => ({ name: c.name, config: c, list: async () => { if (stuk.includes(c.name)) throw new Error("weg"); return objecten[c.name]; } })),
@@ -56,6 +56,19 @@ test("een nieuwe server haalt niet op wat veilig in de opslag staat, en wel wat 
   assert.deepEqual([gb(m.gewoon), gb(m.alles)], [18, 78]);
   assert.deepEqual(m.treden.map(gb), [78, 78, 18, 13], "per keuze in het profiel: alles bij de hand, na een jaar, na drie maanden, na een maand");
   setSetting(VANZELF, JSON.stringify({ stand: "uit", vanaf: 0 })); assert.equal(gb((await meetInhoud(maakSvc())).gewoon), 78, "staat verplaatsen uit, dan haalt hij alles op");
+});
+
+test("de keuze bij Opslag en kosten telt mee, en per profiel rekent hij met wat dat profiel zou doen", async () => {
+  bestand(40, 200, ["ams", "par"], true); bestand(5, 40, ["ams", "par"], true); nagekeken("ams", "par");
+  // Zonder profiel voor je servers staat de keuze in een eigen instelling; de rij per profiel mag daar niet van veranderen.
+  for (const [trede, over] of [["0", 55], ["2", 15], ["3", 10]] as const) { setSetting("opslag_profiel", trede); const m = await meetInhoud(maakSvc()); assert.deepEqual([gb(m.gewoon), m.treden.map(gb)], [over, [55, 55, 15, 10]], `trede ${trede}`); }
+  setSetting("opslag_profiel", "");
+});
+
+test("het archief als eigen keuze verandert niet hoe groot de schijf moet zijn", async () => {
+  bestand(40, 200, ["ams", "par"], true); nagekeken("ams"); objecten.par[0].klasse = "GLACIER";
+  for (const archief of ["", "0", "1"]) { setSetting("opslag_profiel_archief", archief); assert.deepEqual((await meetInhoud(maakSvc())).treden.map(gb), [50, 50, 10, 10], `archief ${archief || "nooit gekozen"}`); }
+  setSetting("opslag_profiel_archief", "");
 });
 
 test("daar komt drie maanden groei en 20% vrij bij, van de server die het hardst groeit", async () => {

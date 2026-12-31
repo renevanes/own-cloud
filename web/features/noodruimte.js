@@ -2,7 +2,7 @@ import { onderdeelLink } from "/shared/onderdeellink.js";
 import { bytes } from "/shared/weergave.js";
 
 /**
- * Bij Soorten opslag: wat je cloud doet als een server bijna helemaal vol is, en wat er op welke server gebeurde. De regel zelf staat in
+ * Bij Opslag en kosten: wat je cloud doet als een server bijna helemaal vol is, en wat er op welke server gebeurde. De regel zelf staat in
  * src/cluster/noodruimte.ts (de cloud draait) en noodherstel.ts (vóór het terughalen); wat er op dit scherm komt in noodoverzicht.ts.
  */
 const VAST = {

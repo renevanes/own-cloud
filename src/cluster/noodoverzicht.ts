@@ -1,4 +1,4 @@
-/** Wat Soorten opslag laat zien over servers die bijna vol waren: wat eraf ging, met welke regel, en waar niets meer af kan. */
+/** Wat Opslag en kosten laat zien over servers die bijna vol waren: wat eraf ging, met welke regel, en waar niets meer af kan. */
 import { schijfmeter } from "../schijfruimte.js";
 import { place } from "./places.js";
 import { noodNu, vastgelopen, type Nood } from "./noodstand.js";
