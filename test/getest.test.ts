@@ -55,7 +55,7 @@ test("een voorstel en een uitgave verdelen de browserproeven in evenveel delen, 
 
 test("wie een concept overslaat, kijkt even later zelf of het nog een concept is", () => {
   const map = ".github/workflows", concept = fs.readdirSync(map).map((f) => [f, fs.readFileSync(path.join(map, f), "utf8")]).filter(([, t]) => /^ {4}if: .*pull_request\.draft/m.test(t)); // een hele taak, zoals bij de browser en het toestel
-  assert.deepEqual(concept.map(([f]) => f), ["toestel.yml", "webapp.yml"]);
-  const deel = (t: string) => t.match(/^  concept:\n(?: {4}.*\n)+/m)?.[0], [een, ander] = concept.map(([, t]) => deel(t)); assert.ok(een?.includes("--jq .draft")); assert.equal(een, ander);
+  assert.deepEqual(concept.map(([f]) => f), ["kastje-app.yml", "toestel.yml", "webapp.yml"]);
+  const deel = (t: string) => t.match(/^  concept:\n(?: {4}.*\n)+/m)?.[0], [een, ...ander] = concept.map(([, t]) => deel(t)); assert.ok(een?.includes("--jq .draft")); for (const x of ander) assert.equal(x, een);
   for (const [f, t] of concept) assert.ok(t.includes("    needs: concept\n    if: ${{ !cancelled() && (!github.event.pull_request.draft || needs.concept.outputs.nog != 'true') }}"), f);
 });

@@ -8,10 +8,13 @@ de opdrachten hieronder bestaan, een schijf moet er echt zijn, en we volgen er n
 
 Alleen de standaardbibliotheek van Python. Te testen met EIGEN_ROOT en nagebootste opdrachten in PATH (test/kastje-host.test.ts).
 """
-import base64, hashlib, http.client, json, os, re, shutil, socket, stat, subprocess, sys, time
+import base64, hashlib, http.client, json, os, re, socket, stat, sys, threading, time
 
-ROOT = os.environ.get("EIGEN_ROOT", "/opt/eigen")
-HIER = os.path.dirname(os.path.abspath(__file__))
+sys.dont_write_bytecode = True  # ververs.sh vergelijkt deze map met die van de nieuwe versie
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from basis import HIER, ROOT, adressen, apparaat, doe, lees_json, machine, schrijf, zeg
+import koppeling
+
 WEB, BRUG, SCHIJVEN = (os.path.join(ROOT, x) for x in ("web", "brug", "schijven"))
 COMPOSE, KEUZE = os.path.join(ROOT, "docker-compose.yml"), os.path.join(ROOT, "schijven.json")
 SCHERM = os.environ.get("EIGEN_SCHERM", "/dev/tty1")
@@ -21,36 +24,6 @@ SITE = "https://renevanes.github.io/own-cloud/kastje.html"
 SOORTEN = {"ext4": "", "btrfs": "", "xfs": "", "exfat": "uid=0,gid=0,umask=077", "ntfs": "uid=0,gid=0,umask=077", "vfat": "uid=0,gid=0,umask=077"}
 MINSTENS = 7 * 10**9
 RONDE = float(os.environ.get("EIGEN_RONDE", "10"))  # zo vaak kijken we naar schijven en netwerk
-
-
-def doe(*cmd, invoer=None, tijd=120):
-    """Voert een opdracht uit zonder shell; geeft (gelukt, uitvoer)."""
-    try:
-        r = subprocess.run(cmd, input=invoer, capture_output=True, text=True, timeout=tijd)
-        return r.returncode == 0, (r.stdout if r.returncode == 0 else r.stderr).strip()
-    except (OSError, subprocess.TimeoutExpired) as e:
-        return False, str(e)
-
-
-def zeg(*a):
-    print(*a, flush=True)
-
-
-# ───────── Bestanden ─────────
-
-def schrijf(map_, naam, inhoud, rechten=0o644):
-    """Een nieuw bestand op zijn plek, in één keer. Volgt nooit een verwijzing die er al stond."""
-    tmp = os.path.join(map_, f".{naam}.nieuw")
-    try:
-        os.unlink(tmp)
-    except FileNotFoundError:
-        pass
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, rechten)
-    with os.fdopen(fd, "wb") as f:
-        f.write(inhoud if isinstance(inhoud, bytes) else inhoud.encode())
-        f.flush()
-        os.fsync(f.fileno())
-    os.replace(tmp, os.path.join(map_, naam))
 
 
 def lees_brug(naam, hooguit=4096):
@@ -70,20 +43,18 @@ def lees_brug(naam, hooguit=4096):
         return j if isinstance(j, dict) else None
 
 
-def lees_json(pad, anders):
-    try:
-        with open(pad) as f:
-            return json.load(f)
-    except (OSError, ValueError):
-        return anders
-
-
 # ───────── Certificaat ─────────
+
+def past(crt, key):
+    """Zijn dit een heel certificaat en de sleutel die erbij hoort? Ging de stroom eraf net na het maken, dan kan een bestand leeg zijn."""
+    a, b = doe("openssl", "x509", "-in", crt, "-noout", "-pubkey", tijd=20), doe("openssl", "pkey", "-in", key, "-pubout", tijd=20)
+    return a[0] and b[0] and bool(a[1]) and a[1] == b[1]
+
 
 def certificaat():
     """Eén eigen certificaat, voor altijd. De app onthoudt de vingerafdruk ervan; zo weet hij zeker dat hij met dit kastje praat."""
     crt, key = os.path.join(WEB, "kastje.crt"), os.path.join(WEB, "kastje.key")
-    if not (os.path.exists(crt) and os.path.exists(key)):
+    if not past(crt, key):
         t_crt, t_key = crt + ".nieuw", key + ".nieuw"
         oud = os.umask(0o077)
         try:
@@ -93,8 +64,13 @@ def certificaat():
             os.umask(oud)
         if not ok:
             raise RuntimeError(f"certificaat maken: {uit}")
-        os.replace(t_key, key)
-        os.replace(t_crt, crt)
+        for tijdelijk, echt in ((t_key, key), (t_crt, crt)):
+            with open(tijdelijk, "rb") as f:
+                os.fsync(f.fileno())
+            os.replace(tijdelijk, echt)
+        map_ = os.open(WEB, os.O_RDONLY)
+        os.fsync(map_)
+        os.close(map_)
     with open(crt) as f:
         pem = f.read()
     der = base64.b64decode("".join(pem.split("-----BEGIN CERTIFICATE-----")[1].split("-----END CERTIFICATE-----")[0].split()))
@@ -109,27 +85,17 @@ def controlecode(vinger):
 
 # ───────── Netwerk ─────────
 
-def adressen():
-    """De adressen in huis, het adres van de gewone verbinding eerst."""
-    ok, uit = doe("ip", "-j", "-4", "addr", "show", "scope", "global", tijd=10)
-    alle = []
-    for i in json.loads(uit) if ok and uit else []:
-        if re.match(r"docker|br-|veth|lo$", i.get("ifname", "")):
-            continue
-        alle += [a["local"] for a in i.get("addr_info", []) if a.get("family") == "inet" and a.get("scope") == "global"]
-    ok, uit = doe("ip", "-j", "-4", "route", "get", "192.0.2.1", tijd=10)
-    eerst = json.loads(uit)[0].get("prefsrc") if ok and uit.startswith("[") else None
-    return sorted(dict.fromkeys(alle), key=lambda a: a != eerst)
-
-
-def melden(vinger):
-    """Zo vindt de app dit kastje op je netwerk (mDNS). In de melding staat niets geheims."""
+def melden(vinger, hoe):
+    """
+    Zo vindt de app dit kastje op je netwerk (mDNS). In de melding staat niets geheims. `hoe`: "vrij" (nog van niemand), "cloud" (een eigen cloud) of "lid"
+    (hoort bij een cloud die ergens anders staat). Dat laatste heet anders, want een app die dit niet kent zou er een cloud in zien.
+    """
     map_ = os.environ.get("EIGEN_AVAHI", "/etc/avahi/services")
     if not os.path.isdir(map_):
         return
     xml = f"""<?xml version="1.0" standalone="no"?><!DOCTYPE service-group SYSTEM "avahi-service.dtd">
 <service-group><name replace-wildcards="yes">Eigen Cloud (%h)</name>
-<service protocol="ipv4"><type>_eigen-cloud._tcp</type><port>443</port><txt-record>v=1</txt-record><txt-record>vinger={vinger}</txt-record></service></service-group>
+<service protocol="ipv4"><type>{"_eigen-kastje._tcp" if hoe == "lid" else "_eigen-cloud._tcp"}</type><port>443</port><txt-record>v=1</txt-record><txt-record>vinger={vinger}</txt-record>{"<txt-record>vrij=1</txt-record>" if hoe == "vrij" else ""}</service></service-group>
 """
     pad = os.path.join(map_, "eigen-cloud.service")
     if not os.path.exists(pad) or open(pad).read() != xml:
@@ -186,7 +152,9 @@ def vaste(beeld):
 
 
 def wachtstand(fase, deel=None):
-    schrijf(os.path.join(WEB, "wacht"), "stand.json", json.dumps({"fase": fase, "deel": deel}))
+    """Wat iedereen in huis mag zien: of het kastje nog van niemand is, en wat het aankan. Nooit bij welke cloud het hoort."""
+    m = machine()
+    schrijf(os.path.join(WEB, "wacht"), "stand.json", json.dumps({"fase": fase, "deel": deel, "v": 1, "vrij": not koppeling.gekoppeld() and not koppeling.eigen_cloud(), "eigen": m["eigen"], "rollen": m["kan"], "apparaat": apparaat()}))
 
 
 def webbestanden():
@@ -217,9 +185,12 @@ def beelden():
     return lees_json(os.path.join(ROOT, "beelden.json"), None) or lees_json(os.path.join(HIER, "beelden.json"), None)
 
 
-def zet_compose(b):
+def zet_compose(b, met_cloud=True):
     with open(os.path.join(HIER, "compose.yml")) as f:
-        inhoud = f.read().replace("{{root}}", ROOT).replace("{{app}}", b["app"]).replace("{{caddy}}", b["caddy"])
+        inhoud = f.read()
+    if not met_cloud:
+        inhoud = re.sub(r"^  app:\n(?:    .*\n)+\n", "", inhoud, flags=re.M)
+    inhoud = inhoud.replace("{{root}}", ROOT).replace("{{app}}", b["app"]).replace("{{caddy}}", b["caddy"])
     schrijf(ROOT, "docker-compose.yml", inhoud, 0o600)
 
 
@@ -233,25 +204,70 @@ def tijd_klopt(hooguit=90):
         time.sleep(2)
 
 
-def begin(scherm):
-    """Eén keer per keer aanzetten: alles klaarzetten, en ophalen wat er nog niet is. Blijft het proberen: het internet kan later komen."""
+def klaarzetten(scherm, hoe):
+    """Wat elk kastje nodig heeft: zijn mappen, zijn certificaat, zijn melding op het netwerk en de voordeur. Geeft de vingerafdruk en of de voordeur veranderde."""
     for m in (WEB, BRUG, SCHIJVEN, *(os.path.join(ROOT, x) for x in ("data", "caddy", "tmp"))):
         os.makedirs(m, exist_ok=True)
     os.chmod(os.path.join(ROOT, "tmp"), 0o1777)
     os.chmod(BRUG, 0o700)
     doe("chattr", "+i", SCHIJVEN) if not os.listdir(SCHIJVEN) else None
     vinger = certificaat()
-    melden(vinger)
-    caddy_anders = webbestanden()
+    melden(vinger, hoe)
+    anders = webbestanden()
+    scherm.zet(vinger=vinger)
+    b, mee = beelden(), os.path.join(ROOT, "caddy.tar")  # zit in het bestand voor het kastje: zo is er meteen een scherm, ook zonder internet
+    if not heeft(b["caddy"]) and os.path.exists(mee):
+        doe("docker", "load", "-i", mee, tijd=600)
+    return vinger, anders
+
+
+def alleen_voordeur(scherm, anders, fase):
+    """Een kastje zonder eigen cloud erop: alleen de voordeur draait. Stond de cloud er al, dan gaat die weg."""
+    b = beelden()
+    wachtstand(fase)
+    while not heeft(b["caddy"]):
+        try:
+            haal(b["caddy"], lambda d: None)
+        except Exception as e:
+            zeg("ophalen lukt nog niet:", e)
+            scherm.zet(fase="internet")
+            time.sleep(10)
+    scherm.zet(fase=fase)
+    zet_compose({**b, "caddy": vaste(b["caddy"])}, met_cloud=False)
+    while not (r := compose("up", "-d", "--remove-orphans", *(["--force-recreate"] if anders else [])))[0]:
+        zeg("starten lukt nog niet:", r[1])
+        time.sleep(10)
+    doe("docker", "image", "prune", "-af", tijd=600)
+
+
+def let_op_voordeur(scherm):
+    """Doet de voordeur niet open, dan kan niemand bij het kastje en ook niet zien waarom. Dan staat het op het scherm, met de reden in het logboek."""
+    poort, om_de = int(os.environ.get("EIGEN_VOORDEUR", "443")), min(10, RONDE)
+    dicht, gezegd = 0, 0
+    while True:
+        time.sleep(om_de)
+        try:
+            socket.create_connection(("127.0.0.1", poort), 5).close()
+            dicht, scherm.dicht = 0, False
+            continue
+        except OSError:
+            dicht += 1
+        if dicht < 6 or (gezegd and time.monotonic() - gezegd < 600):
+            continue
+        ok, uit = compose("logs", "--no-color", "--tail", "5", "caddy")
+        if ok and uit:  # zonder uitvoer is hij er nog niet: dan wordt hij nog opgehaald
+            zeg("de voordeur gaat niet open:", uit[-1500:])
+            scherm.dicht, gezegd = True, time.monotonic()
+
+
+def begin(scherm, vinger, caddy_anders):
+    """Eén keer per keer aanzetten: ophalen wat er nog niet is, en je cloud starten. Blijft het proberen: het internet kan later komen."""
     b = beelden()
     prefix = b["app"].rpartition("/")[0] + "/"
     schrijf(ROOT, "update-allowed", prefix + "\n")
     schrijf(ROOT, "update.env", "CLUSTER_PORT=7946\n")
     schrijf(os.path.join(ROOT, "data"), "updater.json", '{"v":2,"slot":false}\n')  # zo weet de cloud dat hij zichzelf kan bijwerken (src/cluster/hostlevel.ts)
-    scherm.zet(vinger=vinger)
-    mee = os.path.join(ROOT, "caddy.tar")  # zit in het bestand voor het kastje: zo is er meteen een scherm, ook zonder internet
-    if not heeft(b["caddy"]) and os.path.exists(mee):
-        doe("docker", "load", "-i", mee, tijd=600)
+    mee = os.path.join(ROOT, "caddy.tar")
     klaar = os.path.exists(COMPOSE) and heeft(b["app"])
     if not klaar:
         wachtstand("internet")
@@ -298,7 +314,6 @@ def begin(scherm):
             break
         zeg("starten lukt nog niet:", uit)
         time.sleep(10)
-    return vinger
 
 
 # ───────── Schijven ─────────
@@ -438,21 +453,33 @@ class Scherm:
     """Op een aangesloten beeldscherm staat hoe je erbij komt. Zonder scherm merkt niemand hier iets van."""
 
     def __init__(self):
-        self.s, self.was = {"fase": "starten"}, None
+        self.s, self.was, self.dicht = {"fase": "starten"}, None, False
 
     def zet(self, **kw):
         self.s.update(kw)
         self.teken()
 
+    def lid(self, s):
+        r = ["  Dit kastje hoort bij een Eigen Cloud. Wat het doet kies je in de app van die cloud.", ""]
+        if s.get("lijn") is False:
+            r += ["  Geen verbinding met je cloud. Het kastje blijft het proberen."]
+        elif not s.get("rol"):
+            r += ["  Het heeft nog geen taak. Open de app en kies wat dit kastje gaat doen."]
+        werk = {"wissen": "  De schijf wordt klaargemaakt. Zet het kastje niet uit.", "halen": f"  De kopie van je cloud wordt opgehaald: {s.get('deel', 0)}%", "vol": "  De schijf is vol. Kijk in de app wat je kunt doen.",
+                "mis": "  Er gaat iets niet goed met de kopie. In de app staat wat je kunt doen.", "klaar": "  De kopie van je cloud is bij."}.get(s.get("werk"))
+        return r + ([werk] if s.get("rol") and werk else [])
+
     def teken(self):
         s, ip = self.s, (adressen() or [None])[0]
-        nu = json.dumps([s, ip])
+        nu = json.dumps([s, ip, self.dicht])
         if nu == self.was:
             return
         self.was = nu
         r = ["", "  Eigen Cloud", ""]
         if not ip:
             r += ["  Geen netwerk. Steek een netwerkkabel in je kastje en in je router.", "  Wifi werkt niet op het kastje."]
+        elif self.dicht:
+            r += ["  Je kastje draait, maar is niet te bereiken: de voordeur start niet.", "  Zet het uit en weer aan. Helpt dat niet, zet het bestand dan opnieuw op de stick of het kaartje."]
         elif s["fase"] == "internet":
             r += ["  Wachten op internet. Dat is alleen de eerste keer nodig."]
         elif s["fase"] == "vol":
@@ -461,10 +488,16 @@ class Scherm:
             r += [f"  Je cloud wordt opgehaald: {s.get('deel', 0)}%", "  Dit duurt de eerste keer 5 tot 20 minuten. Laat het kastje aan staan."]
         elif s["fase"] == "starten":
             r += ["  Je cloud start op."]
-        if ip and s.get("vinger"):
+        elif s["fase"] == "oud":
+            r += ["  Deze computer is te oud of te klein voor een eigen cloud. Een kopie van je cloud bewaren kan hij wel.", "  Heb je al een Eigen Cloud? Open dan thuis de app op je telefoon. Die ziet dit kastje vanzelf."] if s.get("kan") else ["  Deze computer is te oud of te klein voor Eigen Cloud. Zet de stick in een andere."]
+        elif s["fase"] == "lid":
+            r += self.lid(s)
+        if ip and s.get("vinger") and s["fase"] == "lid":
+            r += ["", f"  Controlecode: {controlecode(s['vinger'])}"]
+        elif ip and s.get("vinger") and (s["fase"] != "oud" or s.get("kan")):
             link = f"{SITE}#a={ip}&v={s['vinger']}"
             ok, qr = doe("qrencode", "-t", "UTF8", "-m", "2", "-l", "L", link, tijd=10)
-            r += ["", "  Scan deze code met je telefoon, of open de app en kies: Kastje thuis.", ""] + ([f"  {x}" for x in qr.splitlines()] if ok else []) + ["", f"  Adres: https://{ip}", f"  Controlecode: {controlecode(s['vinger'])}"]
+            r += ["", "  Heb je al een Eigen Cloud? Open dan thuis de app. Die ziet dit kastje vanzelf." if s["fase"] != "oud" and s.get("vrij") else "", "  Scan deze code met je telefoon, of open de app en kies: Kastje thuis.", ""] + ([f"  {x}" for x in qr.splitlines()] if ok else []) + ["", f"  Adres: https://{ip}", f"  Controlecode: {controlecode(s['vinger'])}"]
         try:
             with open(SCHERM, "w") as f:
                 f.write("\033c\033[?25l" + "\r\n".join(r) + "\r\n")
@@ -473,18 +506,6 @@ class Scherm:
 
 
 # ───────── Bijhouden ─────────
-
-def apparaat():
-    for p in ("/proc/device-tree/model", "/sys/class/dmi/id/product_name"):
-        try:
-            with open(p) as f:
-                t = f.read().strip("\0 \n")
-            if t:
-                return t[:60]
-        except OSError:
-            pass
-    return ""
-
 
 def stand(vinger):
     er, gekozen = lijst(), lees_json(KEUZE, [])
@@ -496,10 +517,70 @@ def stand(vinger):
     return {"v": 1, "adressen": adressen(), "naam": f"{socket.gethostname()}.local", "vinger": vinger, "code": controlecode(vinger), "apparaat": apparaat(), "schijven": uit}
 
 
+def bijwerken():
+    """
+    Een kastje bij een andere cloud heeft geen cloud die het bijwerkt. Het haalt daarom zelf elke week de nieuwste versie, altijd van dezelfde plek, en neemt
+    daar alleen dit deel uit. Klopt er iets niet, dan blijft alles zoals het was (ververs.sh).
+    """
+    beeld = (lees_json(os.path.join(ROOT, "beelden.json"), None) or lees_json(os.path.join(HIER, "beelden.json"), {})).get("app")
+    if not beeld or os.environ.get("EIGEN_ZONDER_VERVERSEN"):
+        return
+    try:
+        haal(beeld, lambda d: None)
+        schrijf(ROOT, "bijgewerkt", str(int(time.time())))
+        doe("bash", os.path.join(HIER, "ververs.sh"), "stil", vaste(beeld), tijd=1800)
+    except Exception as e:
+        zeg("bijwerken lukt nog niet:", e)
+    finally:
+        doe("docker", "image", "prune", "-af", tijd=600)
+
+
+def lid(scherm, k):
+    """Hoort bij een cloud die ergens anders staat (koppeling.py)."""
+    vinger, anders = klaarzetten(scherm, "lid")
+    koppeling.Aanmelden(vinger, lambda: None)  # zegt tegen een ander: dit kastje is al van iemand
+    alleen_voordeur(scherm, anders, "lid")
+    was = os.stat(os.path.join(HIER, "kastje.py")).st_ino
+    volgende = [time.monotonic() + 1800]
+
+    def elke_keer():
+        if time.monotonic() < volgende[0]:
+            return
+        volgende[0] = time.monotonic() + 6 * 3600
+        try:
+            laatst = os.stat(os.path.join(ROOT, "bijgewerkt")).st_mtime
+        except OSError:
+            laatst = 0
+        if time.time() - laatst > 7 * 86400:
+            bijwerken()
+            if os.stat(os.path.join(HIER, "kastje.py")).st_ino != was:
+                koppeling.opnieuw()
+    koppeling.Lid(k, scherm).draai(elke_keer)
+    koppeling.opnieuw()
+
+
 def main():
-    scherm = Scherm()
-    vinger = begin(scherm)
-    scherm.zet(fase="klaar")
+    if sys.argv[1:] == ["controle"]:  # ververs.sh kijkt zo of een nieuwe versie hier start
+        return
+    scherm, k = Scherm(), koppeling.gekoppeld()
+    threading.Thread(target=let_op_voordeur, args=(scherm,), daemon=True).start()
+    if k and not koppeling.eigen_cloud():
+        return lid(scherm, k)
+    vrij, m = not koppeling.eigen_cloud(), machine()
+    vinger, anders = klaarzetten(scherm, "vrij" if vrij else "cloud")
+    if vrij:
+        scherm.zet(vrij=True)
+        koppeling.Aanmelden(vinger, koppeling.opnieuw)
+        if not m["eigen"]:
+            scherm.zet(kan=m["kan"])
+            alleen_voordeur(scherm, anders, "oud")
+            while True:
+                time.sleep(RONDE)
+                scherm.teken()
+                if os.environ.get("EIGEN_EEN_KEER"):
+                    return
+    begin(scherm, vinger, anders)
+    scherm.zet(fase="klaar", vrij=vrij)
     # Wat er stond van voor deze start is al gedaan: anders zou een herstart zichzelf blijven herhalen.
     vorige, gezien, volgende = (lees_brug("uitslag.json") or {}).get("id"), None, 0
     while True:
@@ -507,6 +588,10 @@ def main():
         if gedaan != vorige or time.monotonic() >= volgende:
             vorige, volgende = gedaan, time.monotonic() + RONDE
             try:
+                if vrij and koppeling.eigen_cloud():  # iemand koos hier net een naam en een wachtwoord
+                    vrij = False
+                    melden(vinger, "cloud")
+                    wachtstand("starten")
                 nu = stand(vinger)
                 zonder = json.dumps({**nu, "schijven": [{**d, "vrij": (d["vrij"] or 0) // 10**9} for d in nu["schijven"]]})
                 if zonder != gezien or not os.path.exists(os.path.join(BRUG, "stand.json")):

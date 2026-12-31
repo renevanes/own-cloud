@@ -3,8 +3,11 @@ package nl.eigencloud.app;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.util.Locale;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+
+import nl.eigencloud.core.Json;
 
 /** Wat de app moet weten over een kastje thuis (kastje/LEESMIJ.md) zonder dat er een telefoon aan te pas komt: adressen, de link en de controlecode. */
 final class KastjeRegel {
@@ -32,6 +35,25 @@ final class KastjeRegel {
             InetAddress a = InetAddress.getByAddress(b);
             return poort < 1 || poort > 65535 || !ThuisAdres.is(a) ? null : a.getHostAddress() + (poort == 443 ? "" : ":" + poort);
         } catch (UnknownHostException e) { return null; }
+    }
+
+    private static Object lijf(String antwoord) {
+        int leeg = antwoord.indexOf("\r\n\r\n");
+        try { return leeg < 0 ? null : Json.parse(antwoord.substring(leeg + 4).trim()); } catch (RuntimeException e) { return null; }
+    }
+
+    /** Wat een kastje over zichzelf zegt (kastje/host/kastje.py, {@code vertel}), of null als dit geen kastje is. */
+    @SuppressWarnings("unchecked")
+    static Map<String, Object> stand(String antwoord) {
+        Object o = antwoord.matches("(?s)HTTP/1\\.1 200 .*") ? lijf(antwoord) : null;
+        return o instanceof Map && Json.str(o, "fase") != null ? (Map<String, Object>) o : null;
+    }
+
+    /** Hoe het aanmelden ging: null als het lukte, anders een woord dat het scherm kent (web/features/kastjes.js). */
+    static String aangemeld(String antwoord) {
+        if (antwoord.matches("(?s)HTTP/1\\.1 200 .*")) return null;
+        String fout = Json.str(lijf(antwoord), "fout");
+        return fout != null && fout.matches("[a-z]{1,20}") ? fout : "antwoord";
     }
 
     static String host(String adres) { return adres.replaceFirst(":\\d+$", ""); }

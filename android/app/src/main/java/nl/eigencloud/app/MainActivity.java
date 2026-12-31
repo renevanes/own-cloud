@@ -341,32 +341,60 @@ public final class MainActivity extends Scherm {
             for (Kastje.Gevonden x : Kastje.zoek(this, 5_000, false, x -> vinger == null || x.vinger.equals(vinger), null)) if (vinger == null || x.vinger.equals(vinger)) g = x;
         }
         if (g == null) throw new IOException("De app vindt je kastje niet. Staat het aan, zit het met een netwerkkabel aan je router, en zit deze telefoon op de wifi van thuis?");
-        Kastje.Gevonden dit = g;
+        Kastje.Gevonden dit = metStand(g);
         main.post(() -> kastjeVraag(dit, vinger != null));
+    }
+
+    /** Met wat het kastje over zichzelf zegt, als het nog hetzelfde is. Blokkeert. */
+    private Kastje.Gevonden metStand(Kastje.Gevonden g) {
+        Kastje.Gevonden nu = g.stand != null ? g : Kastje.kijk(this, g.adres, 5_000);
+        return nu != null && nu.vinger.equals(g.vinger) ? nu : g;
+    }
+
+    /** Dit kastje is nog van niemand, of juist al van iemand, en je hebt al een cloud: dan is een nieuwe cloud beginnen niet het enige. Geeft false als het gewoon verbinden is. */
+    private boolean kastjeKeuze(Kastje.Gevonden g) {
+        String cloud = Prefs.cloudUrl(this);
+        boolean lid = g.stand != null && "lid".equals(g.stand.get("fase")), nieuw = g.stand != null && !Boolean.FALSE.equals(g.stand.get("eigen")), hier = cloud != null && cloud.startsWith("https://");
+        if (!lid && !(g.vrij() && (hier || !nieuw))) return false;
+        String zin = lid ? "Dit kastje hoort al bij een cloud. Wat het doet, kies je in die cloud bij Kastjes thuis."
+                : !hier ? "Dit kastje is te oud of te klein voor een eigen cloud. Het kan wel een kopie bewaren van een cloud die je al hebt. Verbind de app eerst met die cloud."
+                : nieuw ? "Dit kastje is nog van niemand. Het kan iets doen voor de cloud die je al hebt, of een nieuwe cloud worden." : "Dit kastje is nog van niemand. Een eigen cloud past er niet op, maar het kan wel iets doen voor de cloud die je al hebt.";
+        AlertDialog.Builder b = new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Light_Dialog_Alert).setTitle(Taal.t(this, "Je kastje thuis"))
+                .setMessage(Taal.t(this, "Controlecode: " + KastjeRegel.code(g.vinger)) + "\n\n" + Taal.t(this, zin))
+                .setNegativeButton(Taal.t(this, "Annuleren"), (d, w) -> event(Json.obj("type", "connect", "error", "")))
+                .setOnCancelListener(d -> event(Json.obj("type", "connect", "error", "")));
+        if (hier) b.setPositiveButton(Taal.t(this, lid ? "Naar mijn cloud" : "Bij mijn cloud"), (d, w) -> open(new Intent().putExtra(EXTRA_HASH, "#instellingen/kastjes")));
+        if (!lid && hier && nieuw) b.setNeutralButton(Taal.t(this, "Nieuwe cloud"), (d, w) -> kastjeVerbind(g));
+        b.show();
+        return true;
     }
 
     /** Is dit jouw kastje? {@code zeker}: de vingerafdruk komt van zijn eigen scherm, dan hoef je niets te vergelijken. */
     private void kastjeVraag(Kastje.Gevonden g, boolean zeker) {
-        if (isFinishing() || isDestroyed()) return;
+        if (isFinishing() || isDestroyed() || kastjeKeuze(g)) return;
         new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
                 .setTitle(Taal.t(this, "Verbinden met dit kastje?"))
                 .setMessage(Taal.t(this, "Adres: " + KastjeRegel.host(g.adres)) + "\n" + Taal.t(this, "Controlecode: " + KastjeRegel.code(g.vinger))
                         + (zeker ? "" : "\n\n" + Taal.t(this, "Zie je op een scherm aan het kastje of in je cloud ook een controlecode? Kijk dan of die hetzelfde is."))
                         + (Clouds.alle(this).isEmpty() ? "" : "\n\n" + Taal.t(this, "Hij komt erbij: " + Clouds.naam(this) + " blijft ook verbonden.")))
-                .setPositiveButton(Taal.t(this, "Verbinden"), (d, w) -> new Thread(() -> {
-                    try {
-                        int nr = Kastje.erbij(this, g.vinger, g.adres);
-                        preset = null;
-                        main.post(() -> {
-                            if (!kies(nr)) vergeetTerug = true;
-                            SyncJob.schedule(this);
-                            open(null);
-                        });
-                    } catch (IOException e) { event(Json.obj("type", "connect", "error", e.getMessage())); }
-                }, "eigen-kastje-erbij").start())
+                .setPositiveButton(Taal.t(this, "Verbinden"), (d, w) -> kastjeVerbind(g))
                 .setNegativeButton(Taal.t(this, "Annuleren"), (d, w) -> event(Json.obj("type", "connect", "error", "")))
                 .setOnCancelListener(d -> event(Json.obj("type", "connect", "error", "")))
                 .show();
+    }
+
+    private void kastjeVerbind(Kastje.Gevonden g) {
+        new Thread(() -> {
+            try {
+                int nr = Kastje.erbij(this, g.vinger, g.adres);
+                preset = null;
+                main.post(() -> {
+                    if (!kies(nr)) vergeetTerug = true;
+                    SyncJob.schedule(this);
+                    open(null);
+                });
+            } catch (IOException e) { event(Json.obj("type", "connect", "error", e.getMessage())); }
+        }, "eigen-kastje-erbij").start();
     }
 
     /** Controleren of er een Eigen Cloud draait, hem erbij zetten en openen. Blokkeert: niet op de UI-thread. */
@@ -1161,7 +1189,29 @@ public final class MainActivity extends Scherm {
         @JavascriptInterface
         public void kastje(String adres, String vinger) {
             if (!trusted() || !KastjeRegel.vinger(vinger) || KastjeRegel.adres(adres) == null) return;
-            main.post(() -> kastjeVraag(new Kastje.Gevonden(KastjeRegel.adres(adres), vinger), false));
+            new Thread(() -> { Kastje.Gevonden g = metStand(new Kastje.Gevonden(KastjeRegel.adres(adres), vinger)); main.post(() -> kastjeVraag(g, false)); }, "eigen-kastje-vraag").start();
+        }
+
+        /**
+         * Kastjes thuis (web/features/kastjes.js): welke kastjes staan er op dit netwerk, voor de cloud die nu open is? Elk kastje komt als event
+         * {type:"thuiskastje", kastje}, en aan het eind {type:"thuiskastje", klaar, mag}. {@code zelf}: je tikte op zoeken; anders vraagt de app niets.
+         */
+        @JavascriptInterface
+        public void thuisKastjes(boolean zelf) {
+            if (!trusted() || Kastje.is(MainActivity.this)) return;
+            new Thread(() -> {
+                boolean mag = zelf ? thuisnetwerk.vraag() : Thuisnetwerk.mag(MainActivity.this);
+                if (mag) Kastje.thuis(MainActivity.this, 5_000, zelf, g -> event(Json.obj("type", "thuiskastje", "kastje", g.json())));
+                event(Json.obj("type", "thuiskastje", "klaar", true, "mag", mag));
+            }, "eigen-kastje-thuis").start();
+        }
+
+        /** "Ja, dit kastje is van mij": geeft het het adres van deze cloud en de code. Daarna {type:"thuiskastje", aangemeld: vinger, fout}. Je wachtwoord gaat er niet heen. */
+        @JavascriptInterface
+        public void thuisKastje(String adres, String vinger, String code) {
+            String cloud = Prefs.cloudUrl(MainActivity.this), waar = KastjeRegel.adres(adres);
+            if (!trusted() || !isCloud(Uri.parse(currentUrl)) || cloud == null || waar == null || !KastjeRegel.vinger(vinger) || !KastjeRegel.vinger(code)) return;
+            new Thread(() -> event(Json.obj("type", "thuiskastje", "aangemeld", vinger, "fout", cloud.startsWith("https://") ? Kastje.meldAan(MainActivity.this, waar, vinger, cloud, code) : "cloud")), "eigen-kastje-aanmelden").start();
         }
 
         /** Startscherm: naar de voorgekozen cloud, zonder adres te typen. Een fout komt als event {type:"preset"}. */

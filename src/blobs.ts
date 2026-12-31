@@ -24,8 +24,8 @@ export function blobWritten(rel: string) {
   if (queueExists) db.prepare("INSERT OR IGNORE INTO blob_queue (rel, added) VALUES (?, ?)").run(rel, Date.now());
 }
 
-/** Haalt een ontbrekend bestand op (bij een replica of na herstel). Wordt door het cluster ingevuld. */
-export const blobFetcher: { fetch?: (rel: string) => Promise<boolean> } = {};
+/** Haalt een ontbrekend bestand op (bij een replica of na herstel). Wordt door het cluster ingevuld. `mens`: iemand opent het. */
+export const blobFetcher: { fetch?: (rel: string, mens?: boolean) => Promise<boolean> } = {};
 
 /** Onthoudt dat dit bestand is gebruikt: wat lang niet open was, mag van de server af (cluster/verdelen.ts) of wordt ingepakt (opslag/inpakken.ts). Hooguit eens per uur. */
 function gebruikt(abs: string, p: string, o?: Lezen) {
@@ -48,7 +48,7 @@ export async function ensureLocal(p: string, o?: Lezen): Promise<string | null> 
   magOpen(p, o);
   const abs = absData(p);
   if (await pakUit(abs)) { gebruikt(abs, p, o); geopend(abs); return abs; }
-  if (blobFetcher.fetch && !path.isAbsolute(p) && (await blobFetcher.fetch(p).catch(() => false)) && fs.existsSync(abs)) {
+  if (blobFetcher.fetch && !path.isAbsolute(p) && (await blobFetcher.fetch(p, !o?.stil).catch(() => false)) && fs.existsSync(abs)) {
     gebruikt(abs, p, o);
     // Alleen even opgehaald voor de cloud zelf: bij de volgende ronde mag het weer van de schijf.
     if (o?.stil) try { fs.utimesSync(abs, LANG_GELEDEN, LANG_GELEDEN); } catch { /* alleen een hulpmiddel */ }

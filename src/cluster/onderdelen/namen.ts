@@ -2,6 +2,7 @@
  * Een eigen naam voor een onderdeel. Die staat alleen in je cloud (instelling onderdeel_namen): bij de aanbieder verandert niets, want daar herkent
  * je cloud zijn servers aan hun naam. Een server heet dan overal in de app zo (`place` in places.ts). Zonder eigen naam heet alles zoals het was.
  */
+import { erfServer } from "../../opslag/vanzelf.js";
 import type { ClusterService } from "../service.js";
 
 const SETTING = "onderdeel_namen", LEVEND = "status IN ('provisioning','syncing','ready')";
@@ -25,8 +26,9 @@ export function geefNaam(svc: ClusterService, r: Kort, naam: string) {
   const over = Object.fromEntries(Object.entries(namen(svc)).filter(([k]) => k !== sleutel(r) && er.has(k)));
   svc.setSettingRaw(SETTING, JSON.stringify(naam && naam !== r.naam ? { ...over, [sleutel(r)]: naam } : over));
 }
-/** Een server wordt vervangen door een nieuwe: die krijgt de naam. */
+/** Een server wordt vervangen door een nieuwe: die krijgt de naam, en houdt alles op zijn schijf als de oude dat ook deed. */
 export function neemNaamMee(svc: ClusterService, oud: string, nieuw: string | undefined) {
+  erfServer(svc, oud, nieuw);
   const { [oud]: naam, ...over } = namen(svc);
   if (naam && nieuw) svc.setSettingRaw(SETTING, JSON.stringify({ ...over, [nieuw]: naam }));
 }

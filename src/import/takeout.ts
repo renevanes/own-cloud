@@ -167,7 +167,7 @@ export async function processTakeout(files: Bron[], workDir: string, p: ImportPr
   /** Eén bericht als los bestand; de map in de zip zegt waar het hoort. */
   const importEml = async (raw: Buffer, mapnaam?: string) => {
     p.phase = "mail"; p.mail.done++;
-    if (await storeRawMessage(raw, { ...gmailLabelsToOptions(raw, mapnaam), userId })) p.mail.added++; else p.mail.skipped++;
+    if (await storeRawMessage(raw, { ...gmailLabelsToOptions(raw, mapnaam), userId, oud: true })) p.mail.added++; else p.mail.skipped++;
     if (p.mail.done % 50 === 0) onUpdate();
   };
   const importIcsText = (name: string, text: string) => {

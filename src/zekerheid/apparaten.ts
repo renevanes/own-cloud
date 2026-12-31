@@ -8,15 +8,17 @@
 import { meting, telefoons } from "../cluster/telefoon/leden.js";
 import type { ClusterService } from "../cluster/service.js";
 import { toestelKort } from "../toestellen/index.js";
+import { kopieVers } from "../kastjes/gezond.js";
+import { kastjes } from "../kastjes/leden.js";
 import { leesThuis, telefoonKopieen, thuisGeldt, VERS_MS, VERS_TELEFOON_MS } from "./kopiestand.js";
 
 export interface Apparaat {
-  /** Van een telefoon zijn nummer in de lijst met toestellen, als we dat weten; van de NAS "thuiskopie". */
-  id: string; soort: "telefoon" | "nas"; naam: string; /** Van de app op de telefoon. */ versie: string | null; laatst: number | null;
+  /** Van een telefoon zijn nummer in de lijst met toestellen, als we dat weten; van de NAS "thuiskopie"; van een kastje thuis zijn nummer (src/kastjes). */
+  id: string; soort: "telefoon" | "nas" | "kastje"; naam: string; /** Van de app op de telefoon. */ versie: string | null; laatst: number | null;
   /** `nu`: hij telt nu mee. `er`: hij is nu te bereiken. `procent`: van de tijd dat hij er was. */
   beslist: { nu: boolean; er: boolean; procent: number | null } | null;
   /** `heel`: zo oud is de kopie. `deels`: niet alles staat erop. `mis`: waarom het niet verder gaat. */
-  kopie: { heel: number | null; vers: boolean; bytes: number; deels: boolean; mis: "vol" | "verlopen" | null } | null;
+  kopie: { heel: number | null; vers: boolean; bytes: number; deels: boolean; mis: "vol" | "verlopen" | "stuk" | null } | null;
 }
 
 export function eigenApparaten(svc: ClusterService, nu = Date.now()): Apparaat[] {
@@ -40,6 +42,11 @@ export function eigenApparaten(svc: ClusterService, nu = Date.now()): Apparaat[]
   if (thuis.aan) {
     const b = leesThuis();
     uit.push({ id: "thuiskopie", soort: "nas", naam: "Kopie thuis", versie: null, laatst: b.gezien ?? null, beslist: null, kopie: { heel: b.heel ?? null, vers: !!b.heel && nu - b.heel < VERS_MS, bytes: b.bytes ?? 0, deels: false, mis: thuis.verlopen ? "verlopen" : null } });
+  }
+  for (const k of kastjes()) {
+    const c = k.stand.kopie;
+    uit.push({ id: k.id, soort: "kastje", naam: k.naam, versie: k.stand.versie || null, laatst: k.gezien, beslist: null,
+      kopie: k.rol === "kopie" ? { heel: c?.heel ?? null, vers: kopieVers(k, nu), bytes: c?.bytes ?? 0, deels: false, mis: c?.fase === "vol" ? "vol" : c?.fase === "mis" ? "stuk" : null } : null });
   }
   return uit;
 }

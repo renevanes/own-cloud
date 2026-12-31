@@ -122,9 +122,10 @@ export const RISICOS = [
     maatregelen: [
       { wat: "Waar de opslag dat kan, mag de sleutel van de servers alleen iets aan de back-ups toevoegen. Weggooien kan dan alleen de eigenaar, met een sleutel die nooit op een server staat.", bewijs: ["src/console/opslot.ts", "src/cluster/opslagmaken.ts", "test/opslot.test.ts"] },
       { wat: "De eigenaar kan terug naar een moment van voor de inbraak en begint dan met allemaal nieuwe sleutels.", bewijs: ["src/cluster/terugkijken.ts", "src/console/nieuwesleutels.ts", "src/nainbraak/index.ts", "test/nieuwesleutels.test.ts", "test/nainbraak.test.ts"] },
+      { wat: "Een kastje thuis haalt de kopie zelf op en neemt van de cloud alleen een taak uit een vaste lijst aan, nooit een opdracht of een programma. Wat in de cloud weg is, bewaart het zelf nog minstens dertig dagen. Dat kan de cloud niet korter maken.", bewijs: ["src/kastjes/routes.ts", "test/kastjes.test.ts"] },
       { wat: "Servers zitten achter twee firewalls, hebben geen inlog met een wachtwoord en halen zelf updates van het besturingssysteem.", bewijs: ["src/cluster/firewall.ts", "src/cluster/cloudinit.ts", "test/firewall.test.ts"] },
     ],
-    rest: "Wat een aanvaller al heeft gelezen, is niet terug te halen.",
+    rest: "Wat een aanvaller al heeft gelezen, is niet terug te halen. Wie de cloud beheert, kan een kastje thuis een schijf zonder kopie laten wissen.",
   },
   {
     id: "uitval", naam: "De cloud is onbereikbaar of overbelast",

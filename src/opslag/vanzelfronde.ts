@@ -10,7 +10,7 @@ import { runtime } from "../cluster/runtime.js";
 import type { ClusterService } from "../cluster/service.js";
 import type { StoreConfig } from "../cluster/stores.js";
 import { vastVerkeer } from "../cluster/tarieven.js";
-import { eenKopie, keuzes, profielTempo, zouVrijmaken } from "../cluster/verdelen.js";
+import { eenKopie, kanVrij, keuzes, profielTempo } from "../cluster/verdelen.js";
 import { getSetting } from "../db.js";
 import { meld } from "../meldingen/index.js";
 import { registreerSoort } from "../meldingen/soorten.js";
@@ -44,7 +44,7 @@ export const vanzelfStand = (svc: Pick<ClusterService, "cfg" | "getSetting">) =>
 
 registreerSoort({ id: "cloud.verplaatsen", onderdeel: "cloud", naam: "Je cloud maakt zelf ruimte", uitleg: "Vooraf, voordat grote oude bestanden voor het eerst van je servers af gaan.", eigenaar: true,
   doen: ["Vind je het goed, dan hoef je niets te doen.", "Wil je het niet? Open Soorten opslag en kies Niet doen.", "Per soort kiezen kan daar ook. Voor één map of bestand doe je dat bij Bestanden."], knop: "Naar Soorten opslag", naar: "instellingen/opslagsoorten",
-  nu: () => { const v = leesVanzelf({ getSetting }); return v?.stand === "uit" ? { klaar: true, tekst: "Je zette dit uit. Je cloud maakt niet zelf ruimte." } : v && v.vanaf <= Date.now() ? { klaar: true, tekst: "Dit is begonnen. Uitzetten kan altijd bij Soorten opslag." } : null; } });
+  nu: () => { const v = leesVanzelf({ getSetting }); return v?.stand === "uit" ? { klaar: true, tekst: "Je zette dit uit. Je cloud maakt niet zelf ruimte." } : v?.stand === "vraag" ? { klaar: true, tekst: "Je cloud vraagt het voortaan eerst." } : v && v.vanaf <= Date.now() ? { klaar: true, tekst: "Dit is begonnen. Uitzetten kan altijd bij Soorten opslag." } : null; } });
 
 const giga = (b: number) => Math.round(b / 1e9);
 export function bericht(vanaf: number, bytes: number) {
@@ -69,7 +69,7 @@ export async function vanzelfRonde(svc: ClusterService, nu = Date.now()): Promis
   if (loopt || !mag()) return false;
   loopt = true;
   try {
-    const bytes = await zouVrijmaken(svc, nu);
+    const bytes = (await kanVrij(svc, nu)).gewoon;
     if (!mag()) return false; // intussen koos iemand zelf, of is een andere server de leider
     if (!bytes && isNieuw(svc, nu)) { zetVanzelf(svc, { stand: "aan", vanaf: nu }); return true; }
     const vanaf = nu + BEDENKTIJD;

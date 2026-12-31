@@ -29,11 +29,15 @@ progress { width: 100%; height: 10px; accent-color: var(--groen); }
     starten: en ? ["Your cloud is starting", "This usually takes less than a minute. This page continues by itself."] : ["Je cloud start op", "Dit duurt meestal minder dan een minuut. Dit scherm gaat vanzelf verder."],
     ophalen: en ? ["Your cloud is being downloaded", "This only happens the first time and takes 5 to 20 minutes. Leave the box switched on; this page continues by itself."] : ["Je cloud wordt opgehaald", "Dat gebeurt alleen de eerste keer en duurt 5 tot 20 minuten. Laat het kastje aan staan; dit scherm gaat vanzelf verder."],
     internet: en ? ["Waiting for internet", "The box needs internet once, to download your cloud. Check the network cable between the box and your router. Wi-Fi does not work on the box."] : ["Wachten op internet", "Het kastje heeft één keer internet nodig, om je cloud op te halen. Kijk of de netwerkkabel goed in het kastje en in je router zit. Wifi werkt niet op het kastje."],
-    vol: en ? ["Not enough space", "Your cloud does not fit on this card or disk. Put the file on one of at least 64 GB and start again with that."] : ["Te weinig ruimte", "Je cloud past niet op dit kaartje of deze schijf. Zet het bestand op een van minstens 64 GB en begin daarmee opnieuw."]
+    vol: en ? ["Not enough space", "Your cloud does not fit on this card or disk. Put the file on one of at least 64 GB and start again with that."] : ["Te weinig ruimte", "Je cloud past niet op dit kaartje of deze schijf. Zet het bestand op een van minstens 64 GB en begin daarmee opnieuw."],
+    lid: en ? ["This box belongs to a cloud", "What it does is chosen in the app of that cloud. There is nothing to set up here."] : ["Dit kastje hoort bij een cloud", "Wat het doet kies je in de app van die cloud. Hier hoef je niets in te stellen."],
+    oud: en ? ["Too old for a cloud of its own", "This computer can't run a cloud itself. It can keep a copy of your cloud. Do you already have an Eigen Cloud? Open the app on your phone at home; it finds this box by itself."] : ["Te oud voor een eigen cloud", "Op deze computer kan geen hele cloud draaien. Een kopie van je cloud bewaren kan wel. Heb je al een Eigen Cloud? Open dan thuis de app op je telefoon; die ziet dit kastje vanzelf."],
+    klein: en ? ["This computer is not suitable", "It is too old or too small for Eigen Cloud. Put the USB stick in another computer."] : ["Deze computer is niet geschikt", "Hij is te oud of te klein voor Eigen Cloud. Steek de USB-stick in een andere computer."]
   };
   document.documentElement.lang = en ? "en" : "nl";
   function zet(s) {
-    var t = T[s.fase] || T.starten; $("kop").textContent = t[0]; $("uitleg").textContent = t[1];
+    var t = T[s.fase === "oud" && !(s.rollen || []).length ? "klein" : s.fase] || T.starten; $("kop").textContent = t[0]; $("uitleg").textContent = t[1];
+    $("balk").hidden = s.fase === "lid" || s.fase === "oud";
     if (s.fase === "ophalen" && s.deel !== null) { $("balk").max = 1; $("balk").value = s.deel; } else $("balk").removeAttribute("value");
   }
   function kijk() {

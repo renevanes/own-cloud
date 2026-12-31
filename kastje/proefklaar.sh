@@ -10,5 +10,7 @@ import json, sys
 f, plek, extra = sys.argv[1:4]
 j = json.load(open(f)); j["insecure-registries"] = [plek]; j.update(json.loads(extra)); json.dump(j, open(f, "w"))
 PY
+# De proef met een bestaande cloud (proef-kopie.sh) heeft een eigen uitgever van certificaten; een echt kastje kent alleen de gewone.
+[ -z "${CA:-}" ] || { cp "$CA" "$M/usr/local/share/ca-certificates/proef.crt"; chroot "$M" update-ca-certificates >/dev/null 2>&1; }
 rm -f "$M/opt/eigen/caddy.tar"; docker save "$3/renevanes/eigen-caddy:latest" -o "$M/opt/eigen/caddy.tar"
 umount "$M"; losetup -d "$LUS"; rmdir "$M"

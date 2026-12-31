@@ -18,6 +18,7 @@
  "Vernieuw je koppelingen": "Renew your connections",
  "Zet de nieuwe handtekening van je mail bij je domein": "Put the new signature of your mail at your domain",
  "Vervang de sleutel van je domein": "Replace the key for your domain",
+ "Meld je kastje thuis opnieuw aan": "Register your home box again",
  "Zoals het app-wachtwoord van Gmail. Trek het oude daar in, en vul hier het nieuwe in.": "Such as the app password of Gmail. Revoke the old one there, and enter the new one here.",
  "Je kluis zelf was niet te lezen. Maar wat je opende terwijl er iemand meekeek, kan die gezien hebben. Vervang die wachtwoorden ook.": "Your vault itself could not be read. But whatever you opened while someone was watching, they may have seen. Replace those passwords too.",
  "Loop je links naar buiten na": "Go through your links to the outside",
@@ -36,5 +37,6 @@
  "Kijk of je een datalek moet melden": "Check whether you must report a data breach",
  "Eén persoon kan nog niet inloggen": "One person can't log in yet",
  "Ook die van je oude opslag, zodra alles over is. Wil je de inbraak laten onderzoeken, laat de oude servers dan uit staan en gooi ze pas daarna weg.": "Also those of your old storage, once everything has come over. If you want the break-in investigated, leave the old servers off and delete them only afterwards.",
+ "Open de app als je thuis bent en zeg dat het kastje van jou is. Kies daarna dezelfde schijf. Wat er al op staat blijft staan, en gaat alleen open met je oude herstelblad.": "Open the app when you are at home and say that the home box is yours. Then choose the same drive. What is already on it stays, and only opens with your old recovery sheet.",
  "{0} en nog {1}": "{0} and {1} more"
 }

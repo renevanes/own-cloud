@@ -1,5 +1,25 @@
 [
   {
+    "version": "1.373",
+    "date": "2026-12-31",
+    "changes": [
+      "Een oude computer thuis kan een versleutelde kopie van je cloud bewaren. De app vindt hem op je eigen netwerk en vraagt of hij van jou is. Daarna kies je bij Kastjes thuis wat hij doet, ook als je niet thuis bent.",
+      "Voor er een schijf in zo'n kastje leeg wordt gemaakt, zie je eerst welke schijf dat is en vraagt je cloud het apart.",
+      "Maak je een server bij UpCloud groter, dan krijg je voortaan de hele schijf die bij de prijs hoort. Eerst bleef de schijf klein, terwijl je wel voor de grote betaalde.",
+      "Heeft je server bij UpCloud nog niet de hele schijf waar je voor betaalt, dan kun je bij Groter maken ook alleen de schijf groter maken, voor dezelfde prijs.",
+      "Bij Groter maken zie je nu je grens per maand, en welke keuze daar met je hele cloud overheen gaat."
+    ]
+  },
+  {
+    "version": "1.372",
+    "date": "2026-12-31",
+    "changes": [
+      "Je kiest nu zelf wanneer je cloud ruimte maakt op je servers: vanzelf, pas nadat je ja zegt, of helemaal niet. Bij eerst vragen krijg je hooguit één keer per week een melding, en alleen als er veel af kan",
+      "Met de knop Ruimte maken doe je het meteen, op alle servers of op één. Je ziet eerst hoeveel er vrijkomt",
+      "Per server kies je of hij meedoet. Je ziet er ook hoeveel er af is, en hoeveel terugkwam omdat je het opende"
+    ]
+  },
+  {
     "version": "1.371",
     "date": "2026-12-31",
     "changes": [

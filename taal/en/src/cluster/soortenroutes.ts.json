@@ -1,6 +1,6 @@
 {
  "Je koos voor één back-up. Van je servers gaat dan niets af, want er moet altijd een tweede kopie zijn.": "You chose one backup. Nothing then leaves your servers, because there must always be a second copy.",
  "Je opslag staat op één plek. Van je servers gaat pas iets af als er een kopie op twee plekken staat.": "Your storage is in one place. Files only leave your servers once there is a copy in two places.",
- "Zet eerst Vanzelf ruimte maken aan.": "Turn on Make room automatically first.",
+ "Deze server houdt alles op zijn schijf. Laat hem eerst meedoen.": "This server keeps everything on its disk. Let it take part first.",
  "Deze cloud heeft geen opslag buiten je server. Er valt dan niets te verdelen.": "This cloud has no storage outside your server, so there is nothing to divide."
 }

@@ -1,5 +1,5 @@
 /** Servers: je servers, de kaart en de software. */
-import { takenVan } from "/shared/apparaat.js";
+import { beeldVan, takenVan } from "/shared/apparaat.js";
 import { beloofdTot } from "/shared/cra.js";
 import { europeMap } from "/shared/europe.js";
 import { SITE } from "/shared/hulplink.js";
@@ -71,7 +71,7 @@ async function loadCluster() {
   // Je telefoon of NAS: geen server, wel iets wat voor je cloud draait. Een oudere server stuurt ze nog niet mee.
   const eigen = c.eigen ?? [], vak = $("#eigenApparaten"); vak.hidden = !c.eigen;
   vak.innerHTML = `<h4>Je eigen apparaten</h4>${eigen.length ? `<p class="muted"><small>Geen servers: staat er een uit, dan werkt je cloud gewoon door.</small></p>
-    <div class="node-cards">${eigen.map((a) => `<div class="node"><div class="top"><span class="flag">${icoon(a.soort === "nas" ? "huis" : "telefoon")}</span><a class="name" href="${esc(onderdeelLink(a.id))}">${esc(a.naam)}</a></div>
+    <div class="node-cards">${eigen.map((a) => `<div class="node"><div class="top"><span class="flag">${icoon(beeldVan(a))}</span><a class="name" href="${esc(onderdeelLink(a.id))}">${esc(a.naam)}</a></div>
       ${takenVan(a).map((t) => `<a class="node-taak${t.let ? " let" : ""}" href="#instellingen/${t.naar}">${icoon(t.icoon)}<span><b>${t.wat}</b>${t.hoe ? `<small>${esc(t.hoe)}</small>` : ""}</span></a>`).join("")}
       <div class="tech">${a.laatst ? `Laatst gezien: ${fmtDate(a.laatst)}` : "Nog niet gezien"}${a.versie ? ` · versie ${esc(a.versie)}` : ""}</div></div>`).join("")}</div>`
     : `<p class="muted">Je telefoon kan ook iets voor je cloud doen: <a href="#instellingen/meebeslissen">meebeslissen bij een storing</a> of <a href="#instellingen/thuiskopie">een kopie bewaren</a>.</p>`}`;

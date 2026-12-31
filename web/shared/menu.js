@@ -169,6 +169,7 @@ export const MENU = {
     { sec: "onderdelen", naam: "Alle onderdelen", sub: "Elke server, schijf en IP-adres, met alle gegevens", icoon: "lijst" },
     { sec: "clouds", naam: "Aanbieders", sub: "Welke je gebruikt en hoe je er een instelt", icoon: "wolk", als: ["gehuurd"] },
     { sec: "eigenserver", naam: "Eigen servers", sub: "Thuis, op kantoor, of je telefoon", icoon: "computer", als: ["gehuurd"] },
+    { sec: "kastjes", naam: "Kastjes thuis", sub: "Een kleine computer in huis die iets doet", icoon: "huis" },
     { sec: "profiel", naam: "Profiel", sub: "Zuinig, snel of extra veilig", icoon: "weergave", als: ["gehuurd"] },
     { sec: "meebeslissen", naam: "Meebeslissen", sub: "Je opslag of telefoon helpt bij uitval", icoon: "recht", als: ["cluster", "gehuurd"] },
     { sec: "zekerheid", naam: "Waar alles staat", sub: "Je cloud op een tekening of kaart", icoon: "kaart", ook: true },
