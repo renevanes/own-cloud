@@ -106,7 +106,7 @@ export const TEKENS = {
   uit: ["Makkelijk weg kunnen", "Weggaan met alles", "Een account wordt gesloten en overgedragen", "Kan ik weg als ik wil?", "Van cloud wisselen", "Zonder ons verder"],
 
   // Servers, opslag en profiel
-  wolk: ["Je cloud", "Je hele cloud", "In je cloud", "Aanbieder", "Aanbieders", "Welke aanbieders", "Clouds", "Per aanbieder", "Vergelijk aanbieders", "Wat je cloud zelf doet", "Mail, agenda, contacten, foto's en bestanden", "Je clouds", "Van wie hangt het af?", "In een andere cloud of dienst", "In deze cloud"],
+  wolk: ["Je cloud", "Je hele cloud", "In je cloud", "Aanbieder", "Aanbieders", "Wat je eist", "Clouds", "Per aanbieder", "Vergelijk aanbieders", "Wat je cloud zelf doet", "Mail, agenda, contacten, foto's en bestanden", "Je clouds", "Van wie hangt het af?", "In een andere cloud of dienst", "In deze cloud"],
   server: ["Servers", "Servers en software", "Je servers", "Je servers en back-ups", "Wat elke machine nodig heeft", "Welke servers", "Drukte en grenzen", "Je server", "Servers en netwerk", "Servers en mail", "Servers en back-ups", "Servers en opslag", "Reserve", "Servertypes en prijzen", "Vraagt het toch om servers?", "Wat wil je hebben?"],
   plek: ["Plekken", "Plek", "Waar", "Waar het terechtkomt", "Waar staat je auto?", "Vervoerder", "Advies over waar je cloud draait", "Waar komt dit terecht?", "Waar komt het", "Waar het bewaard wordt", "Wat gaat waar", "Waar het nu staat", "Waar?", "Locaties"],
   opslag: ["Opslag", "Je opslag", "Andere opslag", "Opslag per persoon", "Ruimte", "Ruimte op je servers", "Schijf per server", "Waar het aan opgaat", "Je opslag raakt vol"],

@@ -7,7 +7,7 @@ export const GROEPEN = [
   ["Back-ups", ["kopie", "backup"]],
   ["Servers en opslag", ["kracht", "ruimte", "kleiner", "opslag"]],
   ["Kosten en verhuizen", ["prijs", "rust"]],
-  ["Aanbieders", ["eigendom", "security", "betrouwbaar", "privacy", "vertrek"]],
+  ["Wat je eist", ["eigendom", "security", "betrouwbaar", "privacy", "vertrek"]],
   ["Onderhoud", ["onderhoud"]],
   ["Bijwerken", ["wacht", "proef", "rust", "alleen"]],
 ];
@@ -61,7 +61,7 @@ export function groepHtml({ esc, groep, p, g, bezig }) {
   const rijen = (GROEPEN.find(([naam]) => naam === groep)?.[1] ?? []).map((id) => criterium(id, p, g, groep)).filter(Boolean);
   const extra = groep === "Bijwerken" && g?.bijwerken ? `<p class="muted">Het profiel stelt voor: extra server ${esc(EXTRA[g.bijwerken.extra] ?? "Geen")}. Die gaat niet vanzelf aan. <a href="#nodes">Je cloud bijwerken</a></p>` : "";
   const onderhoud = groep === "Onderhoud" ? `<p class="muted">Losser zetten vraagt je wachtwoord. Dat doe je bij <a href="#instellingen/bewaking">Wat je cloud zelf doet</a>.</p>` : "";
-  const aanbieders = groep === "Aanbieders" ? `<p class="muted">Welke aanbieders je cloud mag gebruiken, kies je hieronder. Dat blijft van jou.</p>` : "";
+  const aanbieders = groep === "Wat je eist" ? `<p class="muted">Welke aanbieders je cloud mag gebruiken, kies je bij Aanbieders. Dat blijft van jou.</p>` : "";
   return `${rijen.map((r) => `<label class="pf-keuze">${esc(r.naam)}<select name="${esc(r.id)}" data-groep="${esc(groep)}" ${bezig ? "disabled" : ""}>${opties(r.lijst, r.nu)}</select>${r.nu !== r.was ? `<small data-was="${esc(r.id)}">${r.later ? "Dit kwam erbij nadat je koos. " : ""}${esc(g.naam)}: ${esc(r.wasTekst)} <button type="button" class="ghost" data-zetterug="${esc(r.id)}">Terugzetten</button></small>` : ""}</label>`).join("")}${extra}${onderhoud}${aanbieders}`;
 }
 

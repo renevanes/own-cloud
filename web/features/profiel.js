@@ -103,7 +103,7 @@ export function createProfiel({ api, esc, section, me, houdBij }) {
       ${keuzes(p.profielen)}
       ${v ? `<h3 data-state="${esc(telVerschil(lijstAnders) || g.naam)}">Wat je profiel invult</h3>${GROEPEN.map(([naam]) => `<details class="fold"><summary>${esc(naam)}${groepStand(naam, p, g) ? ` <span class="fold-state">${esc(groepStand(naam, p, g))}</span>` : ""}</summary>${groepHtml({ esc, groep: naam, p, g, bezig })}</details>`).join("")}` : ""}
       ${v && p.eisen ? `<h3 data-state="${eisAnders || esc(g.naam)}">Eisen aan aanbieders</h3>${eisen.html(p)}<div class="row wrap"><button type="button" class="ghost" data-eisen ${bezig ? "disabled" : ""}>Eisen aanpassen</button><a href="#instellingen/beoordeling">Alle beoordelingen</a></div>` : ""}
-      ${p.aanbieders?.length ? `<h3 data-state="${wie.stand(p.aanbieders)}">Welke aanbieders</h3>${wie.html(p.aanbieders, bezig)}` : ""}
+      ${p.aanbieders?.length ? `<h3 data-state="${wie.stand(p.aanbieders)}">Aanbieders</h3>${wie.html(p.aanbieders, bezig)}` : ""}
       ${groei.blok()}
       ${v ? `<h3 data-state="${p.ruimte === "uit" ? "Uit" : p.ruimte === "vraag" ? "Eerst vragen" : oud() ? "Aan" : "Uit"}">Oude bestanden</h3>${bestanden()}` : ""}
       ${v ? `<h3 data-state="${v.zelf ? "Aan" : "Uit"}">Vanzelf doorvoeren</h3><form id="profielZelf" class="form narrow-form"><label>Hooguit per maand, in euro<input name="max" inputmode="decimal" autocomplete="off" placeholder="Bijvoorbeeld 30" value="${v.max == null ? "" : String(v.max).replace(".", ",")}"><small>Dit is dezelfde grens als bij Kosten, voor alles samen. Het advies blijft eronder. Met Opslaan bevestig je dit bedrag.</small></label>
