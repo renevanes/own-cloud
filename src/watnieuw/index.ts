@@ -64,7 +64,7 @@ export async function watNieuwRoutes(app: FastifyInstance) {
     const gevonden = woorden.length ? alles.filter(past) : alles, over = voor ? gevonden.filter((v) => ouder(v.version, voor)) : gevonden, lijst = over.slice(0, aantal), gedaan = s ? updates() : [];
     return {
       cloud: VERSION(), aantal: gevonden.length, meer: over.length > lijst.length,
-      lijst: lijst.map((v) => ({ versie: v.version, datum: v.date, regels: v.changes, ...(s ? { cloud: opCloud(v.version, gedaan) } : {}) })),
+      lijst: lijst.map((v) => ({ versie: v.version, datum: v.date, regels: v.changes, ...(v.plek ? { plek: v.plek } : {}), ...(s ? { cloud: opCloud(v.version, gedaan) } : {}) })),
       ...(s ? { servers: s.lijst, klaar: s.klaar && { ...s.klaar, uitleg: alles.some((v) => compareVersions(v.version, s.klaar!.versie) === 0) }, bijgehouden: gedaan.at(-1)?.begon ?? null } : {}),
     };
   });

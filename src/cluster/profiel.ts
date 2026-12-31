@@ -23,7 +23,7 @@ import type { FastifyInstance } from "fastify";
 import { integer, object, string } from "../apiContract.js";
 import { gekozen as assistentModel } from "../assistent/modellen.js";
 import { geheugenInGebruik } from "../bewaking.js";
-import { naastServers, type Rest } from "../kosten.js";
+import { cloudBedrag, naastServers, type Rest } from "../kosten.js";
 import { GEVRAAGD, bovenGrens, kiesGrens, kostenGrens, waaromNietUitgeven, type Uitgave } from "../kostengrens.js";
 import { meld } from "../meldingen/index.js";
 import { registreerSoort } from "../meldingen/soorten.js";
@@ -49,6 +49,7 @@ import { TOON, lijst, prijsBij, prijsStand, serverPrijs } from "./prijzen.js";
 import { nogOpTeHalen, sindsVooruit, verder, type Voortgang } from "./kopieertijd.js";
 import { besteld, goedkoopst, schijfExtra } from "./schijfmaat.js";
 import { houdInhoudBij, metRuimte, schijfNodig, type SchijfNodig } from "./schijfnodig.js";
+import { waaromPlanMaat } from "./servermaat.js";
 import type { ClusterService } from "./service.js";
 import { noteerTijdelijk } from "./tijdelijk.js";
 import { ARCHIEF, archiefBijKeuze } from "./opslagprofiel.js";
@@ -342,6 +343,7 @@ async function maakPlan(svc: ClusterService, v: Voorkeur, b: Beeld): Promise<Pla
   // Wat groter werd omdat het vol raakte, maakt je cloud niet uit zichzelf weer kleiner.
   const gegroeid = (lees<{ schijf: number }>(svc, "plaats_gegroeid")?.schijf ?? 0) * 0.88, metSchijf = (l: PlanServer[]) => l.flatMap((s) => (s.kind === "data" && s.schijf ? [s.schijf] : []));
   if (gegroeid && metSchijf(p.weg).some((gb) => gb >= gegroeid) && metSchijf(p.erbij).some((gb) => gb < gegroeid)) p.vanzelf ??= "Je server werd groter omdat hij vol raakte. Dit plan maakt hem weer kleiner. Daarom beslis jij.";
+  p.vanzelf ??= waaromPlanMaat(svc, p.weg, p.erbij);
   if (toetsKeuze(svc).slechter < 2 && kenmerk(p) && doorOordeel(svc, v, b, p)) p.vanzelf ??= DOOR_OORDEEL;
   if (kenmerk(p)) {
     const g = grensNu(svc), stijgt = (p.servers.reduce((a, s) => a + serverStijgt(svc, s), b.opslagStijgt)) * b.rest.keer, uitgave = { straks: p.onbekend || !b.opslagBekend || !b.verkeerBekend ? null : r2(p.alles + stijgt), eenmalig: p.eenmalig, ...(r2(stijgt) ? { stijgt: true as const } : {}) };
@@ -707,9 +709,10 @@ export function profielRoutes(app: FastifyInstance, kern: () => ClusterService |
     if (!svc?.db) return { enabled: false };
     if (Object.values(svc.cfg.providers).some((p) => p.api)) return { enabled: false, beheerd: true };
     const b = await beeld(svc, TOON), v = metGrens(svc), w = werk(svc), vooraf = lees<{ wat: string; op: number }>(svc, "plaats_vooraf");
-    const plan = v ? await maakPlan(svc, v, b) : null, eigen = eigenKopie(), t = w && await terugNu(svc, w, b, TOON);
+    const plan = v ? await maakPlan(svc, v, b) : null, eigen = eigenKopie(), t = w && await terugNu(svc, w, b, TOON), kosten = await cloudBedrag();
     return {
       enabled: true, voorkeur: v, later: nogNietGekozen(svc), treden: TREDEN, wegingen: WEGINGEN, criteria: KIESBAAR.map((id) => ({ id, naam: CRITERIUM[id].naam, waarom: CRITERIUM[id].waarom })), eisen: v ? eisenVan(v) : null, max: grensNu(svc).bedrag, grens: grensNu(svc),
+      kostenBedrag: kosten.bedrag, kostenBtw: kosten.btw,
       profielen: PROFIELEN.map((p) => { const x = weegAlles(svc, ingevuld(svc, p), b); return { id: p.id, naam: p.naam, uitleg: p.uitleg, aanrader: !!p.aanrader, v: p.v, eisen: standaardEisen(p.id, p.v.eigendom), bedrag: x?.bedrag ?? null, gehaald: !!x?.gehaald, kort: x ? inHetKort(x.servers, aantalKopieen(svc, x), p.v.beslist === 1, p.v.beslist === 2) : null }; }),
       plan: plan && { ...plan, wat: kenmerk(plan) }, straks: straks(svc, plan, eigen.thuis, v?.beslist), gevolgen: v && plan ? gevolgen(v, plan.servers, regels(svc, v, plan, eigen), { servers: b.staat, regels: regels(svc, null, undefined, eigen) }) : null,
       vooraf: vooraf && plan && vooraf.wat === kenmerk(plan) ? vooraf.op : null,

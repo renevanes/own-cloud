@@ -6,7 +6,7 @@ import type { FastifyInstance } from "fastify";
 import { object } from "../apiContract.js";
 import { uid } from "../auth.js";
 import { getSetting, setSetting } from "../db.js";
-import { btwProcent, grensBeeld, kostenBron, overzicht } from "../kosten.js";
+import { btwProcent, cloudBedrag, grensBeeld, overzicht } from "../kosten.js";
 import { komtNog } from "../opslag/onderweg.js";
 import { leesVanzelf, nuOveral } from "../opslag/vanzelf.js";
 import { beheerd } from "../opslag/vanzelfronde.js";
@@ -51,14 +51,14 @@ export function opslagKostenRoutes(app: FastifyInstance, kern: () => ClusterServ
 
   app.get(pad, async () => {
     const svc = kern(); if (!svc?.db || !svc.cfg.stores.length || beheerd(svc)) return { enabled: false };
-    const stand = (await kostenBron.stand?.(false)) ?? null, o = overzicht(stand), g = grensBeeld(o), keer = 1 + (btwProcent() ?? 0) / 100, nu = r2(o.bedrag - o.aanbieders.reduce((a, p) => a + p.tijdelijk, 0));
+    const { stand, bedrag: nu } = await cloudBedrag(), o = overzicht(stand), g = grensBeeld(o), keer = 1 + (btwProcent() ?? 0) / 100;
     const m = metingen(svc), groei = m.flatMap((x) => (x.perDag === undefined ? [] : [x.perDag])), perDag = groei.length ? Math.max(...groei) : null;
     // Per opslag is de prijs bekend, maar mist er elders een, dan is ook het bedrag van straks te laag. Dan zeggen we niets.
     const erbij = !g.bekend || perDag === null ? null : groeiKost(svc.opslagMaten, perDag), v = eersteVol(m, komtNog()), oud = svc.verdeling?.opslag ?? [];
     const stores = svc.stores.map((s) => s.config), prijs = (naam: string) => (stores.find((s) => s.name === naam)?.eigen ? 0 : svc.gewonePrijs(naam)), nieuw = (archief: boolean) => per100(tempoVanTrede(ZUINIG, archief), stores, prijs, rekenVan(svc)).scheelt;
     const met = nieuw(true), zonder = nieuw(false), verschil = (n: number | null | undefined) => (n == null ? null : r2(n * keer));
     return {
-      enabled: true, bedrag: stand ? nu : null, bekend: g.bekend, schijfOnbekend: !!stand?.delen?.schijfOnbekend, slaapt: o.slaapt, btw: !!o.btw, grens: { bedrag: g.bedrag, bevestigd: g.bevestigd }, maanden: MAANDEN, meet: perDag === null, straks: erbij === null ? null : r2(nu + erbij * keer),
+      enabled: true, bedrag: nu, bekend: g.bekend, schijfOnbekend: !!stand?.delen?.schijfOnbekend, slaapt: o.slaapt, btw: !!o.btw, grens: { bedrag: g.bedrag, bevestigd: g.bevestigd }, maanden: MAANDEN, meet: perDag === null, straks: erbij === null || nu === null ? null : r2(nu + erbij * keer),
       vol: v && v.dagen < 90 ? { id: v.id, naam: m.length > 1 ? v.naam : null, dagen: v.past ? v.dagen : 0 } : null, plekken: new Set(svc.cfg.stores.map((s) => plekVan(s))).size,
       goedkoper: { bytes: Math.max(0, ...oud.map((x) => x.bytes.zuinig + x.bytes.archief)), scheelt: verschil(oud.reduce((a, x) => a + (x.kosten === null || x.zonder === null ? 0 : x.zonder - x.kosten), 0)) },
       trede: opslagTrede(svc) ?? null, telt: !["uit", "vraag"].includes(leesVanzelf(svc)?.stand ?? ""), profielen: OPSLAGPROFIELEN.filter(({ trede }) => trede !== 1 || !runtime.featureMissing(JAAR_FEATURE)).map(({ trede }) => ({ trede, verschil: verschil(svc.verdeling?.profielen?.[trede]) })), gerekend: !!svc.verdeling?.profielen,

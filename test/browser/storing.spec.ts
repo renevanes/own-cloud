@@ -49,9 +49,12 @@ test("staat er niets op het toestel, dan zegt de app dat en gaat hij vanzelf ver
 
 test("uitzetten blijft uit, en uitloggen wist alles", async ({ page }) => {
   await inloggen(page); await klaar(page); page.on("dialog", (d) => d.accept());
-  const bewaard = () => page.evaluate(async () => (await caches.keys()).filter((n) => n.startsWith("eigen-private-")).length);
+  const vakken = () => page.evaluate(async () => (await caches.keys()).filter((n) => n.startsWith("eigen-private-")));
+  const bewaard = async () => (await vakken()).length;
   await page.evaluate(() => { location.hash = "instellingen/offline"; }); await page.locator("#clearOffline").click(); await expect.poll(bewaard).toBe(0);
-  await page.reload(); await expect(page.locator("#app")).toBeVisible(); await expect(page.locator("#offlineForm input[name=mail]")).not.toBeChecked(); expect(await bewaard()).toBe(0);
+  await page.reload(); await expect(page.locator("#app")).toBeVisible(); await expect(page.locator("#offlineForm input[name=mail]")).not.toBeChecked();
+  // Offline blijft uit. Wat de app op dit apparaat klein onthoudt (lade), zoals wat je al van een update zag, mag terugkomen. Mail en de rest niet.
+  expect((await vakken()).filter((n) => n !== "eigen-private-lade")).toEqual([]);
   await page.locator("#offlineForm input[name=mail]").check(); await page.locator("#offlineForm button.primary").click(); await expect.poll(bewaard).toBeGreaterThan(0);
   await uitloggen(page); await expect(page.locator("#login")).toBeVisible(); expect(await bewaard()).toBe(0);
 });

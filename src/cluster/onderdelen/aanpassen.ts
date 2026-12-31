@@ -1,6 +1,6 @@
 /**
- * Wat je aan een onderdeel kunt veranderen: een eigen naam, opnieuw starten, groter maken en resten opruimen. Alles op verzoek van de eigenaar, die
- * eerst ziet wat er gebeurt en wat het kost. Firewall, netwerk en DNS staan hier met opzet niet bij.
+ * Wat je aan een onderdeel kunt veranderen: een eigen naam, opnieuw starten, groter of kleiner maken, een maat die blijft staan, en resten opruimen.
+ * Alles op verzoek van de eigenaar, die eerst ziet wat er gebeurt en wat het kost. Firewall, netwerk en DNS staan hier met opzet niet bij.
  */
 import type { FastifyInstance } from "fastify";
 import { object, string } from "../../apiContract.js";
@@ -11,7 +11,9 @@ import { kanHerstart, waaromNiet } from "../herstart.js";
 import { createJob } from "../jobs.js";
 import { eigenNaam } from "../places.js";
 import type { ClusterService } from "../service.js";
-import { groter, kanGroter, maakGroter } from "../vergroten.js";
+import { runtime } from "../runtime.js";
+import { heeftKeuze, leesMaat, MAAT_STANDEN, wisMaat, zetMaatStand, type MaatStand } from "../servermaat.js";
+import { groter, kanGroter, kleiner, krimpNodig, maakGroter, maakKleiner } from "../vergroten.js";
 import { alles, logJij, type Bewaard } from "./bewaard.js";
 import { LEVEND } from "./eigen.js";
 import { eigenVan, geefNaam, namen, NAAM_MAX, naamVan } from "./namen.js";
@@ -27,6 +29,8 @@ export function kan(svc: ClusterService, r: Bewaard) {
     naam: r.weg || r.soort === "apparaat" ? null : { eigen: eigenVan(svc, r) },
     herstart: n && kanHerstart(svc, n) ? { niet: waaromNiet(svc, n), data: tel("data"), beslist: tel("witness") + (svc.raft.stemtTelefoon || svc.raft.stemtOpslag ? 1 : 0) } : null,
     groter: !!n && kanGroter(svc, n) && !beheerd(svc),
+    kleiner: !!n && kanGroter(svc, n) && !beheerd(svc),
+    maat: n && kanGroter(svc, n) && !beheerd(svc) ? { ...(leesMaat(svc, n.id) ?? {}), gekozen: heeftKeuze(svc, n.id) } : null,
     weg: isRest(svc, r) && !beheerd(svc) ? { niet: waaromBlijft(svc, r) } : null,
   };
 }
@@ -40,7 +44,7 @@ export function aanpasRoutes(app: FastifyInstance, kern: () => ClusterService | 
   const pak = (id: string) => {
     const svc = kern(); if (!svc?.db) throw fout(400, "Deze cloud draait op één eigen server. Er is niets bij een aanbieder om te laten zien.");
     if (!svc.raft.isLeader()) throw fout(409, "Even geduld: het cluster wisselt van leider");
-    const r = alles(svc).find((x) => x.id === id); if (!r) throw fout(404, "Dit onderdeel staat niet meer in je cloud of in je account.");
+    const r = alles(svc).find((x) => x.id === id) ?? alles(svc).find((x) => x.hier?.wie === id); if (!r) throw fout(404, "Dit onderdeel staat niet meer in je cloud of in je account.");
     return { svc, r };
   };
   const server = (id: string) => { const x = pak(id), n = nodeVan(x.svc, x.r); if (!n) throw fout(400, "Dit is geen server van je cloud."); return { ...x, n }; };
@@ -73,6 +77,35 @@ export function aanpasRoutes(app: FastifyInstance, kern: () => ClusterService | 
     const uit = await maakGroter(svc, n, req.body);
     noteer(uid(req), "server-groter", { ip: req.ip, ua: req.headers["user-agent"], detail: naamVan(svc, r) });
     return uit;
+  });
+
+  const nodigVan = async (svc: ClusterService, id: string) => {
+    const r = ((await runtime.ruimtes()) ?? []).find((s) => s.id === id)?.ruimte;
+    if (!r) throw fout(409, "Hoe vol deze server is, is nu niet bekend. Probeer het later opnieuw.");
+    return krimpNodig(r.totaal, r.vrij);
+  };
+  app.get<Id>(`${pad}/kleiner`, { schema: { params } }, async (req) => {
+    const { svc, n } = server(req.params.id), { oud: _, ...g } = await kleiner(svc, n, await nodigVan(svc, n.id));
+    return g;
+  });
+  app.post<Id & { Body: { size: string; schijf: number | null; bedrag: number } }>(`${pad}/kleiner`, { schema: { params, body: object({ size: string(200), schijf: { type: ["number", "null"] }, bedrag: { type: "number" } }, ["size", "schijf", "bedrag"]) } }, async (req) => {
+    const { svc, r, n } = server(req.params.id);
+    if (beheerd(svc)) throw fout(409, "Je aanbieder regelt waar je cloud draait. Dit kun je hier niet wijzigen.");
+    await maakKleiner(svc, n, req.body, await nodigVan(svc, n.id));
+    noteer(uid(req), "server-kleiner", { ip: req.ip, ua: req.headers["user-agent"], detail: naamVan(svc, r) });
+    return { ok: true };
+  });
+  app.put<Id & { Body: { stand?: MaatStand | "volg" } }>(`${pad}/maat`, { schema: { params, body: object({ stand: { type: "string", enum: [...MAAT_STANDEN, "volg"] } }) } }, async (req) => {
+    const { svc, n } = server(req.params.id);
+    if (beheerd(svc)) throw fout(409, "Je aanbieder regelt waar je cloud draait. Dit kun je hier niet wijzigen.");
+    if (!kanGroter(svc, n)) throw fout(400, "Deze server kan je cloud niet groter of kleiner maken.");
+    if (req.body.stand === "volg" || !req.body.stand) zetMaatStand(svc, n.id, null); else zetMaatStand(svc, n.id, req.body.stand);
+    return { maat: leesMaat(svc, n.id) };
+  });
+  app.post<Id>(`${pad}/maat/wis`, { schema: { params } }, async (req) => {
+    const { svc, n } = server(req.params.id);
+    if (beheerd(svc)) throw fout(409, "Je aanbieder regelt waar je cloud draait. Dit kun je hier niet wijzigen.");
+    wisMaat(svc, n.id); return { ok: true };
   });
 
   // Onder /api/security: het wachtwoord komt zo niet in het verzoekenlogboek.

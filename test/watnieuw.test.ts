@@ -33,6 +33,9 @@ test("wat van buiten komt wordt nagekeken: verkeerde regels vallen weg, een datu
   assert.throws(() => keur({ version: "1.1" }));
   assert.deepEqual(keur([null, { version: "abc" }, { version: "1.9", date: "gisteren", changes: ["a", 3, ""] }, { version: "1.10", date: "2026-10-09" }, { version: "1.10", date: "2026-10-10" }, { version: "1.8", date: "2026-13-45", changes: "x" }]),
     [{ version: "1.10", date: "2026-10-09", changes: [] }, { version: "1.9", date: null, changes: ["a"] }, { version: "1.8", date: null, changes: [] }]);
+  assert.deepEqual(keur([{ version: "1.7", date: "2026-12-01", changes: ["Bij Profiel zie je wat je zelf anders koos.", "Mail opent sneller."], plek: ["#instellingen/profiel", "geen-scherm"] }]),
+    [{ version: "1.7", date: "2026-12-01", changes: ["Bij Profiel zie je wat je zelf anders koos.", "Mail opent sneller."], plek: ["#instellingen/profiel", null] }]);
+  assert.equal(keur([{ version: "1.6", date: "2026-12-01", changes: ["Zoeken is sneller."] }])[0].plek, undefined, "een oude versie zonder plek blijft leesbaar");
 });
 
 test("een versie die nog moet komen: niet bereikbaar, nog niet compleet, en daarna alle overgeslagen versies", async () => {

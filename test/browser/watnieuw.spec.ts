@@ -110,6 +110,23 @@ test("een teruggezette update staat bij Eerdere updates, met wat er zou verander
   await blok.locator("[data-update]").nth(1).click(); await venster.getByRole("button", { name: "Wat was er nieuw" }).click(); await expect(dlg.locator("h4")).toHaveText(["Versie 1.261", "Versie 1.260"]);
 });
 
+test("een zin met een scherm blijft leesbaar, en een oude versie zonder plek ook", async ({ page }) => {
+  await page.request.post("/__test/reset");
+  await page.route("**/api/watnieuw*", (r) => r.fulfill({ json: { cloud: "1.261", aantal: 2, meer: false, lijst: [
+    { versie: "1.261", datum: "2026-12-30", regels: ["Bij Profiel zie je wat je zelf anders koos."], plek: ["#instellingen/profiel"] },
+    { versie: "1.260", datum: "2026-12-29", regels: ["Zoeken is sneller."] },
+  ] } }));
+  await page.goto("/"); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click(); await expect(page.locator("#app")).toBeVisible();
+  await page.goto("/#instellingen/watnieuw");
+  const root = page.locator('section[data-sec="watnieuw"]');
+  await versie(page, "1.261").locator("summary").click();
+  await expect(versie(page, "1.261").locator(".wn-tekst")).toContainText("Bij Profiel zie je wat je zelf anders koos.");
+  await expect(versie(page, "1.261").locator(".wn-tekst")).not.toContainText("#instellingen/profiel");
+  await versie(page, "1.260").locator("summary").click();
+  await expect(versie(page, "1.260").locator(".wn-tekst")).toContainText("Zoeken is sneller.");
+  await expect(root.locator("details[data-versie]")).toHaveCount(2);
+});
+
 test("met de echte cloud: het log zit erin, ook op één losse server", async ({ page }) => {
   await page.request.post("/__test/reset"); await page.goto("/"); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click(); await expect(page.locator("#app")).toBeVisible();
   await page.goto("/#instellingen/hulp"); await page.locator('main a[href="#instellingen/watnieuw"]:visible').first().click(); const root = page.locator('section[data-sec="watnieuw"]'), rijen = root.locator("details[data-versie]");

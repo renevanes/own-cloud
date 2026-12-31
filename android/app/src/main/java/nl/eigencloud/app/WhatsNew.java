@@ -3,8 +3,6 @@ package nl.eigencloud.app;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
-import android.content.pm.PackageInfo;
-import android.content.pm.PackageManager;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -17,14 +15,11 @@ import nl.eigencloud.core.Bytes;
 import nl.eigencloud.core.Json;
 
 /**
- * "Wat is er nieuw": na een update één keer de wijzigingen sinds de versie die je eerder gebruikte. Het
- * wijzigingslog (changelog.json uit de repository) zit in de app; bij een nieuwe installatie toont hij niets.
+ * Het wijzigingslog van de app (changelog.json), voor het scherm Wat is er nieuw in je cloud. Na een update
+ * toont de app zelf geen venster meer: de korte lijst staat in de schermen van de cloud.
  */
 final class WhatsNew {
     private WhatsNew() {}
-
-    private static final String SEEN = "whatsnew.code";
-    private static final int VOLUIT = 5;
 
     /** Het wijzigingslog in de app, nieuwste eerst: [{version, date, changes[]}]. */
     static List<Object> log(Context c) {
@@ -45,21 +40,6 @@ final class WhatsNew {
             }
         }
         return out;
-    }
-
-    /** Bij openen: na een update eenmalig tonen wat er nieuw is. */
-    static void maybeShow(Activity a) {
-        long seen = Prefs.num(a, SEEN);
-        if (seen >= BuildConfig.VERSION_CODE) return;
-        Prefs.setNum(a, SEEN, BuildConfig.VERSION_CODE);
-        if (seen == 0 && freshInstall(a)) return;
-        // Alle versies die je hebt overgeslagen, de nieuwste vijf voluit; bij een update vanaf een app zonder deze functie alleen de nieuwste.
-        String lastSeen = Prefs.str(a, "whatsnew.version");
-        List<Object> nieuw = VersieLijst.sinds(log(a), lastSeen);
-        Prefs.setStr(a, "whatsnew.version", BuildConfig.VERSION_NAME);
-        if (nieuw.isEmpty()) return;
-        List<Object> show = nieuw.subList(0, Math.min(VOLUIT, nieuw.size()));
-        dialog(a, "Nieuw in versie " + BuildConfig.VERSION_NAME, show, show.size() > 1, nieuw.size() - show.size(), true);
     }
 
     /** Voor het scherm Wat is er nieuw in de webapp (web/features/watnieuw.js). */
@@ -100,14 +80,5 @@ final class WhatsNew {
         String d = Json.str(e, "date");
         if (d == null || !d.matches("\\d{4}-\\d{2}-\\d{2}")) return "";
         return " (" + LocalDate.parse(d).format(DateTimeFormatter.ofPattern("d MMMM yyyy", Taal.van(c).streek)) + ")";
-    }
-
-    private static boolean freshInstall(Context c) {
-        try {
-            PackageInfo pi = c.getPackageManager().getPackageInfo(c.getPackageName(), 0);
-            return pi.firstInstallTime == pi.lastUpdateTime;
-        } catch (PackageManager.NameNotFoundException e) {
-            return true;
-        }
     }
 }
