@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.404",
+    "date": "2026-12-31",
+    "changes": [
+      "Bij Kosten zie je de factuur van een aanbieder naast wat je cloud rekende.",
+      "Vaste kosten die steeds terugkomen, stelt je cloud voor. Toevoegen doe je zelf."
+    ],
+    "plek": [
+      "#instellingen/kosten",
+      null
+    ]
+  },
+  {
     "version": "1.403",
     "date": "2026-12-31",
     "changes": [
