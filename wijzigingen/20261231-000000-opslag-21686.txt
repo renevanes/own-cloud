@@ -1,3 +1,0 @@
-Je kiest nu zelf wanneer je cloud ruimte maakt op je servers: vanzelf, pas nadat je ja zegt, of helemaal niet. Bij eerst vragen krijg je hooguit één keer per week een melding, en alleen als er veel af kan
-Met de knop Ruimte maken doe je het meteen, op alle servers of op één. Je ziet eerst hoeveel er vrijkomt
-Per server kies je of hij meedoet. Je ziet er ook hoeveel er af is, en hoeveel terugkwam omdat je het opende
