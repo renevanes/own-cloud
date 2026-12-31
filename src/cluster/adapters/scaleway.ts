@@ -386,16 +386,22 @@ async function opslagprijzen(region: string): Promise<OpslagPrijzen> {
 export const SCW_GEEN_REKENING = "De sleutel van je cloud mag je verbruik bij Scaleway niet lezen. Maak daar bij IAM een policy voor deze sleutel, met BillingReadOnly voor je hele organisatie.";
 async function scalewayAccount(f: Record<string, string>, month: string): Promise<AccountCosts> {
   if (f.api) return { spent: null, balance: null };
-  const regels: { wat: string; bedrag: number }[] = [];
+  const regels: { wat: string; bedrag: number }[] = [], per = new Map<string, { id: string; naam: string; bedrag: number }>();
   for (let p = 1, klaar = false; !klaar && p <= 50; p++) {
     const r = await look(`${scwApi()}/billing/v2beta1/consumptions?project_id=${encodeURIComponent(f.projectId ?? "")}&billing_period=${month}&page=${p}&page_size=100`, { "x-auth-token": f.secretKey });
     if (r.status === 403) return { spent: null, balance: null, uitleg: SCW_GEEN_REKENING, magNiet: true };
     if (!good(r.status)) throw new Error(failText(r));
-    const l = (r.json?.consumptions ?? []) as { value?: { currency_code?: string; units?: number; nanos?: number }; product_name?: string; category_name?: string }[];
-    for (const x of l) if (x.value?.currency_code === "EUR") regels.push({ wat: `${x.product_name ?? ""} ${x.category_name ?? ""}`, bedrag: (Number(x.value.units) || 0) + (Number(x.value.nanos) || 0) / 1e9 });
+    const l = (r.json?.consumptions ?? []) as { value?: { currency_code?: string; units?: number; nanos?: number }; product_name?: string; category_name?: string; resource_name?: string; consumer_id?: string }[];
+    for (const x of l) if (x.value?.currency_code === "EUR") {
+      const bedrag = (Number(x.value.units) || 0) + (Number(x.value.nanos) || 0) / 1e9;
+      regels.push({ wat: `${x.product_name ?? ""} ${x.category_name ?? ""}`, bedrag });
+      const id = x.consumer_id || x.resource_name;
+      if (id) { const oud = per.get(id); per.set(id, { id, naam: x.resource_name || x.product_name || id, bedrag: (oud?.bedrag ?? 0) + bedrag }); }
+    }
     klaar = l.length < 100;
   }
-  return { ...telPosten(regels), balance: null };
+  const delen = [...per.values()].map((d) => ({ ...d, bedrag: Math.round(d.bedrag * 100) / 100 })).filter((d) => d.bedrag > 0).sort((a, b) => b.bedrag - a.bedrag);
+  return { ...telPosten(regels), ...(delen.length ? { delen } : {}), balance: null };
 }
 
 /** DNS-zone bekijken (Domains and DNS) en de rechten via IAM. */

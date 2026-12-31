@@ -185,7 +185,9 @@ export interface ServersCapability {
 }
 
 export interface Kostenpost { naam: string; bedrag: number }
-export interface AccountCosts { spent: number | null; balance: number | null; /** Het verbruik per soort (rekening.ts). */ posten?: Kostenpost[]; /** Waarom het er niet is, en wat eraan te doen is. */ uitleg?: string; /** Het ligt aan de rechten van de sleutel. Het scherm Aanbieders zegt dat meteen bij het invullen. */ magNiet?: boolean }
+/** Eén server of opslagplek, zoals de aanbieder die noemt. */
+export interface Kostendeel { id: string; naam: string; bedrag: number }
+export interface AccountCosts { spent: number | null; balance: number | null; /** Het verbruik per soort (rekening.ts). */ posten?: Kostenpost[]; /** Per onderdeel, als de aanbieder dat geeft. */ delen?: Kostendeel[]; /** Wat de aanbieder zelf verwacht voor het einde van deze maand. */ verwacht?: number | null; /** Waarom het er niet is, en wat eraan te doen is. */ uitleg?: string; /** Het ligt aan de rechten van de sleutel. Het scherm Aanbieders zegt dat meteen bij het invullen. */ magNiet?: boolean }
 
 /** Prijzen per GB per maand per soort opslag (lagen.ts), en per GB die eruit gaat of uit het archief komt. Wat ontbreekt is niet gevonden. */
 export interface OpslagPrijzen { gewoon?: number; zuinig?: number; archief?: number; verkeer?: number; ophalen?: number }

@@ -97,12 +97,31 @@ async function ovhAccount(f: Record<string, string>, month: string): Promise<Acc
 }
 async function ovhVerbruik(f: Record<string, string>, month: string): Promise<AccountCosts> {
   const c = new OvhClient(f as never), p = `/cloud/project/${encodeURIComponent(f.projectId ?? "")}/usage`, lees = async (pad: string) => (await c.call("GET", pad)).json;
-  if (month === new Date().toISOString().slice(0, 7)) return { ...telPosten(ovhBedragen(await lees(`${p}/current`))), balance: null };
+  if (month === new Date().toISOString().slice(0, 7)) {
+    const nu = await lees(`${p}/current`), delen = ovhDelen(nu);
+    // Hun eigen verwachting voor het einde van de maand. Lukt die vraag niet, dan blijft het verbruik staan.
+    const eind = await lees(`${p}/forecast`).catch(() => null), verwacht = ovhPrijs(eind?.totalPrice);
+    return { ...telPosten(ovhBedragen(nu)), ...(delen.length ? { delen } : {}), ...(verwacht !== null ? { verwacht } : {}), balance: null };
+  }
   const lijst = (await lees(`${p}/history?from=${month}-01T00:00:00Z&to=${eindeMaand(month)}T00:00:00Z`)) as { id: string; period?: { from?: string } }[];
   const deze = lijst.filter((x) => x.period?.from?.startsWith(month));
   if (!deze.length) return { spent: null, balance: null };
   const alles = await Promise.all(deze.map((x) => lees(`${p}/history/${encodeURIComponent(x.id)}`)));
-  return { ...telPosten(alles.flatMap((x) => ovhBedragen(x))), balance: null };
+  const delen = alles.flatMap((x) => ovhDelen(x));
+  return { ...telPosten(alles.flatMap((x) => ovhBedragen(x))), ...(delen.length ? { delen } : {}), balance: null };
+}
+
+const ovhPrijs = (t: unknown) => (typeof t === "number" ? t : t && typeof t === "object" && (!(t as { currencyCode?: string }).currencyCode || (t as { currencyCode?: string }).currencyCode === "EUR") && typeof (t as { value?: number }).value === "number" ? (t as { value: number }).value : null);
+/** Per server, uit de details van het verbruik. Het bedrag van de groep zelf telt hier niet mee: dat zit al in de soorten. */
+function ovhDelen(x: unknown): { id: string; naam: string; bedrag: number }[] {
+  const inst = (x as { hourlyUsage?: { instance?: { reference?: string; details?: { instanceId?: string; totalPrice?: unknown }[] }[] } })?.hourlyUsage?.instance ?? [];
+  const per = new Map<string, { id: string; naam: string; bedrag: number }>();
+  for (const i of inst) for (const d of i.details ?? []) {
+    if (!d.instanceId) continue;
+    const bedrag = ovhPrijs(d.totalPrice); if (bedrag === null || !(bedrag > 0)) continue;
+    const oud = per.get(d.instanceId); per.set(d.instanceId, { id: d.instanceId, naam: i.reference || d.instanceId, bedrag: (oud?.bedrag ?? 0) + bedrag });
+  }
+  return [...per.values()].map((d) => ({ ...d, bedrag: Math.round(d.bedrag * 100) / 100 }));
 }
 
 /** Huur je je cloud bij een Dienst, dan staat in de velden zijn adres: de servers lopen dan via hem (ovhdienst.ts). */

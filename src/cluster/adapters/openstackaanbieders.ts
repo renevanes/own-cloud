@@ -69,7 +69,7 @@ export const infomaniak: ProviderAdapter = {
   id: "infomaniak", name: "Infomaniak", owner: "Infomaniak Network SA (Zwitserland)", home: "CH", signupUrl: "https://www.infomaniak.com/en/hosting/public-cloud",
   keyHelp: "Infomaniak Manager → Public Cloud → je project → OpenStack access → Add a new user access. De naam van het project begint met PCP-, die van de gebruiker met PCU-.",
   fields: [{ key: "project", label: "Naam van het project", placeholder: "Bijvoorbeeld PCP-ABC1234" }, { key: "username", label: "Gebruikersnaam", placeholder: "Bijvoorbeeld PCU-ABC1234" }, { key: "password", label: "Wachtwoord van die gebruiker", secret: true }],
-  servers: openstackServers(INFOMANIAK),
+  servers: { ...openstackServers(INFOMANIAK), accountUitleg: "Infomaniak kan bedragen laten lezen met de rol reader. Je cloud rekent het nu zelf uit." },
   storage: {
     name: "Infomaniak Object Storage", regions: [{ id: "dc3-a", label: "Genève", country: "CH", endpoint: "https://s3.pub1.infomaniak.cloud" }, { id: "dc4-a", label: "Genève 2", country: "CH", endpoint: "https://s3.pub2.infomaniak.cloud" }],
     maakSleutel: s3Sleutel(INFOMANIAK),
@@ -96,7 +96,7 @@ export const elastx: ProviderAdapter = {
   id: "elastx", name: "Elastx", owner: "Elastx AB (Zweden)", home: "SE", signupUrl: "https://elastx.se/en/openstack/pricing",
   keyHelp: "ops.elastx.cloud → Identity → Application Credentials → Create Application Credential. Kopieer het ID en het geheim.",
   fields: SLEUTEL,
-  servers: openstackServers({ id: "elastx", naam: "Elastx", adres: () => "https://ops.elastx.cloud:5000/v3", inlog: metSleutel, plekken: [plek("se-sto", "Stockholm", "SE")], zwevend: true }),
+  servers: { ...openstackServers({ id: "elastx", naam: "Elastx", adres: () => "https://ops.elastx.cloud:5000/v3", inlog: metSleutel, plekken: [plek("se-sto", "Stockholm", "SE")], zwevend: true }), accountUitleg: "Elastx geeft bedragen door, ongeveer vier uur later. Je cloud rekent het nu zelf uit." },
 };
 
 /** Prijslijst in euro van 18 september 2026, per maand zonder btw. Bij b2 zit geen schijf; daar is 25 GB snelle schijf bij opgeteld. */

@@ -274,6 +274,15 @@ export async function upcloudPrices(f: Record<string, string>, zone: string): Pr
   return out;
 }
 
+/** Per server en opslagplek, uit de blokken met `resources` (developers.upcloud.com/1.3/3-accounts). */
+function upcloudDelen(x: unknown, uit: { id: string; naam: string; bedrag: number }[] = []): { id: string; naam: string; bedrag: number }[] {
+  if (!x || typeof x !== "object") return uit;
+  const o = x as { resources?: { resource_id?: string; amount?: number; details?: { plan?: string }[] }[] };
+  if (Array.isArray(o.resources)) for (const r of o.resources) if (r.resource_id && typeof r.amount === "number" && r.amount > 0) uit.push({ id: r.resource_id, naam: r.details?.[0]?.plan || r.resource_id, bedrag: Math.round(r.amount * 100) / 100 });
+  for (const v of Object.values(x)) upcloudDelen(v, uit);
+  return uit;
+}
+
 /** GET /account: `credits` in centen. GET /account/billing/summary/<maand>: het verbruik in de munt van het account. */
 async function upcloudAccount(f: Record<string, string>, month: string): Promise<AccountCosts> {
   if (f.api) return { spent: null, balance: null }; // het account van een Dienst is niet van deze cloud
@@ -284,9 +293,10 @@ async function upcloudAccount(f: Record<string, string>, month: string): Promise
   const euro = good(b.status) && bill?.currency === "EUR" && typeof bill.total_amount === "number";
   // Per soort (servers, opslag, …) een blok met eigen total_amount.
   const delen = euro ? Object.entries(bill as Record<string, { total_amount?: unknown }>).flatMap(([wat, x]) => (typeof x?.total_amount === "number" ? [{ wat, bedrag: x.total_amount }] : [])) : [];
+  const stukken = euro ? upcloudDelen(bill) : [];
   return {
     balance: good(a.status) && typeof credits === "number" ? Math.round(credits) / 100 : null,
-    spent: euro ? Math.round(bill.total_amount * 100) / 100 : null, posten: telPosten(delen).posten,
+    spent: euro ? Math.round(bill.total_amount * 100) / 100 : null, posten: telPosten(delen).posten, ...(stukken.length ? { delen: stukken } : {}),
     ...(b.status === 401 || b.status === 403 ? { uitleg: "De sleutel van je cloud mag je verbruik bij UpCloud niet lezen. Maak het token met je hoofdaccount daar, of geef het subaccount toegang tot de facturen.", magNiet: true } : {}),
   };
 }

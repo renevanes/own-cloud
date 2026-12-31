@@ -139,7 +139,7 @@ export const ionos: ProviderAdapter = {
     fetchSizes: async () => ionosMaten(),
     schijf: { kies: true, prijsGb: PRIJS.schijf * DERTIG },
     fetchBij: async () => Math.round((PRIJS.adres + 25 * PRIJS.schijf) * DERTIG * 100) / 100,
-    accountUitleg: "IONOS laat je verbruik alleen in het eigen controlepaneel zien. Je cloud rekent het daarom zelf uit.",
+    accountUitleg: "IONOS kan verbruik en facturen laten lezen. Of jouw sleutel dat mag, is niet zeker. Je cloud rekent het daarom zelf uit.",
     check: controle,
   },
   storage: {
