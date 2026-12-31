@@ -11,7 +11,6 @@ import { adresHtml } from "./profieladres.js";
 import { createSchuiven, eur } from "./profielschuiven.js";
 import { createVerschil } from "./profielterug.js";
 
-const MEER = ["opslag", "telefoon", "snel", "ruim"];
 const LAAG = { gewoon: (x) => `Gewoon: ${x}`, zuinig: (x) => `Goedkoper: ${x}`, archief: (x) => `Archief: ${x}` };
 const gb = (b) => (b >= 1e9 ? `${(b / 1e9).toLocaleString("nl-NL", { maximumFractionDigits: 1 })} GB` : `${Math.round(b / 1e6)} MB`);
 const moment = (ts) => new Date(ts).toLocaleString("nl-NL", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
@@ -98,7 +97,7 @@ export function createProfiel({ api, esc, section, me, houdBij }) {
       ${v ? `<h3 data-state="${bezig ? "Bezig" : ietsTeDoen(p.plan) ? "Er is iets te doen" : p.plan ? "Alles goed" : "Lukt niet"}">Advies</h3>${advies()}${v.beslist ? `<p><a href="#instellingen/meebeslissen">${v.beslist === 2 ? "Je opslag aanzetten, en zien hoe het ermee gaat" : "Je telefoon koppelen, en zien hoe vaak hij bereikbaar is"}</a></p>` : ""}` : ""}
       ${p.gevolgen ? `<h3>Wat dit betekent</h3>${gevolgen(p.gevolgen)}<p><a href="#instellingen/thuiskopie">Een eigen kopie, op je telefoon of thuis</a></p>` : ""}
       <h3 data-state="${v ? esc(g.naam) : ""}">Kies een profiel</h3>
-      ${keuzes(p.profielen.filter((x) => !MEER.includes(x.id)))}<details class="fold" data-nofold ${MEER.includes(v?.profiel) ? "open" : ""}><summary>Meer profielen</summary>${keuzes(p.profielen.filter((x) => MEER.includes(x.id)))}</details>
+      ${keuzes(p.profielen)}
       ${v && p.eisen ? `<h3 data-state="${eisAnders || esc(g.naam)}">Eisen aan aanbieders</h3>${eisen.html(p)}<div class="row wrap"><button type="button" class="ghost" data-eisen ${bezig ? "disabled" : ""}>Eisen aanpassen</button><a href="#instellingen/beoordeling">Alle beoordelingen</a></div>` : ""}
       ${p.aanbieders?.length ? `<h3 data-state="${wie.stand(p.aanbieders)}">Aanbieders</h3>${wie.html(p.aanbieders, bezig)}` : ""}
       ${v ? `<h3 data-state="${p.ruimte === "uit" ? "Uit" : p.ruimte === "vraag" ? "Eerst vragen" : oud() ? "Aan" : "Uit"}">Oude bestanden</h3>${bestanden()}` : ""}

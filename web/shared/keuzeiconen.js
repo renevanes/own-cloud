@@ -83,7 +83,7 @@ export const TEKENS = {
   toetsen: ["Losse letters als sneltoets"],
 
   // Telefoon, computer en assistent
-  telefoon: ["Android-app", "Telefoons", "Reserve met je telefoon", "iPhone of iPad", "Op je telefoon", "Alleen op dit apparaat", "App verbinden met deze cloud", "Inloggen met je telefoon", "Op je telefoon en computer", "Zo installeer je het profiel", "Knop achter de naam", "Telefoons en computers", "Een ander sloot je toestel af", "Keukenscherm", "App", "Andere apparaten", "Op deze telefoon", "Oproepkracht", "Vergeten toestellen afsluiten"],
+  telefoon: ["Android-app", "Telefoons", "iPhone of iPad", "Op je telefoon", "Alleen op dit apparaat", "App verbinden met deze cloud", "Inloggen met je telefoon", "Op je telefoon en computer", "Zo installeer je het profiel", "Knop achter de naam", "Telefoons en computers", "Een ander sloot je toestel af", "Keukenscherm", "App", "Andere apparaten", "Op deze telefoon", "Oproepkracht", "Vergeten toestellen afsluiten"],
   computer: ["Deze computer", "Op je computer", "Meldingen op deze computer", "Toestellen", "Andere programma's", "Al ingesteld", "Instellingen vanzelf vinden", "Op een Raspberry Pi", "Andere mail- en agendaprogramma's", "Een map op je computer", "Apparaten en programma's"],
   offline: ["Op dit apparaat bewaren, om zonder internet te lezen", "Wat je offline bewaart", "Je cloud is of was niet bereikbaar", "Wat je bewaart", "Als jouw internet uitvalt"],
   assistent: ["Je eigen assistent", "Wat hij klaarzet", "Zwevend icoon", "Laten zien welke mail op je antwoord wacht", "Een voorstel is", "Nieuwer model voor de assistent", "Je eigen AI"],
@@ -109,7 +109,7 @@ export const TEKENS = {
   wolk: ["Je cloud", "Je hele cloud", "In je cloud", "Aanbieder", "Aanbieders", "Clouds", "Per aanbieder", "Vergelijk aanbieders", "Wat je cloud zelf doet", "Mail, agenda, contacten, foto's en bestanden", "Je clouds", "Van wie hangt het af?", "In een andere cloud of dienst", "In deze cloud"],
   server: ["Servers", "Servers en software", "Je servers", "Je servers en back-ups", "Wat elke machine nodig heeft", "Welke servers", "Drukte en grenzen", "Je server", "Servers en netwerk", "Servers en mail", "Servers en back-ups", "Reserve", "Servertypes en prijzen", "Vraagt het toch om servers?", "Wat wil je hebben?"],
   plek: ["Plekken", "Plek", "Waar", "Waar het terechtkomt", "Waar staat je auto?", "Vervoerder", "Advies over waar je cloud draait", "Waar komt dit terecht?", "Waar komt het", "Waar het bewaard wordt", "Wat gaat waar", "Waar het nu staat", "Waar?", "Locaties"],
-  opslag: ["Opslag", "Je opslag", "Reserve met je opslag", "Andere opslag", "Opslag per persoon", "Ruimte", "Ruimte op je servers", "Schijf per server", "Veel ruimte", "Waar het aan opgaat", "Je opslag raakt vol"],
+  opslag: ["Opslag", "Je opslag", "Andere opslag", "Opslag per persoon", "Ruimte", "Ruimte op je servers", "Schijf per server", "Waar het aan opgaat", "Je opslag raakt vol"],
   koud: ["Diep archief"],
   lagen: ["Slim bewaren", "Werkopslag voor je archief"],
   pakket: ["Inpakken op je server", "Ook inpakken in je back-ups", "Software", "Updates", "Apps"],
@@ -126,7 +126,7 @@ export const TEKENS = {
   verhuis: ["Verhuizen", "Overstappen", "Waar moet het heen", "Omgeving", "Je mail en bestanden zijn overgezet", "Je bedrijf overzetten", "Leveren"],
   meter: ["Snelheid", "Hoe we meten", "Hoe streng"],
   minder: ["Kleinere servers"],
-  recht: ["Goede balans", "Telt ook mee", "Van punten naar een score", "Scheidsrechter", "Meebeslissen", "Wie beslist mee bij een storing", "Meer profielen"],
+  recht: ["Goede balans", "Telt ook mee", "Van punten naar een score", "Scheidsrechter", "Meebeslissen", "Wie beslist mee bij een storing"],
   spaarpot: ["Zuinig", "Oude bestanden meteen goedkoop"],
   munt: ["Allergoedkoopst"],
   altijd: ["Altijd bereikbaar"],

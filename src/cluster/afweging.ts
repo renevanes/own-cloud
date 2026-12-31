@@ -49,15 +49,17 @@ export const TREDEN: { id: Trede; naam: string; opties: string[] }[] = [
 export const PROFIELEN: { id: string; naam: string; uitleg: string; aanrader?: boolean; v: Pick<Voorkeur, Trede> }[] = [
   { id: "goedkoopst", naam: "Allergoedkoopst", uitleg: "Van alles één: één server en één back-up. Dit is het goedkoopst, maar je loopt het meeste risico. Gaan die twee tegelijk stuk, dan ben je alles kwijt.", v: { uitval: 0, beslist: 0, kopie: 0, eigendom: 0, prijs: 0, rust: 0, backup: 0, opslag: 0, kracht: 0, ruimte: 0, kleiner: 1 } },
   { id: "zuinig", naam: "Zuinig", uitleg: "Eén server op de goedkoopste plek, en twee back-ups. Valt je server uit, dan ben je even offline en komt alles terug uit je back-up.", v: { uitval: 0, beslist: 0, kopie: 1, eigendom: 0, prijs: 0, rust: 0, backup: 0, opslag: 3, kracht: 0, ruimte: 0, kleiner: 1 } },
-  { id: "telefoon", naam: "Reserve met je telefoon", uitleg: "Twee servers, en je telefoon beslist mee in plaats van een derde server. Dat is de goedkoopste reserve. Valt je hoofdserver uit terwijl je telefoon uit staat, dan ligt je cloud stil tot een van de twee terug is.", v: { uitval: 1, beslist: 1, kopie: 1, eigendom: 1, prijs: 0, rust: 1, backup: 1, opslag: 3, kracht: 0, ruimte: 0, kleiner: 1 } },
-  { id: "opslag", naam: "Reserve met je opslag", uitleg: "Twee servers, en je eigen opslag beslist mee in plaats van een derde server. Daar hoeft geen telefoon voor aan te staan. Je cloud test eerst of je opslag dit goed kan.", v: { uitval: 1, beslist: 2, kopie: 1, eigendom: 1, prijs: 0, rust: 1, backup: 1, opslag: 3, kracht: 0, ruimte: 0, kleiner: 1 } },
   { id: "voordelig", naam: "Voordelig met reserve", uitleg: "Een reserve die het overneemt, voor de laagste prijs.", v: { uitval: 1, beslist: 0, kopie: 1, eigendom: 1, prijs: 0, rust: 1, backup: 1, opslag: 3, kracht: 0, ruimte: 0, kleiner: 1 } },
   { id: "gewoon", naam: "Goede balans", uitleg: "Een reserve in een andere stad, en geen eigenaar uit de VS of China. Een betere plek mag iets kosten.", aanrader: true, v: { uitval: 2, beslist: 0, kopie: 2, eigendom: 1, prijs: 1, rust: 1, backup: 1, opslag: 2, kracht: 0, ruimte: 0, kleiner: 0 } },
   { id: "veilig", naam: "Extra veilig", uitleg: "Alleen aanbieders die helemaal Europees zijn. Je back-up wordt vaker gemaakt en getest.", v: { uitval: 2, beslist: 0, kopie: 2, eigendom: 2, prijs: 2, rust: 1, backup: 2, opslag: 1, kracht: 0, ruimte: 0, kleiner: 0 } },
   { id: "altijd", naam: "Altijd bereikbaar", uitleg: "Verdeeld over drie clouds van verschillende aanbieders. Valt er een helemaal uit, dan draait de jouwe door.", v: { uitval: 4, beslist: 0, kopie: 2, eigendom: 1, prijs: 2, rust: 1, backup: 2, opslag: 0, kracht: 0, ruimte: 0, kleiner: 0 } },
-  { id: "snel", naam: "Snel", uitleg: "Servers met meer processors en geheugen, voor veel gebruikers, gezichten herkennen en de assistent. Met een reserve in een andere stad.", v: { uitval: 2, beslist: 0, kopie: 2, eigendom: 1, prijs: 1, rust: 1, backup: 1, opslag: 1, kracht: 2, ruimte: 0, kleiner: 0 } },
-  { id: "ruim", naam: "Veel ruimte", uitleg: "Servers met een grote schijf, zodat veel foto's en bestanden direct openen. Met een reserve in een andere stad.", v: { uitval: 2, beslist: 0, kopie: 2, eigendom: 1, prijs: 1, rust: 1, backup: 1, opslag: 1, kracht: 0, ruimte: 2, kleiner: 0 } },
 ];
+/** Profielen die er niet meer zijn. Wie ze koos, ziet het dichtstbijzijnde; zijn eigen waarden blijven, en wat afwijkt staat als aanpassing. */
+export const VERDWENEN: Record<string, string> = { telefoon: "voordelig", opslag: "voordelig", snel: "gewoon", ruim: "gewoon" };
+/** Een bekend profiel, of het dichtstbijzijnde als het oude er niet meer is. Onbekend, zoals Behoudend, wordt de aanrader. */
+export const profielId = (id: string) => PROFIELEN.some((p) => p.id === id) ? id : VERDWENEN[id] ?? PROFIELEN.find((p) => p.aanrader)!.id;
+/** Wat een scherm nog mag sturen: de zes, en de oude namen tot iedereen de nieuwe versie heeft. */
+export const PROFIEL_IDS = [...PROFIELEN.map((p) => p.id), ...Object.keys(VERDWENEN)];
 
 /** Wat een server met je gegevens minstens heeft, per trede van `kracht` en `ruimte` (GB). */
 export const KRACHT = [{ cpus: 0, ram: 0 }, { cpus: 2, ram: 4 }, { cpus: 4, ram: 8 }, { cpus: 8, ram: 16 }];

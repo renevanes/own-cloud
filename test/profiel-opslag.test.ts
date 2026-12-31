@@ -29,7 +29,7 @@ test("hoeveel het helpt: alleen op een derde plek werkt je cloud door als een st
 const STEDEN = [["scaleway", "Amsterdam", "NL", 12, 8], ["scaleway", "Parijs", "FR", 12, 8], ["hetzner", "Neurenberg", "DE", 6, 5], ["hetzner", "Helsinki", "FI", 6, 5], ["upcloud", "Frankfurt", "DE", 16, 9]] as const;
 const aanbod: Kandidaat[] = STEDEN.flatMap(([provider, stad, country, d, g]) => (["data", "witness"] as const).map((kind) => ({ kind, provider, naam: provider, region: stad.toLowerCase(), stad, country, size: "s", bedrag: kind === "data" ? d : g, oordeel: "europees" })));
 const server = (nodeId: string, kind: "data" | "witness", stad: string): Staat => ({ ...aanbod.find((x) => x.stad === stad && x.kind === kind)!, nodeId, vast: false });
-const keuze = (w: Partial<Voorkeur> = {}): Voorkeur => ({ profiel: "opslag", ...PROFIELEN.find((p) => p.id === "opslag")!.v, max: null, zelf: false, ...w });
+const keuze = (w: Partial<Voorkeur> = {}): Voorkeur => ({ profiel: "voordelig", ...PROFIELEN.find((p) => p.id === "voordelig")!.v, beslist: 2, max: null, zelf: false, ...w });
 const doe = (v: Voorkeur, staat: Staat[], opslag?: Opslagstand) => weeg(v, aanbod, staat, 1, undefined, undefined, opslag)!;
 const soorten = (p: { servers: { kind: string }[] }) => p.servers.map((s) => s.kind).sort().join();
 const DRIE = [server("n1", "data", "Neurenberg"), server("n2", "data", "Helsinki"), server("n3", "witness", "Amsterdam")], VER = [O("ovh", "Gravelines")], KLAAR = { aan: true, klaar: true, plekken: VER };

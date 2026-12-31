@@ -90,14 +90,14 @@ test("snelheid en ruimte: een te kleine server wordt vervangen, onbekend niet, e
   const maten = (["scaleway", "hetzner"] as const).flatMap((id) => aanbod([id]).flatMap((k) => (k.kind === "witness" ? [k] : [{ ...k, cpus: 1, ram: 2, schijf: 25 }, { ...k, size: "m", cpus: 4, ram: 8, schijf: 80, bedrag: k.bedrag * 3 }, { ...k, size: "l", cpus: 2, ram: 4, schijf: 160, bedrag: k.bedrag * 2 }])));
   const nu = [server("n1", "data", "scaleway", "Amsterdam", { cpus: 1, ram: 1.9, schijf: 24 })];
   const doe = (id: string, w = {}, s: Staat[] = nu) => weeg(keuze(id, w), maten, s, 0)!, data = (p: Plan) => p.servers.filter((s) => s.kind === "data");
-  const snel = doe("snel"), ruim = doe("ruim");
+  const snel = doe("gewoon", { kracht: 2 }), ruim = doe("gewoon", { ruimte: 2 });
   assert.ok(data(snel).every((s) => s.cpus === 4 && s.ram === 8)); assert.deepEqual(snel.weg.map((s) => s.nodeId), ["n1"]); assert.equal(snel.nodig, true); assert.match(snel.waarom.join(" "), /grotere server/);
   assert.ok(data(ruim).every((s) => s.schijf === 160)); assert.ok(data(doe("gewoon")).some((s) => s.nodeId === "n1"), "zonder die keuze blijft hij staan");
-  assert.ok(doe("snel", {}, [server("n1", "data", "scaleway", "Amsterdam")]).servers.some((s) => s.nodeId === "n1"), "onbekende maat: niet vervangen");
-  const vast = doe("snel", {}, [{ ...nu[0], vast: true }]); assert.deepEqual(vast.weg, []); assert.match(vast.letOp.join(" "), /kleiner dan je wilt/);
+  assert.ok(doe("gewoon", { kracht: 2 }, [server("n1", "data", "scaleway", "Amsterdam")]).servers.some((s) => s.nodeId === "n1"), "onbekende maat: niet vervangen");
+  const vast = doe("gewoon", { kracht: 2 }, [{ ...nu[0], vast: true }]); assert.deepEqual(vast.weg, []); assert.match(vast.letOp.join(" "), /kleiner dan je wilt/);
   for (const p of [snel, ruim]) {
     const daarna = p.servers.map((s, i) => ({ ...s, oordeel: A[s.provider][1], nodeId: s.nodeId ?? `m${i}`, vast: false, ...(s.kind === "data" ? { ram: s.ram! * 0.95, schijf: s.schijf! * 0.95 } : {}) }));
-    assert.equal(kenmerk(doe(p === snel ? "snel" : "ruim", {}, daarna)), "", "een server meet zelf iets minder dan beloofd");
+    assert.equal(kenmerk(doe("gewoon", p === snel ? { kracht: 2 } : { ruimte: 2 }, daarna)), "", "een server meet zelf iets minder dan beloofd");
   }
 });
 
@@ -110,7 +110,7 @@ test("kleiner: alleen wie dat goed vindt krijgt een kleinere server, en daarna i
   assert.deepEqual([klein.erbij.length, klein.weg.length, klein.bedrag, klein.nodig], [1, 1, 12, false]);
   assert.match(klein.waarom.join(" "), /kleinere server.*€ 28,00/); assert.equal(klein.vanzelf, null);
   assert.equal(kenmerk(doe("zuinig", {}, klein.servers.map((s, i) => ({ ...s, nodeId: `x${i}`, vast: false, oordeel: "europees", ram: 1.9 })))), "");
-  assert.ok(doe("snel").servers.filter((s) => s.kind === "data").every((s) => s.ram! >= 7), "wie snel kiest krijgt nooit de kleine");
+  assert.ok(doe("gewoon", { kracht: 2 }).servers.filter((s) => s.kind === "data").every((s) => s.ram! >= 7), "wie snellere servers kiest krijgt nooit de kleine");
   // Elk profiel is te kiezen vanaf elk ander profiel, en brengt je waar je vanaf het begin ook zou uitkomen.
   for (const { id: van } of PROFIELEN) for (const { id: naar } of PROFIELEN) {
     const daar = doe(van).servers.map((s, i) => ({ ...s, nodeId: s.nodeId ?? `v${i}`, vast: false, oordeel: "europees" }));
@@ -160,6 +160,23 @@ test("wie het verdwenen profiel Behoudend koos, houdt dezelfde voorkeuren", asyn
   const oud = { uitval: 2, eigendom: 1, prijs: 1, rust: 2, backup: 1, opslag: 1, max: 30, zelf: true };
   const v = voorkeur({ getSetting: () => JSON.stringify({ profiel: "behoudend", ...oud }) } as never);
   assert.deepEqual(v, { profiel: "gewoon", ...oud, beslist: 0, kopie: 2, kracht: 0, ruimte: 0, kleiner: 0, eisen: {} });
+});
+
+test("wie een verdwenen profiel koos, ziet het dichtstbijzijnde en houdt zijn waarden", async () => {
+  await import("../src/server.js");
+  const { voorkeur } = await import("../src/cluster/profiel.js");
+  const { PROFIELEN } = await import("../src/cluster/afweging.js");
+  assert.deepEqual(PROFIELEN.map((p) => p.id), ["goedkoopst", "zuinig", "voordelig", "gewoon", "veilig", "altijd"]);
+  const oud = {
+    telefoon: { uitval: 1, beslist: 1, kopie: 1, eigendom: 1, prijs: 0, rust: 1, backup: 1, opslag: 3, kracht: 0, ruimte: 0, kleiner: 1 },
+    opslag: { uitval: 1, beslist: 2, kopie: 1, eigendom: 1, prijs: 0, rust: 1, backup: 1, opslag: 3, kracht: 0, ruimte: 0, kleiner: 1 },
+    snel: { uitval: 2, beslist: 0, kopie: 2, eigendom: 1, prijs: 1, rust: 1, backup: 1, opslag: 1, kracht: 2, ruimte: 0, kleiner: 0 },
+    ruim: { uitval: 2, beslist: 0, kopie: 2, eigendom: 1, prijs: 1, rust: 1, backup: 1, opslag: 1, kracht: 0, ruimte: 2, kleiner: 0 },
+  };
+  for (const [was, wordt] of [["telefoon", "voordelig"], ["opslag", "voordelig"], ["snel", "gewoon"], ["ruim", "gewoon"]] as const) {
+    const v = voorkeur({ getSetting: () => JSON.stringify({ profiel: was, ...oud[was], max: 30, zelf: false }) } as never)!;
+    assert.equal(v.profiel, wordt, was); assert.deepEqual({ uitval: v.uitval, beslist: v.beslist, kopie: v.kopie, eigendom: v.eigendom, prijs: v.prijs, rust: v.rust, backup: v.backup, opslag: v.opslag, kracht: v.kracht, ruimte: v.ruimte, kleiner: v.kleiner }, oud[was], was);
+  }
 });
 
 test("gevolgen in het Engels, ook de korte", () => {

@@ -112,7 +112,7 @@ Het staat uit tot de eigenaar een telefoon koppelt bij Meebeslissen.
   antwoord daar meteen uit. Zo werkt het ook achter elke router, en hoeft de telefoon niet wakker te blijven.
 - **Wat hij mag.** Hij krijgt een eigen sleutel die alleen voor deze lijn werkt; de servers bewaren er een hash van. De clustersleutel krijgt hij nooit. Weghalen bij Meebeslissen, of het
   toestel afsluiten bij Toestellen, maakt de sleutel meteen waardeloos.
-- **In Profiel** is het de trede `beslist`, en het profiel "Reserve met je telefoon". Staat er al een scheidsrechter, dan blijft die tot de telefoon 24 uur gemeten is en minstens 90% van de
+- **In Profiel** is het de trede `beslist`: je telefoon in plaats van een derde server. Wie eerder het profiel "Reserve met je telefoon" koos, ziet Voordelig met reserve, met de telefoon als aanpassing. Staat er al een scheidsrechter, dan blijft die tot de telefoon 24 uur gemeten is en minstens 90% van de
   tijd bereikbaar was. Hem weghalen gebeurt nooit vanzelf. Met drie clouds (de zwaarste trede bij uitval) beslist altijd een server mee.
 - **De app** (`ScheidsDienst.java`, regels in `android/core`: `Scheidsrechter` en `ScheidsLijn`) draait als dienst op de voorgrond met een stille regel in de meldingen. Voor de slaapstand is de
   uitzondering op het batterijbeheer nodig; de app vraagt die na het koppelen. Een server in huis vraagt vanaf Android 17 ook toestemming voor je thuisnetwerk.
@@ -140,7 +140,7 @@ aanbieder een pakket zonder derde server neemt (BROKER.md, *Een pakket zonder de
   antwoord, dan werkt alles door en neemt de reserve het zolang niet vanzelf over.
 - **Weinig schrijven.** In rust leest elke server één keer per minuut en wordt er hooguit eens per uur geschreven; in opslag met een slot blijft elke versie namelijk staan. Alleen als de
   reserve stil is schrijft de hoofdserver vaker, om de leiding te houden.
-- **In Profiel** is het de derde keuze van de trede `beslist`, en het profiel "Reserve met je opslag". Staat er al een scheidsrechter, dan blijft die tot de opslag klaarstaat, en hij gaat nooit
+- **In Profiel** is het de derde keuze van de trede `beslist`: je eigen opslag in plaats van een derde server. Wie eerder het profiel "Reserve met je opslag" koos, ziet Voordelig met reserve, met de opslag als aanpassing. Staat er al een scheidsrechter, dan blijft die tot de opslag klaarstaat, en hij gaat nooit
   vanzelf weg. Kan de opslag niet leveren wat je bij uitval wilt, dan rekent Profiel gewoon met een derde server.
 - **Tests**: `test/opslag-stem.test.ts` (de regels en de proef, met opslag die het fout doet), `test/opslag-verkiezing.test.ts` (toeval: servers en opslag die wegvallen, traag zijn of
   afgesneden raken), `test/opslag-cloud.test.ts` (echte servers), `test/profiel-opslag.test.ts` (plek en advies). Alleen tegen nagebootste opslag, nog niet bij een echte aanbieder.

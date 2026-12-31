@@ -8,7 +8,7 @@ import { blijftWerken, gevolgenVan, telefoonPlek, uitval, type Plek } from "../s
 const STEDEN = [["scaleway", "Amsterdam", "NL", 12, 8], ["scaleway", "Parijs", "FR", 12, 8], ["hetzner", "Neurenberg", "DE", 6, 5], ["hetzner", "Helsinki", "FI", 6, 5], ["upcloud", "Frankfurt", "DE", 16, 9]] as const;
 const aanbod: Kandidaat[] = STEDEN.flatMap(([provider, stad, country, d, g]) => (["data", "witness"] as const).map((kind) => ({ kind, provider, naam: provider, region: stad.toLowerCase(), stad, country, size: "s", bedrag: kind === "data" ? d : g, oordeel: "europees" })));
 const server = (nodeId: string, kind: "data" | "witness", stad: string): Staat => ({ ...aanbod.find((x) => x.stad === stad && x.kind === kind)!, nodeId, vast: false });
-const keuze = (w: Partial<Voorkeur> = {}): Voorkeur => ({ profiel: "telefoon", ...PROFIELEN.find((p) => p.id === "telefoon")!.v, max: null, zelf: false, ...w });
+const keuze = (w: Partial<Voorkeur> = {}): Voorkeur => ({ profiel: "voordelig", ...PROFIELEN.find((p) => p.id === "voordelig")!.v, beslist: 1, max: null, zelf: false, ...w });
 const doe = (v: Voorkeur, staat: Staat[], telefoon?: { gekoppeld: boolean; klaar: boolean }) => weeg(v, aanbod, staat, 1, undefined, telefoon)!;
 const soorten = (p: { servers: { kind: string }[] }) => p.servers.map((s) => s.kind).sort().join();
 const DRIE = [server("n1", "data", "Neurenberg"), server("n2", "data", "Helsinki"), server("n3", "witness", "Amsterdam")], KLAAR = { gekoppeld: true, klaar: true };
@@ -30,8 +30,8 @@ test("er staat al een scheidsrechter: die blijft tot de telefoon bewezen heeft d
 });
 
 test("koos je de telefoon niet, dan verandert er niets, ook niet als hij gekoppeld is", () => {
-  for (const id of PROFIELEN.map((p) => p.id).filter((x) => x !== "telefoon")) {
-    const v = keuze({ profiel: id, ...PROFIELEN.find((p) => p.id === id)!.v }); assert.equal(v.beslist, id === "opslag" ? 2 : 0, id);
+  for (const id of PROFIELEN.map((p) => p.id)) {
+    const v = keuze({ profiel: id, ...PROFIELEN.find((p) => p.id === id)!.v }); assert.equal(v.beslist, 0, id);
     const { nodig: _a, waarom: _b, ...zonder } = doe(v, DRIE), { nodig: _c, waarom: _d, ...met } = doe(v, DRIE, KLAAR); assert.deepEqual(met, zonder, id);
   }
 });
