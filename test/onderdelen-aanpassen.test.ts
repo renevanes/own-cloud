@@ -53,8 +53,10 @@ const id = (nummer: string) => alles(svc, true).find((x) => x.nummer === nummer)
 const een = async (nummer: string) => (await vraag("GET", `/api/cluster/onderdelen/${id(nummer)}`)).json;
 const haalWeg = (nummer: string, password = PW) => vraag("POST", `/api/security/onderdelen/${id(nummer)}/weg`, { password });
 
-before(async () => { app = await buildApp(); setPassword(PW); token = createToken(undefined, "test"); setClusterService(svc); });
-after(async () => { await app.close(); db.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
+/** De schijf van de machine waar deze proef op draait telt niet mee: op GitHub is daar al meer op gebruikt dan een kleine server heeft. */
+const echteSchijf = fs.statfsSync, schijfVan = (gebruikt: number) => { fs.statfsSync = ((..._: unknown[]) => ({ bsize: 1e6, blocks: 100_000, bfree: 100_000 - gebruikt * 1000, bavail: 100_000 - gebruikt * 1000 })) as never; };
+before(async () => { schijfVan(10); app = await buildApp(); setPassword(PW); token = createToken(undefined, "test"); setClusterService(svc); });
+after(async () => { fs.statfsSync = echteSchijf; await app.close(); db.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
 beforeEach(async () => {
   db.exec("DELETE FROM onderdelen; DELETE FROM onderdeel_log; DELETE FROM cluster_jobs; DELETE FROM settings WHERE key LIKE 'onderde%' OR key LIKE 'plaats_%' OR key LIKE 'cluster_%' OR key = 'node_info'");
   Object.assign(st, { mis: new Set(), weg: [], start: [], fout: null }); over.length = 0; svc.leider = true; svc.self.id = "n1"; svc.raft.peers.clear(); nodes = [rij("n1", "s1")];
@@ -185,6 +187,23 @@ test("groter maken: de keuzes met prijs, en het plan dat daarna loopt", async ()
   nodes.push(rij("n5", "s5", { size: "groot" })); db.prepare("UPDATE cluster_jobs SET status = 'done', state = ?").run(JSON.stringify({ nodeId: "n5" })); await profielRonde(svc);
   assert.deepEqual([place(nodes[0]), place(nodes[1])], ["Proef Aa", "Hoofd"]); assert.equal(JSON.parse(getSetting("plaats_werk")!).fase, "kijk");
   assert.equal((await vraag("POST", "/api/cluster/profiel/stop", {})).code, 200); assert.deepEqual([place(nodes[0]), place(nodes[1])], ["Hoofd", "Proef Aa"]);
+});
+
+test("groter maken waar de schijf bij de prijs in zit: de hele schijf, en wat het met je grens doet", async (t) => {
+  const { groter, maakGroter } = await import("../src/cluster/vergroten.js"), SCHIJF = { klein: 80, snel: 80, groot: 160, "groot-duur": 160 };
+  registerAdapter({ ...getAdapter("proef")!, id: "vast", name: "Vast", servers: { ...adapter, schijf: { kies: true, inbegrepen: async () => SCHIJF } } });
+  svc.cfg.providers.vast = { token: "t" }; t.after(() => { delete svc.cfg.providers.vast; });
+  nodes = [rij("n1", "s1"), rij("n2", "s2", { provider: "vast" })]; const n2 = nodes[1] as never, meet = (schijf: number) => setSetting("node_info", JSON.stringify({ n2: { version: "1", maat: { cpus: 2, ram: 3.8, schijf } } }));
+  const kort = async () => (await groter(svc, n2)).keuzes.map((k) => [k.size, k.schijf, k.bedrag]);
+  meet(53); assert.deepEqual(await kort(), [["snel", 80, 10], ["groot", 160, 13], ["klein", 80, 6]], "de schijf alleen groter kan ook, voor dezelfde prijs");
+  meet(84); assert.deepEqual((await kort()).map(([s]) => s), ["snel", "groot"], "wie de hele schijf al heeft, krijgt hem niet nog eens aangeboden");
+  // Zonder profiel telt je budget bij Kosten, met een profiel de grens daarvan. Zo staat het ook bij Profiel.
+  assert.equal((await groter(svc, n2)).grens, null); setSetting("cost_budget", "30"); t.after(() => setSetting("cost_budget", ""));
+  assert.deepEqual((await groter(svc, n2)).grens, { max: 30, rest: 8, heel: true }, "de andere server en je opslag");
+  setSetting("plaats_voorkeur", JSON.stringify({ profiel: "gewoon", max: 15, zelf: false })); assert.equal((await groter(svc, n2)).grens!.max, 15);
+  setSetting("plaats_voorkeur", JSON.stringify({ profiel: "gewoon", max: null, zelf: false })); assert.equal((await groter(svc, n2)).grens, null, "geen grens");
+  meet(53); await maakGroter(svc, n2, { size: "groot", schijf: 160, bedrag: 13 });
+  assert.partialDeepStrictEqual(JSON.parse(db.prepare("SELECT params FROM cluster_jobs WHERE type = 'spawn'").pluck().get() as string), { provider: "vast", size: "groot", disk: 160 }, "zo groot wordt hij ook echt besteld");
 });
 
 test("wat het kost: eerst wat de aanbieder zegt, anders de prijslijst, en Kosten telt mee wat er is achtergebleven", async () => {

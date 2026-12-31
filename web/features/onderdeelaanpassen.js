@@ -51,9 +51,12 @@ export function maakAanpassen({ api, esc, klaar }) {
       if (!g.keuzes.length) return nuNiet("Groter maken", "Op deze plek is er geen grotere server. Bij Profiel kun je een andere plek kiezen.");
       if (g.hand && !g.domein) return nuNiet("Groter maken", "Je cloud heeft nog geen eigen domein. Gaat deze server weg, dan is je cloud niet te vinden. Stel eerst een domein in.");
       const maat = (k) => [`${nf(k.cpus)} vCPU`, `${nf(k.ram)} GB geheugen`, k.schijf ? `${nf(Math.round(k.schijf))} GB schijf` : ""].filter(Boolean).join(", ");
-      const verschil = (k) => (g.nu.bedrag === null ? "" : k.bedrag >= g.nu.bedrag ? `, ${eur(k.bedrag - g.nu.bedrag)} meer dan nu` : `, ${eur(g.nu.bedrag - k.bedrag)} minder dan nu`);
-      venster(`<form class="form"><h3>Groter maken</h3><p class="ond-maat">Nu: ${esc(maat(g.nu))}${g.nu.bedrag === null ? "" : `<small>${eur(g.nu.bedrag)} per maand</small>`}</p>
-        <fieldset class="ond-maten"><legend>Wat wil je hebben?</legend>${g.keuzes.map((k, i) => `<label class="check" data-geen-icoon><input type="radio" name="maat" value="${i}" required ${i ? "" : "checked"}><span>${esc(maat(k))}<small>${eur(k.bedrag)} per maand${verschil(k)}</small></span></label>`).join("")}</fieldset>
+      const verschil = (k) => (g.nu.bedrag === null ? "" : k.bedrag === g.nu.bedrag ? ", evenveel als nu" : k.bedrag > g.nu.bedrag ? `, ${eur(k.bedrag - g.nu.bedrag)} meer dan nu` : `, ${eur(g.nu.bedrag - k.bedrag)} minder dan nu`);
+      // Boven je grens mag het ook, want je kiest het zelf. Je ziet het wel vooraf.
+      const l = g.grens, samen = (k) => { const t = l ? l.rest + k.bedrag : 0; return l && t > l.max ? `<small class="ond-over">Je hele cloud kost dan ongeveer ${eur(t)} per maand. Dat is meer dan je grens.</small>` : ""; };
+      const grens = !l ? "" : `<p class="muted">Je grens is ${eur(l.max)} per maand voor je hele cloud.${g.nu.bedrag === null ? "" : ` Nu kost die ongeveer ${eur(l.rest + g.nu.bedrag)}.`}${l.heel ? "" : " Niet van alles is de prijs bekend."}</p>`;
+      venster(`<form class="form"><h3>Groter maken</h3><p class="ond-maat">Nu: ${esc(maat(g.nu))}${g.nu.bedrag === null ? "" : `<small>${eur(g.nu.bedrag)} per maand</small>`}</p>${grens}
+        <fieldset class="ond-maten"><legend>Wat wil je hebben?</legend>${g.keuzes.map((k, i) => `<label class="check" data-geen-icoon><input type="radio" name="maat" value="${i}" required ${i ? "" : "checked"}><span>${esc(maat(k))}<small>${eur(k.bedrag)} per maand${verschil(k)}</small>${samen(k)}</span></label>`).join("")}</fieldset>
         <details class="fold"><summary>Zo gaat het</summary><p>Je cloud maakt een grotere server op dezelfde plek en zet daar alles op. Pas als dat klopt en je back-up getest is, gaat de oude weg. Je cloud blijft werken. Zolang het duurt, betaal je voor allebei. Het IP-adres verandert.</p>
         <p>Dertig dagen lang kun je het terugdraaien bij Profiel. Past je cloud zich vanzelf aan je profiel aan, dan gaat dat uit.</p></details>
         ${g.hand ? `<p class="note">Je houdt je DNS zelf bij. Je cloud zegt straks bij Profiel welk adres je moet aanpassen.</p>` : ""}${onder("Groter maken")}</form>`,

@@ -37,5 +37,5 @@ export function onderdeel(wat: string) {
   return basis;
 }
 /** De keuzes om een server groter te maken, met prijzen: zelfde vorm als groter() in src/cluster/vergroten.ts. */
-export const maten = (meer: object = {}) => ({ nu: { cpus: 4, ram: 8, schijf: 80, bedrag: 7.15 }, hand: false, domein: true, ...meer,
+export const maten = (meer: object = {}) => ({ nu: { cpus: 4, ram: 8, schijf: 80, bedrag: 7.15 }, hand: false, domein: true, grens: { max: 40, rest: 18.5, heel: true }, ...meer,
   keuzes: [{ size: "cx43", naam: "CX43", cpus: 8, ram: 16, schijf: 160, bedrag: 12.6 }, { size: "cx53", naam: "CX53", cpus: 16, ram: 32, schijf: 320, bedrag: 23.1 }, { size: "cpx42", naam: "CPX42", cpus: 8, ram: 16, schijf: 320, bedrag: 24.5 }, { size: "ccx63", naam: "CCX63", cpus: 48, ram: 192, schijf: 960, bedrag: 1286.4 }] });
