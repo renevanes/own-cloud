@@ -78,7 +78,7 @@ export function createOverzetten({ api, esc, section, metTerugknop, houdBij }, {
   function tekenPostvak() {
     keuze = null; const s = bronVan(open); if (!s) return dlg.close();
     const t = s.telling, eerste = t?.jaren.slice(0, JAREN) ?? [], rest = t?.jaren.slice(JAREN) ?? [], som = (k) => rest.reduce((n, j) => n + j[k], 0);
-    const opSchijf = t && t.bytes * 1.2, past = t && opSchijf < info.vrij, kan = t && mist(s) > 0 && !bezig(s) && !s.finished;
+    const opSchijf = t && t.bytes * 1.2, past = t && opSchijf < (info.erbij ?? info.vrij), kan = t && mist(s) > 0 && !bezig(s) && !s.finished;
     dlg.innerHTML = `<div class="row"><h2 class="grow">${esc(s.address)}</h2><button type="button" class="ghost" data-dicht>Sluiten</button></div>
       <p role="status">${esc(stand(s))}.</p>
       ${t ? `<ul class="over-jaren">${eerste.map((j) => jaarRij(String(j.jaar), j.hier, j.totaal)).join("")}${rest.length ? jaarRij(`Tot en met ${rest[0].jaar}`, som("hier"), som("totaal")) : ""}</ul>` : s.telFout ? `<p class="error" role="alert">${esc(s.telFout)}</p>` : ""}

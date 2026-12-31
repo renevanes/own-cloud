@@ -25,6 +25,7 @@ import { slotOp } from "../bewaartermijn/vast.js";
 import { VEEG, VEEG_OUD, wisOud } from "./inpakken.js";
 import { oudeDatabases, vergeet, wisResten } from "./schijf.js";
 import { schijfNu, schijfstand } from "./stand.js";
+import { wachtRuimte } from "./wachtruimte.js";
 import { blocked, fail, getFile } from "../bestanden/basis.js";
 
 const vraag = (n: number) => Array(n).fill("?").join(",");
@@ -120,9 +121,10 @@ export function opslagRoutes(app: FastifyInstance) {
   app.get<{ Querystring: { vers?: string } }>("/api/opslag/servers", { schema: { querystring: object({ vers: string(5) }) } }, async (req) => {
     if (!eigenaar(req)) throw fail(403, "Dit kan alleen de eigenaar");
     const stand = await runtime.schijven(!!req.query.vers);
-    if (stand) return stand;
+    if (stand) return { ...stand, wacht: wachtRuimte(stand.servers) };
     const eigen = schijfstand(!!req.query.vers);
-    return { servers: [{ id: "", naam: "", hier: true, stil: false, ruimte: eigen.ruimte, stand: eigen }], opslag: [] };
+    const servers = [{ id: "", naam: "", hier: true, stil: false, ruimte: eigen.ruimte, stand: eigen }];
+    return { servers, opslag: [], wacht: wachtRuimte(servers) };
   });
 
   /** De grootste dingen, van alle soorten door elkaar of van één soort. Openen gaat zoals bij zoeken, weggooien via het onderdeel zelf. */

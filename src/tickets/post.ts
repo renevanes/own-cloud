@@ -88,7 +88,7 @@ async function verwerk(l: Loket, b: LoketBuiten, m: Bericht, nu: number) {
   try {
     for (const a of db.prepare(`SELECT a.filename, a.path FROM attachments a WHERE a.message_id = ? AND a.size <= ? AND ${GEEN_BEELD} ORDER BY a.id LIMIT ?`).all(m.id, MAX_BESTAND, MAX_BIJ) as { filename: string | null; path: string }[]) {
       const bron = await ensureLocal(a.path, { stil: true }); if (!bron) throw new Error("een bijlage is nu niet beschikbaar"); // dan straks nog eens
-      const tmp = path.join(dir, String(los.length)), { release, ...r } = await spoolUpload(fs.createReadStream(bron), tmp, bewaarder(l)); vrij.push(release); if (r.size) los.push({ tmp, naam: bijlageNaam(a.filename), ...r });
+      const tmp = path.join(dir, String(los.length)), { release, ...r } = await spoolUpload(fs.createReadStream(bron), tmp, bewaarder(l), { voor: "post" }); vrij.push(release); if (r.size) los.push({ tmp, naam: bijlageNaam(a.filename), ...r });
     }
     const nieuwe = db.transaction((): Ticket | null => {
       const heel = (m.body_text ?? "").trim(), tekst = (t && !dicht ? zonderHerhaling(heel) : heel).slice(0, 20_000);

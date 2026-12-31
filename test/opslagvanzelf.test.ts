@@ -426,6 +426,26 @@ test("een server die niet meedoet houdt alles, en haalt terug wat er al af was; 
   // De keuze gaat alleen over de schijf van deze server; in de opslag geldt hij niet.
   assert.equal(tempo(svc, new Map())(F), STANDAARD); assert.equal(tempo(svc, new Map(), { hier: true })(F), null);
 });
+test("wordt de schijf krap, dan kijkt een server meteen, en alleen wat mag gaat eraf", async () => {
+  const nog = async () => { for (let i = 0; i < 100 && svc.verdeelt; i++) await new Promise((r) => setTimeout(r, 20)); }, echt = fs.statfsSync, stil = async () => { verdeel(svc); await nog(); };
+  let over = 500; (fs as any).statfsSync = () => ({ blocks: 1000, bavail: over, bsize: MB });
+  try {
+    aan(); const a = await oud({ dagen: 10 }); await stil(); assert.ok(er(a), "ruimte genoeg: na tien dagen blijft het nog staan"); assert.ok(svc.timers.verdeel > 0);
+    over = 100; await stil(); assert.ok(er(a), "hij kijkt hooguit elke minuut"); svc.timers.verdeelKijk = 0; await stil(); assert.ok(!er(a), "niet pas na zes uur");
+    // Bij een schijf die krap blijft begint er niet telkens een extra ronde.
+    const b = await oud({ dagen: 10 }); svc.timers.verdeelKijk = 0; svc.timers.verdeelWordtKrap = 0; await stil(); assert.ok(er(b));
+    over = 500; svc.timers.verdeelKijk = 0; await stil(); assert.ok(er(b)); uit(); over = 100; svc.timers.verdeelKijk = 0; svc.timers.verdeelWordtKrap = 0; await stil(); assert.equal(svc.timers.verdeel > 0, true); assert.ok(er(b), "uit is uit, ook als het krap is");
+  } finally { (fs as any).statfsSync = echt; }
+});
+test("krap: een keuze die tijdens de ronde verandert telt voor elk bestand dat nog moet", async () => {
+  const echt = fs.statfsSync; (fs as any).statfsSync = () => ({ blocks: 1000, bavail: 100, bsize: MB });
+  const tijdens = async (wat: () => void) => { aan(); kies(null); const l = [await oud({ dagen: 12 }), await oud({ dagen: 11 }), await oud({ dagen: 10 })], s = svc.stores[1] as Store, head = S3Store.prototype.head.bind(s); s.head = async (k: string) => { const r = await head(k); if (k.endsWith(l[1].rel)) wat(); return r; }; await verdeelRonde(svc); s.head = head; return l.map(er); };
+  try {
+    assert.deepEqual(await tijdens(() => {}), [false, false, false]);
+    assert.deepEqual(await tijdens(uit), [false, true, true], "uitgezet"); assert.deepEqual(await tijdens(() => kies({ bestanden: { wijze: "snel", dagen: 90 } })), [false, true, true], "altijd bij de hand");
+    assert.deepEqual(await tijdens(() => houdt()), [false, true, true], "deze server doet niet meer mee");
+  } finally { (fs as any).statfsSync = echt; }
+});
 test("een opdracht voor één server laat de andere met rust", async () => {
   uit(); const twee = await server([AMS, PAR], undefined, "n-twee"), a = await oud(); opSchijf(twee, a.rel, a.inhoud);
   eenKeer("gewoon", "n-twee"); for (const s of [svc, twee]) await verdeelRonde(s); assert.ok(er(a)); assert.ok(!fs.existsSync(path.join(twee.dataDir, a.rel)));

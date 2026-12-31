@@ -94,7 +94,7 @@ function renderImport(st) {
   if (!p) return;
   const open = [...el.querySelectorAll(".import-mis[open]")].map((d) => ("log" in d.dataset ? "[data-log]" : ":not([data-log])"));
   el.hidden = false;
-  const phase = st.error ? `Gestopt: ${st.error}` : st.stil ? "Stilgezet door de eigenaar van je cloud. Wat al binnen is blijft staan." : st.wachtTot ? `Wacht even omdat je cloud onverwacht stopte. Gaat verder om ${new Date(st.wachtTot).toLocaleTimeString("nl-NL", { hour: "numeric", minute: "2-digit" })}.` : st.running ? `Bezig met ${p.phase}${p.file ? ` — ${p.file}` : ""}…` : "Klaar met importeren";
+  const phase = st.wacht ? `Wacht op ruimte. ${st.error}` : st.error ? `Gestopt: ${st.error}` : st.stil ? "Stilgezet door de eigenaar van je cloud. Wat al binnen is blijft staan." : st.wachtTot ? `Wacht even omdat je cloud onverwacht stopte. Gaat verder om ${new Date(st.wachtTot).toLocaleTimeString("nl-NL", { hour: "numeric", minute: "2-digit" })}.` : st.running ? `Bezig met ${p.phase}${p.file ? ` — ${p.file}` : ""}…` : "Klaar met importeren";
   el.innerHTML = `<div class="phase">${esc(phase)}</div>
     <div class="counters"><div><b>${p.mail.added}</b>mails${p.mail.skipped ? ` · ${p.mail.skipped} al aanwezig` : ""}</div>
     <div><b>${p.calendar.added + p.calendar.updated}</b>afspraken in ${p.calendar.calendars} agenda${p.calendar.calendars === 1 ? "" : "'s"}</div>
@@ -105,9 +105,9 @@ function renderImport(st) {
     <div><b>${p.files.added + p.files.updated}</b>bestanden${p.files.skipped ? ` · ${p.files.skipped} al aanwezig` : ""}</div>` : ""}</div>
     ${p.mislukt?.length ? `<details class="import-mis"><summary>Dit ging niet mee</summary><ul>${p.mislukt.map((l) => `<li>${esc(l)}</li>`).join("")}</ul></details>` : ""}
     ${!p.log.length ? "" : phoneScreen() ? `<details class="import-mis" data-log><summary>Wat er gebeurde</summary>${log(p)}</details>` : log(p)}
-    ${st.running ? '<button class="ghost danger" data-import-action="cancel">Import stoppen</button>' : ['paused', 'cancelled'].includes(st.status) ? '<button class="ghost" data-import-action="resume">Opnieuw proberen</button>' : ""}`;
+    ${st.running ? '<button class="ghost danger" data-import-action="cancel">Import stoppen</button>' : st.wacht ? '<div class="row"><button class="ghost" data-import-action="resume">Nu proberen</button><button class="ghost danger" data-import-action="cancel">Import stoppen</button></div>' : ['paused', 'cancelled'].includes(st.status) ? '<button class="ghost" data-import-action="resume">Opnieuw proberen</button>' : ""}`;
   for (const wat of open) el.querySelector(`.import-mis${wat}`)?.setAttribute("open", "");
-  el.querySelector("[data-import-action]")?.addEventListener("click", async (e) => { try { await api(`/api/import/jobs/${st.id}/${e.target.dataset.importAction}`, { method: "POST", body: {} }); renderImport(await api("/api/import/status")); } catch (err) { melding(err.message); } });
+  for (const knop of el.querySelectorAll("[data-import-action]")) knop.addEventListener("click", async () => { try { await api(`/api/import/jobs/${st.id}/${knop.dataset.importAction}`, { method: "POST", body: {} }); renderImport(await api("/api/import/status")); } catch (err) { melding(err.message); } });
 }
 
 /** De knoppen op dit scherm; app.js roept dit één keer aan. */

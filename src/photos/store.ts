@@ -6,6 +6,7 @@ import { hulpProgramma } from "../hulp.js";
 import { paths, config } from "../config.js";
 import { blobWritten, relData } from "../blobs.js";
 import { boundedWork, fsyncFile, reserveSpace } from "../work.js";
+import type { Voor } from "../schijfruimte.js";
 import { getUser, removeUnreferencedFiles } from "../users.js";
 import { ALLEEN_BEELD, mini } from "./beeld.js";
 import { STANDAARD } from "../calendar/tijdzone.js";
@@ -78,7 +79,7 @@ export interface PhotoMeta {
 }
 
 /** Voegt een foto/video toe vanaf een bestand. Geeft {id, duplicate} terug. */
-export async function addPhotoFromFile(src: string, meta: PhotoMeta = {}, opts: { move?: boolean; userId?: number; reserved?: boolean } = {}) {
+export async function addPhotoFromFile(src: string, meta: PhotoMeta = {}, opts: { move?: boolean; userId?: number; reserved?: boolean; voor?: Voor } = {}) {
   const userId = opts.userId ?? 1;
   const filename = meta.filename ?? path.basename(src);
   const ext = path.extname(filename).toLowerCase();
@@ -101,7 +102,7 @@ export async function addPhotoFromFile(src: string, meta: PhotoMeta = {}, opts: 
     if (opts.move) fs.rmSync(src, { force: true });
     return { id: existing.id, duplicate: true };
   }
-  const release = opts.reserved ? () => {} : reserveSpace(userId, fs.statSync(src).size);
+  const release = opts.reserved ? () => {} : reserveSpace(userId, fs.statSync(src).size, { voor: opts.voor });
   try {
 
   const exif = isVideo ? undefined : await fotoVelden(src);

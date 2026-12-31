@@ -31,8 +31,8 @@ before(async () => {
 after(async () => { runtime.ruimtes = echt; await app.close(); db.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
 
 test("het scherm en het begin van een upload rekenen met de server met de minste ruimte", async () => {
-  await praag(10 * MB); assert.deepEqual((await call("GET", "/api/import/ruimte")).json, { vrij: 74 * MB, server: "Praag" });
-  assert.deepEqual((await call("GET", "/api/import/ruimte", undefined, ander)).json, { vrij: 74 * MB }, "een ander ziet geen namen van servers");
+  await praag(10 * MB); assert.deepEqual((await call("GET", "/api/import/ruimte")).json, { vrij: 74 * MB, erbij: 10 * MB, server: "Praag" });
+  assert.deepEqual((await call("GET", "/api/import/ruimte", undefined, ander)).json, { vrij: 74 * MB, erbij: 10 * MB }, "een ander ziet geen namen van servers");
   const r = await call("POST", "/api/import/uploads", { name: "groot.zip", size: 5 * MB }); assert.equal(r.status, 507); assert.match(r.json.error, /Op Praag is niet genoeg ruimte/); assert.deepEqual((await call("GET", "/api/import/uploads")).json, []);
   const s = await call("POST", "/api/import/uploads", { name: "groot.zip", size: 5 * MB }, ander); assert.equal(s.status, 507); assert.doesNotMatch(s.json.error, /Praag/);
   assert.equal((await call("POST", "/api/import/uploads", { name: "klein.zip", size: 4 * MB }, ander)).status, 200);
@@ -55,6 +55,6 @@ test("loopt een andere server onderweg vol, dan stopt het op tijd, blijft alles 
 });
 
 test("met één server verandert er niets", async () => {
-  runtime.ruimtes = async () => null; await meetServers(true); const r = (await call("GET", "/api/import/ruimte")).json; assert.ok(r.vrij > 0); assert.deepEqual(Object.keys(r), ["vrij"]);
+  runtime.ruimtes = async () => null; await meetServers(true); const r = (await call("GET", "/api/import/ruimte")).json; assert.ok(r.vrij > 0); assert.deepEqual(Object.keys(r), ["vrij", "erbij"]);
   const u = await call("POST", "/api/import/uploads", { name: "een.zip", size: MB }); assert.equal(u.status, 200);
 });

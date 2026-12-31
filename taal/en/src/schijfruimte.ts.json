@@ -1,3 +1,6 @@
 {
+ "Op je server is niet genoeg ruimte vrij. Maak ruimte of neem een grotere server. Daarna gaat het vanzelf verder. Nieuwe mail komt gewoon binnen.": "Your server doesn't have enough free space. Free up space or get a bigger server. After that it continues by itself. New mail still comes in.",
+ "Een server van je cloud is bijna vol. Vraag de eigenaar om ruimte te maken. Daarna gaat het vanzelf verder. Nieuwe mail komt gewoon binnen.": "A server of your cloud is almost full. Ask the owner to free up space. After that it continues by itself. New mail still comes in.",
+ "Op {0} is niet genoeg ruimte vrij. Maak ruimte of neem een grotere server. Daarna gaat het vanzelf verder. Nieuwe mail komt gewoon binnen.": "{0} doesn't have enough free space. Free up space or get a bigger server. After that it continues by itself. New mail still comes in.",
  "te weinig ruimte op de schijf": "not enough disk space"
 }

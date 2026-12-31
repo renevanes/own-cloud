@@ -3,6 +3,7 @@ import path from "node:path";
 import { db } from "../db.js";
 import { isNotLeader } from "../cluster/fence.js";
 import { storageFull } from "../work.js";
+import type { Voor } from "../schijfruimte.js";
 import { alOud } from "../opslag/gebruik.js";
 import { lees } from "../meldingen/instellingen.js";
 import { fotoVelden, opnameUit, tijdVan } from "../photos/opnametijd.js";
@@ -105,7 +106,7 @@ export function gegevensUitVelden(veld: (naam: string) => string | undefined, fi
 }
 
 /** Eén foto of video uit het archief toevoegen. Staat hij er al, dan vullen we aan wat we er nog niet van wisten. */
-export async function voegFotoToe(file: string, wat: ReturnType<FotoGegevens["van"]>, userId: number, opts: { move?: boolean; reserved?: boolean } = {}): Promise<{ id: number; duplicate: boolean }> {
+export async function voegFotoToe(file: string, wat: ReturnType<FotoGegevens["van"]>, userId: number, opts: { move?: boolean; reserved?: boolean; voor?: Voor } = {}): Promise<{ id: number; duplicate: boolean }> {
   const { meta, google, jaar } = wat;
   // Geen gegevens van Google: de datum in de foto zelf telt, en anders die van het bestand. Dat is vaak de dag van de export; dan weten we het jaar beter.
   if (!google && jaar && new Date(fs.statSync(file).mtimeMs).getUTCFullYear() !== jaar) fs.utimesSync(file, new Date(Date.UTC(jaar, 0, 1, 12)), new Date(Date.UTC(jaar, 0, 1, 12)));
@@ -145,7 +146,7 @@ export async function importTakeoutPhotos(root: string, onProgress?: (s: PhotoIm
     const wat = gegevens.van(rel);
     if (wat.google !== metGegevens) continue;
     if (wat.google) stats.withMetadata++;
-    try { (await voegFotoToe(path.join(root, rel), wat, userId)).duplicate ? stats.duplicates++ : stats.added++; }
+    try { (await voegFotoToe(path.join(root, rel), wat, userId, { voor: "oud" })).duplicate ? stats.duplicates++ : stats.added++; }
     catch (e) { if (stoptImport(e)) throw e; stats.failed++; console.error(`${rel}: ${(e as Error).message}`); }
     stats.done++;
     if (onProgress && stats.done % 100 === 0) onProgress(stats);

@@ -26,7 +26,7 @@ export function begin(computer: string, eigenaar: number, grootte: number): stri
   if (grootte > MAXIMUM) throw fail(413, "Bestand is te groot");
   const mijn = [...stukken].filter(([, s]) => s.computer === computer && !s.bezig).sort((a, b) => a[1].op - b[1].op);
   while (mijn.length >= MAX_TEGELIJK) gooiWeg(mijn.shift()![0]); // het programma kwam er niet meer op terug
-  const laatVrij = reserveSpace(eigenaar, grootte, LEEFT), dir = uploadDir(), id = crypto.randomUUID();
+  const laatVrij = reserveSpace(eigenaar, grootte, { duur: LEEFT }), dir = uploadDir(), id = crypto.randomUUID();
   stukken.set(id, { computer, dir, bestand: path.join(dir, "0"), grootte, tot: 0, hash: crypto.createHash("sha256"), bezig: false, op: Date.now(), laatVrij });
   return id;
 }

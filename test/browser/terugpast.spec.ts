@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { schermen } from "../helpers/hoogte.js";
 import { PROFIELEN, TREDEN } from "../../src/cluster/afweging.js";
 // De nagebootste stand van het cluster komt via page.route; een service worker zou die overslaan.
 test.use({ serviceWorkers: "block", viewport: { width: 390, height: 780 } });
@@ -16,7 +17,7 @@ test("terugdraaien bij Profiel: past het niet meer, dan staat er waarom en welke
   await page.goto("/"); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click(); await expect(page.locator("#tab-vandaag")).toBeVisible(); await page.goto("/#instellingen/profiel");
   const root = page.locator('.settings-sec[data-sec="profiel"]'), open = () => root.locator("summary", { hasText: "Laatste aanpassing" }).click(), knop = root.locator("[data-terug]");
   await open(); await expect(root.locator("[data-terugniet]")).toContainText("DEV1-L, met een schijf van 100 GB, voor ongeveer € 34,20 per maand."); await expect(knop).toHaveCount(0);
-  expect(await page.evaluate(() => document.querySelector("#tab-instellingen")!.scrollHeight / innerHeight)).toBeLessThan(1.3); expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  expect(await schermen(page)).toBeLessThanOrEqual(1.3); expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   if (process.env.SCHERM) await page.screenshot({ path: `${process.env.SCHERM}/terug-past-niet.png` });
 
   // Het past wel, maar het gaat over de grens: dat hoort hij vooraf, en het mag.

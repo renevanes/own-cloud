@@ -1,7 +1,9 @@
 {
+ "Op {0} is nog {1} vrij. Oude mail, imports en bestanden van andere diensten wachten tot er weer ruimte is. Nieuwe mail komt gewoon binnen.": "{0} has {1} free. Old mail, imports and files from other services wait until there is room again. New mail still comes in.",
  "Als het zo doorgaat is de schijf over ongeveer {0} dagen vol": "At this rate the disk is full in about {0} days",
  "Als het zo doorgaat is de schijf binnen twee dagen vol": "At this rate the disk is full within two days",
  "Als het zo doorgaat is {0} over ongeveer {1} dagen vol": "At this rate {0} is full in about {1} days",
+ "Er is nog {0} vrij. Oude mail, imports en bestanden van andere diensten wachten tot er weer ruimte is. Nieuwe mail komt gewoon binnen.": "There is {0} free. Old mail, imports and files from other services wait until there is room again. New mail still comes in.",
  "Er komt nog ongeveer {0} binnen van je import of je oude mail. Dat past misschien niet: er is {1} vrij.": "About {0} is still coming in from your import or your old mail. It may not fit: {1} is free.",
  "Als het zo doorgaat is {0} binnen twee dagen vol": "At this rate {0} is full within two days",
  "Er komt nog ongeveer {0} binnen van je import of je oude mail. Dat past misschien niet op {1}: daar is {2} vrij.": "About {0} is still coming in from your import or your old mail. It may not fit on {1}, which has {2} free."

@@ -61,7 +61,7 @@ export function reisverzoekRoutes(app: FastifyInstance) {
     const id = conceptId(ik, m.id), onderwerp = (m.subject ?? "").trim() || "Toestemming voor reizen";
     const mail = JSON.stringify({ to: [m.from_addr], cc: [], bcc: [], subject: /^(re|antw|aw)\s*:/i.test(onderwerp) ? onderwerp : `Re: ${onderwerp}`, text: req.body.tekst, replyToId: m.id,
       attachments: req.body.bijlagen.map((b) => ({ filename: bijlageNaam(b.naam), base64: b.base64, contentType: "application/pdf" })) });
-    const vrij = reserveSpace(ik, Buffer.byteLength(mail));
+    const vrij = reserveSpace(ik, Buffer.byteLength(mail), { voor: "post" });
     try { db.prepare("INSERT INTO mail_drafts (id, user_id, mail, updated) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET mail = excluded.mail, updated = MAX(excluded.updated, updated + 1)").run(id, ik, mail, Date.now()); } finally { vrij(); }
     return { ok: true, concept: id };
   });

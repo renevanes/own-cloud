@@ -63,7 +63,7 @@ function beheer(app: FastifyInstance) {
       if ((db.prepare("SELECT COUNT(*) FROM geheimlinks WHERE user_id = ? AND expires > ?").pluck().get(me, nu) as number) >= MAX_GEHEIMEN) throw fail(400, `Je hebt al ${MAX_GEHEIMEN} geheimen met een link. Trek er eerst een in.`);
       // Een ouder kan niet zien wat erin staat, en zegt dus één keer ja op het versturen zelf.
       magDelen(me, DEEL, "Geheim versturen");
-      const release = reserveSpace(me, b.kop.length);
+      const release = reserveSpace(me, b.kop.length, { voor: "post" });
       try {
         db.prepare("INSERT INTO geheimlinks (id,user_id,token_hash,soort,naam,kop,bewijs,slot,toon,delen,klaar,max,created,expires) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
           .run(b.id, me, sha(b.token), b.soort, b.naam.replace(/\s+/g, " ").trim() || "?", b.kop, sha(b.bewijs), Number(b.slot), Number(b.toon), b.delen, b.delen ? 0 : 1, b.keer, nu, nu + b.uren * UUR);

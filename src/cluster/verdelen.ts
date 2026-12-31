@@ -171,7 +171,8 @@ async function kiesUit(svc: ClusterService, regel: (rel: string) => Regel | null
   return kan.sort((a, z) => a.op - z.op);
 }
 const slimVan = (svc: Instellingen) => opties((k) => svc.getSetting(k)).slim;
-const tekortNu = (svc: ClusterService) => { const r = schijf(svc.dataDir); return r ? r.totaal * KRAP - r.vrij : 0; };
+/** Zoveel bytes moeten er van deze server af voor hij weer ruim genoeg is; nul of minder als dat al zo is. */
+export const tekortNu = (svc: ClusterService) => { const r = schijf(svc.dataDir); return r ? r.totaal * KRAP - r.vrij : 0; };
 
 /** Hoeveel bytes een opdracht nu van deze server zou halen, per soort opdracht. Er verandert niets: dit laat het scherm of een bericht vooraf zien. */
 export async function kanVrij(svc: ClusterService, nu = Date.now()): Promise<Record<Hoeveel, number>> {

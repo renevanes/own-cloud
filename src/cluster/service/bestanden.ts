@@ -14,7 +14,7 @@ import { runtime } from "../runtime.js";
 import { ingepakt } from "../klein.js";
 import { DecryptStream, EncryptStream, encryptedSize } from "../crypto.js";
 import { door } from "../../stroom.js";
-import { lijsten, tempo, tempoNu, verdeelRonde, vraagUitArchief } from "../verdelen.js";
+import { lijsten, tekortNu, tempo, tempoNu, verdeelRonde, vraagUitArchief } from "../verdelen.js";
 import { isNotLeader } from "../fence.js";
 import { schijfVol } from "../../schijfruimte.js";
 import crypto from "node:crypto";
@@ -121,11 +121,20 @@ export async function zetInhoud(cluster: ClusterService, s: ObjectStore, rel: st
   await s.put(`blobs/${rel}`, inhoud(), groot);
 }
 
+/** Bij welke cloud de schijf krap was toen we de vorige keer keken. */
+const wasKrap = new WeakSet<ClusterService>();
+/** Raakt de schijf van deze server krap, dan meteen kijken wat er veilig af kan, en niet pas bij de volgende ronde. Wat er weg mag bepaalt die ronde zelf. */
+function ruimAlsHetKrapWordt(cluster: ClusterService) {
+  if (!cluster.due("verdeelKijk", 60_000)) return;
+  if (tekortNu(cluster) <= 0) wasKrap.delete(cluster); else if (!wasKrap.has(cluster) && cluster.due("verdeelWordtKrap", 3600e3)) { wasKrap.add(cluster); cluster.verdeelNu(); }
+}
+
 /** De laatste keer dat iemand "nu" zei, voor zover deze server weet. */
 const gezegd = new WeakMap<ClusterService, string>();
 /** Oude bestanden naar een goedkopere plek, elke zes uur (vaker als er veel ligt), en meteen als de eigenaar iets koos. Houdt de lus niet op. */
 export function verdeel(cluster: ClusterService) {
   const nu = cluster.getSetting(NU) ?? ""; if (gezegd.get(cluster) !== nu) { gezegd.set(cluster, nu); cluster.verdeelNu(); }
+  ruimAlsHetKrapWordt(cluster);
   if (cluster.verdeelt || !cluster.due("verdeel", process.env.CLUSTER_FAST === "1" ? 3000 : 6 * 3600e3)) return;
   cluster.verdeelt = true;
   const o = opdrachtVoor(cluster, cluster.self?.id);
