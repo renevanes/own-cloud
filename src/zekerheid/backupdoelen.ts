@@ -4,6 +4,7 @@
  */
 import type { FastifyInstance } from "fastify";
 import { integer, object } from "../apiContract.js";
+import { archiefProefVan } from "../cluster/archiefproef.js";
 import { beurt, DOELEN, eigenRitme, perPlek, ritme, RITME, SOORT, standaard, volgende, zetRitme, type Doel, type DoelRij, type HackWaarom, type Toen, type Uit } from "../cluster/backupdoelen.js";
 import { dekking } from "../cluster/backupheel.js";
 import { hackBeurt, lopend, testNu } from "../cluster/backupronde.js";
@@ -18,8 +19,8 @@ const PER_KEER = 10, DAG = 864e5;
 
 /** nooit = nog niet gedaan; deels = nog niet voor elke opslagplaats; oud = te lang geleden. De rest is de slechtste uitslag van de plekken. */
 export type Stand = Uit | "nooit" | "deels" | "oud";
-type Getallen = Partial<Pick<DoelRij, "totaal" | "mist" | "stuk" | "hersteld" | "onderweg" | "achter" | "archief" | "bytes">>;
-export interface PlekNu extends Getallen { naam: string; land: string | null; stand: Uit | null; /** Voor het laatst goed. */ gelukt: number | null; at: number | null; /** Alleen bij `heel`: hoeveel er binnen de gekozen tijd is nagekeken, van 0 tot en met 1. */ deel?: number; /** Alleen bij `hack` (cluster/backupdoelen.ts). */ waarom?: HackWaarom; /** Alleen bij `ramp`: zo lang kon er niets worden opgeslagen toen de eerste server uitviel (ms). */ stil?: number }
+type Getallen = Partial<Pick<DoelRij, "totaal" | "mist" | "stuk" | "hersteld" | "onderweg" | "achter" | "archief" | "later" | "bytes">>;
+export interface PlekNu extends Getallen { naam: string; land: string | null; stand: Uit | null; /** Voor het laatst goed. */ gelukt: number | null; at: number | null; /** Alleen bij `heel`: hoeveel er binnen de gekozen tijd is nagekeken, van 0 tot en met 1. */ deel?: number; /** Alleen bij `heel`: de laatste steekproef uit het archief. */ archiefproef?: { at: number; goed: number; mis: number }; /** Alleen bij `hack` (cluster/backupdoelen.ts). */ waarom?: HackWaarom; /** Alleen bij `ramp`: zo lang kon er niets worden opgeslagen toen de eerste server uitviel (ms). */ stil?: number }
 export interface DoelNu {
   id: Doel; stand: Stand; /** Voor het laatst bewezen. */ gelukt: number | null; dagen: number; standaard: number; eigen: boolean; keuzes: number[];
   /** De volgende keer; 0 = zo meteen, null = nog niet te zeggen. `plek`: welke opslagplaats dan aan de beurt is. */ volgende: number | null; plek: string | null;
@@ -29,7 +30,7 @@ export interface DoelNu {
 interface Rij { id: number; ts: number; level: string; data: string | null }
 type Uitkomst = Partial<DoelRij> & { tijden?: { stil?: number } };
 const lijst = (data: string | null): Uitkomst[] => { try { const l = JSON.parse(data ?? "[]"); return Array.isArray(l) ? l : []; } catch { return []; } };
-const getallen = (r: Partial<DoelRij>): Getallen => Object.fromEntries((["totaal", "mist", "stuk", "hersteld", "onderweg", "achter", "archief", "bytes"] as const).flatMap((k) => (typeof r[k] === "number" ? [[k, r[k]]] : [])));
+const getallen = (r: Partial<DoelRij>): Getallen => Object.fromEntries((["totaal", "mist", "stuk", "hersteld", "onderweg", "achter", "archief", "later", "bytes"] as const).flatMap((k) => (typeof r[k] === "number" ? [[k, r[k]]] : [])));
 const laatsteRij = (svc: ClusterService, doel: Doel) => svc.db!.prepare("SELECT id, ts, level, data FROM cluster_events WHERE kind = ? ORDER BY id DESC LIMIT 1").get(SOORT[doel]) as Rij | undefined;
 
 function standVan(doel: Doel, plekken: PlekNu[], gelukt: number | null, dagen: number, nu: number): Stand {
@@ -58,6 +59,11 @@ function hack(svc: ClusterService, noem: PlekNaam, nu: number, licht: ReturnType
     bezig: licht?.doel === "hack" ? { sinds: licht.begin, naam: licht.store ? noem(licht.store).naam : null, gedaan: null, van: null } : null };
 }
 
+function steekproef(svc: ClusterService, store: string) {
+  const s = svc.stores.find((x) => x.name === store), p = s && archiefProefVan(svc, s.config);
+  return p?.at ? { archiefproef: { at: p.at, goed: p.goed ?? 0, mis: p.mis ?? 0 } } : {};
+}
+
 export function doelenNu(svc: ClusterService, nu = Date.now()): DoelNu[] {
   const noem = plekNaam(svc), licht = lopend(svc, nu), proef = testStand(svc), eigen = eigenRitme(svc), pol = svc.policy(), b = beurt(svc);
   return DOELEN.map((id): DoelNu => {
@@ -67,7 +73,7 @@ export function doelenNu(svc: ClusterService, nu = Date.now()): DoelNu[] {
     const deel = id === "heel" ? dekking(svc, nu) : null, laatste = id === "terug" ? [] : lijst(laatsteRij(svc, id)?.data ?? null);
     const plekken = perPlek(svc, id).map((p): PlekNu => {
       const { naam, land } = noem(p.store), d = deel?.find((x) => x.store === p.store)?.deel;
-      return { naam, land, stand: p.laatst?.uit ?? null, gelukt: p.gelukt, at: p.laatst?.at ?? null, ...getallen(laatste.find((r) => r.store === p.store) ?? {}), ...(d === undefined ? {} : { deel: d }) };
+      return { naam, land, stand: p.laatst?.uit ?? null, gelukt: p.gelukt, at: p.laatst?.at ?? null, ...getallen(laatste.find((r) => r.store === p.store) ?? {}), ...(d === undefined ? {} : { deel: d, ...steekproef(svc, p.store) }) };
     });
     const goed = plekken.map((p) => p.gelukt ?? 0), gelukt = (id === "terug" ? Math.max(0, ...goed) : Math.min(...goed, Infinity)) || null;
     return { ...basis, stand: standVan(id, plekken, gelukt, dagen, nu), gelukt: gelukt === Infinity ? null : gelukt, plekken,

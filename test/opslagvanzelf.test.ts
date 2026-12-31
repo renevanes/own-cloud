@@ -45,7 +45,7 @@ runtime.isLeader = () => leider; runtime.featureMissing = (naam: string) => mist
 async function server(configs: StoreConfig[], dir = path.join(tmp, `server-${++n}`), id = "n-een") {
   fs.mkdirSync(dir, { recursive: true }); const timers: Record<string, number> = {};
   for (const c of configs) if (!s3.buckets.has(c.bucket!)) await new S3Store(c).createBucket(c.purpose === "backup");
-  return { self: { id }, terug: new Teruggehaald(dir), opdrachtKlaar: 0, db, dataDir: dir, timers, elders: new Elders(dir), stores: configs.map((c) => new S3Store(c)), bronnen: [], cfg: { stores: configs, providers: {} }, keys: { blobs: sleutel }, raft: { isLeader: () => leider }, verdeelt: false, verdeling: null,
+  return { policy: () => ({ drillEveryDays: 7 }), self: { id }, terug: new Teruggehaald(dir), opdrachtKlaar: 0, db, dataDir: dir, timers, elders: new Elders(dir), stores: configs.map((c) => new S3Store(c)), bronnen: [], cfg: { stores: configs, providers: {} }, keys: { blobs: sleutel }, raft: { isLeader: () => leider }, verdeelt: false, verdeling: null,
     getSetting, setSettingRaw: setSetting, referencedBlobs: async () => db.prepare("SELECT path FROM files WHERE path IS NOT NULL").pluck().all(), due: (w: string, ms: number) => { if ((timers[w] ?? 0) + ms > Date.now()) return false; timers[w] = Date.now(); return true; },
     verdeelNu() { timers.verdeel = 0; }, haalOp(r: string[]) { this.gehaald.push(...r); }, fetchBlob: async () => false, zetBlob(s: Store, rel: string, abs: string, size: number) { return zetBlob(this, s, rel, abs, size); }, gehaald: [] as string[], event() {}, gewonePrijs: () => 0.015, nodes: () => [] } as any;
 }

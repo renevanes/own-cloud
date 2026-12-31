@@ -65,7 +65,7 @@ export interface DoelRij {
   store: string; kenmerk: string; ok: boolean; stand: Uit; durationMs: number; toen?: Toen;
   /** Zoveel bestanden zijn vergeleken of nagekeken. */ totaal: number;
   mist: number; stuk: number; /** Weer goed neergezet, en daarna nog eens nagekeken. */ hersteld?: number; /** Nog onderweg naar deze opslag; dat is gewoon. */ onderweg?: number;
-  /** Zoveel wijzigingen liep hij achter. */ achter?: number; /** In het archief van de aanbieder, dus nu niet te lezen. */ archief?: number; bytes?: number; melding?: string;
+  /** Zoveel wijzigingen liep hij achter. */ achter?: number; /** In het archief van de aanbieder, dus nu niet te lezen. */ archief?: number; /** Bij `heel`: staat waar lezen geld kost, en is daar deze keer overgeslagen. */ later?: number; bytes?: number; melding?: string;
   /** Bij `hack`: waarom deze plek niet meetelt of niet goed was. */ waarom?: HackWaarom;
   /** Bij `compleet`: wat er nog staat van wat weggegooid is. */ over?: Over;
 }
