@@ -1,5 +1,21 @@
 [
   {
+    "version": "1.382",
+    "date": "2026-12-31",
+    "changes": [
+      "Raakt een server binnen een maand vol en helpt verplaatsen niet genoeg, dan krijg je één melding met wat een grotere schijf per maand extra kost. Bij Opslag kies je Doen, Later of Andere mogelijkheden. Er verandert niets tot je ja zegt.",
+      "Verhuist een grote cloud naar een nieuwe server, dan mag dat langer dan een dag duren zolang het vooruitgaat. Bij Profiel zie je hoeveel er nog komt en wat twee servers intussen kosten."
+    ]
+  },
+  {
+    "version": "1.381",
+    "date": "2026-12-31",
+    "changes": [
+      "Bij Profiel rekent je cloud nu zelf uit hoe groot de schijf van een nieuwe server moet zijn: alles wat erop komt te staan, wat er in drie maanden bij komt, en 20% vrij. Hij kiest de goedkoopste server die dat haalt.",
+      "Staan oude bestanden al veilig in je opslag, dan kan een nieuwe server daardoor kleiner en goedkoper zijn dan voorheen."
+    ]
+  },
+  {
     "version": "1.380",
     "date": "2026-12-31",
     "changes": [
