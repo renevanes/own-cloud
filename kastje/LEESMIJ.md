@@ -143,5 +143,7 @@ versie. Debian en Docker krijgen hun beveiligingsupdates vanzelf, met zo nodig '
 
 ## Zelf bouwen en proberen
 
-`.github/workflows/kastje.yml` doet dit bij elk voorstel dat het kastje raakt. Op een Linux-computer, als root: `kastje/bouw.sh pc /tmp/uit proef`. Alleen
-het deel buiten de containers proberen kan zonder root: `npm test -- test/kastje-host.test.ts test/kastje-kopie.test.ts`.
+`.github/workflows/kastje.yml` doet dit bij elk voorstel dat het kastje raakt. Verandert er op `main` iets dat in het bestand zit, dan bouwt en test hij
+het opnieuw en vervangt hij daarna vanzelf de bestanden bij de uitgave `kastje`. Gaat er iets mis, dan blijven de vorige staan.
+
+Zelf doen kan op een Linux-computer, als root: `kastje/bouw.sh pc /tmp/uit proef`. Alleen het deel buiten de containers proberen kan zonder root: `npm test -- test/kastje-host.test.ts test/kastje-kopie.test.ts`.

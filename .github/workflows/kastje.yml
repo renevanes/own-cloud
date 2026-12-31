@@ -1,15 +1,21 @@
 # Het kant-en-klare bestand voor een kastje thuis (kastje/LEESMIJ.md): bouwen, aanzetten in een nagebootst kastje, en van main af uitgeven bij de uitgave
-# "kastje". Heeft een eigen versie. Elke maand opnieuw, zodat iemand die begint geen verouderd systeem krijgt; een kastje dat al draait werkt zichzelf bij.
+# "kastje". Heeft een eigen versie. Vanzelf zodra op main iets verandert dat in het bestand zit (keuze van Rene, 31-12-2026), en elke maand opnieuw, zodat
+# iemand die begint geen verouderd systeem krijgt; een kastje dat al draait werkt zichzelf bij.
 name: Kastje voor thuis
 on:
   workflow_dispatch: {}
+  # Alleen wat in het bestand zit; de cloud zelf haalt een kastje pas thuis op. cloudinit.ts: bouw.sh zet de server ermee dicht (hostLock).
+  push:
+    branches: [main]
+    paths: ["kastje/host/**", kastje/bouw.sh, src/cluster/cloudinit.ts, .github/workflows/kastje.yml]
   schedule: [{ cron: "17 3 5 * *" }]
   pull_request:
     paths: ["kastje/**", "test/kastje/**", "src/kastje/**", "src/kastjes/**", "web/kastje/**", ".github/workflows/kastje.yml"]
 permissions:
   contents: read
+# Op main wacht een nieuwe tot de vorige klaar is, zodat een uitgave nooit halverwege stopt. Wachten er meer, dan blijft alleen de nieuwste over.
 concurrency:
-  group: kastje-${{ github.event.pull_request.number || 'main' }}
+  group: kastje-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 env:
   VERSIE: 1.${{ github.run_number }}
