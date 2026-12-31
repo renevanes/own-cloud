@@ -3,7 +3,7 @@ import { getSetting, setSetting } from "../db.js";
 import { connectGmail, friendlyError, gmailConfig, readStatus } from "../gmail/sync.js";
 import { isNotLeader } from "../cluster/fence.js";
 import { boundedWork } from "../work.js";
-import { bron, connect, friendly, hasLogin, heleMappen, stand } from "./kopie.js";
+import { bron, bronnen, connect, friendly, hasLogin, heleMappen, stand } from "./kopie.js";
 import { boxDone, type BoxState } from "./ophalen.js";
 
 /**
@@ -112,3 +112,12 @@ export function telZoNodig(id: string, address: string): Promise<void> | null {
     fouten.set(id, { at: Date.now(), tekst: id === "gmail" ? friendlyError(e) : bron(id) ? friendly(e, bron(id)!) : "" });
   }).finally(() => { bezig.delete(id); });
 }
+
+/** De postvakken waar nog oude mail van binnenkomt. Lukt het al dagen niet, dan komt er ook niets. */
+const nogBezig = (now: number) => ["gmail", ...bronnen().map((b) => b.id)].filter((id) => kan(id) && now - ((id === "gmail" ? readStatus() : stand(id)).lastOk ?? 0) < 2 * 864e5 && !opgehaald(id));
+export const ophalenLoopt = (now = Date.now()) => nogBezig(now).length > 0;
+/** Zoveel bytes mail komen er nog, volgens de laatste telling. Wat daarna binnenkwam is eraf. Nooit geteld, of intussen een andere keuze: dan weten we het niet en telt het niet mee. */
+export const teHalen = (now = Date.now()) => nogBezig(now).reduce((n, id) => {
+  const t = alle()[id], rest = t ? t.totaal - t.hier : 0; if (!t || t.keus !== keusVan(id) || rest <= 0) return n;
+  return n + t.bytes * Math.max(0, 1 - ((id === "gmail" ? readStatus() : stand(id)).counts.imported - (t.opgehaald ?? 0)) / rest);
+}, 0);

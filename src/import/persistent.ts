@@ -14,6 +14,7 @@ import { blobWritten, ensureLocal, relData } from "../blobs.js";
 import { runtime } from "../cluster/runtime.js";
 import { boundedWork, fsyncFile, reserveSpace, vrijeRuimte } from "../work.js";
 import { cleanName } from "../bestanden/store.js";
+import { zonderArchieven } from "../opslag/onderweg.js";
 import { newProgress, processTakeout, type Bron, type ImportProgress } from "./takeout.js";
 import { object, integer } from "../apiContract.js";
 
@@ -179,7 +180,7 @@ export function importRoutes(app: FastifyInstance) {
     const id = crypto.randomUUID(), map = req.body?.map?.trim() ? cleanName(req.body.map) : undefined, omgeving = Number(req.body?.omgeving) || undefined;
     if (omgeving && !omgevingen(user).some((o) => o.id === omgeving)) return reply.code(404).send({ error: "Deze omgeving is er niet meer" });
     db.prepare("INSERT INTO import_jobs (id,user_id,uploads,status,progress,created,updated) VALUES (?,?,?,'queued',?,?,?)")
-      .run(id, user, JSON.stringify(chosen.map((x) => x.id)), JSON.stringify({ ...newProgress(), ...(map ? { map } : {}), ...(omgeving ? { omgeving } : {}) }), Date.now(), Date.now());
+      .run(id, user, JSON.stringify(chosen.map((x) => x.id)), JSON.stringify({ ...newProgress(), had: zonderArchieven(user), ...(map ? { map } : {}), ...(omgeving ? { omgeving } : {}) }), Date.now(), Date.now());
     void runImport(id).catch((e) => console.error("import:", (e as Error).message)); return { ok: true, id };
   });
   app.get("/api/import/ruimte", async (req) => ({ vrij: vrijeRuimte(uid(req)) }));

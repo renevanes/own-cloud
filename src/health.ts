@@ -7,6 +7,7 @@ import { config } from "./config.js";
 import { getSetting, setSetting } from "./db.js";
 import { bronnen, stand } from "./mail/kopie.js";
 import { bewakingControles } from "./bewaking.js";
+import { straksCheck, type Schijfje } from "./opslag/ruimtestraks.js";
 import { waardoor } from "./opslag/waardoor.js";
 import { vult, type Vult } from "./opslag/verloop.js";
 import { programmaCheck } from "./cluster/programmaronde.js";
@@ -97,6 +98,8 @@ export interface ClusterInfo {
   wantData: number;
   wantWitness: number;
   autoHeal: boolean;
+  /** Elke server met je gegevens, om te voorspellen welke als eerste vol is (opslag/ruimtestraks.ts). Bij deze server alleen de naam: die meten we hier zelf. */
+  straks?: { hier?: string; anderen: Schijfje[] };
   unreachable: string[];
   /** De schijven van de andere servers; de eigen meten we hier zelf. */
   schijven?: { id: string; naam: string; totaal: number; vrij: number; vult?: Vult }[];
@@ -327,6 +330,7 @@ export async function runChecks(cluster: ClusterInfo | null): Promise<Check[]> {
   for (const s of cluster?.schijven ?? []) checks.push(schijfCheck(`disk.${s.id}`, `Vrije schijfruimte op ${s.naam}`, s));
   checks.push(...bewakingControles());
 
+  const straks = straksCheck(cluster?.straks); if (straks) checks.push(straks);
   if (!cluster) {
     checks.push({ id: "backup", group: "Back-up", title: "Back-ups buiten deze server", status: "warn", detail: "Deze server draait los. Zet in Beheer opslag klaar, dan krijg je vanzelf back-ups en werkt de tijdmachine." });
     return checks;

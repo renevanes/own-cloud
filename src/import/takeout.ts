@@ -35,6 +35,8 @@ export interface ImportProgress {
   /** In welke omgeving alles hoort (src/omgevingen); mail komt altijd in je eigen postvak. */
   omgeving?: number;
   photos: { done: number; added: number; duplicates: number; failed: number };
+  /** Wat iemand had staan toen dit begon: zo is te zien hoeveel er al binnen is (opslag/onderweg.ts). */
+  had?: number;
   log: string[];
   /** Wat niet mee kon, met naam. Ontbreekt bij een import van vóór versie 1.138. */
   mislukt?: string[];
