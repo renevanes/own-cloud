@@ -32,10 +32,10 @@ test("diep mag overal in het archief en opent dan niet meteen; gewoon archiveren
   const l = (a: string | undefined, b: string | undefined): Lijsten => new Map([[werk.name, new Map([[F, { key: F, size: MB, klasse: a, at: nu }]])], [kopie.name, new Map([[F, { key: F, size: MB, klasse: b }]])]]);
   assert.equal(magVanServer(l("GLACIER", "GLACIER"), F, MB), false); assert.equal(magVanServer(l("GLACIER", "GLACIER"), F, MB, undefined, true), true);
   assert.equal(magVanServer(new Map([...l("GLACIER", "GLACIER")].slice(1)), F, MB, undefined, true), false, "altijd twee kopieën, ook diep");
-  const naar = (t: Tempo | null | undefined, klasse?: string, nodig = true) => teVerplaatsen(() => t, werk, l(klasse, undefined), () => null, nu, () => undefined, true, () => nodig).map((w) => w.naar);
+  const naar = (t: Tempo | null | undefined, klasse?: string, nodig = true) => teVerplaatsen(() => t, werk, l(klasse, undefined), { nu, alle: [werk, kopie], gebruikt: () => null, slim: true, nodig: () => nodig }).map((w) => w.naar);
   assert.deepEqual([naar(ARCHIEF), naar(DIEP), naar(DIEP, "ONEZONE_IA"), naar(DIEP, "GLACIER"), naar(ARCHIEF, "ONEZONE_IA")], [["zuinig"], ["archief"], ["archief"], [], []]);
   assert.deepEqual([naar(undefined, "GLACIER"), naar(ARCHIEF, "GLACIER"), naar(null, "GLACIER"), naar(undefined, "GLACIER", false)], [["gewoon"], ["gewoon"], ["gewoon"], []], "niet meer diep: eruit, maar niet als het bestand weg is");
-  assert.deepEqual(teVerplaatsen(() => DIEP, werk, new Map([...l(undefined, undefined)].slice(0, 1)), () => null, nu), [], "nooit als enige kopie");
+  assert.deepEqual(teVerplaatsen(() => DIEP, werk, new Map([...l(undefined, undefined)].slice(0, 1)), { nu, alle: [werk, kopie], gebruikt: () => null }), [], "nooit als enige kopie");
 });
 
 test("de snelste keuze wint, en diep kan alleen als iedereen met deze inhoud dat koos", () => {
