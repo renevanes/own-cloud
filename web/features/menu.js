@@ -91,7 +91,8 @@ function maak({ esc, me, section, gezond, logUit, klapTelefoon }, delen) {
   function rij(r, id, i) {
     const uitnodigingen = r.sec === "delen" ? delen.gezin.invites() : 0, nieuw = r.sec === "fouten" || r.sec === "hulp" ? fouten : 0;
     const waarde = uitnodigingen ? `${uitnodigingen} nieuw` : nieuw ? `${nieuw} nieuw` : "", sub = r.sec === "mijncloud" ? stand().tekst : r.sub;
-    const in_ = `<span class="tegel">${icoon(r.icoon)}</span><span class="grow">${esc(r.naam)}${sub ? `<small>${esc(sub)}</small>` : ""}</span>${waarde ? `<span class="val${nieuw ? " nieuw" : ""}">${esc(waarde)}</span>` : ""}${icoon("rechts", "chev")}`;
+    const wijs = r.sec && delen.watisnieuw.merk(r.sec) ? `<span class="wn-wijs">nieuw</span>` : "";
+    const in_ = `<span class="tegel">${icoon(r.icoon)}</span><span class="grow">${esc(r.naam)}${sub ? `<small>${esc(sub)}</small>` : ""}</span>${wijs}${waarde ? `<span class="val${nieuw ? " nieuw" : ""}">${esc(waarde)}</span>` : ""}${icoon("rechts", "chev")}`;
     const plaats = `data-regel="${id}.${i}"`;
     if (r.doe === "uitleg") return `<li><a class="meer-row" href="${hulpAdres("")}" target="_blank" rel="noopener noreferrer">${in_}</a></li>`; // de openbare site, buiten de app
     return `<li>${r.doe ? `<button type="button" class="meer-row" ${plaats}>${in_}</button>` : `<a class="meer-row" href="#${r.sec ? `instellingen/${r.sec}` : r.naar}" ${plaats}>${in_}</a>`}</li>`;
