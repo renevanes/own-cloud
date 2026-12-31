@@ -1,5 +1,5 @@
 /** Hoe groot de schijf van een server moet zijn, en wat dat bij een aanbieder extra kost. Zonder bestanden of processen: Beheer op de telefoon rekent hier ook mee. */
-import type { ServersCapability } from "./adapters/types.js";
+import type { ServersCapability, SizeOption } from "./adapters/types.js";
 
 /** Zoveel GB krijgt een server gewoonlijk. */
 export const STANDAARD = 25;
@@ -14,4 +14,9 @@ export function schijfBij(s: ServersCapability["schijf"], velden: Record<string,
   }
   if (inbegrepen === undefined) return { extra: 0 };
   return inbegrepen >= nodig ? { gb: inbegrepen, extra: 0 } : null;
+}
+/** Het goedkoopste formaat dat dit allemaal haalt, met de schijf die het krijgt. Elke aanbieder heeft zijn eigen stappen, dus vaak is die ruimer dan nodig. */
+export function goedkoopst<T extends SizeOption>(sizes: T[], schijf: ServersCapability["schijf"], velden: Record<string, string>, inbegrepen: Record<string, number>, eis: { ram: number; cpus: number; gb: number; traag?: boolean }): (T & { gb?: number; prijs: number }) | undefined {
+  return sizes.filter((x) => !x.uit && !!x.traag === !!eis.traag && x.monthly !== null && x.ramGb >= eis.ram && x.cpus >= eis.cpus)
+    .flatMap((x) => { const d = schijfBij(schijf, velden, inbegrepen[x.size], eis.gb); return d ? [{ ...x, gb: d.gb, prijs: x.monthly! + d.extra }] : []; }).sort((x, y) => x.prijs - y.prijs)[0];
 }

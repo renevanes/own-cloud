@@ -132,6 +132,28 @@ test("de schijf van een nieuwe server: zelf kiezen met prijs, inbegrepen, of onb
   assert.deepEqual(schijfBij(undefined, {}, undefined, 0), { extra: 0 });
 });
 
+test("met schijven die per aanbieder in stappen gaan: de goedkoopste die past met drie maanden groei en 20% vrij, en anders staat het erbij", async () => {
+  process.env.DATA_DIR = path.join(base, "los");
+  await import("../src/server.js");
+  const { goedkoopst } = await import("../src/cluster/schijfmaat.js"), { metRuimte } = await import("../src/cluster/schijfnodig.js");
+  const maat = (size: string, ramGb: number, monthly: number, w = {}) => ({ size, ramGb, cpus: 2, monthly, ...w }) as never, eis = { ram: 4, cpus: 2 };
+  // Bij de een hoort de schijf bij het formaat, bij de ander kies je hem los en betaal je per GB.
+  const vast = (gb: number) => goedkoopst<any>([maat("a", 4, 5), maat("b", 8, 9), maat("c", 16, 18), maat("weg", 16, 1, { uit: true }), maat("sloom", 16, 2, { traag: true })], {}, {}, { a: 40, b: 80, c: 160, weg: 160, sloom: 160 }, { ...eis, gb });
+  const los = (gb: number) => goedkoopst<any>([maat("p", 4, 8)], { kies: true, prijsGb: 0.1 }, {}, {}, { ...eis, gb });
+  assert.deepEqual([0, 40, 41, 81, 161].map((gb) => vast(gb)?.gb), [40, 40, 80, 160, undefined]); assert.deepEqual([vast(41)!.prijs, vast(81)!.prijs, los(90)!.gb, los(90)!.prijs], [9, 18, 90, 14.5]);
+
+  const maten = (gbs: number[]) => gbs.flatMap((gb): Kandidaat[] => [vast(gb), los(gb)].flatMap((s, i) => (s ? [{ ...aanbod([i ? "scaleway" : "hetzner"])[0], size: s.size, schijf: s.gb, bedrag: s.prijs, cpus: 2, ram: s.ramGb }] : [])));
+  const doe = (n: { nu: number; straks: number; groei: boolean }, max: number | null = null, lijst = maten([0, n.nu, n.straks])) => metRuimte(lijst, n, (l) => weeg(keuze("zuinig", { max }), l, [], 0))!, data = (p: Plan) => p.servers.filter((s) => s.kind === "data").map((s) => [s.provider, s.schijf]);
+  assert.deepEqual(data(doe({ nu: 0, straks: 0, groei: false })), [["hetzner", 40]], "past het in de gewone schijf, dan de goedkoopste");
+  const krap = doe({ nu: 38, straks: 45, groei: true }); assert.deepEqual(data(krap), [["hetzner", 80]], "nu past het nog op 40, over drie maanden niet"); assert.match(krap.waarom.join(" "), /45 GB genoeg.*drie maanden/); assert.equal(krap.vanzelf, null);
+  assert.deepEqual(data(doe({ nu: 70, straks: 90, groei: true })), [["scaleway", 90]], "de stap naar 160 is duurder dan los erbij kiezen");
+  assert.match(doe({ nu: 45, straks: 45, groei: false }).waarom.join(" "), /nog niet bekend/);
+  // Past het niet binnen de grens, dan een server waar het nu op past. Dat gaat niet vanzelf.
+  const arm = doe({ nu: 38, straks: 45, groei: true }, 6); assert.deepEqual(data(arm), [["hetzner", 40]]); assert.match(arm.letOp.join(" "), /ongeveer 45 GB nodig/); assert.match(arm.vanzelf!, /drie maanden vol/);
+  const nergens = metRuimte(maten([0]), { nu: 500, straks: 600, groei: true }, (l) => weeg(keuze("gewoon"), l, [server("n1", "data", "scaleway", "Parijs")], 0))!;
+  assert.equal(nergens.gehaald, false); assert.match(nergens.letOp.join(" "), /minstens 500 GB nodig.*Hetzner/); assert.deepEqual(nergens.erbij, []);
+});
+
 test("wie het verdwenen profiel Behoudend koos, houdt dezelfde voorkeuren", async () => {
   await import("../src/server.js");
   const { voorkeur } = await import("../src/cluster/profiel.js");

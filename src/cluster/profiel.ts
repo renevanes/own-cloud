@@ -17,11 +17,9 @@
  * Instellingen: plaats_voorkeur, plaats_aanbieders (aanbiederkeuze.ts), plaats_toets en aanbieders_oordeel (toets/), plaats_werk (lopend of laatste), plaats_vooraf (aangekondigd), plaats_gemeld, plaats_niet,
  * plaats_los (losgekoppelde back-ups, om ze terug te kunnen zetten), plaats_basis (geheugen van vóór een keuze voor een snellere server).
  */
-import fs from "node:fs";
 import os from "node:os";
 import type { FastifyInstance } from "fastify";
 import { integer, object, string } from "../apiContract.js";
-import { config } from "../config.js";
 import { gekozen as assistentModel } from "../assistent/modellen.js";
 import { geheugenInGebruik } from "../bewaking.js";
 import { totaalBudget } from "../kosten.js";
@@ -43,7 +41,8 @@ import { createJob } from "./jobs.js";
 import { neemNaamMee } from "./onderdelen/namen.js";
 import { aanbieder } from "./lagen.js";
 import { TOON, lijst, prijsBij, prijsStand, serverPrijs } from "./prijzen.js";
-import { schijfBij, STANDAARD } from "./schijfmaat.js";
+import { goedkoopst, STANDAARD } from "./schijfmaat.js";
+import { houdInhoudBij, metRuimte, schijfNodig, type SchijfNodig } from "./schijfnodig.js";
 import type { ClusterService } from "./service.js";
 import { makeStore, type StoreConfig } from "./stores.js";
 import { achterstand, eisenVan, gemist, KIESBAAR, namen, schoon, standaardEisen, WEGINGEN } from "./toets/eisen.js";
@@ -123,17 +122,23 @@ const ramNu = () => Math.max(2, Math.round((os.totalmem() / 2 ** 30) * 1.05 * 2)
  * was met een derde erbij, wat de assistent op de server nodig heeft, en nooit minder dan 2 GB (eigeneisen.ts).
  */
 const ramKlein = () => Math.max(2, (geheugenInGebruik() / 1024) * 1.33, (assistentModel()?.totaal ?? 0) / 1024);
-/** Ruimte (GB) die alles op deze server nodig heeft, met een kwart over. Past het in de standaardschijf, dan telt het niet. */
-export function schijfNu(erbij = 0) {
-  try { const s = fs.statfsSync(config.dataDir), gb = Math.ceil((((s.blocks - s.bfree) * s.bsize + erbij) * 1.25) / 1e9); return gb > STANDAARD ? gb : 0; } catch { return 0; }
+type Nodig = (v: Pick<Voorkeur, "kopie" | "opslag">) => SchijfNodig;
+/** Hoe groot de schijf van een nieuwe server bij deze keuze moet zijn (schijfnodig.ts). */
+function nodigNu(svc: ClusterService): Nodig {
+  if (snel()) return () => ({ nu: 0, straks: 0, groei: false });
+  void houdInhoudBij(svc);
+  return schijfNodig(svc);
 }
 
 /** Alle plekken waar je cloud met zijn eigen sleutels een server kan maken, met prijs. */
-async function kandidaten(svc: ClusterService, maxOud: number, mag: Keuzes) {
+async function kandidaten(svc: ClusterService, maxOud: number, mag: Keuzes, ruimte: Nodig) {
   const klasse = klasseVoor(svc), uit: Kandidaat[] = [], stil: string[] = [];
   // Niet kleiner dan de server die er nu staat: daar past alles in. Behalve als hij groter werd door een keuze voor snelheid. Kleiner staat er
   // apart bij (`minder`), voor wie dat goed vindt.
-  const nodig = snel() ? 0.5 : Math.min(ramNu(), Number(svc.getSetting("plaats_basis")) || Infinity), vol = snel() ? 0 : schijfNu(), klein = Math.min(nodig, ramKlein());
+  const nodig = snel() ? 0.5 : Math.min(ramNu(), Number(svc.getSetting("plaats_basis")) || Infinity), klein = Math.min(nodig, ramKlein());
+  // Hoeveel er op de schijf moet, hangt af van wat er van je servers af mag. Per keuze dus een andere maat, met en zonder wat er nog bij komt.
+  const per = [{ kopie: 0, opslag: 0 }, ...TREDEN.find((t) => t.id === "opslag")!.opties.map((_, opslag) => ({ kopie: 2, opslag }))].map(ruimte);
+  const schijven = [...new Set(per.flatMap((n) => [n.nu, n.straks]).flatMap((vol) => RUIMTE.map((gb) => Math.max(vol, gb))))];
   await Promise.all(Object.entries(svc.cfg.providers).map(async ([id, velden]) => {
     const a = getAdapter(id);
     if (!a?.servers || velden.api) return;
@@ -141,19 +146,18 @@ async function kandidaten(svc: ClusterService, maxOud: number, mag: Keuzes) {
     await Promise.all(a.servers.regions.filter((r) => !r.uit).map(async (r) => {
       const f = await lijst(svc, id, r.id, maxOud);
       if (!f) return;
+      gelukt ||= f.sizes.some((x) => !x.uit && x.monthly !== null);
       const gehad = new Set<string>();
       // Per trede van snelheid en ruimte het goedkoopste formaat; de afweging kiest daaruit wat bij de voorkeur past.
       const zoek = (kind: Soort, ram: number, cpus: number, gb: number, traag = false) => {
-        const [s] = f.sizes.filter((x) => !x.uit && !!x.traag === traag && x.monthly !== null && x.ramGb >= ram && x.cpus >= cpus)
-          .flatMap((x) => { const schijf = schijfBij(a.servers!.schijf, velden, f.schijf[x.size], gb); return schijf ? [{ ...x, gb: schijf.gb, prijs: x.monthly! + schijf.extra }] : []; }).sort((x, y) => x.prijs - y.prijs);
+        const s = goedkoopst(f.sizes, a.servers!.schijf, velden, f.schijf, { ram, cpus, gb, traag });
         if (!s) return;
-        gelukt = true;
         const sleutel = `${kind}/${s.size}/${s.gb}`;
         if (gehad.has(sleutel)) return;
         gehad.add(sleutel);
         uit.push({ kind, provider: id, naam: a.name, region: r.id, stad: r.city, country: r.country, size: s.size, bedrag: s.prijs + f.bij, oordeel: magServers(mag, id) ? klasse(id) : UITGESLOTEN, cpus: s.cpus, ram: s.ramGb, schijf: s.gb, ...(kind === "data" && s.ramGb < nodig ? { minder: true } : {}), ...(traag ? { traag } : {}) });
       };
-      for (const ram of klein < nodig ? [nodig, klein] : [nodig]) for (const k of KRACHT) for (const gb of RUIMTE) for (const traag of [false, true]) zoek("data", Math.max(ram, k.ram), k.cpus, Math.max(vol, gb), traag);
+      for (const ram of klein < nodig ? [nodig, klein] : [nodig]) for (const k of KRACHT) for (const gb of schijven) for (const traag of [false, true]) zoek("data", Math.max(ram, k.ram), k.cpus, gb, traag);
       for (const traag of [false, true]) zoek("witness", 0.5, 0, 0, traag);
     }));
     if (!gelukt && magServers(mag, id)) stil.push(a.name);
@@ -183,12 +187,12 @@ export async function opslagKosten(svc: ClusterService) {
   return { opslag: (k?.providers ?? []).reduce((a, p) => a + (p.storage ?? 0), 0), opslagBekend: !!k && k.providers.every((p) => p.storage !== null) };
 }
 
-interface Beeld { lijst: Kandidaat[]; stil: string[]; staat: Staat[]; opslag: number; opslagBekend: boolean; opslagen: Opslagplek[]; /** Eerder losgekoppeld; kan weer mee. */ losse: (Opslagplek & { kost: number })[] }
+interface Beeld { nodig: Nodig; lijst: Kandidaat[]; stil: string[]; staat: Staat[]; opslag: number; opslagBekend: boolean; opslagen: Opslagplek[]; /** Eerder losgekoppeld; kan weer mee. */ losse: (Opslagplek & { kost: number })[] }
 /** `mag`: welke aanbieders de eigenaar wil; bij een voorbeeld een keuze die nog niet bewaard is. */
 async function beeld(svc: ClusterService, maxOud: number, mag = leesKeuzes(svc)): Promise<Beeld> {
-  const { lijst, stil } = await kandidaten(svc, maxOud, mag);
+  const nodig = nodigNu(svc), { lijst, stil } = await kandidaten(svc, maxOud, mag, nodig);
   const kosten = await opslagKosten(svc), losse = losNu(svc).filter((x) => Date.now() - (x.mis ?? 0) > DAG);
-  return { lijst, stil, staat: staat(svc, mag), ...kosten, opslagen: opslagen(svc, mag, svc.cfg.stores),
+  return { nodig, lijst, stil, staat: staat(svc, mag), ...kosten, opslagen: opslagen(svc, mag, svc.cfg.stores),
     losse: opslagen(svc, mag, losse.map((x) => x.store)).map((s, i) => ({ ...s, kost: losse[i].kost ?? 0 })) };
 }
 
@@ -223,9 +227,8 @@ function weegAlles(svc: ClusterService, v: Voorkeur, alles: Beeld, eisen = true)
   const weer = kiesWeer(v, b.opslagen, b.losse);
   const k = kiesOpslag(v, [...b.opslagen, ...weer], b.staat.filter((s) => s.kind === "data").map((s) => s.provider), (namen) => opslagKost(svc, namen));
   const straks = (k.los.length ? Math.min(b.opslag, opslagKost(svc, b.opslagen.filter((s) => !k.los.includes(s)).map((s) => s.naam))) : b.opslag) + weer.reduce((a, s) => a + s.kost, 0);
-  // Met één back-up komen oude bestanden terug naar je server: op een nieuwe moet dat passen.
-  const terug = v.kopie === 0 ? svc.verdeling?.server.bytes ?? 0 : 0, schijf = terug ? schijfNu(terug) : 0;
-  const p = weeg(v, schijf ? b.lijst.filter((k) => k.kind !== "data" || k.schijf === undefined || k.schijf >= schijf) : b.lijst, b.staat, straks, { los: k.los, weer, opslagNu: b.opslag }, telefoonstand(svc), opslagstand(svc, (naam) => !k.los.some((s) => s.naam === naam)));
+  const n = b.nodig({ kopie: v.kopie, opslag: v.opslag });
+  const p = metRuimte(b.lijst, n, (lijst) => weeg(v, lijst, b.staat, straks, { los: k.los, weer, opslagNu: b.opslag }, telefoonstand(svc), opslagstand(svc, (naam) => !k.los.some((s) => s.naam === naam))));
   if (!p) return null;
   p.letOp.push(...k.letOp);
   if (v.kopie >= 2 && b.opslagen.length + weer.length === 1) p.letOp.push("Je hebt maar één back-up gekoppeld. Koppel er een bij in Aanbieders, of op een eigen machine bij Eigen servers.");
