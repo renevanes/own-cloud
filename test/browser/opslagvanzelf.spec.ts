@@ -24,7 +24,7 @@ async function doeAlsof(page: Page, v: Stand, meer: Record<string, unknown> = {}
     if (q.url().endsWith("/server")) { const b = q.postDataJSON(), x = s.servers.find((y) => y.id === b.id)!; x.mee = b.mee; noteer("server", b.mee ? "mee" : "houdt"); return r.fulfill({ json: { ok: true } }); }
     if (q.url().endsWith("/nu")) { const b = q.postDataJSON(); for (const x of s.servers) if (x.stand && x.mee && (!b.server || b.server === x.id)) x.stand.bezig = true; noteer("nu", b.server ? `${b.hoeveel}@${b.server}` : b.hoeveel); return r.fulfill({ json: { ok: true } }); }
     if (q.url().endsWith("/vanzelf")) { const { stand } = q.postDataJSON(); s.v = { ...s.v, stand, vanaf: stand === "aan" ? Date.now() - 1 : null, bezig: stand === "aan" }; noteer("vanzelf", stand); return r.fulfill({ json: { ok: true } }); }
-    const geldt = s.v.bezig ? { dagen: 90, backup: "gewoon", alleenServer: true } : null, wacht = geldt && { gewoon: 90, groot: 90, soms: 180, vaak: 360 };
+    const geldt = s.v.bezig ? { dagen: 90, backup: "gewoon", zonderKosten: true } : null, wacht = geldt && { gewoon: 90, groot: 90, soms: 180, vaak: 360 };
     return r.fulfill({ json: { enabled: true, opties: { slim: true, oud: true, inpakken: true, koppelen: true, opslagInpakken: false }, log: s.log, dagen: [30, 90, 365], profiel: null, eenKopie: false, werkopslag: true, gemeten: 214, klein: 0, vast: [], vanzelf: s.v,
       soorten: ["fotos", "mail", "bestanden"].map((id) => ({ id, wijze: "profiel", dagen: 90, geldt, wacht })), wijzen: { profiel: { lagen: [], scheelt: 0 }, snel: { lagen: [], scheelt: 0 }, goedkoop: { lagen: [], scheelt: 1.7 }, archief: { lagen: [], scheelt: 2.2 } },
       opslagen: [{ naam: "scaleway-nl-ams", doel: "replica", bedrijf: "Scaleway", plek: "Amsterdam", stap: null, prijs: { gewoon: 0.016, zuinig: 0.0075, archief: null }, heeft: { zuinig: true, archief: false } }],
@@ -98,4 +98,22 @@ test("kan het niet, dan staat er waarom; en alles past op een smalle telefoon", 
   await laat({ reden: "prijs", stand: null, vanaf: null }, "Ophalen uit jouw opslag kan geld kosten", ["Ruimte maken", "Aanpassen"]);
   await laat({ stand: null, vanaf: null }, "Je krijgt eerst bericht, een week van tevoren", ["Ruimte maken", "Aanpassen", "Niet doen"]);
   await laat({}, "Tot die dag gebeurt er niets", ["Ruimte maken", "Aanpassen", "Niet doen"]);
+});
+
+test("scheelt het in de opslag ook, dan staat dat bij de keuze en in de uitleg; zet je het uit, dan niet meer", async ({ page, request }) => {
+  const wijzen = (scheelt: number) => ({ wijzen: { profiel: { lagen: ["zuinig"], scheelt }, snel: { lagen: [], scheelt: 0 }, goedkoop: { lagen: ["zuinig"], scheelt }, archief: { lagen: ["zuinig"], scheelt } } });
+  const opslagen = [{ naam: "scaleway-nl-ams", doel: "replica", bedrijf: "Scaleway", plek: "Amsterdam", stap: null, prijs: { gewoon: 0.01606, zuinig: 0.00803, archief: null }, heeft: { zuinig: true, archief: false, gebouw: true } }], meer = { opslagen, ...wijzen(0.803) };
+  await start(page, request, 320); await doeAlsof(page, { ...straks(), vanaf: Date.now() - 1, bezig: true }, meer); await openOp(page, "#instellingen/opslagsoorten");
+  await root(page).locator('[data-soort="fotos"]').click(); await expect(venster(page)).toContainText("Wat al een week langer niet open was, staat in je opslag goedkoper. Scheelt ongeveer"); await past(page, "de keuze"); await page.setViewportSize({ width: 390, height: 780 }); await shot(page, "opslag-keuze"); await venster(page).getByRole("button", { name: "Annuleren" }).click();
+  await klap(page, "Hoe het werkt"); await expect(root(page)).toContainText("Een week later gaat het in je werkopslag naar een goedkopere soort."); await expect(root(page)).toContainText("alleen heen als er ook een kopie in een andere stad staat"); await past(page, "de uitleg"); await root(page).locator("summary", { hasText: "Hoe het werkt" }).scrollIntoViewIfNeeded(); await shot(page, "opslag-uitleg"); await klap(page, "Hoe het werkt");
+  await klap(page, "Prijzen"); await expect(root(page)).toContainText("0,80"); await shot(page, "opslag-prijs"); await klap(page, "Prijzen");
+  Object.assign(meer, wijzen(0)); await naarRust(page, "#instellingen/bewaren"); await naarRust(page, "#instellingen/opslagsoorten"); await klap(page, "Wat gaat waar"); await root(page).locator('[data-soort="fotos"]').click(); await expect(venster(page)).toContainText("In je opslag blijven ze staan zoals ze stonden.");
+});
+
+test("lukte de proef met een klein eigen bestand niet, dan staat er waarom en dat je bestanden blijven waar ze staan", async ({ page, request }) => {
+  const opslag = (fout: string | null) => ({ opslagen: [{ naam: "scaleway-nl-ams", doel: "replica", bedrijf: "Scaleway", plek: "Amsterdam", stap: null, prijs: { gewoon: 0.01606, zuinig: 0.00803, archief: null }, heeft: { zuinig: true, archief: false, gebouw: true }, proef: { at: 1, klasse: "ONEZONE_IA", fout } }] }), meer = opslag("terug");
+  await start(page, request); await doeAlsof(page, { ...straks(), vanaf: Date.now() - 1, bezig: true }, meer); await openOp(page, "#instellingen/opslagsoorten");
+  const zin = root(page).getByRole("status").filter({ hasText: "goedkoper bewaren lukt niet" }); await expect(zin).toContainText("Scaleway, Amsterdam"); await expect(zin).toContainText("kwam niet terug in de gewone soort"); await expect(zin).toContainText("Je bestanden blijven staan"); await shot(page, "opslag-proef-mislukt"); expect(await hoog(page)).toBeLessThan(1.4);
+  await page.setViewportSize({ width: 320, height: 780 }); await past(page, "de proef lukte niet");
+  Object.assign(meer, opslag(null)); await naarRust(page, "#instellingen/bewaren"); await naarRust(page, "#instellingen/opslagsoorten"); await expect(blok(page)).toBeVisible(); await expect(zin).toHaveCount(0);
 });

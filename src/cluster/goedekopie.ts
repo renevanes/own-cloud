@@ -5,7 +5,7 @@
  */
 import { perPlek } from "./backupdoelen.js";
 import { GeenAntwoord, haalEnVergelijk } from "./bestandproef.js";
-import { aanbieder, plekkenVan, type Lijsten, type Tempo } from "./lagen.js";
+import { aanbieder, plekVan, plekkenVan, type Lijsten, type Tempo } from "./lagen.js";
 import type { ClusterService } from "./service.js";
 import { InArchief, kenmerk, type ObjectStore } from "./stores.js";
 import { vastVerkeer } from "./tarieven.js";
@@ -53,10 +53,12 @@ export function nakijker(svc: ClusterService, l: Lijsten, o: { alleenBewezen?: b
         if (x.al || await leesNa(x.s, b)) goed.set(x.plek, x.s);
       }
       // Koos iemand voor een back-up in het archief, dan is die de tweede plek. De standaard rekent daar niet op.
-      const archief = goed.size === 1 && !t.alleenServer ? p.find((x) => !x.direct && !goed.has(x.plek)) : undefined;
+      const archief = goed.size === 1 && !t.zonderKosten ? p.find((x) => !x.direct && !goed.has(x.plek)) : undefined;
       if (archief) goed.set(archief.plek, winkel(archief.naam));
       return goed.size >= 2 ? [...goed.values()] : null;
     },
+    /** Is een kopie in een andere stad dan deze opslag al nagekeken? Haalt niets op. */
+    eldersGoed: (s: ObjectStore, rel: string, grootte: number) => plekkenVan(l, configs, rel, grootte).some((x) => x.direct && x.plek !== plekVan(s.config) && bewezen(svc.stores.find((y) => y.name === x.naam)!, rel, x.at, 0)),
   };
 }
 

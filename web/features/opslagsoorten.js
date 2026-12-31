@@ -18,16 +18,22 @@ const WIJZE = {
 };
 /** Zonder profiel is er niets te volgen: dan doet je cloud wat hij uit zichzelf doet. */
 const ZELF = ["Vanzelf", "Grote bestanden die je drie maanden niet opende, gaan van je servers af. In je opslag blijven ze staan zoals ze stonden."];
+const ZELF_GOEDKOOP = ["Vanzelf", "Grote bestanden die je drie maanden niet opende, gaan van je servers af. Wat al een week langer niet open was, staat in je opslag goedkoper."];
 const NIET = {
   een: "Je koos voor één back-up. Alles blijft daarom op je servers, tot er een tweede kopie is.",
   plek: "Je opslag staat op één plek. Er gaat pas iets van je servers af als er kopieën op twee plekken staan, bijvoorbeeld in twee steden.",
   versie: "Je servers worden nog bijgewerkt. Dit kan zodra ze allemaal de nieuwste versie draaien.",
 };
+/** Waarom het proefbestand (src/cluster/klasseproef.ts) het niet haalde. */
+const PROEF = {
+  schrijven: "Een klein proefbestand kon er niet in.", heen: "Een klein proefbestand kwam niet in de goedkope soort.", terug: "Een klein proefbestand kwam niet terug in de gewone soort.",
+  inhoud: "Een klein proefbestand kwam niet hetzelfde terug.", wissen: "Een klein proefbestand was niet weg te halen.",
+};
 const TIJD = { 30: "1 maand", 90: "3 maanden", 365: "1 jaar" };
 const LAAG = { gewoon: "Snel", zuinig: "Goedkoop", archief: "Archief" };
 const OPTIE = {
   slim: ["Letten op gebruik en grootte", "Wat je vaak opent blijft langer snel. Grote bestanden gaan eerder weg, want die kosten het meest."],
-  oud: ["Oude bestanden meteen goedkoop", "Haal je veel binnen van Google Drive, OneDrive, andere opslag of een back-up van Google, dan telt de datum van daar. Wat je daar al lang niet opende, vult je server dan niet."],
+  oud: ["Oude bestanden meteen goedkoop", "Haal je veel binnen, zoals bestanden of mail van Google of een ander postvak, dan telt de datum van daar. Wat al oud is, vult je server dan niet."],
   inpakken: ["Inpakken op je server", "Mail en tekst die een week niet open waren, worden kleiner bewaard. Je merkt er niets van."],
   koppelen: ["Dubbele inhoud één keer bewaren", "Staat een bijlage of foto ook bij Bestanden, dan neemt die op je server maar één keer ruimte in."],
   opslagInpakken: ["Ook inpakken in je back-ups", "Nieuwe mail en tekst gaan kleiner naar je opslag, en daarna pas op slot. Staat dit aan, ga dan niet meer terug naar een versie van Eigen Cloud van vóór deze keuze: die kan dat niet lezen."],
@@ -43,7 +49,9 @@ function maak({ api, esc, section, me, houdBij }) {
   let d = null, servers = null, gestart = () => {};
 
   /** Wat het profiel doet, of je cloud uit zichzelf. */
-  const profielWijze = () => (d.profiel ? [`${WIJZE.profiel[0]} (${d.profiel})`, WIJZE.profiel[1]] : ZELF);
+  const profielWijze = () => (d.profiel ? [`${WIJZE.profiel[0]} (${d.profiel})`, WIJZE.profiel[1]] : inOpslagGoedkoper() ? ZELF_GOEDKOOP : ZELF);
+  /** Zet je cloud oude bestanden uit zichzelf ook in een goedkopere soort opslag? Dat hangt van je opslag en de prijzen af. */
+  const inOpslagGoedkoper = () => !d.profiel && d.wijzen.profiel.scheelt > 0;
   const keuzeTekst = (s) => (s.wijze === "profiel" && d.vanzelf?.stand === "vraag" ? "Eerst vragen" : s.wijze === "profiel" && d.vanzelf?.stand === "uit" ? "Blijft op je servers" : s.wijze === "profiel" && !d.profiel ? (s.geldt ? `Vanzelf, na ${dagen(s.geldt.dagen)}` : "Vanzelf: nu op je servers") : s.wijze === "profiel" ? `${WIJZE.profiel[0]}: ${s.geldt ? `goedkoper na ${dagen(s.geldt.dagen)}` : "altijd snel"}` : s.wijze === "snel" ? WIJZE.snel[0] : `${WIJZE[s.wijze][0]}, na ${TIJD[s.dagen]}`);
   /** Hoeveel er van deze soort is: de opslag met het meeste, want elke kopie bevat hetzelfde. */
   const groot = (id) => Math.max(0, ...(d.stand?.opslag ?? []).map((o) => Object.values(o.soorten[id]).reduce((a, b) => a + b, 0)));
@@ -60,6 +68,9 @@ function maak({ api, esc, section, me, houdBij }) {
     const knoppen = !v.kan || niets ? "" : knop("nu", "Ruimte maken") + knop("wanneer", "Aanpassen") + (v.telt && (wacht || !v.stand) && v.reden !== "prijs" ? knop("uit", "Niet doen") : "");
     return `<div class="os-vanzelf"><h3 data-teken="server">Vanzelf ruimte maken</h3><p><b>${stand}.</b> ${tekst}</p>${knoppen ? `<div class="row">${knoppen}</div>` : ""}<p class="error" role="alert"></p></div>`;
   }
+
+  /** Een opslag waar goedkoper bewaren niet lukte met een eigen bestandje: daar blijven je bestanden in de gewone soort. */
+  const proefMis = () => { const mis = d.opslagen.filter((o) => o.proef?.fout); return mis.length ? `<p class="note" role="status">${mis.map((o) => `<b>${esc([o.bedrijf, o.plek].filter(Boolean).join(", "))}: goedkoper bewaren lukt niet.</b> ${PROEF[o.proef.fout]}`).join(" ")} Je bestanden blijven staan. Na een dag volgt een nieuwe poging.</p>` : ""; };
 
   /** Per server wat eraf is, wat terugkwam en of hij meedoet. Komt apart: elke server telt dat zelf, en een kan er stil zijn. */
   function perServer() {
@@ -97,11 +108,14 @@ function maak({ api, esc, section, me, houdBij }) {
       ${d.werkopslag ? "" : `<p class="note">Je cloud heeft alleen back-ups buiten de server. Daar gaan nieuwe bestanden meteen in de goedkope soort. Wat er al staat blijft zoals het is: verplaatsen zou het dubbel bewaren. Van je server gaan oude bestanden wel af.</p>`}`;
   }
   function hoe() {
-    const eerste = d.soorten.find((s) => s.wacht), w = eerste && { ...eerste.wacht, server: eerste.geldt.alleenServer };
+    const eerste = d.soorten.find((s) => s.wacht), w = eerste && { ...eerste.wacht, server: eerste.geldt.zonderKosten };
     return `<ol class="os-hoe"><li>Elk nieuw bestand staat op je server en in al je back-ups.</li>
       <li>Je cloud onthoudt wanneer jij iets opent, en op hoeveel dagen. Wat hij zelf leest, zoals voor zoeken, telt niet.</li>
       <li>${w ? (w.server ? `Open je iets ${dagen(w.gewoon)} niet, dan gaat het van je servers af.` : `Open je iets ${dagen(w.gewoon)} niet, dan gaat het goedkoper staan.`) + `${d.opties.slim && w.groot < w.gewoon ? ` Boven 100 MB al na ${dagen(w.groot)}.` : ""}${d.opties.slim ? ` Opende je het op 3 dagen of meer, dan pas na ${dagen(w.soms)}, en vanaf 10 dagen na ${dagen(w.vaak)}.` : ""}` : d.vanzelf?.stand === "vraag" ? "Je cloud vraagt het eerst, voordat er iets van je servers af gaat." : d.vanzelf?.stand === "uit" ? "Vanzelf ruimte maken staat uit. Wat je niet opent, blijft staan waar het staat." : "Alles staat nu op altijd snel. Kies goedkoop of archief, dan gaat wat je lang niet opent goedkoper staan."}</li>
       <li>Alleen wat groter is dan 1 MB gaat van je server, en pas als er een kopie op twee andere plekken staat. Je cloud haalt die op en kijkt of ze heel zijn. Bij twijfel blijft het staan.</li>
+      ${inOpslagGoedkoper() ? `<li>Een week later gaat het in je werkopslag naar een goedkopere soort.</li>` : ""}
+      ${d.opslagen.some((o) => o.heeft.gebouw) ? `<li>De goedkope soort van je werkopslag staat in één gebouw. Daar gaat iets alleen heen als er ook een kopie in een andere stad staat.</li>` : ""}
+      ${d.opslagen.some((o) => o.doel === "replica" && o.heeft.zuinig) ? `<li>Voordat er iets van jou goedkoper gaat staan, probeert je cloud het met een klein eigen bestand: heen, terug, vergelijken en weer weg.</li>` : ""}
       <li>Open je het weer, dan haalt je cloud het vanzelf terug.</li></ol>
       <p class="muted">Is je server bijna vol, dan gaat het eerder. Elke zes uur kijkt je cloud opnieuw. Je agenda, contacten, notities en voorbeelden van foto's blijven altijd snel.</p>`;
   }
@@ -122,7 +136,7 @@ function maak({ api, esc, section, me, houdBij }) {
     const samen = `<h3 data-state="${aan} van ${Object.keys(OPTIE).length} aan">Slim bewaren</h3>${opties()}`, wie = `<h3>Wat er veranderd is</h3>${log()}`;
     if (!d.enabled) root.innerHTML = `${kop}<p class="muted">${d.beheerd ? "Je aanbieder regelt in welke opslag alles staat." : "Deze cloud bewaart alles op je eigen server. Kiezen tussen snel en goedkoop kan zodra je er opslag buiten je server bij hebt."}</p>${samen}${wie}`;
     else root.innerHTML = `${kop}${d.vanzelf ? "" : `<p class="muted">Kies wat snel moet zijn en wat goedkoper mag.</p>`}
-      ${vanzelf()}<h3>Wat gaat waar</h3>${soorten()}${d.vanzelf?.kan ? `<h3 data-teken="server">Per server</h3><div data-servers>${perServer()}</div>` : ""}<h3>Prijzen</h3>${prijzen()}<h3>Waar het nu staat</h3>${stand()}${samen}<h3>Hoe het werkt</h3>${hoe()}${wie}`;
+      ${vanzelf()}${proefMis()}<h3>Wat gaat waar</h3>${soorten()}${d.vanzelf?.kan ? `<h3 data-teken="server">Per server</h3><div data-servers>${perServer()}</div>` : ""}<h3>Prijzen</h3>${prijzen()}<h3>Waar het nu staat</h3>${stand()}${samen}<h3>Hoe het werkt</h3>${hoe()}${wie}`;
     foldSections(root, fold);
   }
 

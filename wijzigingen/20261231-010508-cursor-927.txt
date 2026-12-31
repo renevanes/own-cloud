@@ -1,2 +1,0 @@
-Bij het importeren van een groot bestand kijkt je cloud nu naar de server met de minste ruimte. Past het daar niet, dan zegt hij dat meteen in plaats van halverwege vol te lopen.
-Loopt een server tijdens het importeren vol, dan wacht het importeren. Er gaat niets verloren, en met meer ruimte ga je gewoon verder.
