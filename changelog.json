@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.389",
+    "date": "2026-12-31",
+    "changes": [
+      "Bij Opslag en kosten kies je wat je cloud doet als een server vol raakt: eerst vragen, vanzelf een grotere server nemen, of niets doen. Eerst vragen blijft de standaard. Vanzelf kan alleen binnen de grens die je bevestigde, en is nog niet met echte servers geprobeerd.",
+      "Neemt je cloud vanzelf een grotere server, dan hoor je dat een dag van tevoren met het nieuwe bedrag, en kun je het tegenhouden.",
+      "Als je cloud zelf iets wil kopen, telt hij een prijsverhoging mee die al is aangekondigd. Zo koopt hij niets dat volgende maand boven je grens komt."
+    ]
+  },
+  {
     "version": "1.388",
     "date": "2026-12-31",
     "changes": [
