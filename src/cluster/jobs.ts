@@ -15,6 +15,7 @@ import { neemNaamMee } from "./onderdelen/namen.js";
 import { erfServer } from "../opslag/vanzelf.js";
 import { place, role } from "./places.js";
 import { nietBestellen, nietKrimpen } from "./groeikeuze.js";
+import { waaromMaat } from "./servermaat.js";
 import { Onderweg, maakServer } from "./voorraad.js";
 import { magVervangen } from "../onderhoud/ingreep.js";
 import { toegestaan } from "./aanbiederkeuze.js";
@@ -208,7 +209,9 @@ const STEPS: Record<JobType, Step> = {
       const prov = svc.provider(p.provider);
       const script = userData(svc.cfg, { nodeId: n.id, kind: p.kind, bootstrapUrl: store.presignGet(key, 7200), joinToken: s.token, ...(await imageSource(svc, store, n.id)) });
       // Zette de eigenaar vanzelf groter worden intussen uit, of zijn grens lager, dan bestelt je cloud niets meer. Tussen kijken en bestellen zit niets.
-      const nee = p.krimpen ? nietKrimpen(svc, p.krimpen) : p.groei ? nietBestellen(svc, p.groei) : null;
+      const oud = (() => { try { return (JSON.parse(svc.getSetting("plaats_werk") || "null") as { weg?: string[] } | null)?.weg?.[0]; } catch { return undefined; } })();
+      const maatNee = (p.krimpen || p.groei) && oud ? waaromMaat(svc, oud, { schijf: p.disk ?? null })?.reden ?? null : null;
+      const nee = maatNee ?? (p.krimpen ? nietKrimpen(svc, p.krimpen) : p.groei ? nietBestellen(svc, p.groei) : null);
       if (nee) { updateNode(svc, n.id, { status: "failed", last_error: nee }); return { fail: nee, state: { ...s, nee } }; }
       const info = await maakServer(n, () => prov.create({ cluster: svc.cfg.cluster, nodeId: n.id, kind: p.kind, region: p.region, size: p.size, ...(p.disk ? { disk: p.disk } : {}), userData: script }));
       updateNode(svc, n.id, {

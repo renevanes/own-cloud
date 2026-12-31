@@ -26,7 +26,7 @@ export function onderdeel(wat: string) {
     aan: LIJST.filter((x) => ["aaaaaaaaaaa3", "aaaaaaaaaaa4", "aaaaaaaaaaa5", "aaaaaaaaaaa7"].includes(x.id)), ruw: Array.from({ length: 60 }, (_, i) => [`public_net.ipv4.veld_${i}`, `waarde ${i}`]),
   });
   // Wat er aan te passen is: src/cluster/onderdelen/aanpassen.ts.
-  Object.assign(basis, { kan: { naam: { eigen: null }, herstart: server && r.hoort === "cloud" ? { niet: null, data: 2, beslist: 1 } : null, groter: server && r.hoort === "cloud", weg: r.los ? { niet: null } : null } });
+  Object.assign(basis, { kan: { naam: { eigen: null }, herstart: server && r.hoort === "cloud" ? { niet: null, data: 2, beslist: 1 } : null, groter: server && r.hoort === "cloud", kleiner: server && r.hoort === "cloud", maat: server && r.hoort === "cloud" ? { gekozen: false } : null, weg: r.los ? { niet: null } : null } });
   if (r.wie === "data-1") Object.assign(basis, {
     hier: { type: "cx23", feiten: { rol: "hoofd", versie: "1.310", status: "ready", "mail-open": "dicht", "fw-stand": "dicht", ipv4: [r.ip], cloudadres: "142.132.10.20" } }, verschil: [{ wat: "type", hier: "cx23", daar: "cx33" }],
     log: [{ id: 9, at: NU - UUR, wat: "type", oud: "cx23", nieuw: "cx33", door: "buiten" }, { id: 7, at: NU - 3 * DAG, wat: "feit:rol", oud: "reserve", nieuw: "hoofd", door: "wissel" }, { id: 5, at: NU - 4 * DAG, wat: "aan", oud: null, nieuw: "schijf|eigen-schijf", door: "taak:move" }], taken: [{ type: "spawn", status: "done", van: NU - 30 * DAG, tot: NU - 30 * DAG + 600_000 }],

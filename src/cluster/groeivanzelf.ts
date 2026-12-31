@@ -9,6 +9,7 @@ import { nietBestellen, leesGroei } from "./groeikeuze.js";
 import type { Voorstel } from "./groeivoorstel.js";
 import { huurt } from "./huurt.js";
 import { HAND_ZELF, ZELF_GESTOPT, profielOp, werk } from "./profiel.js";
+import { waaromMaat } from "./servermaat.js";
 import type { ClusterService } from "./service.js";
 
 const DAG = 864e5;
@@ -47,5 +48,5 @@ export function waaromVragen(svc: ClusterService, v: Pick<Voorstel, "server" | "
   // Dan komt er al een server die groot genoeg is. Lukt dat niet, dan wacht dit hooguit een dag langer.
   const op = profielOp(svc); if (op && nu < op + DAG) return { reden: "Je cloud past zich binnenkort al aan je profiel aan. Daarna kijkt hij opnieuw.", stil: true };
   if (w?.fase === "klaar" && nu - w.sinds < RUST * DAG && v.dagen >= HAAST) return { reden: "Je servers zijn net veranderd. Je cloud wacht daarom nog even, tenzij het haast krijgt.", stil: true };
-  return null;
+  return waaromMaat(svc, v.server, v.keus);
 }
