@@ -16,7 +16,7 @@ async function open(page: Page, s: { lijst?: Zin[]; versie?: string; gezien?: { 
   if (s.merken) await page.addInitScript((g) => { localStorage.setItem("watnieuw.merken", JSON.stringify(g)); }, s.merken);
   if (s.app) await page.addInitScript((a) => { (window as any).EigenPhone = { info: () => JSON.stringify({ version: a.versie, backgroundLogin: true, updates: { on: true, status: {} }, notify: { all: false }, backup: {}, calendar: {} }), versies: () => JSON.stringify({ app: a.log.map((v) => ({ version: v.versie, date: "2026-12-31", changes: v.regels, ...(v.plek ? { plek: v.plek } : {}) })), straks: null }) }; }, s.app);
   for (const pad of ["login/info", "me"]) await page.route(`**/api/${pad}`, async (r) => { const a = await r.fetch(), json = await a.json(); if (s.lid && pad === "me" && json.user) json.user = { ...json.user, owner: false }; return r.fulfill({ response: a, json: { ...json, version: versie } }); });
-  await page.route("**/api/watnieuw*", (r) => r.fulfill({ json: { cloud: versie, aantal: lijst.length, meer: false, lijst } }));
+  await page.route("**/api/watnieuw*", (r) => r.request().method() === "GET" ? r.fulfill({ json: { cloud: versie, aantal: lijst.length, meer: false, lijst } }) : r.continue());
   await page.goto("/"); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click(); await expect(page.locator("#app")).toBeVisible();
   await naarRust(page, "#instellingen");
   return page.locator(KAART);
@@ -99,4 +99,49 @@ test("een nieuwe keuze bij Mail wijst Mail aan, voor wie Mail gebruikt", async (
   await expect(kaart.getByRole("link", { name: "Naar Mail" })).toBeVisible();
   await expect(page.locator('.tabs [data-tab="mail"] .wn-wijs')).toHaveText("nieuw");
   await kaart.getByRole("link", { name: "Naar Mail" }).click(); await expect(page).toHaveURL(/#mail$/);
+});
+
+const DAG = 24 * 60 * 60 * 1000;
+const metKwam = (kwam: number, datum = "2026-01-01") => [{ versie: "1.390", datum, kwam, regels: [ZIN, "Foto's openen sneller."], plek: ["#instellingen/profiel", null] }, { versie: "1.389", datum, regels: ["Kleine verbeteringen en reparaties."] }];
+
+test("na twee weken, gerekend vanaf toen jouw cloud de versie kreeg, is het merk weg", async ({ page }) => {
+  await open(page, { gezien: { cloud: "1.388", app: null }, merken: { cloud: "1.388", app: null }, lijst: metKwam(Date.now() - 15 * DAG) });
+  await expect(page.locator(KAART)).toHaveCount(0);
+  await expect(page.locator(`#beginList ${MERK}`)).toHaveCount(0);
+});
+
+test("een versie die lang geleden uitkwam, maar die jouw cloud gisteren kreeg, wijst nog", async ({ page }) => {
+  const kaart = await open(page, { gezien: { cloud: "1.388", app: null }, lijst: metKwam(Date.now() - DAG, "2026-01-01") });
+  await expect(kaart).toBeVisible();
+  await expect(nieuwBij(page, "Mijn cloud")).toHaveText("nieuw");
+});
+
+test("Niet meer wijzen haalt de merken weg, de geschiedenis blijft", async ({ page }) => {
+  const kaart = await open(page, { gezien: { cloud: "1.388", app: null }, lijst: PROFIEL });
+  await expect(kaart).toBeVisible(); await kaart.getByRole("button", { name: "Niet meer wijzen" }).click();
+  await expect(page.locator(KAART)).toHaveCount(0); await expect(page.locator(`#beginList ${MERK}`)).toHaveCount(0);
+  await naarRust(page, "#instellingen/watnieuw"); await expect(page.locator('section[data-sec="watnieuw"]')).toContainText("Versie 1.390");
+  await expect(page.locator('section[data-sec="watnieuw"] [data-wn="wijzen"]')).not.toBeChecked();
+});
+
+test("Nieuwe dingen aanwijzen: uit haalt de merken weg, weer aan brengt ze terug", async ({ page }) => {
+  await open(page, { gezien: { cloud: "1.388", app: null }, merken: { cloud: "1.388", app: null }, lijst: PROFIEL });
+  await expect(nieuwBij(page, "Mijn cloud")).toHaveText("nieuw");
+  await naarRust(page, "#instellingen/watnieuw");
+  const keuze = page.locator('section[data-sec="watnieuw"] [data-wn="wijzen"]');
+  await expect(keuze).toBeChecked();
+  await Promise.all([page.waitForResponse((r) => r.url().includes("/api/watnieuw/wijzen") && r.request().method() === "PUT"), keuze.uncheck()]);
+  await naarRust(page, "#instellingen"); await expect(page.locator(`#beginList ${MERK}`)).toHaveCount(0);
+  await naarRust(page, "#instellingen/watnieuw");
+  await Promise.all([page.waitForResponse((r) => r.url().includes("/api/watnieuw/wijzen") && r.request().method() === "PUT"), keuze.check()]);
+  await naarRust(page, "#instellingen"); await expect(nieuwBij(page, "Mijn cloud")).toHaveText("nieuw");
+});
+
+test("Weg: later staat de korte lijst weer bovenaan Wat is er nieuw", async ({ page }) => {
+  const kaart = await open(page, { gezien: { cloud: "1.388", app: null }, lijst: PROFIEL });
+  await expect(kaart).toBeVisible(); await kaart.getByRole("button", { name: "Weg" }).click(); await expect(page.locator(KAART)).toHaveCount(0);
+  await naarRust(page, "#instellingen/watnieuw");
+  const opnieuw = page.locator('section[data-sec="watnieuw"] [data-wn-opnieuw]');
+  await expect(opnieuw).toContainText(ZIN); await expect(opnieuw.getByRole("link", { name: "Naar Profiel" })).toBeVisible();
+  await naarRust(page, "#instellingen"); await expect(page.locator(".versie-voet [data-wn-versie]")).toHaveText("Wat is nieuw");
 });

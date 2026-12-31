@@ -22,6 +22,7 @@ async function open(page: Page, naar: string, s: { weg?: boolean; klaar?: object
   if (stand.app) await page.addInitScript((a) => { (window as any).EigenPhone = { info: () => JSON.stringify({ version: a.versie, backgroundLogin: true, updates: { on: true, status: { available: a.klaar, canInstall: true } }, notify: { all: false }, backup: {}, calendar: {} }), checkUpdate() {}, installUpdate() {}, ...(a.log ? { versies: () => JSON.stringify({ app: a.log!.map((v) => ({ version: v.versie, date: v.datum, changes: v.regels })), straks: a.straks?.map((v) => ({ version: v.versie, date: v.datum, changes: v.regels })) ?? null }) } : {}) }; }, stand.app);
   for (const pad of ["login/info", "me"]) await page.route(`**/api/${pad}`, async (r) => { const a = await r.fetch(); return r.fulfill({ response: a, json: { ...await a.json(), version: "1.261" } }); });
   await page.route("**/api/watnieuw*", (r) => {
+    if (r.request().method() !== "GET") return r.continue();
     if (stand.weg) return r.fulfill({ status: 502, body: "weg" });
     const u = new URL(r.request().url()).searchParams, voor = u.get("voor"), zoek = u.get("zoek")?.toLowerCase(); stand.vragen.push(u.toString());
     const alles = log(stand.klaar && stand.uitleg ? 264 : 261).filter((v) => !zoek || [v.versie, ...v.regels].join(" ").toLowerCase().includes(zoek)), over = alles.filter((v) => !voor || Number(v.versie.slice(2)) < Number(voor.slice(2))), lijst = over.slice(0, 20);
@@ -58,7 +59,7 @@ test("de geschiedenis: nieuwste eerst, per versie wanneer je cloud hem kreeg en 
   await leest("1.260", /Kwam .+ op je cloud, samen met versie 1\.261\./); await leest("1.259", /Of de vorige versie is teruggezet, is niet bijgehouden\./); await leest("1.258", /had deze versie al toen het bijhouden begon/);
   await root.getByRole("button", { name: "Volgende" }).click(); await expect(rijen.first()).toContainText("Versie 1.256"); await leest("1.256", /Wanneer je cloud deze versie kreeg, is niet bijgehouden\./);
   // Tot de laatste: de rest komt pas als je erheen bladert.
-  expect(stand.vragen).toHaveLength(1); for (let i = 0; i < 7; i++) { await expect(root.locator(".files-pager")).toContainText(`${i + 2} van 9`); await root.getByRole("button", { name: "Volgende" }).click(); }
+  expect(stand.vragen.filter((v) => v === "aantal=60" || v.startsWith("aantal=60&")).length).toBeGreaterThanOrEqual(1); expect(stand.vragen.every((v) => !v.includes("voor="))).toBe(true); for (let i = 0; i < 7; i++) { await expect(root.locator(".files-pager")).toContainText(`${i + 2} van 9`); await root.getByRole("button", { name: "Volgende" }).click(); }
   await expect(root.locator(".files-pager")).toContainText("9 van 9"); await expect(rijen.last()).toContainText("Versie 1.200"); await expect(root.getByRole("button", { name: "Volgende" })).toBeDisabled(); await expect(rijen).toHaveCount(1);
   await root.getByRole("searchbox").fill("nummer 230"); await expect(rijen).toHaveCount(1); await expect(rijen.first()).toContainText("Versie 1.230"); await expect(root).toContainText("1 versie gevonden"); await root.getByRole("searchbox").fill("bestaat niet"); await expect(root).toContainText("Niets gevonden."); await root.getByRole("searchbox").fill(""); await expect(rijen).toHaveCount(8);
   await root.locator("summary", { hasText: "Wat je hier ziet" }).click(); await expect(root).toContainText("Van daarvoor is dat niet bekend.");
@@ -112,10 +113,10 @@ test("een teruggezette update staat bij Eerdere updates, met wat er zou verander
 
 test("een zin met een scherm blijft leesbaar, en een oude versie zonder plek ook", async ({ page }) => {
   await page.request.post("/__test/reset");
-  await page.route("**/api/watnieuw*", (r) => r.fulfill({ json: { cloud: "1.261", aantal: 2, meer: false, lijst: [
+  await page.route("**/api/watnieuw*", (r) => r.request().method() === "GET" ? r.fulfill({ json: { cloud: "1.261", aantal: 2, meer: false, lijst: [
     { versie: "1.261", datum: "2026-12-30", regels: ["Bij Profiel zie je wat je zelf anders koos."], plek: ["#instellingen/profiel"] },
     { versie: "1.260", datum: "2026-12-29", regels: ["Zoeken is sneller."] },
-  ] } }));
+  ] } }) : r.continue());
   await page.goto("/"); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click(); await expect(page.locator("#app")).toBeVisible();
   await page.goto("/#instellingen/watnieuw");
   const root = page.locator('section[data-sec="watnieuw"]');

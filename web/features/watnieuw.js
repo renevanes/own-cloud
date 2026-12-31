@@ -15,7 +15,7 @@ const nf = (n) => Number(n).toLocaleString("nl-NL");
 const datum = (d) => (d ? new Date(`${d}T12:00:00`).toLocaleDateString("nl-NL", { day: "numeric", month: "short", year: "numeric" }) : "Datum niet bekend");
 const gelijk = (a, b) => !!a && !!b && !nieuwer(a, b) && !nieuwer(b, a);
 
-function maak({ api, esc, section }) {
+function maak({ api, esc, section }, delen) {
   const phone = window.EigenPhone ?? null, root = section("watnieuw", "Wat is er nieuw"), $ = (w) => root.querySelector(w);
   const dialog = document.createElement("dialog"); dialog.className = "dlg"; dialog.id = "watnieuwDlg"; document.body.append(dialog);
   /** lijst: wat de cloud al gaf, aaneengesloten vanaf de nieuwste. weg: waarom de cloud niets gaf. */
@@ -70,8 +70,11 @@ function maak({ api, esc, section }) {
 
   // ───────── Het scherm ─────────
   root.innerHTML = `<h2>Wat is er nieuw</h2><div data-wn="nu"><p class="muted">Bezig met laden…</p></div>
+    <div data-wn="opnieuw"></div>
+    <label class="check"><input type="checkbox" data-wn="wijzen" checked> Nieuwe dingen aanwijzen</label>
+    <p class="form-msg" data-wn="fout" role="alert" hidden></p>
     <input type="search" data-wn="zoek" maxlength="100" placeholder="Bijv. agenda of 1.300" aria-label="Zoeken in alle versies" hidden><div data-wn="lijst"></div><h3 data-teken="hulp">Wat je hier ziet</h3><div data-wn="uitleg"></div>`;
-  const vak = Object.fromEntries(["nu", "zoek", "lijst", "uitleg"].map((n) => [n, $(`[data-wn="${n}"]`)]));
+  const vak = Object.fromEntries(["nu", "zoek", "lijst", "uitleg", "opnieuw", "wijzen", "fout"].map((n) => [n, $(`[data-wn="${n}"]`)]));
   foldSections(root);
 
   const knop = (van, tot, wie, tekst, soort = "ghost") => `<button type="button" class="${soort}" ${soort === "linkknop" ? "data-geen-icoon" : ""} data-watnieuw="${esc(van)}" data-tot="${esc(tot)}" data-wie="${wie}">${tekst}</button>`;
@@ -124,9 +127,19 @@ function maak({ api, esc, section }) {
     const stap = Number(b.dataset.blad); blad += stap; b.disabled = true;
     bladen().catch((err) => { blad -= stap; b.disabled = false; vak.lijst.querySelector(".error")?.remove(); vak.lijst.insertAdjacentHTML("beforeend", `<p class="error" role="alert">${esc(err.message)}</p>`); });
   });
+  async function opnieuw() {
+    await delen.watisnieuw.kijk();
+    vak.opnieuw.innerHTML = delen.watisnieuw.opnieuw();
+    vak.wijzen.checked = delen.watisnieuw.wijzen();
+  }
+  vak.wijzen.addEventListener("change", async () => {
+    vak.fout.hidden = true;
+    try { await delen.watisnieuw.zetWijzen(vak.wijzen.checked); vak.opnieuw.innerHTML = delen.watisnieuw.opnieuw(); }
+    catch (e) { vak.wijzen.checked = !vak.wijzen.checked; vak.fout.hidden = false; vak.fout.textContent = e.message; }
+  });
   async function laad() {
     blad = 0; zoek = vak.zoek.value = ""; gevonden = null;
-    try { await begin(); const a = app(); nu(a); uitleg(); await bladen(); } catch (e) { vak.nu.innerHTML = ""; mis(e); }
+    try { await begin(); const a = app(); nu(a); uitleg(); await opnieuw(); await bladen(); } catch (e) { vak.nu.innerHTML = ""; mis(e); }
   }
 
   // ───────── Alles tussen twee versies, in een venster ─────────
