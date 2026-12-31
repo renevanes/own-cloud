@@ -131,6 +131,12 @@ export function overzicht(stand: Stand | null, btw = btwProcent()) {
 }
 export type Overzicht = ReturnType<typeof overzicht>;
 
+/** Het bedrag van de hele cloud, zoals Kosten het toont. Opslag en kosten en Profiel lezen hetzelfde. */
+export async function cloudBedrag() {
+  const stand = (await kostenBron.stand?.(false)) ?? null, o = overzicht(stand);
+  return { stand, bedrag: stand ? o.bedrag : null, btw: !!o.btw, compleet: o.compleet };
+}
+
 /** Wat er naast servers en opslag onder de grens valt. `keer`: de btw over wat aanbieders rekenen; `erbij`: vaste kosten, verkeer en wat achterbleef. */
 export interface Rest { keer: number; erbij: number }
 export function naastServers(stand: Stand | null, lees: Lees): Rest {
