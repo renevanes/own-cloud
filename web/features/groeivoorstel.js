@@ -7,9 +7,10 @@ import { eur } from "./profielschuiven.js";
 /**
  * Bovenaan Opslag: het voorstel om een server groter te maken voor hij vol is (src/cluster/groeivoorstel.ts). Doen laat eerst zien wat er gebeurt en
  * wat het kost; pas daarna begint er iets. Kost het meer dan je grens, dan zijn er drie keuzes: de grens hoger, zuiniger bewaren, of zo laten. Een hogere
- * grens koopt niets: daarna staat Doen er, en dat blijft een eigen tik.
+ * grens koopt niets: daarna staat Doen er, en dat blijft een eigen tik. Koos je dat het vanzelf mag (groeikeuze.js), dan staat er wanneer het begint.
  */
 const PAD = "/api/cluster/groeien", nf = (n) => Number(n).toLocaleString("nl-NL");
+const moment = (ms) => new Date(ms).toLocaleString("nl-NL", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
 const maat = (k) => [`${nf(k.cpus)} vCPU`, `${nf(k.ram)} GB geheugen`, `${nf(Math.round(k.schijf))} GB schijf`].join(", ");
 
 export function maakGroeivoorstel({ api, esc, teken }) {
@@ -17,12 +18,14 @@ export function maakGroeivoorstel({ api, esc, teken }) {
   const wanneer = (server) => (v.dagen < 1 ? `${server} is bijna vol.` : v.dagen < 2 ? `${server} is over ongeveer een dag vol.` : `${server} is over ongeveer ${v.dagen} dagen vol.`);
   const kost = () => (!v.keus ? "Op de plek van deze server is er geen grotere. Bij Andere mogelijkheden zie je wat wel kan." : v.extra === null ? `Een grotere server kost ongeveer ${eur(v.keus.bedrag)} per maand.`
     : v.extra > 0 ? `Een grotere schijf kost ongeveer ${eur(v.extra)} per maand extra.` : "Een grotere schijf kost niets extra.");
-  const boven = () => (v.boven ? `<p>Je hele cloud kost dan ongeveer ${eur(v.boven.totaal)} per maand. Dat is meer dan je grens van ${eur(v.boven.grens)}.</p>` : "");
+  const boven = () => (v.boven ? `<p>Je hele cloud kost dan ongeveer ${eur(v.boven.totaal)} per maand. Dat is meer dan je grens van ${eur(v.boven.grens)}.${v.uitgave?.stijgt ? " De aangekondigde prijsverhoging telt daarin mee." : ""}</p>` : "");
   function html() {
     if (!v) return "";
     if (v.later > Date.now()) return `<div class="note groei" data-nofold><p>Je cloud vraagt op ${new Date(v.later).toLocaleDateString("nl-NL", { day: "numeric", month: "long" })} opnieuw of er een grotere schijf mag komen.</p><div class="row wrap"><button type="button" class="ghost" data-groei="open">Nu bekijken</button></div></div>`;
+    const kop = `<p><b>Je cloud heeft binnenkort meer ruimte nodig</b></p><p>${wanneer(`<a href="${onderdeelLink(v.server)}">${esc(v.naam)}</a>`)} ${kost()}</p>`, knop = (doe, naam, soort = "ghost") => `<button type="button" class="${soort}" data-groei="${doe}">${naam}</button>`;
+    if (v.vooraf) return `<div class="note groei" data-nofold>${kop}<p>Je cloud begint hier vanzelf aan, na ${moment(v.vooraf.op)}.${v.uitgave?.straks ? ` Alles samen kost je cloud dan ongeveer ${eur(v.uitgave.straks)} per maand.${v.uitgave.stijgt ? " De aangekondigde prijsverhoging telt daarin mee." : ""}` : ""}</p><div class="row wrap">${knop("tegen", "Tegenhouden")}${knop("doen", "Nu al doen")}${knop("anders", "Andere mogelijkheden")}</div></div>`;
     const drie = v.keus && v.boven?.naar;
-    return `<div class="note groei" data-nofold><p><b>Je cloud heeft binnenkort meer ruimte nodig</b></p><p>${wanneer(`<a href="${onderdeelLink(v.server)}">${esc(v.naam)}</a>`)} ${kost()}</p>${boven()}
+    return `<div class="note groei" data-nofold>${kop}${boven()}${v.reden ? `<p>${esc(v.reden)}</p>` : ""}
       <div class="row wrap">${drie ? `<button type="button" class="primary" data-groei="grens">Grens verhogen naar ${eur(v.boven.naar)}</button><a class="btn ghost" href="#instellingen/opslagsoorten">Zuiniger bewaren</a>` : v.keus ? `<button type="button" class="primary" data-groei="doen">Doen</button>` : ""}<button type="button" class="ghost" data-groei="later">${drie ? "Zo laten" : "Later"}</button><button type="button" class="ghost" data-groei="anders">Andere mogelijkheden</button></div></div>`;
   }
   function venster(inhoud) {
@@ -33,9 +36,10 @@ export function maakGroeivoorstel({ api, esc, teken }) {
   const DOE = {
     open: () => { v = { ...v, later: 0 }; teken(); },
     later: async () => { await api(`${PAD}/later`, { method: "POST", body: {} }); await haal(); melding("Je cloud vraagt het later opnieuw."); },
+    tegen: async () => { await api(`${PAD}/tegen`, { method: "POST", body: {} }); await haal(); melding("Tegengehouden. Je cloud vraagt het later opnieuw."); },
     grens: () => {
       const { naar, grens } = v.boven, d = venster(`<h3>Grens verhogen</h3><p>Je grens gaat van ${eur(grens)} naar ${eur(naar)} per maand. Er wordt nu niets gekocht. Daarna staat bij het voorstel de knop Doen.</p>
-        <p class="muted">Je grens geldt voor alles samen. Binnen dat bedrag mag je cloud het advies bij Profiel zelf uitvoeren, als je dat daar aanzette.</p><p class="error" role="alert"></p>
+        <p class="muted">Je grens geldt voor alles samen. Binnen dat bedrag mag je cloud het advies bij Profiel zelf uitvoeren, als je dat daar aanzette. Koos je bij Opslag en kosten dat een grotere server vanzelf mag, dan geldt het ook daarvoor.</p><p class="error" role="alert"></p>
         <div class="row"><span class="grow"></span><button type="button" class="ghost" data-dicht>Annuleren</button><button type="button" class="primary" data-ja>Verhogen</button></div>`), ja = d.querySelector("[data-ja]");
       ja.onclick = async () => {
         ja.disabled = true;

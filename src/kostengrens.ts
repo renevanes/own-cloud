@@ -40,7 +40,8 @@ export function kiesGrens(lees: Lees, keuze: number | null, ja: boolean, nu = Da
 }
 
 /** `straks`: wat je hele cloud daarna per maand kost, met alles erbij. null = van iets is de prijs in euro's niet bekend. */
-export interface Uitgave { straks: number | null; eenmalig?: number | null }
+export interface Uitgave { straks: number | null; eenmalig?: number | null; /** In `straks` zit een prijsverhoging die al is aangekondigd (cluster/aangekondigd.ts). */ stijgt?: true }
+export const STIJGT = "De aangekondigde prijsverhoging telt daarin mee.";
 /** Waarom je cloud dit niet uit zichzelf mag betalen, of null als het mag. */
 export function waaromNietUitgeven(g: Kostengrens, u: Uitgave): string | null {
   if (g.bedrag === null) return "Je hebt nog geen grens per maand. Daarom beslis jij.";
@@ -56,7 +57,7 @@ export function bovenGrens(g: Kostengrens, u: Uitgave): string | null {
   // Elke zin apart, zodat hij ook midden in een langere tekst te vertalen is (taal/berichten.ts).
   const meer = `Dat is meer dan je grens van ${euro(g.bedrag)}.`;
   if (u.straks === null || u.eenmalig === null) return ["Niet van alles is de prijs in euro's bekend.", `Je cloud kan dus boven je grens van ${euro(g.bedrag)} per maand komen.`].join(" ");
-  if (u.straks > g.bedrag + 0.005) return [`Je hele cloud kost daarna ongeveer ${euro(u.straks)} per maand.`, meer].join(" ");
+  if (u.straks > g.bedrag + 0.005) return [`Je hele cloud kost daarna ongeveer ${euro(u.straks)} per maand.`, ...(u.stijgt ? [STIJGT] : []), meer].join(" ");
   const nu = u.straks + (u.eenmalig ?? 0);
   return nu > g.bedrag + 0.005 ? [`Deze maand kan je cloud ongeveer ${euro(nu)} kosten, omdat oude en nieuwe servers even naast elkaar draaien.`, meer].join(" ") : null;
 }

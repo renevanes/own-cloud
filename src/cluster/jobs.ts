@@ -14,6 +14,7 @@ import { herstartStap } from "./herstart.js";
 import { neemNaamMee } from "./onderdelen/namen.js";
 import { erfServer } from "../opslag/vanzelf.js";
 import { place, role } from "./places.js";
+import { nietBestellen } from "./groeikeuze.js";
 import { Onderweg, maakServer } from "./voorraad.js";
 import { magVervangen } from "../onderhoud/ingreep.js";
 import { toegestaan } from "./aanbiederkeuze.js";
@@ -206,6 +207,9 @@ const STEPS: Record<JobType, Step> = {
       const key = `bootstrap/${n.id}.enc`;
       const prov = svc.provider(p.provider);
       const script = userData(svc.cfg, { nodeId: n.id, kind: p.kind, bootstrapUrl: store.presignGet(key, 7200), joinToken: s.token, ...(await imageSource(svc, store, n.id)) });
+      // Zette de eigenaar vanzelf groter worden intussen uit, of zijn grens lager, dan bestelt je cloud niets meer. Tussen kijken en bestellen zit niets.
+      const nee = p.groei ? nietBestellen(svc, p.groei) : null;
+      if (nee) { updateNode(svc, n.id, { status: "failed", last_error: nee }); return { fail: nee, state: { ...s, nee } }; }
       const info = await maakServer(n, () => prov.create({ cluster: svc.cfg.cluster, nodeId: n.id, kind: p.kind, region: p.region, size: p.size, ...(p.disk ? { disk: p.disk } : {}), userData: script }));
       updateNode(svc, n.id, {
         server_id: info.serverId, ipv4: info.ipv4 ?? null, ipv6: info.ipv6 ?? null, country: info.country ?? p.country ?? prov.country(p.region),

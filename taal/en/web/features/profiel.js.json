@@ -36,6 +36,7 @@
  "Bijvoorbeeld 30": "For example 30",
  "Mijn cloud mag het advies zelf uitvoeren": "My cloud may carry out the advice itself",
  "Je hoort het een dag van tevoren en kunt het tegenhouden. Er gaat pas een server weg als alles over is en herstellen uit de back-up is getest.": "You hear about it a day ahead and can hold it back. A server only goes away once everything has been copied and restoring from the backup has been tested.",
+ "Terug naar de servers en back-ups van hiervoor? Vanzelf doorvoeren gaat dan uit.": "Go back to the servers and backups from before? Automatic changes will then be turned off.",
  "Dit is dezelfde grens als bij Kosten, voor alles samen. Het advies blijft eronder. Met Opslaan bevestig je dit bedrag.": "This is the same limit as under Costs, for everything together. The advice stays below it. Saving confirms this amount.",
  "Je cloud heeft nog geen sleutel om zelf servers te maken.": "Your cloud doesn't have a key yet to create servers itself.",
  "Kies een profiel": "Choose a profile",
@@ -81,7 +82,6 @@
  "Bijstellen": "Adjust",
  "Los": "Disconnected",
  "Je cloud gaat minder back-ups gebruiken.": "Your cloud is switching to fewer backups.",
- "Terug naar de servers en back-ups van hiervoor? Vanzelf doorvoeren gaat dan uit.": "Back to the previous servers and backups? Automatic changes will then be turned off.",
  "Profiel gekozen. Je servers en back-ups veranderen pas als je het advies doorvoert.": "Profile chosen. Your servers and backups only change once you carry out the advice.",
  "Oude bestanden en het testen van de back-up gaan meteen in. Je servers en je aantal back-ups veranderen pas als je het advies doorvoert.": "Old files and backup tests start right away. Your servers and number of backups only change once you carry out the advice.",
  "<b>Je cloud kost daarna ongeveer {0} per maand</b>, nu {1}.{2}": "<b>Your cloud will then cost about {0} per month</b>, now {1}.{2}",
@@ -92,6 +92,7 @@
  "Weer mee": "Used again",
  "Je houdt je DNS zelf bij. Een server met je gegevens gaat daarom nooit vanzelf weg. Dat doe je met Nu doorvoeren: je cloud zegt dan wat je in je DNS aanpast. De scheidsrechter verhuist wel vanzelf.": "You manage your DNS yourself. That is why a server with your data is never removed automatically. You do that with Carry out now: your cloud then tells you what to change in your DNS. The referee does move automatically.",
  "Nog ongeveer {0} bestanden te halen.": "About {0} files left to fetch.",
+ "Terug naar de server van hiervoor? Een grotere server vraagt je cloud dan weer eerst.": "Go back to the server from before? Your cloud will then ask first again before taking a bigger server.",
  "Je DNS klopt. Je cloud gaat vanzelf verder.": "Your DNS is right. Your cloud continues by itself.",
  "Je DNS klopt nog niet. Een wijziging kan een paar minuten duren.": "Your DNS is not right yet. A change can take a few minutes.",
  "Je cloud kan je DNS nu niet lezen. Probeer het zo nog eens.": "Your cloud cannot read your DNS right now. Try again in a moment."
