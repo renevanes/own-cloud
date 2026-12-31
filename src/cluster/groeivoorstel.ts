@@ -34,6 +34,7 @@ import type { ClusterService, NodeRow } from "./service.js";
 import { noteerKeuze } from "./soortenroutes.js";
 import { FEATURES, nodeInfos } from "./updates.js";
 import { tempo } from "./verdelen.js";
+import { metRust } from "./servermaat.js";
 import { groter, kanGroter, maakGroter, samenMet, uitgaveVan, type Maatkeuze } from "./vergroten.js";
 
 FEATURES.push(GROEI_FEATURE);
@@ -76,7 +77,7 @@ export const verplaatsen = {
 };
 
 export async function weegGroei(svc: ClusterService, nu = Date.now(), was = lees(svc)): Promise<Voorstel | null> {
-  const l = await metingen(svc), komt = komtNog(), grens = was ? WEG : DAGEN, m = eersteVol(l, komt);
+  const l = (await metingen(svc)).filter((x) => !metRust(svc, x.id)), komt = komtNog(), grens = was ? WEG : DAGEN, m = eersteVol(l, komt);
   // Zegt de server van het voorstel nu even niets, dan weten we niets nieuws. Anders verdwijnt het en komt morgen dezelfde melding.
   if (was && !l.some((x) => x.id === was.server) && svc.nodes("kind = 'data' AND status IN ('syncing','ready')").some((x) => x.id === was.server)) return was;
   if (!m || m.dagen > grens) return null;

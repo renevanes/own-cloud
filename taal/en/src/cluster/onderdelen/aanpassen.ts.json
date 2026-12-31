@@ -1,6 +1,8 @@
 {
+ "Deze server kan je cloud niet groter of kleiner maken.": "Your cloud cannot make this server bigger or smaller.",
  "Zo heet er al een. Kies een andere naam.": "There already is one with this name. Choose another name.",
  "Je aanbieder regelt waar je cloud draait. Dit kun je hier niet wijzigen.": "Your provider decides where your cloud runs. You cannot change this here.",
+ "Hoe vol deze server is, is nu niet bekend. Probeer het later opnieuw.": "How full this server is is not known right now. Try again later.",
  "Houd de naam korter dan {0} tekens.": "Keep the name shorter than {0} characters.",
  "Dit is geen server van je cloud.": "This is not a server of your cloud."
 }

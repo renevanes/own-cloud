@@ -13,9 +13,10 @@ import { fout } from "./clouds.js";
 import { r2 } from "./costs.js";
 import { dubbelDagen } from "./dubbel.js";
 import { lijst, TOON } from "./prijzen.js";
-import { begin, magBeginnen, opslagKosten, staat, voorkeur, zet } from "./profiel.js";
+import { begin, magBeginnen, opslagKosten, staat, voorkeur } from "./profiel.js";
 import { besteld, schijfBij } from "./schijfmaat.js";
 import { houdInhoudBij, schijfNodig } from "./schijfnodig.js";
+import { zetVloer } from "./servermaat.js";
 import type { ClusterService, NodeRow } from "./service.js";
 
 const VERS = 10 * 60_000, AANTAL = 6;
@@ -79,10 +80,10 @@ export async function maakGroter(svc: ClusterService, n: NodeRow, keus: { size: 
     begin(svc, plan, nu, true, v, true, { uitgave, niet: o.niet }); return { zelfUit: false };
   }
   begin(svc, plan, nu, false, v, true);
-  // Anders zou je cloud hem uit zichzelf weer kleiner maken.
-  if (v?.zelf) zet(svc, "plaats_voorkeur", { ...v, zelf: false });
+  // De maat die hij koos blijft voor deze server staan. De rest van de cloud blijft doen wat hij koos.
+  zetVloer(svc, n.id, { size: k.size, schijf: k.schijf, cpus: k.cpus, ram: k.ram });
   if (svc.getSetting("plaats_basis")) svc.setSettingRaw("plaats_basis", "");
-  return { zelfUit: !!v?.zelf };
+  return { zelfUit: false };
 }
 
 /** Zo groot moet de schijf minstens blijven: wat erop staat, met 30% vrij, zodat hij niet meteen weer vol raakt. */
@@ -101,15 +102,17 @@ export async function kleiner(svc: ClusterService, n: NodeRow, nodig: number, ma
     const bedrag = r2(x.monthly! + d.extra + l.bij), stijgt = r2(serverStijgt(svc, { provider: n.provider, region: n.region, size: x.size, schijf: d.gb, bedrag }));
     return [{ size: x.size, naam: x.label || x.size, cpus: x.cpus, ram: x.ramGb, schijf: d.gb ?? null, bedrag, ...(stijgt ? { stijgt } : {}), ...(x.traag ? { traag: true } : {}) }];
   };
-  const keuzes = !heeft || oud.bedrag === null ? [] : l.sizes.filter((x) => x.cpus >= cpus && x.ramGb >= ram && (!x.traag || nu?.traag)).flatMap((x) => maak(x, nodig)).filter((k) => k.schijf && k.schijf < heeft && k.schijf >= nodig && k.bedrag <= oud.bedrag! - 3).sort((a, b) => a.bedrag - b.bedrag);
+  const alleKeus = !heeft || oud.bedrag === null ? [] : l.sizes.filter((x) => x.cpus >= cpus && x.ramGb >= ram && (!x.traag || nu?.traag)).flatMap((x) => maak(x, nodig)).filter((k) => k.schijf && k.schijf < heeft && k.schijf >= nodig).sort((a, b) => a.bedrag - b.bedrag);
+  // Vanzelf alleen als het minstens € 3 per maand scheelt. Met de hand mag hij elke kleinere maat kiezen waar alles nog op past.
+  const keuzes = alleKeus.filter((k) => k.bedrag <= oud.bedrag! - 3);
   const grens = await grensBij(svc, n, alle), vol = schijfNodig(svc)(voorkeur(svc)).nu;
-  return { nu: { size: n.size ?? "", cpus, ram, schijf: oud.schijf ?? null, bedrag: oud.bedrag === null ? null : r2(oud.bedrag) }, keus: keuzes[0] ?? null, grens, dubbel: oud.bedrag === null || !grens ? null : r2((oud.bedrag * grens.keer * dubbelDagen(vol)) / 30), hand: !adresVanzelf(svc), domein: !!adresDomein(svc), oud };
+  return { nu: { size: n.size ?? "", cpus, ram, schijf: oud.schijf ?? null, bedrag: oud.bedrag === null ? null : r2(oud.bedrag) }, keus: keuzes[0] ?? null, keuzes: alleKeus, grens, dubbel: oud.bedrag === null || !grens ? null : r2((oud.bedrag * grens.keer * dubbelDagen(vol)) / 30), hand: !adresVanzelf(svc), domein: !!adresDomein(svc), oud };
 }
 
 /** Een server kleiner maken, op dezelfde manier als groter: eerst een nieuwe ernaast, pas daarna de oude weg. */
 export async function maakKleiner(svc: ClusterService, n: NodeRow, keus: { size: string; schijf: number | null; bedrag: number }, nodig: number, zelf?: (u: Uitgave) => string | null) {
   magBeginnen(svc);
-  const g = await kleiner(svc, n, nodig, VERS), k = g.keus;
+  const g = await kleiner(svc, n, nodig, VERS), k = zelf ? g.keus : g.keuzes.find((x) => x.size === keus.size && x.schijf === keus.schijf) ?? null;
   if (!k || k.size !== keus.size || k.schijf !== keus.schijf || k.bedrag > keus.bedrag + 0.5) throw fout(409, "De prijzen zijn net veranderd. Bekijk het nog eens.");
   // Ook vlak voor het begint moet er op de kleinere schijf minstens 30% vrij blijven.
   if (!k.schijf || k.schijf < nodig) throw fout(409, "Op de kleinere schijf blijft dan te weinig vrij. Bekijk het nog eens.");
@@ -122,4 +125,5 @@ export async function maakKleiner(svc: ClusterService, n: NodeRow, keus: { size:
     begin(svc, plan, nu, true, v, true, { uitgave, krimpen: true }); return;
   }
   begin(svc, plan, nu, false, v, true, { krimpen: true });
+  zetVloer(svc, n.id, { size: k.size, schijf: k.schijf, cpus: k.cpus, ram: k.ram });
 }

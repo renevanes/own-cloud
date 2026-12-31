@@ -70,14 +70,14 @@ test("van Updates naar een server: het pad erboven wijst de lijst aan, en in het
 test("een server aanpassen: een andere naam, opnieuw starten en groter maken, met eerst wat er gebeurt en wat het kost", async ({ page }) => {
   const errors: string[] = [], gevraagd: [string, unknown][] = []; page.on("pageerror", (e) => errors.push(e.message));
   const { root } = await open(page, "instellingen/onderdelen"), dlg = page.locator("#onderdeelDlg"), eerst = { v: true };
-  await page.route(/\/api\/cluster\/onderdelen\/[^/]+\/(naam|herstart|groter)$/, (r) => {
+  await page.route(/\/api\/cluster\/onderdelen\/[^/]+\/(naam|herstart|groter|kleiner|maat)$/, (r) => {
     const wat = new URL(r.request().url()).pathname.split("/").at(-1)!; if (r.request().method() === "GET") return r.fulfill({ json: maten() });
     gevraagd.push([wat, r.request().postDataJSON()]);
     if (wat === "groter" && eerst.v) { eerst.v = false; return r.fulfill({ status: 409, json: { error: "De prijs is net veranderd. Kijk nog eens." } }); }
-    return r.fulfill({ json: { naam: "Mijn server" } });
+    return r.fulfill({ json: { naam: "Mijn server", maat: null } });
   });
   await page.evaluate(() => { location.hash = "instellingen/onderdelen/data-1"; }); await expect(root.locator("h2")).toHaveText("Hetzner Falkenstein");
-  await root.getByText("Onderdeel aanpassen").click(); await shot(page, "aanpassen"); expect(await past(page)).toEqual([]);
+  await root.getByText("Onderdeel aanpassen").click(); await expect(root.getByRole("button", { name: "Kleiner maken" })).toBeVisible(); await expect(root.getByRole("button", { name: "Deze server" })).toBeVisible(); await shot(page, "aanpassen"); expect(await past(page)).toEqual([]);
   await root.getByRole("button", { name: "Andere naam" }).click(); await expect(dlg).toContainText("Deze naam zie je overal in de app"); await shot(page, "naam");
   await dlg.locator("[name=naam]").fill("Mijn server"); await dlg.getByRole("button", { name: "Opslaan" }).click(); await vensterDicht(page); await expect(page.getByText("Dit heet nu Mijn server.")).toBeVisible();
   await root.getByRole("button", { name: "Opnieuw starten" }).click(); await expect(dlg).toContainText("Eerst neemt je reserve het over"); await expect(dlg).toContainText("Er wordt niets gewist"); await shot(page, "herstart");
@@ -89,6 +89,10 @@ test("een server aanpassen: een andere naam, opnieuw starten en groter maken, me
   await dlg.getByText("16 vCPU").click(); await dlg.getByRole("button", { name: "Groter maken" }).click(); await expect(dlg.getByRole("alert")).toHaveText("De prijs is net veranderd. Kijk nog eens.");
   await dlg.getByRole("button", { name: "Groter maken" }).click(); await vensterDicht(page);
   expect(gevraagd).toEqual([["naam", { naam: "Mijn server" }], ["herstart", {}], ...[0, 1].map(() => ["groter", { size: "cx53", schijf: 320, bedrag: 23.1 }])]);
+  await root.getByRole("button", { name: "Kleiner maken" }).click(); await expect(dlg).toContainText("30% vrij"); await expect(dlg).toContainText("Deze maat blijft daarna voor deze server staan");
+  await dlg.getByRole("button", { name: "Annuleren" }).click(); await vensterDicht(page);
+  await root.getByRole("button", { name: "Deze server" }).click(); await expect(dlg).toContainText("Met rust laten"); await dlg.getByText("Eerst vragen").click(); await dlg.getByRole("button", { name: "Opslaan" }).click(); await vensterDicht(page);
+  expect(gevraagd.at(-1)).toEqual(["maat", { stand: "vraag" }]);
   expect(errors).toEqual([]);
 });
 

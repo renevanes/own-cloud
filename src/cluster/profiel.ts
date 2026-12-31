@@ -49,6 +49,7 @@ import { TOON, lijst, prijsBij, prijsStand, serverPrijs } from "./prijzen.js";
 import { nogOpTeHalen, sindsVooruit, verder, type Voortgang } from "./kopieertijd.js";
 import { besteld, goedkoopst, schijfExtra } from "./schijfmaat.js";
 import { houdInhoudBij, metRuimte, schijfNodig, type SchijfNodig } from "./schijfnodig.js";
+import { waaromPlanMaat } from "./servermaat.js";
 import type { ClusterService } from "./service.js";
 import { noteerTijdelijk } from "./tijdelijk.js";
 import { ARCHIEF, archiefBijKeuze } from "./opslagprofiel.js";
@@ -342,6 +343,7 @@ async function maakPlan(svc: ClusterService, v: Voorkeur, b: Beeld): Promise<Pla
   // Wat groter werd omdat het vol raakte, maakt je cloud niet uit zichzelf weer kleiner.
   const gegroeid = (lees<{ schijf: number }>(svc, "plaats_gegroeid")?.schijf ?? 0) * 0.88, metSchijf = (l: PlanServer[]) => l.flatMap((s) => (s.kind === "data" && s.schijf ? [s.schijf] : []));
   if (gegroeid && metSchijf(p.weg).some((gb) => gb >= gegroeid) && metSchijf(p.erbij).some((gb) => gb < gegroeid)) p.vanzelf ??= "Je server werd groter omdat hij vol raakte. Dit plan maakt hem weer kleiner. Daarom beslis jij.";
+  p.vanzelf ??= waaromPlanMaat(svc, p.weg, p.erbij);
   if (toetsKeuze(svc).slechter < 2 && kenmerk(p) && doorOordeel(svc, v, b, p)) p.vanzelf ??= DOOR_OORDEEL;
   if (kenmerk(p)) {
     const g = grensNu(svc), stijgt = (p.servers.reduce((a, s) => a + serverStijgt(svc, s), b.opslagStijgt)) * b.rest.keer, uitgave = { straks: p.onbekend || !b.opslagBekend || !b.verkeerBekend ? null : r2(p.alles + stijgt), eenmalig: p.eenmalig, ...(r2(stijgt) ? { stijgt: true as const } : {}) };
