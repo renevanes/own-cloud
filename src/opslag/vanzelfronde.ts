@@ -50,7 +50,7 @@ const giga = (b: number) => Math.round(b / 1e9);
 export function bericht(vanaf: number, bytes: number) {
   const dag = new Date(vanaf).toLocaleDateString("nl-NL", { day: "numeric", month: "long", timeZone: "Europe/Amsterdam" });
   return { titel: `Je cloud maakt vanaf ${dag} zelf ruimte`,
-    tekst: "Grote bestanden die je drie maanden niet opende, gaan dan van je servers af, en eerder als een server bijna vol is. Ze blijven versleuteld in je opslag staan, op twee plekken. Er raakt niets kwijt. Openen kan gewoon, maar duurt de eerste keer langer. Je opslag kost per maand evenveel; ophalen kan bij sommige aanbieders iets kosten."
+    tekst: "Grote bestanden die je drie maanden niet opende, gaan dan van je servers af, en eerder als een server bijna vol is. Ze blijven versleuteld in je opslag staan, op twee plekken. Er raakt niets kwijt. Openen kan gewoon, maar duurt de eerste keer langer. Je opslag wordt per maand niet duurder; ophalen kan bij sommige aanbieders iets kosten."
       + (giga(bytes) ? ` Nu zou dit ongeveer ${giga(bytes)} GB vrijmaken.` : "") + " Wil je dit niet? Tik op Soorten opslag en kies Niet doen." };
 }
 

@@ -1,0 +1,3 @@
+Oude bestanden die van je servers af mogen, staan een week later ook in je opslag goedkoper. Dat gebeurt alleen waar het zeker scheelt en als er een goede kopie in een andere stad staat; vandaag kan dat bij Scaleway.
+Zet je iets bij Scaleway terug op altijd snel, dan stuurt je cloud het opnieuw. Eerst lukte dat waarschijnlijk niet en bleef het in de goedkope soort staan.
+De prijs van goedkope opslag bij Scaleway klopt weer: ongeveer € 0,80 per maand voor 100 GB.

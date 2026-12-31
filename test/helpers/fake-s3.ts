@@ -8,6 +8,8 @@ import http from "node:http";
 type Version = { id: string; body: Buffer | null; lockedUntil: number; /** Een slot dat niemand kan openen (COMPLIANCE). */ vast?: boolean; klasse?: string; at?: number; /** Vanaf dan is het uit het archief te lezen. */ terug?: number };
 type Bucket = { lock: boolean; versioning: boolean; retentionDays: number; objects: Map<string, Version[]> };
 const dicht = (v: Version) => v.klasse === "GLACIER" && (v.terug === undefined || v.terug > Date.now());
+/** Zoals bij Scaleway: vanuit deze klassen kan een kopie alleen naar iets wat even koud of kouder is. Welke fout ze dan precies geven staat niet in hun uitleg. */
+const KOUD: Record<string, number> = { ONEZONE_IA: 1, GLACIER: 2 };
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 /** Welk recht dit verzoek nodig heeft, zoals in een beleid staat. */
@@ -94,6 +96,7 @@ export function fakeS3() {
         const [pad2, welke] = bron.split("?versionId="), oud = buckets.get(pad2.split("/")[1])?.objects.get(decodeURIComponent(pad2.split("/").slice(2).join("/"))), o = welke ? oud?.find((x) => x.id === decodeURIComponent(welke)) : oud?.at(-1);
         if (!o?.body) return err(404, "NoSuchKey");
         if (dicht(o)) return err(403, "ObjectNotInActiveTierError");
+        if ((KOUD[klasse ?? ""] ?? 0) < (KOUD[o.klasse ?? ""] ?? 0)) return err(400, "InvalidRequest");
         const v = { id: b.versioning ? `v${++n}` : "null", body: o.body, lockedUntil: slot, vast, klasse, at: Date.now() };
         b.objects.set(key, b.versioning ? [...vs, v] : [v]);
         return send(200, "<CopyObjectResult/>");

@@ -21,6 +21,7 @@
  "Oude bestanden meteen goedkoop": "Old files cheap right away",
  "Inpakken op je server": "Compress on your server",
  "Mail en tekst die een week niet open waren, worden kleiner bewaard. Je merkt er niets van.": "Mail and text not opened for a week are stored smaller. You won't notice.",
+ "Een week later gaat het in je werkopslag naar een goedkopere soort.": "A week later it moves to a cheaper type within your working storage.",
  "Vanzelf ruimte maken": "Make room automatically",
  "Dubbele inhoud één keer bewaren": "Store duplicate content once",
  "Staat een bijlage of foto ook bij Bestanden, dan neemt die op je server maar één keer ruimte in.": "If an attachment or photo is also in Files, it takes up space on your server only once.",
@@ -39,6 +40,7 @@
  "Wat gaat waar": "What goes where",
  "goedkoper na {0}": "cheaper after {0}",
  "{0}, na {1}": "{0}, after {1}",
+ "Haal je veel binnen, zoals bestanden of mail van Google of een ander postvak, dan telt de datum van daar. Wat al oud is, vult je server dan niet.": "If you bring in a lot, such as files or mail from Google or another mailbox, the date from there counts. What is already old then does not fill your server.",
  "Kan er veel af, dan krijg je een melding. Zonder ja gebeurt er niets.": "If a lot can be cleared, you get a notification. Nothing happens unless you say yes.",
  "Opende je het op 3 dagen of meer, dan pas na {0}, en vanaf 10 dagen na {1}.": "If you opened it on 3 days or more, only after {0}, and from 10 days on after {1}.",
  "Je cloud heeft maar één back-up. Alles blijft daarom snel, tot er een tweede kopie is.": "Your cloud has only one backup. That is why everything stays fast until there is a second copy.",
@@ -71,6 +73,7 @@
  "Alles boven 1 MB dat je een dag niet opende. Wat op altijd snel staat, blijft.": "Everything over 1 MB you have not opened for a day. What is set to always fast stays.",
  "niet in het archief": "not in the archive",
  "Je profiel en je eigen keuzes bepalen wat er van je servers af gaat.": "Your profile and your own choices decide what leaves your servers.",
+ "De goedkope soort van je werkopslag staat in één gebouw. Daar gaat iets alleen heen als er ook een kopie in een andere stad staat.": "The cheap type of your working storage is kept in one building. Something only goes there if there is also a copy in another city.",
  "Alles staat nu op altijd snel. Kies goedkoop of archief, dan gaat wat je lang niet opent goedkoper staan.": "Everything is now set to always fast. Choose cheap or archive, and what you haven't opened for a long time moves to cheaper storage.",
  "Nu niets.": "Nothing right now.",
  "Elk nieuw bestand staat op je server en in al je back-ups.": "Every new file is on your server and in all your backups.",
@@ -98,6 +101,7 @@
  "Waar het nu staat": "Where it is now",
  "Ook inpakken in je back-ups?\n\nJe kunt daarna niet meer veilig terug naar een oudere versie van Eigen Cloud.": "Also compress in your backups?\n\nAfter this you can no longer safely go back to an older version of Eigen Cloud.",
  "Ophalen uit jouw opslag kan geld kosten, of de prijs is niet bekend. Daarom begint dit niet uit zichzelf. Je kunt het hier aanzetten.": "Reading from your storage may cost money, or the price is not known. That is why this does not start by itself. You can turn it on here.",
+ "Grote bestanden die je drie maanden niet opende, gaan van je servers af. Wat al een week langer niet open was, staat in je opslag goedkoper.": "Large files you did not open for three months leave your servers. What has not been opened for another week costs less in your storage.",
  "Dit gebeurt één keer. Wat je cloud daarna vanzelf doet, blijft zoals het is.": "This happens once. What your cloud does automatically afterwards stays as it is.",
  "diep archief": "deep archive",
  "Je cloud vraagt het aan je servers…": "Your cloud is asking your servers…",
@@ -128,6 +132,5 @@
  "Per server": "Per server",
  "Vanzelf ruimte maken staat uit. Wat je niet opent, blijft staan waar het staat.": "Making room automatically is off. What you do not open stays where it is.",
  "Je profiel bepaalt wat er van je servers af gaat.": "Your profile decides what leaves your servers.",
- "Houdt alles en doet niet mee: {0}.": "Keeps everything and does not take part: {0}.",
- "Haal je veel binnen van Google Drive, OneDrive, andere opslag of een back-up van Google, dan telt de datum van daar. Wat je daar al lang niet opende, vult je server dan niet.": "If you bring in a lot from Google Drive, OneDrive, other storage or a Google backup, the date from there counts. What you haven't opened there for a long time then doesn't fill up your server."
+ "Houdt alles en doet niet mee: {0}.": "Keeps everything and does not take part: {0}."
 }

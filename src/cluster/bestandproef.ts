@@ -15,6 +15,13 @@ export class GeenAntwoord extends Error {}
 export const raarPad = (p: string) => !p || p.startsWith("/") || p.split(/[\\/]/).includes("..");
 const verbinding = (e: unknown) => /^(E[A-Z]+$|UND_)/.test((e as NodeJS.ErrnoException)?.code ?? "") || (e as Error)?.message === "terminated";
 
+/** Is het bestand op deze schijf nog wat het hoort te zijn? */
+export async function hierGoed(abs: string, r: Verwijzing): Promise<boolean> {
+  const hoort = verwachteHash(r), hash = crypto.createHash("sha256"); let bytes = 0;
+  for await (const c of fs.createReadStream(abs)) { hash.update(c as Buffer); bytes += (c as Buffer).length; }
+  return (r.size === null || bytes === r.size) && (!hoort || hash.digest("hex") === hoort);
+}
+
 /** Hoeveel bytes erin zaten, of `null` als het er niet staat. Klopt de inhoud niet, dan een gewone fout. `into`: bewaar het bestand daar ook. */
 export async function haalEnVergelijk(store: ObjectStore, key: Buffer, r: Verwijzing, into?: string): Promise<number | null> {
   let stream; try { stream = await store.get(`blobs/${r.p}`); } catch (e) { throw e instanceof InArchief ? e : new GeenAntwoord((e as Error).message); }
