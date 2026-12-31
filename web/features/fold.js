@@ -14,6 +14,7 @@ export function oneOpen(all, keep = {}) {
     // Al bij de tik, want "toggle" komt later: tekent het scherm zich juist dan opnieuw, dan klapte het blok weer dicht.
     d.querySelector(":scope > summary")?.addEventListener("click", () => { if (!d.open) keep.open = nameOf(d); else if (keep.open === nameOf(d)) keep.open = null; });
     d.addEventListener("toggle", () => {
+      if (!d.isConnected) return; // het scherm is intussen opnieuw getekend: dit blok zegt niets meer over wat er nu open staat
       if (!d.open) { if (keep.open === nameOf(d)) keep.open = null; return; }
       keep.open = nameOf(d);
       // Ook de andere blokken van hetzelfde scherm (bijv. een uitleg onder een formulier), maar niet waar dit blok in zit.

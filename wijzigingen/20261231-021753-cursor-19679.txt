@@ -1,0 +1,2 @@
+Bij Profiel rekent je cloud nu zelf uit hoe groot de schijf van een nieuwe server moet zijn: alles wat erop komt te staan, wat er in drie maanden bij komt, en 20% vrij. Hij kiest de goedkoopste server die dat haalt.
+Staan oude bestanden al veilig in je opslag, dan kan een nieuwe server daardoor kleiner en goedkoper zijn dan voorheen.

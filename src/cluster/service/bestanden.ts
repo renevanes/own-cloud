@@ -7,8 +7,9 @@ import { adem } from "../../druk.js";
 import { FUNCTIE, opties } from "../../opslag/opties.js";
 import { NU, opdrachtVoor } from "../../opslag/vanzelf.js";
 import { nakijker } from "../goedekopie.js";
+import { blijftWeg } from "../schijfnodig.js";
 import { rekenVan } from "../klassekosten.js";
-import { SERVER_MIN, doetMee, klasse, laagBijSchrijven, soortVan } from "../lagen.js";
+import { klasse, laagBijSchrijven, soortVan } from "../lagen.js";
 import { runtime } from "../runtime.js";
 import { ingepakt } from "../klein.js";
 import { DecryptStream, EncryptStream, encryptedSize } from "../crypto.js";
@@ -166,8 +167,7 @@ export async function scanMissingBlobs(cluster: ClusterService) {
   // Een nieuwe server haalt niet eerst alles op om het daarna weer weg te doen: grote oude bestanden blijven in de opslag.
   const l = mist.some((rel) => tempoVan(rel)) ? await lijsten(cluster).catch(() => null) : null, oud: string[] = [], kijk = l && nakijker(cluster, l, { alleenBewezen: true });
   for (const rel of mist) {
-    const t = tempoVan(rel), o = l ? [...l.values()].map((x) => x.get(rel)).filter((x) => x !== undefined) : [];
-    if (t && o.length && doetMee(rel) && o[0].size >= SERVER_MIN && (t.sinds !== undefined || Date.now() - Math.min(...o.map((x) => x.at ?? Infinity)) > t.dagen * 864e5) && await kijk!.waarGoed({ rel, grootte: o[0].size, mtime: 0 }, t, false)) oud.push(rel);
+    if (l && await blijftWeg(l, kijk!, tempoVan(rel), rel)) oud.push(rel);
     else cluster.fetchQueue.add(rel);
   }
   if (oud.length) cluster.elders.bewaar(oud);

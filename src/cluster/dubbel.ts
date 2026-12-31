@@ -14,6 +14,15 @@ const per = (l: Server[], van: number, nu: number): Tijdelijk[] =>
 
 /** Wat de oude servers kostten vanaf het moment dat de nieuwe erbij kwamen. Komt er alleen iets bij of gaat er alleen iets weg, dan draait er niets dubbel. */
 export const dubbelBetaald = (w: Verhuizing, nu: number) => (w.spawn.length ? per(w.vorige.filter((s) => s.nodeId && w.weg.includes(s.nodeId)), w.begonnen, nu) : []);
+/** Voor het scherm en het bericht: wat dat per dag kost, en tot nu toe. `keer`: de btw. Null als er niets dubbel draait of een prijs niet bekend is. */
+export function dubbelStand(w: Verhuizing, keer = 1, nu = Date.now()): { dag: number; tot: number } | null {
+  const weg = w.vorige.filter((s) => s.nodeId && w.weg.includes(s.nodeId) && s.provider !== "manual"); if (!w.spawn.length || !weg.length || weg.some((s) => s.bedrag === null)) return null;
+  return { dag: (weg.reduce((a, s) => a + s.bedrag!, 0) * keer) / 30, tot: dubbelBetaald(w, nu).reduce((a, t) => a + t.bedrag, 0) * keer };
+}
+/** Bestanden overzetten: zoveel GB per dag halen we zeker. Een grote cloud is er dus langer dan een dag mee bezig (kopieertijd.ts). */
+const GB_PER_DAG = 250;
+/** Zoveel dagen draaien oude en nieuwe servers ongeveer naast elkaar: overzetten, en daarna hooguit een dag nakijken. */
+export const dubbelDagen = (gb: number) => Math.max(1, gb / GB_PER_DAG) + 1;
 /** Ging het niet door: wat de nieuwe servers kostten die weer weggaan. */
 export const voorNiets = (w: Verhuizing, nu: number) => per(w.servers.filter((s) => !s.nodeId), w.begonnen, nu);
 

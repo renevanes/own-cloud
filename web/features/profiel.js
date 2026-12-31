@@ -45,7 +45,7 @@ export function createProfiel({ api, esc, section, me, houdBij }) {
     if (w && FASE[w.fase]) {
       const stop = ["weg", "los"].includes(w.fase) ? "" : `<button type="button" class="ghost" data-stop>${icoon("stop")}Stoppen en terug</button>`;
       if (p.adres?.nodig && !p.adres.klaar) return adresHtml(p.adres, { esc, moment, knop: stop });
-      return `<p><b>${FASE[w.fase]}</b></p>${w.wacht ? `<p class="muted">${esc(w.wacht)}</p>` : ""}${adresHtml(p.adres, { esc, moment })}<p class="muted">Je cloud blijft gewoon werken. Je krijgt een melding als het klaar is.</p>${stop}`;
+      return `<p><b>${FASE[w.fase]}</b></p>${w.wacht ? `<p class="muted">${esc(w.wacht)}</p>` : ""}${w.rest > 0 ? `<p class="muted">Nog ongeveer ${w.rest.toLocaleString("nl-NL")} bestanden te halen.</p>` : ""}${w.dubbel ? `<p class="muted">Zolang je oude server er nog staat, betaal je voor allebei. Dat kost ongeveer ${eur(w.dubbel.dag)} per dag, en tot nu toe ${eur(w.dubbel.tot)}.</p>` : ""}${adresHtml(p.adres, { esc, moment })}<p class="muted">Je cloud blijft gewoon werken. Je krijgt een melding als het klaar is.</p>${stop}`;
     }
     const iets = ietsTeDoen(p.plan);
     return `${w?.fase === "mislukt" ? `<p class="note">${esc(w.fout)}</p>` : ""}${adresHtml(p.adres, { esc, moment })}${p.voorkeur ? planHtml(p.plan) : ""}${iets ? straks(p.straks) : ""}
@@ -159,7 +159,7 @@ export function createProfiel({ api, esc, section, me, houdBij }) {
   }
 
   function bevestig(doe) {
-    const d = venster(`<h3>Nu doorvoeren?</h3>${planHtml(p.plan)}<p><b>Je cloud kost daarna ongeveer ${eur(p.plan.bedrag)} per maand</b>, nu ${eur(p.plan.nu)}.${p.plan.erbij.length ? ` Tijdens het verhuizen betaal je even voor allebei${p.plan.eenmalig ? `: eenmalig hooguit ${eur(p.plan.eenmalig)}` : ""}.` : ""}</p>${p.plan.over ? `<p class="note" data-over><b>${esc(p.plan.over)}</b> Je kunt het toch doorvoeren. Je grens verandert niet.</p>` : ""}<p class="error" role="alert"></p>
+    const d = venster(`<h3>Nu doorvoeren?</h3>${planHtml(p.plan)}<p><b>Je cloud kost daarna ongeveer ${eur(p.plan.bedrag)} per maand</b>, nu ${eur(p.plan.nu)}.${p.plan.erbij.length ? ` Tijdens het verhuizen betaal je even voor allebei${p.plan.eenmalig ? `: eenmalig ongeveer ${eur(p.plan.eenmalig)}` : ""}.` : ""}</p>${p.plan.over ? `<p class="note" data-over><b>${esc(p.plan.over)}</b> Je kunt het toch doorvoeren. Je grens verandert niet.</p>` : ""}<p class="error" role="alert"></p>
       <div class="row"><span class="grow"></span><button type="button" class="ghost" data-dicht>Annuleren</button><button type="button" class="primary" data-ja>Doorvoeren</button></div>`);
     const ja = d.querySelector("[data-ja]");
     ja.onclick = async () => { ja.disabled = true; try { await doe(); d.close(); } catch (e) { d.querySelector(".error").textContent = e.message; ja.disabled = false; } };

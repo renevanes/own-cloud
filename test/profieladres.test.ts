@@ -50,7 +50,7 @@ test("stap voor stap: vragen, wachten tot het klopt, testen, en teruggaan zonder
     inst.set("plaats_werk", JSON.stringify({ fase: "kijk", begonnen: nu, sinds: nu, vanzelf: false, servers: [], vorige: [], weg: ["n1"], spawn: ["j1"], beleid: '{"minDataNodes":9}', voorkeur: null, bedrag: 1 }));
     const taken = () => (db.prepare("SELECT type, params FROM cluster_jobs WHERE id != 'j1' ORDER BY rowid").all() as { type: string; params: string }[]).map((j) => `${j.type}${JSON.parse(j.params || "{}").nodeId ?? ""}`);
     // Elke ronde een nieuw object: dan is het vorige antwoord van de DNS vergeten.
-    return { db, inst, werk, zet, taken, ronde: () => profielRonde({ ...svc } as never) };
+    return { db, inst, werk, zet, taken, ronde: (hier = "n2") => profielRonde({ ...svc, self: { id: hier } } as never) };
   };
   /** Zover dat de hersteltest loopt, met de DNS op de nieuwe server. */
   const totTest = async () => { const x = maak(); wijst = [NIEUW]; await x.ronde(); x.zet({ adres: { ...x.werk().adres, goed: Date.now() - 31 * MIN } }); await x.ronde(); assert.deepEqual(x.taken(), ["drill"]); return x; };
@@ -76,6 +76,13 @@ test("stap voor stap: vragen, wachten tot het klopt, testen, en teruggaan zonder
 
   const d = maak(); await d.ronde(); d.zet({ adres: { ...d.werk().adres, sinds: Date.now() - 15 * DAG } }); await d.ronde();
   assert.match(d.werk().fout, /niet op tijd aangepast/); assert.deepEqual(d.taken(), ["removen2"]);
+
+  // Een grote cloud is na een dag nog niet over. Zolang er bestanden bij komen gaat het door; staat het een dag stil, dan gaat alles terug.
+  const e = maak(), dagen = (n: number) => Date.now() - n * DAG; await e.ronde("n1"); wijst = [NIEUW];
+  e.zet({ sinds: dagen(3), adres: { sinds: dagen(3), goed: dagen(3), ttl: 60 }, voortgang: { rest: 500, at: Date.now() - 60 * MIN } }); await e.ronde("n1");
+  assert.equal(e.werk().fase, "kijk"); assert.equal(e.werk().lang, true, "één keer gezegd dat het langer duurt, met wat het kost"); assert.deepEqual(e.taken(), []);
+  e.zet({ voortgang: { rest: 500, at: dagen(1) - MIN } }); await e.ronde("n1");
+  assert.equal(e.werk().fase, "mislukt"); assert.match(e.werk().fout, /een dag lang niet verder/);
 });
 
 test("echt: zonder DNS-koppeling gaat de server pas weg als de DNS klopt", { skip: process.env.SKIP_CLUSTER === "1", timeout: 240_000 }, async (t) => {
