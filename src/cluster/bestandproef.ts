@@ -23,7 +23,7 @@ export async function hierGoed(abs: string, r: Verwijzing): Promise<boolean> {
 }
 
 /** Hoeveel bytes erin zaten, of `null` als het er niet staat. Klopt de inhoud niet, dan een gewone fout. `into`: bewaar het bestand daar ook. */
-export async function haalEnVergelijk(store: ObjectStore, key: Buffer, r: Verwijzing, into?: string): Promise<number | null> {
+export async function haalEnVergelijk(store: Pick<ObjectStore, "get">, key: Buffer, r: Verwijzing, into?: string): Promise<number | null> {
   let stream; try { stream = await store.get(`blobs/${r.p}`); } catch (e) { throw e instanceof InArchief ? e : new GeenAntwoord((e as Error).message); }
   if (!stream) return null;
   const hash = crypto.createHash("sha256"); let bytes = 0;

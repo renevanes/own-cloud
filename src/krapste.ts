@@ -34,9 +34,16 @@ export function meetServers(vers = false): Promise<void> {
     gemeten = { at: Date.now(), ...(krapst ?? { naam: "", over: Infinity }) };
   })().finally(() => { bezig = null; });
 }
+/** Een andere server heeft te weinig ruimte. De zin zegt welke, en wat je kunt doen. */
+export class ServerVol extends SchijfVol { statusCode = 507; }
+/** Voor iets wat vanzelf verdergaat zodra er weer ruimte is, zoals bijhouden wat bij een andere dienst staat. Meet zelf. */
+export async function eisServersStraks(userId: number, bytes: number) {
+  await meetServers(); if (!gemeten || gemeten.over >= bytes) return;
+  throw new ServerVol(userId === OWNER_ID ? `Op ${gemeten.naam} is niet genoeg ruimte vrij. Maak ruimte of neem een grotere server. Daarna gaat het vanzelf verder.` : "Een server van je cloud is bijna vol. Vraag de eigenaar om ruimte te maken. Daarna gaat het vanzelf verder.");
+}
 /** Past dit nog op de andere servers, volgens de laatste meting? Zo niet, dan een fout met wat je kunt doen. `erbij`: dit komt er ook echt. */
 export function eisServers(userId: number, bytes: number, erbij = false) {
   if (!gemeten) return;
-  if (gemeten.over < bytes) throw Object.assign(new SchijfVol(userId === OWNER_ID ? `Op ${gemeten.naam} is niet genoeg ruimte vrij. Maak ruimte of neem een grotere server, en probeer het daarna opnieuw.` : "Een server van je cloud is bijna vol. Vraag de eigenaar om ruimte te maken, en probeer het daarna opnieuw."), { statusCode: 507 });
+  if (gemeten.over < bytes) throw new ServerVol(userId === OWNER_ID ? `Op ${gemeten.naam} is niet genoeg ruimte vrij. Maak ruimte of neem een grotere server, en probeer het daarna opnieuw.` : "Een server van je cloud is bijna vol. Vraag de eigenaar om ruimte te maken, en probeer het daarna opnieuw.");
   if (erbij) gemeten.over -= bytes;
 }

@@ -22,7 +22,7 @@ const stores = (["replica", "backup"] as const).map((purpose) => makeStore({ nam
 test.after(() => fs.rmSync(base, { recursive: true, force: true }));
 test.afterEach(() => { schijfmeter.ruimte = echt; });
 
-test("opruimen: klad, databases die in beide opslagplaatsen staan en grote bestanden die daar ook staan; de rest blijft", async () => {
+test("opruimen: klad en databases die in beide opslagplaatsen staan; de rest blijft, ook grote bestanden", async () => {
   const map = path.join(base, "data"), zet = (rel: string, b: Buffer | string) => { const f = path.join(map, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, b); return f; };
   const db = (naam: string, extra: string[] = []) => {
     const f = path.join(map, "orphans", naam, "eigen-cloud.sqlite"); fs.mkdirSync(path.dirname(f), { recursive: true });
@@ -42,13 +42,10 @@ test("opruimen: klad, databases die in beide opslagplaatsen staan en grote besta
   schijfmeter.ruimte = () => ({ totaal: 100, vrij: 50 });
   assert.equal(await maakPlaats({ map, stores, dbKey: key, doel: 40 }), true); assert.ok(fs.existsSync(path.join(map, "tmp/snap-0123abcd.sqlite")), "genoeg ruimte: niets doen");
   schijfmeter.ruimte = () => ({ totaal: 100, vrij: 1 });
-  assert.equal(await maakPlaats({ map, stores, dbKey: key, doel: 40, bestanden: false }), false);
+  assert.equal(await maakPlaats({ map, stores, dbKey: key, doel: 40 }), false);
   assert.deepEqual(fs.readdirSync(path.join(map, "orphans")).sort(), ["eigen", "half"], "alleen wat in beide opslagplaatsen staat");
   assert.deepEqual(fs.readdirSync(path.join(map, "tmp")), ["van-mij"]); assert.ok(fs.existsSync(path.join(map, "import/0123456789abcdef.part")), "een upload die nog loopt blijft");
-  assert.ok(!fs.existsSync(path.join(map, `${enkel.rel}.1a2b3c4d.part`)) && fs.existsSync(path.join(map, veilig.rel)));
-  await maakPlaats({ map, stores, dbKey: key, doel: 40 });
-  assert.ok(!fs.existsSync(path.join(map, veilig.rel)) && fs.existsSync(path.join(map, enkel.rel)), "één kopie elders is niet genoeg");
-  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(map, "elders.json"), "utf8")), [veilig.rel], "anders haalt hij het meteen weer op");
+  assert.ok(!fs.existsSync(path.join(map, `${enkel.rel}.1a2b3c4d.part`)) && fs.existsSync(path.join(map, veilig.rel)), "grote bestanden gaan alleen weg met de strenge controle (noodruimte.test.ts)");
 });
 
 test("terughalen stopt voordat de schijf vol is, ruimt zijn klad op en laat wat er stond met rust", async () => {

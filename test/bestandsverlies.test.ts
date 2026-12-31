@@ -20,9 +20,8 @@ const metBijlage = (i: number) => `Message-ID: <veel${i}@elders.test>\r\nFrom: P
 const genoemd = (map: string) => readDb(map, (db) => Object.entries(BLOB_COLUMNS).flatMap(([tabel, kolommen]) => kolommen.flatMap((k) => db.prepare(`SELECT DISTINCT ${k} FROM ${tabel} WHERE ${k} IS NOT NULL`).pluck().all() as string[]))) ?? [];
 const mails = (map: string) => readDb(map, (db) => db.prepare("SELECT COUNT(*) FROM messages").pluck().get() as number) ?? 0;
 
-test("de hoofdserver valt voorgoed weg tijdens het kopiëren van een postvak: elke mail is er nog, met zijn bestanden", { skip: process.env.SKIP_CLUSTER === "1", timeout: 300_000 }, async (t) => {
+test("de hoofdserver valt voorgoed weg terwijl er veel nieuwe mail binnenkomt: elke mail is er nog, met zijn bestanden", { skip: process.env.SKIP_CLUSTER === "1", timeout: 300_000 }, async (t) => {
   const s3 = fakeS3(), poort = await s3.listening, postvak = await fakePostvak("rene@kpnmail.nl", { password: "geheim wachtwoord" });
-  for (let i = 0; i < AANTAL; i++) postvak.imap.appendMessage("INBOX", [], new Date(), metBijlage(i));
   for (const b of ["werk", "back-up"]) await fetch(`http://127.0.0.1:${poort}/${b}`, { method: "PUT" });
   process.env.EIGEN_SCHIJF_PROEF = "1"; process.env.MAILKOPIE_TEST_IMAP = postvak.address;
   const opslag = (name: string, purpose: "replica" | "backup", bucket: string) => ({ name, type: "s3" as const, purpose, endpoint: `http://127.0.0.1:${poort}`, bucket, region: "x", accessKey: "a", secretKey: "b" });
@@ -37,23 +36,28 @@ test("de hoofdserver valt voorgoed weg tijdens het kopiëren van een postvak: el
   const leider = await waitFor("leider", async () => (await api(url, "/api/cluster/local", { token })).json?.leaderId as string);
   const nu = rijen().find((r) => r.id === leider)!, reserve = rijen().find((r) => r.kind === "data" && r.id !== leider)!, map = nodeDirs(h)[reserve.id];
 
-  // Zoals die dag: de schijf van de reserve is bijna vol, dus hij haalt geen bestanden op. En de opslag is traag.
-  fs.writeFileSync(path.join(map, "schijf-proef.json"), JSON.stringify({ totaal: 50e9, vrij: 0.4e9 }));
-  s3.st.bestandMs = 700;
   const bron = (await api(nu.api_url, "/api/mail-kopie", { method: "POST", token, body: { provider: "kpn", address: "rene@kpnmail.nl", password: "geheim wachtwoord" } })).json;
   assert.ok(bron?.added, JSON.stringify(bron));
   await api(nu.api_url, `/api/mail-kopie/${bron.added}`, { method: "PATCH", token, body: { on: true, days: 0 } });
+  await waitFor("het postvak is overgenomen", async () => { await api(nu.api_url, `/api/mail-kopie/${bron.added}/nu?wait=1`, { method: "POST", token, body: {} }); return mails(map) >= 4; }, 60_000, 500);
+
+  // Zoals die dag: de schijf van de reserve is bijna vol, dus hij haalt geen bestanden op. En de opslag is traag.
+  // Oude mail wacht dan (krapste.ts), nieuwe mail nooit. Daarom komt hier een stapel nieuwe binnen.
+  fs.writeFileSync(path.join(map, "schijf-proef.json"), JSON.stringify({ totaal: 50e9, vrij: 0.4e9 }));
+  s3.st.bestandMs = 700;
+  for (let i = 0; i < AANTAL; i++) postvak.imap.appendMessage("INBOX", [], new Date(), metBijlage(i));
+  await api(nu.api_url, `/api/mail-kopie/${bron.added}/nu`, { method: "POST", token, body: {} });
   await waitFor("een deel is bij de reserve", () => mails(map) >= 20, 60_000, 50);
 
   // De hoofdserver gaat stuk en komt nooit meer terug.
   process.kill(-pidOf(h, leider)!, "SIGKILL");
   fs.renameSync(nodeDirs(h)[leider], `${nodeDirs(h)[leider]}-stuk`);
   const bij = mails(map);
-  assert.ok(bij < AANTAL, "de proef moet middenin het kopiëren vallen");
+  assert.ok(bij < AANTAL, "de proef moet middenin het binnenhalen vallen");
   fs.rmSync(path.join(map, "schijf-proef.json")); s3.st.bestandMs = 0;
 
   await waitFor("de reserve leidt", async () => (await api(reserve.api_url, "/api/cluster/local", { token })).json?.role === "leader", 60_000);
-  await waitFor("het kopiëren is klaar", async () => {
+  await waitFor("alles is binnen", async () => {
     await api(reserve.api_url, "/api/achtergrond/mailkopie", { method: "POST", token, body: { doe: "nu" } }); // na een uitval wacht zwaar werk eerst vijf minuten
     return mails(map) >= AANTAL + 4;
   }, 90_000, 1000);

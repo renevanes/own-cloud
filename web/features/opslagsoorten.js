@@ -3,6 +3,7 @@ import { onderdeelLink } from "/shared/onderdeellink.js";
 import { bytes } from "/shared/weergave.js";
 import { foldSections } from "./fold.js";
 import { melding } from "./melding.js";
+import { noodBlok } from "./noodruimte.js";
 import { eur } from "./profielschuiven.js";
 
 /**
@@ -62,7 +63,7 @@ function maak({ api, esc, section, me, houdBij }) {
   function vanzelf() {
     const v = d.vanzelf; if (!v) return "";
     const iets = (d.soorten ?? []).some((s) => s.geldt), wacht = v.stand === "aan" && v.vanaf > Date.now(), wat = "Grote bestanden die je drie maanden niet opende, gaan van je servers af. Ze blijven versleuteld in je opslag, op twee plekken. Er raakt niets kwijt. Openen duurt de eerste keer langer.";
-    const [stand, tekst] = !v.kan ? ["Kan nog niet", NIET[v.reden]] : v.stand === "uit" ? ["Uit", "Oude bestanden blijven op je servers. Alleen wat je zelf op goedkoop of archief zette, gaat eraf."] : v.stand === "vraag" ? ["Eerst vragen", "Er gaat niets van je servers af tot je ja zegt. Kan er veel af, dan krijg je een melding, hooguit één keer per week."]
+    const [stand, tekst] = !v.kan ? ["Kan nog niet", NIET[v.reden]] : v.stand === "uit" ? ["Uit", "Oude bestanden blijven op je servers. Alleen wat je zelf op goedkoop of archief zette, gaat eraf. Is een server bijna helemaal vol, dan gaat er toch wat af."] : v.stand === "vraag" ? ["Eerst vragen", "Er gaat niets van je servers af tot je ja zegt, behalve als een server bijna helemaal vol is. Kan er veel af, dan krijg je een melding, hooguit één keer per week."]
       : v.telt && wacht ? [`Vanaf ${dag(v.vanaf)}`, `${wat} Tot die dag gebeurt er niets.`] : v.telt && v.stand === "aan" ? ["Aan", `${wat} Is een server bijna vol, dan gaat het eerder.`]
       : v.telt ? ["Nog niet aan", v.reden === "prijs" ? "Ophalen uit jouw opslag kan geld kosten, of de prijs is niet bekend. Daarom begint dit niet uit zichzelf. Je kunt het hier aanzetten." : `${wat} Je krijgt eerst bericht, een week van tevoren.`]
       : iets ? ["Aan", d.profiel ? "Je profiel en je eigen keuzes bepalen wat er van je servers af gaat." : "Je koos hieronder zelf wat er van je servers af gaat."] : ["Niets te doen", d.profiel ? "Je profiel houdt alles op je servers." : "Je koos dat alles op je servers blijft."];
@@ -138,7 +139,7 @@ function maak({ api, esc, section, me, houdBij }) {
     const samen = `<h3 data-state="${aan} van ${Object.keys(OPTIE).length} aan">Slim bewaren</h3>${opties()}`, wie = `<h3>Wat er veranderd is</h3>${log()}`;
     if (!d.enabled) root.innerHTML = `${kop}<p class="muted">${d.beheerd ? "Je aanbieder regelt in welke opslag alles staat. Of je cloud zelf ruimte maakt, kies je hier." : "Deze cloud bewaart alles op je eigen server. Kiezen tussen snel en goedkoop kan zodra je er opslag buiten je server bij hebt."}</p>${vanzelf()}${samen}${wie}`;
     else root.innerHTML = `${kop}${d.vanzelf ? "" : `<p class="muted">Kies wat snel moet zijn en wat goedkoper mag.</p>`}
-      ${vanzelf()}${proefMis()}<h3>Wat gaat waar</h3>${soorten()}${d.vanzelf?.kan ? `<h3 data-teken="server">Per server</h3><div data-servers>${perServer()}</div>` : ""}<h3>Prijzen</h3>${prijzen()}<h3>Waar het nu staat</h3>${stand()}${samen}<h3>Hoe het werkt</h3>${hoe()}${wie}`;
+      ${vanzelf()}${proefMis()}<h3>Wat gaat waar</h3>${soorten()}${d.vanzelf?.kan ? `<h3 data-teken="server">Per server</h3><div data-servers>${perServer()}</div>` : ""}${noodBlok(d.nood, esc)}<h3>Prijzen</h3>${prijzen()}<h3>Waar het nu staat</h3>${stand()}${samen}<h3>Hoe het werkt</h3>${hoe()}${wie}`;
     foldSections(root, fold);
   }
 
