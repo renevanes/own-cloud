@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.377",
+    "date": "2026-12-31",
+    "changes": [
+      "Gezondheid voorspelt nu voor elke server wanneer hij vol raakt, en noemt de server die als eerste vol is. Een import telt niet als gewone groei. Wat er nog binnenkomt van een import of van oude mail telt wel mee."
+    ]
+  },
+  {
     "version": "1.376",
     "date": "2026-12-31",
     "changes": [

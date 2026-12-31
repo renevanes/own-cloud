@@ -1,1 +1,0 @@
-Gezondheid voorspelt nu voor elke server wanneer hij vol raakt, en noemt de server die als eerste vol is. Een import telt niet als gewone groei. Wat er nog binnenkomt van een import of van oude mail telt wel mee.
