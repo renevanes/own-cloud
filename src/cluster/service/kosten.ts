@@ -7,6 +7,7 @@ import { leesKosten } from "../klassekosten.js";
 import { aanbieder, laagVan, telOp } from "../lagen.js";
 import { TOON, lijst, ophaalPrijs, prijsBij, serverPrijs } from "../prijzen.js";
 import { nuDubbel } from "../dubbel.js";
+import { bewaarDag } from "../kostendag.js";
 import { schijfExtra, STANDAARD } from "../schijfmaat.js";
 import { tijdelijkeKosten } from "../tijdelijk.js";
 import { achtergebleven } from "../onderdelen/prijs.js";
@@ -124,6 +125,7 @@ export async function refreshCosts(cluster: ClusterService, vers = false) {
   }));
   cluster.costs = { delen, providers, total: e.total, complete: e.complete && !delen.schijfOnbekend, sleeping: cluster.getSetting("cluster_mode") === "sleeping", at: now };
   onthoudSchijfMeer(cluster, servers);
+  bewaarDag(cluster, servers, stores, now);
   return cluster.costs;
 }
 
