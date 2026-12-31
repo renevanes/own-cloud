@@ -25,7 +25,7 @@ const adressen = (async () => {
   return [...uit].filter((u) => !/^\/api\/lijn$|export\/download|\.apk$/.test(u)).sort();
 })();
 
-interface Server { id: string; kind: string; status: string; isLeader?: boolean }
+interface Server { id: string; kind: string; status: string; isLeader?: boolean; lastContact?: number | null; lag?: number | null }
 interface Taak { id: string; type: string; status: string; error: string | null }
 async function cloud(naam: string, data: number, beslist: number, plekken: ["replica" | "backup", string][]) {
   const base = path.join(basis, naam), stores: StoreConfig[] = plekken.map(([purpose, country], i) => ({ name: `opslag-${i}`, type: "fs", purpose, country, dir: path.join(base, `opslag-${i}`) }));
@@ -91,7 +91,8 @@ describe("elke indeling", { concurrency: 2 }, () => {
     await c.bewaart("zonder reserve"); assert.equal((await c.taak("snapshot")).status, "done");
     assert.ok((await c.servers()).find((n) => n.id === "n-first")!.isLeader);
     c.zet(reserve, "SIGCONT"); await c.bewaart("met de reserve terug");
-    // Kiezen wie de hoofdcloud is gaat ook met twee.
+    // Kiezen wie de hoofdcloud is gaat ook met twee. Is de reserve nog niet bij, dan zegt je cloud dat en verandert er niets.
+    await waitFor("de reserve is weer bij", async () => { const r = (await c.servers()).find((n) => n.id === reserve); return r?.lag === 0 && Date.now() - (r.lastContact ?? 0) < 2000; }, 60_000);
     assert.equal((await c.vraag("/api/cluster/hoofd", { nodeId: reserve })).status, 200);
     await waitFor("de reserve leidt", async () => (await c.servers()).find((n) => n.id === reserve)?.isLeader, 60_000); await c.bewaart("na het wisselen");
   });
