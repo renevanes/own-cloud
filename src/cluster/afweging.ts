@@ -92,6 +92,8 @@ export interface Plan {
   alles: number;
   /** Wat het hooguit kost dat oude en nieuwe servers even naast elkaar draaien (profiel.ts). null = van een server is de prijs onbekend. */
   eenmalig?: number | null;
+  /** Gaat het over je grens per maand als je het zelf doorvoert: een zin met de bedragen (profiel.ts). */
+  over?: string | null;
   /** Van een server die blijft of weggaat is de prijs onbekend. */
   onbekend: boolean;
   waarom: string[]; letOp: string[];

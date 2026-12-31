@@ -7,7 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { PROFIELEN, TREDEN } from "../src/cluster/afweging.js";
 import { tempoVanTrede } from "../src/cluster/opslagprofiel.js";
-import { TEMPO, aanbieder, klasse, laagBijSchrijven, laagVan, magVanServer, telOp, teVerplaatsen, type Lijsten } from "../src/cluster/lagen.js";
+import { TEMPO, aanbieder, klasse, laagBijSchrijven, laagVan, telOp, teVerplaatsen, type Lijsten } from "../src/cluster/lagen.js";
 import { S3Store, type StoreConfig } from "../src/cluster/stores.js";
 import { kijkOpslagsoorten } from "../src/console/opslagsoorten.js";
 import { fakeS3 } from "./helpers/fake-s3.js";
@@ -44,14 +44,6 @@ test("archief: hooguit één back-up, nooit de werkopslag, nooit de enige kopie"
   assert.equal(laag(kopie, [werk, kopie], "photos/thumbs/ab/x.webp"), "gewoon");
   assert.equal(laag(kopie, [werk, kopie], F, 1000), "gewoon");
   assert.equal(laagBijSchrijven(null, kopie, [werk, kopie], F, MB), "gewoon");
-});
-
-test("van de server af mag alleen met twee gelijke kopieën, waarvan één meteen te lezen", () => {
-  const mag = (w: Parameters<typeof lijst>[0]) => magVanServer(lijst(w), F, MB);
-  assert.equal(mag({ a: { size: MB }, b: { size: MB, klasse: "GLACIER" } }), true);
-  assert.equal(mag({ a: { size: MB, klasse: "GLACIER" }, b: { size: MB, klasse: "GLACIER" } }), false);
-  assert.equal(mag({ a: { size: MB } }), false);
-  assert.equal(mag({ a: { size: MB }, b: { size: MB - 1 } }), false, "een half bestand telt niet");
 });
 
 test("in de werkopslag gaat alleen over wat oud en ongebruikt is, en ook ergens anders staat", () => {

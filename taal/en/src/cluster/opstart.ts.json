@@ -1,3 +1,6 @@
 {
+ "Je cloud heeft te weinig ruimte": "Your cloud has too little space",
+ "The disk of your server is too full to bring your data back. Give the server a larger disk at your provider, and it continues by itself. Or restore your cloud on a new server with your recovery sheet.": "The disk of your server is too full to bring your data back. Give the server a larger disk at your provider, and it continues by itself. Or restore your cloud on a new server with your recovery sheet.",
+ "De schijf van je server is te vol om je gegevens terug te halen. Geef de server bij je aanbieder een grotere schijf, dan gaat hij vanzelf verder. Of zet je cloud met je herstelblad terug op een nieuwe server.": "The disk of your server is too full to bring your data back. Give the server a larger disk at your provider, and it continues by itself. Or restore your cloud on a new server with your recovery sheet.",
  "Je cloud haalt je gegevens terug en is zo weer klaar": "Your cloud is restoring your data and will be ready shortly"
 }

@@ -4,11 +4,11 @@ import { requireAuth, uid } from "./auth.js";
 import { googleLoopt } from "./contacten/bron.js";
 import { db, getSetting, setSetting } from "./db.js";
 import { gmailConfig } from "./gmail/sync.js";
+import { plaats } from "./krapste.js";
 import { sources } from "./mail/start.js";
 import { opgehaald, telFout, telling, telZoNodig, wordtGeteld } from "./mail/telling.js";
 import { clusterHealth } from "./settingsRoutes.js";
 import { OWNER_ID } from "./users.js";
-import { vrijeRuimte } from "./work.js";
 
 /**
  * Wat mist er nog? Per gekoppeld postvak wat er binnen is, en één lijst met wat er nog te doen is. Wat de cloud zelf kan zien
@@ -46,8 +46,11 @@ function view(userId: number) {
   zelf("lijstjes", "lijstjes", { aantal: tel("SELECT COUNT(*) FROM (SELECT user_id FROM user_notes WHERE deleted_at IS NULL UNION ALL SELECT user_id FROM tasks WHERE deleted_at IS NULL) WHERE user_id = ?", userId) });
   const cluster = eigenaar ? clusterHealth.info?.() : undefined;
   if (cluster) punten.push({ id: "backup", soort: "backup", zelf: false, af: cluster.stores.some((s) => s.purpose === "backup") });
-  return { owner: eigenaar, bronnen: lijst, punten, vrij: vrijeRuimte(userId) };
+  return { owner: eigenaar, bronnen: lijst, punten };
 }
+
+/** Voor het scherm hoort daar bij hoeveel er nog past, op de server met de minste ruimte. */
+const scherm = async (userId: number) => ({ ...view(userId), ...await plaats(userId) });
 
 /** Hoeveel er nog openstaat, voor de lijst met alles wat nog moet (doen.ts). */
 export const openPunten = (userId: number) => view(userId).punten.filter((p) => !p.af).length;
@@ -57,7 +60,7 @@ export function overzettenRoutes(app: FastifyInstance) {
   /** Het scherm vraagt dit elke paar seconden; tellen gebeurt alleen als het nodig is, en op de achtergrond. */
   app.post("/api/overzetten/stand", async (req) => {
     if (uid(req) === OWNER_ID) for (const s of bronnen()) void telZoNodig(s.id, s.address);
-    return view(uid(req));
+    return scherm(uid(req));
   });
   app.put<{ Body: { id: string; af: boolean } }>("/api/overzetten/af", {
     schema: { body: object({ id: { type: "string", pattern: "^[a-z]+(:[a-z0-9]{1,20})?$" }, af: { type: "boolean" } }, ["id", "af"]) },
@@ -66,6 +69,6 @@ export function overzettenRoutes(app: FastifyInstance) {
     if (!kan.has(id)) return reply.code(404).send({ error: "Dit staat niet meer op je lijst" });
     // Vinkjes van postvakken die weg zijn, ruimen we meteen op.
     setSetting(sleutel(me), JSON.stringify([...afgevinkt(me).filter((x) => x !== id && kan.has(x)), ...(af ? [id] : [])]));
-    return view(me);
+    return scherm(me);
   });
 }

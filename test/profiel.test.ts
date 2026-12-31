@@ -235,7 +235,9 @@ test("doorvoeren: reserve erbij, weer weg na een geslaagde hersteltest, en terug
   assert.deepEqual([met.plan.erbij.length, met.plan.weg.length, met.plan.niveau], [2, 0, 3]);
   assert.equal(Object.keys(servers(h.base)).length, 0, "kiezen alleen doet nog niets");
   assert.equal((await vraag("POST", "/doen", { wat: "iets anders", bedrag: 0 })).status, 409);
-  assert.equal((await vraag("POST", "/doen", { wat: met.plan.wat, bedrag: met.plan.bedrag })).status, 200);
+  // Boven zijn grens mag het ook, als hij het zelf doet. Zijn grens verandert er niet van, en is daarna ook niet ineens bevestigd.
+  const krap = await kies("gewoon", { max: Math.max(1, Math.ceil(met.plan.alles)) }); assert.equal(krap.plan.wat, met.plan.wat); assert.deepEqual([krap.grens.bevestigd, typeof krap.plan.over], [false, "string"], krap.plan.over);
+  assert.equal((await vraag("POST", "/doen", { wat: krap.plan.wat, bedrag: krap.plan.bedrag })).status, 200); assert.deepEqual((await lees()).grens, krap.grens);
   assert.equal((await vraag("POST", "/doen", { wat: met.plan.wat, bedrag: met.plan.bedrag })).status, 409, "niet twee keer");
   const klaar = (n: number) => waitFor(`klaar met ${n}`, async () => { const j = await lees(); assert.notEqual(j.werk?.fase, "mislukt", j.werk?.fout); return j.werk?.fase === "klaar" && Object.keys(servers(h.base)).length === n && j; }, 120_000, 1000);
   assert.equal((await klaar(2)).plan.wat, "", "daarna is er niets meer te doen");

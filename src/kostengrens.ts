@@ -7,7 +7,7 @@
  *
  * Dit bestand opent geen database: wie de grens wil weten geeft mee hoe je een instelling leest.
  */
-import { parseBudget } from "./cluster/costs.js";
+import { euro, parseBudget } from "./cluster/costs.js";
 
 export type Lees = (key: string) => string | null | undefined;
 export interface Kostengrens { bedrag: number | null; bevestigd: boolean; /** De twee oude bedragen, als ze verschillen. */ botst: { kosten: number; profiel: number } | null }
@@ -48,6 +48,15 @@ export function waaromNietUitgeven(g: Kostengrens, u: Uitgave): string | null {
   if (u.straks === null || u.eenmalig === null) return "Niet van alles is de prijs in euro's bekend. Daarom beslis jij.";
   if (u.straks > g.bedrag + 0.005) return "Je cloud komt hiermee boven je grens per maand. Daarom beslis jij.";
   return u.straks + (u.eenmalig ?? 0) > g.bedrag + 0.005 ? "Met de eenmalige kosten erbij komt je cloud deze maand boven je grens. Daarom beslis jij." : null;
+}
+
+/** De eigenaar tikt zelf op Doorvoeren en het gaat over zijn grens: dat mag, maar hij ziet vooraf met welk bedrag. Zijn grens verandert daar niet van. */
+export function bovenGrens(g: Kostengrens, u: Uitgave): string | null {
+  if (g.bedrag === null) return null;
+  if (u.straks === null || u.eenmalig === null) return `Niet van alles is de prijs in euro's bekend. Je cloud kan dus boven je grens van ${euro(g.bedrag)} per maand komen.`;
+  if (u.straks > g.bedrag + 0.005) return `Je hele cloud kost daarna ongeveer ${euro(u.straks)} per maand. Dat is meer dan je grens van ${euro(g.bedrag)}.`;
+  const nu = u.straks + (u.eenmalig ?? 0);
+  return nu > g.bedrag + 0.005 ? `Deze maand kan je cloud ongeveer ${euro(nu)} kosten, omdat oude en nieuwe servers even naast elkaar draaien. Dat is meer dan je grens van ${euro(g.bedrag)}.` : null;
 }
 
 /** Een voorstel: wat je cloud nu kost met een kwart erbij, en minstens € 10, naar boven afgerond op tien euro. */

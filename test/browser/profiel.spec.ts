@@ -23,7 +23,7 @@ test("profiel op de telefoon: kiezen na een voorbeeld, bijstellen en doorvoeren"
     if (url.endsWith("doen")) { gestuurd.push(body); werk = { fase: "bij", sinds: 1, begonnen: 1, vanzelf: false, fout: null, wacht: null }; return r.fulfill({ json: { ok: true } }); }
     if (url.endsWith("adres")) return r.fulfill({ json: { goed: dnsGoed, leesbaar: true } });
     if (body) { if (body.zelf && body.max === null) return r.fulfill({ status: 400, json: { error: "Vul eerst in wat je cloud hooguit mag kosten." } }); v = body; return r.fulfill({ json: { ok: true } }); }
-    return r.fulfill({ json: { enabled: true, voorkeur: v, treden: TREDEN, max: v?.max ?? null, grens: { bedrag: v?.max ?? null, bevestigd: !wacht, botst: null }, plan: v && (wacht ? { ...reken(v)!, vanzelf: wacht, eenmalig: 8.5, alles: reken(v)!.bedrag + 6 } : reken(v)), gevolgen: v && wat(v), vooraf: null, werk, terug: false, losgekoppeld: los,
+    return r.fulfill({ json: { enabled: true, voorkeur: v, treden: TREDEN, max: v?.max ?? null, grens: { bedrag: v?.max ?? null, bevestigd: !wacht, botst: null }, plan: v && (wacht ? { ...reken(v)!, vanzelf: wacht, eenmalig: 8.5, over: "Deze maand kan je cloud ongeveer € 50,34 kosten, omdat oude en nieuwe servers even naast elkaar draaien. Dat is meer dan je grens van € 50,00.", alles: reken(v)!.bedrag + 6 } : reken(v)), gevolgen: v && wat(v), vooraf: null, werk, terug: false, losgekoppeld: los,
       verdeling: { at: 1, server: { bytes: 4.2e9, aantal: 312 }, opslag: [{ naam: "Scaleway Amsterdam", doel: "replica", bytes: { gewoon: 2.1e9, zuinig: 9.4e9, archief: 0 }, kosten: 0.1, zonder: 0.18 }, { naam: "Scaleway Parijs", doel: "backup", bytes: { gewoon: 1e9, zuinig: 0, archief: 10.5e9 }, kosten: 0.04, zonder: 0.18 }] }, adresVanzelf: false, adres, sleutels: 2,
       profielen: PROFIELEN.map((p) => { const x = reken({ profiel: p.id, ...p.v, max: v?.max ?? null, zelf: false }); return { ...p, aanrader: !!p.aanrader, bedrag: x?.bedrag ?? null, gehaald: !!x?.gehaald, kort: x && inHetKort(x.servers, 3 - x.los.length, p.v.beslist === 1, p.v.beslist === 2) }; }) } });
   });
@@ -85,10 +85,10 @@ test("profiel op de telefoon: kiezen na een voorbeeld, bijstellen en doorvoeren"
   wacht = "Je hebt je grens per maand nog niet bevestigd. Tot dan beslis jij."; v = { ...v, zelf: true }; await page.reload();
   await expect(root).toContainText("Dit gaat niet vanzelf. Je hebt je grens per maand nog niet bevestigd."); await expect(root.locator('.note a[href="#instellingen/kosten"]')).toBeVisible(); await expect(root).toContainText("Met verkeer, vaste kosten en btw:");
   expect(await hoog()).toBeLessThan(1.3); await shot("grens-wacht");
-  await root.locator("[data-doen]").click(); await expect(dlg).toContainText("betaal je even voor allebei: eenmalig hooguit € 8,50."); await dlg.locator("[data-dicht]").click(); await expect(dlg).toHaveCount(0);
+  await root.locator("[data-doen]").click(); await expect(dlg).toContainText("betaal je even voor allebei: eenmalig hooguit € 8,50."); await expect(dlg.locator("[data-over]")).toContainText("€ 50,34"); await expect(dlg.locator("[data-over]")).toContainText("Je grens verandert niet."); await expect(dlg.locator("[data-ja]")).toBeEnabled(); await dlg.locator("[data-over]").scrollIntoViewIfNeeded(); await shot("grens-doorvoeren"); await dlg.locator("[data-dicht]").click(); await expect(dlg).toHaveCount(0);
   wacht = null; v = { ...v, zelf: false }; await page.reload();
 
-  await root.locator("[data-doen]").click(); await expect(dlg).toContainText("betaal je even voor allebei"); await shot("doorvoeren");
+  await root.locator("[data-doen]").click(); await expect(dlg).toContainText("betaal je even voor allebei"); await expect(dlg.locator("[data-over]")).toHaveCount(0); await shot("doorvoeren");
   await dlg.locator("[data-ja]").click(); await expect(root).toContainText("De nieuwe servers worden gemaakt."); expect(gestuurd).toHaveLength(1); expect(gestuurd[0].wat).toContain("+data/");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   // Wie zijn DNS zelf bijhoudt: precies wat er moet veranderen, en nakijken wanneer je wilt.

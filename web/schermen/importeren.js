@@ -1,4 +1,5 @@
 /** Mail en agenda uit een bestand halen. */
+import { onbekendZin, vrijZin } from "../shared/vrijeruimte.js";
 import { phoneScreen } from "../features/fold.js";
 import { melding } from "../features/melding.js";
 import { $, $$, api, esc, fmtSize } from "./basis.js";
@@ -23,10 +24,10 @@ export async function loadUploads() {
   $("#uploadList").onclick = async (e) => { const b = e.target.closest("[data-remove-upload]"); if (!b || !confirm("Deze upload verwijderen?")) return; try { await api(`/api/import/uploads/${b.dataset.removeUpload}`, { method: "DELETE" }); await loadUploads(); } catch (err) { melding(err.message); } };
   const st = await api("/api/import/status");
   if (st.progress) renderImport(st);
-  const r = await api("/api/import/ruimte"), stil = r.onbekend ?? [];
-  $("#importRuimte").textContent = [r.server ? `Elke server bewaart wat je importeert. De minste ruimte is er op ${r.server}: ${fmtSize(r.vrij)} vrij.` : `Je hebt ${fmtSize(r.vrij)} vrij.`,
+  const r = await api("/api/import/ruimte");
+  $("#importRuimte").textContent = [vrijZin(r),
     "Een zip heeft tijdens het importeren ongeveer twee keer zijn eigen grootte nodig.",
-    stil.length ? (stil.length === 1 ? `${stil[0]} zegt nu niet hoeveel er vrij is. Of het daar past is dus niet zeker.` : `Deze servers zeggen nu niet hoeveel er vrij is: ${stil.join(", ")}. Of het daar past is dus niet zeker.`) : ""].filter(Boolean).join(" ");
+    onbekendZin(r)].filter(Boolean).join(" ");
 }
 
 const uitlegDicht = () => { for (const uitleg of $$("details#importUitleg, details#importApple")) uitleg.open = false; };

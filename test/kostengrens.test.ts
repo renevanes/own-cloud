@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { PROFIELEN, weeg, type Kandidaat, type Staat } from "../src/cluster/afweging.js";
 import { dubbelBetaald, nuDubbel, voorNiets, type Verhuizing } from "../src/cluster/dubbel.js";
-import { GEVRAAGD, kiesGrens, kostenGrens, stelVoor, waaromNietUitgeven } from "../src/kostengrens.js";
+import { GEVRAAGD, bovenGrens, kiesGrens, kostenGrens, stelVoor, waaromNietUitgeven } from "../src/kostengrens.js";
 
 const cloud = (o: Record<string, unknown> = {}) => {
   const m = new Map(Object.entries(o).map(([k, v]) => [k, typeof v === "string" ? v : JSON.stringify(v)])), lees = (k: string) => m.get(k);
@@ -47,6 +47,13 @@ test("zelf geld uitgeven: alleen met een bevestigde grens, bekende prijzen, en a
   assert.match(waaromNietUitgeven(ja, { straks: 60.01 })!, /boven je grens per maand/); assert.match(waaromNietUitgeven(ja, { straks: 59, eenmalig: 1.5 })!, /eenmalige kosten/);
   assert.equal(waaromNietUitgeven(ja, { straks: 59, eenmalig: 1 }), null);
   assert.deepEqual([20, 41, 100, 5].map(stelVoor), [30, 60, 130, 20]);
+});
+
+test("zelf doorvoeren boven je grens mag: je ziet vooraf de bedragen, en je grens blijft zoals hij was", () => {
+  const c = cloud({ cost_budget: "60" }), g = c.nu(); assert.equal(g.bevestigd, false, "ook een grens die nog niet is bevestigd waarschuwt");
+  assert.equal(bovenGrens(g, { straks: 59, eenmalig: 1 }), null); assert.equal(bovenGrens(cloud().nu(), { straks: 500 }), null, "zonder grens valt er niets te overschrijden");
+  assert.match(bovenGrens(g, { straks: 72.5, eenmalig: 3 })!, /€ 72,50 per maand.*grens van € 60,00/); assert.match(bovenGrens(g, { straks: 55, eenmalig: 8.5 })!, /Deze maand.*€ 63,50.*grens van € 60,00/);
+  assert.match(bovenGrens(g, { straks: null })!, /in euro's bekend.*€ 60,00/); assert.match(bovenGrens(g, { straks: 20, eenmalig: null })!, /in euro's bekend/); assert.deepEqual(c.nu(), g);
 });
 
 test("het advies telt verkeer, vaste kosten en btw mee voor de grens", () => {
