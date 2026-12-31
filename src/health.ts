@@ -15,6 +15,7 @@ import { programmaCheck } from "./cluster/programmaronde.js";
 import { clusterService } from "./cluster/routes.js";
 import { telefoonKopieCheck } from "./zekerheid/telefoonkopie.js";
 import { kastjeControles } from "./kastje/gezond.js";
+import { kastjeChecks } from "./kastjes/gezond.js";
 import { thuisCheck } from "./zekerheid/thuiskopie.js";
 import { bereikCheck } from "./meldingen/bereik.js";
 import { mailSettings, ownAddress } from "./mail/instellingen.js";
@@ -361,6 +362,7 @@ export async function runChecks(cluster: ClusterInfo | null): Promise<Check[]> {
       detail: `Op geen enkele server en in geen enkele back-up: ${r.kwijt.wat}. Je cloud blijft zoeken. Gooi geen oude schijf of oude server weg voordat dit is opgelost.` });
   }
   const thuis = thuisCheck(); if (thuis) checks.push(thuis);
+  checks.push(...kastjeChecks());
   const opTelefoon = telefoonKopieCheck(); if (opTelefoon) checks.push(opTelefoon);
   const svc = clusterService(), programma = svc?.db ? programmaCheck(svc) : null; if (programma) checks.push(programma);
   const drillToen = Math.round(drillAge! * 24) < 24 ? "vandaag" : `${Math.round(drillAge!)} dagen geleden`;

@@ -62,8 +62,9 @@ printf 'Types: deb\nURIs: https://download.docker.com/linux/debian\nSuites: trix
 apt-get update -q
 apt-get full-upgrade -yq
 # exfatprogs en ntfs-3g: om te zien wat er op een aangesloten schijf staat; aankoppelen doet de kernel zelf.
-apt-get install -yq --no-install-recommends docker-ce docker-ce-cli containerd.io docker-compose-plugin avahi-daemon qrencode nftables openssl unattended-upgrades python3 e2fsprogs cloud-guest-utils util-linux udev systemd-timesyncd exfatprogs fdisk dosfstools gdisk
-[ "$SOORT" = pi ] || apt-get install -yq --no-install-recommends linux-image-amd64 firmware-realtek firmware-misc-nonfree intel-microcode amd64-microcode
+apt-get install -yq --no-install-recommends docker-ce docker-ce-cli containerd.io docker-compose-plugin avahi-daemon qrencode nftables openssl unattended-upgrades python3 e2fsprogs cloud-guest-utils util-linux udev systemd-timesyncd exfatprogs fdisk dosfstools gdisk smartmontools
+systemctl mask smartmontools.service smartd.service 2>/dev/null || true # het kastje kijkt zelf of een schijf stukgaat, en vertelt het de cloud (schijf.py)
+[ "$SOORT" = pi ] || apt-get install -yq --no-install-recommends linux-image-amd64 grub-pc-bin grub-efi-amd64-bin efibootmgr firmware-realtek firmware-misc-nonfree intel-microcode amd64-microcode
 
 # De server zelf dichtzetten, net als een server bij een aanbieder (hostLock in src/cluster/cloudinit.ts). Er is hier geen SSH-sleutel, dus SSH gaat uit.
 rm -rf /root/.ssh; bash /root/slot.sh || true

@@ -8,7 +8,7 @@ import type { Database } from "better-sqlite3";
 
 export const INBRAAK = "na_inbraak";
 /** `mensen`: wie een nieuwe uitnodiging nodig heeft. `tweestap`: wie zijn tweede inlogstap opnieuw instelt. `gedaan`: wat de eigenaar zelf afvinkte. */
-export interface NaInbraak { at: number; mensen: number[]; tweestap: number[]; gedaan: string[]; klaar?: number }
+export interface NaInbraak { at: number; mensen: number[]; tweestap: number[]; /** Er was een kastje thuis (src/kastjes). */ kastje?: boolean; gedaan: string[]; klaar?: number }
 
 export function sluitAf(db: Database, at: number): NaInbraak {
   const ids = (sql: string) => db.prepare(sql).pluck().all() as number[], nu = Date.now(), eigenaar = Number(db.prepare("SELECT value FROM settings WHERE key = 'owner_id'").pluck().get()) || 1;
@@ -28,9 +28,12 @@ export function sluitAf(db: Database, at: number): NaInbraak {
   if (er("user_mfa")) db.prepare("DELETE FROM user_mfa").run();
   // De kopie op een NAS begint opnieuw, in een nieuwe map: wat er al stond is met de oude sleutels op slot.
   db.prepare("UPDATE settings SET value = json_object('sinds', json_extract(value, '$.sinds')) WHERE key = 'thuiskopie' AND json_valid(value) AND json_extract(value, '$.sinds') IS NOT NULL").run();
+  // Kastjes thuis horen dat ze weg zijn, en zijn daarna opnieuw aan te melden. Wat er op hun schijf staat blijft staan (kastje/host/kopie.py).
+  const kastje = er("kastjes") && ids("SELECT 1 FROM kastjes WHERE ingetrokken IS NULL").length > 0;
+  if (er("kastjes")) { db.prepare("UPDATE kastjes SET ingetrokken = ?, rol = NULL, schijf = NULL, stand = '{}' WHERE ingetrokken IS NULL").run(nu); db.prepare("DELETE FROM kastje_codes").run(); }
   // De handtekening onder je mail: zonder sleutel maakt de cloud een nieuwe, en zet die in je DNS als hij dat voor je bijhoudt.
   db.prepare("DELETE FROM settings WHERE key = 'dkim_private'").run();
-  const s: NaInbraak = { at, mensen: nodig, tweestap, gedaan: [] };
+  const s: NaInbraak = { at, mensen: nodig, tweestap, ...(kastje ? { kastje } : {}), gedaan: [] };
   db.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(INBRAAK, JSON.stringify(s));
   return s;
 }

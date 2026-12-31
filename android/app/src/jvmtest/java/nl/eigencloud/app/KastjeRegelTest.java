@@ -17,6 +17,11 @@ public final class KastjeRegelTest {
         gelijk(KastjeRegel.code("00443214c74254b635cf84653a56d7c675be77df" + "0".repeat(24)), "ABCD EFGH");
         gelijk(KastjeRegel.code("ffffffffff" + "0".repeat(54)), "7777 7777");
         gelijk(KastjeRegel.vinger("a".repeat(64)) + " " + KastjeRegel.vinger("A".repeat(64)) + " " + KastjeRegel.vinger("a".repeat(63)), "true false false");
+        gelijk(KastjeRegel.stand("HTTP/1.1 200 OK\r\nA: b\r\n\r\n{\"fase\":\"wacht\",\"vrij\":true}").get("vrij"), true);
+        for (String s : new String[]{"", "HTTP/1.1 404 Not Found\r\n\r\n{\"fase\":\"wacht\"}", "HTTP/1.1 200 OK\r\n\r\n<html>", "HTTP/1.1 200 OK\r\n\r\n[]", "HTTP/1.1 200 OK\r\n\r\n{}"}) gelijk(KastjeRegel.stand(s), null);
+        gelijk(KastjeRegel.aangemeld("HTTP/1.1 200 OK\r\n\r\n{\"ok\":true}"), null);
+        gelijk(KastjeRegel.aangemeld("HTTP/1.1 409 Conflict\r\n\r\n{\"fout\":\"bezet\"}"), "bezet");
+        for (String s : new String[]{"", "HTTP/1.1 502 Bad Gateway\r\n\r\n", "HTTP/1.1 400 -\r\n\r\n{\"fout\":\"<b>x</b>\"}"}) gelijk(KastjeRegel.aangemeld(s), "antwoord");
         gelijk(KastjeRegel.hier(0, 0), "http://127.0.77.1:20000");
         gelijk(KastjeRegel.hier(251, -1), "http://127.0.78.2:31999");
     }

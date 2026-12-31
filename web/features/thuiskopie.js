@@ -42,6 +42,7 @@ export function createThuiskopie({ api, esc, section, houdBij }) {
         <button class="primary">${s.aan ? "Nieuw wachtwoord maken" : "Wachtwoord voor je NAS maken"}</button></form>
       <h3>Is dat veilig?</h3>
       <ul><li>De kopie is versleuteld. Wie je NAS steelt, kan er niets mee zonder je herstelsleutel.</li><li>Je NAS haalt, je cloud brengt niets. Je hoeft thuis niets open te zetten.</li><li>Bewaar je herstelsleutel ergens anders dan bij je NAS, bijvoorbeeld op papier bij familie.</li></ul>
+      <h3>Op een kastje</h3><p>Heb je geen NAS? Een oude computer kan het ook. Bij <a href="#instellingen/kastjes">Kastjes thuis</a> lees je hoe.</p>
       <h3>Terughalen</h3>
       <p>In de map op je NAS staat LEESMIJ.txt, met twee opdrachten om je cloud thuis te openen. Het programma zit in de kopie, dus dat werkt ook als er geen enkele cloud meer is. Je kiest zelf van welke dag, bijvoorbeeld van vlak voor een inbraak. Probeer het één keer per jaar.</p>
       ${s.aan ? `<h3>Stoppen</h3><p>Je NAS kan er dan niet meer bij. Wat er al op staat, blijft staan.</p><p><button type="button" class="ghost danger" data-stop>Stoppen met de kopie thuis</button></p>` : ""}${telefoons(l)}`}`;

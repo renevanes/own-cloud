@@ -16,5 +16,5 @@
 .ond-ruw { margin: 10px 0; font-size: 13px; } .ond-ruw div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; padding: 5px 0; border-bottom: 1px solid var(--line); }
 .ond-ruw dt { color: var(--muted); overflow-wrap: anywhere; } .ond-ruw dd { margin: 0; overflow-wrap: anywhere; }
 /* De vensters om iets aan te passen (web/features/onderdeelaanpassen.js). */
-#onderdeelDlg p { margin: 0; } :is(#onderdeelDlg, #techniekDlg) :is(.ond-maat, .ond-maten) small { display: block; color: var(--muted); }
+#onderdeelDlg p { margin: 0; } :is(#onderdeelDlg, #techniekDlg) :is(.ond-maat, .ond-maten) small { display: block; color: var(--muted); } #onderdeelDlg .ond-maten small.ond-over { color: var(--warn); }
 :is(#onderdeelDlg, #techniekDlg) .ond-maten { padding: 8px 14px 12px; gap: 4px; min-width: 0; } :is(#onderdeelDlg, #techniekDlg) .ond-maten label { padding: 6px 0; gap: 12px; }

@@ -81,7 +81,7 @@ export function onderdelenRoutes(app: FastifyInstance, kern: () => ClusterServic
       gelezen: bron && { at: bron.at, dicht: bron.dicht ?? null, mis: bron.gemist.find((m) => m.soort === r!.soort)?.waarom ?? null },
       aan: r.aan.map((id) => per.get(id)).filter((x): x is Bewaard => !!x && !x.weg).map((x) => kort(svc, x)),
       log: log.slice(0, LOG), meer: log.length > LOG, taken: r.hier && r.soort === "server" ? taken(svc, r.hier.wie) : [],
-      ruw: plat(ruw(svc, r.id)), kan: kan(svc, r),
+      ruw: plat(ruw(svc, r.id)), kan: kan(svc, r), ding: r.soort === "apparaat" ? apparaat?.soort ?? null : null,
     };
   });
 }

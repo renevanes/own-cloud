@@ -125,7 +125,8 @@ test("de schijf van een nieuwe server: zelf kiezen met prijs, inbegrepen, of onb
   const los = { kies: true, prijsGb: 0.1 };
   assert.deepEqual(schijfBij(los, { disk: "25" }, undefined, 0), { gb: 25, extra: 0 });
   assert.deepEqual(schijfBij(los, {}, undefined, 125), { gb: 125, extra: 10 });
-  assert.deepEqual(schijfBij({ kies: true, inbegrepen: async () => ({}) }, { disk: "50" }, 160, 80), { gb: 80, extra: 0 });
+  assert.deepEqual(schijfBij({ kies: true, inbegrepen: async () => ({}) }, { disk: "50" }, 160, 80), { gb: 160, extra: 0 }, "zit hij bij de prijs in, dan de hele schijf");
+  assert.deepEqual(schijfBij({ kies: true, inbegrepen: async () => ({}) }, { disk: "100" }, 80, 0), { gb: 100, extra: 0 }, "wie zelf een grotere koos houdt die"); assert.deepEqual(schijfBij({ kies: true }, {}, undefined, 0), { gb: 25, extra: 0 });
   assert.equal(schijfBij({ kies: true, inbegrepen: async () => ({}) }, { disk: "50" }, 60, 80), null, "groter dan inbegrepen kost extra; niet aanbieden");
   assert.deepEqual(schijfBij({}, {}, 40, 0), { gb: 40, extra: 0 }); assert.equal(schijfBij({}, {}, 40, 80), null);
   assert.deepEqual(schijfBij(undefined, {}, undefined, 0), { extra: 0 });
