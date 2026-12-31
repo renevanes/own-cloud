@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.392",
+    "date": "2026-12-31",
+    "changes": [
+      "Je cloud bewaart nu elke dag wat elke server en elke opslagplek kost. Je ziet dat later terug."
+    ]
+  },
+  {
+    "version": "1.391",
+    "date": "2026-12-31",
+    "changes": [
+      "Als een server twee maanden lang half leeg is, kan je cloud een kleinere voorstellen. Eerst vragen blijft de standaard. Vanzelf kies je zelf, naast de keuze voor een grotere server, en is nog niet met echte servers geprobeerd."
+    ]
+  },
+  {
     "version": "1.390",
     "date": "2026-12-31",
     "changes": [

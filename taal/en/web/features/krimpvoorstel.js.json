@@ -1,0 +1,9 @@
+{
+ "Een server kan kleiner": "A server can be smaller",
+ "Alles samen kost je cloud dan ongeveer {0} per maand.": "All together your cloud will then cost about {0} per month.",
+ "Je cloud maakt de kleinere server. Bij Profiel zie je hoe ver het is.": "Your cloud is creating the smaller server. Under Profile you can see how far it is.",
+ "Al {0} dagen is minder dan de helft van <a>{1}</a> in gebruik. {2}": "For {0} days, less than half of <a>{1}</a> has been in use. {2}",
+ "Dat scheelt ongeveer {0} per maand.": "That saves about {0} per month.",
+ "Een kleinere server: {0}. Je cloud maakt eerst een nieuwe server ernaast. Doorgaan?": "A smaller server: {0}. Your cloud first creates a new server beside it. Continue?",
+ "Je cloud vraagt op {0} opnieuw of een kleinere server mag.": "On {0}, your cloud will ask again whether a smaller server is allowed."
+}

@@ -39,7 +39,7 @@ import type { Policy } from "./config.js";
 import { dubbelBetaald, dubbelDagen, dubbelStand, voorNiets } from "./dubbel.js";
 import { bereikbaar } from "./extraserver.js";
 import { gevolgen, inHetKort, type Regels } from "./gevolgen.js";
-import { leesGroei, zetGroei } from "./groeikeuze.js";
+import { leesGroei, leesKrimp, zetGroei, zetKrimp } from "./groeikeuze.js";
 import { estimate, euro, r2, storeOfferId } from "./costs.js";
 import { eigenPlek } from "./eigeneisen.js";
 import { createJob } from "./jobs.js";
@@ -110,8 +110,8 @@ interface Werk {
   bedrag: number; fout?: string;
   /** Eén server komt in de plaats van deze ene: dan krijgt hij ook zijn eigen naam. */
   naam?: string;
-  /** Niet voor het profiel: de eigenaar maakte één server groter (vergroten.ts). */
-  groter?: boolean;
+  /** Niet voor het profiel: de eigenaar maakte één server groter of kleiner (vergroten.ts). */
+  groter?: boolean; kleiner?: boolean;
   /** Je hele cloud kost daarna zoveel per maand, met alles erbij. Alleen als je cloud hem zelf groter maakte (groeivanzelf.ts). */
   alles?: number;
   /** Formaten die de aanbieder eerder niet kon leveren, en of het ook nu daarop misging. */
@@ -423,14 +423,14 @@ function zetBeleid(svc: ClusterService, servers: PlanServer[]) {
   zet(svc, "cluster_policy", { ...nu, minDataNodes: tel("data"), witnesses: tel("witness"), autoHeal: true, ...(placement.length ? { placement } : {}) });
 }
 
-export function begin(svc: ClusterService, plan: Pick<Plan, "servers" | "erbij" | "weg" | "bedrag"> & Partial<Pick<Plan, "los">>, nu: Staat[], vanzelf: boolean, vorigeKeuze: Voorkeur | null, groter = false, groei?: { uitgave: Uitgave; niet?: string[] }) {
+export function begin(svc: ClusterService, plan: Pick<Plan, "servers" | "erbij" | "weg" | "bedrag"> & Partial<Pick<Plan, "los">>, nu: Staat[], vanzelf: boolean, vorigeKeuze: Voorkeur | null, groter = false, groei?: { uitgave?: Uitgave; niet?: string[]; krimpen?: true }) {
   magBeginnen(svc);
   const naam = plan.erbij.length === 1 && plan.weg.length === 1 && plan.erbij[0].kind === plan.weg[0].kind ? plan.weg[0].nodeId : null;
   if (raaktAdres(plan) && !adresVanzelf(svc) && !adresDomein(svc)) throw fout(409, GEEN_DOMEIN);
   for (const s of plan.erbij) if (!svc.cfg.providers[s.provider]) throw fout(409, `Je cloud heeft geen sleutel van ${s.naam} meer. Vul hem in bij Aanbieders.`);
   svc.db!.transaction(() => {
-    const spawn = plan.erbij.map((s) => createJob(svc, "spawn", { kind: s.kind, provider: s.provider, region: s.region, size: s.size, country: s.country, ...schijfKeuze(s), ...(groei ? { groei: groei.uitgave } : {}) }));
-    const w: Werk = { fase: "bij", begonnen: Date.now(), sinds: Date.now(), vanzelf, servers: plan.servers, vorige: nu.map(({ vast: _v, oordeel: _o, ...s }) => s), weg: plan.weg.map((s) => s.nodeId!), los: (plan.los ?? []).map((s) => s.naam), spawn, beleid: svc.getSetting("cluster_policy") ?? null, voorkeur: vorigeKeuze, bedrag: plan.bedrag, ...(naam ? { naam } : {}), ...(groter ? { groter } : {}), ...(groei ? { alles: groei.uitgave.straks ?? undefined, niet: groei.niet } : {}) };
+    const spawn = plan.erbij.map((s) => createJob(svc, "spawn", { kind: s.kind, provider: s.provider, region: s.region, size: s.size, country: s.country, ...schijfKeuze(s), ...(groei?.uitgave ? (groei.krimpen ? { krimpen: groei.uitgave } : { groei: groei.uitgave }) : {}) }));
+    const w: Werk = { fase: "bij", begonnen: Date.now(), sinds: Date.now(), vanzelf, servers: plan.servers, vorige: nu.map(({ vast: _v, oordeel: _o, ...s }) => s), weg: plan.weg.map((s) => s.nodeId!), los: (plan.los ?? []).map((s) => s.naam), spawn, beleid: svc.getSetting("cluster_policy") ?? null, voorkeur: vorigeKeuze, bedrag: plan.bedrag, ...(naam ? { naam } : {}), ...(groter ? { groter } : {}), ...(groei?.krimpen ? { kleiner: true } : {}), ...(groei?.uitgave ? { alles: groei.uitgave.straks ?? undefined, niet: groei.niet } : {}) };
     zet(svc, "plaats_werk", w);
     zet(svc, "plaats_vooraf", null);
   })();
@@ -604,6 +604,10 @@ async function stap(svc: ClusterService, w: Werk) {
 }
 function klaar(svc: ClusterService, w: Werk, naar: (fase: Fase) => void) {
   naar("klaar");
+  if (w.kleiner) {
+    svc.event("plaats", "De server is kleiner");
+    return bericht("Je server is kleiner", `Alles draait nu op de kleinere server. Je hele cloud kost nu ongeveer ${euro(w.alles ?? w.bedrag)} per maand. Terugdraaien kan nog ${TERUG_DAGEN} dagen bij Profiel, zolang alles op de oude maat past.`, `klaar:${w.begonnen}`);
+  }
   if (w.groter) {
     svc.event("plaats", "De server is groter");
     const schijf = w.vanzelf ? w.servers.find((s) => !s.nodeId)?.schijf : undefined; if (schijf) zet(svc, "plaats_gegroeid", { schijf });
@@ -814,7 +818,8 @@ export function profielRoutes(app: FastifyInstance, kern: () => ClusterService |
     await koppelWeer(svc, w.los ?? [], false);
     begin(svc, t, b.staat, false, voorkeur(svc));
     const v = voorkeur(svc);
-    if (w.groter) { if (leesGroei(svc).stand === "vanzelf") zetGroei(svc, "vraag"); }
+    if (w.kleiner) { if (leesKrimp(svc).stand === "vanzelf") zetKrimp(svc, "vraag"); }
+    else if (w.groter) { if (leesGroei(svc).stand === "vanzelf") zetGroei(svc, "vraag"); }
     else if (v) zet(svc, "plaats_voorkeur", { ...v, zelf: false });
     return { ok: true };
   });

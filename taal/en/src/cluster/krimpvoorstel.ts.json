@@ -1,0 +1,12 @@
+{
+ "Al {0} dagen is minder dan de helft van een server in gebruik.": "For {0} days, less than half of a server has been in use.",
+ "Je cloud doet dat morgen zelf.": "Your cloud will do that by itself tomorrow.",
+ "Tik op Doen of op Later.": "Tap Do it or Later.",
+ "Een kleinere server kost ongeveer {0} per maand.": "A smaller server costs about {0} per month.",
+ "Je cloud maakt morgen een server kleiner": "Your cloud will make a server smaller tomorrow",
+ "Op de plek van je server is er geen kleinere die genoeg scheelt.": "There is no smaller server at this location that saves enough.",
+ "Dat scheelt ongeveer {0} per maand.": "That saves about {0} per month.",
+ "Dit speelt niet meer.": "This is no longer happening.",
+ "Als er twee maanden lang minder dan de helft van de schijf in gebruik is. Je ziet wat een kleinere server scheelt. Er verandert niets zonder jou, behalve als je bij Opslag en kosten koos dat het vanzelf mag.": "When less than half of the disk has been in use for two months. You see what a smaller server saves. Nothing changes without you, unless you chose under Storage and costs that it may happen automatically.",
+ "Een server kan kleiner": "A server can be smaller"
+}
