@@ -19,6 +19,7 @@ const { DecryptStream, EncryptStream, encryptedSize } = await import("../src/clu
 const { S3Store, kenmerk } = await import("../src/cluster/stores.js");
 const { STANDAARD, TEMPO, per100, plekVan, rijp, teVerplaatsen, zekerGoedkoper } = await import("../src/cluster/lagen.js");
 const { Elders, kanVrij, tempo, verdeelRonde, vergeetVaste } = await import("../src/cluster/verdelen.js");
+const { proefVan } = await import("../src/cluster/klasseproef.js");
 const { vakVan } = await import("../src/cluster/vakken.js");
 const { VANZELF, NU, leesVanzelf, vanzelfNu, nuOveral, BEDENKTIJD, erfServer, leesOpdracht, zetOpdracht, zetServerMee, doetServerMee } = await import("../src/opslag/vanzelf.js");
 const { bericht, vanzelfRonde, waaromNiet } = await import("../src/opslag/vanzelfronde.js");
@@ -65,7 +66,7 @@ const oudste = (ms: number) => { for (const t of ["users", "files", "photos", "n
 const meldingen = () => db.prepare("SELECT titel, tekst, link FROM meldingen WHERE soort = 'cloud.verplaatsen'").all() as { titel: string; tekst: string; link: string }[];
 
 beforeEach(async () => {
-  for (const k of [VANZELF, NU, "opslag_opdracht", "opslag_servers", "opslag_gevraagd", "opslag_soorten", "plaats_voorkeur", "lagen_ooit", "cluster_mode"]) setSetting(k, "");
+  for (const k of [VANZELF, NU, "opslag_opdracht", "opslag_servers", "opslag_gevraagd", "opslag_soorten", "plaats_voorkeur", "lagen_ooit", "opslag_proef", "cluster_mode"]) setSetting(k, "");
   for (const t of ["files", "blob_queue", "bestand_gebruik", "opslag_vast", "opslag_klein", "backup_vakken", "meldingen"]) db.exec(`DELETE FROM ${t}`);
   oudste(400 * DAG);
   s3.buckets.clear(); mist = false; leider = true; svc = await server([AMS, PAR]);
@@ -167,6 +168,33 @@ test("terug naar gewoon: het bestand gaat opnieuw naar Scaleway, van de schijf o
   for (const x of [hier, weg, stuk, hierStuk]) { assert.equal(object(AMS, x.rel).klasse, undefined); assert.ok((await inhoudVan(AMS, x.rel)).equals(x.inhoud), "de goede inhoud"); }
   assert.deepEqual(fs.readdirSync(path.join(svc.dataDir, "tmp")), [], "niets achtergebleven"); await verdeelRonde(svc); assert.equal(getSetting("lagen_ooit"), "", "klaar");
 });
+const proefBestand = () => s3.buckets.get(AMS.bucket!)!.objects.get("test/goedkoop");
+test("eerst een klein eigen bestand heen en terug, dan pas de bestanden van mensen; daarna niet nog eens", async () => {
+  aan(); const a = await oud(), s = svc.stores[0] as Store, stappen: string[] = []; object(AMS, a.rel).at = Date.now() - 100 * DAG; nagekeken(a.rel);
+  const zet = s.zetKlasse.bind(s), put = s.put.bind(s); s.zetKlasse = async (k, n) => { stappen.push(`${n} ${k.split("/")[0]}`); return zet(k, n); }; s.put = (async (k: string, ...r: [any, any]) => { stappen.push(`put ${k.split("/")[0]}`); return put(k, ...r); }) as any;
+  assert.equal(proefVan(svc, AMS), null); await verdeelRonde(svc);
+  assert.deepEqual(stappen, ["put test", "ONEZONE_IA test", "put test", "ONEZONE_IA blobs"]); assert.equal(object(AMS, a.rel).klasse, "ONEZONE_IA"); assert.equal(proefBestand(), undefined, "opgeruimd"); assert.equal(proefVan(svc, AMS)!.fout, null);
+  const b = await oud(); object(AMS, b.rel).at = Date.now() - 100 * DAG; nagekeken(b.rel); stappen.length = 0; await verdeelRonde(svc); assert.deepEqual(stappen, ["ONEZONE_IA blobs"]);
+  assert.equal(proefVan(svc, { ...AMS, bucket: "nieuw" }), null, "een andere opslag moet het zelf bewijzen");
+});
+test("lukt de proef niet, dan blijft elk bestand staan waar het staat, ook bij een eigen keuze, tot het een dag later wel lukt", async () => {
+  aan(); const a = await oud(), s = svc.stores[0] as Store; object(AMS, a.rel).at = Date.now() - 100 * DAG; nagekeken(a.rel); const nu = Date.now(), echt = { zet: s.zetKlasse.bind(s), put: s.put.bind(s), del: s.delete.bind(s) }; let keer = 0;
+  const herstel = () => { s.zetKlasse = echt.zet; s.put = echt.put; s.delete = echt.del; }, proef = (k: string) => k.startsWith("test/");
+  const mis: Record<string, () => void> = {
+    schrijven: () => { s.put = (async (k: string, ...r: [any, any]) => { if (proef(k)) throw new Error("PUT 403"); return echt.put(k, ...r); }) as any; },
+    heen: () => { s.zetKlasse = async () => { /* de aanbieder zegt ja en doet niets */ }; },
+    terug: () => { let n = 0; s.put = (async (k: string, ...r: [any, any]) => { if (proef(k) && ++n === 2) return; return echt.put(k, ...r); }) as any; },
+    inhoud: () => { s.zetKlasse = async (k, n) => { await echt.zet(k, n); const o = proefBestand()!.at(-1)!; o.body = Buffer.from(o.body!); o.body[7] ^= 1; }; },
+    wissen: () => { s.delete = async () => { throw new Error("DELETE 403"); }; },
+  };
+  for (const [stap, doe] of Object.entries(mis)) for (const eigen of [false, true]) {
+    setSetting("opslag_proef", ""); kies(eigen ? { bestanden: { wijze: "goedkoop", dagen: 30 }, mail: { wijze: "snel", dagen: 90 }, fotos: { wijze: "snel", dagen: 90 } } : null); doe();
+    await verdeelRonde(svc, nu); assert.equal(proefVan(svc, AMS)!.fout, stap); assert.equal(object(AMS, a.rel).klasse, undefined, stap); herstel(); keer++;
+  }
+  assert.equal(keer, 10); s3.buckets.get(AMS.bucket!)!.objects.delete("test/goedkoop"); await verdeelRonde(svc, nu + DAG - 1000); assert.equal(object(AMS, a.rel).klasse, undefined, "niet elke ronde opnieuw");
+  leider = false; await verdeelRonde(svc, nu + DAG); assert.equal(proefVan(svc, AMS)!.fout, "wissen", "alleen de leider"); leider = true;
+  await verdeelRonde(svc, nu + DAG); assert.equal(object(AMS, a.rel).klasse, "ONEZONE_IA"); assert.equal(proefVan(svc, AMS)!.fout, null); assert.equal(proefBestand(), undefined);
+});
 test("is er nergens een goede kopie, of nu geen plek op de schijf, dan blijft het in de opslag zoals het was", async () => {
   const x = await oud(); object(AMS, x.rel).klasse = "ONEZONE_IA"; fs.rmSync(x.abs); svc.elders.bewaar([x.rel]); for (const c of [AMS, PAR]) { const o = object(c, x.rel); o.body = Buffer.from(o.body!); o.body[60] ^= 1; }
   setSetting("lagen_ooit", "1"); kies({ fotos: { wijze: "snel", dagen: 90 }, mail: { wijze: "snel", dagen: 90 }, bestanden: { wijze: "snel", dagen: 90 } }); const was = object(AMS, x.rel).body;
@@ -186,7 +214,8 @@ test("een beschadigde kopie met de goede grootte: het bestand blijft, tot er een
 test("wat de dagelijkse controle al bewees wordt niet nog eens opgehaald", async () => {
   aan(); const a = await oud(), nu = Date.now(), gehaald: string[] = [];
   for (const s of svc.stores as Store[]) { const get = s.get.bind(s); s.get = (async (k: string) => { gehaald.push(k); return get(k); }) as any; object(s.config, a.rel).at = nu - 30 * DAG; db.prepare("INSERT INTO backup_vakken VALUES (?,?,?)").run(kenmerk(s.config), vakVan(a.rel), nu - DAG); }
-  const b = await oud(); if (vakVan(b.rel) !== vakVan(a.rel)) { await verdeelRonde(svc); assert.deepEqual([...new Set(gehaald)], [`blobs/${b.rel}`]); }
+  let b = await oud(); while (vakVan(b.rel) === vakVan(a.rel)) b = await oud(); // Twee in hetzelfde vak: dan is de tweede ook al nagekeken.
+  await verdeelRonde(svc); assert.ok(gehaald.includes(`blobs/${b.rel}`)); assert.ok(!gehaald.includes(`blobs/${a.rel}`));
   assert.ok(!fs.existsSync(a.abs));
 });
 test("een controle van vóór het neerzetten bewijst niets", async () => {

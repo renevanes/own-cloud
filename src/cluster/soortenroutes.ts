@@ -17,6 +17,7 @@ import { getAdapter, opslagIds } from "./adapters.js";
 import { PROFIELEN } from "./afweging.js";
 import { storeOfferId } from "./costs.js";
 import { DAGEN, GROOT, SOORTEN, STANDAARD, WIJZEN, aanbieder, klasse, per100, tempoBij, wachtVoor, type Keuze, type Keuzes, type Soort, type Tempo } from "./lagen.js";
+import { proefVan } from "./klasseproef.js";
 import { place } from "./places.js";
 import { voorkeur } from "./profiel.js";
 import { ruimteOveral } from "./ruimtestand.js";
@@ -66,7 +67,7 @@ export function soortenRoutes(app: FastifyInstance, kern: () => ClusterService |
       enabled: true, ...altijd, dagen: DAGEN, profiel: v ? PROFIELEN.find((p) => p.id === v.profiel)?.naam ?? null : null, eenKopie: eenKopie(svc) || stores.length < 2, werkopslag: stores.some((s) => s.purpose === "replica"),
       soorten: SOORTEN.map((id) => { const t = tempoSoort(svc, id) ?? null; return { id, ...(eigen?.[id] ?? { wijze: "profiel", dagen: 90 }), geldt: t, wacht: t && wacht(t) }; }),
       wijzen: Object.fromEntries(WIJZEN.map((w) => [w, bij({ wijze: w, dagen: 90 })])),
-      opslagen: stores.map((s) => ({ naam: s.name, doel: s.purpose, ...plek(s), prijs: { gewoon: prijs(s.name), zuinig: klasse(s, "zuinig")?.prijs ?? null, archief: klasse(s, "archief")?.prijs ?? null }, heeft: { zuinig: !!klasse(s, "zuinig"), archief: !!klasse(s, "archief"), gebouw: s.purpose === "replica" && !!klasse(s, "zuinig")?.gebouw } })),
+      opslagen: stores.map((s) => ({ naam: s.name, doel: s.purpose, ...plek(s), prijs: { gewoon: prijs(s.name), zuinig: klasse(s, "zuinig")?.prijs ?? null, archief: klasse(s, "archief")?.prijs ?? null }, heeft: { zuinig: !!klasse(s, "zuinig"), archief: !!klasse(s, "archief"), gebouw: s.purpose === "replica" && !!klasse(s, "zuinig")?.gebouw }, proef: proefVan(svc, s) })),
       stand: svc.verdeling, vanzelf: vanzelfStand(svc),
       gemeten: tel("SELECT COUNT(*) AS aantal, 0 AS bytes FROM bestand_gebruik").aantal, klein: tel("SELECT COUNT(*) AS aantal, SUM(bytes) AS bytes FROM opslag_klein").aantal,
       vast: db.prepare("SELECT f.id, f.name AS naam, f.is_folder AS map, v.wijze FROM opslag_vast v JOIN files f ON f.id = v.file_id WHERE v.user_id = ? AND f.deleted_at IS NULL ORDER BY f.name LIMIT 50").all(uid(req)),

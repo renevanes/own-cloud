@@ -14,6 +14,7 @@ import { doetServerMee, leesVanzelf, opdrachtVoor, vanzelfNu, type Hoeveel, type
 import { gearchiveerd, gekozen, gekozenVoor, type Gekozen } from "../opslag/vast.js";
 import { encryptedSize } from "./crypto.js";
 import { haalEnVergelijk, hierGoed } from "./bestandproef.js";
+import { goedkoopWerkt } from "./klasseproef.js";
 import { nakijker, staatErNog } from "./goedekopie.js";
 import { NOG_EVEN, SERVER_MIN, SOORTEN, STANDAARD, TEMPO, kanWarmer, klasse, laagVan, plekkenVan, rijp, soortVan, telOp, tempoBij, teVerplaatsen, zekerGoedkoper, type Gebruik, type Keuzes, type Laag, type Lijsten, type Soort, type Tempo, type TempoVan } from "./lagen.js";
 import type { ClusterService } from "./service.js";
@@ -223,9 +224,11 @@ async function inOpslag(svc: ClusterService, t: TempoVan, l: Lijsten, nu: number
     if (!s.zetKlasse || !s.versiebeheer || s.purpose !== "replica") continue;
     const gebruikt = (rel: string) => { const st = kijkHier(path.join(svc.dataDir, rel))?.st; return st ? Math.max(st.atimeMs, st.mtimeMs) : null; };
     // Voor de standaard telt een kopie in een andere stad pas als de dagelijkse controle hem goed vond.
-    const werk = teVerplaatsen(t, s.config, l, { nu, alle, gebruikt, gebruik: (rel) => weet.gebruik.get(rel), slim, nodig: (rel) => refs.has(rel), goedkoper: zekerGoedkoper(s.config, svc.gewonePrijs(s.name)) })
+    let werk = teVerplaatsen(t, s.config, l, { nu, alle, gebruikt, gebruik: (rel) => weet.gebruik.get(rel), slim, nodig: (rel) => refs.has(rel), goedkoper: zekerGoedkoper(s.config, svc.gewonePrijs(s.name)) })
       .filter((w) => w.naar !== "zuinig" || !t(w.rel)?.zonderKosten || kijk.eldersGoed(s, w.rel, w.grootte));
     if (!werk.length || await s.versiebeheer().catch(() => true)) continue;
+    // Eerst voordoen met een eigen bestand. Lukt dat niet, dan gaat er niets naar de goedkope klasse; terug naar gewoon blijft kunnen.
+    if (werk.some((w) => w.naar === "zuinig") && !(await goedkoopWerkt(svc, s, nu))) werk = werk.filter((w) => w.naar !== "zuinig");
     const klaar = { zuinig: 0, gewoon: 0, archief: 0 }; let fouten = 0;
     for (const w of werk.slice(0, PER_RONDE)) {
       if (!svc.raft.isLeader() || fouten >= 3) return false;

@@ -24,6 +24,11 @@ const NIET = {
   plek: "Je opslag staat op één plek. Er gaat pas iets van je servers af als er kopieën op twee plekken staan, bijvoorbeeld in twee steden.",
   versie: "Je servers worden nog bijgewerkt. Dit kan zodra ze allemaal de nieuwste versie draaien.",
 };
+/** Waarom het proefbestand (src/cluster/klasseproef.ts) het niet haalde. */
+const PROEF = {
+  schrijven: "Een klein proefbestand kon er niet in.", heen: "Een klein proefbestand kwam niet in de goedkope soort.", terug: "Een klein proefbestand kwam niet terug in de gewone soort.",
+  inhoud: "Een klein proefbestand kwam niet hetzelfde terug.", wissen: "Een klein proefbestand was niet weg te halen.",
+};
 const TIJD = { 30: "1 maand", 90: "3 maanden", 365: "1 jaar" };
 const LAAG = { gewoon: "Snel", zuinig: "Goedkoop", archief: "Archief" };
 const OPTIE = {
@@ -63,6 +68,9 @@ function maak({ api, esc, section, me, houdBij }) {
     const knoppen = !v.kan || niets ? "" : knop("nu", "Ruimte maken") + knop("wanneer", "Aanpassen") + (v.telt && (wacht || !v.stand) && v.reden !== "prijs" ? knop("uit", "Niet doen") : "");
     return `<div class="os-vanzelf"><h3 data-teken="server">Vanzelf ruimte maken</h3><p><b>${stand}.</b> ${tekst}</p>${knoppen ? `<div class="row">${knoppen}</div>` : ""}<p class="error" role="alert"></p></div>`;
   }
+
+  /** Een opslag waar goedkoper bewaren niet lukte met een eigen bestandje: daar blijven je bestanden in de gewone soort. */
+  const proefMis = () => { const mis = d.opslagen.filter((o) => o.proef?.fout); return mis.length ? `<p class="note" role="status">${mis.map((o) => `<b>${esc([o.bedrijf, o.plek].filter(Boolean).join(", "))}: goedkoper bewaren lukt niet.</b> ${PROEF[o.proef.fout]}`).join(" ")} Je bestanden blijven staan. Na een dag volgt een nieuwe poging.</p>` : ""; };
 
   /** Per server wat eraf is, wat terugkwam en of hij meedoet. Komt apart: elke server telt dat zelf, en een kan er stil zijn. */
   function perServer() {
@@ -107,6 +115,7 @@ function maak({ api, esc, section, me, houdBij }) {
       <li>Alleen wat groter is dan 1 MB gaat van je server, en pas als er een kopie op twee andere plekken staat. Je cloud haalt die op en kijkt of ze heel zijn. Bij twijfel blijft het staan.</li>
       ${inOpslagGoedkoper() ? `<li>Een week later gaat het in je werkopslag naar een goedkopere soort.</li>` : ""}
       ${d.opslagen.some((o) => o.heeft.gebouw) ? `<li>De goedkope soort van je werkopslag staat in één gebouw. Daar gaat iets alleen heen als er ook een kopie in een andere stad staat.</li>` : ""}
+      ${d.opslagen.some((o) => o.doel === "replica" && o.heeft.zuinig) ? `<li>Voordat er iets van jou goedkoper gaat staan, probeert je cloud het met een klein eigen bestand: heen, terug, vergelijken en weer weg.</li>` : ""}
       <li>Open je het weer, dan haalt je cloud het vanzelf terug.</li></ol>
       <p class="muted">Is je server bijna vol, dan gaat het eerder. Elke zes uur kijkt je cloud opnieuw. Je agenda, contacten, notities en voorbeelden van foto's blijven altijd snel.</p>`;
   }
@@ -127,7 +136,7 @@ function maak({ api, esc, section, me, houdBij }) {
     const samen = `<h3 data-state="${aan} van ${Object.keys(OPTIE).length} aan">Slim bewaren</h3>${opties()}`, wie = `<h3>Wat er veranderd is</h3>${log()}`;
     if (!d.enabled) root.innerHTML = `${kop}<p class="muted">${d.beheerd ? "Je aanbieder regelt in welke opslag alles staat." : "Deze cloud bewaart alles op je eigen server. Kiezen tussen snel en goedkoop kan zodra je er opslag buiten je server bij hebt."}</p>${samen}${wie}`;
     else root.innerHTML = `${kop}${d.vanzelf ? "" : `<p class="muted">Kies wat snel moet zijn en wat goedkoper mag.</p>`}
-      ${vanzelf()}<h3>Wat gaat waar</h3>${soorten()}${d.vanzelf?.kan ? `<h3 data-teken="server">Per server</h3><div data-servers>${perServer()}</div>` : ""}<h3>Prijzen</h3>${prijzen()}<h3>Waar het nu staat</h3>${stand()}${samen}<h3>Hoe het werkt</h3>${hoe()}${wie}`;
+      ${vanzelf()}${proefMis()}<h3>Wat gaat waar</h3>${soorten()}${d.vanzelf?.kan ? `<h3 data-teken="server">Per server</h3><div data-servers>${perServer()}</div>` : ""}<h3>Prijzen</h3>${prijzen()}<h3>Waar het nu staat</h3>${stand()}${samen}<h3>Hoe het werkt</h3>${hoe()}${wie}`;
     foldSections(root, fold);
   }
 
