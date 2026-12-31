@@ -1,7 +1,7 @@
 /** Zelf ruimte maken: het bericht vooraf, en op het scherm Soorten opslag kiezen wanneer (vanzelf, eerst vragen, niet), nu, en per server. */
 import { expect, test, type Page } from "@playwright/test";
 import { volgLaden } from "../helpers/kaders.js";
-import { naarRust, openOp, past } from "./toestel.js";
+import { inTaal, naarRust, openOp, past } from "./toestel.js";
 // De nagebootste stand van het cluster komt via route; een service worker zou die overslaan.
 test.use({ serviceWorkers: "block", deviceScaleFactor: process.env.SCHERM ? 2 : 1 });
 
@@ -116,4 +116,14 @@ test("lukte de proef met een klein eigen bestand niet, dan staat er waarom en da
   const zin = root(page).getByRole("status").filter({ hasText: "goedkoper bewaren lukt niet" }); await expect(zin).toContainText("Scaleway, Amsterdam"); await expect(zin).toContainText("kwam niet terug in de gewone soort"); await expect(zin).toContainText("Je bestanden blijven staan"); await shot(page, "opslag-proef-mislukt"); expect(await hoog(page)).toBeLessThan(1.4);
   await page.setViewportSize({ width: 320, height: 780 }); await past(page, "de proef lukte niet");
   Object.assign(meer, opslag(null)); await naarRust(page, "#instellingen/bewaren"); await naarRust(page, "#instellingen/opslagsoorten"); await expect(blok(page)).toBeVisible(); await expect(zin).toHaveCount(0);
+});
+
+test("huur je je cloud bij een aanbieder, dan zie je geen prijzen of servers en kun je alleen ja of nee zeggen", async ({ page, request }) => {
+  const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
+  const huur = { enabled: false, beheerd: true, soorten: undefined, wijzen: undefined, opslagen: undefined, stand: undefined, vast: undefined };
+  await start(page, request); const s = await doeAlsof(page, straks(), huur); await openOp(page, "#instellingen/opslagsoorten");
+  await expect(blok(page)).toContainText("Tot die dag gebeurt er niets"); await expect(root(page)).toContainText("Je aanbieder regelt in welke opslag alles staat"); expect(await blok(page).getByRole("button").allInnerTexts()).toEqual(["Aanpassen", "Niet doen"]); await expect(root(page)).not.toContainText(/Prijzen|Per server|€/); expect(await hoog(page)).toBeLessThan(1.3); await shot(page, "klant");
+  await page.setViewportSize({ width: 320, height: 780 }); await past(page, "bij een aanbieder"); await knop(page, "Aanpassen").click(); await expect(venster(page).getByRole("radio")).toHaveCount(2); await venster(page).getByRole("radio", { name: "Niet doen" }).check(); await venster(page).getByRole("button", { name: "Opslaan" }).click(); await expect(venster(page)).toHaveCount(0);
+  await expect(blok(page)).toContainText("Uit. Oude bestanden blijven op je servers"); expect(s.gevraagd).toEqual(["vanzelf:uit"]);
+  s.v = { ...straks(), kan: false, reden: "pakket" }; await naarRust(page, "#instellingen/bewaren"); await naarRust(page, "#instellingen/opslagsoorten"); await expect(blok(page)).toContainText("Dit zit niet in je pakket"); await expect(blok(page).getByRole("button")).toHaveCount(0); const en = await inTaal(page, "en"); await doeAlsof(en, s.v, huur); await naarRust(en, "#instellingen/opslagsoorten"); await expect(blok(en)).toContainText("This is not in your plan"); await past(en, "in het Engels"); expect(errors).toEqual([]);
 });

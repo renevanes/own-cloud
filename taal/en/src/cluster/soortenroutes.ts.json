@@ -1,6 +1,9 @@
 {
  "Je koos voor één back-up. Van je servers gaat dan niets af, want er moet altijd een tweede kopie zijn.": "You chose one backup. Nothing then leaves your servers, because there must always be a second copy.",
+ "Bij jouw cloud kan dit alleen aan of uit.": "For your cloud this can only be on or off.",
  "Je opslag staat op één plek. Van je servers gaat pas iets af als er een kopie op twee plekken staat.": "Your storage is in one place. Files only leave your servers once there is a copy in two places.",
+ "Vanzelf ruimte maken zit niet in je pakket. Je aanbieder kan het aanzetten.": "Making room automatically is not in your plan. Your provider can turn it on.",
+ "Ophalen uit deze opslag kan je aanbieder geld kosten. Daarom kan dit hier niet aan.": "Fetching from this storage can cost your provider money. That is why this cannot be turned on here.",
  "Deze server houdt alles op zijn schijf. Laat hem eerst meedoen.": "This server keeps everything on its disk. Let it take part first.",
  "Deze cloud heeft geen opslag buiten je server. Er valt dan niets te verdelen.": "This cloud has no storage outside your server, so there is nothing to divide."
 }
