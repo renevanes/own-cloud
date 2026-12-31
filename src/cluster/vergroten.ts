@@ -12,7 +12,7 @@ import { fout } from "./clouds.js";
 import { r2 } from "./costs.js";
 import { lijst, TOON } from "./prijzen.js";
 import { begin, magBeginnen, opslagKosten, staat, voorkeur, zet } from "./profiel.js";
-import { schijfBij } from "./schijfmaat.js";
+import { besteld, schijfBij } from "./schijfmaat.js";
 import { houdInhoudBij, schijfNodig } from "./schijfnodig.js";
 import type { ClusterService, NodeRow } from "./service.js";
 
@@ -38,8 +38,7 @@ export async function groter(svc: ClusterService, n: NodeRow, maxOud = TOON, doe
   if (!l) throw fout(409, "De prijzen van deze aanbieder zijn nu niet bekend. Probeer het later opnieuw.");
   const alle = staat(svc, leesKeuzes(svc)), oud = alle.find((s) => s.nodeId === n.id)!, nu = l.sizes.find((x) => x.size === n.size), s = getAdapter(n.provider)!.servers!.schijf, velden = svc.cfg.providers[n.provider];
   const cpus = nu?.cpus ?? oud.cpus ?? 0, ram = nu?.ramGb ?? oud.ram ?? 0, vol = schijfNodig(svc)(voorkeur(svc)).nu; void houdInhoudBij(svc);
-  // Een server meet zijn schijf iets kleiner dan wat je bestelde.
-  const heeft = oud.schijf ? Math.ceil((oud.schijf * 1.04) / 5) * 5 : 0;
+  const heeft = oud.schijf ? besteld(oud.schijf) : 0;
   // Een schijf die bij het formaat hoort is in GiB en meet dus juist iets meer; dan telt even groot ook als genoeg.
   const minstens = !s?.kies ? vol : Math.max(vol, s.prijsGb ? heeft : Math.floor((oud.schijf ?? 0) * 0.9));
   const maak = (x: (typeof l.sizes)[number], gb: number): Maatkeuze[] => {
