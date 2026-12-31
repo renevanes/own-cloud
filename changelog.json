@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.374",
+    "date": "2026-12-31",
+    "changes": [
+      "Haal je oude mail binnen uit Gmail, een ander postvak of een back-up van Google, dan telt de datum van de mail. Oude grote mail blijft dus niet eerst drie maanden op je servers staan, en je schijf loopt minder snel vol",
+      "Ook je reserve maakt nu ruimte terwijl er veel binnenkomt"
+    ]
+  },
+  {
     "version": "1.373",
     "date": "2026-12-31",
     "changes": [
