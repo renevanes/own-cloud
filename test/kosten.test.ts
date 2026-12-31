@@ -27,7 +27,7 @@ before(async () => {
   sanneId = ok(await call("POST", "/api/users", { name: "Sanne", localpart: "sanne", password: "sanne-password" })).user.id;
   sanne = ok(await call("POST", "/api/login", { user: "sanne", password: "sanne-password" })).token;
 });
-beforeEach(() => { db.exec("DELETE FROM settings WHERE key LIKE 'cost_%' OR key = 'budget_month'; DELETE FROM files; DELETE FROM meldingen;"); k.vergeetBewaard(); k.kostenBron.stand = async () => stand(); delete k.kostenBron.verbruik; });
+beforeEach(() => { db.exec("DELETE FROM settings WHERE key LIKE 'cost_%' OR key = 'budget_month'; DELETE FROM files; DELETE FROM meldingen;"); k.vergeetBewaard(); k.kostenBron.stand = async () => stand(); delete k.kostenBron.verbruik; delete k.kostenBron.vooruit; delete k.kostenBron.dagen; });
 after(async () => { await app.close(); db.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
 
 test("verdelen: servers gelijk, opslag naar wat ieder bewaart, samen het totaal", () => {
@@ -159,6 +159,28 @@ test("per aanbieder: maanden van aanbieders en van je cloud zelf bij elkaar, met
     assert.equal(ok(await call("GET", "/api/kosten/aanbieders/upcloud")).maanden[0].posten[0].bedrag, 15.4);
     ok(await call("GET", "/api/kosten/aanbieders/onbekend"), 404); ok(await call("GET", "/api/kosten/aanbieders/upcloud", undefined, sanne), 403);
   } finally { delete k.kostenBron.maanden; delete k.kostenBron.rekening; }
+});
+
+test("vooruit: einde van deze maand, volgende maand van en tot, en de dagen van één plek", async () => {
+  k.kostenBron.vooruit = () => ({ dagen: 20, dagNu: 0.5, groeiMaand: 2, stijgt: 1 });
+  k.kostenBron.dagen = (soort, id) => (soort === "server" && id === "a" ? [{ dag: "2026-12-30", bedrag: 0.2, maand: 6 }] : []);
+  k.kostenBron.stand = async () => stand({ providers: [{ ...basis().providers[0], tijdelijk: 0.5, totNu: 4.5 }] });
+  const o = ok(await call("GET", "/api/kosten"));
+  assert.deepEqual([o.gaatKosten, o.alGebruikt, o.vooruitTekst], [18, 4.5, null]);
+  assert.ok(o.eindeMaand >= o.alGebruikt);
+  assert.deepEqual([o.volgendeVan, o.volgendeTot], [18.5, 20.5]);
+  assert.deepEqual(ok(await call("GET", "/api/kosten/dagen/server/a")).dagen, [{ dag: "2026-12-30", bedrag: 0.2, maand: 6 }]);
+  ok(await call("GET", "/api/kosten/dagen/server/b"), 404);
+  ok(await call("GET", "/api/kosten/dagen/server/a", undefined, sanne), 403);
+  ok(await call("PUT", "/api/kosten", { btw: 21 }));
+  assert.equal(ok(await call("GET", "/api/kosten/dagen/server/a")).dagen[0].bedrag, 0.24);
+  k.kostenBron.vooruit = () => ({ dagen: 1, dagNu: 0.5, groeiMaand: null, stijgt: 0 });
+  const kort = ok(await call("GET", "/api/kosten"));
+  assert.equal(kort.volgendeVan, null); assert.match(kort.vooruitTekst, /te kort/);
+  k.kostenBron.vooruit = () => ({ dagen: 5, dagNu: 0.5, groeiMaand: null, stijgt: 0 });
+  const week = ok(await call("GET", "/api/kosten"));
+  assert.equal(week.volgendeVan, null); assert.match(week.vooruitTekst, /twee weken/);
+  assert.ok(week.eindeMaand >= week.alGebruikt);
 });
 
 test("de maanden: na afloop komt het echte verbruik erin, en verwijderen neemt het budget mee", async () => {

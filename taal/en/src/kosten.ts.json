@@ -16,6 +16,7 @@
  "Wat je echt betaalde staat op de factuur.": "What you actually paid is on the invoice.",
  "Je bent bijna bij je grens": "You have almost reached your limit",
  "Vul je tegoed bij {0} aan": "Top up your credit at {0}",
+ "Nog te kort bezig. Alleen wat het nu kost.": "Still too early. Only what it costs now.",
  "Kosten binnen je grens": "Costs within your limit",
  "Je tegoed bij {0} is nog {1}. Dat is genoeg voor ongeveer {2} {3}. Is het op, dan zet {4} je servers uit.": "Your credit at {0} is {1}. That is enough for about {2} {3}. When it runs out, {4} turns off your servers.",
  "Je eigen prijs": "Your own price",
@@ -36,14 +37,17 @@
  "Deze gebruiker bestaat niet": "This user does not exist",
  "dag": "day",
  "Wat je echt betaalde is nog niet bekend.": "What you actually paid is not yet known.",
+ "Van deze plek zijn de dagen nog niet bekend.": "",
  "{0} per maand; je grens is {1}.": "{0} per month; your limit is {1}.",
  "dagen": "days",
  "Die telt niet als 25 GB mee.": "It is not counted as 25 GB.",
  "maand": "month",
  "Gemeten": "Measured",
+ "Volgende maand zie je als er twee weken gegevens zijn.": "You will see next month once there are two weeks of figures.",
  "Vul de prijs in bij Aanbieders, of wacht tot je cloud de prijslijst heeft gelezen.": "Enter the price under Providers, or wait until your cloud has read the price list.",
  "Kosten": "Costs",
  "Van verkeer naar buiten is bij een aanbieder de prijs niet bekend.": "The price of outgoing traffic is unknown at one provider.",
  "Vaste kosten": "Fixed costs",
- "Van deze aanbieder is nog niets bekend.": "Nothing is known about this provider yet."
+ "Van deze aanbieder is nog niets bekend.": "Nothing is known about this provider yet.",
+ "Van deze plek zijn de dagen nog niet bekend.": "The days of this place are not known yet."
 }
