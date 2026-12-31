@@ -17,6 +17,7 @@ await import("../src/server.js");
 const { EncryptStream, encryptedSize } = await import("../src/cluster/crypto.js");
 const { S3Store, kenmerk, makeStore } = await import("../src/cluster/stores.js");
 const { Elders } = await import("../src/cluster/verdelen.js");
+const { duurVak } = await import("../src/cluster/vakken.js");
 const { leesboek, vergeetLeesboek } = await import("../src/cluster/leesboek.js");
 const { maakPlaats } = await import("../src/cluster/plaats.js");
 const { MIS_MAX, noodNakijken, noodRuimte } = await import("../src/cluster/noodruimte.js");
@@ -175,8 +176,11 @@ test("kost lezen in een klasse geld, dan leest de noodregel die kopie nooit; is 
   assert.equal(await noodRuimte(svc, 5 * MB), false); assert.deepEqual([er(a), gelezen], [[true], []]); assert.equal(noodNu(map)!.werk!.waarom, "betaald");
   assert.match(schijfCheck("disk", "Schijf", { totaal: TOTAAL, vrij: 4 * MB, nood: noodNu(map) }).detail, /waar lezen geld kost/);
   assert.equal(await terughalen([AMS, OVH], 5 * MB), false); assert.deepEqual(er(a), [true], "ook niet voor het terughalen");
-  for (const c of [AMS, OVH]) for (let vak = 0; vak < 360; vak++) db.prepare("INSERT OR REPLACE INTO backup_vakken (opslag, vak, at) VALUES (?, ?, ?)").run(kenmerk(c), vak, Date.now() + 2 * 3600e3);
-  assert.equal(await noodRuimte(server([AMS, OVH]), 5 * MB), true); assert.deepEqual([er(a), gelezen], [[false], []]); db.exec("DELETE FROM backup_vakken");
+  t.after(() => db.exec("DELETE FROM backup_vakken"));
+  const bewijs = (...opslag: string[]) => { for (const o of opslag) for (let vak = 0; vak < 360; vak++) db.prepare("INSERT OR REPLACE INTO backup_vakken (opslag, vak, at) VALUES (?, ?, ?)").run(o, vak, Date.now() + 2 * 3600e3); };
+  // De gewone controle slaat over wat geld kost om te lezen, en zegt dus niets over die kopie. Alleen zijn eigen controle telt.
+  bewijs(kenmerk(AMS), kenmerk(OVH)); assert.equal(await noodRuimte(server([AMS, OVH]), 5 * MB), false); assert.deepEqual([er(a), gelezen], [[true], []]);
+  bewijs(duurVak(kenmerk(OVH))); assert.equal(await noodRuimte(server([AMS, OVH]), 5 * MB), true); assert.deepEqual([er(a), gelezen], [[false], []]);
 });
 
 test("lezen zonder dat er iets weg kan stopt na een vaste hoeveelheid per dag, en gaat een dag later verder", async () => {

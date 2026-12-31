@@ -101,7 +101,7 @@ function maak({ api, esc, section, me, houdBij }) {
   function prijzen() {
     const plek = (o) => `${esc(o.bedrijf)}${o.plek ? `, ${esc(o.plek)}` : ""}`;
     return `<p class="muted">Per maand voor 100 GB, zonder btw.</p>${d.opslagen.map((o) => `<h4>${plek(o)}</h4><dl class="pf-gevolg">${o.stap ? `<div><dt>Snel</dt><dd>${eur(o.stap.price)} per ${o.stap.gb} GB<small>Eén soort opslag, je betaalt per blok</small></dd></div>`
-      : `<div><dt>Snel</dt><dd>${per100(o.prijs.gewoon)}</dd></div>${o.heeft.zuinig ? `<div><dt>Goedkoop</dt><dd>${per100(o.prijs.zuinig)}</dd></div>` : ""}${o.heeft.archief ? `<div><dt>Archief</dt><dd>${per100(o.prijs.archief)}<small>Eruit halen duurt uren${o.bedrijf === "Scaleway" ? ` en kost ongeveer ${eur(0.9)} per 100 GB` : " en kost extra"}</small></dd></div>` : ""}${o.heeft.zuinig ? "" : `<div><dt></dt><dd><small>Eén soort opslag</small></dd></div>`}`}</dl>`).join("")}`;
+      : `<div><dt>Snel</dt><dd>${per100(o.prijs.gewoon)}</dd></div>${o.heeft.zuinig ? `<div><dt>Goedkoop</dt><dd>${per100(o.prijs.zuinig)}${o.prijs.ophalen ? `<small>Eruit halen kost ${eur(o.prijs.ophalen * 100)} per 100 GB.${o.duurder ? " Met het nakijken erbij is dit nu niet goedkoper. Je cloud gebruikt het daarom niet." : ""}</small>` : ""}</dd></div>` : ""}${o.heeft.archief ? `<div><dt>Archief</dt><dd>${per100(o.prijs.archief)}<small>Eruit halen duurt uren${o.prijs.uitArchief ? ` en kost ongeveer ${eur(o.prijs.uitArchief * 100)} per 100 GB` : " en kost extra"}</small></dd></div>` : ""}${o.heeft.zuinig ? "" : `<div><dt></dt><dd><small>Eén soort opslag</small></dd></div>`}`}</dl>`).join("")}`;
   }
   function stand() {
     if (!d.stand) return `<p class="muted">Je cloud kijkt nog waar alles staat. Kom over een paar minuten terug.</p>`;

@@ -221,7 +221,7 @@ Lijstprijzen voor opslag (`pricePerGbMonth`), nagekeken op 12-10-2026:
 | Scaleway | € 0,01606 excl. btw (Standard Multi-AZ, € 0,000022 per GB per uur; prijslijst toont Parijs) | [scaleway.com/en/pricing/storage](https://www.scaleway.com/en/pricing/storage/) |
 | Hetzner | € 6,49 per maand met 1 TB opslag en 1 TB verkeer (`priceStep`, nagekeken op 29-12-2026); daarboven per TB-uur | [hetzner.com/storage/object-storage](https://www.hetzner.com/storage/object-storage/) |
 | Exoscale | onbekend: de prijs wordt op de pagina met JavaScript geladen (prijzen zijn excl. btw) | [exoscale.com/pricing](https://www.exoscale.com/pricing/) |
-| OVHcloud | onbekend: prijslijst niet op te halen | [ovhcloud.com/nl/public-cloud/prices](https://www.ovhcloud.com/nl/public-cloud/prices/) |
+| OVHcloud | € 0,00661 in één gebouw, € 0,01303 in drie gebouwen (Parijs, Milaan); de zuinige klasse is goedkoper maar rekent € 0,0037 per GB die je leest | [ovhcloud.com/en-ie/public-cloud/prices](https://www.ovhcloud.com/en-ie/public-cloud/prices/) (31-12-2026) |
 | UpCloud | € 5 per aangebroken 250 GB (`priceStep`, nagekeken op 23-12-2026) | [upcloud.com/pricing](https://upcloud.com/pricing/) |
 | AWS (S3) | onbekend: de prijslijst is in dollars | [aws.amazon.com/s3/pricing](https://aws.amazon.com/s3/pricing/) |
 | Google Cloud | onbekend: de prijslijst is in dollars | [cloud.google.com/storage/pricing](https://cloud.google.com/storage/pricing) |
