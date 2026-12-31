@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.379",
+    "date": "2026-12-31",
+    "changes": [
+      "Heb je je cloud bij een aanbieder, dan maakt je cloud nu ook zelf ruimte op je servers. Je krijgt een week van tevoren bericht en kunt nee zeggen bij Soorten opslag. Je abonnement wordt er niet duurder van.",
+      "Ben je zelf aanbieder, dan kun je dit per bundel uitzetten bij Regels en pakketten."
+    ]
+  },
+  {
     "version": "1.378",
     "date": "2026-12-31",
     "changes": [
