@@ -18,6 +18,7 @@ const REGELS = [
   ["personen", /^(collectief|aan al mijn klanten)$/],
   ["plus", /^lid worden$/],
   ["sluit", /^niet meer doen$/],
+  ["sluit", /^niet meer wijzen$/],
   ["map-in", /^(nu verplaatsen|move now|ruimte maken|make room|verplaatsen|een hele omgeving verplaatsen)$/],
   ["herhaal", /^(herstarten|nu proberen)$/],
   ["spaarpot", /^(zuiniger bewaren|store more cheaply)$/], ["sluit", /^(zo laten|leave it like this)$/], ["kosten", /^(verhogen|grens verhogen|raise$|raise limit)/],

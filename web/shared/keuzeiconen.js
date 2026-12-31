@@ -32,7 +32,7 @@ export const TEKENS = {
   schrijf: ["Zelf aanpassen", "Zelf een eerste wachtwoord kiezen", "Een ingevuld formulier", "Een antwoord voorstellen bij een mail", "Wat je klant invult", "Teksten", "Naam en grens", "Wijzigingen op dit apparaat", "Naam en land", "Opzeggen, betalen en gegevens", "Teksten voorbereiden", "Naam en uitleg"],
   zon: ["Afwezigheidsbericht", "Licht", "Tijd in de ochtend", "Vandaag"],
   ongelezen: ["Ongelezen", "Een geopende mail op gelezen zetten"],
-  ster: ["Met ster"],
+  ster: ["Met ster", "Nieuwe dingen aanwijzen"],
   bijlage: ["Met bijlage", "Heeft een bijlage", "Waarschuwen als je een bijlage vergeet"],
   archief: ["Oude bestanden", "Bestanden die je lang niet opent", "Na archiveren of verwijderen", "Archief", "In het archief"],
   prullenbak: ["Opruimen", "Weghalen", "Altijd eerst vragen of het weg mag", "Mag nu weg", "Wat er weg ging"],

@@ -6,8 +6,12 @@
 .wn-kort ul { list-style: disc; margin: 0; padding-left: 18px; }
 .wn-kort li { margin: 2px 0; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .wn-kort small { display: block; color: var(--muted); font-size: 13px; }
-.wn-kort > .ghost { min-height: 40px; }
+.wn-kort > .ghost, .wn-kort-daden .ghost { min-height: 40px; }
+.wn-kort-daden { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
 .wn-kort-knoppen { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
+[data-sec="watnieuw"] > .check { margin: 8px 0 4px; }
+[data-sec="watnieuw"] > [data-wn="opnieuw"] .wn-kort { margin-top: 8px; }
+.versie-voet [data-wn-versie] { display: inline-block; margin-left: 8px; min-height: 40px; line-height: 40px; }
 .wn-kort-knoppen .btn { min-height: 40px; }
 .wn-wijs { flex: none; align-self: center; padding: 2px 8px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-size: 12px; font-weight: 650; font-style: normal; line-height: 1.3; }
 .tabs [data-tab].wn-wijs-tab { position: relative; }

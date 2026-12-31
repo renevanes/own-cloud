@@ -70,3 +70,18 @@ test("het scherm: in stukken, zoeken zonder accenten, en niets nieuwers dan wat 
   assert.equal((await vraag("?zoek=CAFE")).aantal, 30); assert.equal((await vraag("?zoek=1.42%20verbetering")).lijst[0].versie, "1.42"); assert.equal((await vraag("?zoek=1.123")).aantal, 1); assert.equal((await vraag("?zoek=bestaatniet")).aantal, 0);
   assert.equal((await vraag("?voor=x")).code, 400); assert.equal((await vraag("?aantal=61")).code, 400); assert.equal((await app.inject({ url: "/api/watnieuw" })).statusCode, 401);
 });
+
+test("wanneer deze cloud de versie kreeg, en of jij nieuwe dingen wilt aanwijzen", async () => {
+  const een = await vraag();
+  assert.equal(een.wijzen, true);
+  assert.equal(typeof een.lijst[0].kwam, "number");
+  assert.ok(een.lijst[0].kwam > Date.parse("2026-12-30T00:00:00Z"), "de klok begint als deze cloud de versie kreeg, niet op de dag dat hij uitkwam");
+  assert.equal(een.lijst[0].datum, "2026-12-01");
+  const eerst = een.lijst[0].kwam;
+  assert.equal((await vraag()).lijst[0].kwam, eerst, "opnieuw kijken zet de klok niet terug");
+  const uit = await app.inject({ method: "PUT", url: "/api/watnieuw/wijzen", headers: { authorization: `Bearer ${token}` }, payload: { aan: false } });
+  assert.equal(uit.statusCode, 200); assert.equal(uit.json().wijzen, false); assert.equal((await vraag()).wijzen, false);
+  const aan = await app.inject({ method: "PUT", url: "/api/watnieuw/wijzen", headers: { authorization: `Bearer ${token}` }, payload: { aan: true } });
+  assert.equal(aan.json().wijzen, true); assert.equal((await vraag()).wijzen, true);
+  assert.equal((await app.inject({ method: "PUT", url: "/api/watnieuw/wijzen", payload: { aan: false } })).statusCode, 401);
+});

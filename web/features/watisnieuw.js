@@ -7,16 +7,19 @@ import { nieuwer } from "/shared/versie.js";
  * Wat je al zag, blijft op dit apparaat (lade).
  * Een zin met een plek krijgt een knop naar die plek, en in het menu staat nieuw langs de hele weg.
  * Alleen als jij die plek mag openen. Een zin zonder plek, en een oude versie zonder plek, krijgen geen merk.
- * Wegtikken van de lijst haalt de merken niet weg. Hoelang een merk blijft, en uitzetten, komen later.
+ * Wegtikken van de lijst haalt de merken niet weg. Een merk blijft twee weken, gerekend vanaf het moment dat jouw
+ * cloud of jouw app die versie kreeg. Niet meer wijzen haalt de merken weg. De keuze staat op Wat is er nieuw.
  */
-const NAAM = "watnieuw.gezien", MERK = "watnieuw.merken", PAAR = 2, STIL = /^kleine verbeteringen en reparaties\.?$/i;
+const NAAM = "watnieuw.gezien", MERK = "watnieuw.merken", KWAM = "watnieuw.kwam", APPKWAM = "watnieuw.appkwam", WIJZEN = "watnieuw.wijzen";
+const PAAR = 2, MEER = 6, PLEKKEN = 3, TWEE = 14 * 24 * 60 * 60 * 1000, STIL = /^kleine verbeteringen en reparaties\.?$/i;
 const nieuwerDan = (lijst, van, tot) => lijst.filter((v) => nieuwer(v.versie, van) && !nieuwer(v.versie, tot));
 const kaal = (v) => /^\d+(\.\d+)*/.exec(v ?? "")?.[0] ?? v;
 const SCHERM = /^#[A-Za-z0-9][A-Za-z0-9/_.-]{0,78}$/;
+const nieuwsteEerst = (a, b) => (nieuwer(a.versie, b.versie) ? -1 : nieuwer(b.versie, a.versie) ? 1 : 0);
 
 function maak({ api, esc, me }, delen) {
   const phone = window.EigenPhone ?? null, begin = document.querySelector('.settings-sec[data-sec="begin"]');
-  let stand = null, bezig = null, plekken = [];
+  let stand = null, later = null, bezig = null, plekken = [], wijzen = true;
 
   function app() {
     if (!phone) return null;
@@ -29,10 +32,24 @@ function maak({ api, esc, me }, delen) {
   const nuVan = () => ({ cloud: delen.bijwerken.nu() ?? null, app: app()?.versie ?? null });
   const zelfde = (a, b) => (a?.cloud ?? null) === (b?.cloud ?? null) && (a?.app ?? null) === (b?.app ?? null);
 
+  /** Wanneer deze cloud of deze app de versie kreeg. De dag waarop de versie uitkwam telt niet. */
+  function kwamVan(v, vanApp) {
+    if (!vanApp && typeof v.kwam === "number") return v.kwam;
+    const naam = vanApp ? APPKWAM : KWAM, m = { ...(lees(naam) ?? {}) };
+    if (typeof m[v.versie] !== "number") { m[v.versie] = Date.now(); zet(naam, m); }
+    return m[v.versie];
+  }
+  const nogVers = (v, vanApp) => Date.now() - kwamVan(v, vanApp) < TWEE;
+  const vers = (lijst, van, tot, vanApp) => nieuwerDan(lijst, van, tot).filter((v) => nogVers(v, vanApp)).sort(nieuwsteEerst);
+
   async function haalLijst() {
     const a = app();
     let lijst = [], weg = false;
-    try { lijst = (await api("/api/watnieuw?aantal=60")).lijst ?? []; } catch { weg = true; }
+    try {
+      const r = await api("/api/watnieuw?aantal=60");
+      lijst = r.lijst ?? [];
+      if (typeof r.wijzen === "boolean") { wijzen = r.wijzen; zet(WIJZEN, wijzen); }
+    } catch { weg = true; if (typeof lees(WIJZEN) === "boolean") wijzen = lees(WIJZEN); }
     if (a?.log.length) {
       const bekend = new Set(lijst.map((v) => v.versie));
       lijst = [...a.log.filter((v) => v.versie && !bekend.has(v.versie)), ...lijst];
@@ -77,17 +94,18 @@ function maak({ api, esc, me }, delen) {
       if (!doel) continue;
       gezien.add(z.plek);
       uit.push({ ...z, ...doel });
+      if (uit.length >= PLEKKEN) break;
     }
     plekken = uit;
   }
 
-  function bouw(gezien, nu, lijst, a) {
+  function bouw(gezien, nu, lijst, a, tot) {
     const cloudNieuw = !!(nu.cloud && gezien.cloud && nieuwer(nu.cloud, gezien.cloud));
     const appNieuw = !!(nu.app && gezien.app && nieuwer(nu.app, gezien.app));
     if (!cloudNieuw && !appNieuw) return null;
-    const cloudRegels = cloudNieuw ? zinnenVan(nieuwerDan(lijst, gezien.cloud, nu.cloud)) : [];
+    const cloudRegels = cloudNieuw ? zinnenVan(vers(lijst, gezien.cloud, tot.cloud ?? nu.cloud, false)) : [];
     const appBron = a?.log.length ? a.log : lijst;
-    const appRegels = appNieuw ? zinnenVan(nieuwerDan(appBron, gezien.app, nu.app)) : [];
+    const appRegels = appNieuw ? zinnenVan(vers(appBron, gezien.app, tot.app ?? nu.app, true)) : [];
     const uniek = (zinnen) => { const al = new Set(); return zinnen.filter((z) => !al.has(z.zin) && al.add(z.zin)); };
     const cloud = uniek(cloudRegels), appZinnen = uniek(appRegels).filter((z) => !cloud.some((c) => c.zin === z.zin));
     if (!cloud.length && !appZinnen.length) return null;
@@ -100,15 +118,15 @@ function maak({ api, esc, me }, delen) {
     if (s.appNieuw) return `Wat is nieuw in de app, versie ${kaal(s.nu.app)}`;
     return `Wat is nieuw in je cloud, versie ${kaal(s.nu.cloud)}`;
   }
-  function zinnen(s) {
+  function zinnen(s, n = PAAR) {
     if (s.cloudNieuw && s.appNieuw && s.nu.cloud !== s.nu.app) {
       const uit = [];
       if (s.cloud.length) uit.push({ kop: `Je cloud, versie ${kaal(s.nu.cloud)}`, ...s.cloud[0] });
       if (s.app.length) uit.push({ kop: `De app, versie ${kaal(s.nu.app)}`, ...s.app[0] });
-      for (const z of [...s.cloud.slice(1), ...s.app.slice(1)]) { if (uit.length >= PAAR) break; uit.push(z); }
-      return uit.slice(0, PAAR);
+      for (const z of [...s.cloud.slice(1), ...s.app.slice(1)]) { if (uit.length >= n) break; uit.push(z); }
+      return uit.slice(0, n);
     }
-    return [...s.cloud, ...s.app].slice(0, PAAR);
+    return [...s.cloud, ...s.app].slice(0, n);
   }
 
   function knoppen(rijen) {
@@ -131,7 +149,16 @@ function maak({ api, esc, me }, delen) {
     vak.innerHTML = `<a class="wn-kort-tik" href="#instellingen/watnieuw"><h3 data-teken="ster">${esc(kop(stand))}</h3>
       <ul>${rijen.map((r) => `<li>${r.kop ? `<small>${esc(r.kop)}</small>` : ""}${esc(r.zin)}</li>`).join("")}</ul></a>
       ${knoppen(rijen)}
-      <button type="button" class="ghost" data-wn-weg>Weg</button>`;
+      <div class="wn-kort-daden"><button type="button" class="ghost" data-wn-weg>Weg</button><button type="button" class="ghost" data-wn-niet>Niet meer wijzen</button></div>`;
+  }
+
+  function voet() {
+    const p = document.querySelector(".versie-voet");
+    if (!p) return;
+    let a = p.querySelector("[data-wn-versie]");
+    const aan = wijzen && plekken.length;
+    if (!aan) { a?.remove(); return; }
+    if (!a) { a = document.createElement("a"); a.dataset.wnVersie = ""; a.href = "#instellingen/watnieuw"; a.textContent = "Wat is nieuw"; p.append(a); }
   }
 
   function wijs() {
@@ -143,48 +170,40 @@ function maak({ api, esc, me }, delen) {
       if (aan && !oud) knop.insertAdjacentHTML("beforeend", `<i class="wn-wijs" data-wn-wijs>nieuw</i>`);
       if (!aan) oud?.remove();
     }
+    voet();
   }
 
   async function kijk() {
     if (bezig) return bezig;
     bezig = (async () => {
-      await haal(NAAM); await haal(MERK);
+      await haal(NAAM); await haal(MERK); await haal(KWAM); await haal(APPKWAM); await haal(WIJZEN);
+      if (typeof lees(WIJZEN) === "boolean") wijzen = lees(WIJZEN);
       let gezien = lees(NAAM), gemerkt = lees(MERK);
       const nu = nuVan();
       if (!nu.cloud && !nu.app) return;
       if (!gezien) {
         zet(NAAM, nu);
         if (!gemerkt) zet(MERK, nu);
-        stand = null; plekken = []; teken(); wijs(); return;
+        stand = null; later = null; plekken = []; teken(); wijs(); return;
       }
       // Wie de app al gebruikte, krijgt de merken van wat er sinds de vorige keer bij kwam. Een eerste keer niet: dan is alles nieuw.
       if (!gemerkt) { gemerkt = gezien; zet(MERK, gezien); }
       const bij = { cloud: nu.cloud ?? gezien.cloud ?? null, app: nu.app ?? gezien.app ?? null };
       const merkBij = { cloud: nu.cloud ?? gemerkt.cloud ?? null, app: nu.app ?? gemerkt.app ?? null };
-      const cloudNieuw = !!(bij.cloud && gezien.cloud && nieuwer(bij.cloud, gezien.cloud));
-      const appNieuw = !!(bij.app && gezien.app && nieuwer(bij.app, gezien.app));
-      const merkCloud = !!(merkBij.cloud && gemerkt.cloud && nieuwer(merkBij.cloud, gemerkt.cloud));
-      const merkApp = !!(merkBij.app && gemerkt.app && nieuwer(merkBij.app, gemerkt.app));
-      if (!cloudNieuw && !appNieuw && !merkCloud && !merkApp) {
-        if (!zelfde(bij, gezien)) zet(NAAM, bij);
-        if (gemerkt && !zelfde(merkBij, gemerkt)) zet(MERK, merkBij);
-        stand = null; plekken = []; teken(); wijs(); return;
-      }
       try {
         const { lijst, app: a } = await haalLijst();
-        if (cloudNieuw || appNieuw) {
-          stand = bouw(gezien, bij, lijst, a);
-          if (!stand) zet(NAAM, bij);
-        } else stand = null;
-        if (merkCloud || merkApp) {
-          const bron = a?.log.length ? [...a.log, ...lijst.filter((v) => !a.log.some((x) => x.versie === v.versie))] : lijst;
+        const bron = a?.log.length ? [...a.log, ...lijst.filter((v) => !a.log.some((x) => x.versie === v.versie))] : lijst;
+        later = bouw(gemerkt, merkBij, lijst, a, merkBij);
+        if (wijzen) {
+          stand = bouw(gezien, bij, lijst, a, bij);
+          if (!stand && (nieuwer(bij.cloud, gezien.cloud) || nieuwer(bij.app, gezien.app))) zet(NAAM, bij);
           const nieuw = [
-            ...(merkCloud ? nieuwerDan(lijst, gemerkt.cloud, merkBij.cloud) : []),
-            ...(merkApp ? nieuwerDan(bron, gemerkt.app, merkBij.app) : []),
-          ];
+            ...(merkBij.cloud && gemerkt.cloud ? vers(lijst, gemerkt.cloud, merkBij.cloud, false) : []),
+            ...(merkBij.app && gemerkt.app ? vers(bron, gemerkt.app, merkBij.app, true) : []),
+          ].sort(nieuwsteEerst);
           onthoud(nieuw);
-        } else plekken = [];
-      } catch { stand = null; plekken = []; }
+        } else { stand = null; plekken = []; }
+      } catch { stand = null; later = null; plekken = []; }
       teken(); wijs();
     })().finally(() => { bezig = null; });
     return bezig;
@@ -196,7 +215,22 @@ function maak({ api, esc, me }, delen) {
     stand = null; teken();
   }
 
+  async function nietMeer() {
+    await weg();
+    wijzen = false; zet(WIJZEN, false); plekken = []; wijs();
+    try { const r = await api("/api/watnieuw/wijzen", { method: "PUT", body: { aan: false } }); if (typeof r.wijzen === "boolean") { wijzen = r.wijzen; zet(WIJZEN, wijzen); } } catch { /* de merken zijn al weg; de keuze gaat mee zodra de cloud weer antwoordt */ }
+    plekken = []; wijs();
+  }
+
+  async function zetWijzen(aan) {
+    const r = await api("/api/watnieuw/wijzen", { method: "PUT", body: { aan } });
+    wijzen = typeof r.wijzen === "boolean" ? r.wijzen : !!aan; zet(WIJZEN, wijzen);
+    await kijk();
+    return wijzen;
+  }
+
   begin?.addEventListener("click", (e) => {
+    if (e.target.closest("[data-wn-niet]")) { e.preventDefault(); void nietMeer(); return; }
     if (e.target.closest("[data-wn-weg]")) { e.preventDefault(); void weg(); return; }
     if (e.target.closest("[data-wn-kort] a")) void weg();
   });
@@ -207,7 +241,16 @@ function maak({ api, esc, me }, delen) {
     return plekken.some((p) => p.sec === sec || (p.sec && delen.menu.weg(p.sec).includes(`instellingen/${sec}`)));
   }
 
-  return { kijk, toon: async () => { await kijk(); teken(); wijs(); }, merk };
+  /** De korte lijst opnieuw, bovenaan Wat is er nieuw, zolang de twee weken nog lopen. */
+  function opnieuw() {
+    if (!later) return "";
+    const rijen = zinnen(later, MEER);
+    return `<div class="wn-kort" data-wn-opnieuw><div class="wn-kort-tik"><h3 data-teken="ster">${esc(kop(later))}</h3>
+      <ul>${rijen.map((r) => `<li>${r.kop ? `<small>${esc(r.kop)}</small>` : ""}${esc(r.zin)}</li>`).join("")}</ul></div>
+      ${knoppen(rijen)}</div>`;
+  }
+
+  return { kijk, toon: async () => { await kijk(); teken(); wijs(); }, merk, wijzen: () => wijzen, zetWijzen, opnieuw, nog: () => wijzen && plekken.length > 0 };
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */
