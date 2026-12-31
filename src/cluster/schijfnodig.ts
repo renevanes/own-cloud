@@ -24,7 +24,7 @@ type Keuze = Pick<Voorkeur, "kopie" | "opslag">;
 
 const gebruikt = () => { const s = fs.statfsSync(config.dataDir); return (s.blocks - s.bfree) * s.bsize; };
 /** Past het in de standaardschijf, dan telt het niet. */
-const alsGb = (bytes: number, stap = 1) => { const gb = Math.ceil((bytes * VRIJ) / 1e9 / stap) * stap; return gb > STANDAARD ? gb : 0; };
+export const alsGb = (bytes: number, stap = 1) => { const gb = Math.ceil((bytes * VRIJ) / 1e9 / stap) * stap; return gb > STANDAARD ? gb : 0; };
 /** Ruimte (GB) die alles op deze server nu nodig heeft, met een kwart over. */
 export function schijfNu(erbij = 0) { try { return alsGb(gebruikt() + erbij); } catch { return 0; } }
 

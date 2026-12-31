@@ -41,6 +41,7 @@ import { createJob } from "./jobs.js";
 import { neemNaamMee } from "./onderdelen/namen.js";
 import { aanbieder } from "./lagen.js";
 import { TOON, lijst, prijsBij, prijsStand, serverPrijs } from "./prijzen.js";
+import { dubbel, nogOpTeHalen, sindsVooruit, verder, type Voortgang } from "./kopieertijd.js";
 import { goedkoopst, STANDAARD } from "./schijfmaat.js";
 import { houdInhoudBij, metRuimte, schijfNodig, type SchijfNodig } from "./schijfnodig.js";
 import type { ClusterService } from "./service.js";
@@ -70,7 +71,7 @@ const UUR = 3600e3, DAG = 24 * UUR;
 const VOORAF = DAG;
 /** Zo lang wachten na de nieuwe adressen: ruim langer dan een adres bewaard mag worden (ttl 300). */
 const ADRES_MS = () => (snel() ? 2000 : 30 * 60_000);
-/** Lukt het nakijken niet binnen deze tijd, dan gaat alles terug: dubbele servers kosten dubbel. */
+/** Staat het nakijken zo lang stil, dan gaat alles terug: dubbele servers kosten dubbel (kopieertijd.ts). */
 const KIJK_MAX = DAG;
 /** Zo lang heeft de eigenaar om zijn DNS aan te passen, en zo lang wachten we hooguit op wie het oude antwoord nog bewaart. */
 const HAND_MAX = 14 * DAG, TTL_MAX = 2 * DAG;
@@ -86,6 +87,8 @@ interface Werk {
   /** Namen van de back-ups die los gaan. */
   los?: string[];
   spawn: string[]; drill?: string; remove?: string[];
+  /** Hoe ver het ophalen van bestanden is. */
+  voortgang?: Voortgang; /** Gezegd dat het langer dan een dag duurt. */ lang?: true;
   /** De DNS die de eigenaar zelf bijhoudt: sinds wanneer we erop wachten, sinds wanneer hij klopt, en hoelang (s) een ander het oude antwoord bewaart. */
   adres?: { sinds: number; goed: number | null; ttl: number };
   /** Het beleid en de voorkeur van ervoor, om terug te kunnen. */
@@ -470,7 +473,14 @@ async function stap(svc: ClusterService, w: Werk) {
       const drill = w.drill ? taak(svc, w.drill)?.status : null, hand = !adresVanzelf(svc), a = hand ? w.adres : undefined;
       if (drill === "failed") return opgeven(svc, w, "De hersteltest van je back-up lukte niet. Daarom is er geen server weggehaald.");
       if (a && !a.goed && Date.now() - a.sinds > HAND_MAX) return opgeven(svc, w, "Je DNS is niet op tijd aangepast. Daarom is er geen server weggehaald.");
-      if (a ? a.goed && Date.now() - a.goed > adresWacht(a) + KIJK_MAX : Date.now() - w.sinds > KIJK_MAX) return opgeven(svc, w, "De nieuwe server kreeg niet op tijd alles binnen. Daarom is er geen server weggehaald.");
+      const rest = await nogOpTeHalen(svc, svc.nodes(LEVEND).filter((n) => n.kind === "data" && !w.weg.includes(n.id))), nog = werk(svc), op = verder(w.voortgang, rest, Date.now());
+      if (nog?.fase !== "kijk" || nog.begonnen !== w.begonnen) return; // intussen gestopt: dat mag dit niet terugzetten
+      if (op) zet(svc, "plaats_werk", { ...w, voortgang: w.voortgang = op });
+      if (!w.lang && w.voortgang?.rest && Date.now() - w.sinds > KIJK_MAX && Date.now() - w.voortgang.at < KIJK_MAX) {
+        const d = dubbel(w); zet(svc, "plaats_werk", { ...w, lang: w.lang = true });
+        bericht("Overzetten duurt langer", `Je cloud is al langer dan een dag bezig met overzetten. Dat gaat gewoon door.${d ? ` Tot het klaar is betaal je voor twee servers. Dat kost ongeveer ${euro(d.dag)} per dag.` : " Tot het klaar is betaal je voor twee servers."}`, `lang:${w.begonnen}`);
+      }
+      if (a ? a.goed && Date.now() - sindsVooruit(a.goed + adresWacht(a), w.voortgang) > KIJK_MAX : Date.now() - sindsVooruit(w.sinds, w.voortgang) > KIJK_MAX) return opgeven(svc, w, "Het overzetten kwam een dag lang niet verder. Daarom is er geen server weggehaald.");
       if (svc.dnsDirty || (!hand && Date.now() - w.sinds < ADRES_MS()) || await wachtOp(svc, w)) return;
       // Ook vlak voor het weghalen nog eens: wie zijn DNS intussen terugzette, houdt zijn server.
       if (hand && !await adresOver(svc, w)) return;
@@ -606,7 +616,7 @@ export function profielRoutes(app: FastifyInstance, kern: () => ClusterService |
       profielen: PROFIELEN.map((p) => { const x = weegAlles(svc, ingevuld(svc, p), b); return { id: p.id, naam: p.naam, uitleg: p.uitleg, aanrader: !!p.aanrader, v: p.v, eisen: standaardEisen(p.id, p.v.eigendom), bedrag: x?.bedrag ?? null, gehaald: !!x?.gehaald, kort: x ? inHetKort(x.servers, aantalKopieen(svc, x), p.v.beslist === 1, p.v.beslist === 2) : null }; }),
       plan: plan && { ...plan, wat: kenmerk(plan) }, straks: straks(svc, plan, eigen.thuis, v?.beslist), gevolgen: v && plan ? gevolgen(v, plan.servers, regels(svc, v, plan, eigen), { servers: b.staat, regels: regels(svc, null, undefined, eigen) }) : null,
       vooraf: vooraf && plan && vooraf.wat === kenmerk(plan) ? vooraf.op : null,
-      werk: w && { fase: w.fase, sinds: w.sinds, begonnen: w.begonnen, vanzelf: w.vanzelf, fout: w.fout ?? null, wacht: w.fase === "kijk" ? await wachtOp(svc, w) : w.fase === "los" ? wachtOpLos(svc, w) : null },
+      werk: w && { fase: w.fase, sinds: w.sinds, begonnen: w.begonnen, vanzelf: w.vanzelf, fout: w.fout ?? null, rest: w.fase === "kijk" ? w.voortgang?.rest ?? null : null, dubbel: ["kijk", "weg"].includes(w.fase) ? dubbel(w) : null, wacht: w.fase === "kijk" ? await wachtOp(svc, w) : w.fase === "los" ? wachtOpLos(svc, w) : null },
       terug: !!w && w.fase === "klaar" && Date.now() - w.sinds < TERUG_DAGEN * DAG && w.vorige.length > 0,
       losgekoppeld: losNu(svc).map((x) => { const id = opslagBij(x.store), a = id ? getAdapter(id) : undefined; return { bedrijf: a?.name ?? (x.store.eigen ? `Eigen machine ${x.store.eigen}` : x.store.name), naam: x.store.eigen ? x.store.name : x.store.bucket ?? x.store.name, url: a?.signupUrl ?? null }; }),
       verdeling: svc.verdeling, aanbieders: aanbieders(svc),

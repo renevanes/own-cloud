@@ -431,6 +431,12 @@ Elk profiel is te kiezen vanaf elk ander profiel (`src/cluster/profiel.ts`). Kie
   een nieuwe server zou ophalen: grote oude bestanden met twee bewezen kopieën in de opslag niet, de rest wel, ook wat eerder van de schijf ging omdat die vol raakte. Dat gebeurt op de
   achtergrond, hooguit eens per 6 uur; tot het klaar is telt wat er nu op de hoofdserver staat. Past zo'n server niet bij de keuzes, dan staat er een bij waar het nu op past, met de
   waarschuwing dat hij eerder vol raakt, en dan gaat het niet vanzelf. Een server die er al staat wordt hier niet om vervangen.
+- **Voorstel om te groeien** (`src/cluster/groeivoorstel.ts`): één keer per dag kijkt de leider welke server als eerste vol is. Is dat binnen 30 dagen en helpt verplaatsen naar
+  de opslag niet genoeg, dan komt er één melding met wat een grotere schijf op dezelfde plek extra kost. Bij Opslag staan Doen, Later en Andere mogelijkheden. Er begint niets
+  zonder Doen, en vlak ervoor haalt je cloud de prijs opnieuw op. Een langzamere schijf stelt hij niet voor. Later vraagt hij opnieuw na de helft van de tijd die er nog is, hooguit
+  14 dagen. Het voorstel verdwijnt pas als er weer ruimte is voor meer dan 45 dagen.
+- **Hoe lang overzetten duurt** (`src/cluster/kopieertijd.ts`): zolang er minder bestanden te halen zijn dan ooit eerder, loopt de tijd door. Komt het een dag lang niet verder, dan
+  gaat alles terug. Bij Profiel staat hoeveel er nog komt en wat twee servers intussen kosten. Duurt het langer dan een dag, dan krijgt de eigenaar daar één melding over.
 - **DNS die je zelf bijhoudt** (`src/cluster/adreshand.ts`): je cloud kan de regels niet wijzigen, maar wel lezen, bij de nameservers van het domein zelf. Hij laat
   de nieuwe server eerst alles ophalen en een certificaat halen, zegt dan welk adres erbij en weg moet, en wacht (hooguit 14 dagen) tot het klopt. Daarna wacht hij
   tot niemand het oude antwoord nog bewaart (de ttl, minstens een half uur), test het herstellen, en haalt pas dan de oude server weg. Een regel naar een server
