@@ -7,7 +7,7 @@ import { eur as bedrag } from "./profielschuiven.js";
 const KOSTEN = "#instellingen/kosten", eur = (n) => bedrag(n).replace(" ", "\u00a0");
 const NAAM = { vanzelf: "Vanzelf", vraag: "Eerst vragen", uit: "Niet doen" };
 
-export function maakGroeikeuze({ api, root, klaar }) {
+export function maakGroeikeuze({ api, root, klaar, hier = false }) {
   const pad = "/api/cluster/groeien/keuze"; let g = null;
 
   /** Waarom vanzelf nu niet te kiezen is, of waarom je cloud het toch eerst vraagt. */
@@ -17,7 +17,7 @@ export function maakGroeikeuze({ api, root, klaar }) {
     return g.hand ? "Je houdt je DNS zelf bij. Daarom vraagt je cloud het altijd eerst, ook als je Vanzelf kiest." : "";
   }
   /** De keuze bij Profiel gaat over iets anders. Dat staat erbij, met hoe die nu staat. */
-  const naast = () => (g.profiel === null || g.profiel === undefined ? "" : `<p class="muted">Dit gaat alleen over een server die vol raakt. ${g.profiel ? "Verhuizen naar wat bij je profiel past, doet je cloud ook zelf. Dat staat bij <a href=\"#instellingen/profiel\">Profiel</a>." : "Verhuizen naar wat bij je profiel past, doet je cloud niet zelf. Dat staat bij <a href=\"#instellingen/profiel\">Profiel</a>."}</p>`);
+  const naast = () => (hier || g.profiel === null || g.profiel === undefined ? "" : `<p class="muted">Dit gaat alleen over een server die vol raakt. ${g.profiel ? "Verhuizen naar wat bij je profiel past, doet je cloud ook zelf. Dat staat bij <a href=\"#instellingen/profiel\">Profiel</a>." : "Verhuizen naar wat bij je profiel past, doet je cloud niet zelf. Dat staat bij <a href=\"#instellingen/profiel\">Profiel</a>."}</p>`);
   function blok() {
     if (!g?.enabled) return "";
     const kan = !g.anderBetaalt && g.grens.bevestigd, op = letOp();

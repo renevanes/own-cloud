@@ -35,6 +35,8 @@ import { adresDomein, adresStand, adresVanzelf, inDns, type AdresStand } from ".
 import { eigenRitme, standaard } from "./backupdoelen.js";
 import { keuzes } from "./backupkeuzes.js";
 import { BACKUP, KRACHT, PROFIELEN, PROFIEL_IDS, RUIMTE, RUSTDAGEN, TREDEN, kenmerk, kiesOpslag, kiesWeer, profielId, weeg, type Kandidaat, type Opslagplek, type Plan, type PlanServer, type Soort, type Staat, type Voorkeur } from "./afweging.js";
+import { BIJ_PROFIEL, PAST_BIJ, plan as updatePlan, wijzig as wijzigUpdate } from "./bijwerktijd.js";
+import { gekozen as onderhoudGekozen, stand as onderhoudStand, uitProfiel } from "../onderhoud/keuze.js";
 import type { Policy } from "./config.js";
 import { dubbelBetaald, dubbelDagen, dubbelStand, voorNiets } from "./dubbel.js";
 import { bereikbaar } from "./extraserver.js";
@@ -133,7 +135,7 @@ const fout = (statusCode: number, tekst: string) => Object.assign(new Error(teks
  */
 const bestaand = profielId;
 const LATER = { beslist: 0, kopie: 2, opslag: 0, kracht: 0, ruimte: 0, kleiner: 0 } as const;
-export const voorkeur = (svc: ClusterService) => { const v = lees<Voorkeur>(svc, "plaats_voorkeur"); return v && { ...LATER, ...v, profiel: bestaand(v.profiel), eisen: v.eisen ?? {} }; };
+export const voorkeur = (svc: ClusterService) => { const v = lees<Voorkeur & { bijwerken?: unknown }>(svc, "plaats_voorkeur"); if (!v) return v; const { bijwerken: _bij, ...rest } = v; return { ...LATER, ...rest, profiel: bestaand(rest.profiel), eisen: rest.eisen ?? {} }; };
 /** De treden die er nog niet waren toen de eigenaar koos. Wijkt zo'n trede af van het profiel, dan heeft hij dat niet zelf aangepast (web/shared/profielverschil.js). */
 export const nogNietGekozen = (svc: ClusterService) => { const v = lees<Voorkeur>(svc, "plaats_voorkeur"); return v ? (Object.keys(LATER) as (keyof typeof LATER)[]).filter((k) => v[k] === undefined) : []; };
 /** Het scherm stuurt altijd alle treden mee. Zo'n trede die blijft zoals hij was, slaan we niet op als eigen keuze. */
@@ -700,7 +702,8 @@ const trap = (id: (typeof TREDEN)[number]["id"]) => integer(0, TREDEN.find((t) =
 /** Per criterium hoe zwaar het telt (toets/eisen.ts). */
 export const EISEN = { type: "object", additionalProperties: { type: "integer", minimum: 0, maximum: WEGINGEN.length - 1 }, propertyNames: { pattern: "^[a-z0-9-]{1,40}$" }, maxProperties: 50 };
 const KEUZE = object({ profiel: { type: "string", enum: PROFIEL_IDS }, uitval: trap("uitval"), beslist: trap("beslist"), kopie: trap("kopie"), eigendom: trap("eigendom"), prijs: trap("prijs"), rust: trap("rust"), backup: trap("backup"), opslag: trap("opslag"), kracht: trap("kracht"), ruimte: trap("ruimte"), kleiner: trap("kleiner"),
-  max: { type: ["number", "null"], minimum: 1, maximum: 100_000 }, zelf: { type: "boolean" }, eisen: EISEN, bevestig: { type: "boolean" } }, ["profiel", "uitval", "eigendom", "prijs", "rust", "backup", "max", "zelf"]);
+  max: { type: ["number", "null"], minimum: 1, maximum: 100_000 }, zelf: { type: "boolean" }, eisen: EISEN, bevestig: { type: "boolean" },
+  bijwerken: object({ wacht: { type: "integer" }, proef: { type: "integer" }, rust: { type: "integer" }, alleen: { type: "integer" } }) }, ["profiel", "uitval", "eigendom", "prijs", "rust", "backup", "max", "zelf"]);
 const WELKE = { type: "object", additionalProperties: { type: "string", enum: KEUZES }, propertyNames: { pattern: "^[a-z0-9-]{1,40}$" }, maxProperties: 50 };
 const VERS = 10 * 60_000;
 
@@ -724,7 +727,10 @@ export function profielRoutes(app: FastifyInstance, kern: () => ClusterService |
     return {
       enabled: true, voorkeur: v, later: nogNietGekozen(svc), treden: TREDEN, wegingen: WEGINGEN, criteria: KIESBAAR.map((id) => ({ id, naam: CRITERIUM[id].naam, waarom: CRITERIUM[id].waarom })), eisen: v ? eisenVan(v) : null, max: grensNu(svc).bedrag, grens: grensNu(svc),
       kostenBedrag: kosten.bedrag, kostenBtw: kosten.btw,
-      profielen: PROFIELEN.map((p) => { const x = weegAlles(svc, ingevuld(svc, p), b); return { id: p.id, naam: p.naam, uitleg: p.uitleg, aanrader: !!p.aanrader, v: p.v, eisen: standaardEisen(p.id, p.v.eigendom), bedrag: x?.bedrag ?? null, gehaald: !!x?.gehaald, kort: x ? inHetKort(x.servers, aantalKopieen(svc, x), p.v.beslist === 1, p.v.beslist === 2) : null }; }),
+      profielen: PROFIELEN.map((p) => { const x = weegAlles(svc, ingevuld(svc, p), b); return { id: p.id, naam: p.naam, uitleg: p.uitleg, aanrader: !!p.aanrader, v: p.v, eisen: standaardEisen(p.id, p.v.eigendom), bijwerken: PAST_BIJ[p.id], onderhoud: p.id === "veilig" ? "ingrepen" : "regel", bedrag: x?.bedrag ?? null, gehaald: !!x?.gehaald, kort: x ? inHetKort(x.servers, aantalKopieen(svc, x), p.v.beslist === 1, p.v.beslist === 2) : null }; }),
+      bijwerken: (() => { const u = updatePlan(svc); return { wacht: u.wacht, proef: u.proef, rust: u.rust, alleen: u.alleen, extra: u.extra }; })(),
+      bijwerkenLater: !lees<{ bijwerken?: number }>(svc, "plaats_voorkeur")?.bijwerken,
+      onderhoud: { stand: onderhoudStand(svc), eigen: onderhoudGekozen(svc) !== null, vanProfiel: uitProfiel(svc) },
       plan: plan && { ...plan, wat: kenmerk(plan) }, straks: straks(svc, plan, eigen.thuis, v?.beslist), gevolgen: v && plan ? gevolgen(v, plan.servers, regels(svc, v, plan, eigen), { servers: b.staat, regels: regels(svc, null, undefined, eigen) }) : null,
       vooraf: vooraf && plan && vooraf.wat === kenmerk(plan) ? vooraf.op : null,
       werk: w && { fase: w.fase, sinds: w.sinds, begonnen: w.begonnen, vanzelf: w.vanzelf, groter: !!w.groter, fout: w.fout ?? null, rest: w.fase === "kijk" ? w.voortgang?.rest ?? null : null, dubbel: ["kijk", "weg"].includes(w.fase) ? dubbelStand(w, metBtw(svc)) : null, wacht: w.fase === "kijk" ? await wachtOp(svc, w) : w.fase === "los" ? wachtOpLos(svc, w) : null },
@@ -743,7 +749,7 @@ export function profielRoutes(app: FastifyInstance, kern: () => ClusterService |
     return { plan, straks: straks(svc, plan, eigen.thuis, v.beslist), kort: plan && inHetKort(plan.servers, aantalKopieen(svc, plan), v.beslist === 1, v.beslist === 2), gevolgen: plan && gevolgen(v, plan.servers, regels(svc, v, plan, eigen), { servers: b.staat, regels: regels(svc, null, undefined, eigen) }) };
   });
 
-  app.put<{ Body: Voorkeur & { bevestig?: boolean } }>(pad, { schema: { body: KEUZE } }, async (req) => {
+  app.put<{ Body: Voorkeur & { bevestig?: boolean; bijwerken?: { wacht: number; proef: number; rust: number; alleen: number } } }>(pad, { schema: { body: KEUZE } }, async (req) => {
     const svc = nodig(), oud = voorkeur(svc), g = grensNu(svc), { bevestig = false, ...body } = req.body, profiel = profielId(req.body.profiel), v = schoon({ ...body, profiel, eisen: req.body.eisen ?? (oud?.profiel === profiel ? oud.eisen : {}), beslist: req.body.beslist ?? oud?.beslist ?? 0, kopie: req.body.kopie ?? oud?.kopie ?? 2, opslag: req.body.opslag ?? oud?.opslag ?? 0, kracht: req.body.kracht ?? oud?.kracht ?? 0, ruimte: req.body.ruimte ?? oud?.ruimte ?? 0, kleiner: req.body.kleiner ?? oud?.kleiner ?? 0 });
     if (v.beslist && runtime.featureMissing(v.beslist === 2 ? OPSLAG_FEATURE : TELEFOON_FEATURE)) throw fout(409, "Je servers worden nog bijgewerkt. Dit kan zodra ze allemaal de nieuwste versie draaien.");
     if (v.zelf && v.max === null) throw fout(400, "Vul eerst in wat je cloud hooguit mag kosten. Zonder grens doet hij niets vanzelf.");
@@ -753,7 +759,14 @@ export function profielRoutes(app: FastifyInstance, kern: () => ClusterService |
       // Wie alleen een ander profiel kiest, zegt niets over zijn grens: die blijft zoals hij was, en ook of hij is bevestigd.
       const zelfde = v.max === g.bedrag && !bevestig;
       const diep = archiefBijKeuze(svc, v.opslag); if (diep !== null) svc.setSettingRaw(ARCHIEF, diep);
-      zet(svc, "plaats_voorkeur", zonderLater(svc, zelfde && oud ? { ...v, max: oud.max } : v));
+      const bij = req.body.bijwerken, merk = bij || lees<{ bijwerken?: unknown }>(svc, "plaats_voorkeur")?.bijwerken ? { bijwerken: 1 } : {};
+      const { bijwerken: _bij, ...bewaard } = zonderLater(svc, zelfde && oud ? { ...v, max: oud.max } : v) as Voorkeur & { bijwerken?: unknown };
+      zet(svc, "plaats_voorkeur", { ...bewaard, ...merk });
+      if (bij) {
+        const nieuw = wijzigUpdate(updatePlan(svc), { wacht: bij.wacht, proef: bij.proef, rust: bij.rust, alleen: bij.alleen });
+        if (typeof nieuw === "string") throw fout(400, nieuw);
+        zet(svc, "update_plan", nieuw);
+      }
       if (!zelfde) for (const [k, x] of Object.entries(kiesGrens((key) => svc.getSetting(key), v.max, bevestig))) svc.setSettingRaw(k, x);
       zet(svc, "cluster_policy", { ...(lees<Partial<Policy>>(svc, "cluster_policy") ?? {}), ...BACKUP[v.backup] });
       for (const k of ["plaats_vooraf", "plaats_niet", "plaats_gemeld"]) zet(svc, k, null);

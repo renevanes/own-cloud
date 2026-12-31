@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { PROFIELEN, TREDEN, kenmerk, kiesOpslag, weeg, type Kandidaat, type Opslagplek, type Staat } from "../../src/cluster/afweging.js";
+import { PAST_BIJ } from "../../src/cluster/bijwerktijd.js";
 import { gevolgen, inHetKort } from "../../src/cluster/gevolgen.js";
 // De nagebootste stand van het cluster komt via page.route; een service worker zou die overslaan.
 test.use({ serviceWorkers: "block", deviceScaleFactor: process.env.SCHERM ? 2 : 1 });
@@ -119,4 +120,38 @@ test("profiel op de telefoon: kiezen na een voorbeeld, bijstellen en doorvoeren"
   adres = null; werk = null; los = [{ bedrijf: "UpCloud", naam: "mijn-kopie", url: "https://upcloud.com/" }]; await page.reload(); await expect(root).toContainText("mijn-kopie bij UpCloud wordt niet meer gebruikt");
   if (process.env.SCHERM) { werk = null; await page.setViewportSize({ width: 1100, height: 1100 }); await page.reload(); await expect(root.locator("[data-doen]")).toBeVisible(); await shot("computer"); await root.locator("[data-bijstellen]").click(); await expect(dlg.locator("[data-prijs]")).toContainText("per maand"); await shot("computer-schuiven"); }
   expect(errors).toEqual([]);
+});
+
+test("profiel toont de groepen, wat er later bij kwam, en dezelfde schakelaar voor groeien", async ({ page, request }) => {
+  await request.post("/__test/reset");
+  const gewoon = PROFIELEN.find((p) => p.id === "gewoon")!;
+  let groei = "vraag", bij = { wacht: 0, proef: 0, rust: 1, alleen: 30, extra: "" };
+  await page.route(/\/api\/cluster\/profiel(\/\w+)?$/, (r) => r.fulfill({ json: {
+    enabled: true, voorkeur: { profiel: "gewoon", ...gewoon.v, max: null, zelf: false, eisen: {} }, later: [], treden: TREDEN, max: null, grens: { bedrag: null, bevestigd: false },
+    plan: { bedrag: 20, nu: 12, erbij: [], weg: [], servers: [], weer: [], los: [], waarom: [], letOp: [], alles: 20 }, gevolgen: [], vooraf: null, werk: null, terug: false, losgekoppeld: [],
+    verdeling: null, ruimte: "vraag", adresVanzelf: true, sleutels: 1, prijzen: { nagekeken: 1 }, eisen: {}, criteria: [], wegingen: [],
+    bijwerken: bij, bijwerkenLater: true, onderhoud: { stand: "regel", eigen: false, vanProfiel: "regel" },
+    profielen: PROFIELEN.map((p) => ({ ...p, aanrader: !!p.aanrader, bedrag: 20, gehaald: true, kort: [], eisen: {}, bijwerken: PAST_BIJ[p.id], onderhoud: p.id === "veilig" ? "ingrepen" : "regel" })),
+  } }));
+  await page.route("**/api/cluster/groeien/keuze", (r) => {
+    if (r.request().method() === "PUT") groei = r.request().postDataJSON().stand;
+    return r.fulfill({ json: { enabled: true, stand: groei, krimpen: "vraag", anderBetaalt: false, grens: { bedrag: 40, bevestigd: true }, hand: false, profiel: false } });
+  });
+  await page.setViewportSize({ width: 390, height: 780 });
+  await page.goto("/"); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click(); await expect(page.locator("#app")).toBeVisible();
+  await page.goto("/#instellingen/profiel");
+  const root = page.locator('.settings-sec[data-sec="profiel"]');
+  await root.locator("summary", { hasText: "Wat je profiel invult" }).click();
+  await expect(root.locator("summary", { hasText: "Als er iets uitvalt" })).toBeVisible();
+  await expect(root.locator("summary", { hasText: "Bijwerken" })).toBeVisible();
+  await root.locator("summary", { hasText: "Bijwerken" }).click();
+  await expect(root).toContainText("Dit kwam erbij nadat je koos");
+  await expect(root).toContainText("Die gaat niet vanzelf aan");
+  await root.locator("summary", { hasText: "Kosten en verhuizen" }).click();
+  await expect(root.locator("details.fold:not([data-fold])", { hasText: "Kosten en verhuizen" })).toContainText("Verhuizen");
+  await root.locator("summary", { hasText: "Grotere server" }).click();
+  await expect(root.locator('input[name=groei][value=vraag]')).toBeChecked();
+  await root.locator('input[name=groei][value=uit]').check();
+  await root.locator(".os-groei button.primary").click();
+  await expect.poll(() => groei).toBe("uit");
 });
