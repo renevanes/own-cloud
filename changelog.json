@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.398",
+    "date": "2026-12-31",
+    "changes": [
+      "Na een update staat in het menu nieuw bij de weg naar wat er nieuw is. Een knop brengt je erheen, als jij die plek mag openen."
+    ],
+    "plek": [
+      "#instellingen/watnieuw"
+    ]
+  },
+  {
     "version": "1.397",
     "date": "2026-12-31",
     "changes": [
