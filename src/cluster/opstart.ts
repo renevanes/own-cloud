@@ -14,6 +14,8 @@ export const GOED_NA_MS = 3.5 * 60_000;
 
 export interface Loket { poorten: number[]; /** Het terughalen staat stil omdat de schijf te vol is. */ vol: boolean; dicht(): Promise<void> }
 
+const VOLPAGINA = (zin: string) => `<!doctype html><html lang="nl"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta http-equiv="refresh" content="60"><title>Eigen Cloud</title><body style="font:18px/1.5 system-ui,sans-serif;max-width:30em;margin:20vh auto;padding:0 1.5em"><h1 style="font-size:1.4em">Je cloud heeft te weinig ruimte</h1><p>${zin}</p><p lang="en">The disk of your server is too full to bring your data back. Give the server a larger disk at your provider, and it continues by itself. Or restore your cloud on a new server with your recovery sheet.</p></body></html>`;
+
 export async function openLoket(o: { id: string; version: string; clusterPort: number; httpPort: number; goedNaMs?: number }): Promise<Loket> {
   const sinds = Date.now();
   const json = (res: http.ServerResponse, status: number, body: unknown) => {
@@ -21,6 +23,8 @@ export async function openLoket(o: { id: string; version: string; clusterPort: n
     res.end(JSON.stringify(body));
   };
   const nogNiet = { error: "Je cloud haalt je gegevens terug en is zo weer klaar", bezig: "herstel" };
+  // Eén server en geen ruimte: dan komt de cloud niet vanzelf terug, en is dit de enige plek waar je het hoort.
+  const teVol = { error: "De schijf van je server is te vol om je gegevens terug te halen. Geef de server bij je aanbieder een grotere schijf, dan gaat hij vanzelf verder. Of zet je cloud met je herstelblad terug op een nieuwe server.", bezig: "herstel", vol: true };
   const loket: Loket = { poorten: [], vol: false, dicht: async () => {} };
   const cluster = http.createServer((req, res) => {
     req.resume();
@@ -30,7 +34,11 @@ export async function openLoket(o: { id: string; version: string; clusterPort: n
   const web = http.createServer((req, res) => {
     req.resume();
     const goed = req.url === "/healthz" && Date.now() - sinds > (o.goedNaMs ?? GOED_NA_MS);
-    json(res, goed ? 200 : 503, goed ? { ok: true, bezig: "herstel" } : nogNiet);
+    if (!goed && loket.vol && req.method === "GET" && /text\/html/.test(req.headers.accept ?? "")) {
+      res.writeHead(503, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", connection: "close", "retry-after": "60" });
+      return void res.end(VOLPAGINA(teVol.error));
+    }
+    json(res, goed ? 200 : 503, goed ? { ok: true, bezig: "herstel" } : loket.vol ? teVol : nogNiet);
   });
   const open: http.Server[] = [], poorten = loket.poorten;
   for (const [server, poort] of [[cluster, o.clusterPort], [web, o.httpPort]] as const) {

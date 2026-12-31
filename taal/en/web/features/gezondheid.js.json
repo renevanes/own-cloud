@@ -4,6 +4,7 @@
  "Je cloud gaat hier zelf mee verder. Alleen als hierboven staat dat de aanbieder niets aanneemt, kijk je daar of er genoeg tegoed is en of de sleutel nog geldt.": "Your cloud carries on with this by itself. Only if it says above that the provider accepts nothing, check there whether you have enough credit and whether the key is still valid.",
  "Probleem": "Problem",
  "Niet nodig": "Not needed",
+ "Bekijken bij Soorten opslag": "View at Storage types",
  "Je back-up werkt, maar staat op één plek. Zet er bij Beheer een tweede opslagplaats bij, het liefst in een ander land.": "Your backup works, but it is in one place. Add a second storage place at Manage, preferably in another country.",
  "Dit stel je in bij de aanbieder van je server. Het is alleen nodig om zelf mail naar buiten te sturen.": "You set this up with your server's provider. It is only needed to send mail to the outside yourself.",
  "gecontroleerd om {0}": "checked at {0}",
@@ -43,5 +44,6 @@
  "Naar Kosten": "Go to Costs",
  "Naar het postvak": "Go to the mailbox",
  "Naar Bewaking": "Go to Monitoring",
+ "Koppel opslag op een andere plek, het liefst in een ander land. Een bestand dat je opent, staat daarna ook weer op je server.": "Connect storage in another place, preferably in another country. A file you open is then also on your server again.",
  "Op de achtergrond bekijken": "View In the background"
 }

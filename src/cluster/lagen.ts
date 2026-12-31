@@ -185,12 +185,6 @@ export function plekkenVan(lijsten: Lijsten, configs: Map<string, Plek>, rel: st
   });
 }
 
-/** Mag dit bestand van de schijf van de server? Er moeten twee andere kopieën zijn, en minstens één die meteen leest (tenzij iemand zelf diep koos). */
-export function magVanServer(lijsten: Lijsten, rel: string, grootte: number, klein?: number, diep = false) {
-  const k = kopieen(lijsten, rel, grootte, klein);
-  return k.aantal >= 2 && (diep || k.direct >= 1);
-}
-
 /** Wat er verder te weten valt om te kiezen wat er verplaatst. */
 export interface Omstandig {
   nu: number;
