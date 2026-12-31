@@ -111,6 +111,8 @@ export async function maakKleiner(svc: ClusterService, n: NodeRow, keus: { size:
   magBeginnen(svc);
   const g = await kleiner(svc, n, nodig, VERS), k = g.keus;
   if (!k || k.size !== keus.size || k.schijf !== keus.schijf || k.bedrag > keus.bedrag + 0.5) throw fout(409, "De prijzen zijn net veranderd. Bekijk het nog eens.");
+  // Ook vlak voor het begint moet er op de kleinere schijf minstens 30% vrij blijven.
+  if (!k.schijf || k.schijf < nodig) throw fout(409, "Op de kleinere schijf blijft dan te weinig vrij. Bekijk het nog eens.");
   const nu = staat(svc, leesKeuzes(svc)), v = voorkeur(svc), { opslag } = await opslagKosten(svc);
   const nieuw: PlanServer = { kind: "data", provider: n.provider, naam: g.oud.naam, region: n.region!, stad: g.oud.stad, country: g.oud.country, size: k.size, bedrag: k.bedrag, nodeId: null, cpus: k.cpus, ram: k.ram, ...(k.schijf ? { schijf: k.schijf } : {}) };
   const servers = nu.map((s): PlanServer => (s.nodeId === n.id ? nieuw : s));

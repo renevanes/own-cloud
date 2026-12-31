@@ -92,7 +92,8 @@ async function begonnen(svc: ClusterService, v: Krimp, nu: number): Promise<bool
   const was = eerder(svc, v), n = svc.nodes("status = 'ready'").find((x) => x.id === v.server);
   if (!n || !vers(v, nu) || !was?.vooraf || was.vooraf.op > nu || !zoGezegd(was, v) || waaromKrimp(svc, { ...v, tegen: was.tegen }, nu)) return false;
   try {
-    await maakKleiner(svc, n, { ...v.keus!, bedrag: was.vooraf.bedrag }, v.nodig, (uitgave) => { const nog = eerder(svc, v); return nog?.vooraf ? waaromKrimp(svc, { ...v, uitgave, tegen: nog.tegen }, nu)?.reden ?? null : TEGEN; });
+    const ruimte = ((await runtime.ruimtes()) ?? []).find((s) => s.id === n.id)?.ruimte, nodig = ruimte ? Math.max(v.nodig, krimpNodig(ruimte.totaal, ruimte.vrij)) : v.nodig;
+    await maakKleiner(svc, n, { ...v.keus!, bedrag: was.vooraf.bedrag }, nodig, (uitgave) => { const nog = eerder(svc, v); return nog?.vooraf ? waaromKrimp(svc, { ...v, uitgave, tegen: nog.tegen }, nu)?.reden ?? null : TEGEN; });
     return true;
   } catch (e) {
     if ((e as { statusCode?: number }).statusCode !== 409) throw e;
@@ -142,7 +143,8 @@ export function krimpRoutes(app: FastifyInstance, kern: () => ClusterService | n
   });
   app.post<{ Body: { size: string; schijf: number | null; bedrag: number } }>(`${pad}/doen`, { preHandler: requireOwner, schema: { body: object({ size: string(200), schijf: { type: ["number", "null"] }, bedrag: { type: "number" } }, ["size", "schijf", "bedrag"]) } }, async (req) => {
     const { svc, v } = staat(), n = svc.nodes("status = 'ready'").find((x) => x.id === v.server); if (!n) throw fout(409, "Deze server is er niet meer.");
-    try { await maakKleiner(svc, n, req.body, v.nodig); } catch (e) { if ((e as { statusCode?: number }).statusCode === 409) zet(svc, { ...v, ...(await prijs(svc, n, v.nodig).catch(() => ({}))) }); throw e; }
+    const ruimte = ((await runtime.ruimtes()) ?? []).find((s) => s.id === n.id)?.ruimte, nodig = ruimte ? Math.max(v.nodig, krimpNodig(ruimte.totaal, ruimte.vrij)) : v.nodig;
+    try { await maakKleiner(svc, n, req.body, nodig); } catch (e) { if ((e as { statusCode?: number }).statusCode === 409) zet(svc, { ...v, nodig, ...(await prijs(svc, n, nodig).catch(() => ({}))) }); throw e; }
     zet(svc, null); noteer(uid(req), "server-kleiner", { ip: req.ip, ua: req.headers["user-agent"], detail: place(n) });
     return { ok: true };
   });

@@ -69,6 +69,7 @@ test("wie niets koos krijgt een vraag, en pas na 60 dagen ruimte", async () => {
   setSetting("krimpen_ruim", JSON.stringify({ n2: Date.now() - 61 * DAG }));
   await ronde(); const v = await voorstel();
   assert.ok(v?.keus, JSON.stringify(v)); assert.ok(v.scheelt >= 3); assert.equal(v.vooraf, undefined);
+  assert.ok(v.keus.schijf >= Math.ceil(40 / 0.7), "op de kleinere schijf blijft minstens 30% vrij");
   assert.equal(leesKrimp(svc).stand, "vraag"); assert.equal(leesGroei(svc).stand, "vraag");
   assert.deepEqual(taken(), []);
   assert.match(db.prepare("SELECT tekst FROM meldingen WHERE soort = 'cloud.krimpen'").pluck().get() as string, /Er gebeurt niets tot je ja zegt/);
@@ -81,6 +82,9 @@ test("vanzelf kondigt het een dag van tevoren aan, en groter worden blijft zoals
   assert.equal(leesGroei(svc).stand, "vraag");
   setSetting("krimpen_ruim", JSON.stringify({ n2: nu - 61 * DAG }));
   await ronde(nu); const v = await voorstel(); assert.ok(v?.vooraf, JSON.stringify(v));
+  assert.equal(v.vooraf.op, nu + DAG, "een dag van tevoren");
+  assert.ok(v.keus.schijf >= Math.ceil(40 / 0.7), "op de kleinere schijf blijft minstens 30% vrij");
+  assert.match(db.prepare("SELECT tekst FROM meldingen WHERE soort = 'cloud.krimpen' ORDER BY id DESC").pluck().get() as string, /morgen/);
   await ronde(nu + DAG / 2); assert.deepEqual(taken(), []);
   await ronde(nu + DAG + 60_000); assert.equal(taken().length, 1);
   assert.equal(JSON.parse((taken()[0] as { params: string }).params).krimpen.straks > 0, true);
