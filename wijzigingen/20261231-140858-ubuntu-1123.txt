@@ -1,0 +1,2 @@
+Kosten, Opslag en kosten en Profiel tonen hetzelfde bedrag voor je hele cloud.
+Bij Profiel zegt het advies apart wat servers en opslag kosten.

@@ -26,7 +26,7 @@ export function createVerschil({ esc, eur, venster, rekenen, bewaar }) {
       <div class="row wrap"><span class="grow"></span><button type="button" class="ghost" data-dicht>Annuleren</button><button type="button" class="primary" data-ja>Terugzetten</button></div>`);
     const ja = d.querySelector("[data-ja]"), err = d.querySelector(".error"), prijs = d.querySelector("[data-prijs]");
     ja.onclick = async () => { ja.disabled = true; try { await bewaar(nieuw); d.close(); } catch (e) { err.textContent = e.message; ja.disabled = false; } };
-    try { const { plan } = await rekenen(nieuw); prijs.innerHTML = plan ? `<b>Ongeveer ${eur(plan.bedrag)} per maand</b>, nu ${eur(plan.nu)}` : "Hierbij past er geen enkele server. Verhoog je grens, of kies ruimer."; }
+    try { const { plan } = await rekenen(nieuw); prijs.innerHTML = plan ? `<b>Ongeveer ${eur(plan.bedrag)} per maand voor servers en opslag</b>, nu ${eur(plan.nu)}` : "Hierbij past er geen enkele server. Verhoog je grens, of kies ruimer."; }
     catch (e) { prijs.textContent = ""; err.textContent = e.message; }
   }
   return { html, vraag };

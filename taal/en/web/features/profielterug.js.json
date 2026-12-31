@@ -6,5 +6,6 @@
  "Dit gaat meteen in.": "This takes effect at once.",
  "Dit gaat meteen in: {0}. {1}": "This takes effect at once: {0}. {1}",
  "Dit kwam erbij nadat je je profiel koos.": "This was added after you chose your profile.",
- "Terugzetten: {0}": "Put back: {0}"
+ "Terugzetten: {0}": "Put back: {0}",
+ "<b>Ongeveer {0} per maand voor servers en opslag</b>, nu {1}": "<b>About {0} per month for servers and storage</b>, now {1}"
 }
