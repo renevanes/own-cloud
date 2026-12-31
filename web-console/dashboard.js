@@ -95,7 +95,7 @@ async function renderKosten(msg) {
     p.storage === 0 && !p.bytes ? "" : `opslag ${part(p.storage)}${p.bytes ? ` (${mbStr(p.bytes)})` : ""}`,
   ].filter(Boolean).join(" · ");
   box.innerHTML = `<h2>Kosten</h2>
-    <p class="muted" style="margin-top:0"><small>Geschat per maand, met de prijslijsten van de aanbieders. Verkeer naar buiten, oude versies en btw tellen hier niet mee; in de app staan ze bij Kosten. Opslag gemeten om ${time(k.updatedAt)}.</small></p>
+    <p class="muted" style="margin-top:0"><small>Servers en opslag, geschat per maand. Wat deze maand gaat kosten, met wat al gebruikt is, staat in de app bij Kosten. Opslag gemeten om ${time(k.updatedAt)}.</small></p>
     ${k.sleeping ? `<p class="note">Je cloud slaapt: de servers kosten nu niets, de opslag wel.</p>` : ""}
     ${k.overBudget ? `<p class="note warn">De geschatte kosten (${eur(k.total)}) zijn hoger dan je budget van ${eur(k.budget)} per maand.</p>` : ""}
     <ul class="items">${k.providers.length ? k.providers.map((p) => `<li><span class="flag">${FLAGS[home(p.id)] ?? icoon("bon")}</span><b>${esc(p.name)}</b><span class="sub">${esc(sub(p))}</span><span class="end">${eur(p.total)}</span></li>`).join("") : `<li><span></span><span class="muted">Nog niets dat geld kost</span></li>`}

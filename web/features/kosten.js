@@ -23,7 +23,7 @@ export function createKosten({ api, esc, section, houdBij }) {
 
   const regel = (naam, sub, rechts, extra = "") => `<li><span class="grow">${naam}${sub ? `<small>${sub}</small>` : ""}</span><b class="kosten-bedrag">${rechts}</b>${extra}</li>`;
   const meter = (b, budget, niveau, wat) => `<div class="kosten-meter ${niveau}" role="meter" aria-label="Deel van ${wat}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.min(100, Math.round((b / budget) * 100))}"><i style="width:${Math.min(100, (b / budget) * 100)}%"></i></div>`;
-  const kop = (k, wat) => `<div class="kosten-kop"><p><b>${eur(k.bedrag)}</b> ${!k.aanbieders?.length ? "per maand" : k.btw ? "per maand, met btw" : "per maand, zonder btw"}</p>${k.budget != null ? `${meter(k.bedrag, k.budget, k.niveau, wat)}<p class="${k.niveau === "over" ? "error" : "muted"}">${k.niveau === "over" ? `${eur(k.bedrag - k.budget)} boven ${wat} van ${eur(k.budget)}` : `Nog ${eur(k.budget - k.bedrag)} over van ${wat} van ${eur(k.budget)}`}</p>` : ""}`;
+  const kop = (k, wat) => `<div class="kosten-kop"><p><b>${eur(k.gaatKosten ?? k.bedrag)}</b> ${!k.aanbieders?.length ? "per maand" : k.btw ? "per maand, met btw" : "per maand, zonder btw"}</p>${k.eigenaar ? `<p>Deze maand gaat dit ongeveer kosten.</p>${k.alGebruikt != null ? `<p class="muted">${k.alGebruiktGeschat ? `Al gebruikt, ongeveer ${eur(k.alGebruikt)}` : `Al gebruikt: ${eur(k.alGebruikt)}`}</p>` : ""}${k.leidt ? `<p class="muted">De aanbieder geeft een hoger bedrag. Dat gaat voor. Het is van je hele account daar.</p>` : ""}` : ""}${k.budget != null ? `${meter(k.bedrag, k.budget, k.niveau, wat)}<p class="${k.niveau === "over" ? "error" : "muted"}">${k.niveau === "over" ? `${eur(k.bedrag - k.budget)} boven ${wat} van ${eur(k.budget)}` : `Nog ${eur(k.budget - k.bedrag)} over van ${wat} van ${eur(k.budget)}`}</p>` : ""}`;
   const namen = (l) => l.map(esc).join(" en ");
   /** Waar het bedrag van een maand vandaan komt. */
   const herkomst = (m) => (m.van?.length ? (m.geschat.length ? `Volgens ${namen(m.van)}. De rest rekende je cloud uit.` : `Volgens ${namen(m.van)}`) : m.geschat?.length ? "Uitgerekend door je cloud" : m.verbruikt != null ? "Verbruik volgens je aanbieder" : "Geschat");
@@ -43,6 +43,8 @@ export function createKosten({ api, esc, section, houdBij }) {
       <h3>Per aanbieder</h3>
       ${k.aanbieders.length ? `<ul class="feature-list">${k.aanbieders.map((a) => regel(esc(a.naam), [esc(deel(a)), a.verbruikt != null ? `deze maand verbruikt ${eur(a.verbruikt)}` : a.totNu ? `deze maand ongeveer ${eur(a.totNu)}, uitgerekend` : "", a.tegoed != null ? `tegoed ${eur(a.tegoed)}${a.dagen != null ? `, genoeg voor ${dagen(a.dagen)}` : ""}` : ""].filter(Boolean).join("<br>"), eur(a.bedrag), `<button type="button" class="ghost" data-aanbieder="${esc(a.id)}" aria-label="Verbruik bij ${esc(a.naam)}">Verbruik</button>`)).join("")}</ul>
       <p class="muted">Rechts staat een hele maand, geschat met de <a href="#instellingen/prijzen">prijzen</a> van de aanbieder. Het verbruik geldt voor je hele account daar.</p>` : `<p class="muted">${k.cluster ? "De kosten zijn nog niet bekend. Kijk over een kwartier nog eens." : "Deze cloud draait niet bij een aanbieder die we kennen. Zet wat je betaalt bij Vaste kosten."}</p>`}
+      ${k.soorten ? `<h3>Wat deze maand kost</h3><ul class="feature-list">${k.soorten.map((s) => regel(esc(s.naam), esc(s.hoe), s.bedrag == null ? "Onbekend" : eur(s.bedrag), s.regels?.length ? `<button type="button" class="ghost" data-soort="${esc(s.id)}" aria-label="${esc(s.naam)} per stuk">Bekijk</button>` : "")).join("")}</ul>` : ""}
+      ${k.onbekend?.length ? `<h3>Nog niet bekend</h3><ul class="feature-list">${k.onbekend.map((x) => `<li><span class="grow">${esc(x.wat)}<small>${esc(x.doen)}</small></span></li>`).join("")}</ul>` : ""}
       ${k.delen ? `<h3>Wat er meetelt</h3>${meetelt(k, { regel, eur })}` : ""}
       <h3>Per persoon</h3>
       <ul class="feature-list">${k.gebruikers.map((u) => regel(esc(u.name), `${bytes(u.bytes)} bewaard${u.budget != null ? `, <span class="${u.niveau === "over" ? "error" : ""}">budget ${eur(u.budget)}</span>` : ""}`, eur(u.totaal), `<button type="button" class="ghost" data-budget="${u.id}" aria-label="Budget voor ${esc(u.name)}">Budget</button>`)).join("")}</ul>
@@ -65,7 +67,15 @@ export function createKosten({ api, esc, section, houdBij }) {
     root.querySelectorAll("[data-weg]").forEach((b) => { b.onclick = () => save({ posten: k.posten.filter((_, i) => i !== Number(b.dataset.weg)) }, "Weggehaald.").catch(status); });
     root.querySelectorAll("[data-delen]").forEach((b) => { b.onclick = () => (b.dataset.delen === "btw" ? btwVenster(k, save) : verkeerVenster(k, { regel, eur, esc })); });
     root.querySelectorAll("[data-aanbieder]").forEach((b) => { b.onclick = () => void verbruik(b.dataset.aanbieder); });
+    root.querySelectorAll("[data-soort]").forEach((b) => { b.onclick = () => soort(k.soorten.find((s) => s.id === b.dataset.soort)); });
     root.querySelectorAll("[data-budget]").forEach((b) => { b.onclick = () => persoon(k.gebruikers.find((u) => u.id === Number(b.dataset.budget)), save); });
+  }
+
+  /** Eén soort, met elke server of opslagplek en hoe het bedrag bekend is. */
+  function soort(s) {
+    const dialog = document.createElement("dialog"); dialog.className = "dlg files-dlg"; document.body.append(dialog); dialog.onclose = () => dialog.remove();
+    dialog.innerHTML = `<h3>${esc(s.naam)}</h3><ul class="feature-list">${s.regels.map((r) => regel(esc(r.naam), esc(r.hoeTekst), r.maand == null ? "Onbekend" : eur(r.maand))).join("")}</ul><p class="muted">Samen ${s.bedrag == null ? "onbekend" : eur(s.bedrag)}. De dagen komen later.</p><div class="row"><span class="grow"></span><button type="button" class="ghost">Sluiten</button></div>`;
+    dialog.querySelector(".ghost").onclick = () => dialog.close(); dialog.showModal();
   }
 
   /** Wat er bij één aanbieder verbruikt is, per maand en per soort, of waarom dat er niet is. */

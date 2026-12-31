@@ -43,7 +43,8 @@ test("niveau en tegoed", () => {
 test("de eigenaar ziet alles, met vaste kosten en budget; verkeerde invoer wordt geweigerd", async () => {
   ok(await call("PUT", "/api/kosten", { budget: 25.5, posten: [{ naam: " Domein ", bedrag: 12, per: "jaar" }, { naam: "Extra", bedrag: 1.5, per: "maand" }] }));
   const o = ok(await call("GET", "/api/kosten"));
-  assert.deepEqual([o.bedrag, o.vast, o.verbruikt, o.budget, o.niveau, o.compleet], [20.5, 2.5, 4.5, 25.5, "bijna", true]);
+  assert.deepEqual([o.bedrag, o.gaatKosten, o.alGebruikt, o.vast, o.verbruikt, o.budget, o.niveau, o.compleet, o.leidt], [20.5, 20.5, 7, 2.5, 4.5, 25.5, "bijna", true, false]);
+  assert.equal(o.onbekend.some((x: { doen: string }) => x.doen.includes("facturen")), true);
   assert.deepEqual(o.posten.map((p: any) => p.naam), ["Domein", "Extra"]);
   assert.deepEqual([o.aanbieders[0].tegoed, o.aanbieders[0].dagen], [30, 50]);
   assert.equal(Math.round(o.gebruikers.reduce((a: number, u: any) => a + u.totaal, 0) * 100) / 100, 20.5);
@@ -52,7 +53,8 @@ test("de eigenaar ziet alles, met vaste kosten en budget; verkeerde invoer wordt
   assert.equal(ok(await call("GET", "/api/kosten")).budget, null);
   // Al meer verbruikt dan een hele maand hoort te kosten: dat telt.
   k.kostenBron.stand = async () => stand({ providers: [{ ...basis().providers[0], spent: 40 }] });
-  assert.equal(ok(await call("GET", "/api/kosten")).bedrag, 42.5);
+  const hoger = ok(await call("GET", "/api/kosten"));
+  assert.equal(hoger.bedrag, 42.5); assert.equal(hoger.leidt, true);
 });
 
 test("btw: bij alles van aanbieders, niet bij vaste kosten en tegoed; bewaren gebeurt zonder", async () => {

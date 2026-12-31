@@ -7,13 +7,14 @@ import { leesKosten } from "../klassekosten.js";
 import { aanbieder, laagVan, telOp } from "../lagen.js";
 import { TOON, lijst, ophaalPrijs, prijsBij, serverPrijs } from "../prijzen.js";
 import { nuDubbel } from "../dubbel.js";
-import { bewaarDag } from "../kostendag.js";
+import { bewaarDag, opslagMaand } from "../kostendag.js";
 import { schijfExtra, STANDAARD } from "../schijfmaat.js";
 import { tijdelijkeKosten } from "../tijdelijk.js";
 import { achtergebleven } from "../onderdelen/prijs.js";
 import { verkeerErbij, verkeerNu } from "../verkeerstand.js";
 import { ditVerbruik, maandTotaal, schat } from "../verbruik.js";
-import { type Stand } from "../../kosten.js";
+import { type Kostenregel, type Stand } from "../../kosten.js";
+import { place } from "../places.js";
 import { maat, nodeInfos } from "../updates.js";
 import type { ClusterService } from "../service.js";
 
@@ -123,7 +124,17 @@ export async function refreshCosts(cluster: ClusterService, vers = false) {
     const { spent, balance, uitleg } = await ditVerbruik(cluster, p.id, vers ? 60e3 : 3600e3, now);
     return { ...p, spent, balance, uitleg: uitleg ?? null, totNu: spent ?? schat(cluster, p, alle.filter((s) => s.provider === p.id), now) };
   }));
-  cluster.costs = { delen, providers, total: e.total, complete: e.complete && !delen.schijfOnbekend, sleeping: cluster.getSetting("cluster_mode") === "sleeping", at: now };
+  const eigenPrijs = (() => { try { return JSON.parse(cluster.getSetting("cost_servers") || "{}") as Record<string, number>; } catch { return {}; } })();
+  const opslag = opslagMaand(stores);
+  const regels: Kostenregel[] = [
+    ...servers.map((n) => {
+      const node = nodes.find((x) => x.id === n.id);
+      const sleutel = node ? `${node.provider}/${node.region}/${node.size}` : "";
+      return { soort: "server" as const, id: n.id, naam: node ? place(node) : n.id, aanbieder: n.provider, maand: n.monthly, hoe: n.monthly === null ? "onbekend" as const : sleutel && eigenPrijs[sleutel] != null ? "eigen" as const : "prijslijst" as const };
+    }),
+    ...stores.map((s) => ({ soort: "opslag" as const, id: s.name, naam: s.name, aanbieder: s.provider ?? s.name, maand: opslag.get(s.name) ?? null, hoe: opslag.get(s.name) == null ? "onbekend" as const : "gemeten" as const, bytes: s.bytes })),
+  ];
+  cluster.costs = { delen, providers, total: e.total, complete: e.complete && !delen.schijfOnbekend, sleeping: cluster.getSetting("cluster_mode") === "sleeping", at: now, regels };
   onthoudSchijfMeer(cluster, servers);
   bewaarDag(cluster, servers, stores, now);
   return cluster.costs;
