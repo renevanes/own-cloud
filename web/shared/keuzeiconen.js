@@ -146,7 +146,7 @@ export const TEKENS = {
   lamp: ["Advies", "Verbeterpunten", "Voorstel"],
   regels: ["Regel", "Mag dit", "Waar mag het bij?", "Beleid en taken", "Melding uit een regel", "Als alles klopt wat je invult", "Wat altijd vast staat", "Beleid en afspraken", "Wanneer iets naar het archief mag"],
   instellingen: ["Zelf kiezen", "Jouw keuze", "Gewoon", "Wat geldt er?", "Instellingen", "Beheer van de cloud", "Zelf kiezen per handeling", "Instellen"],
-  vink: ["In gebruik", "Nagekeken per aanbieder", "Alles", "Wat je nu gebruikt", "Voor je geregeld", "Eerder beslist", "Ik heb dit gelezen en ik onderteken het", "Meer dan één keuze mag", "Staat klaar, jij keurt goed", "Al nagekeken", "Dit mag je", "Wat er is nagekeken"],
+  vink: ["In gebruik", "Nagekeken per aanbieder", "Alles", "Wat je nu gebruikt", "Voor je geregeld", "Eerder beslist", "Ik heb dit gelezen en ik onderteken het", "Meer dan één keuze mag", "Staat klaar, jij keurt goed", "Al nagekeken", "Dit mag je", "Wat er is nagekeken", "Wat je houdt"],
   plus: ["Toevoegen", "Postvak toevoegen", "Ook wat er later bij komt", "Nog niet ingesteld"],
   zoek: ["Ontdekken", "Laat zien", "Kijken", "Recent gezocht", "Vanzelf zoeken naar"],
   logboek: ["Wat er gebeurde", "Bekijk wat erin staat", "Wat er verandert", "Wat je zelf nog doorgeeft", "Register van verwerkingen", "Verwerkingen", "Logboek", "Wie koos wat", "Wat er namens jou gebeurde", "Geblokkeerde bezoekers", "Eerdere updates", "Verslagen van andere mailservers"],

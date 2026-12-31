@@ -90,6 +90,14 @@ test("profiel op de telefoon: kiezen na een voorbeeld, bijstellen en doorvoeren"
   await dlg.locator(".seg label", { hasText: "Servers" }).click(); await expect(schuif("ruimte")).toHaveValue("2"); await expect(prijs).toContainText("per maand"); await dlg.locator("[data-dicht]").click(); await expect(dlg).toHaveCount(0); expect(v.profiel).toBe("gewoon");
   await root.locator("summary", { hasText: "Advies" }).click();
 
+  // Wisselen houdt aan wat aangevinkt is. Alles staat eerst aan.
+  await root.locator("[data-bijstellen]").click(); await dlg.locator(".seg label", { hasText: "Kosten" }).click(); await schuif("rust").fill("2"); await dlg.locator(".primary").click(); await expect(dlg).toHaveCount(0);
+  await root.locator("summary", { hasText: "Kies een profiel" }).click(); await root.locator('[data-profiel="veilig"]').click();
+  const houd = dlg.locator("[data-houd=rust]"); await expect(houd).toBeChecked(); await expect(dlg).toContainText("Meteen na Kiezen"); await expect(dlg).toContainText("Pas als je op Nu doorvoeren tikt"); await shot("wisselen");
+  await dlg.locator("[data-kies]").click(); await expect(dlg).toHaveCount(0); expect([v.profiel, v.rust, v.max]).toEqual(["veilig", 2, 45.5]);
+  await root.locator("summary", { hasText: "Kies een profiel" }).click(); await root.locator('[data-profiel="gewoon"]').click(); await dlg.locator("[data-houd=rust]").uncheck(); await dlg.locator("[data-kies]").click(); await expect(dlg).toHaveCount(0);
+  expect([v.profiel, v.rust, v.max]).toEqual(["gewoon", 1, 45.5]);
+
   // Je cloud mag het zelf, maar wacht: dan staat er waarom, en wat het eenmalig kost.
   wacht = "Je hebt je grens per maand nog niet bevestigd. Tot dan beslis jij."; v = { ...v, zelf: true }; await page.reload();
   await expect(root).toContainText("Dit gaat niet vanzelf. Je hebt je grens per maand nog niet bevestigd."); await expect(root.locator('.note a[href="#instellingen/kosten"]')).toBeVisible(); await expect(root).toContainText("Met verkeer, vaste kosten en btw:");

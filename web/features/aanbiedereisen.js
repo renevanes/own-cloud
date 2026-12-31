@@ -45,7 +45,12 @@ export function createEisen({ api, esc, venster }) {
     for (const s of velden) s.onchange = () => { waarden[s.name] = Number(s.value); teken(); reken(); };
     d.querySelectorAll("[data-terugnaar]").forEach((b) => { b.onclick = () => { const { terugnaar: id } = b.dataset; waarden[id] = bij.eisen[id]; teken(); reken(); velden.find((s) => s.name === id).focus(); }; });
     terug.onclick = () => { waarden = { ...bij.eisen }; teken(); reken(); };
-    if (profielen) form.elements.profiel.onchange = (e) => { bij = profielen.find((p) => p.id === e.target.value); waarden = { ...bij.eisen }; teken(); reken(); };
+    if (profielen) form.elements.profiel.onchange = (e) => {
+      const vorige = bij; bij = profielen.find((p) => p.id === e.target.value);
+      const houden = new Set(criteria.filter((c) => c.id in waarden && waarden[c.id] !== vorige.eisen[c.id]).map((c) => c.id));
+      waarden = { ...bij.eisen, ...Object.fromEntries([...houden].map((id) => [id, waarden[id]])) };
+      teken(); reken();
+    };
     form.onsubmit = async (e) => {
       e.preventDefault(); const knop = form.querySelector(".primary"); knop.disabled = true;
       try { await bewaar({ profiel: bij.id, ...naarKeuze(waarden) }); d.close(); } catch (x) { err.textContent = x.message; knop.disabled = false; }

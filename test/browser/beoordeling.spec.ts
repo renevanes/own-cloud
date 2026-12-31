@@ -13,7 +13,9 @@ async function begin(page: any, request: any, w: { beheerd?: boolean; voorkeur?:
     if (url.endsWith("toets/voorbeeld")) return r.continue();
     if (url.endsWith("oordeel")) { const id = url.split("/").at(-2)!; if (body.cijfer) st.zelf[id] = body.cijfer; else delete st.zelf[id]; return r.fulfill({ json: { ok: true } }); }
     if (body) { st.gestuurd.push([r.request().method(), url.replace(/^.*\/cluster\//, ""), body]); if (url.endsWith("toets")) st.keuze = body; else st.voorkeur = body; return r.fulfill({ json: { ok: true } }); }
-    const j = await (await r.fetch()).json();
+    // Een verzoek dat de pagina al losliet, mag de proef niet laten vallen.
+    let j: any;
+    try { j = await (await r.fetch()).json(); } catch (e) { if (/disposed|closed/i.test(String(e))) return; throw e; }
     if (!url.endsWith("toets")) { const id = url.split("/").at(-1)!; return r.fulfill({ json: { ...j, wijzigen: true, criteria: j.criteria.map((c: any) => (c.id === "security" && st.zelf[id] ? { ...c, cijfer: st.zelf[id], telt: st.zelf[id], zelf: true, eigen: { cijfer: st.zelf[id], sinds: Date.now() } } : c)) } }); }
     const p = j.profielen.find((x: any) => x.id === st.voorkeur?.profiel), eisen = p && { ...p.eisen, ...(st.voorkeur.eisen ?? {}) };
     return r.fulfill({ json: { ...j, enabled: true, beheerd: !!w.beheerd, ...st.keuze, voorkeur: st.voorkeur, eisen, aanbieders: j.aanbieders.map((a: any) => ({ ...a, mist: eisen?.security >= 3 && ["zwak", "onbekend"].includes(st.zelf[a.id] ?? a.cijfers.security.cijfer) || eisen?.security === 4 && (st.zelf[a.id] ?? a.cijfers.security.cijfer) !== "goed" ? ["security"] : [] })),
