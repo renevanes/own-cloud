@@ -25,6 +25,7 @@ import { naarAppRoutes } from "./naarapp.js";
 import { cloudRoutes } from "./clouds.js";
 import { aanbiederRoutes } from "./aanbiederroutes.js";
 import { zelfLijst } from "./aanbiedereigen.js";
+import { groeiRoutes } from "./groeivoorstel.js";
 import { profielRoutes } from "./profiel.js";
 import { soortenRoutes } from "./soortenroutes.js";
 import { onderdelenRoutes } from "./onderdelen/routes.js";
@@ -73,7 +74,7 @@ export function clusterRoutes(app: FastifyInstance) {
 
   cloudRoutes(app, () => svc);
   aanbiederRoutes(app, () => svc);
-  profielRoutes(app, () => svc);
+  profielRoutes(app, () => svc); groeiRoutes(app, () => svc);
   soortenRoutes(app, () => svc);
   onderdelenRoutes(app, () => svc);
   prijzenRoutes(app, () => svc);

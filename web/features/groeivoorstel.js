@@ -1,0 +1,61 @@
+import { bytes } from "/shared/weergave.js";
+import { icoon } from "/shared/iconen.js";
+import { onderdeelLink } from "/shared/onderdeellink.js";
+import { melding } from "./melding.js";
+import { eur } from "./profielschuiven.js";
+
+/**
+ * Bovenaan Opslag: het voorstel om een server groter te maken voor hij vol is (src/cluster/groeivoorstel.ts). Doen laat eerst zien wat er gebeurt en
+ * wat het kost; pas daarna begint er iets.
+ */
+const PAD = "/api/cluster/groeien", nf = (n) => Number(n).toLocaleString("nl-NL");
+const maat = (k) => [`${nf(k.cpus)} vCPU`, `${nf(k.ram)} GB geheugen`, `${nf(Math.round(k.schijf))} GB schijf`].join(", ");
+
+export function maakGroeivoorstel({ api, esc, teken }) {
+  let v = null, gezien = false;
+  const wanneer = (server) => (v.dagen < 1 ? `${server} is bijna vol.` : v.dagen < 2 ? `${server} is over ongeveer een dag vol.` : `${server} is over ongeveer ${v.dagen} dagen vol.`);
+  const kost = () => (!v.keus ? "Op de plek van deze server is er geen grotere. Bij Andere mogelijkheden zie je wat wel kan." : v.extra === null ? `Een grotere server kost ongeveer ${eur(v.keus.bedrag)} per maand.`
+    : v.extra > 0 ? `Een grotere schijf kost ongeveer ${eur(v.extra)} per maand extra.` : "Een grotere schijf kost niets extra.");
+  const boven = () => (v.boven ? `<p>Je hele cloud kost dan ongeveer ${eur(v.boven.totaal)} per maand. Dat is meer dan je grens van ${eur(v.boven.grens)}.</p>` : "");
+  function html() {
+    if (!v) return "";
+    if (v.later > Date.now()) return `<div class="note groei" data-nofold><p>Je cloud vraagt op ${new Date(v.later).toLocaleDateString("nl-NL", { day: "numeric", month: "long" })} opnieuw of er een grotere schijf mag komen.</p><div class="row wrap"><button type="button" class="ghost" data-groei="open">Nu bekijken</button></div></div>`;
+    return `<div class="note groei" data-nofold><p><b>Je cloud heeft binnenkort meer ruimte nodig</b></p><p>${wanneer(`<a href="${onderdeelLink(v.server)}">${esc(v.naam)}</a>`)} ${kost()}</p>${boven()}
+      <div class="row wrap">${v.keus ? `<button type="button" class="primary" data-groei="doen">Doen</button>` : ""}<button type="button" class="ghost" data-groei="later">Later</button><button type="button" class="ghost" data-groei="anders">Andere mogelijkheden</button></div></div>`;
+  }
+  function venster(inhoud) {
+    const d = document.createElement("dialog"); d.className = "dlg files-dlg clouds-dlg"; d.innerHTML = inhoud; document.body.append(d); d.onclose = () => d.remove();
+    d.querySelector("[data-dicht]").onclick = () => d.close(); d.addEventListener("click", (e) => { if (e.target.closest('a[href^="#"]')) d.close(); });
+    d.showModal(); return d;
+  }
+  const DOE = {
+    open: () => { v = { ...v, later: 0 }; teken(); },
+    later: async () => { await api(`${PAD}/later`, { method: "POST", body: {} }); await haal(); melding("Je cloud vraagt het later opnieuw."); },
+    anders: () => {
+      const rij = (icon, href, naam, uitleg) => `<li><a class="meer-row" href="${href}">${icoon(icon)}<span class="grow">${naam}<small>${uitleg}</small></span>${icoon("rechts", "chev")}</a></li>`;
+      venster(`<h3>Andere mogelijkheden</h3><ul class="meer-group">${rij("opslag", "#instellingen/opslagsoorten", "Grote oude bestanden verplaatsen", v.eraf ? `Er kan ongeveer ${bytes(v.eraf)} van deze server af. Dat kost niets extra.` : "Ze staan dan alleen in je opslag, niet meer op je server.")}
+        ${rij("server", onderdeelLink(v.server), "Een andere grootte kiezen", "Je ziet alle groottes op deze plek met hun prijs.")}${rij("kaart", "#instellingen/profiel", "Een andere plek kiezen", "Bij Profiel zie je welke servers groot genoeg zijn.")}</ul>
+        <p class="muted">Opruimen kan ook. Dat staat op dit scherm onder Opruimen.</p><div class="row"><span class="grow"></span><button type="button" class="ghost" data-dicht>Sluiten</button></div>`);
+    },
+    doen: () => {
+      const dicht = `<div class="row"><span class="grow"></span><button type="button" class="ghost" data-dicht>Sluiten</button></div>`;
+      if (v.hand && !v.domein) return venster(`<h3>Grotere schijf</h3><p>Je cloud heeft nog geen eigen domein. Gaat deze server weg, dan is je cloud niet te vinden. Stel eerst een domein in.</p>${dicht}`);
+      const d = venster(`<h3>Grotere schijf</h3><p><b>${esc(maat(v.keus))}</b></p><p>Deze server kost ongeveer ${eur(v.keus.bedrag)} per maand.${v.nu.bedrag === null ? "" : ` Nu betaal je ${eur(v.nu.bedrag)}.`}</p>${boven()}
+        <p>Je cloud maakt een nieuwe server op dezelfde plek en zet daar alles op. Pas als dat klopt en je back-up getest is, gaat de oude weg. Zolang het duurt, betaal je voor allebei.</p>
+        <details class="fold"><summary>Meer hierover</summary><p>Je cloud blijft werken. Het IP-adres verandert. Dertig dagen lang kun je het terugdraaien bij Profiel. Past je cloud zich vanzelf aan je profiel aan, dan gaat dat uit.</p></details>
+        ${v.hand ? `<p class="note">Je houdt je DNS zelf bij. Je cloud zegt straks bij Profiel welk adres je moet aanpassen.</p>` : ""}<p class="error" role="alert"></p>
+        <div class="row"><span class="grow"></span><button type="button" class="ghost" data-dicht>Annuleren</button><button type="button" class="primary" data-ja>Grotere schijf nemen</button></div>`), ja = d.querySelector("[data-ja]");
+      ja.onclick = async () => {
+        ja.disabled = true; const { size, schijf, bedrag } = v.keus;
+        try { await api(`${PAD}/doen`, { method: "POST", body: { size, schijf, bedrag } }); d.close(); v = null; teken(); melding("Je cloud maakt de grotere server. Bij Profiel zie je hoe ver het is."); }
+        // Veranderde de prijs, dan staat de nieuwe achter dit venster al klaar. Vanuit hier nog eens tikken zou de oude sturen.
+        catch (e) { d.querySelector(".error").textContent = e.message; await haal(); }
+      };
+    },
+  };
+  /** Zonder voorstel, of als het nu niet te vragen is, staat er niets. */
+  async function haal() { try { v = (await api(PAD)).voorstel; } catch { v = null; } teken(); }
+  /** Staat er voor het eerst een voorstel dat om een keuze vraagt? */
+  const nieuw = () => !gezien && !!v && !(v.later > Date.now()) && (gezien = true);
+  return { html, haal, nieuw, tik: (wat) => DOE[wat]() };
+}

@@ -6,6 +6,7 @@
 import { onderdeelLink } from "/shared/onderdeellink.js";
 import { bytes, tijd } from "/shared/weergave.js";
 import { foldSections, phoneScreen } from "./fold.js";
+import { maakGroeivoorstel } from "./groeivoorstel.js";
 
 const NAAM = {
   mail: ["Mail", "Berichten met hun bijlagen"], postvakken: ["Extra postvakken", "Mail in de andere postvakken waar je in kunt"], fotos: ["Foto's", ""], videos: ["Video's", ""], bestanden: ["Bestanden", ""], versies: ["Oude versies van bestanden", ""], kluis: ["Kluis", ""], appbackups: ["Back-ups van andere apps", "Ook wat ze de laatste 30 dagen opruimden"],
@@ -33,13 +34,14 @@ const LAAT_ZIEN = { "": "Alles", mail: "Mail", videos: "Video's", bestanden: "Be
 const SOORT = { mail: "Mail", fotos: "Foto of video", bestanden: "Bestand" };
 const getal = (n) => Number(n).toLocaleString("nl-NL");
 const deel = (n, van) => { const p = van > 0 ? (n / van) * 100 : 0; return p > 0 && p < 1 ? "<1%" : `${Math.round(p)}%`; };
-const PER_KEER = 6, GROOTSTE = 3, KRAP = 0.2;
+const WAAR = "Waar het aan opgaat", PER_KEER = 6, GROOTSTE = 3, KRAP = 0.2;
 
 export function createOpslaggebruik({ api, esc, section, openers, melding, reloadMail, photosChanged, houdBij }) {
-  const root = section("opslaggebruik", "Opslag"), fold = { open: "Waar het aan opgaat" };
+  const root = section("opslaggebruik", "Opslag"), fold = { open: WAAR };
   let o = null, groot = null, dubbel = null, toon = PER_KEER, beurt = 0, soort = "", meer = false;
   /** De schijf van elke server; null zolang we die nog niet weten. `gekozen` is de server waar je naar kijkt. */
   let cloud = null, gekozen = null, fout = "";
+  const groei = maakGroeivoorstel({ api, esc, teken: () => { if (groei.nieuw() && !doel() && fold.open === WAAR) fold.open = null; if (o) teken(); } }); // het voorstel gaat voor: anders wordt het scherm te lang
   const $ = (s) => root.querySelector(s), doel = () => { try { return decodeURIComponent(location.hash.split("/")[2] ?? "") || null; } catch { return null; } };
 
   /** Eén regel per onderdeel: naam, hoeveel, welk deel, en een balk die dat deel laat zien. Op de telefoon klappen de kleine onderdelen dicht. */
@@ -128,7 +130,7 @@ export function createOpslaggebruik({ api, esc, section, openers, melding, reloa
 
   function teken() {
     const som = o.delen.reduce((n, d) => n + d.bytes, 0), eigen = () => (o.delen.length ? balken(o.delen) : `<p class="muted">Je hebt nog niets bewaard.</p>`), kan = kansen().reduce((n, x) => n + (x.wis ? x.bytes : 0), 0);
-    root.innerHTML = `<h2>Opslag</h2>${kop()}
+    root.innerHTML = `<h2>Opslag</h2>${kop()}${groei.html()}
       <h3>Waar het aan opgaat</h3>${o.schijf ? opServer() : eigen()}
       <h3 data-state="${bytes(kan)}">Opruimen</h3>${opruimen()}
       <h3 data-state="${bytes(o.dubbel.bytes)}">Dubbele bestanden</h3>${dubbelen()}
@@ -143,9 +145,10 @@ export function createOpslaggebruik({ api, esc, section, openers, melding, reloa
     const k = e.target.closest("button"); if (!k) return;
     const { wis, dubbel: sha, open, weg, server, nalopen } = k.dataset;
     try {
+      if (k.dataset.groei) return await groei.tik(k.dataset.groei);
       if (k.hasAttribute("data-meer")) { toon += 12; return teken(); }
       if (k.hasAttribute("data-meerkansen")) { meer = true; return teken(); }
-      if (server !== undefined) { gekozen = server; fold.open = "Waar het aan opgaat"; teken(); root.querySelector(`[data-server="${CSS.escape(server)}"]`)?.focus(); return; }
+      if (server !== undefined) { gekozen = server; fold.open = WAAR; teken(); root.querySelector(`[data-server="${CSS.escape(server)}"]`)?.focus(); return; }
       if (nalopen) { fold.open = "Grootste eerst"; await kiesSoort(nalopen); $("[data-soort]")?.scrollIntoView({ block: "center" }); return; }
       if (open !== undefined) return await openen(groot[open]);
       if (wis) {
@@ -191,13 +194,13 @@ export function createOpslaggebruik({ api, esc, section, openers, melding, reloa
     try {
       const nieuw = await api(`/api/opslag${vers ? "?vers=1" : ""}`); if (mijn !== beurt) return;
       o = nieuw; teken();
-      void haalServers(vers);
+      void haalServers(vers); if (o.cluster && o.schijf) void groei.haal();
       const [g, d] = await Promise.all([haalGroot(), o.dubbel.aantal ? api("/api/opslag/dubbel") : { groepen: [] }]); if (mijn !== beurt) return;
       groot = g.items; dubbel = d.groepen; teken();
     } catch (err) { if (mijn === beurt) root.innerHTML = `<h2>Opslag</h2><p class="error" role="alert">${esc(err.message)}</p>`; }
   }
   houdBij("opslaggebruik", (knop) => (knop ? laad(true) : !!cloud?.servers.some((s) => s.stand?.bezig) && haalServers())); // meten kost werk: alleen als je erom vraagt
-  return { show: (naam) => { if (naam !== "opslaggebruik") return; toon = PER_KEER; meer = false; soort = ""; gekozen = doel(); if (gekozen) fold.open = "Waar het aan opgaat"; if (!o) root.innerHTML = `<h2>Opslag</h2><p class="muted">Bezig met meten…</p>`; laad(); } };
+  return { show: (naam) => { if (naam !== "opslaggebruik") return; toon = PER_KEER; meer = false; soort = ""; gekozen = doel(); if (gekozen) fold.open = WAAR; if (!o) root.innerHTML = `<h2>Opslag</h2><p class="muted">Bezig met meten…</p>`; laad(); } };
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */

@@ -45,7 +45,7 @@ export function createProfiel({ api, esc, section, me, houdBij }) {
     if (w && FASE[w.fase]) {
       const stop = ["weg", "los"].includes(w.fase) ? "" : `<button type="button" class="ghost" data-stop>${icoon("stop")}Stoppen en terug</button>`;
       if (p.adres?.nodig && !p.adres.klaar) return adresHtml(p.adres, { esc, moment, knop: stop });
-      return `<p><b>${FASE[w.fase]}</b></p>${w.wacht ? `<p class="muted">${esc(w.wacht)}</p>` : ""}${adresHtml(p.adres, { esc, moment })}<p class="muted">Je cloud blijft gewoon werken. Je krijgt een melding als het klaar is.</p>${stop}`;
+      return `<p><b>${FASE[w.fase]}</b></p>${w.wacht ? `<p class="muted">${esc(w.wacht)}</p>` : ""}${w.rest > 0 ? `<p class="muted">Nog ongeveer ${w.rest.toLocaleString("nl-NL")} bestanden te halen.</p>` : ""}${w.dubbel ? `<p class="muted">Zolang je oude server er nog staat, betaal je voor allebei. Dat kost ongeveer ${eur(w.dubbel.dag)} per dag, en tot nu toe ${eur(w.dubbel.tot)}.</p>` : ""}${adresHtml(p.adres, { esc, moment })}<p class="muted">Je cloud blijft gewoon werken. Je krijgt een melding als het klaar is.</p>${stop}`;
     }
     const iets = ietsTeDoen(p.plan);
     return `${w?.fase === "mislukt" ? `<p class="note">${esc(w.fout)}</p>` : ""}${adresHtml(p.adres, { esc, moment })}${p.voorkeur ? planHtml(p.plan) : ""}${iets ? straks(p.straks) : ""}

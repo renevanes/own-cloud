@@ -17,7 +17,7 @@ import { houdInhoudBij, schijfNodig } from "./schijfnodig.js";
 import type { ClusterService, NodeRow } from "./service.js";
 
 const VERS = 10 * 60_000, AANTAL = 6;
-export interface Maatkeuze { size: string; naam: string; cpus: number; ram: number; schijf: number | null; bedrag: number; /** Met een langzamere schijf. */ traag?: true }
+export interface Maatkeuze { size: string; naam: string; cpus: number; ram: number; schijf: number | null; bedrag: number; /** Met een langzamere schijf. */ traag?: true; /** De goedkoopste met een schijf van minstens `doel`. */ past?: true }
 
 /** Je grens per maand, en wat de rest van je cloud kost. `heel`: van alles is de prijs bekend. null = geen grens. */
 export interface Grens { max: number; rest: number; heel: boolean }
@@ -31,8 +31,8 @@ async function grensBij(svc: ClusterService, n: NodeRow, alle: Staat[]): Promise
 /** Alleen een server met je gegevens die je cloud zelf bij een aanbieder maakte. */
 export const kanGroter = (svc: ClusterService, n: NodeRow) => n.kind === "data" && n.status === "ready" && n.provider !== "manual" && !!n.server_id && !!n.region && !!svc.cfg.providers[n.provider] && !svc.cfg.providers[n.provider].api && !!getAdapter(n.provider)?.servers;
 
-/** Wat er groter kan op dezelfde plek, het goedkoopste eerst. */
-export async function groter(svc: ClusterService, n: NodeRow, maxOud = TOON) {
+/** Wat er groter kan op dezelfde plek, het goedkoopste eerst. Met `doel` (GB) staat vooraan wat daar genoeg schijf voor heeft (groeivoorstel.ts). */
+export async function groter(svc: ClusterService, n: NodeRow, maxOud = TOON, doel = 0) {
   if (!kanGroter(svc, n)) throw fout(400, "Deze server kan je cloud niet groter maken.");
   const l = await lijst(svc, n.provider, n.region!, maxOud);
   if (!l) throw fout(409, "De prijzen van deze aanbieder zijn nu niet bekend. Probeer het later opnieuw.");
@@ -51,12 +51,14 @@ export async function groter(svc: ClusterService, n: NodeRow, maxOud = TOON) {
   const uniek = sneller.filter((x, i) => !sneller.slice(0, i).some((y) => y.traag === x.traag && y.cpus === x.cpus && y.ram === x.ram && (y.schijf ?? 0) >= (x.schijf ?? 0))).slice(0, AANTAL);
   // Kies je de schijf zelf, dan kan ook alleen die groter. Zit hij bij de prijs in, dan kost de hele schijf niets extra.
   const ruimer = !s?.kies || !nu || !heeft ? [] : s.prijsGb ? RUIMTE.filter((gb) => gb > heeft).flatMap((gb) => maak(nu, gb)) : maak(nu, vol).filter((k) => k.schijf! > heeft);
-  return { nu: { size: n.size ?? "", cpus, ram, schijf: oud.schijf ?? null, bedrag: oud.bedrag === null ? null : r2(oud.bedrag) }, keuzes: [...uniek, ...ruimer], grens: await grensBij(svc, n, alle), hand: !adresVanzelf(svc), domein: !!adresDomein(svc), oud };
+  // Een langzamere schijf stelt je cloud niet zelf voor, behalve als de server die al heeft.
+  const passend = !doel ? [] : l.sizes.filter((x) => x.cpus >= cpus && x.ramGb >= ram && (!x.traag || nu?.traag)).flatMap((x) => maak(x, Math.max(doel, minstens))).filter((k) => k.schijf && k.schijf > (oud.schijf ?? 0)).sort((a, b) => a.bedrag - b.bedrag).slice(0, 1).map((k) => ({ ...k, past: true as const }));
+  return { nu: { size: n.size ?? "", cpus, ram, schijf: oud.schijf ?? null, bedrag: oud.bedrag === null ? null : r2(oud.bedrag) }, keuzes: [...passend, ...uniek, ...ruimer], grens: await grensBij(svc, n, alle), hand: !adresVanzelf(svc), domein: !!adresDomein(svc), oud };
 }
 
-export async function maakGroter(svc: ClusterService, n: NodeRow, keus: { size: string; schijf: number | null; bedrag: number }) {
+export async function maakGroter(svc: ClusterService, n: NodeRow, keus: { size: string; schijf: number | null; bedrag: number }, doel = 0) {
   magBeginnen(svc);
-  const g = await groter(svc, n, VERS), k = g.keuzes.find((x) => x.size === keus.size && x.schijf === keus.schijf);
+  const g = await groter(svc, n, VERS, doel), k = g.keuzes.find((x) => x.size === keus.size && x.schijf === keus.schijf);
   if (!k || k.bedrag > keus.bedrag + 0.5) throw fout(409, "De prijzen zijn net veranderd. Bekijk het nog eens.");
   const nu = staat(svc, leesKeuzes(svc)), v = voorkeur(svc), { opslag } = await opslagKosten(svc);
   const nieuw: PlanServer = { kind: "data", provider: n.provider, naam: g.oud.naam, region: n.region!, stad: g.oud.stad, country: g.oud.country, size: k.size, bedrag: k.bedrag, nodeId: null, cpus: k.cpus, ram: k.ram, ...(k.schijf ? { schijf: k.schijf } : {}) };
