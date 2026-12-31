@@ -22,6 +22,6 @@ test("Wat mist er nog: alles ophalen kan niet als het op één server niet past"
   await page.context().route("**/api/overzetten/stand", (r) => r.fulfill({ json: { owner: true, bronnen: [s], punten: [{ id: "mail:m1", soort: "mail", bron: "m1", zelf: true, af: false }], vrij, server: "Praag", ...(onbekend.length ? { onbekend } : {}) } }));
   await openOp(page, "instellingen/overzetten"); const sec = page.locator('.settings-sec[data-sec="overzetten"]'), dlg = page.locator("#overzettenDlg");
   await sec.locator('.meer-row[data-bron="m1"]').click(); await expect(dlg).toContainText("De minste ruimte is er op Praag: 12 GB vrij. Dat past niet."); await expect(dlg.getByRole("button", { name: "Alles ophalen" })).toHaveCount(0);
-  const f = foto("ophalen-past-niet"); if (f) await page.screenshot(f);
+  await expect(dlg).toContainText("Alles ophalen kost ongeveer 13,2 GB."); const f = foto("ophalen-past-niet"); if (f) { await dlg.evaluate((d) => Promise.all(d.getAnimations({ subtree: true }).map((x) => x.finished))); await page.screenshot(f); }
   vrij = 90e9; onbekend = ["Helsinki"]; await page.reload(); await sec.locator('.meer-row[data-bron="m1"]').click(); await expect(dlg).toContainText("Helsinki zegt nu niet hoeveel er vrij is"); await expect(dlg.getByRole("button", { name: "Alles ophalen" })).toBeVisible();
 });

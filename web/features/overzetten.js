@@ -78,11 +78,11 @@ export function createOverzetten({ api, esc, section, metTerugknop, houdBij }, {
   function tekenPostvak() {
     keuze = null; const s = bronVan(open); if (!s) return dlg.close();
     const t = s.telling, eerste = t?.jaren.slice(0, JAREN) ?? [], rest = t?.jaren.slice(JAREN) ?? [], som = (k) => rest.reduce((n, j) => n + j[k], 0);
-    const past = t && t.bytes * 1.2 < info.vrij, kan = t && mist(s) > 0 && !bezig(s) && !s.finished;
+    const opSchijf = t && t.bytes * 1.2, past = t && opSchijf < info.vrij, kan = t && mist(s) > 0 && !bezig(s) && !s.finished;
     dlg.innerHTML = `<div class="row"><h2 class="grow">${esc(s.address)}</h2><button type="button" class="ghost" data-dicht>Sluiten</button></div>
       <p role="status">${esc(stand(s))}.</p>
       ${t ? `<ul class="over-jaren">${eerste.map((j) => jaarRij(String(j.jaar), j.hier, j.totaal)).join("")}${rest.length ? jaarRij(`Tot en met ${rest[0].jaar}`, som("hier"), som("totaal")) : ""}</ul>` : s.telFout ? `<p class="error" role="alert">${esc(s.telFout)}</p>` : ""}
-      ${kan ? `<p class="${past ? "muted" : "note"}">${[`Alles ophalen kost ongeveer ${bytes(Math.max(t.bytes, 1000))}.`, esc(vrijZin(info)), past ? esc(onbekendZin(info)) : "Dat past niet."].filter(Boolean).join(" ")}</p>` : ""}
+      ${kan ? `<p class="${past ? "muted" : "note"}">${[`Alles ophalen kost ongeveer ${bytes(Math.max(opSchijf, 1000))}.`, esc(vrijZin(info)), past ? esc(onbekendZin(info)) : "Dat past niet."].filter(Boolean).join(" ")}</p>` : ""}
       ${bezig(s) ? '<p class="muted">Je kunt dit sluiten. Het gaat vanzelf door.</p>' : ""}
       ${s.failed ? `<p class="muted">${s.failed === 1 ? "1 mail was niet te lezen en is overgeslagen." : `${nf(s.failed)} mails waren niet te lezen en zijn overgeslagen.`}</p>` : ""}
       <p class="muted">Prullenbak en ongewenste mail tellen niet mee.</p><p class="error" role="alert"></p>
