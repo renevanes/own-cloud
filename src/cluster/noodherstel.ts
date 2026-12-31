@@ -10,6 +10,7 @@
  * Er gaat niets weg voordat zeker is dat het genoeg oplevert, en niet meer dan nodig is. Laad hier niets wat de database opent.
  */
 import { kijkHier, wisHier } from "../ingepakt.js";
+import { zonderBetaald } from "./betaaldlezen.js";
 import { GeenAntwoord, haalEnVergelijk } from "./bestandproef.js";
 import { encryptedSize } from "./crypto.js";
 import { staatErNog } from "./goedekopie.js";
@@ -22,17 +23,17 @@ import { verwachteHash, type Verwijzing } from "./verwijzingen.js";
 export interface Groot { rel: string; abs: string; size: number; /** Zoveel ruimte komt er vrij. */ vrij: number; op: number }
 type Bron = { s: ObjectStore; groep: string };
 
-/** Wat al gelezen is. De server probeert het elke halve minuut opnieuw: zonder dit haalt hij steeds alles op. */
+/** Wat al gelezen is. De server probeert het elke halve minuut opnieuw: zonder dit haalt hij steeds alles op, en dat kan geld kosten. */
 const gelezen = new Map<string, { goed: boolean; tot: number }>();
 async function leest(s: ObjectStore, key: Buffer, b: Groot): Promise<boolean> {
   const wat = `${kenmerk(s.config)}:${b.rel}`, al = gelezen.get(wat), r: Verwijzing = { p: b.rel, size: b.size, hash: null, thumbnail: 0 };
   if (al && al.tot > Date.now()) return al.goed;
   if (!verwachteHash(r)) return false;
   const onthoud = (goed: boolean, ms: number) => { gelezen.set(wat, { goed, tot: Date.now() + ms }); return goed; };
-  try { return (await haalEnVergelijk(s, key, r)) !== null ? onthoud(true, 6 * 3600e3) : onthoud(false, 60_000); } catch (e) {
+  try { return (await haalEnVergelijk(s, key, r)) !== null ? onthoud(true, 24 * 3600e3) : onthoud(false, 60_000); } catch (e) {
     if (e instanceof GeenAntwoord || e instanceof InArchief) return onthoud(false, 60_000);
     console.warn(`Een kopie in ${s.name} klopt niet. Het bestand blijft op deze server staan.`);
-    return onthoud(false, 3600e3);
+    return onthoud(false, 24 * 3600e3);
   }
 }
 /** Twee goede kopieën uit verschillende groepen, of null. Kan het er geen twee meer worden, dan halen we ook niets meer op. */
@@ -48,12 +49,16 @@ async function tweeGoed(bronnen: Bron[], key: Buffer, b: Groot): Promise<ObjectS
 
 /** `tekort`: zoveel bytes te weinig. `minstens`: met minder dan dit heeft beginnen geen zin. Geeft terug hoeveel er vrijkwam. */
 export async function ruimVoorHerstel(o: { map: string; stores: ObjectStore[]; key: Buffer; bestanden: Groot[]; tekort: number; minstens: number }): Promise<number> {
-  const l = await lijsten({ stores: o.stores }), configs = new Map(o.stores.map((s) => [s.name, s.config])), winkel = (naam: string) => o.stores.find((s) => s.name === naam)!;
+  const configs = new Map(o.stores.map((s) => [s.name, s.config])), l = zonderBetaald(await lijsten({ stores: o.stores }), configs), winkel = (naam: string) => o.stores.find((s) => s.name === naam)!;
   if (l.size < 2) return 0;
   const lijst = [...o.bestanden].sort((a, z) => a.op - z.op), kies: { b: Groot; waar: ObjectStore[]; een: boolean }[] = []; let som = 0;
   const neem = (b: Groot, waar: ObjectStore[], een: boolean) => { kies.push({ b, waar, een }); som += b.vrij; };
   const inEenGebouw = (s: ObjectStore, b: Groot) => !!klasse(s.config, laagVan(l.get(s.name)?.get(b.rel)?.klasse))?.gebouw;
   const plekken = (b: Groot) => plekkenVan(l, configs, b.rel, encryptedSize(b.size));
+  // Een map op de server zelf is geen andere plek: daar hangt alles van dezelfde schijf af.
+  const eenPlek = new Set(o.stores.map((s) => plekVan(s.config))).size === 1 && !o.stores.some((s) => s.config.type === "fs");
+  // Is het ook met alles erbij te weinig, dan halen we niets op: dat kost dan alleen tijd en verkeer.
+  if (lijst.reduce((n, b) => { const p = plekken(b); return n + (new Set(p.map((x) => x.plek)).size >= 2 || (eenPlek && p.length >= 2) ? b.vrij : 0); }, 0) < o.minstens) return 0;
   for (const b of lijst) {
     if (som >= o.tekort) break;
     const p = plekken(b); if (new Set(p.map((x) => x.plek)).size < 2) continue;
@@ -63,8 +68,7 @@ export async function ruimVoorHerstel(o: { map: string; stores: ObjectStore[]; k
     const archief = p.find((x) => !x.direct && direct.every((d) => d.groep !== x.plek));
     if (archief) for (const d of direct) if (await leest(d.s, o.key, b)) { neem(b, [d.s, winkel(archief.naam)], false); break; }
   }
-  // Een map op de server zelf is geen andere plek: daar hangt alles van dezelfde schijf af.
-  if (som < o.tekort && new Set(o.stores.map((s) => plekVan(s.config))).size === 1 && !o.stores.some((s) => s.config.type === "fs")) for (const b of lijst) {
+  if (som < o.tekort && eenPlek) for (const b of lijst) {
     if (som >= o.tekort) break;
     if (kies.some((k) => k.b === b)) continue;
     const hier = plekken(b).filter((x) => x.direct).map((x) => winkel(x.naam)).sort((a, z) => Number(inEenGebouw(a, b)) - Number(inEenGebouw(z, b)));

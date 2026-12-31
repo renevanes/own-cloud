@@ -8,6 +8,7 @@ test.use({ serviceWorkers: "block", deviceScaleFactor: process.env.SCHERM ? 2 : 
 const T = Date.now() - 26 * 3600e3, werk = { at: T, aantal: 0, bytes: 0, genoeg: false, doel: 3e9 };
 const AF = { id: "a", naam: "Server Praag", een: 0, vast: false, werk: { ...werk, aantal: 14, bytes: 3.2e9, genoeg: true } };
 const VAST = { id: "b", naam: "Server Wenen met een nogal lange eigen naam", een: 3, vast: true, werk: { ...werk, waarom: "plek" }, herstel: { at: T, aantal: 9, bytes: 6.4e9, genoeg: true, een: 9 } };
+const DUUR = { id: "c", naam: "Server Gent", een: 0, vast: true, werk: { ...werk, waarom: "betaald" } };
 const shot = async (page: Page, naam: string) => { if (process.env.SCHERM) { await page.waitForTimeout(500); await page.screenshot({ path: `${process.env.SCHERM}/bijna-vol-${naam}.png` }); } };
 
 async function scherm(page: Page, request: { post: (u: string) => Promise<unknown> }, nood?: object[]) {
@@ -23,8 +24,8 @@ async function scherm(page: Page, request: { post: (u: string) => Promise<unknow
 
 test("wat er van een volle server af ging, met welke regel, en waar niets meer af kan", async ({ page, request }) => {
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
-  const blok = await scherm(page, request, [AF, VAST]); await expect(blok).toContainText("Vraagt aandacht"); await blok.locator("summary").click();
-  for (const zin of ["minder dan 5% vrij", "ook als hij niet meedoet, of als vanzelf ruimte maken uit staat of op eerst vragen", "Eraf gehaald: 14 grote bestanden, samen 3,2 GB", "Er ging niets af", "Al je opslag staat op één plek", "grotere server", "Bij 9 daarvan", "van die ene plek afhangen: 3"]) await expect(blok).toContainText(zin);
+  const blok = await scherm(page, request, [AF, VAST, DUUR]); await expect(blok).toContainText("Vraagt aandacht"); await blok.locator("summary").click();
+  for (const zin of ["minder dan 5% vrij", "ook als hij niet meedoet, of als vanzelf ruimte maken uit staat of op eerst vragen", "Eraf gehaald: 14 grote bestanden, samen 3,2 GB", "Er ging niets af", "Al je opslag staat op één plek", "waar lezen geld kost", "grotere server", "Bij 9 daarvan", "van die ene plek afhangen: 3"]) await expect(blok).toContainText(zin);
   await past(page, "bijna vol"); await blok.locator("h4").last().scrollIntoViewIfNeeded(); await shot(page, "soorten-opslag"); expect(errors).toEqual([]);
 });
 

@@ -8,6 +8,8 @@ import { bytes } from "/shared/weergave.js";
 const VAST = {
   plek: "Al je opslag staat op één plek, dus er kan niets meer veilig af.",
   stil: "Een van je opslagplaatsen gaf geen antwoord. Je cloud probeert het vanzelf opnieuw.",
+  betaald: "Er staan kopieën in een goedkope klasse waar lezen geld kost, en die zijn nog niet nagekeken. Je cloud maakt die kosten niet vanzelf.",
+  later: "De kopieën die vandaag zijn nagekeken klopten niet allemaal. Lezen kan geld kosten, dus je cloud gaat morgen verder met de rest.",
   kopie: "Van de rest is geen goede kopie op twee plekken gevonden, dus die blijft staan.",
   vers: "De rest was net nog open, of is te klein om in de opslag te zetten.",
 };

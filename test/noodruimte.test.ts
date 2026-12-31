@@ -15,10 +15,10 @@ Object.assign(process.env, { NODE_ENV: "test", DATA_DIR: tmp, MAIL_DOMAINS: "noo
 const { db, getSetting, setSetting } = await import("../src/db.js");
 await import("../src/server.js");
 const { EncryptStream, encryptedSize } = await import("../src/cluster/crypto.js");
-const { S3Store, makeStore } = await import("../src/cluster/stores.js");
+const { S3Store, kenmerk, makeStore } = await import("../src/cluster/stores.js");
 const { Elders } = await import("../src/cluster/verdelen.js");
 const { maakPlaats } = await import("../src/cluster/plaats.js");
-const { noodNakijken, noodRuimte } = await import("../src/cluster/noodruimte.js");
+const { MIS_MAX, noodNakijken, noodRuimte } = await import("../src/cluster/noodruimte.js");
 const { leesNood, noodNu, vastgelopen } = await import("../src/cluster/noodstand.js");
 const { noodChecks } = await import("../src/cluster/noodcontrole.js");
 const { eisPlaatsVoorBackup, schijfRonde } = await import("../src/cluster/schijfwacht.js");
@@ -135,6 +135,24 @@ test("bijna vol met kopieën in de goedkope klasse: twee steden is genoeg, twee 
   uit(); const goed = await groot([AMS, PAR], 10), zelfde = await groot([PAR, PAR2], 40), kapot = await groot([AMS, PAR], 30);
   for (const [c, b] of [[AMS, goed], [PAR, goed], [PAR2, zelfde], [AMS, kapot]] as const) klasse(c, b, "ONEZONE_IA"); maakStuk(AMS, kapot); schijf(4 * MB);
   assert.equal(await noodRuimte(server([AMS, PAR, PAR2]), 9 * MB), false); assert.deepEqual(er(goed, zelfde, kapot), [false, true, true]);
+});
+
+const OVH = maak("ovh-gra", "backup", "gra");
+test("kost lezen in een klasse geld, dan leest de noodregel die kopie nooit; is hij al nagekeken, dan telt hij mee", async (t) => {
+  uit(); await new S3Store(OVH).createBucket(false); const a = await groot([AMS, OVH]), gelezen: string[] = []; klasse(OVH, a, "STANDARD_IA"); schijf(4 * MB);
+  const svc = server([AMS, OVH]); for (const s of svc.stores) { const get = s.get.bind(s); t.mock.method(s, "get", (k: string) => { gelezen.push(s.name); return get(k); }); }
+  assert.equal(await noodRuimte(svc, 5 * MB), false); assert.deepEqual([er(a), gelezen], [[true], []]); assert.equal(noodNu(map)!.werk!.waarom, "betaald");
+  assert.match(schijfCheck("disk", "Schijf", { totaal: TOTAAL, vrij: 4 * MB, nood: noodNu(map) }).detail, /waar lezen geld kost/);
+  assert.equal(await terughalen([AMS, OVH], 5 * MB), false); assert.deepEqual(er(a), [true], "ook niet voor het terughalen");
+  for (const c of [AMS, OVH]) for (let vak = 0; vak < 360; vak++) db.prepare("INSERT OR REPLACE INTO backup_vakken (opslag, vak, at) VALUES (?, ?, ?)").run(kenmerk(c), vak, Date.now() + 2 * 3600e3);
+  assert.equal(await noodRuimte(server([AMS, OVH]), 5 * MB), true); assert.deepEqual([er(a), gelezen], [[false], []]); db.exec("DELETE FROM backup_vakken");
+});
+
+test("lezen zonder dat er iets weg kan stopt na een vaste hoeveelheid per dag, en gaat een dag later verder", async () => {
+  uit(); const a = await groot([AMS, PAR], 30), b = await groot([AMS, PAR], 20); maakStuk(PAR, a); schijf(4 * MB);
+  const nu = Date.now(), svc = server([AMS, PAR]); fs.writeFileSync(path.join(map, "nood.json"), JSON.stringify({ een: [], mis: { at: nu, bytes: MIS_MAX - 1 } }));
+  assert.equal(await noodRuimte(svc, 5 * MB, nu), false); assert.deepEqual(er(a, b), [true, true]); assert.equal(noodNu(map)!.werk!.waarom, "later"); assert.ok(leesNood(map).mis!.bytes > MIS_MAX);
+  assert.equal(await noodRuimte(svc, 5 * MB, nu + DAG + 1000), true); assert.deepEqual(er(a, b), [true, false], "eerst wat nog niet geprobeerd is");
 });
 
 test("de ronde op de server: onder 5% wel, boven 5% niet, en vóór een volledige back-up ook", async () => {

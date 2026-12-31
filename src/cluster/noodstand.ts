@@ -8,11 +8,11 @@ import { staatHier } from "../ingepakt.js";
 
 /** `genoeg`: er was daarna ruimte genoeg. */
 export interface Keer { at: number; aantal: number; bytes: number; genoeg: boolean }
-/** `doel`: zoveel bytes moesten er vrij. `waarom`: waarom er niet meer weg kon. Alle opslag op één plek, een opslag die geen antwoord gaf, geen goede kopie op twee plekken, of alles net nog open of te klein. */
-export interface Werkkeer extends Keer { doel: number; waarom?: "plek" | "stil" | "kopie" | "vers" }
+/** `doel`: zoveel bytes moesten er vrij. `waarom`: waarom er niet meer weg kon. Alle opslag op één plek, een opslag die geen antwoord gaf, geen goede kopie op twee plekken, een kopie waar lezen geld kost, genoeg gelezen voor vandaag, of alles net nog open of te klein. */
+export interface Werkkeer extends Keer { doel: number; waarom?: "plek" | "stil" | "betaald" | "later" | "kopie" | "vers" }
 /** `een`: zoveel daarvan mochten weg met twee kopieën op één plek. */
 export interface Herstelkeer extends Keer { een: number }
-interface Bestand { /** Terwijl de cloud draaide. */ werk?: Werkkeer; /** Om de database terug te kunnen halen. */ herstel?: Herstelkeer; /** Bestanden waarvan de kopieën op één plek staan. */ een: string[]; gezegd?: boolean }
+interface Bestand { /** Terwijl de cloud draaide. */ werk?: Werkkeer; /** Om de database terug te kunnen halen. */ herstel?: Herstelkeer; /** Bestanden waarvan de kopieën op één plek staan. */ een: string[]; gezegd?: boolean; /** Zoveel is er sinds `at` gelezen zonder dat er iets weg kon. */ mis?: { at: number; bytes: number } }
 /** Wat een server hierover aan de leider vertelt. `een`: zoveel bestanden hangen nog van die ene plek af. */
 export interface Nood { werk?: Werkkeer; herstel?: Herstelkeer; een: number }
 /** Is de schijf nog te vol, en kon er niets meer af? */

@@ -306,6 +306,8 @@ Zware acties mogen de cloud niet laten omvallen, en valt er toch een server om, 
   die een dag niet open waren, de langst ongebruikte eerst en niet meer dan nodig. Dat geldt voor elke dataserver, ook als vanzelf ruimte maken uit staat of op eerst vragen, nog in de bedenktijd
   zit of deze server niet meedoet (terughalen begint pas weer bij ruim 22% vrij, dus dat gaat niet heen en weer): een volle schijf legt alles stil. De controle is die van gewoon verplaatsen (`goedekopie.ts`): goede kopieën op twee verschillende plekken.
   Kan er niets af, dan blijft alles staan en zegt Gezondheid waarom.
+  Een kopie in een klasse waar lezen geld kost, telt alleen als hij al is nagekeken: de noodregel leest die nooit zelf (`betaaldlezen.ts`). Gewoon ophalen kan verkeer kosten; levert het niets op,
+  dan stopt het die dag na 20 GB (`MIS_MAX`).
   Vóór het terughalen is er nog geen database, dus geen dagelijkse controle (`noodherstel.ts`). Dan leest de server de kopieën helemaal en vergelijkt hij de inhoud. Staat alle opslag op
   één plek, dan mag een bestand toch weg als het in twee losse opslagplaatsen daar goed is. Minstens een van die twee mag dan niet in de
   goedkope klasse staan die maar één gebouw gebruikt (`gebouw` in `lagen.ts`): twee daarvan kunnen in hetzelfde gebouw staan. Klopt er een niet of geeft een opslag geen antwoord, dan blijft het staan. Bestanden met
