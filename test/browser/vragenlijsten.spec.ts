@@ -25,7 +25,8 @@ test("een peiling maken en delen, invullen in de cloud en met de link, en de uit
 
   const sanne = await (await browser.newContext({ viewport: { width: 390, height: 780 }, locale: "nl-NL" })).newPage(); await login(sanne, "sanne"); const haar = sanne.locator(".vl-vak");
   await sanne.goto("/#deel/vragenlijsten/mij"); await sanne.reload(); await expect(haar).toContainText("nog invullen"); await haar.locator(".vl-lijst a").click();
-  await haar.locator("button.primary").click(); await expect(haar.locator("form")).toBeVisible(); await haar.locator("label", { hasText: "Zaterdag" }).click(); await beeld(sanne, "invullen"); await haar.locator("button.primary").click();
+  // Eerst het formulier zelf: tot dat er is staat de lijst er nog, en daar is de knop "Nieuw".
+  await expect(haar.locator("form")).toBeVisible(); await haar.locator("button.primary").click(); await expect(haar.locator("form")).toBeVisible(); await haar.locator("label", { hasText: "Zaterdag" }).click(); await beeld(sanne, "invullen"); await haar.locator("button.primary").click();
   await expect(haar).toContainText("Je antwoord is binnen."); await expect(haar.locator(".vl-staven .meest")).toContainText("Zaterdag"); await beeld(sanne, "ingevuld");
   await haar.locator("[data-wijzig]").click(); await expect(haar.locator("input:checked")).toHaveValue("1"); await haar.locator("label", { hasText: "Zondag" }).click(); await haar.locator("button.primary").click(); await expect(haar.locator(".vl-staven .meest")).toContainText("Zondag");
 
