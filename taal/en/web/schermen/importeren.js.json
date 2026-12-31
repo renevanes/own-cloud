@@ -1,5 +1,6 @@
 {
  "Verwijderen": "Delete",
+ "Een zip heeft tijdens het importeren ongeveer twee keer zijn eigen grootte nodig.": "While importing, a zip needs about twice its own size.",
  "onderbroken — kies het bestand opnieuw": "interrupted — choose the file again",
  "Deze upload verwijderen?": "Delete this upload?",
  "Gestopt: {0}": "Stopped: {0}",
@@ -15,7 +16,7 @@
  "mails{0}": "messages{0}",
  "'s": "s",
  "Dit ging niet mee": "These were left out",
- "Je hebt {0} vrij. Een zip heeft tijdens het importeren ongeveer twee keer zijn eigen grootte nodig.": "You have {0} free. While importing, a zip needs about twice its own size.",
+ "Elke server bewaart wat je importeert. De minste ruimte is er op {0}: {1} vrij.": "Every server keeps what you import. {0} has the least space: {1} free.",
  "Wacht even omdat je cloud onverwacht stopte. Gaat verder om {0}.": "Paused because your cloud stopped unexpectedly. Continues at {0}.",
  "Kies de zip-bestanden van Google of Apple (of .mbox, .eml, .ics, .vcf of .csv).": "Choose the zip files from Google or Apple (or .mbox, .eml, .ics, .vcf or .csv)."
 }
