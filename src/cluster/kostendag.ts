@@ -41,7 +41,8 @@ const dagBedrag = (maand: number | null) => (maand === null ? null : Math.round(
 
 /** Op de leider, na het bijwerken van de kosten: de stand van vandaag vastleggen. */
 export function bewaarDag(cluster: ClusterService, servers: { id: string; provider: string; monthly: number | null }[], stores: Maat[], nu = Date.now()) {
-  if (!cluster.db || cluster.raft?.isLeader?.() === false || featureMissing(cluster, KENT)) return;
+  // Een nagebootste cloud in een proef heeft niet altijd een eigen server. Zonder die server valt er niets te bewaren.
+  if (!cluster.db || !cluster.self || cluster.raft?.isLeader?.() === false || featureMissing(cluster, KENT)) return;
   if (!cluster.db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'cost_dagen'").get()) return;
   const dag = dagVan(nu), zet = cluster.db.prepare(`INSERT INTO cost_dagen (dag, soort, id, aanbieder, naam, maand, bedrag, bij)
     VALUES (@dag, @soort, @id, @aanbieder, @naam, @maand, @bedrag, @bij)

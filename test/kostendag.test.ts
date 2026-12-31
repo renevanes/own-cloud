@@ -66,6 +66,13 @@ test("na het bijwerken staat per server en opslagplek wat die dag kost", async (
   assert.equal(opnieuw.providers[0].servers, server.maand);
 });
 
+test("een nagebootste cloud zonder eigen server laat het bijwerken van de kosten gewoon doorgaan", async () => {
+  const { fake } = cloud();
+  delete fake.self;
+  const stand = await fake.refreshCosts();
+  assert.equal(typeof stand.total, "number");
+});
+
 test("een onbekende prijs blijft leeg, en een oude dag gaat na twee jaar weg", () => {
   const { fake, mem } = cloud();
   const nu = Date.parse("2026-12-31T12:00:00Z");
