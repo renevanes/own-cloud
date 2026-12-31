@@ -1,8 +1,11 @@
 {
  "Je cloud komt hiermee boven je grens per maand. Daarom beslis jij.": "This puts your cloud over your monthly limit, so you decide.",
  "Met de eenmalige kosten erbij komt je cloud deze maand boven je grens. Daarom beslis jij.": "With the one-time costs added, your cloud goes over your limit this month, so you decide.",
+ "Deze maand kan je cloud ongeveer {0} kosten, omdat oude en nieuwe servers even naast elkaar draaien. Dat is meer dan je grens van {1}.": "This month your cloud may cost about {0}, because old and new servers run side by side for a while. That is more than your limit of {1}.",
  "Bij Kosten en bij Profiel staat een andere grens. Kies welke geldt. Tot dan beslis jij.": "Costs and Profile show different limits. Choose which one applies. Until then, you decide.",
  "Niet van alles is de prijs in euro's bekend. Daarom beslis jij.": "Not everything has a known price in euros, so you decide.",
+ "Je hele cloud kost daarna ongeveer {0} per maand. Dat is meer dan je grens van {1}.": "Your whole cloud will then cost about {0} per month. That is more than your limit of {1}.",
  "Je hebt je grens per maand nog niet bevestigd. Tot dan beslis jij.": "You haven't confirmed your monthly limit yet. Until then, you decide.",
+ "Niet van alles is de prijs in euro's bekend. Je cloud kan dus boven je grens van {0} per maand komen.": "Not every price is known in euros. So your cloud may go over your limit of {0} per month.",
  "Je hebt nog geen grens per maand. Daarom beslis jij.": "You don't have a monthly limit yet, so you decide."
 }

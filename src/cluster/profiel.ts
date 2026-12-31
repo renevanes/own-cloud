@@ -25,7 +25,7 @@ import { config } from "../config.js";
 import { gekozen as assistentModel } from "../assistent/modellen.js";
 import { geheugenInGebruik } from "../bewaking.js";
 import { naastServers, type Rest } from "../kosten.js";
-import { GEVRAAGD, kiesGrens, kostenGrens, waaromNietUitgeven } from "../kostengrens.js";
+import { GEVRAAGD, bovenGrens, kiesGrens, kostenGrens, waaromNietUitgeven } from "../kostengrens.js";
 import { meld } from "../meldingen/index.js";
 import { registreerSoort } from "../meldingen/soorten.js";
 import { OWNER_ID } from "../users.js";
@@ -285,7 +285,10 @@ async function maakPlan(svc: ClusterService, v: Voorkeur, b: Beeld): Promise<Pla
   if (v.eigendom && bij.some((id) => id && ["niet", ...(v.eigendom === 2 ? ["kanttekening", "deels"] : [])].includes(klasse(id)))) p.letOp.push("Je opslag staat bij een bedrijf dat niet bij je keuze past. Opslag verplaatst je cloud nooit zelf. Dat doe je in Beheer.");
   p.letOp.push(...blijftMissen(svc, v, p, bij.filter((id): id is string => !!id)));
   if (toetsKeuze(svc).slechter < 2 && kenmerk(p) && doorOordeel(svc, v, b, p)) p.vanzelf ??= DOOR_OORDEEL;
-  if (kenmerk(p)) p.vanzelf ??= waaromNietUitgeven(grensNu(svc), { straks: p.onbekend || !b.opslagBekend || !b.verkeerBekend ? null : p.alles, eenmalig: p.eenmalig });
+  if (kenmerk(p)) {
+    const g = grensNu(svc), uitgave = { straks: p.onbekend || !b.opslagBekend || !b.verkeerBekend ? null : p.alles, eenmalig: p.eenmalig };
+    p.vanzelf ??= waaromNietUitgeven(g, uitgave); p.over = bovenGrens(g, uitgave);
+  }
   if (v.max !== null && !b.opslagBekend) p.letOp.push("De kosten van je opslag zijn nog niet bekend. Die tellen niet mee.");
   if (b.stil.length) p.letOp.push(`Van ${b.stil.join(" en ")} zijn de prijzen nu niet bekend.`);
   if (!adresVanzelf(svc)) {

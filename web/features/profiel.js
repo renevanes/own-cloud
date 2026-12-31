@@ -159,7 +159,7 @@ export function createProfiel({ api, esc, section, me, houdBij }) {
   }
 
   function bevestig(doe) {
-    const d = venster(`<h3>Nu doorvoeren?</h3>${planHtml(p.plan)}<p><b>Je cloud kost daarna ongeveer ${eur(p.plan.bedrag)} per maand</b>, nu ${eur(p.plan.nu)}.${p.plan.erbij.length ? ` Tijdens het verhuizen betaal je even voor allebei${p.plan.eenmalig ? `: eenmalig hooguit ${eur(p.plan.eenmalig)}` : ""}.` : ""}</p><p class="error" role="alert"></p>
+    const d = venster(`<h3>Nu doorvoeren?</h3>${planHtml(p.plan)}<p><b>Je cloud kost daarna ongeveer ${eur(p.plan.bedrag)} per maand</b>, nu ${eur(p.plan.nu)}.${p.plan.erbij.length ? ` Tijdens het verhuizen betaal je even voor allebei${p.plan.eenmalig ? `: eenmalig hooguit ${eur(p.plan.eenmalig)}` : ""}.` : ""}</p>${p.plan.over ? `<p class="note" data-over><b>${esc(p.plan.over)}</b> Je kunt het toch doorvoeren. Je grens verandert niet.</p>` : ""}<p class="error" role="alert"></p>
       <div class="row"><span class="grow"></span><button type="button" class="ghost" data-dicht>Annuleren</button><button type="button" class="primary" data-ja>Doorvoeren</button></div>`);
     const ja = d.querySelector("[data-ja]");
     ja.onclick = async () => { ja.disabled = true; try { await doe(); d.close(); } catch (e) { d.querySelector(".error").textContent = e.message; ja.disabled = false; } };
