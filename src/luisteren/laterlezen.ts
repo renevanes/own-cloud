@@ -153,7 +153,7 @@ export function laterRoutes(app: FastifyInstance) {
   app.post<{ Body: { url: string; titel?: string; map?: string; bladwijzer?: boolean } }>("/api/later-lezen", { schema: { body: object({ url: string(4000), titel: string(300), map: string(80), bladwijzer: jaNee }, ["url"]) } }, async (req) => {
     const me = uid(req), url = netteLink(req.body.url), nu = Date.now(), al = db.prepare("SELECT id, stand, weg FROM later_lezen WHERE user_id = ? AND url = ?").get(me, url) as { id: number; stand: string; weg: number | null } | undefined;
     let id = al?.id;
-    if (!id) reserveSpace(me, 200_000)(); // vol is vol, ook hier
+    if (!id) reserveSpace(me, 200_000, { voor: "post" })(); // vol is vol, ook hier
     if (id) db.prepare("UPDATE later_lezen SET weg = NULL, gelezen = NULL, plek = 0, gemaakt = ?, gewijzigd = ?, bladwijzer = CASE WHEN ? THEN COALESCE(bladwijzer, ?) ELSE bladwijzer END WHERE id = ?").run(nu, nu, req.body.bladwijzer ? 1 : 0, nu, id);
     else {
       if (hoeveel(me) >= MAX) throw fail(400, "Je hebt al 5000 pagina's bewaard. Haal er eerst een paar weg.");

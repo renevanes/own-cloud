@@ -1,6 +1,7 @@
 {
  "Er ontbreekt een uploadblok; upload opnieuw vanaf de aangegeven positie": "An upload block is missing; upload again from the given position",
  "Wachten op een uploadblok uit de opslag": "Waiting for an upload block from the storage",
+ "De import wacht op ruimte": "The import is waiting for space",
  "Een uploadblok is beschadigd": "An upload block is damaged",
  "Upload is nog niet compleet": "The upload is not complete yet",
  "Wachten op een veilige kopie; probeer de import opnieuw": "Waiting for a safe copy; try the import again",

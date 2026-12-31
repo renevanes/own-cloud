@@ -12,7 +12,7 @@ import { db } from "../db.js";
 import { geremd, pauze, zwaar } from "../druk.js";
 import { blobWritten, ensureLocal, relData } from "../blobs.js";
 import { runtime } from "../cluster/runtime.js";
-import { eisServers, meetServers, plaats } from "../krapste.js";
+import { eisServers, eisServersNu, kanVerder, meetServers, overNu, plaats, ServerVol } from "../krapste.js";
 import { boundedWork, fsyncFile, reserveSpace } from "../work.js";
 import { cleanName } from "../bestanden/store.js";
 import { zonderArchieven } from "../opslag/onderweg.js";
@@ -96,7 +96,7 @@ export async function runImport(id: string) {
       if (!runtime.isLeader()) throw new Error("NOT_LEADER");
       if (!job(id) || job(id)?.cancelled || getUser(row.user_id)?.status !== "active") throw new Error("IMPORT_CANCELLED");
       if (Date.now() - lastCheckpoint < 250 && progress.phase !== "klaar") return;
-      if (progress.phase !== "klaar") { void meetServers().catch(() => {}); eisServers(row.user_id, 0); }
+      if (progress.phase !== "klaar") { void meetServers().catch(() => {}); eisServersNu(row.user_id, 0); }
       db.prepare("UPDATE import_jobs SET progress=?,updated=? WHERE id=?").run(JSON.stringify(progress), Date.now(), id); lastCheckpoint = Date.now();
     };
     try {
@@ -114,10 +114,11 @@ export async function runImport(id: string) {
       for (const u of chosen) for (const suffix of [".json", ".part"]) fs.rmSync(path.join(dir(row.user_id), u.id + suffix), { force: true });
     } catch (e) {
       if (!runtime.isLeader()) return;
-      const error = (e as Error).message;
+      const error = (e as Error).message, wacht = e instanceof ServerVol || (e as { code?: string }).code === "ENOSPC";
+      if (wacht) { progress.vol = await overNu(); if (!runtime.isLeader()) return; }
       db.prepare("UPDATE import_jobs SET status=?,progress=?,error=?,updated=?,finished=? WHERE id=?")
         .run(error === "IMPORT_CANCELLED" ? "cancelled" : "paused", JSON.stringify(progress), error === "IMPORT_CANCELLED" ? "Import gestopt; wat al binnen is blijft bewaard" : error, Date.now(), error === "IMPORT_CANCELLED" ? Date.now() : null, id);
-      if (error !== "IMPORT_CANCELLED") meld(row.user_id, "cloud.import", { titel: "De import is gestopt", tekst: error, link: "instellingen/importeren" });
+      if (error !== "IMPORT_CANCELLED") meld(row.user_id, "cloud.import", { titel: wacht ? "De import wacht op ruimte" : "De import is gestopt", tekst: error, link: "instellingen/importeren" });
     }
   }));
   active.set(id, promise);
@@ -127,6 +128,9 @@ export async function drainImports() {
   if (!runtime.isLeader()) return;
   const rows = db.prepare("SELECT id FROM import_jobs WHERE status IN ('queued','running') ORDER BY created LIMIT 10").all() as { id: string }[];
   for (const r of rows) await runImport(r.id);
+  // Stopte er een omdat er geen ruimte was, dan gaat hij hier vanzelf verder. Wat al binnen is, slaat hij over.
+  const wacht = db.prepare("SELECT id, json_extract(progress, '$.vol') AS vol FROM import_jobs WHERE status = 'paused' AND cancelled = 0 AND json_extract(progress, '$.vol') IS NOT NULL ORDER BY created LIMIT 10").all() as { id: string; vol: number }[];
+  for (const r of wacht) if (await kanVerder(r.vol) && db.prepare("UPDATE import_jobs SET status = 'queued', error = NULL, updated = ? WHERE id = ? AND status = 'paused'").run(Date.now(), r.id).changes) await runImport(r.id);
 }
 export function importRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAuth);
@@ -138,8 +142,8 @@ export function importRoutes(app: FastifyInstance) {
     const previous = uploads(user).find((x) => x.name === path.basename(name) && x.size === size); if (previous) return previous;
     if (uploads(user).length >= 100) return reply.code(400).send({ error: "Verwerk of verwijder eerst je bestaande uploads" });
     const other = (db.prepare("SELECT COALESCE(SUM(size-received),0) AS n FROM import_uploads").get() as { n: number }).n;
-    const nodig = Math.ceil(size * 2.2 + other), release = reserveSpace(user, nodig); release();
-    await meetServers(true); eisServers(user, nodig);
+    const nodig = Math.ceil(size * 2.2 + other);
+    await meetServers(true); eisServers(user, nodig); reserveSpace(user, nodig, { voor: "oud" })();
     const id = crypto.randomBytes(8).toString("hex");
     db.prepare("INSERT INTO import_uploads VALUES (?,?,?,?,0,?)").run(id, user, path.basename(name), size, Date.now()); return upload(user, id);
   });
@@ -152,7 +156,7 @@ export function importRoutes(app: FastifyInstance) {
     if (previous?.sha256 === sha && previous.size === body.length) {
       const file = path.join(config.dataDir, previous.path);
       if (!fs.existsSync(file)) {
-        const release = reserveSpace(uid(req), body.length, 30 * 60_000, true);
+        const release = reserveSpace(uid(req), body.length, { bestaat: true, voor: "oud" });
         try { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, body, { mode: 0o600 }); fsyncFile(file); blobWritten(previous.path); } finally { release(); }
       }
       return { received: u.received, done: u.received === u.size };
@@ -162,7 +166,7 @@ export function importRoutes(app: FastifyInstance) {
     await meetServers();
     const nu = upload(uid(req), u.id); if (nu?.received !== offset) return reply.code(409).send({ error: "Verkeerde positie", received: nu?.received ?? 0 }); // intussen kwam hetzelfde blok nog eens
     eisServers(uid(req), body.length, true);
-    const release = reserveSpace(uid(req), body.length);
+    const release = reserveSpace(uid(req), body.length, { voor: "oud" });
     try {
       const file = path.join(dir(uid(req)), "chunks", u.id, String(offset), sha + ".bin"); fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, body, { mode: 0o600 }); fsyncFile(file);
       db.transaction(() => {
@@ -193,7 +197,7 @@ export function importRoutes(app: FastifyInstance) {
   app.get("/api/import/ruimte", async (req) => plaats(uid(req)));
   app.get("/api/import/status", async (req) => {
     const row = db.prepare("SELECT * FROM import_jobs WHERE user_id=? ORDER BY created DESC LIMIT 1").get(uid(req)) as Job | undefined;
-    return row ? { id: row.id, status: row.status, running: ["queued", "running"].includes(row.status), progress: JSON.parse(row.progress), wachtTot: ["queued", "running"].includes(row.status) ? geremd("import") : null, stil: ["queued", "running"].includes(row.status) && !!pauze("import"), error: row.error, startedAt: row.created, finishedAt: row.finished } : { running: false, progress: null, error: null };
+    return row ? { id: row.id, status: row.status, running: ["queued", "running"].includes(row.status), progress: JSON.parse(row.progress), wachtTot: ["queued", "running"].includes(row.status) ? geremd("import") : null, wacht: row.status === "paused" && (JSON.parse(row.progress) as ImportProgress).vol !== undefined, stil: ["queued", "running"].includes(row.status) && !!pauze("import"), error: row.error, startedAt: row.created, finishedAt: row.finished } : { running: false, progress: null, error: null };
   });
   app.post<{ Params: { id: string } }>("/api/import/jobs/:id/resume", async (req, reply) => {
     const row = job(req.params.id); if (!row || row.user_id !== uid(req)) return reply.code(404).send({ error: "Niet gevonden" });
@@ -201,5 +205,5 @@ export function importRoutes(app: FastifyInstance) {
     if ((JSON.parse(row.uploads) as string[]).some((id) => { const u = upload(uid(req), id); return !u || u.received !== u.size; })) return reply.code(400).send({ error: "Upload de ontbrekende bestanden en begin een nieuwe import" });
     db.prepare("UPDATE import_jobs SET status='queued',cancelled=0,error=NULL WHERE id=?").run(row.id); void runImport(row.id).catch((e) => console.error("import:", (e as Error).message)); return { ok: true };
   });
-  app.post<{ Params: { id: string } }>("/api/import/jobs/:id/cancel", async (req) => { db.prepare("UPDATE import_jobs SET cancelled=1,status=CASE WHEN status='running' THEN status ELSE 'cancelled' END WHERE id=? AND user_id=?").run(req.params.id, uid(req)); return { ok: true }; });
+  app.post<{ Params: { id: string } }>("/api/import/jobs/:id/cancel", async (req) => { db.prepare("UPDATE import_jobs SET cancelled=1,status=CASE WHEN status='running' THEN status ELSE 'cancelled' END,error=CASE WHEN status='paused' THEN 'Import gestopt; wat al binnen is blijft bewaard' ELSE error END WHERE id=? AND user_id=?").run(req.params.id, uid(req)); return { ok: true }; });
 }

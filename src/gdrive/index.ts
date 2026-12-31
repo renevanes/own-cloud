@@ -269,7 +269,7 @@ async function haal(b: Bron, k: Koppeling, d: Ding, tmp: string) {
   if (ouder !== null && herken(b, d, ouder)) return;
   await eisServersStraks(b.user_id, d.grootte); // elke server bewaart dit
   try {
-    const { size, sha256, release } = await spoolUpload((await lezerVan(b).inhoud(k, d)).inhoud, tmp, b.user_id, { rij: "gdrive" });
+    const { size, sha256, release } = await spoolUpload((await lezerVan(b).inhoud(k, d)).inhoud, tmp, b.user_id, { rij: "gdrive", voor: "oud" });
     try {
       if (d.sha && d.sha !== sha256) throw new Error("Het bestand kwam niet heel aan");
       if (!bron(b.koppeling_id)) return; // intussen ontkoppeld

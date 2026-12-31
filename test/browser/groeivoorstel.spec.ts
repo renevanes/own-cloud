@@ -41,3 +41,26 @@ test("zonder grotere server op die plek is er geen Doen, en boven je grens staat
   await page.goto("/#instellingen/opslaggebruik"); const kaart = page.locator('.settings-sec[data-sec="opslaggebruik"] .groei'); await expect(kaart).toContainText("is er geen grotere"); await expect(kaart.getByRole("button", { name: "Doen" })).toHaveCount(0); await foto(page, "geen");
   stand.v = { ...VOORSTEL, boven: { totaal: 34, grens: 30 } }; await page.reload(); await expect(kaart).toContainText("Je hele cloud kost dan ongeveer € 34,00 per maand. Dat is meer dan je grens van € 30,00."); expect(await schermen(page)).toBeLessThanOrEqual(1.3); await foto(page, "grens");
 });
+
+test("boven je grens: drie keuzes, en een hogere grens koopt niets", async ({ page }) => {
+  const errors: string[] = [], stand = { v: { ...VOORSTEL, boven: { totaal: 34, grens: 30, naar: 35 } } as object, gestuurd: [] as object[] }, grens: object[] = []; page.on("pageerror", (e) => errors.push(e.message)); await cloud(page, stand);
+  await page.context().route((u) => u.pathname === "/api/kosten", (x) => { if (x.request().method() !== "PUT") return x.fallback(); grens.push(x.request().postDataJSON()); stand.v = VOORSTEL; return x.fulfill({ json: { ok: true } }); });
+  await page.goto("/#instellingen/opslaggebruik"); const kaart = page.locator('.settings-sec[data-sec="opslaggebruik"] .groei'), dlg = page.locator("dialog[open]"), knop = (naam: string | RegExp) => kaart.getByRole("button", { name: naam });
+  await expect(knop(/Grens verhogen naar € 35,00/)).toBeVisible(); await expect(kaart.getByRole("link", { name: "Zuiniger bewaren" })).toHaveAttribute("href", "#instellingen/opslagsoorten"); await expect(knop("Zo laten")).toBeVisible(); await expect(knop("Doen")).toHaveCount(0);
+  expect(await schermen(page)).toBeLessThanOrEqual(1.3); expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390); await foto(page, "keuzes");
+  // Zelf over je grens gaan kan nog steeds.
+  await knop("Andere mogelijkheden").click(); await dlg.getByRole("button", { name: /Toch een grotere schijf/ }).click(); await expect(dlg).toContainText("Zolang het duurt, betaal je voor allebei."); await dlg.getByRole("button", { name: "Annuleren" }).click(); await vensterDicht(page);
+  await knop(/Grens verhogen/).click(); await expect(dlg).toContainText("Je grens gaat van € 30,00 naar € 35,00 per maand. Er wordt nu niets gekocht."); await foto(page, "verhogen"); await dlg.getByRole("button", { name: "Verhogen" }).click();
+  await vensterDicht(page); await expect(knop("Doen")).toBeVisible(); await expect(kaart).not.toContainText("Dat is meer dan je grens"); expect(grens).toEqual([{ budget: 35, bevestig: true }]); expect(stand.gestuurd).toEqual([]); expect(errors).toEqual([]);
+});
+
+test("bijna geen ruimte: Opslag zegt wat er wacht, en een import die wacht zegt dat ook", async ({ page }) => {
+  let wacht: object | null = { wat: "oud", server: "b", naam: "Server Praag" }; await cloud(page, { v: VOORSTEL, gestuurd: [] });
+  await page.context().route((u) => u.pathname === "/api/opslag/servers", async (x) => x.fulfill({ json: { servers: [{ id: "a", naam: "Server Amsterdam", hier: true, stil: true, ruimte: null, stand: null }, { id: "b", naam: "Server Praag", hier: false, stil: true, ruimte: null, stand: null }], opslag: [], wacht } }));
+  await page.goto("/#instellingen/opslaggebruik"); const zin = page.locator("[data-wacht]"); await expect(zin).toHaveText("Op Server Praag is bijna geen ruimte meer. Oude mail, imports en bestanden van andere diensten wachten nu. Nieuwe mail komt gewoon binnen. Is er weer ruimte, dan gaat het vanzelf verder.");
+  expect(await schermen(page)).toBeLessThanOrEqual(1.3); await foto(page, "wacht");
+  wacht = { wat: "nieuw", server: "a", naam: "Server Amsterdam" }; await page.reload(); await expect(zin).toContainText("Foto's en bestanden wachten nu, ook nieuwe."); wacht = null; await page.reload(); await expect(page.locator(".groei:not([data-wacht])")).toBeVisible(); await expect(zin).toHaveCount(0);
+
+  await page.context().route((u) => u.pathname === "/api/import/status", (x) => x.fulfill({ json: { id: "x", status: "paused", running: false, wacht: true, error: "Op Server Praag is niet genoeg ruimte vrij. Maak ruimte of neem een grotere server. Daarna gaat het vanzelf verder. Nieuwe mail komt gewoon binnen.", progress: { phase: "mail", file: "oud.mbox", vol: 1, log: [], mail: { added: 12, skipped: 0 }, calendar: { added: 0, updated: 0, calendars: 0 }, photos: { added: 0, duplicates: 0 } }, startedAt: Date.now() } }));
+  await page.goto("/#instellingen/importeren"); const scherm = page.locator('.settings-sec[data-sec="importeren"]'); await expect(scherm).toContainText("Wacht op ruimte. Op Server Praag"); await expect(scherm).not.toContainText("Gestopt"); await expect(scherm.getByRole("button", { name: "Nu proberen" })).toBeVisible(); await expect(scherm.getByRole("button", { name: "Import stoppen" })).toBeVisible(); await foto(page, "import");
+});

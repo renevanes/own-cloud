@@ -79,7 +79,7 @@ export function startSmtpServer() {
         let tmp: string | undefined;
         try {
           const users = new Set(session.envelope.rcptTo.map((r) => recipientUser(r.address) ?? OWNER_ID));
-          for (const id of users) releases.push(reserveSpace(id, 0));
+          for (const id of users) releases.push(reserveSpace(id, 0, { voor: "post" }));
           tmp = fs.mkdtempSync(path.join(config.dataDir, ".smtp-"));
           const file = path.join(tmp, "incoming.eml");
           let bytes = 0, reserved = 0;

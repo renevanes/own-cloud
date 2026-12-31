@@ -45,8 +45,9 @@ test("groei per dag: pas na een paar dagen, zonder import, en een uitschieter te
 test("de server die als eerste vol raakt telt, niet de server die het werk doet", () => {
   const a = { id: "a", naam: "Server Amsterdam", totaal: 200 * GB, vrij: 101 * GB, perDag: GB }, b = { id: "b", naam: "Server Praag", totaal: 100 * GB, vrij: 9 * GB, perDag: GB };
   assert.deepEqual([eersteVol([a, b])!.id, eersteVol([a, b])!.dagen], ["b", 8]); assert.equal(eersteVol([{ ...a, perDag: 0 }]), null); assert.equal(eersteVol([{ ...a, perDag: undefined }]), null, "een oudere versie zegt het niet");
-  assert.deepEqual([eersteVol([a, b], 5 * GB)!.dagen, eersteVol([a, b], 5 * GB)!.past], [3, true]); assert.deepEqual([eersteVol([a, b], 20 * GB)!.id, eersteVol([a, b], 20 * GB)!.past], ["b", false]);
-  assert.equal(eersteVol([{ ...b, perDag: undefined }], 5 * GB), null, "het past, en hoe hard hij groeit weten we niet");
+  assert.deepEqual([eersteVol([a, b], 3 * GB)!.dagen, eersteVol([a, b], 3 * GB)!.past], [5, true]); assert.deepEqual([eersteVol([a, b], 20 * GB)!.id, eersteVol([a, b], 20 * GB)!.past], ["b", false]);
+  assert.equal(eersteVol([a, b], 5 * GB)!.past, false, "het zou net passen, maar wat kan wachten stopt eerder: er blijft plek voor nieuwe mail");
+  assert.equal(eersteVol([{ ...b, perDag: undefined }], 3 * GB), null, "het past, en hoe hard hij groeit weten we niet");
 });
 
 test("Gezondheid noemt de server, of past wat er nog komt", () => {
