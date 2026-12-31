@@ -44,11 +44,12 @@ import { neemNaamMee } from "./onderdelen/namen.js";
 import { aanbieder } from "./lagen.js";
 import { TOON, lijst, prijsBij, prijsStand, serverPrijs } from "./prijzen.js";
 import { nogOpTeHalen, sindsVooruit, verder, type Voortgang } from "./kopieertijd.js";
-import { goedkoopst, STANDAARD } from "./schijfmaat.js";
+import { besteld, goedkoopst, STANDAARD } from "./schijfmaat.js";
 import { houdInhoudBij, metRuimte, schijfNodig, type SchijfNodig } from "./schijfnodig.js";
 import type { ClusterService } from "./service.js";
 import { noteerTijdelijk } from "./tijdelijk.js";
 import { ARCHIEF, archiefBijKeuze } from "./opslagprofiel.js";
+import { terugStand, type Terug } from "./terugpast.js";
 import { makeStore, type StoreConfig } from "./stores.js";
 import { achterstand, eisenVan, gemist, KIESBAAR, namen, schoon, standaardEisen, WEGINGEN } from "./toets/eisen.js";
 import { CRITERIUM } from "./toets/criteria.js";
@@ -138,7 +139,7 @@ const ramNu = () => Math.max(2, Math.round((os.totalmem() / 2 ** 30) * 1.05 * 2)
  * was met een derde erbij, wat de assistent op de server nodig heeft, en nooit minder dan 2 GB (eigeneisen.ts).
  */
 const ramKlein = () => Math.max(2, (geheugenInGebruik() / 1024) * 1.33, (assistentModel()?.totaal ?? 0) / 1024);
-type Nodig = (v: Pick<Voorkeur, "kopie" | "opslag">) => SchijfNodig;
+type Nodig = (v: Pick<Voorkeur, "kopie" | "opslag"> | null) => SchijfNodig;
 /** Hoe groot de schijf van een nieuwe server bij deze keuze moet zijn (schijfnodig.ts). */
 function nodigNu(svc: ClusterService): Nodig {
   if (snel()) return () => ({ nu: 0, straks: 0, groei: false });
@@ -280,9 +281,19 @@ function blijftMissen(svc: ClusterService, v: Voorkeur, p: Plan, opslag: string[
 }
 
 /** Zo lang draaien oude en nieuwe servers ongeveer naast elkaar. Pas je zelf je DNS aan, dan kan dat veel langer duren. */
-const naastElkaar = (svc: ClusterService, v: Voorkeur, b: Beeld, p: Pick<Plan, "weg">) => dubbelDagen(b.nodig(v).nu) + (raaktAdres(p) && !adresVanzelf(svc) ? (HAND_MAX + TTL_MAX) / DAG : 0);
+const naastElkaar = (svc: ClusterService, v: Voorkeur | null, b: Pick<Beeld, "nodig">, p: Pick<Plan, "weg">) => dubbelDagen(b.nodig(v).nu) + (raaktAdres(p) && !adresVanzelf(svc) ? (HAND_MAX + TTL_MAX) / DAG : 0);
 /** De btw over wat aanbieders rekenen, als de eigenaar die invulde. */
 const metBtw = (svc: ClusterService) => naastServers(null, (key) => svc.getSetting(key)).keer;
+
+/** Wat terugdraaien nu zou doen, en of alles daar nog op past (terugpast.ts). null = er is niets om terug te draaien. */
+async function terugNu(svc: ClusterService, w: Werk, b: Beeld, maxOud: number): Promise<Terug | null> {
+  if (w.fase !== "klaar" || Date.now() - w.sinds > TERUG_DAGEN * DAG || !w.vorige.length) return null;
+  const v = voorkeur(svc), kijk = () => { const nodig = nodigNu(svc); return terugStand(svc, w.vorige, b, { nodig: nodig(v).nu, grens: grensNu(svc), dagen: (weg) => naastElkaar(svc, v, { nodig }, { weg }), maxOud }); };
+  let t = await kijk();
+  // Vlak na een herstart is nog niet uitgerekend wat een nieuwe server ophaalt. Dan lijkt alles meer ruimte te vragen dan het doet, dus wachten we even.
+  if (t.niet) { await Promise.race([houdInhoudBij(svc), new Promise((r) => setTimeout(r, 3000).unref())]); t = await kijk(); }
+  return t.erbij.length || t.weg.length || losNu(svc).some((x) => w.los?.includes(x.store.name)) ? t : null;
+}
 
 async function maakPlan(svc: ClusterService, v: Voorkeur, b: Beeld): Promise<Plan | null> {
   const p = weegAlles(svc, v, b);
@@ -362,7 +373,7 @@ export function magBeginnen(svc: ClusterService) {
 }
 
 /** Alleen bij een aanbieder waar je de schijf zelf kiest, en voor een server met je gegevens. Een server die er al staat meet iets minder. */
-const schijfKeuze = (s: PlanServer) => (s.kind === "data" && s.schijf && getAdapter(s.provider)?.servers?.schijf?.kies ? { disk: s.nodeId ? Math.ceil((s.schijf * 1.04) / 5) * 5 : s.schijf } : {});
+const schijfKeuze = (s: PlanServer) => (s.kind === "data" && s.schijf && getAdapter(s.provider)?.servers?.schijf?.kies ? { disk: s.nodeId ? besteld(s.schijf) : s.schijf } : {});
 
 /** Het beleid waar zelfherstel zich aan houdt: precies deze servers. */
 function zetBeleid(svc: ClusterService, servers: PlanServer[]) {
@@ -552,7 +563,7 @@ function klaar(svc: ClusterService, w: Werk, naar: (fase: Fase) => void) {
   naar("klaar");
   if (w.groter) {
     svc.event("plaats", "De server is groter");
-    return bericht("Je server is groter", `Alles draait nu op de grotere server, voor ongeveer ${euro(w.bedrag)} per maand. Terugdraaien kan nog ${TERUG_DAGEN} dagen bij Profiel.`, `klaar:${w.begonnen}`);
+    return bericht("Je server is groter", `Alles draait nu op de grotere server, voor ongeveer ${euro(w.bedrag)} per maand. Terugdraaien kan nog ${TERUG_DAGEN} dagen bij Profiel, zolang alles op de oude maat past.`, `klaar:${w.begonnen}`);
   }
   svc.event("plaats", "Je cloud past weer bij je profiel");
   bericht("Je cloud is aangepast", `Alles draait nu op de plek die bij je profiel past, voor ongeveer ${euro(w.bedrag)} per maand.${w.los?.length ? " De losgekoppelde back-ups kosten nog geld tot je ze bij de aanbieder weggooit." : ""}${!adresVanzelf(svc) && !w.adres && nieuwe(svc, w).length ? " Zet het adres van je nieuwe server nog in je DNS. Bij Profiel staat welk." : ""}`, `klaar:${w.begonnen}`);
@@ -647,14 +658,14 @@ export function profielRoutes(app: FastifyInstance, kern: () => ClusterService |
     if (!svc?.db) return { enabled: false };
     if (Object.values(svc.cfg.providers).some((p) => p.api)) return { enabled: false, beheerd: true };
     const b = await beeld(svc, TOON), v = metGrens(svc), w = werk(svc), vooraf = lees<{ wat: string; op: number }>(svc, "plaats_vooraf");
-    const plan = v ? await maakPlan(svc, v, b) : null, eigen = eigenKopie();
+    const plan = v ? await maakPlan(svc, v, b) : null, eigen = eigenKopie(), t = w && await terugNu(svc, w, b, TOON);
     return {
       enabled: true, voorkeur: v, treden: TREDEN, wegingen: WEGINGEN, criteria: KIESBAAR.map((id) => ({ id, naam: CRITERIUM[id].naam, waarom: CRITERIUM[id].waarom })), eisen: v ? eisenVan(v) : null, max: grensNu(svc).bedrag, grens: grensNu(svc),
       profielen: PROFIELEN.map((p) => { const x = weegAlles(svc, ingevuld(svc, p), b); return { id: p.id, naam: p.naam, uitleg: p.uitleg, aanrader: !!p.aanrader, v: p.v, eisen: standaardEisen(p.id, p.v.eigendom), bedrag: x?.bedrag ?? null, gehaald: !!x?.gehaald, kort: x ? inHetKort(x.servers, aantalKopieen(svc, x), p.v.beslist === 1, p.v.beslist === 2) : null }; }),
       plan: plan && { ...plan, wat: kenmerk(plan) }, straks: straks(svc, plan, eigen.thuis, v?.beslist), gevolgen: v && plan ? gevolgen(v, plan.servers, regels(svc, v, plan, eigen), { servers: b.staat, regels: regels(svc, null, undefined, eigen) }) : null,
       vooraf: vooraf && plan && vooraf.wat === kenmerk(plan) ? vooraf.op : null,
       werk: w && { fase: w.fase, sinds: w.sinds, begonnen: w.begonnen, vanzelf: w.vanzelf, fout: w.fout ?? null, rest: w.fase === "kijk" ? w.voortgang?.rest ?? null : null, dubbel: ["kijk", "weg"].includes(w.fase) ? dubbelStand(w, metBtw(svc)) : null, wacht: w.fase === "kijk" ? await wachtOp(svc, w) : w.fase === "los" ? wachtOpLos(svc, w) : null },
-      terug: !!w && w.fase === "klaar" && Date.now() - w.sinds < TERUG_DAGEN * DAG && w.vorige.length > 0,
+      terug: !!t, terugNiet: t?.niet ?? null, terugOver: t?.over ?? null,
       losgekoppeld: losNu(svc).map((x) => { const id = opslagBij(x.store), a = id ? getAdapter(id) : undefined; return { bedrijf: a?.name ?? (x.store.eigen ? `Eigen machine ${x.store.eigen}` : x.store.name), naam: x.store.eigen ? x.store.name : x.store.bucket ?? x.store.name, url: a?.signupUrl ?? null }; }),
       verdeling: svc.verdeling, aanbieders: aanbieders(svc),
       adresVanzelf: adresVanzelf(svc), adres: await adresBeeld(svc, w), sleutels: new Set(b.lijst.map((k) => k.provider)).size, prijzen: prijsStand(svc),
@@ -749,17 +760,14 @@ export function profielRoutes(app: FastifyInstance, kern: () => ClusterService |
   /** Terug naar de servers van vóór de laatste aanpassing. Daarna doet je cloud niets meer vanzelf, anders zou hij meteen weer heen gaan. */
   app.post(`${pad}/terug`, async () => {
     const svc = nodig(), w = werk(svc);
-    if (!w || w.fase !== "klaar" || Date.now() - w.sinds > TERUG_DAGEN * DAG) throw fout(409, "Er is niets om terug te draaien.");
-    const b = await beeld(svc, VERS), over = [...b.staat], servers: PlanServer[] = [];
-    for (const s of w.vorige) {
-      const i = over.findIndex((x) => x.kind === s.kind && x.provider === s.provider && x.region === s.region && x.size === s.size);
-      servers.push(i >= 0 ? over.splice(i, 1)[0] : { ...s, nodeId: null });
-    }
-    const vast = over.filter((s) => s.vast), weg = over.filter((s) => !s.vast), alle = [...servers, ...vast];
+    if (!w) throw fout(409, "Er is niets om terug te draaien.");
+    const b = await beeld(svc, VERS), t = await terugNu(svc, w, b, VERS);
+    if (!t) throw fout(409, "Er is niets om terug te draaien.");
+    if (t.niet) throw fout(409, t.niet);
     // De back-ups van toen weer erbij. Je cloud vult zelf aan wat ze intussen misten.
     magBeginnen(svc);
     await koppelWeer(svc, w.los ?? [], false);
-    begin(svc, { servers: alle, erbij: alle.filter((s) => !s.nodeId), weg, bedrag: alle.reduce((a, s) => a + (s.bedrag ?? 0), b.opslag) }, b.staat, false, voorkeur(svc));
+    begin(svc, t, b.staat, false, voorkeur(svc));
     const v = voorkeur(svc);
     if (v) zet(svc, "plaats_voorkeur", { ...v, zelf: false });
     return { ok: true };

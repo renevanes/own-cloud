@@ -3,6 +3,8 @@ import type { ServersCapability, SizeOption } from "./adapters/types.js";
 
 /** Zoveel GB krijgt een server gewoonlijk. */
 export const STANDAARD = 25;
+/** Wat er besteld is bij een schijf die je zelf kiest. Een server meet hem iets kleiner. */
+export const besteld = (gemeten: number) => Math.ceil((gemeten * 1.04) / 5) * 5;
 /** De schijf die dit formaat krijgt en wat hij extra kost. undefined = onbekend; null = zo groot kan hier niet. */
 export function schijfBij(s: ServersCapability["schijf"], velden: Record<string, string>, inbegrepen: number | undefined, nodig: number): { gb?: number; extra: number } | null {
   const gewoon = Number(velden.disk ?? velden.diskGb) || STANDAARD;

@@ -3,7 +3,8 @@
  * goedkopere klasse zetten. Elke dataserver doet zijn eigen schijf; de opslag doet alleen de leider.
  *
  * Er wordt nooit iets gewist wat niet nog op twee verschillende plekken buiten de server staat, met een inhoud die klopt (goedekopie.ts). Vlak voor
- * het wissen wordt dat nog eens gevraagd, en ook of iemand het intussen opende of iets anders koos. Bij twijfel blijft het staan. Wat van de schijf ging staat in <data>/elders.json van die server: anders haalt hij het bij de
+ * het wissen wordt dat nog eens gevraagd, en ook of iemand het intussen opende of iets anders koos. Bij twijfel blijft het staan. Ook wat in de opslag naar een
+ * andere klasse gaat, wordt vlak ervoor nog eens tegen de keuze van dat moment gehouden. Wat van de schijf ging staat in <data>/elders.json van die server: anders haalt hij het bij de
  * volgende start allemaal weer op.
  */
 import fs from "node:fs";
@@ -220,14 +221,22 @@ export async function vanServer(svc: ClusterService, l: Lijsten, nu: number, wee
 }
 
 /** Zet oude bestanden in de werkopslag in de zuinige klasse (of het archief, als iemand dat koos), of terug naar gewoon. Geeft terug of er nog meer te doen is. */
-async function inOpslag(svc: ClusterService, t: TempoVan, l: Lijsten, nu: number, weet: ReturnType<typeof kennis>, refs: Set<string>, rust?: () => Promise<void>): Promise<boolean> {
-  let meer = false; const kijk = nakijker(svc, l, { alleenBewezen: true }), alle = svc.stores.map((s) => s.config), slim = opties((k) => svc.getSetting(k)).slim, reken = rekenVan(svc);
+async function inOpslag(svc: ClusterService, l: Lijsten, nu: number, weet: ReturnType<typeof kennis>, refs: Set<string>, rust?: () => Promise<void>): Promise<boolean> {
+  let meer = false; const kijk = nakijker(svc, l, { alleenBewezen: true }), alle = svc.stores.map((s) => s.config), reken = rekenVan(svc);
+  vergeetVaste(svc); // de schijf van de server ging voor, en dat kan lang duren: de keuze van nu telt
+  const t = tempo(svc);
   for (const s of svc.stores) {
     if (!s.zetKlasse || !s.versiebeheer || s.purpose !== "replica") continue;
     const gebruikt = (rel: string) => { const st = kijkHier(path.join(svc.dataDir, rel))?.st; return st ? Math.max(st.atimeMs, st.mtimeMs) : null; };
     // Voor de standaard telt een kopie in een andere stad pas als de dagelijkse controle hem goed vond.
-    let werk = teVerplaatsen(t, s.config, l, { nu, alle, gebruikt, gebruik: (rel) => weet.gebruik.get(rel), slim, nodig: (rel) => refs.has(rel), goedkoper: zekerGoedkoper(s.config, svc.gewonePrijs(s.name)), reken })
+    const kies = (t: TempoVan, l: Lijsten) => teVerplaatsen(t, s.config, l, { nu, alle, gebruikt, gebruik: (rel) => weet.gebruik.get(rel), slim: slimVan(svc), nodig: (rel) => refs.has(rel), goedkoper: zekerGoedkoper(s.config, svc.gewonePrijs(s.name)), reken })
       .filter((w) => w.naar !== "zuinig" || !t(w.rel)?.zonderKosten || kijk.eldersGoed(s, w.rel, w.grootte));
+    /** Een ronde kan lang duren. Koos iemand intussen iets anders, dan telt dat: ook voor dit ene bestand. Wat nu zelfs naar het archief mag, mag ook naar zuinig. */
+    const nogSteeds = (w: { rel: string; naar: Laag }) => {
+      const een: Lijsten = new Map([...l].map(([naam, m]) => { const o = m.get(w.rel); return [naam, new Map(o ? [[w.rel, o]] : [])]; }));
+      return kies((rel) => tempoNu(svc, rel), een).some((x) => x.naar === w.naar || (w.naar === "zuinig" && x.naar === "archief"));
+    };
+    let werk = kies(t, l);
     if (!werk.length || await s.versiebeheer().catch(() => true)) continue;
     // Eerst voordoen met een eigen bestand. Lukt dat niet, dan gaat er niets naar de goedkope klasse; terug naar gewoon blijft kunnen.
     if (werk.some((w) => w.naar === "zuinig") && !(await goedkoopWerkt(svc, s, nu))) werk = werk.filter((w) => w.naar !== "zuinig");
@@ -238,6 +247,7 @@ async function inOpslag(svc: ClusterService, t: TempoVan, l: Lijsten, nu: number
       const o = l.get(s.name)!.get(w.rel)!;
       try {
         await rust?.();
+        if (!svc.raft.isLeader() || !nogSteeds(w)) continue;
         if (w.naar !== "gewoon") await s.zetKlasse(`blobs/${w.rel}`, naam);
         else if (!(await weerGewoon(svc, s, w.rel, laagVan(o.klasse), w.grootte))) continue; // het komt nog uit het archief, of past nu niet: een volgende ronde lukt het
         o.klasse = naam; klaar[w.naar]++;
@@ -314,7 +324,7 @@ export async function verdeelRonde(svc: ClusterService, nu = Date.now(), rust?: 
   let meer = !!o && weg > 0;
   if (leider && (ook || ooit)) {
     if (ook && !ooit) svc.setSettingRaw("lagen_ooit", "1");
-    const nog = await inOpslag(svc, t, l, nu, weet, refs, rust); meer ||= nog;
+    const nog = await inOpslag(svc, l, nu, weet, refs, rust); meer ||= nog;
     if (!ook && !nog && svc.raft.isLeader() && !svc.stores.some((s) => teVerplaatsen(() => null, s.config, l, { nu, alle: [], gebruikt: () => null, nodig: (rel) => refs.has(rel) }).length)) svc.setSettingRaw("lagen_ooit", "");
   }
   let bytes = 0;

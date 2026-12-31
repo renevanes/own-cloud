@@ -161,6 +161,34 @@ test("vanzelf goedkoper in de opslag: pas als de kopie in de andere stad is nage
   await verdeelRonde(svc); assert.deepEqual([a, b, jong].map((x) => object(AMS, x.rel).klasse), ["ONEZONE_IA", undefined, undefined]); assert.equal(object(PAR, a.rel).klasse, undefined, "de back-up blijft zoals hij is");
   assert.ok((await inhoudVan(AMS, a.rel)).equals(a.inhoud)); uit(); await verdeelRonde(svc); assert.equal(object(AMS, a.rel).klasse, "ONEZONE_IA", "uitzetten verplaatst niets");
 });
+const altijdHier = { fotos: { wijze: "snel", dagen: 90 }, mail: { wijze: "snel", dagen: 90 }, bestanden: { wijze: "snel", dagen: 90 } }, goedkoop = { ...altijdHier, bestanden: { wijze: "goedkoop", dagen: 30 } };
+/** Vier oude bestanden die in de opslag aan de beurt zijn, en welke daarvan verhuisden. `na`: wat er gebeurt zodra het eerste over is. */
+async function klaarOmTeVerhuizen(na = () => {}) {
+  const l = [await oud(), await oud(), await oud(), await oud()], s = svc.stores[0] as Store, zet = s.zetKlasse.bind(s), over: string[] = []; for (const x of l) { object(AMS, x.rel).at = Date.now() - 100 * DAG; nagekeken(x.rel); }
+  s.zetKlasse = async (k, w) => { await zet(k, w); if (k.startsWith("blobs/") && over.push(k.slice(6)) === 1) na(); };
+  return { l, over };
+}
+const ANDERS: Record<string, () => void> = { uit, "eerst vragen": () => kiesVraag(), "een nieuwe bedenktijd": () => aan(Date.now() + DAG), "deze soort altijd bij de hand": () => kies(altijdHier) };
+for (const [wat, kiesAnders] of Object.entries(ANDERS)) test(`halverwege een ronde kiest iemand ${wat}: wat nog moest verhuizen blijft staan`, async () => {
+  aan(); const a = await klaarOmTeVerhuizen(kiesAnders); await verdeelRonde(svc); assert.equal(a.over.length, 1, "alleen wat al over was");
+  // En als de ronde dan nog met de schijf van de server bezig is.
+  db.exec("DELETE FROM files; DELETE FROM backup_vakken"); s3.buckets.clear(); kies(null); aan(); svc = await server([AMS, PAR]); const b = await klaarOmTeVerhuizen(); let eerste = true;
+  await verdeelRonde(svc, Date.now(), async () => { if (eerste) { eerste = false; kiesAnders(); } }); assert.equal(eerste, false); assert.deepEqual(b.over, []);
+});
+test("een profiel of een eigen keuze telt halverwege een ronde ook opnieuw, en wat gelijk bleef gaat gewoon door", async () => {
+  profiel({ opslag: 2 }); const a = await klaarOmTeVerhuizen(() => profiel({ opslag: 0 })); await verdeelRonde(svc); assert.equal(a.over.length, 1);
+  profiel(null); kies(goedkoop); await verdeelRonde(svc); assert.equal(a.over.length, 4, "niemand koos iets anders");
+});
+test("het diepe archief: haalt iemand het er halverwege uit, dan gaat de rest er niet meer in; en andersom blijft wat er weer in moet", async () => {
+  const diep = (rels: string[]) => { db.exec("DELETE FROM opslag_vast; DELETE FROM opslag_archief"); for (const r of rels) { const id = db.prepare("SELECT id FROM files WHERE path = ?").pluck().get(r); db.prepare("INSERT INTO opslag_vast (file_id, user_id, wijze) VALUES (?, 1, 'diep')").run(id); db.prepare("INSERT INTO opslag_archief (file_id, user_id, sinds, door) VALUES (?, 1, ?, 'zelf')").run(id, Date.now() - DAG); } vergeetVaste(svc); };
+  const a = await klaarOmTeVerhuizen(() => { db.exec("DELETE FROM opslag_vast; DELETE FROM opslag_archief"); }), rels = a.l.map((x) => x.rel); diep(rels); await verdeelRonde(svc);
+  const inDiep = () => rels.filter((r) => object(AMS, r).klasse === "GLACIER"); assert.equal(a.over.length, 1); assert.deepEqual(inDiep(), a.over);
+  diep(rels); await verdeelRonde(svc); assert.equal(inDiep().length, 4, "opnieuw gekozen: dan gaat alles");
+  db.exec("DELETE FROM opslag_vast; DELETE FROM opslag_archief"); vergeetVaste(svc); setSetting("lagen_ooit", "1");
+  // Alles moet er weer uit, maar na het eerste kiest iemand toch weer het archief.
+  for (const x of a.l) fs.writeFileSync(x.abs, x.inhoud); const zetBlobEcht = svc.zetBlob; let terug = 0; svc.zetBlob = async function (...r: any[]) { await zetBlobEcht.apply(this, r); if (++terug === 1) diep(rels); };
+  await verdeelRonde(svc); assert.equal(terug, 1); assert.equal(inDiep().length, 3);
+});
 test("terug naar gewoon: het bestand gaat opnieuw naar Scaleway, van de schijf of uit een goede kopie", async () => {
   const snel = { fotos: { wijze: "snel", dagen: 90 }, mail: { wijze: "snel", dagen: 90 }, bestanden: { wijze: "snel", dagen: 90 } }, zuinig = (x: { rel: string }) => { object(AMS, x.rel).klasse = "ONEZONE_IA"; };
   await assert.rejects((async () => { const x = await oud(); zuinig(x); await svc.stores[0].zetKlasse(`blobs/${x.rel}`, "STANDARD"); })(), /400/, "Scaleway zet het niet zelf terug"); db.exec("DELETE FROM files");

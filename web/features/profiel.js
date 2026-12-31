@@ -52,7 +52,8 @@ export function createProfiel({ api, esc, section, me, houdBij }) {
       ${p.losgekoppeld.map((x) => `<p class="note">De back-up ${esc(x.naam)} bij ${esc(x.bedrijf)} wordt niet meer gebruikt, maar kost nog geld. Gooi hem daar weg als je zeker weet dat je hem niet meer nodig hebt. Is hij beveiligd tegen wissen, dan kan dat pas na 30 dagen.${x.url ? ` <a href="${esc(x.url)}" target="_blank" rel="noopener">Naar ${esc(x.bedrijf)}</a>` : ""}</p>`).join("")}
       ${iets && p.voorkeur?.zelf && p.plan.vanzelf ? `<p class="note grens-wacht">Dit gaat niet vanzelf. ${esc(p.plan.vanzelf)}${p.grens?.bevestigd === false ? ` <a href="#instellingen/kosten">Naar Kosten</a>` : ""}</p>` : ""}
       ${p.vooraf ? `<p class="note">Je cloud doet dit vanzelf na ${esc(moment(p.vooraf))}.</p>` : ""}
-      <div class="row wrap">${iets ? `<button type="button" class="primary" data-doen>Nu doorvoeren</button>` : ""}${p.vooraf ? `<button type="button" class="ghost" data-tegen>Tegenhouden</button>` : ""}${p.terug ? `<button type="button" class="ghost" data-terug>${icoon("terugdraai")}Laatste aanpassing terugdraaien</button>` : ""}</div>`;
+      ${p.terugNiet ? `<p class="note" data-terugniet>${esc(p.terugNiet)}</p>` : ""}
+      <div class="row wrap">${iets ? `<button type="button" class="primary" data-doen>Nu doorvoeren</button>` : ""}${p.vooraf ? `<button type="button" class="ghost" data-tegen>Tegenhouden</button>` : ""}${p.terug && !p.terugNiet ? `<button type="button" class="ghost" data-terug>${icoon("terugdraai")}Laatste aanpassing terugdraaien</button>` : ""}</div>`;
   }
 
   /** Wat een keuze betekent: aantallen, plekken en regels, met erbij hoe het nu is als dat anders is. */
@@ -117,7 +118,7 @@ export function createProfiel({ api, esc, section, me, houdBij }) {
     });
     root.querySelectorAll("[data-ip]").forEach((b) => { b.onclick = async () => melding(await kopieer(b.dataset.ip) ? "Gekopieerd" : "Kopiëren lukt hier niet. Houd het adres ingedrukt om het te kopiëren."); });
     op("[data-stop]", async () => { if (confirm("Stoppen? De nieuwe servers gaan weer weg en alles blijft zoals het was.")) await stuur("stop", "Gestopt. Alles blijft zoals het was."); });
-    op("[data-terug]", async () => { if (confirm("Terug naar de servers en back-ups van hiervoor? Vanzelf doorvoeren gaat dan uit.")) await stuur("terug", "Je cloud gaat terug naar hoe het was."); });
+    op("[data-terug]", async () => { if (confirm(["Terug naar de servers en back-ups van hiervoor? Vanzelf doorvoeren gaat dan uit.", p.terugOver].filter(Boolean).join("\n\n"))) await stuur("terug", "Je cloud gaat terug naar hoe het was."); });
 
     const kiezen = root.querySelector("[data-aanbieders]");
     if (kiezen) kiezen.onclick = () => wie.open(p.aanbieders, !!v, bewaarWie);

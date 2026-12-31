@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.383",
+    "date": "2026-12-31",
+    "changes": [
+      "Je hebt nu één grens per maand, voor servers, opslag, verkeer en vaste kosten samen. Je zet hem bij Kosten, en hij geldt ook bij Profiel. Stonden er twee verschillende bedragen, dan telt de laagste tot je kiest.",
+      "Je cloud past je servers pas zelf aan als je die grens één keer hebt bevestigd, en als van alles de prijs bekend is. Anders staat er waarom hij wacht. Had je dat al aan staan, dan krijg je één keer bericht om je grens te bevestigen.",
+      "Bij het advies zie je nu ook het hele bedrag met verkeer, vaste kosten en btw, en wat verhuizen eenmalig kost."
+    ]
+  },
+  {
     "version": "1.382",
     "date": "2026-12-31",
     "changes": [

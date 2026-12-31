@@ -58,7 +58,7 @@ export function maakAanpassen({ api, esc, klaar }) {
       venster(`<form class="form"><h3>Groter maken</h3><p class="ond-maat">Nu: ${esc(maat(g.nu))}${g.nu.bedrag === null ? "" : `<small>${eur(g.nu.bedrag)} per maand</small>`}</p>${grens}
         <fieldset class="ond-maten"><legend>Wat wil je hebben?</legend>${g.keuzes.map((k, i) => `<label class="check" data-geen-icoon><input type="radio" name="maat" value="${i}" required ${i ? "" : "checked"}><span>${esc(maat(k))}<small>${eur(k.bedrag)} per maand${verschil(k)}</small>${k.traag ? `<small>De schijf is langzamer. Openen en zoeken duurt iets langer.</small>` : ""}${samen(k)}</span></label>`).join("")}</fieldset>
         <details class="fold"><summary>Zo gaat het</summary><p>Je cloud maakt een grotere server op dezelfde plek en zet daar alles op. Pas als dat klopt en je back-up getest is, gaat de oude weg. Je cloud blijft werken. Zolang het duurt, betaal je voor allebei. Het IP-adres verandert.</p>
-        <p>Dertig dagen lang kun je het terugdraaien bij Profiel. Past je cloud zich vanzelf aan je profiel aan, dan gaat dat uit.</p></details>
+        <p>Dertig dagen lang kun je het terugdraaien bij Profiel, zolang alles nog op de oude maat past. Past je cloud zich vanzelf aan je profiel aan, dan gaat dat uit.</p></details>
         ${g.hand ? `<p class="note">Je houdt je DNS zelf bij. Je cloud zegt straks bij Profiel welk adres je moet aanpassen.</p>` : ""}${onder("Groter maken")}</form>`,
       async (f) => { const k = g.keuzes[Number(f.maat.value)]; await api(`${pad(o)}/groter`, { method: "POST", body: { size: k.size, schijf: k.schijf, bedrag: k.bedrag } }); return "Je cloud maakt de grotere server. Bij Profiel zie je hoe ver het is."; });
     },

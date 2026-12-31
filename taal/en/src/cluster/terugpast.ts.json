@@ -1,0 +1,9 @@
+{
+ "Er verandert niets aan je cloud.": "Nothing changes in your cloud.",
+ "Je cloud heeft nu ongeveer {0} GB nodig, met 20% vrij.": "Your cloud now needs about {0} GB, with 20% free.",
+ "Terugdraaien kan nu niet, want alles past niet meer op de oude maat.": "You cannot undo this now, because everything no longer fits on the old size.",
+ "Je cloud weet niet welke maat wel past, want de maten en prijzen van {0} zijn nu niet bekend.": "Your cloud does not know which size does fit, because the sizes and prices of {0} are not known right now.",
+ "Bij {0} is er nu geen maat waar alles op past.": "At {0} there is currently no size that everything fits on.",
+ "De kleinste maat die wel past bij {0} is {1}, met een schijf van {2} GB, voor ongeveer {3} per maand.": "The smallest size that does fit at {0} is {1}, with a disk of {2} GB, for about {3} per month.",
+ "De oude maat heeft een schijf van {0} GB.": "The old size has a disk of {0} GB."
+}
