@@ -52,7 +52,7 @@ function maak({ api, esc }) {
     try { c = await api("/api/cluster/status"); u = c.update; } catch (e) { return melding(e.message); }
     if (!u?.plan) return melding("Dit kan zodra je cloud de nieuwste versie draait.");
     const p = u.plan, nu = Date.now(), altijd = u.window[1] - u.window[0] >= 24, pauze = p.pauze > nu, keer = p.keer > nu;
-    const past = u.past && (u.past.proef !== p.proef || u.past.extra !== p.extra) && (!u.past.extra || u.extra?.[u.past.extra]);
+    const past = u.past && (u.past.proef !== p.proef || u.past.extra !== p.extra || u.past.wacht !== p.wacht || u.past.rust !== p.rust || u.past.alleen !== p.alleen) && (!u.past.extra || u.extra?.[u.past.extra]);
     const leidt = (c.nodes ?? []).find((n) => n.id === u.hoofd) ?? (c.nodes ?? []).find((n) => n.isLeader);
     const servers = (c.nodes ?? []).filter((n) => n.status === "ready").map((n) => ({ naam: n.place || n.id, soort: n.kind, hoofd: n === leidt }));
     dialog.innerHTML = `<form><h3>Wanneer bijwerken</h3>
@@ -61,7 +61,7 @@ function maak({ api, esc }) {
         <div class="tijdkeuze"><label>Van<select name="van">${uren(0, 23, altijd ? 3 : u.window[0])}</select></label><label>Tot<select name="tot">${uren(1, 24, altijd ? 5 : u.window[1] || 24)}</select></label></div></div>
       <label>Eerst even aankijken<select name="wacht">${opties(WACHT, p.wacht)}</select></label>
       ${p.proef === undefined ? "" : `<details class="fold" data-vangnet><summary>Vangnet</summary>
-        ${past ? `<p class="muted">Bij je profiel past: ${zegtVangnet(u.past)}. <button type="button" class="ghost" data-past>Neem over</button></p>` : ""}
+        ${past ? `<p class="muted">Bij je profiel past: ${zegtVangnet(u.past)}. De extra server gaat niet vanzelf aan. <button type="button" class="ghost" data-past>Neem over</button></p>` : ""}
         <label>Extra server tijdens het bijwerken<select name="extra">${extraOpties(u)}</select><small class="muted">Die krijgt de nieuwe versie, neemt het over en verdwijnt daarna weer.</small></label>
         ${p.extraElke === undefined ? "" : `<label data-elke>Hoe vaak<select name="extraElke">${opties(ELKE, p.extraElke)}</select><small class="muted">Andere updates gaan op je eigen servers.</small></label>`}
         <label>Eerst proefdraaien<select name="proef">${opties(PROEF, p.proef)}</select><small class="muted">De reserve of extra server leidt dan eerst een tijd met de nieuwe versie. Je hoofdserver wacht zo lang als vangnet.</small></label></details>`}
@@ -77,7 +77,7 @@ function maak({ api, esc }) {
       const elke = form.querySelector("[data-elke]"), verloop = form.querySelector("[data-verloop]"); if (elke) elke.hidden = !f.extra.value;
       if (verloop) verloop.innerHTML = bijUpdate(esc, servers, { extra: f.extra.value, proef: Number(f.proef.value), rust: Number(f.rust.value) }, !!u.hoofd); };
     form.onchange = bij; bij();
-    form.querySelector("[data-past]")?.addEventListener("click", (e) => { f.proef.value = String(u.past.proef); f.extra.value = u.past.extra; e.target.closest("p").remove(); bij(); });
+    form.querySelector("[data-past]")?.addEventListener("click", (e) => { f.wacht.value = String(u.past.wacht ?? f.wacht.value); f.proef.value = String(u.past.proef); if (f.rust) f.rust.value = String(u.past.rust ?? f.rust.value); if (f.alleen) f.alleen.value = String(u.past.alleen ?? f.alleen.value); f.extra.value = u.past.extra; e.target.closest("p").remove(); bij(); });
     // Alleen invullen: er verandert pas iets bij Opslaan.
     form.querySelector("[data-standaard]")?.addEventListener("click", () => {
       f.hoe.value = "meteen"; for (const x of form.querySelectorAll("[name=dag]")) x.checked = true;

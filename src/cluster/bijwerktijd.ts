@@ -32,11 +32,20 @@ export const WACHTEN = [0, 1, 3, 7, 14], /** In minuten. */ PROEVEN = [0, 10, 60
   /** In minuten. */ RUST = [1, 5, 15], /** In minuten. Altijd een einde: anders blijft een kapotte cloud op een kapotte versie. */ ALLEEN = [30, 120, 720, 1440], PAUZE_MAX = 35 * DAG, KEER_MAX = 30 * DAG;
 export const LEEG: Plan = { dagen: [1, 2, 3, 4, 5, 6, 7], wacht: 0, pauze: 0, keer: 0, dringend: true, proef: 0, extra: "", extraElke: 7, rust: 1, alleen: 30 };
 
-/** Wat bij een profiel past (afweging.ts): hoe zwaarder uitval telt, hoe meer vangnet. Een voorstel; iets wat geld kost gaat nooit vanzelf aan. */
-export const PAST_BIJ: Record<string, { proef: number; extra: ExtraKeuze }> = {
-  goedkoopst: { proef: 0, extra: "" }, zuinig: { proef: 0, extra: "" }, voordelig: { proef: 10, extra: "" }, gewoon: { proef: 10, extra: "" },
-  veilig: { proef: 60, extra: "zelfde" }, altijd: { proef: 60, extra: "ander" },
+/**
+ * Wat bij een profiel past (afweging.ts), volgens de tabel van René. De extra server is alleen een voorstel: die gaat nooit vanzelf aan.
+ * Dagen, uren, pauze en een eigen moment blijven van de eigenaar.
+ */
+export const PAST_BIJ: Record<string, { wacht: number; proef: number; rust: number; alleen: number; extra: ExtraKeuze }> = {
+  goedkoopst: { wacht: 0, proef: 0, rust: 1, alleen: 30, extra: "" },
+  zuinig: { wacht: 0, proef: 0, rust: 1, alleen: 30, extra: "" },
+  voordelig: { wacht: 1, proef: 10, rust: 1, alleen: 120, extra: "" },
+  gewoon: { wacht: 1, proef: 10, rust: 5, alleen: 120, extra: "zelfde" },
+  veilig: { wacht: 3, proef: 60, rust: 5, alleen: 720, extra: "zelfde" },
+  altijd: { wacht: 3, proef: 60, rust: 15, alleen: 1440, extra: "ander" },
 };
+/** De velden die een profiel invult. De extra server hoort er niet bij: die vraagt een apart ja. */
+export const BIJ_PROFIEL = ["wacht", "proef", "rust", "alleen"] as const;
 
 type Bron = { getSetting(k: string): string | undefined };
 function json<T>(s: string | undefined): T | null { try { return s ? JSON.parse(s) as T : null; } catch { return null; } }

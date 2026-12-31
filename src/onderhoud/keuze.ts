@@ -11,6 +11,7 @@ import { meld } from "../meldingen/index.js";
 import { registreerSoort, type Rij } from "../meldingen/soorten.js";
 import { getSetting } from "../db.js";
 import { OWNER_ID } from "../users.js";
+import { profielId } from "../cluster/afweging.js";
 
 /** De sleutel is vraag:<id van de vraag>:<wanneer>. */
 const vraagNu = ({ sleutel }: Rij) => {
@@ -43,7 +44,7 @@ function json<T>(s: string | undefined, leeg: T): T { try { return s ? JSON.pars
 const bewaard = (b: Bron) => json<Bewaard>(b.getSetting(INST), {});
 
 /** Zonder eigen keuze volgt de stand uit je profiel. Zonder profiel blijft het zoals het altijd was: vanzelf. */
-export const uitProfiel = (b: Bron): Stand => json<{ profiel?: string } | null>(b.getSetting("plaats_voorkeur"), null)?.profiel === "veilig" ? "ingrepen" : "regel";
+export const uitProfiel = (b: Bron): Stand => { const id = json<{ profiel?: string } | null>(b.getSetting("plaats_voorkeur"), null)?.profiel; return id && profielId(id) === "veilig" ? "ingrepen" : "regel"; };
 export const gekozen = (b: Bron) => bewaard(b).stand ?? null;
 export const stand = (b: Bron): Stand => gekozen(b) ?? uitProfiel(b);
 export function standaard(s: Stand, a: ActieId): Keuze {

@@ -1,6 +1,7 @@
 {
  "Bezig met terugzetten": "Putting things back",
  "svg:not(.kk), img, i, .ava, .swatch, .omg-stip, .tegel, .glyph": "svg:not(.kk), img, i, .ava, .swatch, .omg-stip, .tegel, .glyph",
+ "Wat je eist": "What you require",
  "Wat kost het je telefoon?": "What does it cost your phone?",
  "small, .fold-state, .muted, .pill, .sv-merk, svg, button, select, input, textarea, output": "small, .fold-state, .muted, .pill, .sv-merk, svg, button, select, input, textarea, output",
  "Onderdelen": "Parts",
@@ -13,6 +14,7 @@
  "Wat je houdt": "What you keep",
  "Alles": "Everything",
  "Wat is het risico?": "What is the risk?",
+ "Kosten en verhuizen": "Cost and moving",
  "Jouw keuze": "Your choice",
  "summary, h3, legend": "summary, h3, legend",
  "label > :is(input:not([type=checkbox], [type=radio], [type=range], [type=time], [type=date], [type=number], [type=color]), textarea)": "label > :is(input:not([type=checkbox], [type=radio], [type=range], [type=time], [type=date], [type=number], [type=color]), textarea)",
@@ -33,6 +35,7 @@
  "Uit je facturen": "From your invoices",
  "Van je aanbieders": "From your providers",
  "Jouw stijl": "Your style",
+ "Wat je profiel invult": "What your profile fills in",
  "Pakketten": "Parcels",
  "Telefoons": "Phones",
  "Er is ineens veel weg": "A lot is suddenly gone",
