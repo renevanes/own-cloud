@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.386",
+    "date": "2026-12-31",
+    "changes": [
+      "Het scherm Soorten opslag heet nu Opslag en kosten. Bovenaan staat wat je hele cloud per maand kost, wat je grens is en wat het over een half jaar ongeveer kost.",
+      "Kies een profiel voor je opslag: Alles bij de hand, Goede balans of Zuinig. Bij elk profiel staat wat je cloud dan per maand kost.",
+      "Een back-up in het archief is nu een eigen keuze bij Zuinig. Had je Zuinig al, dan blijft het archief zoals het was."
+    ]
+  },
+  {
     "version": "1.385",
     "date": "2026-12-31",
     "changes": [
