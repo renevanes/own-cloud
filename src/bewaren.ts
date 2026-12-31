@@ -41,6 +41,8 @@ registreerInstelling({ id: "oude-databases", naam: "Oude databases zelf opruimen
   soort: "aan", vak: "bewaren", standaard: true, alleenCloud: true });
 registreerInstelling({ id: "weg-uit-back-ups", naam: "Hoe lang blijft wat je weggooit in je back-ups", icoon: "prullenbak", uitleg: "Foto's, mail en bestanden die uit de prullenbak zijn. Zo lang haal je ze nog terug met de tijdmachine, daarna gaan ze ook daar voorgoed weg. Bij Back-ups zie je eerst wat dat is.",
   soort: "getal", vak: "bewaren", standaard: 0, alleenCloud: true, keuzes: [[0, "Altijd"], [730, "Twee jaar"], [365, "Een jaar"], [183, "Een half jaar"]] });
+registreerInstelling({ id: "kastje-bewaren", naam: "Hoe lang je kastje thuis bewaart wat weg is", icoon: "huis", uitleg: "Voor een kastje met een kopie van je cloud. Wat je in je cloud weggooit of verandert, blijft daar nog zo lang staan. Kiest iemand later korter, dan geldt dat alleen voor wat daarna weggaat. Minder dan 30 dagen neemt het kastje niet aan.",
+  soort: "getal", vak: "bewaren", standaard: 30, alleenCloud: true, keuzes: [[30, "30 dagen"], [60, "60 dagen"], [90, "90 dagen"], [180, "Een half jaar"], [365, "Een jaar"]] });
 registreerInstelling({ id: "nepmail-bewaren", naam: "Hoe lang gemelde nepmail in de lijst blijft", icoon: "spam", uitleg: "Zo lang waarschuwt je cloud ook anderen voor dezelfde links. Het gaat om de melding, niet om de mail zelf.",
   soort: "getal", vak: "bewaren", standaard: 365, alleenCloud: true, keuzes: [[90, "90 dagen"], [180, "Een half jaar"], [365, "Een jaar"], [730, "Twee jaar"]] });
 registreerInstelling({ id: "mail-verslagen-bewaren", naam: "Hoe lang verslagen van andere mailservers blijven", icoon: "mail", uitleg: "Die zeggen of mail naar jou over een veilige verbinding ging. Er staat niet in wie je mailt. Je ziet ze bij Klaar voor mail naar buiten.",
@@ -85,6 +87,8 @@ export const centraallogDagen = () => cloudGeldt("centraallog") as number;
 export const oudeDatabasesWeg = () => cloudGeldt("oude-databases") as boolean;
 /** Hoe lang wat je weggooide in je back-ups blijft; 0 = altijd. */
 export const wegDagen = () => cloudGeldt("weg-uit-back-ups") as number;
+/** Hoe lang een kastje thuis bewaart wat in de cloud weg is. Het kastje zelf houdt altijd minstens dertig dagen aan (kastje/host/kopie.py). */
+export const kopieThuisDagen = () => cloudGeldt("kastje-bewaren") as number;
 export const prijzenDagen = () => cloudGeldt("prijzen-bewaren") as number;
 export const onderdelenDagen = () => cloudGeldt("onderdelen-bewaren") as number;
 export const verslagDagen = () => cloudGeldt("mail-verslagen-bewaren") as number;

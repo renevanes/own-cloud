@@ -1,0 +1,19 @@
+{
+ "Dat kan dit kastje niet": "This home box can't do that",
+ "{0} gaat een kopie van je cloud bewaren": "{0} is going to keep a copy of your cloud",
+ "{0} hoort niet meer bij je cloud": "{0} no longer belongs to your cloud",
+ "Kies eerst wat dit kastje gaat doen": "First choose what this home box will do",
+ "Zeg eerst dat deze schijf gewist mag worden": "First confirm that this drive may be erased",
+ "Deze schijf zit niet meer in het kastje. Kies opnieuw.": "This drive is no longer in the home box. Choose again.",
+ "Deze code is verlopen of al gebruikt": "This code has expired or has already been used",
+ "Geef het kastje een naam": "Give the home box a name",
+ "Op deze schijf draait het kastje zelf. Kies een andere.": "The home box itself runs from this drive. Choose another one.",
+ "Dit kastje is niet te herkennen. Zoek het opnieuw.": "This home box can't be recognised. Search for it again.",
+ "Er zit nu een andere schijf in het kastje. Kies opnieuw.": "There is now a different drive in the home box. Choose again.",
+ "Kastje thuis": "Home box",
+ "{0} heeft zich aangemeld": "{0} has registered",
+ "Dit kastje bewaart geen kopie": "This home box doesn't keep a copy",
+ "Onbekend kastje": "Unknown home box",
+ "{0} gaat een kopie van je cloud bewaren. De schijf {1} wordt eerst gewist": "{0} is going to keep a copy of your cloud. The drive {1} is erased first",
+ "Dit kastje hoort niet meer bij je cloud": "This home box no longer belongs to your cloud"
+}

@@ -354,6 +354,10 @@ Ze staan met opzet niet in de tabel `nodes`. Een server met gegevens moet dag en
 en vervangen. Een telefoon slaapt, verhuist en raakt kwijt. Daarom krijgt hij alleen wat dat verdraagt: een stem die alleen telt als hij er is, en een kopie die nooit als volledige back-up telt.
 Nieuwe taak voor een eigen apparaat? Zet hem in `Apparaat` en in `takenVan`, dan staat hij overal.
 
+**Een kastje thuis** kan ook zo'n eigen apparaat zijn (`src/kastjes`, kastje/LEESMIJ.md). Het meldt zich aan met een code die de app van de eigenaar haalt, één keer werkt en alleen past bij het certificaat van dat
+kastje. Daarna vraagt het zelf elke minuut wat het moet doen; er hoeft dus geen poort open. Het antwoord is een taak uit een vaste lijst, nooit een opdracht of een programma. De taken staan in
+`src/kastjes/rollen.ts`; een scherm biedt alleen aan wat daar staat én wat dit kastje zegt aan te kunnen. Nu is dat: een kopie bewaren. Het kastje krijgt nooit een sleutel van de cloud, alleen de versleutelde kopie.
+
 ### Een cloud die terugkomt nadat je ergens anders verderging
 
 Ging je cloud op een andere plek verder, dan kan de oude later toch weer aangaan: een storing die voorbij is, of een server die je vergat. Twee clouds met dezelfde gegevens mogen nooit allebei leiden.
@@ -396,7 +400,7 @@ Middel vraagt 4 GB en 2 kernen, met Groot 8 GB en 4 kernen (`motor/modellen.json
   staan, en oude volledige back-ups ruimt de machine zelf op, na het aantal dagen dat je bij het toevoegen koos (later: `.beheer.sh bewaren 90`, alleen op de machine zelf). De lijn is http met een handtekening: de inhoud is al versleuteld, maar wie meekijkt ziet
   wel de namen en groottes van de bestanden. Een programma halen we er alleen vandaan met de vingerafdruk erbij.
   Bijwerken doe je zelf: `sudo bash <map>/.beheer.sh bijwerken`. Terughalen kan uit de map zelf, met de opdracht in `LEESMIJ.txt`.
-  Zonder vast adres of open poort: gebruik de kopie thuis, die haalt de NAS zelf op.
+  Zonder vast adres of open poort: gebruik de kopie thuis, die haalt de NAS of een kastje zelf op.
 - **Dezelfde plek**: wat achter hetzelfde internetadres staat, telt bij Profiel en Waar alles staat als één plek.
 - **Raspberry Pi en andere ARM-machines.** Een model 4 of 5 met 2 GB voor de hoofdcloud of reserve, een model 3 met 1 GB als scheidsrechter of back-up, liefst met een
   SSD. Elke uitgave heeft onder één versienummer een image voor Intel/AMD en een voor ARM (`ci.yml`, taak `images`, elk op zijn eigen soort machine); Docker

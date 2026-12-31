@@ -1,0 +1,47 @@
+#!/bin/sh
+# Eigen Cloud: het kastje start van de vaste schijf, maar het systeem staat op de USB-stick. Is die er niet, dan zeggen we dat in gewone taal, en gaan we
+# verder zodra hij er weer in zit. Zonder dit bleef het scherm zwart.
+case "$1" in prereqs) exit 0;; esac
+# Hier zijn grep, sed en busybox er niet: alleen wat de shell zelf kan, en blkid, mkdir, mount, sleep, umount en uname.
+read -r REGEL < "${EIGEN_REGEL:-/proc/cmdline}"
+WORTEL=""; HIER=""
+for W in $REGEL; do case "$W" in root=UUID=*) WORTEL=${W#root=UUID=};; eigen.schijf=1) HIER=1;; esac; done
+[ -n "$HIER" ] && [ -n "$WORTEL" ] || exit 0
+SCHERM=${EIGEN_SCHERM:-/dev/tty1}; [ -e "$SCHERM" ] || SCHERM=/dev/console
+toon() { printf '\033c\033[?25l\r\n  Eigen Cloud\r\n\r\n' >> "$SCHERM"; for R in "$@"; do printf '  %s\r\n' "$R" >> "$SCHERM"; done; }
+er() { [ -n "$(blkid -U "$WORTEL" 2>/dev/null)" ] || [ -e "/dev/disk/by-uuid/$WORTEL" ]; }
+# Een andere stick met Eigen Cloud erop: past hij bij deze kernel, dan gaan we daarmee verder.
+ander() {
+  mkdir -p /eigen-kijk
+  for D in $(blkid -t TYPE=ext4 -o device 2>/dev/null); do
+    mount -t ext4 -o ro,noload "$D" /eigen-kijk 2>/dev/null || continue
+    GEVONDEN=""; PAST=""
+    [ -f /eigen-kijk/opt/eigen/host/kastje.py ] && GEVONDEN=1
+    { [ -d "/eigen-kijk/lib/modules/$(uname -r)" ] || [ -d "/eigen-kijk/usr/lib/modules/$(uname -r)" ]; } && PAST=1
+    umount /eigen-kijk
+    [ -n "$GEVONDEN" ] || continue
+    [ -n "$PAST" ] || return 2
+    echo "ROOT=$D" >> "${EIGEN_KEUS:-/conf/param.conf}"
+    return 0
+  done
+  return 1
+}
+N=0; STAND=""
+while ! er; do
+  N=$((N + 1)); sleep 1
+  [ "$N" -ge 12 ] && [ $((N % 3)) = 0 ] || continue
+  ander; case $? in
+    0) break;;
+    2) NU=nieuw;;
+    *) NU=weg;;
+  esac
+  [ "$NU" = "$STAND" ] && continue
+  STAND=$NU
+  if [ "$NU" = weg ]; then
+    toon "De USB-stick zit niet in deze computer." "" "Steek de stick met Eigen Cloud er weer in." "Daarna gaat het vanzelf verder. Je hoeft niets te typen." "" "Je kopie op de schijf is veilig."
+  else
+    toon "Dit is een nieuwe USB-stick." "" "Zet de computer uit en weer aan, en kies in het opstartmenu" "één keer de USB-stick. Vaak is dat de toets F11, F12 of Esc." "" "Je kopie op de schijf is veilig."
+  fi
+done
+[ -z "$STAND" ] || { toon "De USB-stick is er weer. Je kastje start op."; sleep 1; }
+exit 0

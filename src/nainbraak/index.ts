@@ -34,6 +34,7 @@ export function punten(s: NaInbraak): Punt[] {
   zelf("aanbieder", "Trek de oude sleutels in bij je aanbieders", "Ook die van je oude opslag, zodra alles over is. Wil je de inbraak laten onderzoeken, laat de oude servers dan uit staan en gooi ze pas daarna weg.");
   const nas = thuisGeldt();
   if (nas.aan) uit.push({ id: "nas", titel: "Koppel je NAS opnieuw, met een nieuwe map", uitleg: "Maak bij Kopie thuis een nieuw wachtwoord en kies op je NAS een lege map. Laat de oude map staan: daar zit je cloud van voor de inbraak in. Die gaat alleen open met je oude herstelblad.", naar: "#instellingen/thuiskopie", gedaan: !nas.verlopen, vanzelf: true });
+  if (s.kastje) zelf("kastje", "Meld je kastje thuis opnieuw aan", "Open de app als je thuis bent en zeg dat het kastje van jou is. Kies daarna dezelfde schijf. Wat er al op staat blijft staan, en gaat alleen open met je oude herstelblad.", "#instellingen/kastjes");
   const dns = dnsBij();
   if (dns.length) zelf("domein", "Vervang de sleutel van je domein", "Daarmee past je cloud je adressen aan. Maak een nieuwe, vul hem in bij Aanbieders en trek de oude in.", "#instellingen/clouds");
   if (domain() && (!dns.length || dns.every((d) => d.alleenAdressen))) zelf("handtekening", "Zet de nieuwe handtekening van je mail bij je domein", "Je cloud ondertekent je mail met een nieuwe sleutel. Welke regel je aanpast, staat bij Gezondheid.", "#instellingen/gezondheid");

@@ -204,6 +204,24 @@ final class KastjeLijn implements Closeable {
         }
     }
 
+    private static String antwoord(SSLSocket s, String vraag) throws IOException {
+        s.getOutputStream().write(vraag.getBytes(StandardCharsets.UTF_8));
+        s.getOutputStream().flush();
+        ByteArrayOutputStream uit = new ByteArrayOutputStream();
+        byte[] b = new byte[4096];
+        for (int n; uit.size() < KOP && (n = s.getInputStream().read(b)) >= 0; ) uit.write(b, 0, n);
+        return new String(uit.toByteArray(), StandardCharsets.UTF_8);
+    }
+
+    /** Eén vraag aan precies dit kastje, nog voor het van iemand is. Heeft het een ander certificaat, dan gaat er niets heen. {@code wacht}: zo lang mag het antwoord duren. */
+    static String stuur(Socket kaal, String vinger, String pad, String json, int wacht) throws IOException {
+        SSLSocket s = binnen(kaal, slot(vinger));
+        try {
+            s.setSoTimeout(wacht);
+            return antwoord(s, "POST " + pad + " HTTP/1.1\r\nHost: " + kaal.getInetAddress().getHostAddress() + "\r\nX-Eigen-Cloud: app\r\nContent-Type: application/json\r\nContent-Length: " + json.getBytes(StandardCharsets.UTF_8).length + "\r\nConnection: close\r\n\r\n" + json);
+        } finally { sluit(s); }
+    }
+
     /** Eerste kennismaking, nog voor het koppelen: welk certificaat hangt er, en wat zegt het kastje over zichzelf. Er gaat alleen een vraag heen die iedereen mag stellen. */
     static String[] kijk(Socket kaal) throws IOException {
         String[] vinger = new String[1];
@@ -215,13 +233,6 @@ final class KastjeLijn implements Closeable {
             }
             @Override public X509Certificate[] getAcceptedIssuers() { return new X509Certificate[0]; }
         }));
-        try {
-            s.getOutputStream().write(("GET /kastje-stand.json HTTP/1.1\r\nHost: " + kaal.getInetAddress().getHostAddress() + "\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.ISO_8859_1));
-            s.getOutputStream().flush();
-            ByteArrayOutputStream uit = new ByteArrayOutputStream();
-            byte[] b = new byte[4096];
-            for (int n; uit.size() < KOP && (n = s.getInputStream().read(b)) >= 0; ) uit.write(b, 0, n);
-            return new String[]{vinger[0], new String(uit.toByteArray(), StandardCharsets.UTF_8)};
-        } finally { sluit(s); }
+        try { return new String[]{vinger[0], antwoord(s, "GET /kastje-stand.json HTTP/1.1\r\nHost: " + kaal.getInetAddress().getHostAddress() + "\r\nConnection: close\r\n\r\n")}; } finally { sluit(s); }
     }
 }

@@ -28,6 +28,7 @@ import { ECHTE_GAST } from "./verbonden/schaduw.js";
 import { plekkenVan } from "./zekerheid/routes.js";
 import { telefoonKopieen } from "./zekerheid/kopiestand.js";
 import { thuisStand } from "./zekerheid/thuiskopie.js";
+import { kastjes } from "./kastjes/leden.js";
 import { uitslagenVan } from "./zelfcontrole/index.js";
 
 const DAG = 864e5;
@@ -67,7 +68,7 @@ export function nuVan(me: number): Record<string, string> {
   const v = voorkeur(svc);
   uit.profiel = Object.values(svc.cfg.providers).some((x) => x.api) ? "Via je aanbieder" : PROFIELEN.find((x) => x.id === v?.profiel)?.naam ?? "Nog niet gekozen";
   const p = plekken(svc), thuis = thuisStand();
-  uit.zekerheid = p.alles; uit.nodes = p.servers; const nas = thuis.aan && !thuis.verlopen, mobiel = telefoonKopieen().length > 0; uit.thuiskopie = nas && mobiel ? "Op je NAS en je telefoon" : nas ? "Op je NAS" : mobiel ? "Op je telefoon" : "Staat uit"; uit.backuptests = getest(laatstGelukt(svc.db)); uit.backups = blijft(keuzes(svc).standaard.alles);
+  uit.zekerheid = p.alles; uit.nodes = p.servers; const nas = thuis.aan && !thuis.verlopen, mobiel = telefoonKopieen().length > 0, opKastje = kastjes().some((k) => k.rol === "kopie"); const erZijn = kastjes(); uit.kastjes = !erZijn.length ? "Nog geen kastje" : erZijn.some((k) => !k.rol) ? "Een kastje heeft nog geen taak" : erZijn.length === 1 ? "1 kastje" : `${erZijn.length} kastjes`; uit.thuiskopie = opKastje ? "Op je kastje thuis" : nas && mobiel ? "Op je NAS en je telefoon" : nas ? "Op je NAS" : mobiel ? "Op je telefoon" : "Staat uit"; uit.backuptests = getest(laatstGelukt(svc.db)); uit.backups = blijft(keuzes(svc).standaard.alles);
   const mee = buitenstem(svc), derde = svc.nodes("status = 'ready' AND kind = 'witness'").length; uit.meebeslissen = mee?.wie === "opslag" ? (mee.stemt ? "Je opslag beslist mee" : "Je opslag beslist nu niet mee") : mee ? (mee.stemt ? "Je telefoon beslist mee" : "Je telefoon is niet bereikbaar") : derde ? "Een scheidsrechter beslist mee" : "Niemand";
   if (svc.cfg.kastje) uit.kastje = svc.cfg.stores.length ? "Back-up op een schijf" : "Nog geen back-up";
   const los = losse(svc); if (los !== null) uit.onderdelen = los === 0 ? "Alles in gebruik" : los === 1 ? "1 ding misschien onnodig" : `${los} dingen misschien onnodig`;

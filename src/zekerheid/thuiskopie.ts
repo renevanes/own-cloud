@@ -179,7 +179,7 @@ const xml = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&
 const adres = (pad: string, map: boolean) => ROOT + pad.split("/").filter(Boolean).map(encodeURIComponent).join("/") + (map && pad ? "/" : "");
 /** Verandert van inhoud onder dezelfde naam. */
 const vers = (sleutel: string) => LOS.includes(sleutel) || wisselt(sleutel);
-const etag = (i: Item) => `"${crypto.createHash("sha256").update(`${i.sleutel}|${i.size}|${vers(i.sleutel!) ? i.at : ""}`).digest("hex").slice(0, 32)}"`;
+export const etag = (i: Item) => `"${crypto.createHash("sha256").update(`${i.sleutel}|${i.size}|${vers(i.sleutel!) ? i.at : ""}`).digest("hex").slice(0, 32)}"`;
 const regel = (pad: string, i: Item) => `<D:response><D:href>${xml(adres(pad, !i.sleutel))}</D:href><D:propstat><D:prop><D:displayname>${xml(i.naam)}</D:displayname><D:getlastmodified>${new Date(i.at).toUTCString()}</D:getlastmodified>${i.sleutel ? `<D:resourcetype/><D:getcontentlength>${i.size}</D:getcontentlength><D:getetag>${xml(etag(i))}</D:getetag><D:getcontenttype>application/octet-stream</D:getcontenttype>` : "<D:resourcetype><D:collection/></D:resourcetype>"}</D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response>`;
 
 export async function thuisDavRoutes(app: FastifyInstance) {

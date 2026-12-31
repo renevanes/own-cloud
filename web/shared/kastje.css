@@ -4,3 +4,10 @@
 .kastje-sleutel li { font-weight: 600; font-size: 17px; }
 .kastje-sleutel li::marker { color: var(--muted); font: 500 var(--fs-small) var(--font); }
 .kastje-schijven { margin-top: 10px; }
+/* Kastjes thuis (features/kastjes.js) */
+.kastje-een > .meer-status { margin-top: 8px; }
+.kastje-een > .row-actions { margin: 10px 0 14px; }
+#kastjeDlg .error:not(:empty) { margin-bottom: 14px; }
+.kastje-een progress { width: 100%; height: 6px; margin-top: 10px; accent-color: var(--accent); }
+.kastje-schijf { display: grid; gap: 2px; margin: 12px 0; padding: 14px 16px; background: var(--warn-soft); border-radius: var(--hoek-vak, 16px); overflow-wrap: anywhere; }
+.kastje-schijf b { font-size: 17px; }
