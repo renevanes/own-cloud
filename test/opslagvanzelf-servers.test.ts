@@ -85,7 +85,8 @@ test("twee servers: uit laat alles staan, aan ruimt op beide op, en na uitval op
   const nieuw = await waitFor("de nieuwe reserve", () => { const r = readDb(path.join(map(nu.id)), (db) => db.prepare("SELECT id, kind, api_url, cluster_url, status FROM nodes WHERE status = 'ready' AND kind = 'data'").all() as Rij[])!; return r.length === 2 && r.find((n) => n.id !== nu.id && n.id !== oude.id); }, 120_000);
   assert.deepEqual((await per()).map((x) => [x.id, x.mee]).sort(), [[nu.id, true], [nieuw.id, false]].sort()); data.splice(data.indexOf(oude), 1, nieuw);
   await waitFor("de nieuwe heeft alles", () => bestanden.every((b) => staat(nieuw.id, b.rel)), 60_000); assert.ok(!staat(nu.id, bestanden[1].rel));
-  assert.equal(await mee(nieuw.id, true), 200); await waitFor("en doet weer mee", () => maakOud() && bestanden.every((b) => !staat(nieuw.id, b.rel)), 90_000);
+  // De eerste is hierboven net geopend. Zodra je cloud dat heeft opgeschreven (na twintig seconden), blijft die hier terecht staan.
+  assert.equal(await mee(nieuw.id, true), 200); await waitFor("en doet weer mee", () => maakOud() && bestanden.slice(1).every((b) => !staat(nieuw.id, b.rel)), 90_000);
 
   // De server die de leiding heeft valt weg.
   const leider = await wieLeidt(), ander = data.find((n) => n !== leider)!;
