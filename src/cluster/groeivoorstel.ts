@@ -75,7 +75,7 @@ export async function weegGroei(svc: ClusterService, nu = Date.now(), was = lees
 }
 /** Wat een schijf van `doel` GB hier kost, naast wat de server nu kost en je grens. */
 async function prijs(svc: ClusterService, n: NodeRow, doel: number): Promise<Pick<Voorstel, "keus" | "nu" | "extra" | "boven">> {
-  const g = await groter(svc, n, undefined, doel), keus = g.keuzes.find((k) => k.past) ?? null, samen = g.grens && keus ? r2(g.grens.rest + keus.bedrag) : 0;
+  const g = await groter(svc, n, undefined, doel), keus = g.keuzes.find((k) => k.past) ?? null, samen = g.grens && keus ? r2(g.grens.rest + keus.bedrag * g.grens.keer) : 0;
   return { keus, nu: { schijf: g.nu.schijf, bedrag: g.nu.bedrag }, extra: keus && g.nu.bedrag !== null ? r2(keus.bedrag - g.nu.bedrag) : null, boven: g.grens && samen > g.grens.max ? { totaal: samen, grens: g.grens.max } : undefined };
 }
 

@@ -201,11 +201,12 @@ test("groter maken waar de schijf bij de prijs in zit: de hele schijf, en wat he
   const vast = getAdapter("vast")!; registerAdapter({ ...vast, id: "vast2", servers: { ...vast.servers!, fetchSizes: async () => [{ size: "klein", label: "", cpus: 2, ramGb: 4, monthly: 5 }, { size: "snel", label: "", cpus: 4, ramGb: 4, monthly: 9 }, { size: "groot", label: "", cpus: 4, ramGb: 4, monthly: 4, traag: true }] } });
   svc.cfg.providers.vast2 = { token: "t" }; t.after(() => { delete svc.cfg.providers.vast2; });
   assert.deepEqual((await groter(svc, { ...(n2 as object), provider: "vast2" } as never)).keuzes.map((k) => [k.size, !!k.traag]), [["snel", false], ["groot", true]]);
-  // Zonder profiel telt je budget bij Kosten, met een profiel de grens daarvan. Zo staat het ook bij Profiel.
+  // Eén grens: die van Kosten en die van Profiel tellen allebei, en de laagste wint (src/kostengrens.ts).
   assert.equal((await groter(svc, n2)).grens, null); setSetting("cost_budget", "30"); t.after(() => setSetting("cost_budget", ""));
-  assert.deepEqual((await groter(svc, n2)).grens, { max: 30, rest: 8, heel: true }, "de andere server en je opslag");
+  assert.deepEqual((await groter(svc, n2)).grens, { max: 30, rest: 8, heel: true, keer: 1 }, "de andere server en je opslag");
   setSetting("plaats_voorkeur", JSON.stringify({ profiel: "gewoon", max: 15, zelf: false })); assert.equal((await groter(svc, n2)).grens!.max, 15);
-  setSetting("plaats_voorkeur", JSON.stringify({ profiel: "gewoon", max: null, zelf: false })); assert.equal((await groter(svc, n2)).grens, null, "geen grens");
+  setSetting("plaats_voorkeur", JSON.stringify({ profiel: "gewoon", max: null, zelf: false })); assert.equal((await groter(svc, n2)).grens!.max, 30);
+  setSetting("cost_budget", ""); assert.equal((await groter(svc, n2)).grens, null, "geen grens");
   meet(53); await maakGroter(svc, n2, { size: "groot", schijf: 160, bedrag: 13 });
   assert.partialDeepStrictEqual(JSON.parse(db.prepare("SELECT params FROM cluster_jobs WHERE type = 'spawn'").pluck().get() as string), { provider: "vast", size: "groot", disk: 160 }, "zo groot wordt hij ook echt besteld");
 });

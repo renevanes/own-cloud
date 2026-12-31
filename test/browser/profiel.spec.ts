@@ -13,7 +13,7 @@ const kost = (n: string[]) => n.reduce((a, x) => a + (x === "b2" ? 5 : 0.6), 0),
 test("profiel op de telefoon: kiezen na een voorbeeld, bijstellen en doorvoeren", async ({ page, request }) => {
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
   await request.post("/__test/reset");
-  let v: any = null, werk: any = null; let los: any[] = [], adres: any = null, dnsGoed = false; const gestuurd: any[] = [];
+  let v: any = null, werk: any = null, wacht: string | null = null; let los: any[] = [], adres: any = null, dnsGoed = false; const gestuurd: any[] = [];
   const reken = (k: any) => { const { los } = kiesOpslag(k, opslag, ["scaleway"], kost), x = weeg(k, aanbod, staat, kost(opslag.filter((s) => !los.includes(s)).map((s) => s.naam)), { los, opslagNu: ALLE }, undefined, { aan: false, klaar: false, plekken: opslag.filter((s) => !los.includes(s)).map((s) => ({ provider: s.provider, stad: s.plek })) }); return x && { ...x, wat: kenmerk(x) }; };
   const regels = { snapshotEveryHours: 24, drillEveryDays: 7, retentionDays: 30, opslag: 0, kopieen: opslag.map((s) => s.bedrijf) };
   const wat = (k: any) => gevolgen(k, reken(k)!.servers, { ...regels, opslag: k.opslag, kopieen: opslag.filter((s) => !reken(k)!.los.includes(s)).map((s) => s.bedrijf) }, { servers: staat as never, regels });
@@ -23,7 +23,7 @@ test("profiel op de telefoon: kiezen na een voorbeeld, bijstellen en doorvoeren"
     if (url.endsWith("doen")) { gestuurd.push(body); werk = { fase: "bij", sinds: 1, begonnen: 1, vanzelf: false, fout: null, wacht: null }; return r.fulfill({ json: { ok: true } }); }
     if (url.endsWith("adres")) return r.fulfill({ json: { goed: dnsGoed, leesbaar: true } });
     if (body) { if (body.zelf && body.max === null) return r.fulfill({ status: 400, json: { error: "Vul eerst in wat je cloud hooguit mag kosten." } }); v = body; return r.fulfill({ json: { ok: true } }); }
-    return r.fulfill({ json: { enabled: true, voorkeur: v, treden: TREDEN, max: v?.max ?? null, plan: v && reken(v), gevolgen: v && wat(v), vooraf: null, werk, terug: false, losgekoppeld: los,
+    return r.fulfill({ json: { enabled: true, voorkeur: v, treden: TREDEN, max: v?.max ?? null, grens: { bedrag: v?.max ?? null, bevestigd: !wacht, botst: null }, plan: v && (wacht ? { ...reken(v)!, vanzelf: wacht, eenmalig: 8.5, over: "Deze maand kan je cloud ongeveer € 50,34 kosten, omdat oude en nieuwe servers even naast elkaar draaien. Dat is meer dan je grens van € 50,00.", alles: reken(v)!.bedrag + 6 } : reken(v)), gevolgen: v && wat(v), vooraf: null, werk, terug: false, losgekoppeld: los,
       verdeling: { at: 1, server: { bytes: 4.2e9, aantal: 312 }, opslag: [{ naam: "Scaleway Amsterdam", doel: "replica", bytes: { gewoon: 2.1e9, zuinig: 9.4e9, archief: 0 }, kosten: 0.1, zonder: 0.18 }, { naam: "Scaleway Parijs", doel: "backup", bytes: { gewoon: 1e9, zuinig: 0, archief: 10.5e9 }, kosten: 0.04, zonder: 0.18 }] }, adresVanzelf: false, adres, sleutels: 2,
       profielen: PROFIELEN.map((p) => { const x = reken({ profiel: p.id, ...p.v, max: v?.max ?? null, zelf: false }); return { ...p, aanrader: !!p.aanrader, bedrag: x?.bedrag ?? null, gehaald: !!x?.gehaald, kort: x && inHetKort(x.servers, 3 - x.los.length, p.v.beslist === 1, p.v.beslist === 2) }; }) } });
   });
@@ -51,7 +51,7 @@ test("profiel op de telefoon: kiezen na een voorbeeld, bijstellen en doorvoeren"
   await root.locator("summary", { hasText: "Vanzelf doorvoeren" }).click();
   await root.locator("input[name=zelf]").check(); await root.locator("#profielZelf button").click(); await expect(root.locator("#profielZelf .error")).toContainText("hooguit"); await shot("vanzelf");
   await root.locator("input[name=max]").fill("45,50"); await root.locator("input[name=zelf]").uncheck(); await root.locator("#profielZelf button").click();
-  await expect.poll(() => v.max).toBe(45.5);
+  await expect.poll(() => v.max).toBe(45.5); expect(v.bevestig).toBe(true);
   await root.locator("[data-bijstellen]").click(); const prijs = dlg.locator("[data-prijs]"), schuif = (naam: string) => dlg.locator(`input[name=${naam}]`), tekst = (naam: string) => schuif(naam).locator("xpath=..").locator("b");
   await expect(schuif("uitval")).toHaveValue("2"); await expect(prijs).toContainText("3 servers, 3 steden"); await shot("bijstellen");
   expect(await dlg.evaluate((d) => d.scrollHeight - d.clientHeight)).toBeLessThan(10);
@@ -71,7 +71,7 @@ test("profiel op de telefoon: kiezen na een voorbeeld, bijstellen en doorvoeren"
   await schuif("uitval").focus(); await page.keyboard.press("ArrowRight"); await page.keyboard.press("ArrowRight"); await expect(schuif("uitval")).toHaveValue("2");
   await dlg.locator(".seg label", { hasText: "Back-ups" }).click(); await expect(tekst("kopie")).toContainText("Alle back-ups"); await schuif("kopie").fill("0"); await expect(prijs).toContainText("1 back-up"); await shot("bijstellen-backups");
   expect(await dlg.evaluate((d) => d.scrollWidth - d.clientWidth)).toBeLessThan(2); await schuif("kopie").fill("2"); await expect(prijs).toContainText("3 back-ups");
-  await dlg.locator(".seg label", { hasText: "Kosten" }).click(); await expect(tekst("max")).toContainText("Hooguit € 45,50"); await schuif("rust").fill("2"); await shot("bijstellen-kosten");
+  await dlg.locator(".seg label", { hasText: "Kosten" }).click(); await expect(tekst("max")).toContainText("Hooguit € 45,50"); await schuif("rust").fill("2"); await expect(dlg).toContainText("Met Opslaan bevestig je een andere grens"); await shot("bijstellen-kosten");
   await dlg.locator(".seg label", { hasText: "Servers" }).click(); await schuif("kracht").fill("3"); await expect(prijs).toContainText("Dit past niet"); await schuif("kracht").fill("0"); await expect(prijs).toContainText("per maand");
   await expect(tekst("kleiner")).toContainText("Nooit kleiner dan nu");
   await shot("bijstellen-servers"); await dlg.locator(".primary").click(); await expect(dlg).toHaveCount(0);
@@ -81,7 +81,14 @@ test("profiel op de telefoon: kiezen na een voorbeeld, bijstellen en doorvoeren"
   await expect(schuif("ruimte")).toHaveValue("2"); await expect(prijs).toContainText("per maand"); await dlg.locator("[data-dicht]").click(); await expect(dlg).toHaveCount(0); expect(v.profiel).toBe("gewoon");
   await root.locator("summary", { hasText: "Advies" }).click();
 
-  await root.locator("[data-doen]").click(); await expect(dlg).toContainText("betaal je even voor allebei"); await shot("doorvoeren");
+  // Je cloud mag het zelf, maar wacht: dan staat er waarom, en wat het eenmalig kost.
+  wacht = "Je hebt je grens per maand nog niet bevestigd. Tot dan beslis jij."; v = { ...v, zelf: true }; await page.reload();
+  await expect(root).toContainText("Dit gaat niet vanzelf. Je hebt je grens per maand nog niet bevestigd."); await expect(root.locator('.note a[href="#instellingen/kosten"]')).toBeVisible(); await expect(root).toContainText("Met verkeer, vaste kosten en btw:");
+  expect(await hoog()).toBeLessThan(1.3); await shot("grens-wacht");
+  await root.locator("[data-doen]").click(); await expect(dlg).toContainText("betaal je even voor allebei: eenmalig ongeveer € 8,50."); await expect(dlg.locator("[data-over]")).toContainText("€ 50,34"); await expect(dlg.locator("[data-over]")).toContainText("Je grens verandert niet."); await expect(dlg.locator("[data-ja]")).toBeEnabled(); await dlg.locator("[data-over]").scrollIntoViewIfNeeded(); await shot("grens-doorvoeren"); await dlg.locator("[data-dicht]").click(); await expect(dlg).toHaveCount(0);
+  wacht = null; v = { ...v, zelf: false }; await page.reload();
+
+  await root.locator("[data-doen]").click(); await expect(dlg).toContainText("betaal je even voor allebei"); await expect(dlg.locator("[data-over]")).toHaveCount(0); await shot("doorvoeren");
   await dlg.locator("[data-ja]").click(); await expect(root).toContainText("De nieuwe servers worden gemaakt."); expect(gestuurd).toHaveLength(1); expect(gestuurd[0].wat).toContain("+data/");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   // Wie zijn DNS zelf bijhoudt: precies wat er moet veranderen, en nakijken wanneer je wilt.

@@ -102,8 +102,8 @@ registreerSoort({ id: "cloud.vertrek", onderdeel: "cloud", naam: "Een account wo
     : m.link === "instellingen/eigenaar" && m.user_id !== OWNER_ID ? ["Lees wat er verandert als jij de eigenaar wordt.", "Zeg daarna ja of nee. Tot dan verandert er niets."]
     : m.link === "instellingen/eigenaar" ? ["Je blijft zelf de eigenaar. Je kunt ook iemand anders vragen."]
     : m.link === "instellingen/gebruikers" ? ["Ga verder bij Gebruikers. Daar staat het antwoord bij de naam."] : ["Je hoeft niets te doen."]), knop: "Verder" });
-registreerSoort({ id: "kosten.budget", onderdeel: "cloud", naam: "Je budget is bijna op", uitleg: "Of je komt erboven. Hooguit één keer per maand.",
-  doen: ["Kijk bij Kosten waar het geld naartoe gaat.", "Ruim op wat je niet nodig hebt, of zet je budget hoger als dit bedrag goed is."], knop: "Naar Kosten" });
+registreerSoort({ id: "kosten.budget", onderdeel: "cloud", naam: "Je grens of budget is bijna bereikt", uitleg: "Of je komt erboven. Hooguit één keer per maand.",
+  doen: ["Kijk bij Kosten waar het geld naartoe gaat.", "Ruim op wat je niet nodig hebt, of zet je grens of budget hoger als dit bedrag goed is."], knop: "Naar Kosten" });
 registreerSoort({ id: "kosten.tegoed", onderdeel: "cloud", naam: "Tegoed bij een aanbieder raakt op", uitleg: "Op tijd aanvullen voorkomt dat je servers uitgaan.", standaard: { belang: "dringend" }, eigenaar: true,
   doen: ["Log in bij de aanbieder en vul je tegoed aan.", "Zet daar automatisch aanvullen aan als dat kan. Dan gebeurt dit niet nog eens."], knop: "Naar Kosten" });
 registreerSoort({ id: "cloud.opslag", onderdeel: "cloud", naam: "Je opslag raakt vol", uitleg: "Als je meer dan 90 procent van je ruimte gebruikt.",

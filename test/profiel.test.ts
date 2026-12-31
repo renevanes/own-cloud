@@ -185,6 +185,7 @@ test("vanzelf: eerst aankondigen, een dag wachten, tegenhouden kan, en zonder au
   await import("../src/server.js");
   const { registerAdapter } = await import("../src/cluster/adapters.js");
   const { default: Database } = await import("better-sqlite3");
+  const { db: hoofd } = await import("../src/db.js"), getDb = () => hoofd, { kiesGrens } = await import("../src/kostengrens.js");
   const { profielRonde, opnieuwAfwegen, HAND } = await import("../src/cluster/profiel.js");
   let prijs = 5;
   t.after(registerAdapter({ id: "proef", name: "Proef", owner: "", home: "NL", signupUrl: "", keyHelp: "", fields: [], testOnly: true, servers: {
@@ -197,9 +198,10 @@ test("vanzelf: eerst aankondigen, een dag wachten, tegenhouden kan, en zonder au
   const inst = new Map<string, string>(), events: string[] = [];
   const nodes = [{ id: "n1", kind: "data", provider: "proef", region: "b", size: "s", country: "DE", server_id: "1", status: "ready", monthly_cost: 20 }];
   const svc = { db, self: { id: "n1" }, dnsDirty: false, raft: { isLeader: () => true, status: () => ({ leaderId: "n1" }) }, nodes: () => nodes, event: (_k: string, m: string) => events.push(m),
-    getSetting: (k: string) => inst.get(k), setSettingRaw: (k: string, v: string) => void inst.set(k, v), kostenStand: async () => null,
+    getSetting: (k: string) => inst.get(k), setSettingRaw: (k: string, v: string) => void inst.set(k, v), kostenStand: async () => stand,
     recoveryInfo: () => ({ stores: [{ lag: 0 }], pendingBlobs: 0 }),
     cfg: { providers: { proef: {} }, dns: [] as unknown[], stores: [] } } as any;
+  let stand: any = { servers: [], providers: [{ storage: 0, verkeer: 0 }], total: 20, stores: [] };
   const jobs = () => db.prepare("SELECT type, status FROM cluster_jobs ORDER BY rowid").all() as { type: string; status: string }[];
   const vooraf = () => JSON.parse(inst.get("plaats_vooraf") || "null"), DAG = 864e5;
   let nu = Date.now();
@@ -207,11 +209,16 @@ test("vanzelf: eerst aankondigen, een dag wachten, tegenhouden kan, en zonder au
 
   await ronde(); assert.equal(inst.size, 0, "zonder profiel gebeurt er niets");
   inst.set("plaats_voorkeur", JSON.stringify(keuze("zuinig", { max: 30 })));
-  await ronde(); assert.equal(vooraf(), null, "alleen advies"); assert.ok(inst.get("plaats_gemeld"));
+  await ronde(); assert.equal(vooraf(), null, "alleen advies"); assert.ok(inst.get("plaats_gemeld")); assert.equal(inst.get("cost_grens_gevraagd"), undefined, "wie het zelf doet, krijgt geen vraag");
   inst.set("plaats_voorkeur", JSON.stringify(keuze("zuinig", { max: 30, zelf: true })));
   await ronde(); assert.equal(vooraf(), null, "het adres gaat niet vanzelf"); assert.match(HAND, /zelf je DNS/);
 
   svc.cfg.dns = [{ type: "file" }];
+  const vragen = () => (getDb().prepare("SELECT count(*) n FROM meldingen WHERE soort = 'kosten.grens'").get() as { n: number }).n;
+  assert.equal(vragen(), 1, "wie het vanzelf liet gaan hoort dat zijn cloud wacht"); await ronde(2); await ronde(2);
+  assert.deepEqual([vragen(), vooraf(), jobs()], [1, null, []], "één keer, en tot zijn ja gebeurt er niets"); assert.equal(JSON.parse(inst.get("plaats_voorkeur")!).zelf, true, "zijn schakelaar blijft staan");
+  for (const [k, x] of Object.entries(kiesGrens((k) => inst.get(k), 30, true))) inst.set(k, x);
+  const heel = stand; stand = null; await ronde(2); await ronde(2); assert.deepEqual([vooraf(), jobs()], [null, []], "zonder prijzen gebeurt er ook niets"); stand = heel;
   await ronde(); assert.ok(vooraf()); assert.deepEqual(jobs(), []);
   await ronde(0.5); assert.deepEqual(jobs(), [], "nog geen dag voorbij");
   prijs = 19.5; vergeetPrijzen(); await ronde(1); assert.deepEqual(jobs(), [], "het voordeel is weg: niets doen"); assert.equal(vooraf(), null);
@@ -220,6 +227,7 @@ test("vanzelf: eerst aankondigen, een dag wachten, tegenhouden kan, en zonder au
   inst.set("plaats_niet", ""); await ronde(); await ronde(1.1);
   assert.deepEqual(jobs(), [{ type: "spawn", status: "pending" }], "alleen iets erbij; de oude staat er nog");
   const beleid = inst.get("cluster_policy");
+  inst.set("cost_grens", ""); // een verhuizing die al loopt gaat door, ook als de grens niet meer is bevestigd
   db.prepare("UPDATE cluster_jobs SET status = 'failed'").run(); await ronde();
   assert.equal(JSON.parse(inst.get("plaats_werk")!).fase, "mislukt"); assert.equal(inst.get("cluster_policy") ?? "{}", beleid ?? "{}", "het beleid is niet veranderd");
   await ronde(2); assert.equal(jobs().length, 1, "niet meteen nog eens");
@@ -249,7 +257,9 @@ test("doorvoeren: reserve erbij, weer weg na een geslaagde hersteltest, en terug
   assert.deepEqual([met.plan.erbij.length, met.plan.weg.length, met.plan.niveau], [2, 0, 3]);
   assert.equal(Object.keys(servers(h.base)).length, 0, "kiezen alleen doet nog niets");
   assert.equal((await vraag("POST", "/doen", { wat: "iets anders", bedrag: 0 })).status, 409);
-  assert.equal((await vraag("POST", "/doen", { wat: met.plan.wat, bedrag: met.plan.bedrag })).status, 200);
+  // Boven zijn grens mag het ook, als hij het zelf doet. Zijn grens verandert er niet van, en is daarna ook niet ineens bevestigd.
+  const krap = await kies("gewoon", { max: Math.max(1, Math.ceil(met.plan.alles)) }); assert.equal(krap.plan.wat, met.plan.wat); assert.deepEqual([krap.grens.bevestigd, typeof krap.plan.over], [false, "string"], krap.plan.over);
+  assert.equal((await vraag("POST", "/doen", { wat: krap.plan.wat, bedrag: krap.plan.bedrag })).status, 200); assert.deepEqual((await lees()).grens, krap.grens);
   assert.equal((await vraag("POST", "/doen", { wat: met.plan.wat, bedrag: met.plan.bedrag })).status, 409, "niet twee keer");
   const klaar = (n: number) => waitFor(`klaar met ${n}`, async () => { const j = await lees(); assert.notEqual(j.werk?.fase, "mislukt", j.werk?.fout); return j.werk?.fase === "klaar" && Object.keys(servers(h.base)).length === n && j; }, 120_000, 1000);
   assert.equal((await klaar(2)).plan.wat, "", "daarna is er niets meer te doen");

@@ -26,7 +26,7 @@ export function createSchuiven({ esc, lijst, gevolgen, rekenen, venster }) {
       return `<label class="pf-schuif">${esc(s.naam)}<b>${esc(s.tekst(s.nu))}</b><input type="range" name="${id}" min="0" max="${s.tot}" step="1" value="${s.nu}" aria-valuetext="${esc(s.tekst(s.nu))}" style="--vol:${(s.nu / s.tot) * 100}%"></label>`;
     }).join("");
     // Wanneer iets ingaat hangt af van wat je bijstelt; zo blijft het venster kort.
-    vak.querySelector("[data-wanneer]").textContent = groep !== "backup" ? (start.zelf ? "Wat er met je servers gebeurt, hoor je een dag van tevoren." : "Je servers veranderen pas als je het advies doorvoert.")
+    vak.querySelector("[data-wanneer]").textContent = groep === "kosten" && keuze.max !== null ? "Met Opslaan bevestig je een andere grens. Hij geldt ook bij Kosten." : groep !== "backup" ? (start.zelf ? "Wat er met je servers gebeurt, hoor je een dag van tevoren." : "Je servers veranderen pas als je het advies doorvoert.")
       : start.zelf ? "Oude bestanden en het testen van de back-up gaan meteen in. Wat er met je servers gebeurt, hoor je een dag van tevoren." : "Oude bestanden en het testen van de back-up gaan meteen in. Je servers en je aantal back-ups veranderen pas als je het advies doorvoert.";
     vak.querySelectorAll("input[type=range]").forEach((inp) => {
       const s = schuif(inp.name);
@@ -74,7 +74,7 @@ export function createSchuiven({ esc, lijst, gevolgen, rekenen, venster }) {
     vak.querySelector("[data-standaard]").onclick = () => { for (const t of treden) keuze[t.id] = profiel.v[t.id]; teken(); reken(0); };
     vak.onsubmit = async (e) => {
       e.preventDefault(); const knop = vak.querySelector(".primary"); knop.disabled = true;
-      try { await o.bewaar({ ...keuze }); d.close(); } catch (x) { vak.querySelector(".error").textContent = x.message; knop.disabled = false; }
+      try { await o.bewaar({ ...keuze, ...(keuze.max !== start.max ? { bevestig: true } : {}) }); d.close(); } catch (x) { vak.querySelector(".error").textContent = x.message; knop.disabled = false; }
     };
   };
 }

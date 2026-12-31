@@ -9,7 +9,7 @@
  *              opslag ver genoeg van de servers voor wat de eigenaar bij uitval wil, dan blijft het een derde server.
  *   eigendom   hard: van welke aanbieders het mag zijn (het oordeel uit web/shared/soevereiniteit.js).
  *              Een aanbieder die de eigenaar uitsloot heeft het oordeel UITGESLOTEN; dat mag bij geen enkele trede (aanbiederkeuze.ts).
- *   max        hard: hooguit zoveel euro per maand voor servers en opslag samen.
+ *   max        hard: hooguit zoveel euro per maand voor je hele cloud, dus met verkeer, vaste kosten en btw erbij (kostengrens.ts).
  *   prijs      hoeveel een betere plek extra mag kosten, in euro per maand (WAARDE).
  *   rust       hoeveel voordeel een verhuizing moet geven, in euro per maand per server (DREMPEL). Wat er al staat heeft die
  *              drempel niet, dus na een verhuizing is de nieuwe plek de rustige keuze en gaat hij niet heen en weer.
@@ -88,6 +88,12 @@ export interface Plan {
   servers: PlanServer[]; erbij: PlanServer[]; weg: PlanServer[];
   /** Per maand, servers en opslag samen: straks en nu. */
   bedrag: number; nu: number;
+  /** Straks met alles erbij wat onder je grens valt: ook verkeer, vaste kosten en btw. */
+  alles: number;
+  /** Wat het hooguit kost dat oude en nieuwe servers even naast elkaar draaien (profiel.ts). null = van een server is de prijs onbekend. */
+  eenmalig?: number | null;
+  /** Gaat het over je grens per maand als je het zelf doorvoert: een zin met de bedragen (profiel.ts). */
+  over?: string | null;
   /** Van een server die blijft of weggaat is de prijs onbekend. */
   onbekend: boolean;
   waarom: string[]; letOp: string[];
@@ -171,7 +177,8 @@ function krimpt(erbij: Plek[], weg: { kind: Soort; ram?: number }[]) {
   return ram(erbij).length > 0 && ram(weg).length > 0 && Math.min(...ram(erbij)) < Math.min(...ram(weg)) * 0.88;
 }
 
-export function weeg(v: Voorkeur, kandidaten: Kandidaat[], staat: Staat[], opslag: number, back: { los: Opslagplek[]; weer?: Opslagplek[]; opslagNu: number } = { los: [], opslagNu: opslag }, telefoon: Telefoonstand = { gekoppeld: false, klaar: false }, opslagstem: Opslagstand = { aan: false, klaar: false, plekken: [] }): Plan | null {
+export function weeg(v: Voorkeur, kandidaten: Kandidaat[], staat: Staat[], opslag: number, back: { los: Opslagplek[]; weer?: Opslagplek[]; opslagNu: number } = { los: [], opslagNu: opslag }, telefoon: Telefoonstand = { gekoppeld: false, klaar: false }, opslagstem: Opslagstand = { aan: false, klaar: false, plekken: [] }, rest: { keer: number; erbij: number } = { keer: 1, erbij: 0 }): Plan | null {
+  const alles = (bedrag: number) => r2(bedrag * rest.keer + rest.erbij);
   const { los, weer = [] } = back, heeftGetuige = staat.some((s) => s.kind === "witness");
   // De telefoon of de opslag komt in de plaats van een derde server. Staat die er al, dan blijft hij tot de ander bewezen heeft dat hij het kan.
   const metOpslag = v.beslist === 2, klaar = metOpslag ? opslagstem.klaar : telefoon.klaar;
@@ -205,7 +212,7 @@ export function weeg(v: Voorkeur, kandidaten: Kandidaat[], staat: Staat[], opsla
     const kijk = (s: Plek[]) => {
       if (haalt(s) < niveau) return;
       // Wat de cloud niet kan weghalen, blijft geld kosten, ook als het hier niet in past.
-      if (max !== null && som(s) + som(vast.filter((x) => !s.some((y) => y.nodeId === x.nodeId))) + opslag > max + 0.005) return;
+      if (max !== null && alles(som(s) + som(vast.filter((x) => !s.some((y) => y.nodeId === x.nodeId))) + opslag) > max + 0.005) return;
       const x = score(s);
       if (x < laagst - 1e-9) { laagst = x; best = s; }
     };
@@ -265,7 +272,7 @@ export function weeg(v: Voorkeur, kandidaten: Kandidaat[], staat: Staat[], opsla
   }
   if (!gehaald) {
     const zonder = v.max === null ? null : zoek(v.uitval, null);
-    letOp.push(zonder ? `Wat je bij uitval wilt, kost ongeveer ${euro(r2(som(zonder) + opslag))} per maand. Dat is meer dan je grens van ${euro(v.max!)}.`
+    letOp.push(zonder ? `Wat je bij uitval wilt, kost ongeveer ${euro(alles(som(zonder) + opslag))} per maand. Dat is meer dan je grens van ${euro(v.max!)}.`
       : "Wat je bij uitval wilt, lukt niet met de aanbieders die je nu hebt. Stel er een in bij Aanbieders.");
   }
   if (verkeerd.some((s) => s.vast)) letOp.push("Eén server past niet bij je keuze, maar je cloud heeft geen sleutel om hem weg te halen.");
@@ -280,7 +287,7 @@ export function weeg(v: Voorkeur, kandidaten: Kandidaat[], staat: Staat[], opsla
     : weer.length ? "Er doet weer een back-up mee die je eerder loskoppelde. Dat doet je cloud niet zonder dat jij het zegt."
     : gekozenWeg ? "Er gaat een server weg bij een aanbieder die jij uitsloot. Dat doet je cloud niet zonder dat jij het zegt."
     : onbekend && erbij.length ? "Niet van alle servers is de prijs bekend. Daarom beslis jij." : null;
-  return { niveau: nivStraks, gehaald, servers: straks.map(kaal), erbij: erbij.map(kaal), weg: weg.map((s) => kaal(s)), bedrag, nu, onbekend, waarom, letOp, los, weer,
+  return { niveau: nivStraks, gehaald, servers: straks.map(kaal), erbij: erbij.map(kaal), weg: weg.map((s) => kaal(s)), bedrag, nu, alles: alles(bedrag), onbekend, waarom, letOp, los, weer,
     nodig: (nivNu < v.uitval && nivStraks > nivNu) || [...verkeerd, ...klein].some((s) => !blijft.has(s.nodeId)), vanzelf };
 }
 

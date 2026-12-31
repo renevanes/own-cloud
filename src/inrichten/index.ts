@@ -18,7 +18,7 @@ import { alleOnderdelen, gebruik, uitbreidbaar } from "../gebruik/index.js";
 import { beheertGroep, gast, groepenVan } from "../groepen/index.js";
 import { indelingNu, indelingVan, zetIndeling } from "../indeling.js";
 import { regels } from "../inlogregels.js";
-import { totaalBudget } from "../kosten.js";
+import { kostenGrens } from "../kostengrens.js";
 import { bewaar, lees } from "../meldingen/instellingen.js";
 import { heeftTweedeStap } from "../security/eisen.js";
 import { eigenThema, kiesThema, THEMAS, themaVan } from "../thema.js";
@@ -71,9 +71,9 @@ function stappen(me: number): Stap[] {
     if (alleOnderdelen().some((o) => !o.pakket)) erbij({ id: "gebruik", waar: "cloud", titel: "Waarvoor je je cloud gebruikt", uitleg: "Dan staan de apps aan die bij je passen.", icoon: "aanuit", naar: "gebruik", ...(g ? { nu: SOORT[g] } : {}) }, !!g);
     if (runtime.enabled) {
       let gekozen: string | undefined; try { gekozen = JSON.parse(getSetting("plaats_voorkeur") || "null")?.profiel; } catch { /* nog niets gekozen */ }
-      const aanrader = PROFIELEN.find((p) => p.aanrader)!, p = PROFIELEN.find((x) => x.id === gekozen) ?? aanrader, beheerd = !!getSetting("dienst_report"), budget = totaalBudget();
+      const aanrader = PROFIELEN.find((p) => p.aanrader)!, p = PROFIELEN.find((x) => x.id === gekozen) ?? aanrader, beheerd = !!getSetting("dienst_report"), grens = kostenGrens(getSetting);
       erbij({ id: "profiel", waar: "cloud", titel: "Profiel van je cloud", uitleg: "Zuinig, snel of extra veilig: waar je cloud draait en met hoeveel reserve.", icoon: "server", naar: "profiel", ...(beheerd ? { door: "dienst" as const, nu: "Je aanbieder regelt waar je cloud draait." } : { nu: gekozen ? p.naam : `Nog niet gekozen, aanrader is ${aanrader.naam}` }) }, !!gekozen, beheerd);
-      erbij({ id: "budget", waar: "cloud", titel: "Budget per maand", uitleg: "Je krijgt een melding als je cloud meer gaat kosten.", icoon: "kosten", naar: "kosten", nu: budget === null ? "Geen budget" : `€ ${budget.toFixed(2).replace(".", ",")}` }, budget !== null);
+      erbij({ id: "budget", waar: "cloud", titel: "Grens per maand", uitleg: "Je krijgt een melding als je cloud meer gaat kosten. Zelf geld uitgeven doet hij alleen onder een grens die jij bevestigde.", icoon: "kosten", naar: "kosten", nu: grens.bedrag === null ? "Geen grens" : grens.bevestigd ? `€ ${grens.bedrag.toFixed(2).replace(".", ",")}` : `€ ${grens.bedrag.toFixed(2).replace(".", ",")}, nog niet bevestigd` }, grens.bevestigd);
     }
     if (hasExtraUsers()) erbij({ id: "afspraken", waar: "cloud", titel: "Regels voor iedereen", uitleg: "Wat anderen zelf kiezen, wat je vooraf invult en wat vaststaat.", icoon: "personen", naar: "afspraken" });
   }

@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { inTaal, naar } from "./toestel.js";
 test.beforeEach(async ({ request, page }) => {
   const { token } = await (await request.post("/__test/reset")).json();
   await request.post("/api/users", { headers: { authorization: `Bearer ${token}` }, data: { name: "Sanne <b>", localpart: "sanne", password: "sanne-password" } });
@@ -6,18 +7,18 @@ test.beforeEach(async ({ request, page }) => {
   await page.goto("/"); await page.locator("#loginUser").fill("owner"); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click(); await expect(page.locator("#app")).toBeVisible();
 });
 
-test("kosten op de telefoon: kort scherm, budget, vaste kosten en budget per persoon", async ({ page }) => {
+test("kosten op de telefoon: kort scherm, grens, vaste kosten en budget per persoon", async ({ page }) => {
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
   await page.setViewportSize({ width: 390, height: 780 });
   await page.locator("#kopTandwiel").click(); await page.locator('.settings-sec:not([hidden]) a[href="#instellingen/mijncloud"]').click(); await page.locator('.settings-sec:not([hidden]) a[href="#instellingen/kosten"]').click();
   const root = page.locator('.settings-sec[data-sec="kosten"]');
   await expect(root.locator(".kosten-kop")).toContainText("18,00 per maand"); await expect(root.locator(".note")).toContainText("nog 10 dagen");
   expect(await page.evaluate(() => document.querySelector("#tab-instellingen")!.scrollHeight <= innerHeight * 1.15)).toBe(true);
-  await root.locator("summary", { hasText: "Budget" }).click(); await root.locator("#budgetForm input").fill("veel"); await root.locator("#budgetForm button").click(); await expect(root.locator("#budgetForm .error")).toContainText("Vul een bedrag in");
-  await root.locator("#budgetForm input").fill("20"); await root.locator("#budgetForm button").click();
-  await expect(root.locator('[role="meter"]')).toHaveAttribute("aria-valuenow", "90"); await expect(root.locator(".kosten-kop")).toContainText("2,00 over van je budget");
+  await root.locator("summary", { hasText: "Grens per maand" }).click(); await root.locator("#budgetForm input").fill("veel"); await root.locator("#budgetForm button.primary").click(); await expect(root.locator("#budgetForm .error")).toContainText("Vul een bedrag in");
+  await root.locator("#budgetForm input").fill("20"); await root.locator("#budgetForm button.primary").click();
+  await expect(root.locator('[role="meter"]')).toHaveAttribute("aria-valuenow", "90"); await expect(root.locator(".kosten-kop")).toContainText("2,00 over van je grens");
   await root.locator("summary", { hasText: "Vaste kosten" }).click(); await root.locator("#postForm input[name=naam]").fill("Domein <i>"); await root.locator("#postForm input[name=bedrag]").fill("36"); await root.locator("#postForm button").click();
-  await expect(root.locator(".kosten-kop")).toContainText("1,00 boven je budget"); await expect(root).toContainText("Domein <i>");
+  await expect(root.locator(".kosten-kop")).toContainText("1,00 boven je grens"); await expect(root).toContainText("Domein <i>");
   // Alles waar je voor betaalt op een rij, met het verkeer per server en opslag, en de btw.
   await root.locator("summary", { hasText: "Wat er meetelt" }).click(); const rij = (naam: string) => root.locator("details[open] li", { hasText: naam });
   await expect(rij("Verkeer naar buiten")).toContainText("1,70"); await expect(rij("Verkeer naar buiten")).toContainText("ook tussen je clouds"); await expect(rij("Verkeer naar binnen")).toContainText("Gratis"); await expect(rij("Oude versies")).toContainText("0,50"); await expect(rij("Domeinnaam")).toContainText("3,00");
@@ -41,4 +42,37 @@ test("kosten op de telefoon: kort scherm, budget, vaste kosten en budget per per
   await expect(page.locator("dialog[open]")).toHaveCount(0); await expect(root).toContainText("budget € 5,50");
   if (process.env.SCHERM) { await page.screenshot({ path: `${process.env.SCHERM}/telefoon.png` }); await page.setViewportSize({ width: 1100, height: 900 }); await page.reload(); await expect(root.locator(".kosten-kop")).toBeVisible(); await page.screenshot({ path: `${process.env.SCHERM}/computer.png`, fullPage: true }); }
   expect(errors).toEqual([]);
+});
+
+test("je grens per maand: een voorstel is nog geen ja, en bevestigen doe je zelf, in twee talen", async ({ page }) => {
+  let grens: any = { bedrag: null, bevestigd: false, botst: null, voorstel: 30, bekend: true, jij: true }; const gestuurd: any[] = [];
+  const doe = (p: typeof page) => p.context().route(/\/api\/kosten$/, async (r) => {
+    if (r.request().method() === "PUT") { const b = r.request().postDataJSON(); gestuurd.push(b); grens = { ...grens, bedrag: b.budget, bevestigd: b.budget !== null && b.bevestig, botst: null }; return r.fulfill({ json: { ok: true } }); }
+    await r.fulfill({ json: { ...echt, cluster: true, budget: grens.bedrag, grens } });
+  });
+  const echt = await page.evaluate(async () => (await fetch("/api/kosten")).json());
+  await doe(page); await page.setViewportSize({ width: 360, height: 740 });
+  const root = page.locator('.settings-sec[data-sec="kosten"]'), veld = root.locator("#budgetForm input"), breed = () => page.evaluate(() => document.querySelector("main")!.scrollWidth - document.querySelector("main")!.clientWidth);
+  const shot = async (naam: string, p = page) => { if (process.env.SCHERM) await p.waitForTimeout(400), await p.screenshot({ path: `${process.env.SCHERM}/${naam}.png` }); };
+  await naar(page, "#instellingen/kosten");
+  await expect(root.locator("[data-grens]")).toHaveCount(0); await root.locator("summary", { hasText: "Grens per maand" }).click();
+  await expect(root).toContainText("Voorstel: € 30,00"); await expect(veld).toHaveValue(""); await shot("grens-voorstel");
+  await root.locator("[data-grens-voorstel]").click(); await expect(veld).toHaveValue("30"); expect(gestuurd).toEqual([]);
+  await root.locator("#budgetForm button.primary").click(); await expect.poll(() => gestuurd).toEqual([{ budget: 30, bevestig: true }]); await expect(root.locator("[data-grens-anders]")).toHaveCount(0);
+
+  // Twee verschillende bedragen van vroeger: niets is aangevinkt, hij kiest zelf.
+  grens = { ...grens, bedrag: 25, bevestigd: false, botst: { kosten: 25, profiel: 60 } }; await page.reload();
+  await expect(root).toContainText("Bij Kosten staat € 25,00 en bij Profiel € 60,00. Tot je kiest, telt de laagste."); expect(await breed()).toBeLessThan(2); await shot("grens-botst");
+  await root.getByRole("button", { name: "Kies € 60,00" }).click(); await expect(root.locator("[data-grens]")).toHaveCount(0); expect(gestuurd.at(-1)).toEqual({ budget: 60, bevestig: true });
+
+  // Eén bedrag van vroeger, en een prijs die ontbreekt.
+  grens = { ...grens, bedrag: 25, bevestigd: false }; await page.reload(); await expect(root).toContainText("Is € 25,00 je grens per maand?"); await shot("grens-vraag");
+  await root.getByRole("button", { name: "Bevestigen" }).click(); await expect(root.locator("[data-grens]")).toHaveCount(0); expect(gestuurd.at(-1)).toEqual({ budget: 25, bevestig: true });
+  grens = { ...grens, bedrag: null, bevestigd: false, voorstel: null, bekend: false }; await page.reload(); await root.locator("summary", { hasText: "Grens per maand" }).click(); await expect(root).toContainText("kan geen bedrag voorstellen"); await shot("grens-onbekend");
+  // Wie alleen de kosten beheert ziet de vraag, maar kan hem niet beantwoorden.
+  grens = { ...grens, bedrag: 25, jij: false }; await page.reload(); await expect(root).toContainText("Alleen de eigenaar kan dit bevestigen."); await expect(root.locator("[data-grens]")).toHaveCount(0);
+
+  grens = { ...grens, jij: true, botst: { kosten: 25, profiel: 60 } };
+  const en = await inTaal(page, "en"), er = en.locator('.settings-sec[data-sec="kosten"]'); await doe(en); await en.setViewportSize({ width: 360, height: 740 }); await naar(en, "#instellingen/kosten");
+  await expect(er).toContainText("Which monthly limit applies?"); await expect(er.getByRole("button", { name: /Choose .*60/ })).toBeVisible(); await shot("grens-en", en);
 });

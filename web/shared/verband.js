@@ -24,7 +24,7 @@ export const BEPAALT = [
   ["meebeslissen", "nodes", "Beslist je opslag of je telefoon mee, dan kan je reserve het overnemen zonder derde server."],
   ["meebeslissen", "zekerheid", "Beslist je opslag of je telefoon mee, dan blijft je cloud werken als je hoofdserver uitvalt."],
   ["toestellen", "meebeslissen", "Sluit je een telefoon af, dan beslist die ook niet meer mee."],
-  ["profiel", "kosten", "Een zuiniger of ruimer profiel verandert wat je per maand betaalt."],
+  ["profiel", "kosten", "Een ander profiel verandert wat je betaalt. Je grens geldt ook voor het advies, en bevestig je bij Kosten."],
   ["profiel", "opslagsoorten", "Je profiel bepaalt wanneer oude bestanden goedkoper bewaard worden, tot je dat per soort zelf kiest."],
   ["profiel", "backuptests", "Je profiel bepaalt hoe vaak je back-up getest wordt, tot je dat zelf kiest."],
   ["beoordeling", "profiel", "Wat jij van aanbieders eist, bepaalt wie er in het advies van je profiel mag staan."],
@@ -150,7 +150,7 @@ export const BEPAALT = [
   ["telefoon", "meldingen", "Of er meldingen op je telefoon komen kies je bij Telefoon, waarvan en wanneer bij Meldingen."],
   ["agendagedrag", "meldingen", "Bij Agenda kies je hoe lang vooraf je een herinnering krijgt, bij Meldingen waar die komt."],
   ["automatisch", "meldingen", "Een regel bij Automatisch kan je een melding geven. Waar die komt kies je bij Meldingen."],
-  ["kosten", "meldingen", "Is je budget bijna op, dan krijg je een melding. Waar die komt kies je bij Meldingen."],
+  ["kosten", "meldingen", "Ben je bijna bij je grens, dan krijg je een melding. Waar die komt kies je bij Meldingen."],
   ["bewaking", "meldingen", "Is er iets mis met je cloud, dan krijg je een melding. Waar die komt kies je bij Meldingen."],
 
   // Wat er nog openstaat komt vanzelf bij Wat moet er nog

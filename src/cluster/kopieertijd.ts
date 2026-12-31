@@ -5,7 +5,6 @@
 import type { ClusterService } from "./service.js";
 import { fetchNodeInfo } from "./updates.js";
 
-const MAAND = 30 * 864e5;
 /** Hooguit zo vaak vastleggen: elke keer gaat het naar al je servers. */
 const ELKE = 10 * 60_000;
 /** Het minste wat er ooit nog te halen was, en sinds wanneer. Nieuwe mail telt zo niet als vooruitgang. */
@@ -22,10 +21,3 @@ export function verder(was: Voortgang | undefined, rest: number | null, nu: numb
 }
 /** Vanaf wanneer de dag telt. */
 export const sindsVooruit = (sinds: number, v: Voortgang | undefined) => Math.max(sinds, v?.at ?? 0);
-
-interface Loopt { begonnen: number; weg: string[]; vorige: { nodeId?: string | null; bedrag: number | null }[] }
-/** Wat de servers die straks weggaan per dag en tot nu toe kosten. null als van een ervan de prijs niet bekend is. */
-export function dubbel(w: Loopt, nu = Date.now()): { dag: number; tot: number } | null {
-  const l = w.vorige.filter((s) => s.nodeId && w.weg.includes(s.nodeId)); if (!l.length || l.some((s) => s.bedrag === null)) return null;
-  const maand = l.reduce((a, s) => a + s.bedrag!, 0); return { dag: maand / 30, tot: (maand * Math.max(0, nu - w.begonnen)) / MAAND };
-}

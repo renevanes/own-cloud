@@ -4,7 +4,8 @@
  * vaste kosten van de eigenaar erbij (bijvoorbeeld het domein) en de verdeling over de gebruikers.
  *
  * Alles staat in settings, zodat er geen nieuwe tabel nodig is en oudere servers het gewoon doorgeven:
- *   cost_budget        budget per maand uit de app ("" = geen); ontbreekt het, dan geldt budget_month van de beheerconsole
+ *   cost_budget        grens per maand uit de app ("" = geen); ontbreekt het, dan geldt budget_month van de beheerconsole
+ *   cost_grens         de grens waar de eigenaar ja op zei (kostengrens.ts). Pas dan geeft je cloud daarbinnen zelf geld uit
  *   cost_budget:<id>   budget per maand van één gebruiker
  *   cost_btw           btw in procenten die bij de bedragen van aanbieders komt ("" = zonder). Opslaan gebeurt altijd zonder
  *   cost_items         vaste kosten [{ naam, bedrag, per: "maand" | "jaar" }]
@@ -22,6 +23,7 @@ import { db, getSetting, setSetting } from "./db.js";
 import type { Tijdelijk } from "./cluster/tijdelijk.js";
 import type { Verkeersregel } from "./cluster/verkeerstand.js";
 import type { Check } from "./health.js";
+import { kiesGrens, kostenGrens, stelVoor, type Lees } from "./kostengrens.js";
 import { blocked, meld } from "./meldingen/index.js";
 import { OWNER_ID, getUser, listUsers, storageUsage } from "./users.js";
 
@@ -59,7 +61,9 @@ function json<T>(key: string, leeg: T): T {
 export const maandVan = (ts: number) => new Date(ts).toISOString().slice(0, 7);
 export const posten = () => json<Post[]>("cost_items", []);
 const perMaand = (p: Post) => (p.per === "jaar" ? p.bedrag / 12 : p.bedrag);
-export const totaalBudget = () => parseBudget(getSetting("cost_budget") ?? getSetting("budget_month") ?? "");
+export const totaalBudget = () => kostenGrens(getSetting).bedrag;
+/** Een andere grens bewaren. `ja`: de eigenaar bevestigt hem zelf. */
+export const zetGrens = (bedrag: number | null, ja: boolean) => { for (const [k, v] of Object.entries(kiesGrens(getSetting, bedrag, ja))) setSetting(k, v); };
 export const btwProcent = () => parseBudget(getSetting("cost_btw") ?? "");
 export const eigenBudget = (id: number) => parseBudget(getSetting(`cost_budget:${id}`) ?? "");
 export const gebruikersZien = () => getSetting("cost_show_users") === "1";
@@ -114,15 +118,29 @@ export function overzicht(stand: Stand | null, btw = btwProcent()) {
 }
 export type Overzicht = ReturnType<typeof overzicht>;
 
+/** Wat er naast servers en opslag onder de grens valt. `keer`: de btw over wat aanbieders rekenen; `erbij`: vaste kosten, verkeer en wat achterbleef. */
+export interface Rest { keer: number; erbij: number }
+export function naastServers(stand: Stand | null, lees: Lees): Rest {
+  let vast: Post[] = [];
+  try { vast = JSON.parse(lees("cost_items") || "[]") as Post[]; } catch { /* geen vaste kosten */ }
+  const keer = 1 + (parseBudget(lees("cost_btw") ?? "") ?? 0) / 100;
+  return { keer, erbij: r2(vast.reduce((a, p) => a + perMaand(p), 0) + keer * (stand?.providers ?? []).reduce((a, p) => a + (p.verkeer ?? 0) + (p.los ?? 0), 0)) };
+}
+/** De grens voor het scherm, met een voorstel als er nog geen is. Zonder bekende prijzen geen voorstel: dan zou het te laag zijn. */
+export function grensBeeld(o: Overzicht) {
+  const g = kostenGrens(getSetting), nu = r2(o.bedrag - o.aanbieders.reduce((a, p) => a + p.tijdelijk, 0)), bekend = o.compleet && o.gemeten !== null && !o.slaapt;
+  return { ...g, voorstel: g.bedrag === null && bekend && nu > 0 ? stelVoor(nu) : null, bekend };
+}
+
 /** De controles in Gezondheid. "Bijna" heeft een eigen naam, zodat over het budget gaan opnieuw een melding geeft. */
 export function kostenControles(o: Overzicht): Check[] {
   const out: Check[] = [];
   const add = (id: string, title: string, status: Check["status"], detail: string) => out.push({ id, group: "Kosten", title, status, detail });
   const deels = o.compleet ? "" : " Van een deel is de prijs onbekend; dat telt niet mee.";
   if (o.budget !== null) {
-    const stand = `${euro(o.bedrag)} per maand; je budget is ${euro(o.budget)}.`;
-    add("costs", "Kosten binnen je budget", o.niveau === "over" ? "warn" : "ok", `${o.niveau === "over" ? "Boven je budget: " : ""}${stand}${deels}`);
-    if (o.niveau === "bijna") add("costs.near", "Je budget is bijna op", "warn", `${stand}${deels}`);
+    const stand = `${euro(o.bedrag)} per maand; je grens is ${euro(o.budget)}.`;
+    add("costs", "Kosten binnen je grens", o.niveau === "over" ? "warn" : "ok", `${o.niveau === "over" ? "Boven je grens: " : ""}${stand}${deels}`);
+    if (o.niveau === "bijna") add("costs.near", "Je bent bijna bij je grens", "warn", `${stand}${deels}`);
   }
   for (const a of o.aanbieders) {
     if (a.dagen === null) continue;
@@ -167,8 +185,8 @@ export async function kostenRonde(stand: Stand | null, now = Date.now()) {
   const oud = json<{ maand?: string; al?: string[] }>("cost_notified", {}), al = new Set(oud.maand === maand ? oud.al : []), nieuw: [string, number, string, string][] = [];
   // Wat de hele cloud aangaat, gaat ook naar wie betaalt.
   const wat = (key: string, id: number, onderwerp: string, tekst: string) => { if (!al.has(key)) for (const wie of id === OWNER_ID && key !== `eigenaar:${OWNER_ID}` ? metRecht("kosten") : [id]) nieuw.push([key, wie, onderwerp, tekst]); };
-  if (o.niveau === "over") wat("totaal:over", OWNER_ID, "Je cloud komt boven je budget", `Je cloud kost deze maand ongeveer ${euro(o.bedrag)}. Je budget is ${euro(o.budget!)}.`);
-  else if (o.niveau === "bijna") wat("totaal:bijna", OWNER_ID, "Je budget is bijna op", `Je cloud kost deze maand ongeveer ${euro(o.bedrag)}. Je budget is ${euro(o.budget!)}.`);
+  if (o.niveau === "over") wat("totaal:over", OWNER_ID, "Je cloud komt boven je grens", `Je cloud kost deze maand ongeveer ${euro(o.bedrag)}. Je grens is ${euro(o.budget!)}.`);
+  else if (o.niveau === "bijna") wat("totaal:bijna", OWNER_ID, "Je bent bijna bij je grens", `Je cloud kost deze maand ongeveer ${euro(o.bedrag)}. Je grens is ${euro(o.budget!)}.`);
   for (const a of o.aanbieders) {
     if (a.dagen === null || a.dagen >= DAGEN_LET_OP) continue;
     wat(`tegoed:${a.id}:${a.dagen < DAGEN_BIJNA_OP ? "op" : "laag"}`, OWNER_ID, `Vul je tegoed bij ${a.naam} aan`,
@@ -215,7 +233,7 @@ export function kostenRoutes(app: FastifyInstance) {
     const id = uid(req), eigenaar = heeftRecht(id, "kosten");
     if (!eigenaar && !gebruikersZien()) return { eigenaar, zichtbaar: false };
     const o = overzicht(await stand(eigenaar && req.query.vers === "1"));
-    if (eigenaar) return { eigenaar, zichtbaar: true, ...o, gebruikersZien: gebruikersZien(), cluster: runtime.enabled, maanden: maanden() };
+    if (eigenaar) return { eigenaar, zichtbaar: true, ...o, grens: { ...grensBeeld(o), jij: id === OWNER_ID }, gebruikersZien: gebruikersZien(), cluster: runtime.enabled, maanden: maanden() };
     const u = o.gebruikers.find((x) => x.id === id);
     return { eigenaar, zichtbaar: !!u, maand: o.maand, compleet: o.compleet, ...(u ? { bedrag: u.totaal, vast: u.vast, opslag: u.opslag, bytes: u.bytes, budget: u.budget, niveau: u.niveau } : {}),
       maanden: geschiedenis().filter(([, m]) => m.users[id] !== undefined).map(([maand, m]) => ({ maand, bedrag: m.total ? r2((m.users[id] * metBtw(m)) / m.total) : m.users[id] })) };
@@ -225,14 +243,15 @@ export function kostenRoutes(app: FastifyInstance) {
   app.get<{ Params: { id: string } }>("/api/kosten/aanbieders/:id", { preHandler: requireRecht("kosten"), schema: { params: object({ id: string(80) }, ["id"]) } }, async (req, reply) =>
     kostenBron.rekening?.(req.params.id) ?? reply.code(404).send({ error: "Van deze aanbieder is nog niets bekend." }));
 
-  app.put<{ Body: { budget?: number | null; btw?: number | null; posten?: Post[]; gebruikersZien?: boolean } }>("/api/kosten", {
+  app.put<{ Body: { budget?: number | null; bevestig?: boolean; btw?: number | null; posten?: Post[]; gebruikersZien?: boolean } }>("/api/kosten", {
     preHandler: requireRecht("kosten"),
-    schema: { body: object({ budget: nullableBedrag, btw: { type: ["number", "null"], minimum: 0, maximum: 30 }, gebruikersZien: { type: "boolean" },
+    schema: { body: object({ budget: nullableBedrag, bevestig: { type: "boolean" }, btw: { type: ["number", "null"], minimum: 0, maximum: 30 }, gebruikersZien: { type: "boolean" },
       posten: list(object({ naam: { ...string(60), minLength: 1 }, bedrag: { type: "number", exclusiveMinimum: 0, maximum: 100_000 }, per: { type: "string", enum: ["maand", "jaar"] } }, ["naam", "bedrag", "per"]), MAX_ITEMS) }) },
   }, async (req) => {
     const b = req.body;
     db.transaction(() => {
-      if (b.budget !== undefined) setSetting("cost_budget", String(parseBudget(b.budget) ?? ""));
+      // Wie betaalt mag een bedrag invullen, maar alleen de eigenaar geeft je cloud toestemming om het uit te geven.
+      if (b.budget !== undefined) zetGrens(b.budget, !!b.bevestig && uid(req) === OWNER_ID);
       if (b.btw !== undefined) setSetting("cost_btw", String(parseBudget(b.btw) ?? ""));
       if (b.posten) setSetting("cost_items", JSON.stringify(b.posten.map((p) => ({ naam: p.naam.trim() || "Vaste kosten", bedrag: r2(p.bedrag), per: p.per }))));
       if (b.gebruikersZien !== undefined) setSetting("cost_show_users", b.gebruikersZien ? "1" : "");

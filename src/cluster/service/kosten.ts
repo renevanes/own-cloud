@@ -6,6 +6,7 @@ import { isNotLeader } from "../fence.js";
 import { leesKosten } from "../klassekosten.js";
 import { aanbieder, laagVan, telOp } from "../lagen.js";
 import { TOON, lijst, ophaalPrijs, prijsBij, serverPrijs } from "../prijzen.js";
+import { nuDubbel } from "../dubbel.js";
 import { tijdelijkeKosten } from "../tijdelijk.js";
 import { achtergebleven } from "../onderdelen/prijs.js";
 import { verkeerErbij, verkeerNu } from "../verkeerstand.js";
@@ -30,7 +31,8 @@ export async function refreshCosts(cluster: ClusterService, vers = false) {
   const extra = extraServers(cluster), nodes = cluster.nodes("status IN ('provisioning','syncing','ready')").filter((n) => n.provider !== "manual" && !extra.has(n.id));
   // Een prijs die nog niemand kent: eerst de prijslijst van die plek ophalen.
   for (const n of nodes) if (n.region && serverPrijs(cluster, n) === null && cluster.cfg.providers[n.provider] && getAdapter(n.provider)?.servers) await lijst(cluster, n.provider, n.region, TOON);
-  const servers = nodes.map((n) => ({ provider: n.provider, monthly: metBij(cluster, n), created: n.created ?? 0 }));
+  // Wat bij een verhuizing weggaat, telt niet voor een hele maand: dat staat bij de eenmalige kosten.
+  const dubbel = nuDubbel(cluster), alle = nodes.map((n) => ({ id: n.id, provider: n.provider, monthly: metBij(cluster, n), created: n.created ?? 0 })), servers = alle.filter((n) => !dubbel.weg.has(n.id));
   const ids = adapters().filter((a) => a.storage).map((a) => a.id);
   if (!cluster.storeBytes.size) try { for (const [naam, m] of Object.entries(JSON.parse(cluster.getSetting(MATEN) || "{}"))) cluster.storeBytes.set(naam, m as never); } catch { /* opnieuw meten */ }
   const stores: ClusterService["opslagMaten"] = [];
@@ -59,7 +61,7 @@ export async function refreshCosts(cluster: ClusterService, vers = false) {
   if (gemeten) try { cluster.setSettingRaw(MATEN, JSON.stringify(Object.fromEntries(cluster.stores.map((s) => [s.name, cluster.storeBytes.get(s.name)])))); } catch (e) { if (!isNotLeader(e)) throw e; }
   cluster.opslagMaten = stores;
   const naam = (id: string) => getAdapter(id)?.name ?? id, kaal = estimate(servers, stores, naam), now = Date.now();
-  const verkeer = verkeerNu(cluster, now), tijdelijk = tijdelijkeKosten(cluster, now), erbij: Erbij = verkeerErbij(verkeer);
+  const verkeer = verkeerNu(cluster, now), tijdelijk = [...tijdelijkeKosten(cluster, now), ...dubbel.kosten], erbij: Erbij = verkeerErbij(verkeer);
   for (const t of tijdelijk) { const x = erbij.get(t.aanbieder) ?? {}; erbij.set(t.aanbieder, { ...x, tijdelijk: (x.tijdelijk ?? 0) + t.bedrag }); }
   const los = achtergebleven(cluster);
   for (const [id, bedrag] of los?.per ?? []) erbij.set(id, { ...erbij.get(id), los: bedrag });
@@ -74,7 +76,7 @@ export async function refreshCosts(cluster: ClusterService, vers = false) {
   };
   const providers = await Promise.all(e.providers.map(async (p) => {
     const { spent, balance, uitleg } = await ditVerbruik(cluster, p.id, vers ? 60e3 : 3600e3, now);
-    return { ...p, spent, balance, uitleg: uitleg ?? null, totNu: spent ?? schat(cluster, p, servers.filter((s) => s.provider === p.id), now) };
+    return { ...p, spent, balance, uitleg: uitleg ?? null, totNu: spent ?? schat(cluster, p, alle.filter((s) => s.provider === p.id), now) };
   }));
   cluster.costs = { delen, providers, total: e.total, complete: e.complete, sleeping: cluster.getSetting("cluster_mode") === "sleeping", at: now };
   return cluster.costs;

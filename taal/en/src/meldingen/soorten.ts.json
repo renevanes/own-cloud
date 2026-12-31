@@ -1,5 +1,6 @@
 {
  "Ongeldige soort: {0}": "Invalid kind: {0}",
+ "Ruim op wat je niet nodig hebt, of zet je grens of budget hoger als dit bedrag goed is.": "Clean up what you don't need, or raise your limit or budget if this amount is fine.",
  "Soort bestaat al: {0}": "Kind already exists: {0}",
  "Naar Beveiliging": "Go to Security",
  "Er komt een bericht in je inbox.": "A message arrives in your inbox.",
@@ -7,6 +8,7 @@
  "Een bericht dat je uitstelde staat weer in je inbox.": "A message you snoozed is back in your inbox.",
  "Er staat weer een bericht in je inbox": "A message is back in your inbox",
  "Herinnering aan een afspraak": "Reminder of an appointment",
+ "Je grens of budget is bijna bereikt": "Your limit or budget is almost reached",
  "Zo lang vooraf als je bij de afspraak koos.": "As long in advance as you chose for the appointment.",
  "Overzicht van je dag": "Overview of your day",
  "Elke dag je afspraken en taken in één bericht. Is er niets, dan komt er ook niets.": "Your appointments and tasks in one message every day. If there is nothing, you get nothing.",
@@ -87,7 +89,6 @@
  "Je blijft zelf de eigenaar. Je kunt ook iemand anders vragen.": "You remain the owner yourself. You can also ask someone else.",
  "Ga verder bij Gebruikers. Daar staat het antwoord bij de naam.": "Continue under Users. The answer is next to the name.",
  "Kijk bij Kosten waar het geld naartoe gaat.": "Check under Costs where the money goes.",
- "Ruim op wat je niet nodig hebt, of zet je budget hoger als dit bedrag goed is.": "Clean up what you don't need, or raise your budget if this amount is fine.",
  "Naar Kosten": "Go to Costs",
  "Log in bij de aanbieder en vul je tegoed aan.": "Sign in at the provider and top up your credit.",
  "Zet daar automatisch aanvullen aan als dat kan. Dan gebeurt dit niet nog eens.": "Turn on automatic top-up there if you can. Then this won't happen again.",

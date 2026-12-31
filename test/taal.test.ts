@@ -86,7 +86,7 @@ test("berichten van de server: hele zinnen, ingevulde waarden, en nooit de tekst
   assert.equal(en("Je hebt al 20 links. Trek er eerst een in."), "You already have 20 links. Revoke one first.");
   assert.equal(en("Van ongeveer 09:10 tot 09:31, 21 minuten. Nu werkt alles weer."), "From about 09:10 to 09:31, 21 minutes. Everything works again now.");
   assert.equal(en("Deze link werkt tot 3 mei 2026."), "This link works until 3 May 2026.");
-  assert.equal(en("€ 1.234,50 per maand; je budget is € 20,00.", true), "€ 1,234.50 per month; your budget is € 20.00.");
+  assert.equal(en("€ 1.234,50 per maand; je grens is € 20,00.", true), "€ 1,234.50 per month; your limit is € 20.00.");
   assert.equal(en("Als het zo doorgaat is de schijf over ongeveer 12 dagen vol"), "At this rate the disk is full in about 12 days");
   assert.equal(en("Mail is niet ingesteld. Onjuist wachtwoord"), "Mail is niet ingesteld. Wrong password", "per zin, en wat we niet kennen blijft");
   for (const eigen of ["Naar Parijs", "Agenda", "Kapper", "Oma bellen om 15:00"]) assert.equal(en(eigen), eigen);

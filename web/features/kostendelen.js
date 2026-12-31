@@ -26,7 +26,7 @@ export function meetelt(k, { regel, eur }) {
     regel("Oude versies in je back-ups", d.oud.onbekend ? "Op een van de plekken mag je cloud dit niet zien" : d.oud.bytes ? `${bytes(d.oud.bytes)} van bestanden die zijn gewijzigd of gewist` : "Er staan er nu geen", d.oud.onbekend && !d.oud.bytes ? "Onbekend" : eur(oud)),
     regel("Verkeer naar buiten", !d.verkeer.length ? "Je cloud begint net met meten" : d.verkeer.some((v) => v.kort) ? `${bytes(uit)} tot nu toe. Over een week is bekend wat een hele maand kost.` : `Ongeveer ${bytes(hele)} per maand, ook tussen je clouds`, bedrag(van("verkeer")), d.verkeer.length ? knop("verkeer", "Bekijk", "Verkeer bekijken") : ""),
     regel("Verkeer naar binnen", "Daar rekenen je aanbieders niets voor", "Gratis"),
-    regel("Tijdelijke servers", "Bij een update en bij de oefening, de afgelopen 30 dagen", eur(van("tijdelijk") ?? 0)),
+    regel("Tijdelijke servers", "Eenmalig, bij een update, de oefening of een verhuizing. Dit zijn de afgelopen 30 dagen.", eur(van("tijdelijk") ?? 0)),
     d.ophalen === null ? "" : regel("Uit het archief halen", `Alleen als je dat doet: ${eur(d.ophalen * 100)} per 100 GB`, eur(0)),
     regel("Wat je cloud niet meer gebruikt", losTekst(d.los), d.los ? bedrag(d.los.aantal && d.los.onbekend === d.los.aantal ? null : van("los") ?? 0) : "Onbekend", d.los?.aantal ? `<a class="btn ghost" href="${onderdeelLink("kwijt")}" aria-label="Bekijken wat je cloud niet meer gebruikt">Bekijk</a>` : ""),
     regel("Domeinnaam en de rest", "Vul je zelf in bij Vaste kosten", eur(k.vast)),
@@ -60,7 +60,7 @@ export function verkeerVenster(k, { regel, eur, esc }) {
 }
 
 export function btwVenster(k, save) {
-  const dialog = venster(`<form><h3>Btw</h3><p class="muted">Aanbieders noemen hun prijzen zonder btw. Betaal je die wel, vul dan het percentage in. Alle bedragen van aanbieders en je budget rekenen daar dan mee. Vaste kosten blijven zoals je ze invulde.</p>
+  const dialog = venster(`<form><h3>Btw</h3><p class="muted">Aanbieders noemen hun prijzen zonder btw. Betaal je die wel, vul dan het percentage in. Alle bedragen van aanbieders en je grens rekenen daar dan mee. Vaste kosten blijven zoals je ze invulde.</p>
     <label>Btw in procenten<input name="btw" inputmode="decimal" autocomplete="off" placeholder="Bijvoorbeeld 21" value="${k.btw == null ? "" : String(k.btw).replace(".", ",")}"><small>Leeg is zonder btw.</small></label><p class="error" role="alert"></p><div class="row"><span class="grow"></span><button type="button" class="ghost" data-dicht>Annuleren</button><button class="primary">Opslaan</button></div></form>`);
   dialog.querySelector("form").onsubmit = async (e) => {
     e.preventDefault();

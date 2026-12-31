@@ -133,7 +133,7 @@ export const TEKENS = {
   bliksem: ["Snel", "Nu laten doen", "Dan", "Gaat vanzelf"],
 
   // Geld en werk
-  kosten: ["Kosten", "Budget", "Grens per maand", "Alle prijzen", "Je cloud kijkt vanzelf naar nieuwe prijzen", "Waar je geld heen gaat", "Je budget is bijna op", "Tegoed bij een aanbieder raakt op", "Een prijs is veranderd", "Zakgeld erbij", "Prijzen", "Ruimte en kosten"],
+  kosten: ["Kosten", "Budget", "Grens per maand", "Alle prijzen", "Je cloud kijkt vanzelf naar nieuwe prijzen", "Waar je geld heen gaat", "Je grens of budget is bijna bereikt", "Je grens per maand bevestigen", "Tegoed bij een aanbieder raakt op", "Een prijs is veranderd", "Zakgeld erbij", "Prijzen", "Ruimte en kosten"],
   euro: ["Prijs", "Wat kost het je telefoon?"],
   betaal: ["Betaald met", "Een klant heeft online betaald", "Iets met een abonnement", "Facturen", "Eerder uitbetaald"],
   scan: ["Pakketten vinden in mijn mail", "Tekst in een scan niet herkend", "Herkende tekst", "Op papier of in je winkel", "Waar we dit lazen"],

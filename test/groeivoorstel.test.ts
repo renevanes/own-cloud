@@ -14,7 +14,7 @@ const { setClusterService } = await import("../src/cluster/routes.js");
 const { registerAdapter } = await import("../src/cluster/adapters.js");
 const { runtime } = await import("../src/cluster/runtime.js");
 const { groeiRonde, verplaatsen } = await import("../src/cluster/groeivoorstel.js");
-const { dubbel, sindsVooruit, verder } = await import("../src/cluster/kopieertijd.js");
+const { sindsVooruit, verder } = await import("../src/cluster/kopieertijd.js");
 
 const PW = "een-goed-wachtwoord-123", DAG = 864e5, GB = 1e9;
 const maat = (size: string, cpus: number, ramGb: number, monthly: number, traag = false) => ({ size, label: size, cpus, ramGb, monthly, ...(traag ? { traag: true as const } : {}) });
@@ -76,6 +76,7 @@ test("verplaatsen gaat voor: doet je cloud dat al en is het genoeg, dan komt er 
 
 test("boven je grens staat het erbij, en zonder grotere server ook", async () => {
   setSetting("cost_budget", "20"); meet(12, 0.5); await ronde(); assert.deepEqual((await voorstel()).boven, { totaal: 24, grens: 20 });
+  setSetting("cost_btw", "21"); await ronde(); assert.deepEqual((await voorstel()).boven, { totaal: 29.04, grens: 20 }, "de nieuwe server telt ook met btw"); setSetting("cost_btw", "");
   meet(2, 5); await ronde(); const v = await voorstel(); assert.equal(v.keus, null); assert.equal(v.extra, null); assert.equal((await vraag("POST", "/api/cluster/groeien/doen", { size: "groot", schijf: 200, bedrag: 21 })).code, 409); assert.match(berichten()[0].titel, /meer ruimte nodig/);
 });
 
@@ -105,9 +106,4 @@ test("overzetten: zolang er bestanden bij komen loopt de tijd door, en nieuwe ma
   assert.equal(verder(a, 4900, 5 * MIN), null, "niet vaker dan elke tien minuten vastleggen"); const b = verder(a, 4000, 20 * MIN)!; assert.deepEqual(b, { rest: 4000, at: 20 * MIN });
   assert.equal(verder(b, null, DAG), null); assert.equal(verder(b, 4000, DAG), null); assert.equal(verder(b, 4300, DAG), null); assert.equal(verder(b, 4100, 2 * DAG), null, "minder dan net, maar niet minder dan ooit");
   assert.deepEqual(verder(b, 0, 21 * MIN), { rest: 0, at: 21 * MIN }); assert.equal(sindsVooruit(DAG, b), DAG); assert.equal(sindsVooruit(0, b), 20 * MIN);
-});
-
-test("wat twee servers intussen kosten, alleen als de prijs bekend is", () => {
-  const w = { begonnen: 0, weg: ["n2"], vorige: [{ nodeId: "n1", bedrag: 9 }, { nodeId: "n2", bedrag: 6 }] };
-  assert.deepEqual(dubbel(w, 5 * DAG), { dag: 0.2, tot: 1 }); assert.equal(dubbel({ ...w, vorige: [{ nodeId: "n2", bedrag: null }] }), null); assert.equal(dubbel({ ...w, weg: [] }), null);
 });

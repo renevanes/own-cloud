@@ -69,7 +69,7 @@ function maakLos(file: string) {
   const db = new Database(file);
   try {
     db.exec("DELETE FROM nodes; DELETE FROM cluster_jobs; DELETE FROM blob_queue;");
-    db.exec("DELETE FROM settings WHERE key IN ('cluster_policy', 'cluster_mode', 'cluster_hoofd', 'cost_budget', 'opslag_scheids', 'opslag_proef') OR key LIKE 'oefening%' OR key LIKE 'backup\\_%' ESCAPE '\\' OR key LIKE 'plaats\\_%' ESCAPE '\\' OR key LIKE 'update\\_%' ESCAPE '\\' OR key LIKE 'release%'");
+    db.exec("DELETE FROM settings WHERE key IN ('cluster_policy', 'cluster_mode', 'cluster_hoofd', 'cost_budget', 'cost_grens', 'opslag_scheids', 'opslag_proef') OR key LIKE 'oefening%' OR key LIKE 'backup\\_%' ESCAPE '\\' OR key LIKE 'plaats\\_%' ESCAPE '\\' OR key LIKE 'update\\_%' ESCAPE '\\' OR key LIKE 'release%'");
     return lastSeqTerm(db).term;
   } finally { db.close(); }
 }
