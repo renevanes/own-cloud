@@ -77,7 +77,7 @@ test("profiel op de telefoon: kiezen na een voorbeeld, bijstellen en doorvoeren"
   await shot("bijstellen-servers"); await dlg.locator(".primary").click(); await expect(dlg).toHaveCount(0);
   await expect(root.locator("[data-anders]")).toHaveText("1 aangepast"); expect([v.rust, v.max]).toEqual([2, 45.5]);
   // Wat hij aanpaste staat bij elkaar, en gaat per stuk of samen terug. Zijn grens blijft van hemzelf.
-  const blok = root.locator("summary", { hasText: "Anders dan Goede balans" }); await blok.click(); const rij = root.locator(".pf-anders li"); await expect(rij).toHaveCount(1); await expect(rij).toContainText(`Goede balans: ${TREDEN.find((t) => t.id === "rust")!.opties[1]}`); expect(await hoog()).toBeLessThan(1.3); await shot("anders");
+  const blok = root.locator("summary", { hasText: "Anders dan Goede balans" }); await blok.click(); const rij = root.locator(".pf-anders li"); await expect(rij).toHaveCount(1); await expect(rij).toContainText(`Goede balans: ${TREDEN.find((t) => t.id === "rust")!.opties[1]}`); await expect.poll(hoog).toBeLessThan(1.3); await shot("anders");
   await rij.locator("button").click(); await expect(dlg).toContainText("Terug naar Goede balans?"); await expect(dlg.locator("[data-prijs]")).toContainText("per maand"); await expect(dlg).toContainText("Er verhuist pas iets als je het advies doorvoert."); await shot("terugzetten"); expect(v.rust).toBe(2);
   await dlg.locator("[data-ja]").click(); await expect(dlg).toHaveCount(0); await expect(root.locator("[data-anders]")).toHaveCount(0); await expect(blok).toHaveCount(0); expect([v.rust, v.max, v.profiel]).toEqual([1, 45.5, "gewoon"]);
   // In het venster staat onder elke schuif die anders is wat het profiel zegt.
