@@ -20,7 +20,7 @@ const REGELS = [
   ["sluit", /^niet meer doen$/],
   ["map-in", /^(nu verplaatsen|move now|ruimte maken|make room|verplaatsen|een hele omgeving verplaatsen)$/],
   ["herhaal", /^(herstarten|nu proberen)$/],
-  ["spaarpot", /^(zuiniger bewaren|store more cheaply)$/], ["sluit", /^(zo laten|leave it like this)$/],
+  ["spaarpot", /^(zuiniger bewaren|store more cheaply)$/], ["sluit", /^(zo laten|leave it like this)$/], ["kosten", /^(verhogen|grens verhogen|raise$|raise limit)/],
   ["vergroot", /^inzoomen$/],
   ["notitie", /^als notitie$/],
   ["bestand", /^uit een bestand$/],
