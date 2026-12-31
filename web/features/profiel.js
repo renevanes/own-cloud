@@ -90,7 +90,7 @@ export function createProfiel({ api, esc, section, me, houdBij }) {
     const v = p.voorkeur, g = v && gekozen(), bezig = !!FASE[p.werk?.fase], lijstAnders = v ? anders() : [], eisAnders = v ? telVerschil(eisVerschillen({ ...p, profiel: g })) : "";
     if (!v && fold.open === "Advies") fold.open = "Laatste aanpassing";
     root.innerHTML = `<h2>Profiel</h2>
-      ${v ? `<p class="pf-nu" data-nofold>${tegel(icoonVan(g.naam) ?? "recht")}<span><b>${esc(g.naam)}</b>${lijstAnders.length ? ` <span class="sv-merk matig" data-anders>${telVerschil(lijstAnders)}</span>` : ""}${p.plan ? `<small>Nu ${eur(p.plan.nu)} per maand</small>` : ""}</span></p>` : `<p class="muted">Kies wat je belangrijk vindt. Je cloud kijkt dan steeds opnieuw welke plek daar het beste bij past.</p>`}
+      ${v ? `<p class="pf-nu" data-nofold>${tegel(icoonVan(g.naam) ?? "recht")}<span><b>${esc(g.naam)}</b>${lijstAnders.length ? ` <span class="sv-merk matig" data-anders>${telVerschil(lijstAnders)}</span>` : ""}${p.kostenBedrag != null ? `<small>${p.kostenBtw ? `Je cloud kost ${eur(p.kostenBedrag)} per maand, met btw` : `Je cloud kost ${eur(p.kostenBedrag)} per maand, zonder btw`}</small>` : p.plan ? `<small>Nu ${eur(p.plan.nu)} per maand</small>` : ""}</span></p>` : `<p class="muted">Kies wat je belangrijk vindt. Je cloud kijkt dan steeds opnieuw welke plek daar het beste bij past.</p>`}
       <button type="button" class="ghost pf-knop" data-bijstellen data-nofold ${bezig ? "disabled" : ""}>Zelf bijstellen met schuiven</button>
       ${lijstAnders.length ? `<h3 data-teken="aanuit" data-state="${telVerschil(lijstAnders)}">Anders dan ${esc(g.naam)}</h3>${verschil.html(lijstAnders, g.naam, bezig)}` : ""}
       ${!v && (bezig || p.terug || p.werk?.fase === "mislukt") ? `<h3 data-state="${bezig ? "Bezig" : ""}">Laatste aanpassing</h3>${advies()}` : ""}
@@ -176,7 +176,7 @@ export function createProfiel({ api, esc, section, me, houdBij }) {
       const keuze = gekozenNu();
       try {
         const { plan, gevolgen: wat, straks: dan } = await api(`${pad}/voorbeeld`, { method: "POST", body: keuze });
-        planVak.innerHTML = `${plan ? `<p><b>Ongeveer ${eur(plan.bedrag)} per maand</b>, nu ${eur(plan.nu)}</p>${plan.los.length || !p.adresVanzelf && plan.weg.some((s) => s.kind === "data") ? plan.letOp.map((t) => `<p class="note">${esc(t)}</p>`).join("") : ""}` : ""}${delen(wat)}${straks(dan)}${plan ? `<details><summary>Welke servers</summary>${planHtml(plan)}</details>` : planHtml(plan)}`;
+        planVak.innerHTML = `${plan ? `<p><b>Ongeveer ${eur(plan.bedrag)} per maand voor servers en opslag</b>, nu ${eur(plan.nu)}</p>${plan.los.length || !p.adresVanzelf && plan.weg.some((s) => s.kind === "data") ? plan.letOp.map((t) => `<p class="note">${esc(t)}</p>`).join("") : ""}` : ""}${delen(wat)}${straks(dan)}${plan ? `<details><summary>Welke servers</summary>${planHtml(plan)}</details>` : planHtml(plan)}`;
       } catch (e) { planVak.innerHTML = ""; err.textContent = e.message; }
     };
     d.querySelector("[data-schuif]").onclick = () => { d.close(); bijstellen(gekozenNu()); };
@@ -186,7 +186,7 @@ export function createProfiel({ api, esc, section, me, houdBij }) {
   }
 
   function bevestig(doe) {
-    const d = venster(`<h3>Nu doorvoeren?</h3>${planHtml(p.plan)}<p><b>Je cloud kost daarna ongeveer ${eur(p.plan.bedrag)} per maand</b>, nu ${eur(p.plan.nu)}.${p.plan.erbij.length ? ` Tijdens het verhuizen betaal je even voor allebei${p.plan.eenmalig ? `: eenmalig ongeveer ${eur(p.plan.eenmalig)}` : ""}.` : ""}</p>${p.plan.over ? `<p class="note" data-over><b>${esc(p.plan.over)}</b> Je kunt het toch doorvoeren. Je grens verandert niet.</p>` : ""}<p class="error" role="alert"></p>
+    const d = venster(`<h3>Nu doorvoeren?</h3>${planHtml(p.plan)}<p><b>Servers en opslag kosten daarna ongeveer ${eur(p.plan.bedrag)} per maand</b>, nu ${eur(p.plan.nu)}.${p.plan.erbij.length ? ` Tijdens het verhuizen betaal je even voor allebei${p.plan.eenmalig ? `: eenmalig ongeveer ${eur(p.plan.eenmalig)}` : ""}.` : ""}</p>${p.plan.over ? `<p class="note" data-over><b>${esc(p.plan.over)}</b> Je kunt het toch doorvoeren. Je grens verandert niet.</p>` : ""}<p class="error" role="alert"></p>
       <div class="row"><span class="grow"></span><button type="button" class="ghost" data-dicht>Annuleren</button><button type="button" class="primary" data-ja>Doorvoeren</button></div>`);
     const ja = d.querySelector("[data-ja]");
     ja.onclick = async () => { ja.disabled = true; try { await doe(); d.close(); } catch (e) { d.querySelector(".error").textContent = e.message; ja.disabled = false; } };

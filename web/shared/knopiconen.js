@@ -73,7 +73,7 @@ const REGELS = [
   ["verboden", /^(afwijzen|niet meer versturen|weiger|blokkeer|opschort|intrekken|alle links uit|niet uitvoeren|niet nodig|tegenhouden)|^afzender blokkeren/],
   ["let-op", /^(zeker weten|toch (doorgaan|versturen|installeren))/],
   ["terugdraai", /^(ongedaan|terugzetten|herstel uit|herstellen|alles terug|alle (schuiven|eisen) terug|terug naar (de )?standaard|nu terug)/],
-  ["sluit", /^(annuleer|annuleren|sluit|nee\b|niet nu|stop|deze keer niet|opzeggen|be[eë]indig|opheffen|overslaan|import stoppen|aanpassen of niet)|weghalen uit de lijst|^uit (de lijst|mijn agenda)/],
+  ["sluit", /^(annuleer|annuleren|sluit|nee\b|niet nu|stop|deze keer niet|opzeggen|be[eë]indig|opheffen|overslaan|import stoppen|aanpassen of niet|weg)|weghalen uit de lijst|^uit (de lijst|mijn agenda)/],
   ["terug", /^terug\b|^vorige stap/],
   ["links", /^(vorige|eerder|gisteren)/],
   ["rechts", /^(volgende|later laden)/],

@@ -127,7 +127,7 @@ public final class MainActivity extends Scherm {
         if (b == null && !invite(getIntent())) link(getIntent());
         // Altijd inplannen: ook zonder cloud (tijdens het opzetten) moet de app zichzelf bijwerken.
         SyncJob.schedule(this);
-        WhatsNew.maybeShow(this);
+        // Wat is nieuw staat na een update in de schermen van je cloud, niet in een eigen venster van de app.
     }
 
     @Override

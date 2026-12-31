@@ -1,5 +1,45 @@
 [
   {
+    "version": "1.395",
+    "date": "2026-12-31",
+    "changes": [
+      "Wie opschrijft wat er nieuw is, kan erbij zetten op welk scherm je dat vindt. Wat is er nieuw laat oude versies zonder die plek gewoon zien."
+    ],
+    "plek": [
+      "#instellingen/watnieuw"
+    ]
+  },
+  {
+    "version": "1.394",
+    "date": "2026-12-31",
+    "changes": [
+      "Kosten, Opslag en kosten en Profiel tonen hetzelfde bedrag voor je hele cloud.",
+      "Bij Profiel zegt het advies apart wat servers en opslag kosten."
+    ]
+  },
+  {
+    "version": "1.393",
+    "date": "2026-12-31",
+    "changes": [
+      "Na een update zie je bij Instellingen één keer kort wat er nieuw is. Een tik opent Wat is er nieuw. Je tikt de lijst makkelijk weg.",
+      "De app toont na een update geen eigen venster meer. Wat is nieuw staat in je cloud, op de telefoon en op de computer."
+    ]
+  },
+  {
+    "version": "1.392",
+    "date": "2026-12-31",
+    "changes": [
+      "Je cloud bewaart nu elke dag wat elke server en elke opslagplek kost. Je ziet dat later terug."
+    ]
+  },
+  {
+    "version": "1.391",
+    "date": "2026-12-31",
+    "changes": [
+      "Als een server twee maanden lang half leeg is, kan je cloud een kleinere voorstellen. Eerst vragen blijft de standaard. Vanzelf kies je zelf, naast de keuze voor een grotere server, en is nog niet met echte servers geprobeerd."
+    ]
+  },
+  {
     "version": "1.390",
     "date": "2026-12-31",
     "changes": [
