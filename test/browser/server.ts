@@ -266,6 +266,10 @@ app.post("/__test/kosten", async () => {
   const vandaag = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Amsterdam" });
   kostenBron.vooruit = () => ({ dagen: 20, dagNu: 0.59, groeiMaand: 1.2, stijgt: 0.4 });
   kostenBron.dagen = (soort, id) => (soort === "server" && id === "a" ? [{ dag: vandaag, bedrag: 0.2, maand: 6.2 }] : []);
+  kostenBron.goedkoper = async () => [
+    { id: "los", naam: "Schijven, kopieën en adressen die niets meer doen", uitleg: "Er zijn er 3 achtergebleven. Weghalen kan bij Alle onderdelen.", scheelt: 0.88, telt: true, naar: "#instellingen/onderdelen/kwijt" },
+    { id: "goedkoop", naam: "Oude bestanden in de goedkope soort", uitleg: "Wat je lang niet opent, kan goedkoper staan.", scheelt: 0.4, groep: "opslag", telt: true, naar: "#instellingen/opslagsoorten" },
+  ];
   return { ok: true };
 });
 // Bewaking: een dag en een maand aan metingen, met onderbrekingen, en een herstart die alleen telt.

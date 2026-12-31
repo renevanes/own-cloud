@@ -53,7 +53,14 @@ export const kostenBron: {
   vooruit?: () => VooruitFeiten;
   /** De dagen van één server of opslagplek, zonder btw. */
   dagen?: (soort: string, id: string) => { dag: string; bedrag: number | null; maand: number | null }[];
+  /** Wat er goedkoper kan. Bedragen zonder btw. */
+  goedkoper?: () => Promise<GoedkoperFeit[]>;
 } = {};
+
+export interface GoedkoperFeit {
+  id: string; naam: string; uitleg: string; scheelt: number | null;
+  eenmalig?: number | null; groep?: "servers" | "opslag"; telt: boolean; naar: string; dag?: true;
+}
 
 export interface VooruitFeiten { dagen: number; dagNu: number | null; groeiMaand: number | null; stijgt: number }
 
@@ -189,6 +196,30 @@ export function vooruitBeeld(o: Overzicht, feiten: VooruitFeiten | null, nu = Da
   return { eindeMaand, volgendeVan: volgende ? van : null, volgendeTot: volgende ? tot : null, vooruitTekst };
 }
 
+/**
+ * De lijst "Kan het goedkoper?". Twee besparingen in dezelfde groep: alleen de beste telt.
+ * Wat je cloud minder veilig maakt, staat apart. Een dure dag telt niet mee in het maandbedrag.
+ */
+export function goedkoperBeeld(feiten: GoedkoperFeit[], btw = btwProcent()) {
+  const keer = 1 + (btw ?? 0) / 100, met = (n: number | null | undefined) => (typeof n === "number" ? r2(n * keer) : null);
+  const beste = new Map<string, number>();
+  for (const f of feiten) if (f.telt && f.groep && f.scheelt != null) beste.set(f.groep, Math.max(beste.get(f.groep) ?? 0, f.scheelt));
+  const gezien = new Set<string>();
+  const regels = feiten.map((f) => {
+    const scheelt = f.dag ? (f.scheelt == null ? null : r2(f.scheelt)) : met(f.scheelt);
+    const eenmalig = met(f.eenmalig ?? null);
+    const maanden = scheelt && eenmalig ? Math.max(1, Math.ceil(eenmalig / scheelt)) : null;
+    let telt = f.telt && !f.dag;
+    if (telt && f.groep && f.scheelt != null) {
+      if (gezien.has(f.groep) || Math.abs(f.scheelt - (beste.get(f.groep) ?? 0)) > 0.001) telt = false;
+      else gezien.add(f.groep);
+    }
+    return { ...f, scheelt, eenmalig, telt, terug: maanden };
+  });
+  const samen = r2(regels.filter((r) => r.telt && r.scheelt != null).reduce((a, r) => a + r.scheelt!, 0));
+  return { goedkoper: regels, goedkoperSamen: regels.some((r) => r.telt) ? samen : null };
+}
+
 /** Het bedrag van de hele cloud, zoals Kosten het toont. Opslag en kosten en Profiel lezen hetzelfde. */
 export async function cloudBedrag() {
   const stand = (await kostenBron.stand?.(false)) ?? null, o = overzicht(stand);
@@ -310,7 +341,7 @@ export function kostenRoutes(app: FastifyInstance) {
     const id = uid(req), eigenaar = heeftRecht(id, "kosten");
     if (!eigenaar && !gebruikersZien()) return { eigenaar, zichtbaar: false };
     const standNu = await stand(eigenaar && req.query.vers === "1"), o = overzicht(standNu);
-    if (eigenaar) return { eigenaar, zichtbaar: true, ...o, ...kostenBeeld(o, standNu), ...vooruitBeeld(o, kostenBron.vooruit?.() ?? null), grens: { ...grensBeeld(o), jij: id === OWNER_ID }, gebruikersZien: gebruikersZien(), cluster: runtime.enabled, maanden: maanden() };
+    if (eigenaar) return { eigenaar, zichtbaar: true, ...o, ...kostenBeeld(o, standNu), ...vooruitBeeld(o, kostenBron.vooruit?.() ?? null), ...goedkoperBeeld(await kostenBron.goedkoper?.() ?? [], o.btw), grens: { ...grensBeeld(o), jij: id === OWNER_ID }, gebruikersZien: gebruikersZien(), cluster: runtime.enabled, maanden: maanden() };
     const u = o.gebruikers.find((x) => x.id === id);
     return { eigenaar, zichtbaar: !!u, maand: o.maand, compleet: o.compleet, ...(u ? { bedrag: u.totaal, vast: u.vast, opslag: u.opslag, bytes: u.bytes, budget: u.budget, niveau: u.niveau } : {}),
       maanden: geschiedenis().filter(([, m]) => m.users[id] !== undefined).map(([maand, m]) => ({ maand, bedrag: m.total ? r2((m.users[id] * metBtw(m)) / m.total) : m.users[id] })) };

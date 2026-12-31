@@ -27,7 +27,7 @@ before(async () => {
   sanneId = ok(await call("POST", "/api/users", { name: "Sanne", localpart: "sanne", password: "sanne-password" })).user.id;
   sanne = ok(await call("POST", "/api/login", { user: "sanne", password: "sanne-password" })).token;
 });
-beforeEach(() => { db.exec("DELETE FROM settings WHERE key LIKE 'cost_%' OR key = 'budget_month'; DELETE FROM files; DELETE FROM meldingen;"); k.vergeetBewaard(); k.kostenBron.stand = async () => stand(); delete k.kostenBron.verbruik; delete k.kostenBron.vooruit; delete k.kostenBron.dagen; });
+beforeEach(() => { db.exec("DELETE FROM settings WHERE key LIKE 'cost_%' OR key = 'budget_month'; DELETE FROM files; DELETE FROM meldingen;"); k.vergeetBewaard(); k.kostenBron.stand = async () => stand(); delete k.kostenBron.verbruik; delete k.kostenBron.vooruit; delete k.kostenBron.dagen; delete k.kostenBron.goedkoper; });
 after(async () => { await app.close(); db.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
 
 test("verdelen: servers gelijk, opslag naar wat ieder bewaart, samen het totaal", () => {
@@ -181,6 +181,20 @@ test("vooruit: einde van deze maand, volgende maand van en tot, en de dagen van 
   const week = ok(await call("GET", "/api/kosten"));
   assert.equal(week.volgendeVan, null); assert.match(week.vooruitTekst, /twee weken/);
   assert.ok(week.eindeMaand >= week.alGebruikt);
+});
+
+test("goedkoper: alleen de beste van twee die elkaar uitsluiten telt, en minder veilig staat apart", async () => {
+  k.kostenBron.goedkoper = async () => [
+    { id: "profiel", naam: "Andere of kleinere servers", uitleg: "Advies", scheelt: 4, eenmalig: 2, groep: "servers", telt: true, naar: "#instellingen/profiel" },
+    { id: "schijf", naam: "Een veel te grote schijf", uitleg: "Schijf", scheelt: 1.5, groep: "servers", telt: true, naar: "#instellingen/onderdelen" },
+    { id: "oud", naam: "Oude versies korter bewaren", uitleg: "Weg is weg", scheelt: 0.5, telt: false, naar: "#instellingen/afspraken" },
+  ];
+  const o = ok(await call("GET", "/api/kosten"));
+  assert.equal(o.gaatKosten, 18);
+  assert.equal(o.goedkoperSamen, 4);
+  assert.deepEqual(o.goedkoper.map((g: { id: string; telt: boolean; terug: number | null }) => [g.id, g.telt, g.terug]), [["profiel", true, 1], ["schijf", false, null], ["oud", false, null]]);
+  ok(await call("PUT", "/api/kosten", { btw: 21 }));
+  assert.equal(ok(await call("GET", "/api/kosten")).goedkoperSamen, 4.84);
 });
 
 test("de maanden: na afloop komt het echte verbruik erin, en verwijderen neemt het budget mee", async () => {

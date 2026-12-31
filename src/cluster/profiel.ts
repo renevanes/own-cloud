@@ -331,6 +331,17 @@ function schijfDuwtOver(svc: ClusterService, b: Beeld, grens: number) {
   return nu > grens + 0.005 && zonder <= grens + 0.005;
 }
 
+/** Voor Kosten: wat het gekozen advies per maand scheelt. Null als er niets te kiezen valt of een prijs ontbreekt. Bedragen zonder btw, behalve `eenmalig` zoals het plan die al rekent. */
+export async function adviesVoorKosten(svc: ClusterService): Promise<{ scheelt: number; eenmalig: number | null; minderVeilig: boolean } | null> {
+  if (!svc.db || Object.values(svc.cfg.providers).some((p) => p.api)) return null;
+  const v = voorkeur(svc); if (!v) return null;
+  const b = await beeld(svc, TOON), plan = await maakPlan(svc, v, b);
+  if (!plan || plan.onbekend) return null;
+  const scheelt = r2(plan.nu - plan.bedrag); if (scheelt < 0.5) return null;
+  const keer = b.rest.keer || 1;
+  return { scheelt, eenmalig: plan.eenmalig == null ? null : r2(plan.eenmalig / keer), minderVeilig: plan.los.length > 0 };
+}
+
 async function maakPlan(svc: ClusterService, v: Voorkeur, b: Beeld): Promise<Plan | null> {
   const p = weegAlles(svc, v, b);
   if (!p) return null;
