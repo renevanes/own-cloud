@@ -53,8 +53,10 @@ const id = (nummer: string) => alles(svc, true).find((x) => x.nummer === nummer)
 const een = async (nummer: string) => (await vraag("GET", `/api/cluster/onderdelen/${id(nummer)}`)).json;
 const haalWeg = (nummer: string, password = PW) => vraag("POST", `/api/security/onderdelen/${id(nummer)}/weg`, { password });
 
-before(async () => { app = await buildApp(); setPassword(PW); token = createToken(undefined, "test"); setClusterService(svc); });
-after(async () => { await app.close(); db.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
+/** De schijf van de machine waar deze proef op draait telt niet mee: op GitHub is daar al meer op gebruikt dan een kleine server heeft. */
+const echteSchijf = fs.statfsSync, schijfVan = (gebruikt: number) => { fs.statfsSync = ((..._: unknown[]) => ({ bsize: 1e6, blocks: 100_000, bfree: 100_000 - gebruikt * 1000, bavail: 100_000 - gebruikt * 1000 })) as never; };
+before(async () => { schijfVan(10); app = await buildApp(); setPassword(PW); token = createToken(undefined, "test"); setClusterService(svc); });
+after(async () => { fs.statfsSync = echteSchijf; await app.close(); db.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
 beforeEach(async () => {
   db.exec("DELETE FROM onderdelen; DELETE FROM onderdeel_log; DELETE FROM cluster_jobs; DELETE FROM settings WHERE key LIKE 'onderde%' OR key LIKE 'plaats_%' OR key LIKE 'cluster_%' OR key = 'node_info'");
   Object.assign(st, { mis: new Set(), weg: [], start: [], fout: null }); over.length = 0; svc.leider = true; svc.self.id = "n1"; svc.raft.peers.clear(); nodes = [rij("n1", "s1")];
