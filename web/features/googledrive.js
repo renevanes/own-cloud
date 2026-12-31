@@ -1,5 +1,6 @@
 import { blokStand } from "/shared/binnen.js";
 import { icoon } from "/shared/iconen.js";
+import { onbekendZin, vrijZin } from "/shared/vrijeruimte.js";
 import { bytes, tijd } from "/shared/weergave.js";
 import { melding } from "./melding.js";
 
@@ -54,7 +55,7 @@ export function createBijhouden(D, { api, esc, section, metTerugknop, houdBij },
     if (b.deelAdres && !b.lezen && !b.gelezen) return "Er is nog niets met je cloud gedeeld.";
     if (b.lezen) return b.gelezen ? `${D.kijken} ${`Al ${bestanden(b.gelezen)} gezien.`}` : D.kijken;
     if (laten(b)) return `Te zien in Bestanden: ${bestanden(b.aantal)}. Ze nemen hier geen ruimte in.${b.gekeken ? ` Voor het laatst gekeken om ${tijd(b.gekeken)}.` : ""}${hoeVaak(b)}`;
-    if (!b.aan && !b.binnen) return b.aantal === 1 ? `Er komt 1 bestand mee, van ongeveer ${bytes(b.bytes)}. Je hebt ${bytes(data.vrij)} vrij.` : b.aantal ? `Er komen ${bestanden(b.aantal)} mee, samen ongeveer ${bytes(b.bytes)}. Je hebt ${bytes(data.vrij)} vrij.` : "Met deze keuze komt er niets mee.";
+    if (!b.aan && !b.binnen) return b.aantal ? [b.aantal === 1 ? `Er komt 1 bestand mee, van ongeveer ${bytes(b.bytes)}.` : `Er komen ${bestanden(b.aantal)} mee, samen ongeveer ${bytes(b.bytes)}.`, vrijZin(data), onbekendZin(data)].filter(Boolean).join(" ") : "Met deze keuze komt er niets mee.";
     if (!b.aan) return `Staat stil. ${bestanden(b.binnen)} binnen.`;
     if (b.bezig) return `${nf(b.binnen)} van ${bestanden(b.aantal)} binnen.`;
     return `${bestanden(b.binnen)} binnen.${b.gekeken ? ` Voor het laatst gekeken om ${tijd(b.gekeken)}.` : ""}${hoeVaak(b)}`;

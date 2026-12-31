@@ -28,6 +28,7 @@ import { alOud } from "../opslag/gebruik.js";
 import { FUNCTIE } from "../opslag/opties.js";
 import { netteNaam } from "../import/bestanden.js";
 import { koppeling } from "../koppelingen/index.js";
+import { eisServersStraks, ServerVol } from "../krapste.js";
 import { meld } from "../meldingen/index.js";
 import { registreerSoort, type Rij } from "../meldingen/soorten.js";
 import { doetMee } from "../users.js";
@@ -266,6 +267,7 @@ async function haal(b: Bron, k: Koppeling, d: Ding, tmp: string) {
   if (d.gezet === d.versie) return;
   const ouder = d.file_id === null ? mapVoor(b, d.ouder) : null;
   if (ouder !== null && herken(b, d, ouder)) return;
+  await eisServersStraks(b.user_id, d.grootte); // elke server bewaart dit
   try {
     const { size, sha256, release } = await spoolUpload((await lezerVan(b).inhoud(k, d)).inhoud, tmp, b.user_id, { rij: "gdrive" });
     try {
@@ -374,7 +376,7 @@ async function werkAan(b: Bron) {
     if (status === 401) return zetBron(id, { wacht: Date.now() + ELKE }); // dit staat bij de koppeling zelf, met een melding
     const vol = storageFull(e), stop = vol || e instanceof DoelWeg;
     if (!status && !stop) console.error("bron bijhouden:", (e as { code?: string }).code ?? (e as Error).name);
-    const zin = vol ? "Je opslag is vol. Maak ruimte of kies minder mappen. Daarna gaat het vanzelf verder." : status || stop ? (e as Error).message : "Er ging iets mis. We proberen het vanzelf opnieuw.";
+    const zin = e instanceof ServerVol ? e.message : vol ? "Je opslag is vol. Maak ruimte of kies minder mappen. Daarna gaat het vanzelf verder." : status || stop ? (e as Error).message : "Er ging iets mis. We proberen het vanzelf opnieuw.";
     zetBron(id, { fout: zin, wacht: Date.now() + (e instanceof Later ? e.seconden * 1000 : stop ? UUR : ELKE) });
     if (stop && b.fout !== zin) meld(b.user_id, wie.soort, { titel: `${wie.naam} bijhouden staat stil`, tekst: zin, link: `instellingen/${wie.scherm}`, sleutel: `gdrive:${id}:${Date.now()}` });
   }

@@ -1,0 +1,2 @@
+Google Drive en andere opslag bijhouden kijkt nu ook of het op al je servers past. Is er een bijna vol, dan wacht het ophalen, hoor je welke server het is, en gaat het vanzelf verder zodra er weer ruimte is
+Oude mail ophalen wacht nu ook als een van je servers bijna vol is. Nieuwe mail blijft gewoon binnenkomen

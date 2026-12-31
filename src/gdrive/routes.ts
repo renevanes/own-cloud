@@ -8,10 +8,10 @@ import { pauze } from "../druk.js";
 import { netteNaam } from "../import/bestanden.js";
 import { koppeling } from "../koppelingen/index.js";
 import { omgevingen, omgevingenBlocked, openOmgeving, plekVan, zetPlek } from "../omgevingen/index.js";
+import { plaats } from "../krapste.js";
 import { checkRateLimit } from "../security/rateLimit.js";
 import { vertaalBericht } from "../taal/berichten.js";
 import { taalVan } from "../taal/index.js";
-import { vrijeRuimte } from "../work.js";
 import { blocked, bron, ELDERS_FEATURE, elke, gauw, gdriveRonde, HIER_WEG, LATEN, lezerVan, teDoen, type Bron } from "./index.js";
 import { startElders } from "./elders.js";
 import { deelAdres } from "./gedeeld.js";
@@ -69,7 +69,7 @@ export function gdriveRoutes(app: FastifyInstance) {
   };
 
   app.get<{ Querystring: { dienst?: string } }>("/api/gdrive", { schema: { querystring: object({ dienst: { enum: alleLezers() } }) } }, async (req) => ({
-    reden: zeg(req, blocked(req.query.dienst)), vrij: vrijeRuimte(uid(req)), omgevingen: omgevingen(uid(req)).map(({ id, naam }) => ({ id, naam })),
+    reden: zeg(req, blocked(req.query.dienst)), ...await plaats(uid(req)), omgevingen: omgevingen(uid(req)).map(({ id, naam }) => ({ id, naam })),
     // Waar je al bent aangemeld voor agenda's en contacten, en wat je nog kunt koppelen.
     diensten: familie(req.query.dienst ?? "google-drive").flatMap((id) => { const d = dienst(id); return d && !d.elders ? [{ id, naam: zeg(req, d.naam) }] : []; }),
     gekoppeld: (db.prepare("SELECT * FROM koppelingen WHERE user_id = ? AND gelukt IS NOT NULL AND id NOT IN (SELECT koppeling_id FROM gdrive_bron) ORDER BY gemaakt, id").all(uid(req)) as Rij[]).filter((k) => andere(k.dienst) && familie(req.query.dienst ?? "google-drive").includes(k.dienst)).map((k) => ({ id: k.id, naam: k.naam })),
