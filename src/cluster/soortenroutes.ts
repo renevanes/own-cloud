@@ -3,14 +3,14 @@
  * opslag kost, wat de cloud daar verder slim aan doet, en wie wat wanneer veranderde (web/features/opslagsoorten.js). De regels staan in
  * lagen.ts, het uitvoeren in verdelen.ts, de schakelaars in opslag/opties.ts.
  *
- * Instellingen: opslag_soorten, opslag_opties, opslag_vanzelf (opslag/vanzelf.ts) en opslag_log. Zonder eigen keuze volgt elke soort het profiel.
+ * Instellingen: opslag_soorten, opslag_opties, opslag_vanzelf, opslag_opdracht en opslag_servers (opslag/vanzelf.ts) en opslag_log. Zonder eigen keuze volgt elke soort het profiel.
  */
 import type { FastifyInstance } from "fastify";
 import { object } from "../apiContract.js";
 import { uid } from "../auth.js";
 import { db, getSetting, setSetting } from "../db.js";
 import { LOG, OPTIE, OPTIES, opties, type Opties } from "../opslag/opties.js";
-import { leesVanzelf, nuOveral } from "../opslag/vanzelf.js";
+import { HOEVEEL, ZELF_FEATURE, doetServerMee, leesVanzelf, nuOveral, zetOpdracht, zetServerMee, type Hoeveel, type StandKeuze } from "../opslag/vanzelf.js";
 import { beheerd, vanzelfStand, waaromNiet, zetVanzelf, type Reden } from "../opslag/vanzelfronde.js";
 import { getUser } from "../users.js";
 import { getAdapter, opslagIds } from "./adapters.js";
@@ -18,7 +18,10 @@ import { PROFIELEN } from "./afweging.js";
 import { storeOfferId } from "./costs.js";
 import { DAGEN, GROOT, SOORTEN, WIJZEN, aanbieder, klasse, per100, tempoBij, wachtVoor, type Keuze, type Keuzes, type Soort, type Tempo } from "./lagen.js";
 import { noodOverzicht } from "./noodoverzicht.js";
+import { place } from "./places.js";
 import { voorkeur } from "./profiel.js";
+import { ruimteOveral } from "./ruimtestand.js";
+import { runtime } from "./runtime.js";
 import type { ClusterService } from "./service.js";
 import type { StoreConfig } from "./stores.js";
 import { eenKopie, keuzes, profielTempo, tempoSoort } from "./verdelen.js";
@@ -85,23 +88,44 @@ export function soortenRoutes(app: FastifyInstance, kern: () => ClusterService |
     versie: "Je servers worden nog bijgewerkt. Dit kan zodra ze allemaal de nieuwste versie draaien.",
   };
   const eisKan = (svc: ClusterService) => { const r = waaromNiet(svc); if (r && r !== "prijs") throw fout(409, NIET[r]); };
-  /** Aan of uit. Wie het zelf aanzet hoeft niet op een datum te wachten; loopt de bedenktijd al, dan blijft die staan. */
-  app.put<{ Body: { stand: "aan" | "uit" } }>(`${pad}/vanzelf`, { schema: { body: object({ stand: { type: "string", enum: ["aan", "uit"] } }, ["stand"]) } }, async (req) => {
+  const eisZelf = () => { if (runtime.featureMissing(ZELF_FEATURE)) throw fout(409, NIET.versie); };
+  /** Vanzelf, eerst vragen of niet. Wie het zelf aanzet hoeft niet op een datum te wachten; loopt de bedenktijd al, dan blijft die staan. */
+  app.put<{ Body: { stand: StandKeuze } }>(`${pad}/vanzelf`, { schema: { body: object({ stand: { type: "string", enum: ["aan", "vraag", "uit"] } }, ["stand"]) } }, async (req) => {
     const svc = mag(), { stand } = req.body;
     if (leesVanzelf(svc)?.stand === stand) return { ok: true };
-    if (stand === "aan") eisKan(svc);
+    if (stand !== "uit") eisKan(svc);
+    if (stand === "vraag") eisZelf();
     zetVanzelf(svc, { stand, vanaf: stand === "aan" ? Date.now() : 0 });
+    if (stand !== "aan") zetOpdracht(svc, null); // wat nog liep stopt ook
     noteerKeuze(uid(req), [{ wat: "vanzelf", naar: stand }]);
     nuOveral(svc);
     return { ok: true };
   });
-  /** Nu op elke server, met dezelfde regels. Wie dit kiest slaat de rest van de bedenktijd over. */
-  app.post(`${pad}/nu`, async (req) => {
-    const svc = mag(), v = leesVanzelf(svc);
-    if (v?.stand === "uit") throw fout(409, "Zet eerst Vanzelf ruimte maken aan.");
-    eisKan(svc);
-    if (vanzelfStand(svc).telt && !(v && v.vanaf <= Date.now())) zetVanzelf(svc, { stand: "aan", vanaf: Date.now() });
-    noteerKeuze(uid(req), [{ wat: "nu", naar: "nu" }]);
+
+  /** Per server wat eraf is en wat terugkwam; met `kan` ook hoeveel er nu af kan. */
+  app.get<{ Querystring: { kan?: string } }>(`${pad}/servers`, async (req) => {
+    const svc = kern();
+    if (!svc?.db || !svc.cfg.stores.length || beheerd(svc)) return { servers: [] };
+    return { servers: await ruimteOveral(svc, req.query.kan === "1") };
+  });
+  const echt = (svc: ClusterService, id: string) => { const n = svc.nodes("kind = 'data' AND status IN ('syncing','ready')").find((x) => x.id === id); if (!n) throw fout(404, "Deze server is er niet meer."); return n; };
+  /** Doet deze server mee, of houdt hij alles op zijn schijf? */
+  app.put<{ Body: { id: string; mee: boolean } }>(`${pad}/server`, { schema: { body: object({ id: { type: "string", maxLength: 100 }, mee: { type: "boolean" } }, ["id", "mee"]) } }, async (req) => {
+    const svc = mag(), n = echt(svc, req.body.id);
+    if (doetServerMee(svc, n.id) === req.body.mee) return { ok: true };
+    eisZelf();
+    zetServerMee(svc, n.id, req.body.mee, svc.nodes("status IN ('provisioning','syncing','ready')").map((x) => x.id));
+    noteerKeuze(uid(req), [{ wat: "server", naar: req.body.mee ? "mee" : "houdt", naam: place(n) }]);
+    nuOveral(svc);
+    return { ok: true };
+  });
+  /** Eén keer ruimte maken, op alle servers of op één. Dit verandert niets aan wat je cloud daarna vanzelf doet. */
+  app.post<{ Body: { hoeveel: Hoeveel; server?: string } }>(`${pad}/nu`, { schema: { body: object({ hoeveel: { type: "string", enum: [...HOEVEEL] }, server: { type: "string", maxLength: 100 } }, ["hoeveel"]) } }, async (req) => {
+    const svc = mag(), { hoeveel, server } = req.body, n = server ? echt(svc, server) : null;
+    eisKan(svc); eisZelf();
+    if (n && !doetServerMee(svc, n.id)) throw fout(409, "Deze server houdt alles op zijn schijf. Laat hem eerst meedoen.");
+    zetOpdracht(svc, { at: Date.now(), hoeveel, server: n?.id ?? null });
+    noteerKeuze(uid(req), [{ wat: "nu", naar: hoeveel, ...(n ? { naam: place(n) } : {}) }]);
     nuOveral(svc);
     return { ok: true };
   });

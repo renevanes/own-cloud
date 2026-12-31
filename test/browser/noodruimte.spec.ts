@@ -18,13 +18,13 @@ async function scherm(page: Page, request: { post: (u: string) => Promise<unknow
     opslagen: [{ naam: "scaleway-nl-ams", doel: "replica", bedrijf: "Scaleway", plek: "Amsterdam", stap: null, prijs: { gewoon: 0.016, zuinig: 0.0075, archief: null }, heeft: { zuinig: true, archief: false } }],
     stand: { at: 1, server: { bytes: 0, aantal: 0 }, opslag: [{ naam: "scaleway-nl-ams", doel: "replica", bytes: { ...nul, gewoon: 52e9 }, kosten: 0.8, zonder: 0.8, soorten: { fotos: { ...nul, gewoon: 41e9 }, mail: nul, bestanden: nul } }] } } }));
   await openOp(page, "#instellingen/opslagsoorten");
-  return page.locator('.settings-sec[data-sec="opslagsoorten"] details', { hasText: "Als een server bijna vol is" });
+  return page.locator('.settings-sec[data-sec="opslagsoorten"] details', { hasText: "Als een server bijna helemaal vol is" });
 }
 
 test("wat er van een volle server af ging, met welke regel, en waar niets meer af kan", async ({ page, request }) => {
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
   const blok = await scherm(page, request, [AF, VAST]); await expect(blok).toContainText("Vraagt aandacht"); await blok.locator("summary").click();
-  for (const zin of ["minder dan 5% vrij", "ook als vanzelf ruimte maken uit staat", "Eraf gehaald: 14 grote bestanden, samen 3,2 GB", "Er ging niets af", "Al je opslag staat op één plek", "grotere server", "Bij 9 daarvan", "van die ene plek afhangen: 3"]) await expect(blok).toContainText(zin);
+  for (const zin of ["minder dan 5% vrij", "ook als hij niet meedoet, of als vanzelf ruimte maken uit staat of op eerst vragen", "Eraf gehaald: 14 grote bestanden, samen 3,2 GB", "Er ging niets af", "Al je opslag staat op één plek", "grotere server", "Bij 9 daarvan", "van die ene plek afhangen: 3"]) await expect(blok).toContainText(zin);
   await past(page, "bijna vol"); await blok.locator("h4").last().scrollIntoViewIfNeeded(); await shot(page, "soorten-opslag"); expect(errors).toEqual([]);
 });
 

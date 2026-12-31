@@ -1,11 +1,11 @@
 /** Bestanden (bijlagen, foto's) naar de opslag brengen, ophalen, nakijken en opruimen. */
 import path from "node:path";
-import { pakUit, staatHier } from "../../ingepakt.js";
+import { kijkHier, pakUit, staatHier } from "../../ingepakt.js";
 import fs from "node:fs";
 import { InArchief, type ObjectStore } from "../stores.js";
 import { adem } from "../../druk.js";
 import { FUNCTIE, opties } from "../../opslag/opties.js";
-import { NU } from "../../opslag/vanzelf.js";
+import { NU, opdrachtVoor } from "../../opslag/vanzelf.js";
 import { nakijker } from "../goedekopie.js";
 import { SERVER_MIN, doetMee, klasse, laagBijSchrijven, soortVan } from "../lagen.js";
 import { runtime } from "../runtime.js";
@@ -120,7 +120,8 @@ export function verdeel(cluster: ClusterService) {
   const nu = cluster.getSetting(NU) ?? ""; if (gezegd.get(cluster) !== nu) { gezegd.set(cluster, nu); cluster.verdeelNu(); }
   if (cluster.verdeelt || !cluster.due("verdeel", process.env.CLUSTER_FAST === "1" ? 3000 : 6 * 3600e3)) return;
   cluster.verdeelt = true;
-  void verdeelRonde(cluster, Date.now(), adem).then((r) => { cluster.verdeling = r?.stand ?? null; if (r?.meer) cluster.timers.verdeel = 0; }, (e) => { if (!isNotLeader(e)) console.error("verdelen:", (e as Error).message); }).finally(() => { cluster.verdeelt = false; });
+  const o = opdrachtVoor(cluster, cluster.self?.id);
+  void verdeelRonde(cluster, Date.now(), adem).then((r) => { cluster.verdeling = r?.stand ?? null; if (r?.meer) cluster.timers.verdeel = 0; else if (o && r) cluster.opdrachtKlaar = o.at; }, (e) => { if (!isNotLeader(e)) console.error("verdelen:", (e as Error).message); }).finally(() => { cluster.verdeelt = false; });
 }
 
 /** Waar bestanden genoemd worden: tabel en kolom. */
@@ -154,7 +155,7 @@ export async function scanMissingBlobs(cluster: ClusterService) {
     if (++n % 200 === 0) await new Promise((r) => setImmediate(r)); // op een trage schijf duurt kijken naar elk bestand lang
     if (!cluster.elders.has(rel) && !staatHier(path.join(cluster.dataDir, rel))) mist.push(rel);
   }
-  const tempoVan = tempo(cluster);
+  const tempoVan = tempo(cluster, undefined, { hier: true });
   // Een nieuwe server haalt niet eerst alles op om het daarna weer weg te doen: grote oude bestanden blijven in de opslag.
   const l = mist.some((rel) => tempoVan(rel)) ? await lijsten(cluster).catch(() => null) : null, oud: string[] = [], kijk = l && nakijker(cluster, l, { alleenBewezen: true });
   for (const rel of mist) {
@@ -208,7 +209,7 @@ export function fetchBlob(cluster: ClusterService, rel: string, van?: string, vr
   if (running) return running;
   const p = doFetchBlob(cluster, rel, van, vraag).finally(() => cluster.fetching.delete(rel));
   // Veel oude bestanden achter elkaar openen kan de schijf vullen: dan eerder ruimte maken dan de volgende ronde.
-  void p.then((ok) => { const v = ok && cluster.elders.terug(rel) ? fs.statfsSync(cluster.dataDir) : null; if (v && v.bavail < v.blocks * 0.1 && cluster.due("verdeelKrap", 60_000)) cluster.verdeelNu(); }).catch(() => {});
+  void p.then((ok) => { const mens = cluster.terug.gevraagd.delete(rel), was = ok && cluster.elders.terug(rel); if (was && mens) cluster.terug.tel(kijkHier(path.join(cluster.dataDir, rel))?.size ?? 0); const v = was ? fs.statfsSync(cluster.dataDir) : null; if (v && v.bavail < v.blocks * 0.1 && cluster.due("verdeelKrap", 60_000)) cluster.verdeelNu(); }).catch(() => {});
   cluster.fetching.set(rel, p);
   return p;
 }

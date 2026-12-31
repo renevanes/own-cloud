@@ -4,6 +4,7 @@
  "Grote bestanden die je drie maanden niet opende, gaan dan van je servers af, en eerder als een server bijna vol is. Ze blijven versleuteld in je opslag staan, op twee plekken. Er raakt niets kwijt. Openen kan gewoon, maar duurt de eerste keer langer. Je opslag kost per maand evenveel; ophalen kan bij sommige aanbieders iets kosten.{0} Wil je dit niet? Tik op Soorten opslag en kies Niet doen.": "Large files you did not open for three months will then leave your servers, and sooner if a server is almost full. They stay encrypted in your storage, in two places. Nothing is lost. You can still open them, but the first time takes longer. Your storage costs the same per month; with some providers, retrieving can cost a little.{0} Don't want this? Tap Storage types and choose Don't.",
  "Naar Soorten opslag": "Go to Storage types",
  "Wil je het niet? Open Soorten opslag en kies Niet doen.": "Don't want this? Open Storage types and choose Don't.",
+ "Je cloud vraagt het voortaan eerst.": "Your cloud asks first from now on.",
  "Dit is begonnen. Uitzetten kan altijd bij Soorten opslag.": "This has started. You can always turn it off under Storage types.",
  "Je cloud maakt vanaf {0} zelf ruimte": "Your cloud will make room by itself from {0}",
  "Nu zou dit ongeveer {0} GB vrijmaken.": "Right now this would free up about {0} GB.",

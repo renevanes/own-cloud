@@ -2,5 +2,5 @@
 .os-wijze input, .os-opties .check input { flex: none; width: auto; margin-top: 3px; }
 .os-wijze small, .os-opties small { display: block; color: var(--muted); }
 .os-hoe { margin: 0; padding-left: 22px; } .os-hoe li { padding: 3px 0; }
-.os-vanzelf { padding-bottom: 8px; }
+.os-vanzelf { padding-bottom: 8px; } .os-vanzelf .row { flex-wrap: wrap; }
 .os-vanzelf .error:empty { min-height: 0; margin: 0; }

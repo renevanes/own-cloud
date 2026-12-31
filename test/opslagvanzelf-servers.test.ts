@@ -33,8 +33,13 @@ test("twee servers: uit laat alles staan, aan ruimt op beide op, en na uitval op
   const map = (id: string) => nodeDirs(h)[id];
 
   const stand = async () => (await api(url, "/api/cluster/opslagsoorten", { token, timeout: 60_000 })).json?.vanzelf;
-  const zet = async (wat: "aan" | "uit") => { const r = await api(url, "/api/cluster/opslagsoorten/vanzelf", { method: "PUT", token, body: { stand: wat } }); assert.equal(r.status, 200, r.text); };
-  const nuGaan = async () => (await api(url, "/api/cluster/opslagsoorten/nu", { method: "POST", token, body: {} })).status;
+  /** Op een drukke machine is de leider even kwijt dat hij het is; dan is er niets gewijzigd. */
+  const doe = (pad: string, method: string, body: object) => waitFor(pad, async () => { const r = await api(url, pad, { method, token, body }); return r.json?.uncertain || /wisselt van leider/.test(r.json?.error ?? "") ? null : r; }, 20_000);
+  const zet = async (wat: "aan" | "vraag" | "uit") => { const r = await doe("/api/cluster/opslagsoorten/vanzelf", "PUT", { stand: wat }); assert.equal(r.status, 200, r.text); };
+  const nuGaan = async (body: object) => (await doe("/api/cluster/opslagsoorten/nu", "POST", body)).status;
+  const mee = async (id: string, doet: boolean) => (await doe("/api/cluster/opslagsoorten/server", "PUT", { id, mee: doet })).status;
+  type Per = { id: string; mee: boolean; stand: { eraf: { aantal: number; bytes: number | null }; terug: { aantal: number; bytes: number }; bezig: boolean; kan?: { gewoon: number; zoveel: number } } | null };
+  const per = async (kan = false) => (await api(url, `/api/cluster/opslagsoorten/servers${kan ? "?kan=1" : ""}`, { token, timeout: 60_000 })).json.servers as Per[];
   await waitFor("een nieuwe cloud begint meteen", async () => (await stand())?.bezig === true);
   await zet("uit");
 
@@ -51,20 +56,39 @@ test("twee servers: uit laat alles staan, aan ruimt op beide op, en na uitval op
   // Een server leest een bestand soms nog voor de opslag: maak het dus telkens opnieuw oud.
   const maakOud = () => { for (const { rel } of bestanden) { for (const n of data) try { fs.utimesSync(path.join(map(n.id), rel), OUD / 1000, OUD / 1000); } catch { /* al weg */ } for (const b of ["werk", "kopie"]) obj(b, rel)!.at = OUD; } return true; };
 
-  maakOud(); assert.equal(await nuGaan(), 409, "uitgezet: ook niet met Nu verplaatsen");
+  maakOud(); assert.equal(await nuGaan({ hoeveel: "alles" }), 400); assert.equal(await nuGaan({ hoeveel: "gewoon", server: "n-onbekend" }), 404);
   for (let i = 0; i < 16; i++) { maakOud(); await new Promise((r) => setTimeout(r, 500)); }
   assert.ok(bestanden.every((b) => data.every((n) => staat(n.id, b.rel))), "uitgezet: alles blijft op allebei de servers");
 
-  await zet("aan"); maakOud(); assert.equal(await nuGaan(), 200);
+  // Eerst vragen, en de tweede server houdt alles: na een ja maakt alleen de eerste ruimte.
+  const [een, twee] = data; await zet("vraag"); assert.equal(await mee(twee.id, false), 200); assert.equal(await nuGaan({ hoeveel: "gewoon", server: twee.id }), 409, "die houdt alles");
+  const kan = await waitFor("allebei de servers rekenen het uit", async () => { maakOud(); const l = await per(true); return l.length === 2 && l.every((x) => x.stand?.kan) && l.find((x) => x.id === een.id)!.stand!.kan!.gewoon >= 6 * MB && l; });
+  assert.deepEqual(kan.find((x) => x.id === twee.id)!.stand!.kan, { gewoon: 0, zoveel: 0 }); assert.equal(kan.find((x) => x.id === twee.id)!.mee, false);
+  for (let i = 0; i < 8; i++) { maakOud(); await new Promise((r) => setTimeout(r, 500)); } assert.ok(bestanden.every((b) => staat(een.id, b.rel)), "uitrekenen haalt niets weg, en zonder ja gebeurt er niets");
+  maakOud(); assert.equal(await nuGaan({ hoeveel: "gewoon" }), 200);
+  await waitFor("alleen van de eerste", () => maakOud() && bestanden.every((b) => !staat(een.id, b.rel)), 90_000); assert.ok(bestanden.every((b) => staat(twee.id, b.rel)));
+  await waitFor("het scherm weet het", async () => { const l = await per(), e = l.find((x) => x.id === een.id)!.stand!, t = l.find((x) => x.id === twee.id)!.stand!; return e.eraf.aantal === 3 && e.eraf.bytes! >= 6 * MB && !e.bezig && t.eraf.aantal === 0; });
+
+  assert.equal(await mee(twee.id, true), 200); await zet("aan"); maakOud();
   await waitFor("van allebei de servers", () => maakOud() && bestanden.every((b) => data.every((n) => !staat(n.id, b.rel))), 90_000);
   assert.ok(data.every((n) => staat(n.id, jong.rel)), "wat nieuw is blijft staan");
   for (const b of bestanden) for (const w of ["werk", "kopie"]) assert.equal(obj(w, b.rel)!.klasse, undefined, "de opslag zelf verandert niet");
 
   assert.ok((await open(bestanden[0].id))?.equals(bestanden[0].inhoud), "openen haalt hem terug");
+  await waitFor("en dat wordt geteld", async () => (await per()).some((x) => x.stand!.terug.aantal === 1 && x.stand!.terug.bytes === 2 * MB));
+
+  const sleutel = keysFor(h.cfg).cluster, leidt = async (n: Rij) => { const s = await rpc<{ role: string; leaseUntil: number }>(sleutel, n.cluster_url, { type: "status" }, 2000).catch(() => null); return s?.role === "leader" && s.leaseUntil > Date.now(); };
+  const wieLeidt = () => waitFor("wie leidt", async () => { for (const n of data) if (await leidt(n)) return n; return null; }), nu = await wieLeidt();
+
+  // De reserve houdt alles en wordt vervangen: de nieuwe heeft dat meteen ook, en haalt dus op wat van de oude af was.
+  const oude = data.find((n) => n !== nu)!; assert.equal(await mee(oude.id, false), 200); assert.equal((await doe("/api/cluster/jobs", "POST", { type: "move", params: { nodeId: oude.id, to: { provider: "local", region: "ams", size: "s", country: "NL" } } })).status, 200);
+  const nieuw = await waitFor("de nieuwe reserve", () => { const r = readDb(path.join(map(nu.id)), (db) => db.prepare("SELECT id, kind, api_url, cluster_url, status FROM nodes WHERE status = 'ready' AND kind = 'data'").all() as Rij[])!; return r.length === 2 && r.find((n) => n.id !== nu.id && n.id !== oude.id); }, 120_000);
+  assert.deepEqual((await per()).map((x) => [x.id, x.mee]).sort(), [[nu.id, true], [nieuw.id, false]].sort()); data.splice(data.indexOf(oude), 1, nieuw);
+  await waitFor("de nieuwe heeft alles", () => bestanden.every((b) => staat(nieuw.id, b.rel)), 60_000); assert.ok(!staat(nu.id, bestanden[1].rel));
+  assert.equal(await mee(nieuw.id, true), 200); await waitFor("en doet weer mee", () => maakOud() && bestanden.every((b) => !staat(nieuw.id, b.rel)), 90_000);
 
   // De server die de leiding heeft valt weg.
-  const sleutel = keysFor(h.cfg).cluster, leidt = async (n: Rij) => { const s = await rpc<{ role: string; leaseUntil: number }>(sleutel, n.cluster_url, { type: "status" }, 2000).catch(() => null); return s?.role === "leader" && s.leaseUntil > Date.now(); };
-  const leider = await waitFor("wie leidt", async () => { for (const n of data) if (await leidt(n)) return n; return null; }), ander = data.find((n) => n !== leider)!;
+  const leider = await wieLeidt(), ander = data.find((n) => n !== leider)!;
   process.kill(-pidOf(h, leider.id)!, "SIGKILL");
   await waitFor("de ander neemt over", () => leidt(ander), 90_000);
   url = ander.api_url;

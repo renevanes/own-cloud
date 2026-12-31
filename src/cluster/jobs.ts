@@ -12,6 +12,7 @@ import { startvak, type Placement } from "./config.js";
 import { opvolger } from "./opvolger.js";
 import { herstartStap } from "./herstart.js";
 import { neemNaamMee } from "./onderdelen/namen.js";
+import { erfServer } from "../opslag/vanzelf.js";
 import { place, role } from "./places.js";
 import { Onderweg, maakServer } from "./voorraad.js";
 import { magVervangen } from "../onderhoud/ingreep.js";
@@ -193,6 +194,7 @@ const STEPS: Record<JobType, Step> = {
       db.prepare(`INSERT INTO nodes (id, name, kind, provider, region, size, status, join_token_hash, created, updated)
         VALUES (?, ?, ?, ?, ?, ?, 'provisioning', ?, ?, ?)`)
         .run(nodeId, nodeId, p.kind, p.provider, p.region, p.size, crypto.createHash("sha256").update(token).digest("hex"), now, now);
+      if (p.erft) erfServer(svc, p.erft, nodeId);
       svc.event("spawn", `Nieuwe ${role(p.kind)} wordt aangemaakt bij ${place(p as { provider: string; region: string })}`);
       return { state: { step: "create", nodeId, token, started: now } };
     }
@@ -294,7 +296,7 @@ const STEPS: Record<JobType, Step> = {
       if (!n) return { fail: "onbekende node" };
       const to: Placement | null = p.to ?? choosePlacement(svc, n.kind, { provider: n.provider, region: n.region });
       if (!to) return { fail: "geen plaatsingsopties in het beleid" };
-      const child = createJob(svc, "spawn", { kind: n.kind, provider: to.provider, region: to.region, size: to.size, country: to.country, disk: to.disk });
+      const child = createJob(svc, "spawn", { kind: n.kind, provider: to.provider, region: to.region, size: to.size, country: to.country, disk: to.disk, ...(n.kind === "data" ? { erft: p.nodeId } : {}) });
       return { state: { step: "spawning", child } };
     }
     const child = db.prepare("SELECT status, state FROM cluster_jobs WHERE id = ?").get(s.step === "spawning" ? s.child : s.removeJob) as { status: string; state: string } | undefined;

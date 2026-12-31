@@ -39,7 +39,7 @@ after(async () => { schijfmeter.ruimte = echt; await s3.close(); fs.rmSync(tmp, 
 let n = 0, map = "";
 beforeEach(async () => {
   for (const t of ["files", "blob_queue", "bestand_gebruik"]) db.exec(`DELETE FROM ${t}`);
-  for (const k of [VANZELF, "opslag_soorten", "plaats_voorkeur"]) setSetting(k, "");
+  for (const k of [VANZELF, "opslag_servers", "opslag_soorten", "plaats_voorkeur"]) setSetting(k, "");
   s3.buckets.clear(); for (const c of [AMS, PAR, PAR2, HEL]) await new S3Store(c).createBucket(false);
   map = path.join(tmp, `server-${++n}`); fs.mkdirSync(map);
 });
@@ -108,13 +108,13 @@ test("een map op de server zelf telt niet als tweede opslag", async () => {
 
 function server(configs: StoreConfig[]) {
   const timers: Record<string, number> = {};
-  return { db, dataDir: map, elders: new Elders(map), stores: configs.map((c) => makeStore(c)), cfg: { stores: configs, providers: {} }, keys: { blobs: sleutel, db: sleutel }, getSetting, setSettingRaw: setSetting,
+  return { db, self: { id: "hier" }, dataDir: map, elders: new Elders(map), stores: configs.map((c) => makeStore(c)), cfg: { stores: configs, providers: {} }, keys: { blobs: sleutel, db: sleutel }, getSetting, setSettingRaw: setSetting,
     referencedBlobs: async () => db.prepare("SELECT path FROM files WHERE path IS NOT NULL").pluck().all(), due: (w: string, ms: number) => { if ((timers[w] ?? 0) + ms > Date.now()) return false; timers[w] = Date.now(); return true; }, event() {} } as any;
 }
 const uit = () => setSetting(VANZELF, JSON.stringify({ stand: "uit", vanaf: 0 }));
 
 test("bijna vol: ook met verplaatsen uit of nog in de bedenktijd gaat er iets af, met de strenge controle en niet meer dan nodig", async () => {
-  for (const zet of [uit, () => setSetting(VANZELF, JSON.stringify({ stand: "aan", vanaf: Date.now() + 5 * DAG })), () => setSetting("plaats_voorkeur", JSON.stringify({ opslag: 0 }))]) {
+  for (const zet of [uit, () => setSetting(VANZELF, JSON.stringify({ stand: "vraag", vanaf: null })), () => { setSetting(VANZELF, JSON.stringify({ stand: "aan", vanaf: 0 })); setSetting("opslag_servers", JSON.stringify({ hier: "houdt" })); }, () => setSetting(VANZELF, JSON.stringify({ stand: "aan", vanaf: Date.now() + 5 * DAG })), () => setSetting("plaats_voorkeur", JSON.stringify({ opslag: 0 }))]) {
     db.exec("DELETE FROM files"); fs.rmSync(map, { recursive: true }); fs.mkdirSync(map); setSetting("plaats_voorkeur", ""); zet();
     const oud = await groot([AMS, PAR], 30), kapot = await groot([AMS, PAR], 40), vers = await groot([AMS, PAR], 0), rest = await groot([AMS, PAR], 2); maakStuk(PAR, kapot); schijf(4 * MB);
     const svc = server([AMS, PAR]); assert.equal(await noodRuimte(svc, 5 * MB), true); assert.deepEqual(er(oud, kapot, vers, rest), [false, true, true, true]); assert.ok(svc.elders.has(oud.rel));

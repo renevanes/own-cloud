@@ -18,11 +18,14 @@ const { runtime } = await import("../src/cluster/runtime.js");
 const { EncryptStream, encryptedSize } = await import("../src/cluster/crypto.js");
 const { S3Store, kenmerk } = await import("../src/cluster/stores.js");
 const { STANDAARD, TEMPO, plekVan, rijp, teVerplaatsen } = await import("../src/cluster/lagen.js");
-const { Elders, tempo, verdeelRonde, vergeetVaste } = await import("../src/cluster/verdelen.js");
+const { Elders, kanVrij, tempo, verdeelRonde, vergeetVaste } = await import("../src/cluster/verdelen.js");
 const { vakVan } = await import("../src/cluster/vakken.js");
-const { VANZELF, NU, leesVanzelf, vanzelfNu, nuOveral, BEDENKTIJD } = await import("../src/opslag/vanzelf.js");
+const { VANZELF, NU, leesVanzelf, vanzelfNu, nuOveral, BEDENKTIJD, erfServer, leesOpdracht, zetOpdracht, zetServerMee, doetServerMee } = await import("../src/opslag/vanzelf.js");
 const { bericht, vanzelfRonde, waaromNiet } = await import("../src/opslag/vanzelfronde.js");
-const { verdeel } = await import("../src/cluster/service/bestanden.js");
+const { genoeg, vraagRonde, vraagTekst } = await import("../src/opslag/ruimtevraag.js");
+const { ruimteHier } = await import("../src/cluster/ruimtestand.js");
+const { Teruggehaald } = await import("../src/cluster/teruggehaald.js");
+const { fetchBlob, verdeel } = await import("../src/cluster/service/bestanden.js");
 const { vertaalBericht } = await import("../src/taal/berichten.js");
 const { fakeS3 } = await import("./helpers/fake-s3.js");
 type StoreConfig = import("../src/cluster/stores.js").StoreConfig;
@@ -35,13 +38,13 @@ db.exec("CREATE TABLE IF NOT EXISTS blob_queue (rel TEXT PRIMARY KEY, added INTE
 after(async () => { await s3.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
 
 let svc: any, mist = false, leider = true, n = 0;
-runtime.isLeader = () => leider; runtime.featureMissing = (naam: string) => mist && naam === "opslag-vanzelf-v1"; runtime.featuresBlocked = () => null;
+runtime.isLeader = () => leider; runtime.featureMissing = (naam: string) => mist && ["opslag-vanzelf-v1", "opslag-zelf-v1"].includes(naam); runtime.featuresBlocked = () => null;
 
 /** Een server met een eigen schijf en deze opslagplaatsen. */
-async function server(configs: StoreConfig[], dir = path.join(tmp, `server-${++n}`)) {
+async function server(configs: StoreConfig[], dir = path.join(tmp, `server-${++n}`), id = "n-een") {
   fs.mkdirSync(dir, { recursive: true }); const timers: Record<string, number> = {};
   for (const c of configs) if (!s3.buckets.has(c.bucket!)) await new S3Store(c).createBucket(c.purpose === "backup");
-  return { db, dataDir: dir, timers, elders: new Elders(dir), stores: configs.map((c) => new S3Store(c)), bronnen: [], cfg: { stores: configs, providers: {} }, keys: { blobs: sleutel }, raft: { isLeader: () => leider }, verdeelt: false, verdeling: null,
+  return { self: { id }, terug: new Teruggehaald(dir), opdrachtKlaar: 0, db, dataDir: dir, timers, elders: new Elders(dir), stores: configs.map((c) => new S3Store(c)), bronnen: [], cfg: { stores: configs, providers: {} }, keys: { blobs: sleutel }, raft: { isLeader: () => leider }, verdeelt: false, verdeling: null,
     getSetting, setSettingRaw: setSetting, referencedBlobs: async () => db.prepare("SELECT path FROM files WHERE path IS NOT NULL").pluck().all(), due: (w: string, ms: number) => { if ((timers[w] ?? 0) + ms > Date.now()) return false; timers[w] = Date.now(); return true; },
     verdeelNu() { timers.verdeel = 0; }, haalOp(r: string[]) { this.gehaald.push(...r); }, gehaald: [] as string[], event() {}, gewonePrijs: () => 0.015, nodes: () => [] } as any;
 }
@@ -62,7 +65,7 @@ const oudste = (ms: number) => { for (const t of ["users", "files", "photos", "n
 const meldingen = () => db.prepare("SELECT titel, tekst, link FROM meldingen WHERE soort = 'cloud.verplaatsen'").all() as { titel: string; tekst: string; link: string }[];
 
 beforeEach(async () => {
-  for (const k of [VANZELF, NU, "opslag_soorten", "plaats_voorkeur", "lagen_ooit", "cluster_mode"]) setSetting(k, "");
+  for (const k of [VANZELF, NU, "opslag_opdracht", "opslag_servers", "opslag_gevraagd", "opslag_soorten", "plaats_voorkeur", "lagen_ooit", "cluster_mode"]) setSetting(k, "");
   for (const t of ["files", "blob_queue", "bestand_gebruik", "opslag_vast", "opslag_klein", "backup_vakken", "meldingen"]) db.exec(`DELETE FROM ${t}`);
   oudste(400 * DAG);
   s3.buckets.clear(); mist = false; leider = true; svc = await server([AMS, PAR]);
@@ -165,7 +168,7 @@ test("geopend, gewijzigd, vastgezet of uitgezet terwijl hij bezig is: het bestan
   assert.ok(await tijdens((a) => db.prepare("INSERT INTO bestand_gebruik (rel, laatst, dagen) VALUES (?, ?, 1)").run(a.rel, Date.now())), "geopend door iemand, via een andere server");
   assert.ok(await tijdens((a) => fs.writeFileSync(a.abs, a.inhoud)), "opnieuw geschreven");
   assert.ok(await tijdens((a) => db.prepare("INSERT INTO blob_queue VALUES (?, 1)").run(a.rel)), "moet weer naar de opslag");
-  assert.ok(await tijdens((a) => { const id = db.prepare("SELECT id FROM files WHERE path = ?").pluck().get(a.rel); db.prepare("INSERT INTO opslag_vast (file_id, user_id, wijze, at) VALUES (?, 1, 'snel', 1)").run(id); }), "iemand koos altijd snel");
+  assert.ok(await tijdens((a) => { const id = db.prepare("SELECT id FROM files WHERE path = ?").pluck().get(a.rel); db.prepare("INSERT INTO opslag_vast (file_id, user_id, wijze) VALUES (?, 1, 'snel')").run(id); }), "iemand koos altijd snel");
   assert.ok(await tijdens(() => uit()), "uitgezet");
   assert.ok(await tijdens(() => kies({ bestanden: { wijze: "snel", dagen: 90 }, mail: { wijze: "snel", dagen: 90 }, fotos: { wijze: "snel", dagen: 90 } })), "alle bestanden op altijd snel"); kies(null);
   assert.ok(await tijdens(() => { mist = true; }), "er kwam een server bij die dit niet kent"); mist = false;
@@ -231,4 +234,114 @@ test("nu verplaatsen: elke server begint meteen, niet alleen de hoofdserver", as
   const net = (s: any) => { s.timers.verdeel = Date.now(); }; for (const s of [svc, reserve]) { verdeel(s); while (s.verdeelt) await new Promise((r) => setTimeout(r, 20)); }
   for (const s of [svc, reserve]) { opSchijf(s, a.rel, a.inhoud); net(s); verdeel(s); assert.equal(s.verdeelt, false, "nog lang niet aan de beurt"); }
   nuOveral(svc); leider = false; for (const s of [reserve, svc]) { verdeel(s); assert.ok(await weg(s)); }
+});
+
+// ───────── Zelf kiezen: eerst vragen, één keer en per server ─────────
+
+const kiesVraag = () => setSetting(VANZELF, JSON.stringify({ stand: "vraag", vanaf: 0 })), houdt = (id = "n-een") => zetServerMee(svc, id, false, ["n-een", "n-twee", "n-drie"]);
+const eenKeer = (hoeveel: "gewoon" | "zoveel", server: string | null = null, at = Date.now()) => zetOpdracht(svc, { at, hoeveel, server });
+const er = (x: { abs: string }) => fs.existsSync(x.abs);
+
+test("elke keuze naast elke andere: de sterkste wint, en wat iemand snel wil gaat nooit weg", async () => {
+  const k = (wijze: string) => ({ fotos: { wijze: "profiel", dagen: 90 }, mail: { wijze: "profiel", dagen: 90 }, bestanden: { wijze, dagen: 90 } });
+  /** Hoe een bestand van 200 dagen oud (lang) en van 5 dagen (kort) het doet. null: het blijft, wat er ook gebeurt. */
+  type Uit = "blijft" | "lang" | "kort";
+  const verwacht = (map: string, soort: string, houd: boolean, stand: string, prof: number | null, op: string): Uit => {
+    if (map === "snel") return "blijft";
+    if (map === "goedkoop") return "kort"; // al na een dag
+    if (soort === "snel") return "blijft";
+    if (soort === "goedkoop") return op === "zoveel" ? "kort" : "lang";
+    if (houd) return "blijft";
+    if (prof === 0) return "blijft"; // het profiel houdt alles bij de hand; ook een opdracht haalt dan niets weg
+    if (op === "zoveel") return "kort";
+    return stand === "aan" || op === "gewoon" ? "lang" : stand === "uit" || stand === "vraag" || stand === "straks" && prof === null || stand === "" && prof === null ? "blijft" : "lang";
+  };
+  const lang = await oud(), kort = await oud({ dagen: 5 }), fout: string[] = []; let keer = 0;
+  // Alles staat goed in de opslag en is al nagekeken, dus het gaat hier alleen om de keuze.
+  for (const s of [AMS, PAR]) for (const b of [lang, kort]) { object(s, b.rel).at = Date.now() - 30 * DAG; db.prepare("INSERT INTO backup_vakken VALUES (?,?,?)").run(kenmerk(s), vakVan(b.rel), Date.now()); }
+  for (const map of ["", "snel", "goedkoop"]) for (const soort of ["profiel", "snel", "goedkoop"]) for (const houd of [false, true]) for (const stand of ["", "straks", "aan", "vraag", "uit"]) for (const prof of [null, 0, 2]) for (const op of ["", "gewoon", "zoveel"]) {
+    db.exec("DELETE FROM opslag_vast"); if (map) for (const b of [lang, kort]) db.prepare("INSERT INTO opslag_vast (file_id, user_id, wijze) VALUES (?, 1, ?)").run(db.prepare("SELECT id FROM files WHERE path = ?").pluck().get(b.rel), map);
+    kies(soort === "profiel" ? null : k(soort)); setSetting("opslag_servers", ""); if (houd) houdt(); profiel(prof === null ? null : { opslag: prof });
+    if (stand === "") setSetting(VANZELF, ""); else if (stand === "straks") aan(Date.now() + 5 * DAG); else if (stand === "aan") aan(); else if (stand === "vraag") kiesVraag(); else uit();
+    if (op) eenKeer(op as "gewoon"); else zetOpdracht(svc, null);
+    svc.elders.eraf(svc.elders.lijst); opSchijf(svc, lang.rel, lang.inhoud); opSchijf(svc, kort.rel, kort.inhoud, 5); vergeetVaste(svc);
+    await verdeelRonde(svc); keer++;
+    const wil = verwacht(map, soort, houd, stand, prof, op), kreeg = er(lang) ? "blijft" : er(kort) ? "lang" : "kort";
+    if (wil !== kreeg) fout.push(`${JSON.stringify({ map, soort, houd, stand, prof, op })}: ${kreeg}, hoort ${wil}`);
+  }
+  assert.equal(keer, 810); assert.deepEqual(fout.slice(0, 10), [], `${fout.length} fout`);
+});
+
+test("eerst vragen: er gaat niets weg tot iemand ja zegt, en dan alleen wat er toen al af kon", async () => {
+  kiesVraag(); const a = await oud(), b = await oud({ dagen: 88 }), jong = await oud({ dagen: 3 });
+  await verdeelRonde(svc); assert.ok([a, b, jong].every(er)); profiel({ opslag: 2 }); await verdeelRonde(svc); assert.ok([a, b, jong].every(er), "ook niet door een profiel"); profiel(null);
+  eenKeer("gewoon"); await verdeelRonde(svc, Date.now() + 2.5 * DAG); assert.deepEqual([a, b, jong].map(er), [false, true, true], "wat pas daarna drie maanden oud werd, hoort niet bij dit ja");
+  const later = await oud(); await verdeelRonde(svc, Date.now() + 4 * DAG); assert.ok(er(later), "een ja geldt niet voor altijd"); assert.deepEqual(svc.gehaald, [], "en er komt niets terug");
+});
+test("zoveel mogelijk: alles boven 1 MB dat een dag niet open was; wat na de opdracht open was blijft", async () => {
+  uit(); const kort = await oud({ dagen: 2 }), net = await oud({ dagen: 0.5 }), klein = await oud({ size: MB / 2 }), vaak = await oud(), open = await oud();
+  db.prepare("INSERT INTO bestand_gebruik (rel, laatst, dagen) VALUES (?, ?, 20)").run(vaak.rel, Date.now() - 3 * DAG); db.prepare("INSERT INTO bestand_gebruik (rel, laatst, dagen) VALUES (?, ?, 1)").run(open.rel, Date.now() - 3600e3);
+  const som = await kanVrij(svc); assert.equal(som.zoveel, 4 * MB); assert.equal(som.gewoon, 0, "vaak geopend en pas nog open"); assert.ok([kort, net, klein, vaak, open].every(er), "uitrekenen haalt niets weg");
+  eenKeer("zoveel"); await verdeelRonde(svc, Date.now() + 2 * DAG); assert.deepEqual([kort, net, klein, vaak, open].map(er), [false, true, true, false, true]);
+  assert.equal(leesVanzelf(svc)!.stand, "uit", "de schakelaar verandert er niet van");
+});
+test("een opdracht slaat de controle van de kopieën niet over", async () => {
+  uit(); eenKeer("zoveel"); const een = await oud({ waar: [AMS] }), stuk = await oud(), o = object(PAR, stuk.rel); o.body = Buffer.from(o.body!); o.body[o.body.length - 100] ^= 1;
+  const wacht = await oud(); db.prepare("INSERT INTO blob_queue VALUES (?, 1)").run(wacht.rel); assert.equal((await verdeelRonde(svc))?.meer, false); assert.ok([een, stuk, wacht].every(er));
+  profiel({ opslag: 0, kopie: 0 }); const goed = await oud(); await verdeelRonde(svc); assert.ok(er(goed), "met één back-up blijft alles op de server");
+});
+test("een opdracht gaat meteen door tot er niets meer af gaat, en zet zichzelf klaar", async () => {
+  uit(); const a = await oud(), nog = async () => { for (let i = 0; i < 100 && svc.verdeelt; i++) await new Promise((r) => setTimeout(r, 20)); }; zetOpdracht(svc, { at: Date.now(), hoeveel: "zoveel", server: null });
+  assert.equal((await ruimteHier(svc, false)).bezig, true); nuOveral(svc); verdeel(svc); await nog(); assert.ok(!er(a)); assert.equal(svc.timers.verdeel, 0, "nog een ronde"); assert.equal(svc.opdrachtKlaar, 0);
+  verdeel(svc); await nog(); const s = await ruimteHier(svc, false); assert.equal(s.bezig, false); assert.equal(s.eraf.aantal, 1); assert.ok(s.eraf.bytes! >= 2 * MB);
+});
+test("ingetrokken of op uit gezet terwijl hij bezig is: het bestand blijft", async () => {
+  const tijdens = async (wat: () => void) => { zetOpdracht(svc, { at: Date.now(), hoeveel: "zoveel", server: null }); const a = await oud(), s = svc.stores[1] as Store, head = S3Store.prototype.head.bind(s); s.head = async (k: string) => { const r = await head(k); if (k.endsWith(a.rel)) wat(); return r; }; await verdeelRonde(svc); s.head = head; return er(a); };
+  uit(); assert.equal(await tijdens(() => {}), false); assert.ok(await tijdens(() => zetOpdracht(svc, null))); assert.ok(await tijdens(() => houdt()), "deze server doet niet meer mee");
+});
+
+test("een server die niet meedoet houdt alles, en haalt terug wat er al af was; de andere gaat gewoon door", async () => {
+  aan(); const twee = await server([AMS, PAR], undefined, "n-twee"), a = await oud(); opSchijf(twee, a.rel, a.inhoud); const daar = { abs: path.join(twee.dataDir, a.rel) };
+  houdt("n-twee"); for (const s of [svc, twee]) await verdeelRonde(s); assert.ok(!er(a)); assert.ok(er(daar)); assert.deepEqual(twee.gehaald, []);
+  eenKeer("zoveel"); await verdeelRonde(twee); assert.ok(er(daar), "ook een opdracht voor alle servers slaat hem over"); assert.deepEqual(await kanVrij(twee), { gewoon: 0, zoveel: 0 });
+  houdt("n-een"); await verdeelRonde(svc); assert.deepEqual(svc.gehaald, [a.rel]); assert.equal(svc.elders.lijst.length, 0);
+  // De keuze gaat alleen over de schijf van deze server; in de opslag geldt hij niet.
+  assert.equal(tempo(svc, new Map())(F), STANDAARD); assert.equal(tempo(svc, new Map(), { hier: true })(F), null);
+});
+test("een opdracht voor één server laat de andere met rust", async () => {
+  uit(); const twee = await server([AMS, PAR], undefined, "n-twee"), a = await oud(); opSchijf(twee, a.rel, a.inhoud);
+  eenKeer("gewoon", "n-twee"); for (const s of [svc, twee]) await verdeelRonde(s); assert.ok(er(a)); assert.ok(!fs.existsSync(path.join(twee.dataDir, a.rel)));
+});
+test("wordt een server vervangen, dan houdt de nieuwe alles als de oude dat deed, en gaat een opdracht mee", () => {
+  houdt("n-een"); eenKeer("zoveel", "n-een"); erfServer(svc, "n-een", "n-drie"); assert.equal(doetServerMee(svc, "n-drie"), false); assert.equal(doetServerMee(svc, "n-twee"), true); assert.equal(leesOpdracht(svc)!.server, "n-drie");
+  erfServer(svc, "n-twee", "n-vier"); assert.equal(doetServerMee(svc, "n-vier"), true); erfServer(svc, "n-een", undefined);
+  zetServerMee(svc, "n-drie", true, ["n-twee", "n-drie"]); assert.equal(getSetting("opslag_servers"), "{}", "wat weg is blijft niet staan"); assert.equal(doetServerMee(svc, "n-drie"), true);
+});
+test("onleesbare of vreemde instellingen halen niets weg", async () => {
+  uit(); const a = await oud(); for (const t of ["{kapot", '{"at":1}', '{"at":"x","hoeveel":"zoveel","server":null}', JSON.stringify({ at: Date.now(), hoeveel: "alles", server: null }), JSON.stringify({ at: Date.now() + DAG, hoeveel: "zoveel", server: null }), JSON.stringify({ at: Date.now(), hoeveel: "zoveel" })]) { setSetting("opslag_opdracht", t); await verdeelRonde(svc); assert.ok(er(a), t); }
+  setSetting("opslag_opdracht", ""); setSetting("opslag_servers", "{kapot"); assert.equal(doetServerMee(svc, "n-een"), true);
+});
+
+test("terug omdat iemand het opende telt; wat de cloud zelf ophaalt niet", async () => {
+  aan(); const a = await oud(), b = await oud(); await verdeelRonde(svc); assert.equal(svc.elders.lijst.length, 2);
+  Object.assign(svc, { fetching: new Map(), inArchief: new Map(), zoektocht: { gevonden() {}, nergens() {}, heeftNiet() {} }, raft: { isLeader: () => false, leader: () => undefined, members: [] } });
+  svc.terug.gevraagd.add(a.rel); assert.deepEqual(await Promise.all([fetchBlob(svc, a.rel), fetchBlob(svc, a.rel), fetchBlob(svc, b.rel)]), [true, true, true]); await new Promise((r) => setImmediate(r));
+  assert.deepEqual(svc.terug.som(), { aantal: 1, bytes: 2 * MB }); assert.deepEqual(new Teruggehaald(svc.dataDir).som(), { aantal: 1, bytes: 2 * MB }, "ook na een herstart");
+  assert.equal(svc.terug.som(Date.now() + 40 * DAG).aantal, 0, "alleen de laatste dertig dagen"); assert.equal(svc.elders.lijst.length, 0);
+});
+
+test("de vraag komt pas als het de moeite is, hooguit één keer per week, en niet na een ander antwoord", async () => {
+  const st = (gewoon: number, totaal: number | null = 100e9) => [{ id: "a", naam: "A", hier: true, mee: true, stand: { eraf: { aantal: 0, bytes: 0 }, terug: { aantal: 0, bytes: 0 }, bezig: false, kan: { gewoon, zoveel: gewoon }, totaal } }];
+  assert.equal(genoeg(st(4.9e9)), false); assert.equal(genoeg(st(5e9, 1e12)), true); assert.equal(genoeg(st(2e9, 40e9)), true, "5% van een kleine schijf"); assert.equal(genoeg(st(0, 0)), false); assert.equal(genoeg(st(2e9, null)), false); assert.equal(genoeg([{ ...st(0)[0], stand: null }]), false);
+  assert.match(vraagTekst([...st(8e9), ...st(4.4e9)]).titel, /ongeveer 12 GB/); assert.doesNotMatch(vertaalBericht("en", vraagTekst(st(8e9)).titel), /Je cloud/); assert.ok(vertaalBericht("en", vraagTekst(st(8e9)).tekst).startsWith("Your servers"));
+  // Een schijf die klein genoeg is om met één bestand boven 5% te komen.
+  const { schijfmeter } = await import("../src/schijfruimte.js"), echt = schijfmeter.ruimte; schijfmeter.ruimte = () => ({ totaal: 20 * MB, vrij: 15 * MB }) as any; svc.nodes = () => [{ id: "n-een", kind: "data", provider: "hetzner", region: "fsn1" }]; svc.due = () => true;
+  const vragen = () => (db.prepare("SELECT COUNT(*) FROM meldingen WHERE soort = 'cloud.ruimtevraag'").pluck().get() as number), nu = Date.now();
+  try {
+    const a = await oud(); uit(); assert.equal(await vraagRonde(svc, nu), false); aan(); assert.equal(await vraagRonde(svc, nu), false, "wie het vanzelf laat gaan krijgt geen vraag"); kiesVraag();
+    leider = false; assert.equal(await vraagRonde(svc, nu), false); leider = true; mist = true; assert.equal(await vraagRonde(svc, nu), false); mist = false; houdt(); assert.equal(await vraagRonde(svc, nu), false, "de enige server houdt alles"); setSetting("opslag_servers", "");
+    assert.equal(await vraagRonde(svc, nu), true); assert.equal(vragen(), 1); await verdeelRonde(svc); assert.ok(er(a), "geen antwoord is nee");
+    assert.equal(await vraagRonde(svc, nu + 6 * DAG), false); assert.equal(await vraagRonde(svc, nu + 7 * DAG), true); assert.equal(vragen(), 2); assert.equal(getSetting("opslag_gevraagd"), String(nu + 7 * DAG));
+    eenKeer("gewoon"); await verdeelRonde(svc); assert.ok(!er(a)); assert.equal(await vraagRonde(svc, nu + 15 * DAG), false, "er is niets meer wat eraf kan");
+  } finally { schijfmeter.ruimte = echt; }
 });
