@@ -63,6 +63,12 @@ export function naarOpslag(cluster: ClusterService, s: ObjectStore, rel: string,
   return p;
 }
 
+/** Er komt veel binnen en de schijf is bijna vol: hooguit elke tien minuten kijken wat er af kan. */
+function ruimBijImport(cluster: ClusterService) {
+  const v = fs.statfsSync(cluster.dataDir);
+  if (v.bavail < v.blocks * 0.15 && cluster.due("verdeelImport", 10 * 60_000)) cluster.verdeelNu();
+}
+
 /** Een stukje van de wachtrij naar elke opslag. True als het vlot ging en er waarschijnlijk nog meer ligt. */
 export async function uploadBlobs(cluster: ClusterService, max = 20): Promise<boolean> {
   const db = cluster.db!;
@@ -95,7 +101,7 @@ export async function uploadBlobs(cluster: ClusterService, max = 20): Promise<bo
     else { vlot = false; cluster.blobRetry.set(rel, cluster.retryAt()); }
   }));
   // Bij een grote import loopt de schijf vol met wat al in de opslag staat: dan niet wachten op de volgende ronde.
-  if (rows.length) { const v = fs.statfsSync(cluster.dataDir); if (v.bavail < v.blocks * 0.15 && cluster.due("verdeelImport", 10 * 60_000)) cluster.verdeelNu(); }
+  if (rows.length) ruimBijImport(cluster);
   return vlot;
 }
 
@@ -260,6 +266,7 @@ export async function doFetchBlob(cluster: ClusterService, rel: string, van?: st
       fs.renameSync(tmp, abs);
       await vastOpSchijf(path.dirname(abs));
       cluster.zoektocht.gevonden(rel); cluster.inArchief.delete(rel);
+      if (!cluster.raft.isLeader()) ruimBijImport(cluster); // een reserve brengt niets naar de opslag, maar loopt net zo hard vol
       if (cluster.raft.isLeader() && cluster.stores.length && (i >= vanaf || i < eerst.length)) naarElkeOpslag(cluster, rel); // kwam van een server, dus misschien staat het in geen enkele opslag
       return true;
     } catch (e) {
