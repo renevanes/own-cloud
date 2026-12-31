@@ -1,4 +1,4 @@
-import type { AccountCosts, CreateSpec, Provider, ProviderAdapter, ServerInfo } from "./types.js";
+import type { AccountCosts, CreateSpec, Provider, ProviderAdapter, ServerInfo, SizeOption } from "./types.js";
 import { api, getJson } from "./http.js";
 import { L, RIGHTS_HIDDEN, failText, good, look, loginFailed, row, type KeyCheck } from "./check.js";
 import { telPosten } from "./rekening.js";
@@ -20,6 +20,8 @@ export { upcApi, upcAuth, upcBase } from "./upcloud-api.js";
 const PAKKET = /^(?:(STARTER|PREMIUM)-)?\d+xCPU-\d+GB$/, SOORT: Record<string, string> = { STARTER: "Starter", PREMIUM: "Premium" };
 /** Hoe Starter en Premium in GET /price heten is niet nagekeken. Tot dat zo is, is hun prijs onbekend: dan geeft je cloud er niets aan uit zonder te vragen. */
 const NAGEKEKEN = (size: string) => !PAKKET.exec(size)?.[1];
+/** Voor een server die gemaakt wordt zonder de prijs te laten zien. Is de prijslijst even niet te lezen, dan blijven de pakketten over die we al kennen. */
+export const zonderVragen = (l: SizeOption[]) => l.filter((x) => x.monthly !== null || NAGEKEKEN(x.size));
 /** De schijf die bij het pakket hoort. Met een andere soort telt hij niet als inbegrepen en komt hij er apart bij. */
 const schijfsoort = (size: string) => (PAKKET.exec(size)?.[1] === "STARTER" ? "standard" : "maxiops");
 
