@@ -25,6 +25,7 @@
  "Afgesloten": "Removed",
  "Je bestanden worden onleesbaar gemaakt": "Your files are being made unreadable",
  "Meebeslissen": "Help decide",
+ "Kan het goedkoper?": "Can it be cheaper?",
  "Raak ik niets kwijt?": "Is my data safe from loss?",
  "label:has(> :is(select, [type=time]))": "label:has(> :is(select, [type=time]))",
  "Beleid en afspraken": "Policy and agreements",

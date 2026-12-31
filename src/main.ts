@@ -221,6 +221,8 @@ async function main() {
   const { vooruitFeiten, dagenVoor } = await import("./cluster/kostenvooruit.js");
   kostenBron.vooruit = () => vooruitFeiten(svc);
   kostenBron.dagen = (soort, id) => dagenVoor(svc, soort, id);
+  const { goedkoperFeiten } = await import("./cluster/kostengoedkoper.js");
+  kostenBron.goedkoper = async () => goedkoperFeiten(svc, await svc.kostenStand(false));
   // In een eigen container zet Docker de cloud na het stoppen meteen weer aan (restart: unless-stopped).
   if (process.env.NODE_ENV === "production" && fs.existsSync("/.dockerenv")) {
     const { bewakingBron } = await import("./bewaking.js");

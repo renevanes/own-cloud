@@ -28,6 +28,10 @@ test("kosten op de telefoon: kort scherm, grens, vaste kosten en budget per pers
   await expect(dagenVenster).toContainText("0,20"); await expect(dagenVenster).toContainText("Een hele maand zou");
   await dagenVenster.getByRole("button", { name: "Sluiten" }).click(); await expect(dagenVenster).toHaveCount(0);
   await page.getByRole("dialog", { name: "Servers" }).getByRole("button", { name: "Sluiten" }).click(); await expect(page.locator("dialog[open]")).toHaveCount(0);
+  await root.locator("summary", { hasText: "Kan het goedkoper?" }).click();
+  await expect(root.locator('[data-fold="Kan het goedkoper?"]')).toContainText("Schijven, kopieën en adressen die niets meer doen");
+  await expect(root.locator('[data-fold="Kan het goedkoper?"]')).toContainText("0,88");
+  await expect(root.locator('[data-fold="Kan het goedkoper?"]')).toContainText("Samen");
   await root.locator("summary", { hasText: "Nog niet bekend" }).click(); await expect(root.locator('[data-fold="Nog niet bekend"]')).toContainText("Je facturen komen uit je mail");
   await root.locator("summary", { hasText: "Wat er meetelt" }).click(); const rij = (naam: string) => root.locator("details[open] li", { hasText: naam });
   await expect(rij("Verkeer naar buiten")).toContainText("1,70"); await expect(rij("Verkeer naar buiten")).toContainText("ook tussen je clouds"); await expect(rij("Verkeer naar binnen")).toContainText("Gratis"); await expect(rij("Oude versies")).toContainText("0,50"); await expect(rij("Domeinnaam")).toContainText("3,00");
