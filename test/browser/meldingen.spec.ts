@@ -107,6 +107,6 @@ test("een melding over iets dat mis is opent een venster: wat er is, waar het va
   await page.goto("about:blank"); await page.goto(`/#meldingen/${items[0].id}`);
   await expect(venster.locator("ol li")).toHaveCount(2); await foto(page, "detail-kosten");
   await venster.getByRole("button", { name: "Dit soort meldingen instellen" }).click();
-  await expect(page.locator("#meldingDlg")).toContainText("Je budget is bijna op");
+  await expect(page.locator("#meldingDlg")).toContainText("Je grens of budget is bijna bereikt");
   expect(await page.evaluate(() => (window as any).meldingXss)).toBeUndefined();
 });
