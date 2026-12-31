@@ -26,7 +26,7 @@ const TIJD = { 30: "1 maand", 90: "3 maanden", 365: "1 jaar" };
 const LAAG = { gewoon: "Snel", zuinig: "Goedkoop", archief: "Archief" };
 const OPTIE = {
   slim: ["Letten op gebruik en grootte", "Wat je vaak opent blijft langer snel. Grote bestanden gaan eerder weg, want die kosten het meest."],
-  oud: ["Oude bestanden meteen goedkoop", "Haal je veel binnen van Google Drive, OneDrive, andere opslag of een back-up van Google, dan telt de datum van daar. Wat je daar al lang niet opende, vult je server dan niet."],
+  oud: ["Oude bestanden meteen goedkoop", "Haal je veel binnen, zoals bestanden of mail van Google of een ander postvak, dan telt de datum van daar. Wat al oud is, vult je server dan niet."],
   inpakken: ["Inpakken op je server", "Mail en tekst die een week niet open waren, worden kleiner bewaard. Je merkt er niets van."],
   koppelen: ["Dubbele inhoud één keer bewaren", "Staat een bijlage of foto ook bij Bestanden, dan neemt die op je server maar één keer ruimte in."],
   opslagInpakken: ["Ook inpakken in je back-ups", "Nieuwe mail en tekst gaan kleiner naar je opslag, en daarna pas op slot. Staat dit aan, ga dan niet meer terug naar een versie van Eigen Cloud van vóór deze keuze: die kan dat niet lezen."],

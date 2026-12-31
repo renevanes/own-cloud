@@ -18,6 +18,7 @@
  "Mail en tekst die een week niet open waren, worden kleiner bewaard. Je merkt er niets van.": "Mail and text not opened for a week are stored smaller. You won't notice.",
  "Vanzelf ruimte maken": "Make room automatically",
  "Dubbele inhoud één keer bewaren": "Store duplicate content once",
+ "Haal je veel binnen, zoals bestanden of mail van Google of een ander postvak, dan telt de datum van daar. Wat al oud is, vult je server dan niet.": "If you bring in a lot, such as files or mail from Google or another mailbox, the date from there counts. What is already old then does not fill your server.",
  "Staat een bijlage of foto ook bij Bestanden, dan neemt die op je server maar één keer ruimte in.": "If an attachment or photo is also in Files, it takes up space on your server only once.",
  "Ook inpakken in je back-ups": "Also compress in your backups",
  "Nieuwe mail en tekst gaan kleiner naar je opslag, en daarna pas op slot. Staat dit aan, ga dan niet meer terug naar een versie van Eigen Cloud van vóór deze keuze: die kan dat niet lezen.": "New mail and text go to your storage smaller, and are encrypted after that. Once this is on, don't go back to a version of Eigen Cloud from before this option: it can't read them.",
@@ -89,6 +90,5 @@
  "en kost ongeveer {0} per 100 GB": "and costs about {0} per 100 GB",
  "Nog niet aan": "Not on yet",
  "en kost extra": "and costs extra",
- "Eruit halen duurt uren{0}": "Getting it out takes hours{0}",
- "Haal je veel binnen van Google Drive, OneDrive, andere opslag of een back-up van Google, dan telt de datum van daar. Wat je daar al lang niet opende, vult je server dan niet.": "If you bring in a lot from Google Drive, OneDrive, other storage or a Google backup, the date from there counts. What you haven't opened there for a long time then doesn't fill up your server."
+ "Eruit halen duurt uren{0}": "Getting it out takes hours{0}"
 }

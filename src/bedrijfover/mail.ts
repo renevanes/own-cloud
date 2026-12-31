@@ -140,7 +140,7 @@ async function een(k: Koppeling, m: Mens, r: MailRij) {
     // Bij een wijziging noemt Microsoft soms alleen wat er anders is.
     if (!r.nr) { const b = await vraag<Bericht>(k, `${van(m)}/messages/${encodeURIComponent(r.extern)}?${VELDEN}`, KOP); if (b.isDraft) return weg(); r = { ...r, nr: b.internetMessageId ?? null, verzonden: tijd(b.sentDateTime), datum: tijd(b.receivedDateTime) ?? r.datum, gelezen: r.gelezen ?? janee(b.isRead), ster: r.ster ?? janee(b.flag?.flagStatus === "flagged") }; }
     const er = hier(m, r.nr); if (er && r.verzonden !== null && Math.abs(er.date - r.verzonden) < 2000) { bijwerken(er, r, plek); return weg(); }
-    const id = await storeRawMessage(await haal(k, m, r.extern), { userId: m.user_id!, folder: plek.folder, labels: plek.labels, isRead: !!r.gelezen, isStarred: !!r.ster, datum: r.datum });
+    const id = await storeRawMessage(await haal(k, m, r.extern), { userId: m.user_id!, folder: plek.folder, labels: plek.labels, isRead: !!r.gelezen, isStarred: !!r.ster, datum: r.datum, oud: true });
     db.transaction(() => { if (id !== null) db.prepare("UPDATE bedrijf_over_mens SET gezet = gezet + 1 WHERE id = ?").run(m.id); else { const h = hier(m, r.nr); if (h) bijwerken(h, r, plek); } weg(); })();
   } catch (e) {
     if (e instanceof DaarWeg) return weg(); // daar intussen weggegooid
