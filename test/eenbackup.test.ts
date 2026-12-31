@@ -20,7 +20,7 @@ const los = (v: Voorkeur, alle = drie, bij = ["scaleway"]) => kiesOpslag(v, alle
 test("welke back-up blijft: de goedkoopste, nooit een die niet helemaal te lezen is, en zonder die keuze blijft alles", () => {
   assert.deepEqual(los(keuze("goedkoopst")), ["parijs", "kopie"]);
   assert.deepEqual(los(keuze("zuinig")), ["kopie"]);
-  for (const id of ["gewoon", "veilig", "altijd", "snel", "ruim"]) assert.deepEqual(los(keuze(id)), [], id);
+  for (const id of ["gewoon", "veilig", "altijd"]) assert.deepEqual(los(keuze(id)), [], id);
   assert.deepEqual(los(keuze("goedkoopst"), [{ ...drie[0], heel: false }, ...drie.slice(1)]), ["ams", "kopie"], "in het archief of onbereikbaar: niet als enige");
   const geen = kiesOpslag(keuze("goedkoopst"), drie.map((s) => ({ ...s, heel: false })), [], kost);
   assert.deepEqual(geen.los, []); assert.match(geen.letOp[0], /nog niet/);

@@ -8,6 +8,7 @@
  */
 import { adapters } from "../adapters.js";
 import { leesKeuzes, magOpslag, magServers, type Keuzes } from "../aanbiederkeuze.js";
+import { profielId } from "../afweging.js";
 import { CRITERIA, CRITERIUM, type Cijfer } from "./criteria.js";
 import { leesJson, telt, toetsKeuze, uitkomsten, type Uitkomsten } from "./score.js";
 
@@ -21,19 +22,15 @@ export const KIESBAAR = CRITERIA.filter((c) => c.id !== "prijs").map((c) => c.id
 const PROFIEL: Record<string, Eisen> = {
   goedkoopst: { security: 1 },
   zuinig: { security: 1, vertrek: 1 },
-  telefoon: { security: 1, betrouwbaar: 1, privacy: 1 },
-  opslag: { security: 1, betrouwbaar: 1, privacy: 1 },
   voordelig: { security: 1, betrouwbaar: 1, privacy: 1 },
   gewoon: { security: 2, betrouwbaar: 1, privacy: 1, vertrek: 1 },
   veilig: { security: 3, betrouwbaar: 2, privacy: 2, vertrek: 1 },
   altijd: { security: 2, betrouwbaar: 2, privacy: 1, vertrek: 1 },
-  snel: { security: 2, betrouwbaar: 1, privacy: 1, vertrek: 1 },
-  ruim: { security: 2, betrouwbaar: 1, privacy: 1, vertrek: 1 },
 };
 
 export interface Keus { profiel: string; eigendom: number; eisen?: Eisen }
 /** Wat het profiel zelf invult, zonder aanpassingen. `eigendom` is dan de trede van het profiel. */
-export const standaardEisen = (profiel: string, eigendom: number): Eisen => ({ ...Object.fromEntries(KIESBAAR.map((id) => [id, PROFIEL[profiel]?.[id] ?? 0])), soevereiniteit: eigendom ? eigendom + 2 : 1 });
+export const standaardEisen = (profiel: string, eigendom: number): Eisen => ({ ...Object.fromEntries(KIESBAAR.map((id) => [id, PROFIEL[profielId(profiel)]?.[id] ?? 0])), soevereiniteit: eigendom ? eigendom + 2 : 1 });
 /** Wat er geldt: het profiel met de aanpassingen eroverheen. */
 export function eisenVan(k: Keus): Eisen {
   const eigen = Object.fromEntries(Object.entries(k.eisen ?? {}).filter(([id, n]) => KIESBAAR.includes(id) && WEGINGEN[n] && !(id === "soevereiniteit" && k.eigendom)));
@@ -62,7 +59,7 @@ export function achterstand(eisen: Eisen, u: Uitkomsten): number {
 }
 
 /** De keuze van de eigenaar, als hij een profiel koos. */
-export const keusVan = (svc: { getSetting(k: string): string | null | undefined }) => leesJson<Keus>(svc, "plaats_voorkeur");
+export const keusVan = (svc: { getSetting(k: string): string | null | undefined }) => { const k = leesJson<Keus>(svc, "plaats_voorkeur"); return k && { ...k, profiel: profielId(k.profiel) }; };
 
 /**
  * Bij wie je cloud uit zichzelf een server mag neerzetten: de aanbieders die de eigenaar toestaat, zonder wie een harde eis mist. Wat er al

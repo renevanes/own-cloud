@@ -5,7 +5,7 @@
 import type { FastifyInstance } from "fastify";
 import { object, string } from "../../apiContract.js";
 import { adapters, getAdapter } from "../adapters.js";
-import { PROFIELEN } from "../afweging.js";
+import { PROFIELEN, PROFIEL_IDS, profielId } from "../afweging.js";
 import { EISEN, voorkeur } from "../profiel.js";
 import type { ClusterService } from "../service.js";
 import { CRITERIA, CRITERIUM, type Cijfer } from "./criteria.js";
@@ -18,7 +18,7 @@ import { BEOORDEELD, OORDEEL_INST, OUD, SLECHTER, TOETS_INST, eigenOordeel, nage
 
 const fout = (statusCode: number, tekst: string) => Object.assign(new Error(tekst), { statusCode });
 interface Eisenkeuze { profiel: string; eigendom: number; eisen: Record<string, number> }
-const KEUZE = object({ profiel: { type: "string", enum: PROFIELEN.map((p) => p.id) }, eigendom: { type: "integer", minimum: 0, maximum: 2 }, eisen: EISEN }, ["profiel", "eigendom", "eisen"]);
+const KEUZE = object({ profiel: { type: "string", enum: PROFIEL_IDS }, eigendom: { type: "integer", minimum: 0, maximum: 2 }, eisen: EISEN }, ["profiel", "eigendom", "eisen"]);
 const CIJFERS: Cijfer[] = ["goed", "redelijk", "zwak", "onbekend"];
 
 export function toetsRoutes(app: FastifyInstance, kern: () => ClusterService | null) {
@@ -81,7 +81,7 @@ export function toetsRoutes(app: FastifyInstance, kern: () => ClusterService | n
   app.put<{ Body: Eisenkeuze }>(`${pad}/eisen`, { schema: { body: KEUZE } }, async (req) => {
     const svc = nodig();
     if (!beheerd(svc)) throw fout(409, "Kies je profiel bij Profiel.");
-    svc.setSettingRaw(EISEN_INST, JSON.stringify(schoon(req.body))); return { ok: true };
+    svc.setSettingRaw(EISEN_INST, JSON.stringify(schoon({ ...req.body, profiel: profielId(req.body.profiel) }))); return { ok: true };
   });
 
   /** Het eigen oordeel van de eigenaar over één criterium. Zonder cijfer geldt weer het gewone. */

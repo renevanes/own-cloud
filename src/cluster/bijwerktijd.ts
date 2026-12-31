@@ -35,7 +35,7 @@ export const LEEG: Plan = { dagen: [1, 2, 3, 4, 5, 6, 7], wacht: 0, pauze: 0, ke
 /** Wat bij een profiel past (afweging.ts): hoe zwaarder uitval telt, hoe meer vangnet. Een voorstel; iets wat geld kost gaat nooit vanzelf aan. */
 export const PAST_BIJ: Record<string, { proef: number; extra: ExtraKeuze }> = {
   goedkoopst: { proef: 0, extra: "" }, zuinig: { proef: 0, extra: "" }, voordelig: { proef: 10, extra: "" }, gewoon: { proef: 10, extra: "" },
-  snel: { proef: 10, extra: "" }, ruim: { proef: 10, extra: "" }, veilig: { proef: 60, extra: "zelfde" }, altijd: { proef: 60, extra: "ander" },
+  veilig: { proef: 60, extra: "zelfde" }, altijd: { proef: 60, extra: "ander" },
 };
 
 type Bron = { getSetting(k: string): string | undefined };

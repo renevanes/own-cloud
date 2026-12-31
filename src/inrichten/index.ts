@@ -11,7 +11,7 @@ import { object, string } from "../apiContract.js";
 import { requireAuth, uid } from "../auth.js";
 import { geldt, zetEigen, type Laag, type Waarde } from "../beleid/index.js";
 import { registreerInstelling } from "../beleid/lijst.js";
-import { PROFIELEN } from "../cluster/afweging.js";
+import { PROFIELEN, profielId } from "../cluster/afweging.js";
 import { runtime } from "../cluster/runtime.js";
 import { db, getSetting, setSetting } from "../db.js";
 import { alleOnderdelen, gebruik, uitbreidbaar } from "../gebruik/index.js";
@@ -71,7 +71,7 @@ function stappen(me: number): Stap[] {
     if (alleOnderdelen().some((o) => !o.pakket)) erbij({ id: "gebruik", waar: "cloud", titel: "Waarvoor je je cloud gebruikt", uitleg: "Dan staan de apps aan die bij je passen.", icoon: "aanuit", naar: "gebruik", ...(g ? { nu: SOORT[g] } : {}) }, !!g);
     if (runtime.enabled) {
       let gekozen: string | undefined; try { gekozen = JSON.parse(getSetting("plaats_voorkeur") || "null")?.profiel; } catch { /* nog niets gekozen */ }
-      const aanrader = PROFIELEN.find((p) => p.aanrader)!, p = PROFIELEN.find((x) => x.id === gekozen) ?? aanrader, beheerd = !!getSetting("dienst_report"), grens = kostenGrens(getSetting);
+      const aanrader = PROFIELEN.find((p) => p.aanrader)!, p = PROFIELEN.find((x) => x.id === (gekozen && profielId(gekozen))) ?? aanrader, beheerd = !!getSetting("dienst_report"), grens = kostenGrens(getSetting);
       erbij({ id: "profiel", waar: "cloud", titel: "Profiel van je cloud", uitleg: "Zuinig, snel of extra veilig: waar je cloud draait en met hoeveel reserve.", icoon: "server", naar: "profiel", ...(beheerd ? { door: "dienst" as const, nu: "Je aanbieder regelt waar je cloud draait." } : { nu: gekozen ? p.naam : `Nog niet gekozen, aanrader is ${aanrader.naam}` }) }, !!gekozen, beheerd);
       erbij({ id: "budget", waar: "cloud", titel: "Grens per maand", uitleg: "Je krijgt een melding als je cloud meer gaat kosten. Zelf geld uitgeven doet hij alleen onder een grens die jij bevestigde.", icoon: "kosten", naar: "kosten", nu: grens.bedrag === null ? "Geen grens" : grens.bevestigd ? `€ ${grens.bedrag.toFixed(2).replace(".", ",")}` : `€ ${grens.bedrag.toFixed(2).replace(".", ",")}, nog niet bevestigd` }, grens.bevestigd);
     }

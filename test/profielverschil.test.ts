@@ -44,9 +44,9 @@ test("wisselen houdt alleen aan wat aangevinkt is; de grens en zelf doorvoeren b
 });
 test("een criterium dat er later bij kwam is geen eigen aanpassing, en blijft dat na het bewaren van iets anders", async () => {
   const { nogNietGekozen, voorkeur, zonderLater } = await import("../src/cluster/profiel.js");
-  const { kracht: _k, kleiner: _l, ...oud } = keuze("snel"), svc = { getSetting: () => JSON.stringify(oud) } as never, v = voorkeur(svc)! as Voorkeur;
-  assert.deepEqual(nogNietGekozen(svc), ["kracht", "kleiner"]); assert.equal(v.kracht, 0);
+  const { opslag: _o, ...oud } = keuze("gewoon"), svc = { getSetting: () => JSON.stringify(oud) } as never, v = voorkeur(svc)! as Voorkeur;
+  assert.deepEqual(nogNietGekozen(svc), ["opslag"]); assert.equal(v.opslag, 0);
   assert.equal(telVerschil(anders(v, nogNietGekozen(svc))), "1 nieuw"); assert.equal(telVerschil(anders({ ...v, rust: v.rust ? 0 : 1 }, nogNietGekozen(svc))), "1 aangepast");
   assert.deepEqual(Object.keys(oud).sort(), Object.keys(zonderLater(svc, v)).sort(), "opnieuw bewaren maakt er geen eigen keuze van");
-  assert.equal(zonderLater(svc, { ...v, kracht: 2 }).kracht, 2); assert.equal(zonderLater(svc, { ...v, profiel: "gewoon" }).kracht, 0, "bij een ander profiel is alles gekozen");
+  assert.equal(zonderLater(svc, { ...v, opslag: 2 }).opslag, 2); assert.equal(zonderLater(svc, { ...v, profiel: "veilig" }).opslag, 0, "bij een ander profiel is alles gekozen");
 });

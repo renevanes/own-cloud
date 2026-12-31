@@ -33,6 +33,7 @@ import { bewijs, onthoudBewijs, type Bewijs } from "./bewijs.js";
 export { parseRef, resolveImage, rustigeLijn };
 import { lastSeq } from "./changelog.js";
 import { herkomst } from "../onderhoud/herkomst.js";
+import { profielId } from "./afweging.js";
 import { PAST_BIJ, beurt, isDringend, onthoud, plan as tijden, rijp, wanneer, type Gezien } from "./bijwerktijd.js";
 import { vraagStand } from "./opstart.js";
 import { place } from "./places.js";
@@ -843,7 +844,7 @@ export function updateSummary(svc: ClusterService) {
     plan: tijden(svc),
     herkomst: herkomst(svc),
     hoofd: vasteHoofd(svc)?.id ?? null,
-    past: PAST_BIJ[j<{ profiel?: string }>(svc.getSetting("plaats_voorkeur"))?.profiel ?? ""] ?? null,
+    past: (() => { const id = j<{ profiel?: string }>(svc.getSetting("plaats_voorkeur"))?.profiel; return id ? PAST_BIJ[profielId(id)] ?? null : null; })(),
     extra: (() => { const hoofd = vasteHoofd(svc) ?? svc.nodes("status = 'ready'").find((n) => n.id === svc.self.id), plek = (k: "zelfde" | "ander") => { const x = plekVoor(svc, k, hoofd); return x ? place(x) : null; };
       return { zelfde: plek("zelfde"), ander: plek("ander"), kost: kostPerKeer(svc) }; })(),
     komt: (() => { const k = job ? null : vanzelfKomt(svc); return k && (updateMode(svc) === "auto" || tijden(svc).keer) ? { version: k.rel.version, om: k.om, dringend: k.dringend } : null; })(),

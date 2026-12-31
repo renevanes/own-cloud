@@ -86,8 +86,9 @@ test("profiel op de telefoon: kiezen na een voorbeeld, bijstellen en doorvoeren"
   await schuif("opslag").fill("0"); await dlg.locator(".seg label", { hasText: "Kosten" }).click(); await schuif("rust").fill("2"); await dlg.locator(".primary").click(); await expect(dlg).toHaveCount(0); await expect(root.locator("[data-anders]")).toHaveText("2 aangepast");
   await blok.click(); await root.locator('[data-zetterug=""]').click(); await expect(dlg).toContainText("Dit gaat meteen in: "); await shot("alles-terugzetten"); await dlg.locator("[data-ja]").click(); await expect(dlg).toHaveCount(0); await expect(root.locator("[data-anders]")).toHaveCount(0); expect([v.opslag, v.rust, v.max]).toEqual([2, 1, 45.5]);
   // Vanuit een ander profiel beginnen: de schuiven staan dan zoals dat profiel, en er is nog niets gekozen.
-  await root.locator("summary", { hasText: "Kies een profiel" }).click(); await root.locator("summary", { hasText: "Meer profielen" }).click(); await root.locator('[data-profiel="ruim"]').click(); await dlg.locator("[data-schuif]").click();
-  await dlg.locator(".seg label", { hasText: "Servers" }).click(); await expect(schuif("ruimte")).toHaveValue("2"); await expect(prijs).toContainText("per maand"); await dlg.locator("[data-dicht]").click(); await expect(dlg).toHaveCount(0); expect(v.profiel).toBe("gewoon");
+  await root.locator("summary", { hasText: "Kies een profiel" }).click(); await expect(root.locator("summary", { hasText: "Meer profielen" })).toHaveCount(0); await expect(root.locator("[data-profiel]")).toHaveCount(6); await expect(root).not.toContainText("Reserve met je telefoon"); await expect(root).not.toContainText("Veel ruimte");
+  await root.locator('[data-profiel="veilig"]').click(); await dlg.locator("[data-schuif]").click();
+  await dlg.locator(".seg label", { hasText: "Back-ups" }).click(); await expect(schuif("backup")).toHaveValue("2"); await expect(prijs).toContainText("per maand"); await dlg.locator("[data-dicht]").click(); await expect(dlg).toHaveCount(0); expect(v.profiel).toBe("gewoon");
   await root.locator("summary", { hasText: "Advies" }).click();
 
   // Wisselen houdt aan wat aangevinkt is. Alles staat eerst aan.

@@ -34,7 +34,7 @@ import { adapters, getAdapter, opslagIds } from "./adapters.js";
 import { adresDomein, adresStand, adresVanzelf, inDns, type AdresStand } from "./adreshand.js";
 import { eigenRitme, standaard } from "./backupdoelen.js";
 import { keuzes } from "./backupkeuzes.js";
-import { BACKUP, KRACHT, PROFIELEN, RUIMTE, RUSTDAGEN, TREDEN, kenmerk, kiesOpslag, kiesWeer, weeg, type Kandidaat, type Opslagplek, type Plan, type PlanServer, type Soort, type Staat, type Voorkeur } from "./afweging.js";
+import { BACKUP, KRACHT, PROFIELEN, PROFIEL_IDS, RUIMTE, RUSTDAGEN, TREDEN, kenmerk, kiesOpslag, kiesWeer, profielId, weeg, type Kandidaat, type Opslagplek, type Plan, type PlanServer, type Soort, type Staat, type Voorkeur } from "./afweging.js";
 import type { Policy } from "./config.js";
 import { dubbelBetaald, dubbelDagen, dubbelStand, voorNiets } from "./dubbel.js";
 import { bereikbaar } from "./extraserver.js";
@@ -129,9 +129,9 @@ const fout = (statusCode: number, tekst: string) => Object.assign(new Error(teks
 
 /**
  * Een keuze van vóór de treden `kopie`, `opslag`, `kracht`, `ruimte` en `kleiner` telt als: alle back-ups houden, alles direct bij de hand, en een gewone server die nooit kleiner wordt. Een profiel dat
- * niet meer bestaat (Behoudend) heet voortaan zoals de aanrader; de treden blijven wat ze waren, dus er verandert niets aan je cloud.
+ * niet meer bestaat, heet voortaan zoals het dichtstbijzijnde (of zoals de aanrader); de treden blijven wat ze waren, dus er verandert niets aan je cloud.
  */
-const bestaand = (id: string) => (PROFIELEN.find((p) => p.id === id) ?? PROFIELEN.find((p) => p.aanrader)!).id;
+const bestaand = profielId;
 const LATER = { beslist: 0, kopie: 2, opslag: 0, kracht: 0, ruimte: 0, kleiner: 0 } as const;
 export const voorkeur = (svc: ClusterService) => { const v = lees<Voorkeur>(svc, "plaats_voorkeur"); return v && { ...LATER, ...v, profiel: bestaand(v.profiel), eisen: v.eisen ?? {} }; };
 /** De treden die er nog niet waren toen de eigenaar koos. Wijkt zo'n trede af van het profiel, dan heeft hij dat niet zelf aangepast (web/shared/profielverschil.js). */
@@ -688,7 +688,7 @@ export const opnieuwAfwegen = () => { bekeken = 0; };
 const trap = (id: (typeof TREDEN)[number]["id"]) => integer(0, TREDEN.find((t) => t.id === id)!.opties.length - 1);
 /** Per criterium hoe zwaar het telt (toets/eisen.ts). */
 export const EISEN = { type: "object", additionalProperties: { type: "integer", minimum: 0, maximum: WEGINGEN.length - 1 }, propertyNames: { pattern: "^[a-z0-9-]{1,40}$" }, maxProperties: 50 };
-const KEUZE = object({ profiel: { type: "string", enum: PROFIELEN.map((p) => p.id) }, uitval: trap("uitval"), beslist: trap("beslist"), kopie: trap("kopie"), eigendom: trap("eigendom"), prijs: trap("prijs"), rust: trap("rust"), backup: trap("backup"), opslag: trap("opslag"), kracht: trap("kracht"), ruimte: trap("ruimte"), kleiner: trap("kleiner"),
+const KEUZE = object({ profiel: { type: "string", enum: PROFIEL_IDS }, uitval: trap("uitval"), beslist: trap("beslist"), kopie: trap("kopie"), eigendom: trap("eigendom"), prijs: trap("prijs"), rust: trap("rust"), backup: trap("backup"), opslag: trap("opslag"), kracht: trap("kracht"), ruimte: trap("ruimte"), kleiner: trap("kleiner"),
   max: { type: ["number", "null"], minimum: 1, maximum: 100_000 }, zelf: { type: "boolean" }, eisen: EISEN, bevestig: { type: "boolean" } }, ["profiel", "uitval", "eigendom", "prijs", "rust", "backup", "max", "zelf"]);
 const WELKE = { type: "object", additionalProperties: { type: "string", enum: KEUZES }, propertyNames: { pattern: "^[a-z0-9-]{1,40}$" }, maxProperties: 50 };
 const VERS = 10 * 60_000;
@@ -727,13 +727,13 @@ export function profielRoutes(app: FastifyInstance, kern: () => ClusterService |
   /** Wat een keuze zou betekenen, zonder iets te bewaren. */
   app.post<{ Body: Voorkeur & { aanbieders?: Keuzes } }>(`${pad}/voorbeeld`, { schema: { body: { ...KEUZE, properties: { ...KEUZE.properties, aanbieders: WELKE } } } }, async (req) => {
     const svc = nodig(), { aanbieders: mag, ...keuze } = req.body;
-    const v = schoon({ ...keuze, beslist: req.body.beslist ?? 0, kopie: req.body.kopie ?? 2, opslag: req.body.opslag ?? 0, kracht: req.body.kracht ?? 0, ruimte: req.body.ruimte ?? 0, kleiner: req.body.kleiner ?? 0 }), b = await beeld(svc, TOON, mag), plan = await maakPlan(svc, v, b);
+    const v = schoon({ ...keuze, profiel: profielId(keuze.profiel), beslist: req.body.beslist ?? 0, kopie: req.body.kopie ?? 2, opslag: req.body.opslag ?? 0, kracht: req.body.kracht ?? 0, ruimte: req.body.ruimte ?? 0, kleiner: req.body.kleiner ?? 0 }), b = await beeld(svc, TOON, mag), plan = await maakPlan(svc, v, b);
     const eigen = eigenKopie();
     return { plan, straks: straks(svc, plan, eigen.thuis, v.beslist), kort: plan && inHetKort(plan.servers, aantalKopieen(svc, plan), v.beslist === 1, v.beslist === 2), gevolgen: plan && gevolgen(v, plan.servers, regels(svc, v, plan, eigen), { servers: b.staat, regels: regels(svc, null, undefined, eigen) }) };
   });
 
   app.put<{ Body: Voorkeur & { bevestig?: boolean } }>(pad, { schema: { body: KEUZE } }, async (req) => {
-    const svc = nodig(), oud = voorkeur(svc), g = grensNu(svc), { bevestig = false, ...body } = req.body, v = schoon({ ...body, eisen: req.body.eisen ?? (oud?.profiel === req.body.profiel ? oud.eisen : {}), beslist: req.body.beslist ?? oud?.beslist ?? 0, kopie: req.body.kopie ?? oud?.kopie ?? 2, opslag: req.body.opslag ?? oud?.opslag ?? 0, kracht: req.body.kracht ?? oud?.kracht ?? 0, ruimte: req.body.ruimte ?? oud?.ruimte ?? 0, kleiner: req.body.kleiner ?? oud?.kleiner ?? 0 });
+    const svc = nodig(), oud = voorkeur(svc), g = grensNu(svc), { bevestig = false, ...body } = req.body, profiel = profielId(req.body.profiel), v = schoon({ ...body, profiel, eisen: req.body.eisen ?? (oud?.profiel === profiel ? oud.eisen : {}), beslist: req.body.beslist ?? oud?.beslist ?? 0, kopie: req.body.kopie ?? oud?.kopie ?? 2, opslag: req.body.opslag ?? oud?.opslag ?? 0, kracht: req.body.kracht ?? oud?.kracht ?? 0, ruimte: req.body.ruimte ?? oud?.ruimte ?? 0, kleiner: req.body.kleiner ?? oud?.kleiner ?? 0 });
     if (v.beslist && runtime.featureMissing(v.beslist === 2 ? OPSLAG_FEATURE : TELEFOON_FEATURE)) throw fout(409, "Je servers worden nog bijgewerkt. Dit kan zodra ze allemaal de nieuwste versie draaien.");
     if (v.zelf && v.max === null) throw fout(400, "Vul eerst in wat je cloud hooguit mag kosten. Zonder grens doet hij niets vanzelf.");
     if (bezig(svc)) throw fout(409, "Je cloud is al aan het verhuizen.");
