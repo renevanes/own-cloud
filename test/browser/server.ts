@@ -270,6 +270,11 @@ app.post("/__test/kosten", async () => {
     { id: "los", naam: "Schijven, kopieën en adressen die niets meer doen", uitleg: "Er zijn er 3 achtergebleven. Weghalen kan bij Alle onderdelen.", scheelt: 0.88, telt: true, naar: "#instellingen/onderdelen/kwijt" },
     { id: "goedkoop", naam: "Oude bestanden in de goedkope soort", uitleg: "Wat je lang niet opent, kan goedkoper staan.", scheelt: 0.4, groep: "opslag", telt: true, naar: "#instellingen/opslagsoorten" },
   ];
+  db.prepare("DELETE FROM inkoop WHERE id IN ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa3')").run();
+  const factuur = db.prepare("INSERT INTO inkoop (id,user_id,soort,ding,naam,status,leverancier,datum,incl,btw,valuta,gemaakt,gewijzigd) VALUES (?,1,'bestand',?,'x.pdf','goed',?,?,?,?,'EUR',1,1)");
+  factuur.run("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1", 901, "UpCloud Ltd", "2026-12-03", 2178, 378);
+  factuur.run("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2", 902, "Openprovider", "2026-11-01", 1452, 252);
+  factuur.run("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa3", 903, "Openprovider", "2026-12-01", 1452, 252);
   return { ok: true };
 });
 // Bewaking: een dag en een maand aan metingen, met onderbrekingen, en een herstart die alleen telt.

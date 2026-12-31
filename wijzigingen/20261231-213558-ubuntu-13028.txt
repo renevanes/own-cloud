@@ -1,0 +1,3 @@
+Bij Kosten zie je de factuur van een aanbieder naast wat je cloud rekende.
+# plek #instellingen/kosten
+Vaste kosten die steeds terugkomen, stelt je cloud voor. Toevoegen doe je zelf.
