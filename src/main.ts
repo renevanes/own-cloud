@@ -85,7 +85,7 @@ async function restoreIfNeeded(cfg: import("./cluster/config.js").ClusterConfig)
         const past = await maakPlaats({ map: DATA_DIR, stores, dbKey: keys.db!, doel: Math.max(nodig, n.ruim + over), herstel: { stores: stores.slice(0, cfg.stores.length), key: keys.blobs!, minstens: Math.max(nodig, n.minstens + over) } });
         const vrij = schijfmeter.ruimte(DATA_DIR)?.vrij ?? Infinity, vol = !past && vrij < Math.max(nodig, n.minstens + over);
         if (vol) {
-          if (!loket.vol) console.warn(`💽 Te weinig ruimte om de gegevens terug te halen: ${(vrij / 1e9).toFixed(1)} GB vrij, minstens ${(Math.max(nodig, n.minstens + over) / 1e9).toFixed(1)} GB nodig. Wachten tot er ruimte is…`);
+          if (!loket.vol) console.warn(`💽 Te weinig ruimte om de gegevens terug te halen: ${(vrij / 1e9).toFixed(1)} GB vrij, minstens ${(Math.max(nodig, n.minstens + over) / 1e9).toFixed(1)} GB nodig. Geef de server een grotere schijf, of zet je cloud met je herstelblad terug op een nieuwe server. Wachten tot er ruimte is…`);
           loket.vol = true;
           await new Promise((res) => setTimeout(res, process.env.CLUSTER_FAST === "1" ? 1000 : 30_000));
           continue;
@@ -111,7 +111,7 @@ async function restoreIfNeeded(cfg: import("./cluster/config.js").ClusterConfig)
     if (attempt % 10 === 1) console.log("Wachten op een snapshot in de opslag…");
     await new Promise((res) => setTimeout(res, 3000));
   }
-  fs.rmSync(marker, { force: true });
+  fs.rmSync(marker, { force: true }); fs.rmSync(path.join(DATA_DIR, "nood-gelezen.json"), { force: true });
   await ruimDubbele(DATA_DIR, dbFile).catch((e) => console.warn("oude databases:", (e as Error).message));
   await loket.dicht();
 }

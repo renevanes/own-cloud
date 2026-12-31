@@ -17,6 +17,7 @@ await import("../src/server.js");
 const { EncryptStream, encryptedSize } = await import("../src/cluster/crypto.js");
 const { S3Store, kenmerk, makeStore } = await import("../src/cluster/stores.js");
 const { Elders } = await import("../src/cluster/verdelen.js");
+const { leesboek, vergeetLeesboek } = await import("../src/cluster/leesboek.js");
 const { maakPlaats } = await import("../src/cluster/plaats.js");
 const { MIS_MAX, noodNakijken, noodRuimte } = await import("../src/cluster/noodruimte.js");
 const { leesNood, noodNu, vastgelopen } = await import("../src/cluster/noodstand.js");
@@ -105,6 +106,36 @@ test("levert het samen te weinig op, dan blijft alles staan", async () => {
   const a = await groot([PAR, PAR2]), b = await groot([PAR, PAR2]); schijf(MB);
   assert.equal(await terughalen([PAR, PAR2], 50 * MB), false); assert.deepEqual(er(a, b), [true, true]);
   assert.equal(await terughalen([PAR, PAR2], 50 * MB, 4 * MB), false, "minder dan gehoopt, maar genoeg om te beginnen"); assert.deepEqual(er(a, b), [false, false]);
+});
+
+const gelezenBestand = () => path.join(map, "nood-gelezen.json");
+test("vóór het terughalen kost lezen hooguit ongeveer € 1 per dag, ook na een herstart, en een dag later gaat hij verder", async (t) => {
+  const a = await groot([PAR, PAR2], 30), b = await groot([PAR, PAR2], 20); schijf(MB);
+  // Bijna op: er is nog ruimte voor één kopie van dit formaat (€ 0,01 per GB).
+  const euro = 1 - (1.5 * encryptedSize(GROOT) * 0.01) / 1e9;
+  fs.writeFileSync(gelezenBestand(), JSON.stringify({ at: Date.now(), euro, kopie: {} }));
+  assert.equal(await terughalen([PAR, PAR2], 4 * MB), false); assert.deepEqual(er(a, b), [true, true], "nog geen twee goede kopieën");
+  const na = JSON.parse(fs.readFileSync(gelezenBestand(), "utf8")); assert.equal(Object.keys(na.kopie).length, 1); assert.ok(na.euro > euro && na.euro <= 1); assert.equal(na.gestopt, true);
+  vergeetLeesboek(); const gevraagd = t.mock.method(S3Store.prototype, "get");
+  assert.equal(await terughalen([PAR, PAR2], 4 * MB), false); assert.equal(gevraagd.mock.callCount(), 0, "na een herstart telt wat er vandaag al gelezen is");
+  fs.writeFileSync(gelezenBestand(), JSON.stringify({ ...na, at: Date.now() - DAG - 1 })); vergeetLeesboek();
+  assert.equal(await terughalen([PAR, PAR2], 4 * MB), true); assert.deepEqual(er(a, b), [false, false]);
+  assert.equal(gevraagd.mock.callCount(), 3, "de kopie van gisteren leest hij niet nog eens");
+});
+
+test("wat al is nagekeken en goed was gaat eerst; een kopie die niet klopte wordt pas weer gelezen als hij veranderd is", async (t) => {
+  const kapot = await groot([PAR, PAR2], 30), goed = await groot([PAR, PAR2], 10); maakStuk(PAR, kapot); schijf(MB);
+  assert.equal(await terughalen([PAR, PAR2], 5 * MB), false); assert.deepEqual(er(kapot, goed), [true, true], "samen te weinig");
+  vergeetLeesboek(); const nieuw = await groot([PAR, PAR2], 20); schijf(MB); const gevraagd = t.mock.method(S3Store.prototype, "get");
+  assert.equal(await terughalen([PAR, PAR2], 3 * MB), true); assert.deepEqual(er(kapot, goed, nieuw), [true, false, true], "het nagekeken bestand, ook al is het minder oud");
+  assert.equal(gevraagd.mock.callCount(), 0, "daarvoor hoeft niets opnieuw opgehaald");
+});
+
+test("de grens telt wat echt gelezen is; gratis verkeer loopt door, en één groot bestand mag altijd", () => {
+  let nu = Date.now(); const b = leesboek(path.join(map, "los"), () => nu);
+  assert.equal(b.mag(0.1, 50e9), true, "één bestand boven de grens"); b.gelezen("a", 0.1, 0); assert.equal(b.mag(0.1, 50e9), true, "er kwam niets binnen, dus het telt niet");
+  b.gelezen("a", 0.1, 50e9, true); assert.equal(b.mag(0.01, 1e6), false); assert.equal(b.mag(0, 500e9), true);
+  assert.equal(b.weet("a"), true); nu += DAG; assert.equal(b.mag(0.01, 1e9), true); nu += 7 * DAG; assert.equal(b.weet("a"), undefined);
 });
 
 test("een map op de server zelf telt niet als tweede opslag", async () => {
