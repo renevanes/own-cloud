@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.380",
+    "date": "2026-12-31",
+    "changes": [
+      "Je cloud zet bestanden alleen nog in goedkopere opslag als dat onder de streep echt scheelt. Wat eruit halen kost, telt nu mee.",
+      "Waar ophalen geld kost, kijkt je cloud de inhoud elk half jaar na in plaats van elke maand, zolang een andere plek klopt.",
+      "Uit het archief haalt je cloud elk kwartaal een paar bestanden terug om te kijken of ze heel zijn. Bij Back-uptests zie je de uitslag.",
+      "De prijs van opslag bij OVHcloud is nu bekend, dus die telt mee bij Kosten."
+    ]
+  },
+  {
     "version": "1.379",
     "date": "2026-12-31",
     "changes": [
