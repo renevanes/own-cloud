@@ -1,4 +1,5 @@
 import { eur } from "./profielschuiven.js";
+import { toonWas, wasRegel } from "./profielterug.js";
 
 const HARD = 3;
 /** Hoe zwaar alles telt, naar wat de server bewaart: een harde eis aan de eigenaar is dezelfde knop als "Wie de baas is over je servers". */
@@ -22,11 +23,11 @@ export function createEisen({ api, esc, venster }) {
     let bij = profiel, waarden = { ...eisen }, beurt = 0, wacht = 0;
     const d = venster(`<form class="form"><h3>Eisen aanpassen</h3><p class="muted">“${esc(wegingen[3])}” en “${esc(wegingen[4])}” zijn harde eisen. Bij wie die mist komt vanzelf niets nieuws bij. Wat er staat blijft staan. Onbekend telt als gemist.</p>
       ${profielen ? `<label>Profiel<select name="profiel">${profielen.map((p) => `<option value="${esc(p.id)}" ${p.id === bij.id ? "selected" : ""}>${esc(p.naam)}</option>`).join("")}</select></label>` : ""}
-      <div class="pa-lijst eis-lijst">${criteria.filter((c) => c.id in eisen).map((c) => `<label><span><b>${esc(c.naam)}</b><small>${esc(c.waarom)}</small></span><select name="${esc(c.id)}">${wegingen.map((w, i) => `<option value="${i}">${esc(w)}</option>`).join("")}</select></label>`).join("")}</div>
-      <button type="button" class="ghost" data-standaard hidden></button><div data-uitkomst aria-live="polite"></div><p class="error" role="alert"></p>
+      <div class="pa-lijst eis-lijst">${criteria.filter((c) => c.id in eisen).map((c) => `<label><span><b>${esc(c.naam)}</b><small>${esc(c.waarom)}</small></span><select name="${esc(c.id)}">${wegingen.map((w, i) => `<option value="${i}">${esc(w)}</option>`).join("")}</select></label>${wasRegel({ esc, id: c.id, naam: c.naam })}`).join("")}</div>
+      <button type="button" class="ghost" data-standaard hidden>Alle eisen terugzetten</button><div data-uitkomst aria-live="polite"></div><p class="error" role="alert"></p>
       <div class="row"><span class="grow"></span><button type="button" class="ghost" data-dicht>Annuleren</button><button class="primary">Opslaan</button></div></form>`);
     const form = d.querySelector("form"), uit = d.querySelector("[data-uitkomst]"), err = d.querySelector(".error"), terug = d.querySelector("[data-standaard]"), velden = [...d.querySelectorAll(".eis-lijst select")];
-    const teken = () => { for (const s of velden) s.value = String(waarden[s.name]); terug.textContent = `Terug naar ${bij.naam}`; terug.hidden = velden.every((s) => waarden[s.name] === bij.eisen[s.name]); };
+    const teken = () => { for (const s of velden) { s.value = String(waarden[s.name]); toonWas(d, s.name, waarden[s.name] !== bij.eisen[s.name], `${bij.naam}: ${wegingen[bij.eisen[s.name]]}`); } terug.hidden = velden.every((s) => waarden[s.name] === bij.eisen[s.name]); };
     /** Bij wie je dan nog terechtkunt, en wat het advies wordt. Een antwoord op een oudere stand telt niet meer. */
     function reken() {
       const mijn = ++beurt, keuze = naarKeuze(waarden);
@@ -42,6 +43,7 @@ export function createEisen({ api, esc, venster }) {
       }, 150);
     }
     for (const s of velden) s.onchange = () => { waarden[s.name] = Number(s.value); teken(); reken(); };
+    d.querySelectorAll("[data-terugnaar]").forEach((b) => { b.onclick = () => { const { terugnaar: id } = b.dataset; waarden[id] = bij.eisen[id]; teken(); reken(); velden.find((s) => s.name === id).focus(); }; });
     terug.onclick = () => { waarden = { ...bij.eisen }; teken(); reken(); };
     if (profielen) form.elements.profiel.onchange = (e) => { bij = profielen.find((p) => p.id === e.target.value); waarden = { ...bij.eisen }; teken(); reken(); };
     form.onsubmit = async (e) => {
