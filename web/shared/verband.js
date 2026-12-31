@@ -113,7 +113,7 @@ export const BEPAALT = [
   ["gebruikers", "eigenaar", "Een nieuwe eigenaar kies je uit de mensen die al een account hebben."],
   ["opslag", "opslaggebruik", "De limiet per persoon bepaalt hoeveel ruimte iemand nog over heeft."],
   ["appbackups", "opslaggebruik", "Back-ups van andere apps tellen mee voor de ruimte die je gebruikt."],
-  ["opslaggebruik", "profiel", "Opslag stelt een grotere schijf voor als een server vol raakt. Bij Profiel zie je hoe ver dat is."],
+  ["opslaggebruik", "profiel", "Opslag stelt een grotere schijf voor als een server vol raakt. Bij Profiel zie je hoe ver dat is.", "profiel"],
   ["groepen", "postvakken", "Een groep kan een eigen postvak hebben. Wie erin mag, regel je bij Groepen."],
   ["groepen", "mijnlog", "Kom je in een groep of ga je eruit, dan staat dat bij Voor jou geregeld."],
   ["delen", "mijnlog", "Wat een ander met je deelt of intrekt, lees je terug bij Voor jou geregeld."],
