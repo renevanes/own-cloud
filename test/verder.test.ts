@@ -17,6 +17,10 @@ test("van klein, gewoon en ruim steeds de goedkoopste, en niets wat op is", () =
   assert.deepEqual(maten([m("mini", 1, 2), m("a", 2, 4), m("b", 4, 7), m("c", 4, 6), m("op", 4, 5, true), m("d", 8, 12)] as never).map((x) => x.size), ["a", "c", "d"]);
   assert.deepEqual(maten([m("groot", 16, 9)] as never).map((x) => x.size), ["groot"], "één keer noemen is genoeg");
   assert.deepEqual(maten([m("mini", 1, 2)] as never), []);
+  const traag = { ...m("traag", 4, 3), traag: true };
+  assert.deepEqual(maten([traag, m("a", 4, 5)] as never).map((x) => [x.size, x.traag]), [["a", undefined], ["traag", true]], "langzamer staat erbij, maar achteraan");
+  assert.deepEqual(maten([{ ...traag, monthly: null }, m("a", 4, 5)] as never).map((x) => x.size), ["a"]);
+  assert.deepEqual(maten([{ ...m("vreemd", 4, 0), monthly: null }, m("a", 4, 50)] as never).map((x) => x.size), ["a"], "een onbekende prijs wint niet");
   assert.deepEqual(maten([{ ...m("a", 4, 16), gb: 125 }] as never), [{ size: "a", cpus: 2, ram: 4, monthly: 16, schijf: 125 }], "met de schijf waar alles op past");
 });
 

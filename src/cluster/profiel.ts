@@ -143,18 +143,18 @@ async function kandidaten(svc: ClusterService, maxOud: number, mag: Keuzes) {
       if (!f) return;
       const gehad = new Set<string>();
       // Per trede van snelheid en ruimte het goedkoopste formaat; de afweging kiest daaruit wat bij de voorkeur past.
-      const zoek = (kind: Soort, ram: number, cpus: number, gb: number) => {
-        const [s] = f.sizes.filter((x) => !x.uit && x.monthly !== null && x.ramGb >= ram && x.cpus >= cpus)
+      const zoek = (kind: Soort, ram: number, cpus: number, gb: number, traag = false) => {
+        const [s] = f.sizes.filter((x) => !x.uit && !!x.traag === traag && x.monthly !== null && x.ramGb >= ram && x.cpus >= cpus)
           .flatMap((x) => { const schijf = schijfBij(a.servers!.schijf, velden, f.schijf[x.size], gb); return schijf ? [{ ...x, gb: schijf.gb, prijs: x.monthly! + schijf.extra }] : []; }).sort((x, y) => x.prijs - y.prijs);
         if (!s) return;
         gelukt = true;
         const sleutel = `${kind}/${s.size}/${s.gb}`;
         if (gehad.has(sleutel)) return;
         gehad.add(sleutel);
-        uit.push({ kind, provider: id, naam: a.name, region: r.id, stad: r.city, country: r.country, size: s.size, bedrag: s.prijs + f.bij, oordeel: magServers(mag, id) ? klasse(id) : UITGESLOTEN, cpus: s.cpus, ram: s.ramGb, schijf: s.gb, ...(kind === "data" && s.ramGb < nodig ? { minder: true } : {}) });
+        uit.push({ kind, provider: id, naam: a.name, region: r.id, stad: r.city, country: r.country, size: s.size, bedrag: s.prijs + f.bij, oordeel: magServers(mag, id) ? klasse(id) : UITGESLOTEN, cpus: s.cpus, ram: s.ramGb, schijf: s.gb, ...(kind === "data" && s.ramGb < nodig ? { minder: true } : {}), ...(traag ? { traag } : {}) });
       };
-      for (const ram of klein < nodig ? [nodig, klein] : [nodig]) for (const k of KRACHT) for (const gb of RUIMTE) zoek("data", Math.max(ram, k.ram), k.cpus, Math.max(vol, gb));
-      zoek("witness", 0.5, 0, 0);
+      for (const ram of klein < nodig ? [nodig, klein] : [nodig]) for (const k of KRACHT) for (const gb of RUIMTE) for (const traag of [false, true]) zoek("data", Math.max(ram, k.ram), k.cpus, Math.max(vol, gb), traag);
+      for (const traag of [false, true]) zoek("witness", 0.5, 0, 0, traag);
     }));
     if (!gelukt && magServers(mag, id)) stil.push(a.name);
   }));

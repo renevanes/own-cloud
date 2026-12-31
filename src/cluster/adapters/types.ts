@@ -93,7 +93,7 @@ export interface Provider {
  * `uit`: de eigenaar wil dit niet meer voor iets nieuws (aanbiedereigen.ts). Wat er al staat houdt zijn naam en prijs.
  * `alles`: een prijs van de eigenaar zelf, met het adres en de gewone schijf er al in.
  */
-export interface SizeOption { size: string; label: string; ramGb: number; cpus: number; monthly: number | null; uit?: boolean; alles?: boolean }
+export interface SizeOption { size: string; label: string; ramGb: number; cpus: number; monthly: number | null; uit?: boolean; alles?: boolean; /** Met een langzamere schijf dan de gewone servers van deze aanbieder. Je cloud kiest zo'n formaat niet uit zichzelf (schijfsnelheid.ts). */ traag?: boolean }
 
 export interface RegionInfo { id: string; label: string; country: string; city: string; uit?: boolean }
 

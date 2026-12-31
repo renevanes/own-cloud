@@ -26,6 +26,7 @@
  * Exitcode 1 als er een controle met ✗ is (of een formatenlijst niet op te halen is).
  */
 import { adapters, getAdapter } from "../src/cluster/adapters.js";
+import { upcloudPrices } from "../src/cluster/adapters/upcloud.js";
 import { checkStorage, type KeyCheck } from "../src/cluster/adapters/check.js";
 import { uitOmgeving } from "./live-inlog.js";
 
@@ -73,6 +74,10 @@ for (const [id, read] of Object.entries(accounts)) {
     if (a.servers.account) {
       const k = await a.servers.account(fields, new Date().toISOString().slice(0, 7));
       console.log(`  Verbruik deze maand ${k.spent === null ? "niet te lezen" : "gelezen"}, tegoed ${k.balance === null ? "niet te lezen" : "gelezen"} (bedragen staan hier niet)`);
+    }
+    if (id === "upcloud") {
+      const nieuw = Object.entries(await upcloudPrices(fields, a.servers.regions[0].id)).filter(([n]) => /STARTER|PREMIUM/i.test(n));
+      console.log(`  Starter en Premium in de prijslijst: ${nieuw.map(([n, p]) => `${n} € ${p.toFixed(2)}`).join("; ") || "niet gevonden"}`);
     }
     console.log("  Formaten en prijzen per regio:");
     for (const r of a.servers.regions) {
