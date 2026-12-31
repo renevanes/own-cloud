@@ -1,5 +1,30 @@
 [
   {
+    "version": "1.396",
+    "date": "2026-12-31",
+    "changes": [
+      "Je kunt per server zelf een maat kiezen. Die maat blijft staan. Groter dan die maat vraagt je cloud eerst. Per server kun je hem ook kleiner maken, eerst laten vragen, of met rust laten. Met één knop laat je de cloud weer kiezen. Groter maken zet niet meer voor je hele cloud uit wat vanzelf ging."
+    ]
+  },
+  {
+    "version": "1.395",
+    "date": "2026-12-31",
+    "changes": [
+      "Wie opschrijft wat er nieuw is, kan erbij zetten op welk scherm je dat vindt. Wat is er nieuw laat oude versies zonder die plek gewoon zien."
+    ],
+    "plek": [
+      "#instellingen/watnieuw"
+    ]
+  },
+  {
+    "version": "1.394",
+    "date": "2026-12-31",
+    "changes": [
+      "Kosten, Opslag en kosten en Profiel tonen hetzelfde bedrag voor je hele cloud.",
+      "Bij Profiel zegt het advies apart wat servers en opslag kosten."
+    ]
+  },
+  {
     "version": "1.393",
     "date": "2026-12-31",
     "changes": [

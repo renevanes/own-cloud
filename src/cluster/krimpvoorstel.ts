@@ -26,6 +26,7 @@ import { runtime } from "./runtime.js";
 import type { ClusterService, NodeRow } from "./service.js";
 import { noteerKeuze } from "./soortenroutes.js";
 import { FEATURES } from "./updates.js";
+import { metRust } from "./servermaat.js";
 import { kanGroter, kleiner, krimpNodig, maakKleiner, samenMet, uitgaveVan, type Maatkeuze } from "./vergroten.js";
 
 FEATURES.push(KRIMP_FEATURE);
@@ -67,7 +68,7 @@ export async function weegKrimp(svc: ClusterService, nu = Date.now()): Promise<K
   if (svc.getSetting("plaats_groei")) return null;
   const klaar = l.filter((s) => s.ruimte && sinds[s.id] && nu - sinds[s.id] >= RUIM * DAG).sort((a, b) => (a.ruimte!.totaal - a.ruimte!.vrij) / a.ruimte!.totaal - (b.ruimte!.totaal - b.ruimte!.vrij) / b.ruimte!.totaal);
   for (const s of klaar) {
-    const n = svc.nodes("status = 'ready'").find((x) => x.id === s.id); if (!n || !kanGroter(svc, n) || !s.ruimte) continue;
+    const n = svc.nodes("status = 'ready'").find((x) => x.id === s.id); if (!n || !kanGroter(svc, n) || !s.ruimte || metRust(svc, n.id)) continue;
     const nodig = krimpNodig(s.ruimte.totaal, s.ruimte.vrij), p = await prijs(svc, n, nodig);
     if (!p.keus) continue;
     return { server: s.id, dagen: Math.floor((nu - sinds[s.id]) / DAG), at: nu, nodig, ...p };

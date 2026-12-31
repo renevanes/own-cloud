@@ -10,7 +10,17 @@ import { grens } from "../grens.js";
 import { fetch } from "../verkeer.js";
 import { compareVersions } from "../version.js";
 
-export interface Versie { version: string; /** De dag waarop hij uitkwam, "2026-12-30"; null als die niet bekend is. */ date: string | null; changes: string[] }
+export interface Versie {
+  version: string;
+  /** De dag waarop hij uitkwam, "2026-12-30"; null als die niet bekend is. */
+  date: string | null;
+  changes: string[];
+  /** Per zin het scherm waar die zin over gaat, of null. Ontbreekt bij oude versies zonder plek. */
+  plek?: (string | null)[];
+}
+
+/** Het scherm zoals de app het opent. Iets anders telt niet als plek. */
+const SCHERM = /^#[A-Za-z0-9][A-Za-z0-9/_.-]{0,78}$/;
 
 const PLEK = "versielog_nieuw", MAX_NIEUW = 100, MAX_REGELS = 200, MAX_TEKST = 2000, MAX_ANTWOORD = 5_000_000;
 /** Waar de regels van een nieuwe versie staan. Een ander adres is er alleen voor tests en voor wie zelf versies bouwt. */
@@ -27,9 +37,16 @@ export function keur(ruw: unknown): Versie[] {
   const uit = new Map<string, Versie>();
   for (const v of ruw) {
     if (typeof v?.version !== "string" || compareVersions(v.version, v.version) === null || v.version.length > 30 || uit.has(v.version)) continue;
+    const changes: string[] = [], plek: (string | null)[] = [], ruwPlek = Array.isArray(v.plek) ? v.plek : [];
+    for (const [i, c] of (Array.isArray(v.changes) ? v.changes : []).entries()) {
+      if (typeof c !== "string" || !c.trim() || changes.length >= MAX_REGELS) continue;
+      changes.push(c.slice(0, MAX_TEKST));
+      const scherm = ruwPlek[i];
+      plek.push(typeof scherm === "string" && SCHERM.test(scherm) ? scherm : null);
+    }
     uit.set(v.version, {
       version: v.version, date: typeof v.date === "string" && /^\d{4}-\d\d-\d\d$/.test(v.date) && !Number.isNaN(Date.parse(v.date)) ? v.date : null,
-      changes: (Array.isArray(v.changes) ? v.changes : []).filter((c: unknown): c is string => typeof c === "string" && !!c.trim()).slice(0, MAX_REGELS).map((c: string) => c.slice(0, MAX_TEKST)),
+      changes, ...(plek.some(Boolean) ? { plek } : {}),
     });
   }
   return [...uit.values()].sort(nieuwsteEerst);

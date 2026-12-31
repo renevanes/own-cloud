@@ -175,7 +175,7 @@ export function techniekRoutes(app: FastifyInstance) {
     groter: async (b, wie) => {
       if (!b.size || b.bedrag === undefined) throw fout(400, "Kies hoe groot de server wordt");
       const g = await s.zetGroter(eis(), b.server, { size: b.size, schijf: b.schijf ?? null, bedrag: b.bedrag }, (n) => reserveer(wie, n)), kost = euro(b.bedrag);
-      return { bericht: `${g.naam} wordt groter. Er komt eerst een nieuwe server, en daarna gaat de oude weg.`, over: g.naam, meld: [`${naam(wie)} maakt een server groter`, g.zelfUit ? `${g.naam} kost straks ${kost} per maand. Je cloud kiest de grootte nu niet meer vanzelf; bij Profiel zet je dat weer aan.` : `${g.naam} kost straks ${kost} per maand.`] };
+      return { bericht: `${g.naam} wordt groter. Er komt eerst een nieuwe server, en daarna gaat de oude weg.`, over: g.naam, meld: [`${naam(wie)} maakt een server groter`, `${g.naam} kost straks ${kost} per maand. Deze maat blijft voor deze server staan.`] };
     },
     ...Object.fromEntries(HERSTEL.map((h) => [h, async () => { if (!clusterHealth.fix) throw fout(400, "Dit kan niet vanzelf bij deze cloud"); try { return { bericht: await clusterHealth.fix(h) }; } catch (e) { throw fout(502, (e as Error).message); } }])),
   };

@@ -58,7 +58,7 @@ export function maakGroeivoorstel({ api, esc, teken }) {
       if (v.hand && !v.domein) return venster(`<h3>Grotere schijf</h3><p>Je cloud heeft nog geen eigen domein. Gaat deze server weg, dan is je cloud niet te vinden. Stel eerst een domein in.</p>${dicht}`);
       const d = venster(`<h3>Grotere schijf</h3><p><b>${esc(maat(v.keus))}</b></p><p>Deze server kost ongeveer ${eur(v.keus.bedrag)} per maand.${v.nu.bedrag === null ? "" : ` Nu betaal je ${eur(v.nu.bedrag)}.`}</p>${boven()}
         <p>Je cloud maakt een nieuwe server op dezelfde plek en zet daar alles op. Pas als dat klopt en je back-up getest is, gaat de oude weg. Zolang het duurt, betaal je voor allebei.</p>
-        <details class="fold"><summary>Meer hierover</summary><p>Je cloud blijft werken. Het IP-adres verandert. Dertig dagen lang kun je het terugdraaien bij Profiel, zolang alles nog op de oude maat past. Past je cloud zich vanzelf aan je profiel aan, dan gaat dat uit.</p></details>
+        <details class="fold"><summary>Meer hierover</summary><p>Je cloud blijft werken. Het IP-adres verandert. Dertig dagen lang kun je het terugdraaien bij Profiel, zolang alles nog op de oude maat past. Deze maat blijft daarna voor deze server staan. De rest van je cloud blijft doen wat je koos.</p></details>
         ${v.hand ? `<p class="note">Je houdt je DNS zelf bij. Je cloud zegt straks bij Profiel welk adres je moet aanpassen.</p>` : ""}<p class="error" role="alert"></p>
         <div class="row"><span class="grow"></span><button type="button" class="ghost" data-dicht>Annuleren</button><button type="button" class="primary" data-ja>Grotere schijf nemen</button></div>`), ja = d.querySelector("[data-ja]");
       ja.onclick = async () => {

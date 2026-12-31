@@ -29,7 +29,8 @@ BROKER.md, PROVIDERS.md, TRUST.md, CLUSTER.md.
 3. **Beschrijf je wijziging, kies géén versienummer.** Pas `VERSION` en `changelog.json` nooit zelf aan. Gebruik
    `scripts/wijziging.sh "wat de gebruiker nu kan of wat beter is"` (één of meer regels). Dat maakt een eigen bestand in
    `wijzigingen/`, dus twee agents botsen er nooit op. Regels zijn voor Rene: Nederlands, gewone taal, geen technische
-   termen. `MAJOR=1` ervoor = hoofdversie.
+   termen. Hoort een zin bij een scherm, noem dat scherm erna: `--plek "#instellingen/profiel"`. De zin blijft gewone taal.
+   `MAJOR=1` ervoor = hoofdversie.
 4. **Publiceren** (als je mag pushen naar `main`): `scripts/publish.sh`. Dat
    - zet je werk bovenop de nieuwste `main` (botst iets echt, dan stopt het zonder iets te veranderen),
    - test (typecheck, `npm test`, Android-check),

@@ -10,6 +10,7 @@ import { huurt } from "./huurt.js";
 import type { Maatkeuze } from "./vergroten.js";
 import type { Uitgave } from "../kostengrens.js";
 import { HAND_ZELF, ZELF_GESTOPT, profielOp, werk } from "./profiel.js";
+import { waaromMaat } from "./servermaat.js";
 import type { ClusterService } from "./service.js";
 
 const DAG = 864e5;
@@ -42,5 +43,5 @@ export function waaromKrimp(svc: ClusterService, v: { server: string; keus: Maat
   // Wat groter werd omdat het vol raakte, maakt je cloud niet uit zichzelf weer kleiner.
   const gegroeid = (() => { try { return (JSON.parse(svc.getSetting("plaats_gegroeid") || "null") as { schijf?: number } | null)?.schijf ?? 0; } catch { return 0; } })();
   if (gegroeid && (v.keus.schijf ?? 0) < gegroeid * 0.88) return { reden: "Je server werd groter omdat hij vol raakte. Daarom beslis jij." };
-  return null;
+  return waaromMaat(svc, v.server, v.keus);
 }

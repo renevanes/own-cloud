@@ -26,7 +26,7 @@ function maak({ api, esc, section }) {
   function app() {
     if (!phone) return null;
     const lees = (f) => { try { return JSON.parse(f() ?? "null"); } catch { return null; } }, i = lees(() => phone.info()), v = typeof phone.versies === "function" ? lees(() => phone.versies()) : null;
-    const klaar = i?.updates?.status?.available, log = new Map([...(v?.straks ?? []), ...(v?.app ?? [])].map((x) => [x.version, { versie: x.version, datum: x.date ?? null, regels: x.changes ?? [] }]));
+    const klaar = i?.updates?.status?.available, log = new Map([...(v?.straks ?? []), ...(v?.app ?? [])].map((x) => [x.version, { versie: x.version, datum: x.date ?? null, regels: x.changes ?? [], ...(Array.isArray(x.plek) ? { plek: x.plek } : {}) }]));
     return i?.version ? { versie: i.version, klaar: nieuwer(klaar, i.version) ? klaar : null, log: [...log.values()].sort((a, b) => (nieuwer(a.versie, b.versie) ? -1 : 1)) } : null;
   }
   async function haal(voor) {

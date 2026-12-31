@@ -83,7 +83,7 @@ test("een eigen naam: overal in de app, in de zoekbalk en in wat er veranderde, 
 });
 
 test("opruimen: alleen met het wachtwoord, alleen wat los is, en alleen als dat net nog eens is nagekeken", async () => {
-  assert.deepEqual((await een("d2")).kan, { naam: { eigen: null }, herstart: null, groter: false, weg: { niet: null } });
+  assert.deepEqual((await een("d2")).kan, { naam: { eigen: null }, herstart: null, groter: false, kleiner: false, maat: null, weg: { niet: null } });
   assert.equal((await haalWeg("d2", "fout")).code, 400); assert.deepEqual(st.weg, []);
   for (const n of ["d1", "s1", "net"]) { assert.equal((await een(n)).kan.weg, null, n); assert.equal((await haalWeg(n)).code, 409, n); }
   assert.match((await een("d3")).kan.weg.niet, /beschermd/); assert.match((await een("d4")).kan.weg.niet, /andere Eigen Cloud/); assert.match((await een("k1")).kan.weg.niet, /in je account bij Proef/);
@@ -181,7 +181,7 @@ test("groter maken: de keuzes met prijs, en het plan dat daarna loopt", async ()
   const w = JSON.parse(getSetting("plaats_werk")!), j = db.prepare("SELECT type, params FROM cluster_jobs").all() as { type: string; params: string }[];
   assert.partialDeepStrictEqual(w, { fase: "bij", weg: ["n1"], bedrag: 15, groter: true, naam: "n1", servers: [{ size: "groot", nodeId: null }], vorige: [{ size: "klein", nodeId: "n1" }] });
   assert.deepEqual(j.map((x) => x.type), ["spawn"]); assert.partialDeepStrictEqual(JSON.parse(j[0].params), { kind: "data", provider: "proef", region: "a", size: "groot" });
-  assert.equal(JSON.parse(getSetting("plaats_voorkeur")!).zelf, false, "anders maakt je cloud hem vanzelf weer kleiner"); assert.equal(getSetting("plaats_basis"), "");
+  assert.equal(JSON.parse(getSetting("plaats_voorkeur")!).zelf, true, "de rest van de cloud blijft doen wat hij koos"); assert.equal(JSON.parse(getSetting("plaats_maat")!).n1.size, "groot", "deze maat blijft voor deze server staan"); assert.equal(getSetting("plaats_basis"), "");
   assert.equal((await doe({})).code, 409, "er loopt er al een");
   // De nieuwe staat er: die krijgt de naam. Stop je alsnog, dan houdt de oude hem.
   nodes.push(rij("n5", "s5", { size: "groot" })); db.prepare("UPDATE cluster_jobs SET status = 'done', state = ?").run(JSON.stringify({ nodeId: "n5" })); await profielRonde(svc);
