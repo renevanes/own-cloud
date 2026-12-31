@@ -75,7 +75,13 @@ export const PUNTEN: Punt[] = [
       { ok: echtGeld(ctx), tekst: "Mollie staat op echte betalingen" },
       { ok: telt(ctx, `SELECT COUNT(*) AS n FROM orders o JOIN steps t ON t.order_id = o.id AND t.id = 'ready' AND t.state = 'done' WHERE o.paid_at IS NOT NULL AND ${PROEF}`), tekst: "Een proefbestelling is betaald en de cloud was klaar" },
       { ok: telt(ctx, `SELECT COUNT(*) AS n FROM orders o WHERE o.paid_at IS NOT NULL AND o.status = 'cancelled' AND ${PROEF}`), tekst: "Een proefbestelling is opgezegd" },
-      { ok: telt(ctx, `SELECT COUNT(*) AS n FROM refunds r JOIN orders o ON o.id = r.order_id WHERE ${PROEF}`), tekst: "Een proefbestelling is terugbetaald" },
+      { ok: telt(ctx, `SELECT COUNT(*) AS n FROM orders o
+          JOIN steps t ON t.order_id = o.id AND t.id = 'ready' AND t.state = 'done'
+          JOIN payments p ON p.order_id = o.id AND p.id = o.mollie_payment_id AND p.status = 'paid'
+          WHERE ${PROEF} AND o.status = 'cancelled' AND o.paid_at IS NOT NULL AND CAST(p.amount AS REAL) > 0
+            AND CAST(ROUND(CAST(p.amount AS REAL) * 100) AS INTEGER) = (
+              SELECT SUM(CAST(ROUND(CAST(r.amount AS REAL) * 100) AS INTEGER)) FROM refunds r
+              WHERE r.order_id = o.id AND r.payment_id = p.id AND r.status = 'refunded')`), tekst: "Dezelfde proefbestelling is volledig terugbetaald" },
     ] },
   { id: "mail", titel: "Mail komt aan", uitleg: "Stuur vanuit een klantcloud een mail naar Gmail en naar Outlook. Kijk of hij in het gewone postvak staat, en antwoord terug.",
     feiten: (ctx) => [{ ok: !!ctx.cfg.smtpUrl, tekst: "De Dienst kan zelf mail versturen" }] },

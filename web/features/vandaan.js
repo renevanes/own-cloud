@@ -1,3 +1,4 @@
+import { overstap } from "/shared/overstap.js";
 import { icoon } from "/shared/iconen.js";
 
 /**
@@ -39,7 +40,7 @@ export function createVandaan({ api, esc, section, metTerugknop }, delen) {
   const watVan = (d) => (d.id === "google" && knop ? [...d.wat.slice(0, 2), { ...DAV, sub: "Je logt alleen in bij Google." }, ...d.wat.slice(2)] : d.id === "microsoft" && eigenaar ? [...d.wat, BEDRIJF] : d.wat);
   const van = (d) => (d.bij ? gekoppeld.filter((k) => d.bij.test(k.dienst)) : []);
   function teken() {
-    root.innerHTML = `<header class="sec-head"><h2>Waar kom je vandaan?</h2><p class="muted">Kies een dienst en zie wat er mee kan. Daar verandert er niets.</p></header>
+    root.innerHTML = `<header class="sec-head"><h2>Waar kom je vandaan?</h2><p class="muted">Kies een dienst en zie wat er mee kan. Daar verandert er niets.</p><button type="button" class="ghost" data-controle>Overstapcentrum</button></header>
       <ul class="meer-group">${DIENSTEN.map((d) => rij(`data-van="${d.id}"`, d.icoon, d.naam, van(d).length ? `Gekoppeld: ${van(d).map((k) => k.naam).join(" · ")}` : stand(d))).join("")}</ul>`;
   }
   function open(d) {
@@ -54,7 +55,7 @@ export function createVandaan({ api, esc, section, metTerugknop }, delen) {
     }; });
     dlg.showModal(); metTerugknop(dlg);
   }
-  root.onclick = (e) => { const b = e.target.closest("[data-van]"); if (b) open(DIENSTEN.find((d) => d.id === b.dataset.van)); };
+  root.onclick = (e) => { if (e.target.closest("[data-controle]")) return overstap({ api, esc, metTerugknop }, dlg, eigenaar); const b = e.target.closest("[data-van]"); if (b) open(DIENSTEN.find((d) => d.id === b.dataset.van)); };
   return { show: async (naam) => {
     if (naam !== "vandaan") return; teken();
     try { const r = await api("/api/koppelingen"); gekoppeld = r.koppelingen; eigenaar = r.eigenaar; nogNiet = new Set(r.diensten.filter((d) => d.app && !d.zelfde).map((d) => d.id)); knop = r.diensten.some((d) => d.id === "google-agenda" && d.knop); teken(); } catch { /* zonder dit werkt de rest ook */ }

@@ -30,7 +30,7 @@ COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/models ./models
 COPY --from=build /app/hulp ./hulp
-COPY package.json LICENSE ./
+COPY package.json LICENSE changelog.json ./
 # De AI-motor voor de assistent (motor/LEESMIJ.md); het model zelf haalt de server pas op als je hem aanzet
 COPY motor ./motor
 # Spraak naar tekst (spraak/LEESMIJ.md)

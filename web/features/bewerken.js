@@ -1,3 +1,4 @@
+import { vak } from "/shared/vak.js";
 import { icoon } from "/shared/iconen.js";
 import { beeldVraag, bladVraag, invoegVraag, tabelVraag } from "/shared/bewerkvragen.js";
 
@@ -5,18 +6,57 @@ import { beeldVraag, bladVraag, invoegVraag, tabelVraag } from "/shared/bewerkvr
  * Word, Excel en tekst bekijken en bewerken in het venster van Bestanden. Bewaren gebeurt pas als je op Opslaan tikt; heeft iemand
  * anders het bestand intussen gewijzigd, dan kun je jouw versie als kopie bewaren (src/bestanden/bewerken.ts).
  */
-const WORD = /\.docx$/i, BLAD = /\.xls[xm]$/i, TEKST = /\.(txt|md|csv|log|ini|json|ya?ml)$/i, SOORT = { document: ".docx", rekenblad: ".xlsx", tekst: ".txt" };
+const DIAS = /\.pptx$/i, WORD = /\.docx$/i, BLAD = /\.xls[xm]$/i, TEKST = /\.(txt|md|csv|log|ini|json|ya?ml)$/i, SOORT = { document: ".docx", rekenblad: ".xlsx", tekst: ".txt" };
 
 export function createBewerken({ api, esc, me, viewer, sluit, klaar }) {
   const $ = (s, el = viewer) => el.querySelector(s), knop = $("[data-bewerk]");
   let nu = null; // { f, box, basis, bezig (aan het bewerken), vuil, blob(), begin() }
 
-  const kan = (f) => WORD.test(f.naam) || BLAD.test(f.naam) || (TEKST.test(f.naam) && f.grootte < 1e6);
+  const kan = (f) => WORD.test(f.naam) || BLAD.test(f.naam) || DIAS.test(f.naam) || (TEKST.test(f.naam) && f.grootte < 1e6);
   const vuil = () => { if (!nu) return; nu.vuil = true; nu.telt = (nu.telt ?? 0) + 1; knop.disabled = false; knop.textContent = "Opslaan"; };
   function stop() { nu?.weg?.(); nu = null; knop.hidden = true; knop.disabled = false; knop.className = "ghost"; }
   function bericht(tekst, fout = false) {
     if (!nu) return; nu.box.querySelector(".bewerk-bericht")?.remove(); if (!tekst) return;
     const p = document.createElement("p"); p.className = `bewerk-bericht${fout ? " error" : ""}`; p.setAttribute("role", fout ? "alert" : "status"); p.textContent = tekst; nu.box.prepend(p);
+  }
+
+  // Een versie op dit apparaat blijft aan de originele serverversie gekoppeld. Ook na
+  // opnieuw openen blijft de bestaande controle op gelijktijdige wijzigingen gelden.
+  const LADE = "eigen-private-concepten";
+  const adres = (m) => `/concept/${me()?.id}/${m.f.id}`;
+  async function wisConcept(m) {
+    if (!m.concept) return;
+    try {
+      const v = await vak(LADE), r = await v.match(adres(m));
+      if (r?.headers.get("X-Concept") === m.concept) await v.delete(adres(m));
+      m.concept = null;
+    } catch { /* De cloudversie is al veilig opgeslagen. */ }
+  }
+  async function herstel(m) {
+    if (!globalThis.caches || !await caches.has(LADE)) return;
+    const v = await vak(LADE), r = await v.match(adres(m));
+    if (!r || !r.headers.get("X-Basis") || nu !== m) return;
+    const keuze = await vraag("Concept op dit apparaat", "Dit bestand is op dit apparaat bewerkt. Je kunt het concept openen en opnieuw proberen op te slaan.", [["wis", "Concept verwijderen", "ghost danger"], ["", "Cloudversie bekijken", "ghost"], ["open", "Concept openen", "primary"]]);
+    if (nu !== m) return;
+    if (keuze === "wis") { m.concept = r.headers.get("X-Concept"); await wisConcept(m); }
+    if (keuze !== "open") return;
+    const bytes = await r.arrayBuffer();
+    m.basis = r.headers.get("X-Basis"); m.concept = r.headers.get("X-Concept");
+    return bytes;
+  }
+  async function lokaal(m) {
+    const stand = m.telt;
+    try {
+      const b = await m.blob(), v = await vak(LADE), id = crypto.randomUUID();
+      if (nu !== m) return;
+      const oud = await v.match(adres(m));
+      if (oud && oud.headers.get("X-Concept") !== m.concept) throw new Error("Er staat al een ander concept op dit apparaat.");
+      await v.put(adres(m), new Response(b, { headers: { "X-Basis": m.basis, "X-Concept": id } }));
+      m.concept = id;
+      if (nu !== m) return;
+      if (m.telt === stand) { m.vuil = false; sluit(); }
+      else bericht("Je hebt intussen verder getypt. Bewaar ook je laatste wijzigingen.");
+    } catch (e) { if (nu === m) bericht(e.message, true); }
   }
 
   /** Geeft false als het beter zoals vroeger getoond kan worden. */
@@ -28,9 +68,11 @@ export function createBewerken({ api, esc, me, viewer, sluit, klaar }) {
       if (r && !r.ok && r.status !== 404) throw new Error((await r.json().catch(() => ({}))).error || "Dit bestand kon niet worden opgehaald.");
       const schrijven = r?.ok && r.headers.get("X-Schrijven") === "1"; if (!r?.ok) r = f.data ? new Response(f.data) : await fetch(lezen);
       if (!r.ok) throw new Error("Dit bestand kon niet worden opgehaald.");
-      mijn.basis = r.headers.get("X-Versie"); const inhoud = await r.arrayBuffer(); if (!nog()) return true;
-      await (WORD.test(f.naam) ? word : BLAD.test(f.naam) ? blad : tekst)(mijn, inhoud); if (!nog()) { mijn.weg?.(); return true; }
-      if (schrijven && mijn.begin) { knop.hidden = false; knop.textContent = "Bewerken"; knop.onclick = tik; if (meteen) begin(); }
+      mijn.basis = r.headers.get("X-Versie");
+      const concept = schrijven && mijn.basis ? await herstel(mijn).catch(() => null) : null;
+      const inhoud = concept ?? await r.arrayBuffer(); if (!nog()) return true;
+      await (WORD.test(f.naam) ? word : BLAD.test(f.naam) ? blad : DIAS.test(f.naam) ? dias : tekst)(mijn, inhoud); if (!nog()) { mijn.weg?.(); return true; }
+      if (schrijven && mijn.begin) { knop.hidden = false; knop.textContent = "Bewerken"; knop.onclick = tik; if (concept) { begin(); vuil(); } else if (meteen) begin(); }
     } catch (e) {
       if (!nog()) return true;
       mijn.weg?.(); mijn.weg = null;
@@ -41,6 +83,11 @@ export function createBewerken({ api, esc, me, viewer, sluit, klaar }) {
   const begin = () => { nu.bezig = true; knop.className = "primary"; knop.textContent = "Opslaan"; knop.disabled = true; nu.box.classList.add("bezig"); nu.begin(); };
   const tik = () => (nu.bezig ? bewaar() : begin());
 
+  async function dias(mijn, inhoud) {
+    const { presentatie } = await import("/shared/presentatie.js");
+    await presentatie(mijn, inhoud, vuil);
+  }
+
   async function bewaar() {
     const mijn = nu; if (!mijn || mijn.loopt) return false; const stand = mijn.telt;
     mijn.loopt = true; knop.disabled = true; knop.textContent = "Bewaren…"; bericht("");
@@ -50,10 +97,13 @@ export function createBewerken({ api, esc, me, viewer, sluit, klaar }) {
       catch (e) {
         if (e.status === 409) { if (await kopie(mijn, b)) return true; throw new Error("Nog niet opgeslagen."); }
         // Het staat er, alleen loopt de tweede kopie nog. Nog eens opslaan geeft dan dezelfde inhoud, en dat mag.
+        if ((!e.status || e.status === 503) && nu === mijn && mijn.basis && await vraag("Geen verbinding met je cloud", "Bewaar een concept op dit apparaat. Open het bestand opnieuw zodra je verbinding hebt en kies dan Opslaan. Bij uitloggen verdwijnt het concept.", [["", "Verder bewerken", "ghost"], ["lokaal", "Concept bewaren", "primary"]]) === "lokaal") {
+          await lokaal(mijn); return false;
+        }
         throw e.status ? e : new Error("Geen verbinding met je cloud. Je wijzigingen staan nog hier; probeer het zo weer.");
       }
       mijn.basis = r.versie; Object.assign(mijn.f, { grootte: r.grootte, gewijzigd: r.gewijzigd });
-      if (mijn.telt === stand) mijn.vuil = false;
+      if (mijn.telt === stand) { mijn.vuil = false; await wisConcept(mijn); }
       if (nu === mijn) knop.textContent = mijn.vuil ? "Opslaan" : "Opgeslagen"; klaar(); return true;
     } catch (e) { if (nu === mijn) { bericht(e.message, true); knop.textContent = "Opslaan"; } return false; }
     finally { mijn.loopt = false; if (nu === mijn) knop.disabled = !mijn.vuil; }
@@ -70,7 +120,7 @@ export function createBewerken({ api, esc, me, viewer, sluit, klaar }) {
     if (await vraag("Intussen gewijzigd", "Iemand anders, of jij op een ander apparaat, heeft dit bestand gewijzigd sinds je het opende. Bewaar jouw versie als kopie, dan raakt er niets kwijt.", [["", "Verder bewerken", "ghost"], ["ja", "Bewaar als kopie", "primary"]]) !== "ja") return false;
     const punt = mijn.f.naam.lastIndexOf("."), naam = `${mijn.f.naam.slice(0, punt)} (mijn versie)${mijn.f.naam.slice(punt)}`, fd = new FormData(); fd.append("file", b, naam);
     const [r] = await api(`/api/bestanden/upload${mijn.f.map ? `?map=${mijn.f.map}` : ""}`, { method: "POST", body: fd }); if (r?.fout) throw new Error(r.fout);
-    mijn.vuil = false; klaar(); sluit(); return true;
+    mijn.vuil = false; await wisConcept(mijn); klaar(); if (nu === mijn) sluit(); return true;
   }
   /** Terug of sluiten terwijl er iets niet bewaard is: eerst vragen. */
   function houTegen() {

@@ -1,0 +1,22 @@
+{
+ "De meeste ruimte gaat op aan {0} ({1}). Het hardst groeide in {2}: {3} ({4} erbij).": "Most space goes to {0} ({1}). Grew the most in {2}: {3} ({4} more).",
+ "de applicatie zelf": "the application itself",
+ "oude databases": "old databases",
+ "bestanden van een overstap": "files from a move",
+ "de virusscanner": "the virus scanner",
+ "de kluis": "the vault",
+ "resten die weg kunnen": "leftovers that can go",
+ "tijdelijke bestanden": "temporary files",
+ "back-ups van andere apps": "backups of other apps",
+ "overige bestanden": "other files",
+ "de database": "the database",
+ "prullenbak en spam": "trash and spam",
+ "het systeem van de server": "the server's system",
+ "één dag": "one day",
+ "De meeste ruimte gaat op aan {0} ({1}).": "Most space goes to {0} ({1}).",
+ "bijlagen bij mail": "mail attachments",
+ "foto's": "photos",
+ "video's": "videos",
+ "mail": "mail",
+ "bestanden": "files"
+}

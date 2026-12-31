@@ -33,7 +33,7 @@ export function opgehaald(id: string): boolean {
 
 /** Is dit bericht bij het ophalen langs geweest? Het archief gaat van nieuw naar oud, vanaf de gekozen dag. */
 const langs = (s: BoxState | undefined, geldig: boolean, uid: number, datum: number) =>
-  !!s && geldig && uid <= s.lastUid && uid >= (s.lowUid ?? 1) && datum >= (s.since ?? -Infinity);
+  !!s && geldig && uid <= s.lastUid && (uid >= (s.lowUid ?? 1) && datum >= (s.since ?? -Infinity) || s.tot !== undefined && datum >= s.tot);
 
 async function loop(client: ImapFlow, path: string, elk: (uidGeldigheid: string, uid: number, datum: number, bytes: number) => void) {
   const lock = await client.getMailboxLock(path, { readOnly: true });

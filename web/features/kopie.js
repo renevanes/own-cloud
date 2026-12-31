@@ -1,9 +1,12 @@
+import { vanDagen } from "/shared/periode.js";
+import { periodeKeuze } from "/shared/periodekeuze.js";
 import { foldSections } from "./fold.js";
 
-/** De periodes om uit te kiezen (dagen; 0 = alles). Klein beginnen is de standaard. */
-export const PERIODS = [[30, "Laatste 30 dagen"], [365, "Laatste jaar"], [0, "Alles"]];
-export const periodOptions = (days) => (PERIODS.some(([d]) => d === days) ? PERIODS : [[days, `Laatste ${days} dagen`], ...PERIODS])
-  .map(([d, label]) => `<option value="${d}"${d === days ? " selected" : ""}>${label}</option>`).join("");
+/** Hoe ver terug voor een postvak dat al verbonden is. Een server van voor de eigen periodes noemt alleen `days`. */
+export const bronPeriode = (plek, s, { api, folder, nieuw, eigen = s.periode !== undefined }) => periodeKeuze(plek, {
+  periode: s.periode ?? vanDagen(s.days), eigen, since: nieuw ? undefined : s.since,
+  schat: (keuze) => api(`/api/mail-kopie/${s.id}/schatting`, { method: "POST", body: { ...keuze, folder: folder() } }),
+});
 export const mapNaam = (path) => (path.toUpperCase() === "INBOX" ? "Inbox" : path);
 
 /** Wat je bij deze aanbieder moet invullen om te verbinden. */
@@ -52,8 +55,8 @@ export function createKopie({ api, esc, section, postvakken, houdBij }) {
   const card = (s) => `<h3 data-state="${esc(word(s))}">${esc(s.address)}</h3>
     <form class="form narrow-form" data-source="${s.id}">
       <div data-status role="status">${status(s)}</div>
-      <div class="row"><label>Hoe ver terug<select name="days">${periodOptions(s.days)}</select></label>
-      <label>Welke map<select name="folder"><option value="">Alle mappen</option>${s.folders.map((f) => `<option value="${esc(f)}"${f === s.folder ? " selected" : ""}>${esc(mapNaam(f))}</option>`).join("")}</select></label></div>
+      <div data-periode></div>
+      <label>Welke map<select name="folder"><option value="">Alle mappen</option>${s.folders.map((f) => `<option value="${esc(f)}"${f === s.folder ? " selected" : ""}>${esc(mapNaam(f))}</option>`).join("")}</select></label>
       <label class="check"><input type="checkbox" name="apart" ${s.apart || !s.on && !s.status.imported ? "checked" : ""}> In een eigen postvak, naast je andere mail</label>
       ${s.provider === "microsoft" ? "" : `<details class="ww"${s.status.error || !s.login ? " open" : ""}><summary>Wachtwoord wijzigen</summary><label>Nieuw wachtwoord<input name="password" type="password" autocomplete="new-password"></label></details>`}
       <p class="error" role="alert"></p>
@@ -109,8 +112,9 @@ export function createKopie({ api, esc, section, postvakken, houdBij }) {
 
   function wire(form) {
     const id = form.dataset.source, s0 = source(id), f = form.elements, patch = (body) => api(`/api/mail-kopie/${id}`, { method: "PATCH", body });
+    const periode = bronPeriode(form.querySelector("[data-periode]"), s0, { api, folder: () => f.folder.value, nieuw: !s0.status.imported }); f.folder.addEventListener("change", periode.opnieuw);
     form.onsubmit = (e) => { e.preventDefault(); run(form, async () => {
-      data = await patch({ on: true, ...(s0.once && s0.status.finished ? { once: false } : {}), days: Number(f.days.value), folder: f.folder.value, apart: f.apart.checked, password: f.password?.value || undefined });
+      data = await patch({ on: true, ...(s0.once && s0.status.finished ? { once: false } : {}), ...periode.waarde(), folder: f.folder.value, apart: f.apart.checked, password: f.password?.value || undefined });
       postvakken.load();
       render("Opgeslagen. Het kopiëren gaat vanzelf door, ook als je dit scherm sluit.");
     }); };

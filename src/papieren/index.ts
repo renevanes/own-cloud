@@ -52,9 +52,9 @@ registreerOnderdeel({ id: DEEL, naam: "Papieren", uitleg: "Je contracten, poliss
 registreerSoort({ id: "taken.papier", onderdeel: "taken", deel: DEEL, naam: "Een papier vraagt aandacht", uitleg: "Een contract dat je op tijd moet opzeggen, of een garantie of rekening die afloopt.", standaard: { telefoon: false, computer: false, belang: "stil" }, direct: true });
 registreerVertrek({ id: DEEL, naam: "Papieren", tabellen: ["papieren"] });
 registreerVertrek({ id: "papieren-eigen", naam: "Wat Papieren van je leerde", eigen: true, tabellen: ["papier_gezien", "papier_leer"], wissen: wisKeuzes });
-zoekbron({ soort: DEEL, titel: "Papieren", icoon: "archief", zoek(me, woorden, hoeveel, vanaf) {
+zoekbron({ soort: DEEL, titel: "Papieren", icoon: "archief", zoek(me, woorden, hoeveel, vanaf, k) {
   if (!onderdeelAan(DEEL, me) || runtime.featureMissing(PAPIEREN_FEATURE)) return { totaal: 0, items: [] };
-  const r = lijst(me, { q: woorden.join(" "), sorteer: "nieuw", aantal: hoeveel, vanaf }, (s) => soortNaam(me, s));
+  const r = lijst(me, { q: woorden.join(" "), omgeving: k.omgeving, sorteer: "nieuw", aantal: hoeveel, vanaf }, (s) => soortNaam(me, s));
   return { totaal: r.totaal, items: r.items.map((p) => ({ id: p.id, titel: p.titel || soortNaam(me, p.soort), sub: p.afzender, datum: p.datum ? Date.parse(`${p.datum}T12:00:00Z`) : undefined, naar: `#deel/${DEEL}/${p.id}` })) };
 } });
 

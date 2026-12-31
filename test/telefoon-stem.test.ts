@@ -49,7 +49,8 @@ test("de lijn: een vraag gaat meteen mee, het antwoord met de volgende, en een d
 });
 
 after(ruimOp);
-const meedoen = async (n: Net, id: string | null, ms = 9000) => { for (const tot = Date.now() + ms; Date.now() < tot; await wacht(20)) { const l = n.leiders()[0]; if (l && l.raft.stemtTelefoon === id && !l.raft.wisselt) return l; } throw new Error(`${n.naam}: ${id ?? "geen telefoon"} stemt niet mee`); };
+/** Ook de reserve moet het gehoord hebben: is de telefoon sneller dan de reserve en valt de leider precies dan uit, dan weet de reserve nog niet dat hij mag overnemen. */
+const meedoen = async (n: Net, id: string | null, ms = 9000) => { for (const tot = Date.now() + ms; Date.now() < tot; await wacht(20)) { const l = n.leiders()[0]; if (l && !l.raft.wisselt && n.register.every((s) => !s.aan || s.raft.stemtTelefoon === id)) return l; } throw new Error(`${n.naam}: ${id ?? "geen telefoon"} stemt niet mee`); };
 
 describe("echte verkiezingen met een telefoon", { concurrency: true }, () => {
 test("de reserve neemt het over met de stem van de telefoon, en daarna werkt alles door", async () => {
@@ -76,7 +77,8 @@ test("raken de servers elkaar kwijt terwijl de telefoon beide bereikt, dan blijf
 });
 
 test("in rust wordt de telefoon bijna niet gestoord", async () => {
-  const n = new Net("tel-rust"); await n.erbij("a"); await n.erbij("b"); const tel = new Telefoon(n, "t"); tel.start(); await n.leider(); await meedoen(n, "t"); await wacht(500);
+  // Hapert de machine even, dan is de reserve stil en hoort de telefoon iets te merken. Met de snelle tijden was dat al na 267 ms (30-12-2026 in de CI), met de echte na 1,3 seconde.
+  const n = new Net("tel-rust", { ...GEWOON, lease: 4000, sticky: 6000, electionMin: 7000, electionMax: 10000 }); await n.erbij("a"); await n.erbij("b"); const tel = new Telefoon(n, "t"); tel.start(); await n.leider(); await meedoen(n, "t"); await wacht(500);
   const begin = tel.gevraagd; await wacht(4000); assert.ok(tel.gevraagd - begin <= 1, `${tel.gevraagd - begin} vragen in rust`);
 });
 

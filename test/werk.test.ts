@@ -113,6 +113,21 @@ test("uren overnemen uit agenda en taken, elk maar één keer", async () => {
   assert.equal((await call("GET", "/api/uren/voorstellen?van=2020-01-01&tot=2026-01-01")).statusCode, 400);
 });
 
+test("Jira boekt per gebruiker, site en werkregel maar één keer en houdt rekening met de afspraak", async () => {
+  const k = await klant({ tarief: 9000 }), p = await doe("POST", `/api/klanten/${k.id}/projecten`, { naam: "Beheer", tarief: 11000 });
+  await doe("POST", `/api/klanten/${k.id}/afspraken`, { soort: "maand", naam: "Basis", minuten: 60, begin: "2026-03-01", bedrag: 15000 });
+  const url = "/api/uren/jira", item = { id: "123", dag: "2026-03-03", tekst: "ABC-3", minuten: 60 };
+  const body = { klant: k.id, project: p.id, site: "support", proef: false, items: [item, item, { ...item, id: "124", dag: "2026-03-04" }] };
+  assert.equal((await doe("POST", url, { ...body, proef: true })).minuten, 120);
+  assert.equal((await call("POST", url, body, lid)).statusCode, 404);
+  assert.equal((await call("POST", url, { ...body, items: [item, { ...item, dag: "2026-02-31" }] })).statusCode, 400);
+  assert.equal((await doe("GET", "/api/uren")).totaal, 0);
+  assert.equal((await doe("POST", url, body)).overgeslagen, 1);
+  assert.equal((await doe("POST", url, body)).overgeslagen, 3);
+  const { items } = await doe("GET", "/api/uren");
+  assert.equal(items.length, 2); assert.ok(items[1].afspraak); assert.equal(items[0].afspraak, null); assert.equal(items[0].bedrag, 11000);
+});
+
 test("stopwatch: loopt door, is bij te stellen en rondt af", async () => {
   const k = await klant(), nu = Date.now();
   assert.equal((await call("POST", "/api/uren/klok/stop", {})).statusCode, 409);

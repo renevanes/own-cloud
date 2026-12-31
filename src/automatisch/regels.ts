@@ -24,7 +24,7 @@ export const fout = (tekst: string, statusCode = 400) => Object.assign(new Error
 registreerVertrek({ id: "automatisch", naam: "Automatisch", tabellen: ["automatisch", "automatisch_rij", "automatisch_gedaan"], eigen: true });
 
 export type Als =
-  | { soort: "mail"; voorwaarden: Condition[] }
+  | { soort: "mail"; eenVan?: boolean; wacht?: number; akkoord?: boolean; voorwaarden: Condition[] }
   | { soort: "bestand"; map?: string; naam?: string }
   | { soort: "taak"; lijst?: number | null; naam?: string }
   | { soort: "afspraak"; wanneer: "voor" | "na"; minuten: number; naam?: string }
@@ -45,7 +45,7 @@ export interface Regel { id: string; user_id: number; naam: string; als: Als; da
 const boolean = { type: "boolean" }, lijst = { type: ["integer", "null"], minimum: 1 }, tekst = (max: number) => ({ ...string(max), minLength: 1 });
 const soort = (s: string) => ({ type: "string", enum: [s] });
 export const alsSchema = { oneOf: [
-  object({ soort: soort("mail"), voorwaarden: { ...list(object({ field: { enum: FIELDS }, pattern: tekst(200) }, ["field", "pattern"]), 10), minItems: 1 } }, ["soort", "voorwaarden"]),
+  object({ soort: soort("mail"), eenVan: boolean, wacht: integer(0, 10080), akkoord: boolean, voorwaarden: { ...list(object({ field: { enum: FIELDS }, pattern: tekst(200) }, ["field", "pattern"]), 10), minItems: 1 } }, ["soort", "voorwaarden"]),
   object({ soort: soort("bestand"), map: string(500), naam: string(200) }, ["soort"]),
   object({ soort: soort("taak"), lijst, naam: string(200) }, ["soort"]),
   object({ soort: soort("afspraak"), wanneer: { enum: ["voor", "na"] }, minuten: integer(0, 20_160), naam: string(200) }, ["soort", "wanneer", "minuten"]),
@@ -71,6 +71,8 @@ export const actief = (soorten: Als["soort"]) => (db.prepare("SELECT * FROM auto
 export type Invoer = { naam: string; als: Als; dan: Dan[] };
 /** Wat het schema niet kan zeggen: past het bij elkaar, en is er iets om op te letten? */
 export function controleerAls(userId: number, als: Als) {
+  if (als.soort === "mail" && (als.eenVan || als.wacht || als.akkoord) && runtime.featureMissing("automatisch-mail-v2"))
+    throw fout("Je servers worden nog bijgewerkt. Dit kan zodra alle dataservers de nieuwste versie draaien.", 409);
   if (als.soort === "mail" && als.voorwaarden.some((v) => v.field !== "attachment" && !v.pattern.trim())) throw fout("Vul in op welke mail de regel let");
   if (als.soort === "bestand" && !als.map?.trim() && !als.naam?.trim()) throw fout("Kies een map of een woord in de naam");
   if (als.soort === "tijd" && ((als.elke === "week" && !(als.dag! >= 0 && als.dag! <= 6)) || (als.elke === "maand" && !(als.dag! >= 1)))) throw fout("Kies een dag");
@@ -79,7 +81,7 @@ export function controleerAls(userId: number, als: Als) {
 function eigenLijst(userId: number, id?: number | null) {
   if (id && !db.prepare("SELECT 1 FROM task_lists WHERE id = ? AND user_id = ?").get(id, userId)) throw fout("Kies een eigen takenlijst");
 }
-function controleer(userId: number, i: Invoer) {
+export function controleer(userId: number, i: Invoer) {
   controleerAls(userId, i.als);
   for (const d of i.dan) {
     if (d.soort === "bijlagen" && i.als.soort !== "mail") throw fout("Bijlagen bewaren kan alleen bij mail");

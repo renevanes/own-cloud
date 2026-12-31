@@ -9,12 +9,16 @@ import { volgTooltips } from "./tooltip.js";
 
 /** Van boven naar beneden: de eerste die past wint. Bijzondere woorden staan dus boven algemene. */
 const REGELS = [
+  ["bestand", /^(sjabloon lezen|maandstaat)$/],
+  ["klok", /^uren uit jira$/],
+  ["wissel", /^vergelijken$/],
   ["klok", /^(wel|niet meer) onthouden$/],
+  ["ster", /^(wat (is|was) er nieuw|wat verandert er|wat er zou veranderen|what(’|')?s new|what (is|was) new|what changes|what would change)/],
   ["taken", /^klussen( en collectief)?$/],
   ["personen", /^(collectief|aan al mijn klanten)$/],
   ["plus", /^lid worden$/],
   ["sluit", /^niet meer doen$/],
-  ["map-in", /^(verplaatsen|een hele omgeving verplaatsen)$/],
+  ["map-in", /^(nu verplaatsen|move now|verplaatsen|een hele omgeving verplaatsen)$/],
   ["herhaal", /^(herstarten|nu proberen)$/],
   ["vergroot", /^inzoomen$/],
   ["notitie", /^als notitie$/],

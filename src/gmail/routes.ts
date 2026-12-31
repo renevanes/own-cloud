@@ -2,7 +2,8 @@ import type { FastifyInstance } from "fastify";
 import { gaVerder } from "../druk.js";
 import { requireOwner } from "../auth.js";
 import { db, getSetting, setSetting } from "../db.js";
-import { sinceDays } from "../mail/ophalen.js";
+import { kiesPeriode, periodeVan, type PeriodeVraag } from "../mail/periode.js";
+import { schatGmail } from "../mail/schatting.js";
 import { maakPostvak } from "../postvakken/routes.js";
 import { postvakVoor } from "../postvakken/toegang.js";
 import { OWNER_ID } from "../users.js";
@@ -24,22 +25,19 @@ interface PutBody {
   apart?: boolean;
   copySent?: boolean;
   copyToInbox?: boolean;
-  scope?: { days: number; label: string };
+  scope?: Keuze;
 }
+type Keuze = PeriodeVraag & { label: string };
 
-/** De keuze uit het scherm; de begindag schuift niet mee zolang je dezelfde periode houdt. */
-function chosenScope(b: { days: number; label: string }, cur: GmailScope): GmailScope {
-  const label = b.label.trim();
-  if (cur.days === b.days) return { ...cur, label };
-  return { days: b.days, since: b.days ? sinceDays(b.days) : null, label };
-}
+const chosenScope = (b: Keuze, cur: GmailScope): GmailScope => ({ ...kiesPeriode(b, cur), label: b.label.trim() });
 
 function view() {
   const c = gmailConfig();
   // Nog nooit gekozen en nog niets opgehaald: stel voor om klein te beginnen.
   const fresh = getSetting("gmail_scope") === undefined && getSetting("gmail_imap_state") === undefined && c.mode !== "naast";
+  const scope: GmailScope = fresh ? { days: START_DAYS, since: null, label: "" } : c.scope;
   return {
-    scope: fresh ? { days: START_DAYS, since: null, label: "" } : c.scope,
+    scope: { days: scope.days, since: scope.since, label: scope.label, periode: periodeVan(scope) },
     mode: c.mode,
     address: c.address,
     hasPassword: !!c.password,
@@ -70,6 +68,8 @@ export function gmailRoutes(app: FastifyInstance) {
     const password = b.password ? cleanPassword(b.password) : cur.password;
     if (b.password && password.length < 8) return bad("Een app-wachtwoord van Google heeft 16 letters");
     if (mode !== "uit" && (!address || !password)) return bad("Vul je Gmail-adres en een app-wachtwoord in");
+
+    const scope = b.scope && chosenScope(b.scope, cur.scope);
 
     let calendars = cur.calendars;
     if (b.calendars !== undefined) {
@@ -112,7 +112,7 @@ export function gmailRoutes(app: FastifyInstance) {
       }
       // Een ander Gmail-adres: de voortgang van het vorige postvak telt niet.
       if (cur.address && address !== cur.address) db.prepare("DELETE FROM settings WHERE key = 'gmail_imap_state'").run();
-      if (b.scope) setSetting("gmail_scope", JSON.stringify(chosenScope(b.scope, cur.scope)));
+      if (scope) setSetting("gmail_scope", JSON.stringify(scope));
       setSetting("gmail_mode", mode);
       setSetting("gmail_address", address);
       if (password) setSetting("gmail_password", password);
@@ -133,17 +133,23 @@ export function gmailRoutes(app: FastifyInstance) {
     return view();
   });
 
-  app.post<{ Body: { address?: string; password?: string; scope?: { days: number; label: string } } }>("/api/gmail/test", async (req, reply) => {
-    const cur = gmailConfig();
-    const address = (req.body?.address || cur.address).trim().toLowerCase();
-    const password = req.body?.password ? cleanPassword(req.body.password) : cur.password;
+  const inlog = (b?: { address?: string; password?: string }, cur = gmailConfig()) => ({ cur, address: (b?.address || cur.address).trim().toLowerCase(), password: b?.password ? cleanPassword(b.password) : cur.password });
+  app.post<{ Body: { address?: string; password?: string; scope?: Keuze } }>("/api/gmail/test", async (req, reply) => {
+    const { cur, address, password } = inlog(req.body), scope = req.body?.scope ? chosenScope(req.body.scope, cur.scope) : cur.scope;
     if (!address || !EMAIL.test(address)) return reply.code(400).send({ error: "Vul eerst je Gmail-adres in" });
     if (!password) return reply.code(400).send({ error: "Vul eerst een app-wachtwoord in" });
     try {
-      return await testConnection(address, password, req.body?.scope ? chosenScope(req.body.scope, cur.scope) : cur.scope);
+      return await testConnection(address, password, scope);
     } catch (e) {
       return reply.code(400).send({ ok: false, error: friendlyError(e) });
     }
+  });
+
+  /** Hoeveel mail een periode oplevert, voordat je hem kiest. */
+  app.post<{ Body: { address?: string; password?: string; scope: Keuze } }>("/api/gmail/schatting", async (req, reply) => {
+    const { cur, address, password } = inlog(req.body), scope = chosenScope(req.body.scope, cur.scope);
+    if (!EMAIL.test(address) || !password) return reply.code(400).send({ error: "Vul je Gmail-adres en een app-wachtwoord in" });
+    try { return await schatGmail(address, password, scope); } catch (e) { return reply.code((e as { statusCode?: number }).statusCode ?? 400).send({ error: friendlyError(e) }); }
   });
 
   app.post<{ Querystring: { wait?: string } }>("/api/gmail/sync", async (req, reply) => {

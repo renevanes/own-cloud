@@ -16,6 +16,7 @@
  *  - valt een versie tegen, dan kan de eigenaar terug naar een eerdere (vorige.ts), met dezelfde update-job;
  *  - alleen een echte versie komt erop (uitgave.ts). De leider kijkt dat na bij het zoeken, en elke server zelf nog eens voor hij hem ophaalt.
  */
+import { vult, vultKort, type Vult } from "../opslag/verloop.js";
 import { schijfmeter, type Ruimte } from "../schijfruimte.js";
 import fs from "node:fs";
 import os from "node:os";
@@ -44,11 +45,12 @@ import { rpc } from "./transport.js";
 import { sluitAlles, SLOTEN_FEATURE } from "../sloten.js";
 import { erbij, gedraaid, keuzes, magVersie, slotOveral, DRINGEND_LABEL, TERUG_LABEL, terugWacht, WACHT_MS } from "./vorige.js";
 import type { ClusterService, NodeRow } from "./service.js";
+import { haalNieuw } from "../watnieuw/log.js";
 
 export interface Release { version: string; image: string; caddyImage?: string | null; /** Gevonden op de rustige lijn. */ rustig?: boolean; /** Tot welke versie een cloud terug mag (vorige.ts). */ terug?: string | null; /** Wie deze versie of een oudere draait, werkt zo snel mogelijk bij (bijwerktijd.ts). */ dringend?: string | null; /** Nagekeken (uitgave.ts); null bij een eigen bouw. */ echt?: Echt | null }
 /** Hoe groot een server is, zoals hij het zelf ziet: geheugen en schijf in GB. */
 export interface Maat { cpus: number; ram: number; schijf?: number }
-export interface NodeInfo { version: string; updater: boolean; result: UpdateResult | null; features?: string[]; /** Deze scheidsrechter heeft een eigen sleutel (getuigesleutel.ts). */ eigenSleutel?: boolean; /** Bestanden die deze server nog moet ophalen. */ mist?: number; /** Daarvan nergens te vinden (kwijt.ts). */ kwijt?: number; /** Bestanden die nog alleen op deze server staan (service/eerstekopie.ts). */ alleenHier?: number; maat?: Maat; /** Bytes op de schijf van deze server. */ ruimte?: Ruimte; /** Hoe dicht de server zelf zit (hostlevel.ts). */ dicht?: number | null; /** De gegevens staan in een map met ons eigen slot (cloudinit.ts). */ slot?: boolean; /** "x64" of "arm64". */ soort?: string; /** Bijvoorbeeld "Raspberry Pi 5". */ apparaat?: string; /** Sinds wanneer de machine zelf aan staat (ms). */ aan?: number; /** Wat deze server zelf naging over de versie die hij draait (bewijs.ts). */ echt?: Bewijs; /** false: net gestart, en de database moet nog van de schijf komen (warm.ts). */ warm?: boolean }
+export interface NodeInfo { version: string; updater: boolean; result: UpdateResult | null; features?: string[]; /** Deze scheidsrechter heeft een eigen sleutel (getuigesleutel.ts). */ eigenSleutel?: boolean; /** Bestanden die deze server nog moet ophalen. */ mist?: number; /** Daarvan nergens te vinden (kwijt.ts). */ kwijt?: number; /** Bestanden die nog alleen op deze server staan (service/eerstekopie.ts). */ alleenHier?: number; maat?: Maat; /** Bytes op de schijf van deze server. */ ruimte?: Ruimte; /** Hoe dicht de server zelf zit (hostlevel.ts). */ dicht?: number | null; /** De gegevens staan in een map met ons eigen slot (cloudinit.ts). */ slot?: boolean; /** "x64" of "arm64". */ soort?: string; /** Bijvoorbeeld "Raspberry Pi 5". */ apparaat?: string; /** Sinds wanneer de machine zelf aan staat (ms). */ aan?: number; /** Wat deze server zelf naging over de versie die hij draait (bewijs.ts). */ echt?: Bewijs; /** false: net gestart, en de database moet nog van de schijf komen (warm.ts). */ warm?: boolean; /** Waar de schijf van deze server vol mee staat, voor Gezondheid (opslag/verloop.ts). */ vult?: Vult }
 
 /**
  * Wat deze versie kan, voor de andere servers. "users" = kent de tabel users en de kolom user_id (meerdere gebruikers).
@@ -57,7 +59,7 @@ export interface NodeInfo { version: string; updater: boolean; result: UpdateRes
  * Oudere servers melden geen features.
  * Deze lijst groeit niet meer: zet `FEATURES.push("onderdeel-v1")` in het bestand van je onderdeel, dan botst je voorstel niet met dat van een ander.
  */
-export const FEATURES = ["users", "schone-schijf", "overstap", "review-v1", "passkeys-v1", "push-v1", "imap-v1", "faces-v1", "foto-inhoud-v1", "fouten-v1", "bestanden-v1", "bestanden-delen-v1", "mailgemak-v1", "taken-v1", "veilig-v1", "mailregels-v2", "gasten-v1", "klantpagina-v1", "meldingen-v1", "kluis-v1", "postvakken-v1", "scannen-v1", "telefoon-login-v1", "bijlagetekst-v1", "fotos-bewerken-v1", "agenda-volgen-v1", "nieuwsbrieven-v1", "boeken-v1", "wegwerp-v1", "versies-v1", "lijstjes-delen-v1", "ontvangen-v1", "rollen-v1", "groepen-v1", "adresboeken-v1", "taken-samen-v1", "koppelingen-v1", "platform-v1", "seintjes-v1", "apps-v1", "vertrek-v1", "gebruikscijfers-v1", "domeinen-v1", "meekijken-v1", "nabestaanden-v1", "gezin-v1", "kinderen-v1", "keuken-v1", "post-verdelen-v1", "samen-plannen-v1", "bedrijfslogin-v1", "gasten-cloud-v1", "team-v1", "werk-v1", "facturen-oud-v1", "uren-samen-v1", "facturen-v1", "inkoop-v1", "geld-v1", "offertes-v1", "inkoop-websites-v1", "inkoop-overzetten-v1", "boekhouden-v1", "deling-einde-v1", "eigenaar-v1", "noodhulp-v1", "betaallink-v1", "automatisch-v1", "vragenlijsten-v1", "omgevingen-v1", "gdrive-v1", "onedrive-v1", "zaken-v1", "opslag-slim-v1", "telefooncontacten-v1", "bijhouden-v1", "opslag-bijhouden-v1", "dropbox-v1", "outlook-v1", "gdrive-delen-v1", "google-agenda-v1", "telefoonagenda-v1", "koppel-inloggen-v1", "elders-v1", "google-knop-v1", "papieren-v1", "bedrijf-over-v1", SLOTEN_FEATURE];
+export const FEATURES = ["users", "schone-schijf", "overstap", "review-v1", "passkeys-v1", "push-v1", "imap-v1", "faces-v1", "foto-inhoud-v1", "fouten-v1", "bestanden-v1", "bestanden-delen-v1", "mailgemak-v1", "taken-v1", "veilig-v1", "mailregels-v2", "gasten-v1", "klantpagina-v1", "meldingen-v1", "kluis-v1", "postvakken-v1", "scannen-v1", "telefoon-login-v1", "bijlagetekst-v1", "fotos-bewerken-v1", "agenda-volgen-v1", "nieuwsbrieven-v1", "boeken-v1", "wegwerp-v1", "versies-v1", "lijstjes-delen-v1", "ontvangen-v1", "rollen-v1", "groepen-v1", "adresboeken-v1", "taken-samen-v1", "koppelingen-v1", "platform-v1", "seintjes-v1", "apps-v1", "vertrek-v1", "gebruikscijfers-v1", "domeinen-v1", "meekijken-v1", "nabestaanden-v1", "gezin-v1", "kinderen-v1", "keuken-v1", "post-verdelen-v1", "samen-plannen-v1", "bedrijfslogin-v1", "gasten-cloud-v1", "team-v1", "werk-v1", "facturen-oud-v1", "uren-samen-v1", "facturen-v1", "inkoop-v1", "geld-v1", "offertes-v1", "inkoop-websites-v1", "inkoop-overzetten-v1", "boekhouden-v1", "deling-einde-v1", "eigenaar-v1", "noodhulp-v1", "betaallink-v1", "automatisch-v1", "automatisch-mail-v2", "vragenlijsten-v1", "omgevingen-v1", "gdrive-v1", "onedrive-v1", "zaken-v1", "opslag-slim-v1", "telefooncontacten-v1", "bijhouden-v1", "opslag-bijhouden-v1", "dropbox-v1", "outlook-v1", "gdrive-delen-v1", "google-agenda-v1", "telefoonagenda-v1", "koppel-inloggen-v1", "elders-v1", "google-knop-v1", "papieren-v1", "bedrijf-over-v1", SLOTEN_FEATURE];
 export interface UpdateResult { id: string; version: string; ok: boolean; rolledBack: boolean; saved?: boolean; error: string | null; at: number }
 export type UpdateMode = "auto" | "melden" | "uit";
 
@@ -68,7 +70,7 @@ const file = (name: string) => path.join(config.dataDir, name);
 export function localNodeInfo(): NodeInfo {
   let result: UpdateResult | null = null;
   try { result = JSON.parse(fs.readFileSync(file("update-result.json"), "utf8")); } catch { /* nog geen update gehad */ }
-  return { version: VERSION(), updater: fs.existsSync(file("updater.json")), result, features: FEATURES, maat: maat(), ruimte: schijfmeter.ruimte(config.dataDir) ?? undefined, dicht: hostLevel(), slot: eigenSlot(), soort: process.arch, apparaat: apparaat(), aan: Math.round(Date.now() - os.uptime() * 1000), echt: bewijs(config.dataDir, VERSION()), warm: isWarm() };
+  return { version: VERSION(), updater: fs.existsSync(file("updater.json")), result, features: FEATURES, maat: maat(), ruimte: schijfmeter.ruimte(config.dataDir) ?? undefined, dicht: hostLevel(), slot: eigenSlot(), soort: process.arch, apparaat: apparaat(), aan: Math.round(Date.now() - os.uptime() * 1000), echt: bewijs(config.dataDir, VERSION()), warm: isWarm(), vult: vult() };
 }
 
 export function maat(): Maat {
@@ -265,7 +267,7 @@ export async function pollNodeInfo(svc: ClusterService) {
   // Leerden we tijdens het vragen een nieuwe server kennen (leerKennen), dan houden we wat we van hem weten.
   const net = nodeInfos(svc);
   for (const n of svc.nodes("status IN ('syncing','ready')")) if (!next[n.id]?.at && net[n.id]?.at) next[n.id] = net[n.id]!;
-  const strip = (o: Record<string, { version: string; updater: boolean; result: unknown; features?: string[]; maat?: Maat; ruimte?: Ruimte; dicht?: number | null; slot?: boolean; soort?: string; echt?: Bewijs; eigenSleutel?: boolean }>) => JSON.stringify(Object.fromEntries(Object.entries(o).map(([k, v]) => [k, [v.version, v.updater, v.result, v.features ?? [], v.maat ?? null, v.ruimte ? Math.round((100 * v.ruimte.vrij) / v.ruimte.totaal) : null, v.dicht ?? null, v.slot ?? null, v.soort ?? null, v.echt ? `${v.echt.versie} ${v.echt.door}` : null, ...(v.eigenSleutel ? [1] : [])]])));
+  const strip = (o: Record<string, { version: string; updater: boolean; result: unknown; features?: string[]; maat?: Maat; ruimte?: Ruimte; dicht?: number | null; slot?: boolean; soort?: string; echt?: Bewijs; eigenSleutel?: boolean; vult?: Vult }>) => JSON.stringify(Object.fromEntries(Object.entries(o).map(([k, v]) => [k, [v.version, v.updater, v.result, v.features ?? [], v.maat ?? null, v.ruimte ? Math.round((100 * v.ruimte.vrij) / v.ruimte.totaal) : null, v.dicht ?? null, v.slot ?? null, v.soort ?? null, v.echt ? `${v.echt.versie} ${v.echt.door}` : null, ...(v.eigenSleutel ? [1] : []), ...(v.vult ? [vultKort(v.vult)] : [])]])));
   if (strip(next) !== strip(net)) setSetting(svc, "node_info", next);
   return next;
 }
@@ -296,6 +298,7 @@ export async function checkForUpdates(svc: ClusterService, opts: { force?: boole
     if (erbij) setSetting(svc, GEZIEN, erbij);
     setSetting(svc, "release_error", "");
     setSetting(svc, ONECHT, "");
+    if (rel && updateAvailable(svc)) void haalNieuw(svc.db!, rel.version, draait(svc), vanOns(rel.image)); // wat er nieuw is, voor het scherm; het bijwerken wacht er niet op
   } catch (e) {
     setSetting(svc, "release_error", e instanceof NietEcht ? "" : (e as Error).message);
     if (e instanceof NietEcht) zetOnecht(svc, e);
@@ -585,6 +588,8 @@ async function proefMislukt(svc: ClusterService, p: S, s: S, proef: Proef, job?:
 /** Eén stap van de update. Begint er iets nieuws, dan komt dat in de stand te staan (updateverloop.ts). */
 export async function updateStep(svc: ClusterService, p: S, s: S, job?: { id: string }): Promise<{ state?: S; done?: boolean; fail?: string } | void> {
   const r = await stap(svc, p, s, job);
+  // Het scherm vertelt later of een server de vorige versie terugzette. Alleen een server die niets meer zei laat dat open.
+  if (r?.fail) return { fail: r.fail, state: { ...(r.state ?? s), ...(r.teruggezet === null ? {} : { teruggezet: !!r.teruggezet }) } };
   return r?.state ? { ...r, state: noteer(s.verloop && !r.state.verloop ? { ...r.state, verloop: s.verloop } : r.state) } : r;
 }
 
@@ -597,7 +602,7 @@ async function faseNu(svc: ClusterService, n: NodeRow, info: NodeInfo | null, ve
   return lang && await vraagStand(n) === "terughalen" ? "terughalen" : "herstart";
 }
 
-async function stap(svc: ClusterService, p: S, s: S, job?: { id: string }): Promise<{ state?: S; done?: boolean; fail?: string } | void> {
+async function stap(svc: ClusterService, p: S, s: S, job?: { id: string }): Promise<{ state?: S; done?: boolean; fail?: string; teruggezet?: boolean | null } | void> {
   const db = svc.db!;
   const node = (id: string) => db.prepare("SELECT * FROM nodes WHERE id = ?").get(id) as NodeRow | undefined;
   const timeout = Number(process.env.EIGEN_UPDATE_TIMEOUT_MS ?? 20 * 60_000);
@@ -792,7 +797,7 @@ async function stap(svc: ClusterService, p: S, s: S, job?: { id: string }): Prom
     if (info && res && res.id === s.reqId && !res.ok) {
       mislukt({ version: p.version, ...(p.terug ? { terug: true } : {}), node: n.id, error: res.error, at: Date.now() });
       svc.event("update", `Bijwerken van ${n.id} naar ${p.version} mislukt: ${res.error}. De andere servers blijven op de huidige versie.`, "error");
-      return { fail: `${n.id}: ${res.error}` };
+      return { fail: `${n.id}: ${res.error}`, teruggezet: res.rolledBack };
     }
     if (info && info.version === p.version && (!s.saving || res?.id === s.reqId)) {
       if (s.saving && res?.saved) setSetting(svc, "image_tar", { version: p.version });
@@ -806,7 +811,7 @@ async function stap(svc: ClusterService, p: S, s: S, job?: { id: string }): Prom
       // Hij draait de nieuwe versie al, maar haalt zijn gegevens nog terug: dat mag langer duren.
       if (Date.now() - s.started < 6 * timeout && await vraagStand(n) === "terughalen") return;
       mislukt({ version: p.version, ...(p.terug ? { terug: true } : {}), node: n.id, error: "duurde te lang", at: Date.now() });
-      return { fail: `${n.id} kwam niet binnen ${Math.round(timeout / 60_000)} minuten terug met versie ${p.version}` };
+      return { fail: `${n.id} kwam niet binnen ${Math.round(timeout / 60_000)} minuten terug met versie ${p.version}`, teruggezet: null };
     }
     const fase = await faseNu(svc, n, info, p.version, s);
     return fase === s.fase ? undefined : { state: { ...s, fase } };

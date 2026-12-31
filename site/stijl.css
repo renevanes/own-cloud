@@ -194,3 +194,19 @@ thead th { border-top: 0; font-size: 14px; color: var(--muted); font-weight: 500
 }
 /* Heel smalle telefoons, of een telefoon met grote letters. */
 @media (max-width: 350px) { .wolk { padding: 12px 10px; } .wolk li { font-size: 16px; gap: 8px; } }
+
+/* De voorbeelden op de beginpagina */
+.proeftuin:not([hidden]) { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(24px, 5vw, 72px); padding-block: 48px; align-items: center; }
+.proefkeuze, .proefkaart .knoppen { display: flex; flex-wrap: wrap; gap: 8px; }
+.proeftuin button { cursor: pointer; font: inherit; font-weight: 600; min-height: 44px; }
+.proefkeuze button, .proefkaart [data-reset] { padding: 8px 14px; border: 1px solid var(--nacht-lijn); background: transparent; color: var(--nacht); border-radius: 24px; }
+.proefkeuze button[aria-pressed=true] { color: var(--panel); background: var(--nacht); }
+.proefkaart { padding: clamp(18px, 3vw, 36px); border-radius: 24px; background: var(--nacht); color: var(--panel); }
+.proefkaart small { color: var(--mist); }
+.proefkaart h3 { margin-top: 6px; font-size: 1.4rem; }
+.proefkaart p { min-height: 5em; }
+.proefkaart progress { display: block; width: 100%; height: 7px; accent-color: var(--goud); }
+.proefkaart [data-stap] { background: var(--goud); color: var(--nacht); border: none; }
+.proefkaart [data-reset] { color: var(--panel); }
+.proefkaart [data-reset]:disabled { opacity: .6; cursor: default; }
+@media (max-width: 760px) { .proeftuin:not([hidden]) { grid-template-columns: 1fr; padding-block: 32px; } }

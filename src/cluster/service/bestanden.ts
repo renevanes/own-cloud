@@ -3,8 +3,11 @@ import path from "node:path";
 import { pakUit, staatHier } from "../../ingepakt.js";
 import fs from "node:fs";
 import { InArchief, type ObjectStore } from "../stores.js";
+import { adem } from "../../druk.js";
 import { FUNCTIE, opties } from "../../opslag/opties.js";
-import { SERVER_MIN, doetMee, klasse, laagBijSchrijven, magVanServer, soortVan } from "../lagen.js";
+import { NU } from "../../opslag/vanzelf.js";
+import { nakijker } from "../goedekopie.js";
+import { SERVER_MIN, doetMee, klasse, laagBijSchrijven, soortVan } from "../lagen.js";
 import { runtime } from "../runtime.js";
 import { ingepakt } from "../klein.js";
 import { DecryptStream, EncryptStream, encryptedSize } from "../crypto.js";
@@ -110,11 +113,14 @@ export async function zetInhoud(cluster: ClusterService, s: ObjectStore, rel: st
   await s.put(`blobs/${rel}`, inhoud(), groot);
 }
 
-/** Oude bestanden naar een goedkopere plek, elke zes uur (vaker als er veel ligt). Houdt de lus niet op. */
+/** De laatste keer dat iemand "nu" zei, voor zover deze server weet. */
+const gezegd = new WeakMap<ClusterService, string>();
+/** Oude bestanden naar een goedkopere plek, elke zes uur (vaker als er veel ligt), en meteen als de eigenaar iets koos. Houdt de lus niet op. */
 export function verdeel(cluster: ClusterService) {
+  const nu = cluster.getSetting(NU) ?? ""; if (gezegd.get(cluster) !== nu) { gezegd.set(cluster, nu); cluster.verdeelNu(); }
   if (cluster.verdeelt || !cluster.due("verdeel", process.env.CLUSTER_FAST === "1" ? 3000 : 6 * 3600e3)) return;
   cluster.verdeelt = true;
-  void verdeelRonde(cluster).then((r) => { cluster.verdeling = r?.stand ?? null; if (r?.meer) cluster.timers.verdeel = 0; }, (e) => { if (!isNotLeader(e)) console.error("verdelen:", (e as Error).message); }).finally(() => { cluster.verdeelt = false; });
+  void verdeelRonde(cluster, Date.now(), adem).then((r) => { cluster.verdeling = r?.stand ?? null; if (r?.meer) cluster.timers.verdeel = 0; }, (e) => { if (!isNotLeader(e)) console.error("verdelen:", (e as Error).message); }).finally(() => { cluster.verdeelt = false; });
 }
 
 /** Waar bestanden genoemd worden: tabel en kolom. */
@@ -150,10 +156,10 @@ export async function scanMissingBlobs(cluster: ClusterService) {
   }
   const tempoVan = tempo(cluster);
   // Een nieuwe server haalt niet eerst alles op om het daarna weer weg te doen: grote oude bestanden blijven in de opslag.
-  const l = mist.some((rel) => tempoVan(rel)) ? await lijsten(cluster).catch(() => null) : null, oud: string[] = [];
+  const l = mist.some((rel) => tempoVan(rel)) ? await lijsten(cluster).catch(() => null) : null, oud: string[] = [], kijk = l && nakijker(cluster, l, { alleenBewezen: true });
   for (const rel of mist) {
     const t = tempoVan(rel), o = l ? [...l.values()].map((x) => x.get(rel)).filter((x) => x !== undefined) : [];
-    if (t && o.length && doetMee(rel) && o[0].size >= SERVER_MIN && magVanServer(l!, rel, o[0].size, undefined, t.diep) && (t.sinds !== undefined || Date.now() - Math.min(...o.map((x) => x.at ?? Infinity)) > t.dagen * 864e5)) oud.push(rel);
+    if (t && o.length && doetMee(rel) && o[0].size >= SERVER_MIN && (t.sinds !== undefined || Date.now() - Math.min(...o.map((x) => x.at ?? Infinity)) > t.dagen * 864e5) && await kijk!.waarGoed({ rel, grootte: o[0].size, mtime: 0 }, t, false)) oud.push(rel);
     else cluster.fetchQueue.add(rel);
   }
   if (oud.length) cluster.elders.bewaar(oud);

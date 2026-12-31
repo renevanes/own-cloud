@@ -115,3 +115,37 @@ test("vooraf kijken verandert niets, onzin wordt geweigerd en een ander komt er 
   const { user } = await call("POST", "/api/users", { name: "Noor", localpart: "noor", password: "noor-password-1", invite: false }), noor = createToken({ id: user.id, sessionGen: db.prepare("SELECT session_gen FROM users WHERE id = ?").pluck().get(user.id) as number });
   assert.deepEqual((await call("GET", "/api/automatisch", undefined, 200, noor)).regels, []); for (const [m, u] of [["DELETE", ""], ["GET", "/gedaan"]]) await call(m, `/api/automatisch/${r.id}${u}`, undefined, 404, noor); await call("PATCH", `/api/automatisch/${r.id}`, { aan: false }, 404, noor);
 });
+
+test("EN en OF in dezelfde proef en in de echte ronde", async () => {
+  await weg();
+  const als = { soort: "mail", voorwaarden: [{ field: "from", pattern: "vreemd.test" }, { field: "subject", pattern: "olifant" }] };
+  const sjabloon = { naam: "Olifant", als: { ...als, eenVan: true }, dan: [{ soort: "taak", titel: "Gevonden olifant" }] };
+  await call("POST", "/api/automatisch/nakijken", sjabloon);
+  assert.equal((await call("GET", "/api/automatisch")).regels.length, 0);
+  await call("POST", "/api/automatisch", sjabloon);
+  await mail("Mijn olifant");
+  assert.equal((await call("POST", "/api/automatisch/proef", { als })).items.length, 0);
+  assert.equal((await call("POST", "/api/automatisch/proef", { als: sjabloon.als })).items.length, 1);
+  await automatischRonde();
+  assert.ok(titels().includes("Gevonden olifant"));
+});
+
+test("mail wacht na de ingestelde tijd op een afzonderlijk akkoord, ook bij opnieuw proberen", async () => {
+  await weg();
+  const r = await regel("Nakijken", { ...KPN, wacht: 5, akkoord: true }, [{ soort: "taak", titel: "Na akkoord {naam}" }]);
+  const vraag = async () => (await call("GET", "/api/automatisch")).regels[0].wacht;
+  await mail("links"); await mail("rechts");
+  const nu = Date.now(); await automatischRonde(nu);
+  assert.deepEqual(await vraag(), []); await automatischRonde(nu + 6 * MIN);
+  const l = await vraag(); assert.equal(l.length, 2);
+  const url = `/api/automatisch/${r.id}/akkoord`;
+  for (const b of l) await call("POST", url, { aanvraag: b.id, ja: b.naam === "links" });
+  await call("POST", url, { aanvraag: l[0].id, ja: true }, 409);
+  assert.deepEqual(await vraag(), []); assert.ok(!titels().includes("Na akkoord links"));
+  await automatischRonde(nu + 7 * MIN); await automatischRonde(nu + 8 * MIN);
+  assert.equal(titels().filter((t) => t === "Na akkoord links").length, 1);
+  assert.ok(!titels().includes("Na akkoord rechts"));
+  await mail("verlopen"); await automatischRonde(Date.now() + 6 * MIN); assert.equal((await vraag()).length, 1);
+  await automatischRonde(Date.now() + 8 * DAG); assert.deepEqual(await vraag(), []);
+  await weg();
+});

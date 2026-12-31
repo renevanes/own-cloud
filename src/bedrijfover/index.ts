@@ -14,7 +14,7 @@ import { begin as beginBijhouden, bron as bijhoudBron, gauw as gauwBijhouden, ki
 import { createFolder, freeName } from "../bestanden/store.js";
 import { isNotLeader } from "../cluster/fence.js";
 import { runtime } from "../cluster/runtime.js";
-import { db } from "../db.js";
+import { db, getSetting, setSetting } from "../db.js";
 import { adem, zwaarRonde } from "../druk.js";
 import { keur, maak as maakPersoon } from "../gebruikererbij.js";
 import { bron as bestandBron, helemaalBinnen, kijkOpnieuw, zetAan, zetUit } from "../gdrive/index.js";
@@ -138,7 +138,7 @@ export function nieuweDelen(o: Over, d: Delen) {
 /** Meteen overal kijken, ook naar wat eerder niet lukte. */
 export function nu(o: Over) {
   const r = rijVan(o); if (r?.fout) { db.prepare("UPDATE koppelingen SET fout = NULL WHERE id = ?").run(r.id); vergeet(r.id); }
-  zetOver(o.koppeling_id, { wacht: 0, fout: null, ...(o.stand === "afronden" ? {} : { gelezen: null }) }); mailOpnieuw(o.koppeling_id);
+  zetOver(o.koppeling_id, { binnen: null, wacht: 0, fout: null, ...(o.stand === "afronden" ? {} : { gelezen: null }) }); mailOpnieuw(o.koppeling_id);
   db.prepare("UPDATE bedrijf_over_mens SET gekeken = CASE WHEN gekeken IS NULL THEN NULL ELSE 1 END, wacht = 0 WHERE koppeling_id = ? AND stand = 'bezig'").run(o.koppeling_id);
   for (const { lezer_id: id } of [...mensenVan(o.koppeling_id, "AND stand='bezig'"), ...schijvenVan(o.koppeling_id, "AND stand='bezig'")]) if (id) { if (bestandBron(id)) kijkOpnieuw(id); if (bijhoudBron(id)) kijkNu(id); }
   gauw();
@@ -182,20 +182,47 @@ function allesBinnen(m: Pick<Mens, "lezer_id">, na: number): boolean {
   const id = m.lezer_id; if (!id || !leeft(id)) return true;
   const b = bijhoudBron(id); return helemaalBinnen(id, na) && (!b || !!b.fout || plekkenVan(id).every((p) => !p.aan || p.soort === "agenda" || !!p.fout || (p.gekeken ?? 0) >= na));
 }
-const mensDicht = (m: Mens) => { zetMens(m.id, { stand: "klaar", klaar: Date.now(), aantal: aantal(m.lezer_id) }); vergeetMail(m.id); if (m.lezer_id) weg(m.lezer_id); };
-const schijfDicht = (s: Schijf) => { zetSchijf(s.id, { stand: "klaar", klaar: Date.now(), aantal: aantal(s.lezer_id) }); if (s.lezer_id) weg(s.lezer_id); };
+// Bewaar alleen totalen voordat de tijdelijke wachtrijen verdwijnen. Geen namen of inhoud.
+const sleutel = (id: string) => `overzet-uitval:${id}`;
+export function uitval(id: string): { mail: number; bestanden: number; bronnen: number } {
+  return JSON.parse(getSetting(sleutel(id)) ?? '{"mail":0,"bestanden":0,"bronnen":0}');
+}
+function onthoud(x: Mens | Schijf, onvolledig = false) {
+  const v = uitval(x.koppeling_id), id = x.lezer_id;
+  if ("gezet" in x) v.mail += db.prepare("SELECT COUNT(*) FROM bedrijf_over_mail WHERE mens_id = ?").pluck().get(x.id) as number;
+  if (id) v.bestanden += db.prepare("SELECT COUNT(*) FROM gdrive_ding WHERE koppeling_id = ? AND mee = 1 AND is_map = 0 AND hier <> 'weg' AND (gezet IS NULL OR gezet <> versie OR verplaatst = 1)").pluck().get(id) as number;
+  if (onvolledig || x.fout || (id && (!leeft(id) || bestandBron(id)?.fout || bijhoudBron(id)?.fout || plekkenVan(id).some((p) => p.aan && p.fout)))) v.bronnen++;
+  if (v.mail || v.bestanden || v.bronnen) setSetting(sleutel(x.koppeling_id), JSON.stringify(v));
+}
+/** De uitleesronde kan klaar zijn terwijl er wel uitzonderingen zijn. */
+export function uitzonderingen(o: Over) {
+  const id = o.koppeling_id, eerder = uitval(id);
+  if (eerder.bronnen || eerder.mail || eerder.bestanden || watMist(o).some((k) => k === "mensen" || delenVan(o)[k as keyof Delen])) return true;
+  if (db.prepare("SELECT 1 FROM bedrijf_over_mail WHERE opnieuw >= 9e15 AND mens_id IN (SELECT id FROM bedrijf_over_mens WHERE koppeling_id = ?) LIMIT 1").get(id)) return true;
+  const ids = [...mensenVan(id, "AND stand='bezig'"), ...schijvenVan(id, "AND stand='bezig'")];
+  if (ids.some((x) => x.fout)) return true;
+  const lezers = JSON.stringify(ids.flatMap((x) => x.lezer_id ?? []));
+  return !!db.prepare(`WITH ids AS (SELECT value AS id FROM json_each(?))
+    SELECT 1 FROM gdrive_ding WHERE koppeling_id IN ids AND mee = 1 AND is_map = 0 AND keer >= 6
+    UNION ALL SELECT 1 FROM gdrive_bron WHERE koppeling_id IN ids AND aan = 1 AND fout IS NOT NULL
+    UNION ALL SELECT 1 FROM bijhouden_bron WHERE koppeling_id IN ids AND fout IS NOT NULL
+    UNION ALL SELECT 1 FROM bijhouden_plek WHERE koppeling_id IN ids AND aan = 1 AND fout IS NOT NULL
+    UNION ALL SELECT 1 FROM ids WHERE id NOT IN (SELECT id FROM koppelingen) LIMIT 1`).get(lezers);
+}
+const mensDicht = (m: Mens, onvolledig = false) => { onthoud(m, onvolledig); zetMens(m.id, { stand: "klaar", klaar: Date.now(), aantal: aantal(m.lezer_id) }); vergeetMail(m.id); if (m.lezer_id) weg(m.lezer_id); };
+const schijfDicht = (s: Schijf, onvolledig = false) => { onthoud(s, onvolledig); zetSchijf(s.id, { stand: "klaar", klaar: Date.now(), aantal: aantal(s.lezer_id) }); if (s.lezer_id) weg(s.lezer_id); };
 async function mensAf(m: Mens, toch: boolean) {
-  const id = m.lezer_id;
+  const id = m.lezer_id; let fout = toch;
   if (id && leeft(id)) {
-    for (const p of plekkenVan(id)) if (p.aan && p.soort === "agenda") try { await neemAgendaOver(p); } catch (e) { if (isNotLeader(e) || (e instanceof Later && !toch)) throw e; /* wat er al is wordt een gewone agenda zodra de koppeling weg is */ }
+    for (const p of plekkenVan(id)) if (p.aan && p.soort === "agenda") try { await neemAgendaOver(p); } catch (e) { if (isNotLeader(e) || (e instanceof Later && !toch)) throw e; fout = true; /* wat er al is wordt een gewone agenda zodra de koppeling weg is */ }
   }
-  db.transaction(() => { mensDicht(m); })();
+  db.transaction(() => { mensDicht(m, fout); })();
 }
 function sluit(o: Over, stand: "klaar" | "gestopt") {
   const r = rijVan(o), via = r && veldenVan(r)._via === "dienst";
   db.transaction(() => {
-    for (const m of mensenVan(o.koppeling_id, "AND stand='bezig'")) mensDicht(m);
-    for (const s of schijvenVan(o.koppeling_id, "AND stand='bezig'")) schijfDicht(s);
+    for (const m of mensenVan(o.koppeling_id, "AND stand='bezig'")) mensDicht(m, true);
+    for (const s of schijvenVan(o.koppeling_id, "AND stand='bezig'")) schijfDicht(s, true);
     weg(o.koppeling_id); vergeet(o.koppeling_id); zetOver(o.koppeling_id, { stand, klaar: Date.now(), fout: null });
     schrijf(o.user_id, { soort: "overzet-klaar", detail: o.naam });
   })();
@@ -207,13 +234,14 @@ export const stop = (o: Over) => sluit(o, "gestopt");
 export const tochAf = (o: Over) => klaarNu(o);
 function klaarNu(o: Over) {
   const mensen = mensenVan(o.koppeling_id, "AND stand <> '' AND doel IN ('nieuw','bestaand')"); sluit(o, "klaar");
-  vertelEigenaar(o, "Je bedrijf is overgezet", "Je cloud kan niet meer bij Microsoft 365. Alles wat is opgehaald staat hier.", "klaar");
-  for (const m of mensen) if (m.user_id && !postvak(m.user_id)) meld(m.user_id, "cloud.overgezet", { titel: "Alles van Microsoft 365 staat nu hier", tekst: "Kijk of je niets mist. Nieuwe mail op je oude adres komt niet meer vanzelf mee.", link: "instellingen/overgezet", sleutel: `overgezet:${m.id}:klaar`, eigen: true });
+  const mis = uitzonderingen(o);
+  vertelEigenaar(o, mis ? "Overgezet met uitzonderingen" : "Je bedrijf is overgezet", "Je cloud kan niet meer bij Microsoft 365. Alles wat is opgehaald staat hier.", "klaar");
+  for (const m of mensen) if (m.user_id && !postvak(m.user_id)) meld(m.user_id, "cloud.overgezet", { titel: "Het overzetten van Microsoft 365 is afgerond", tekst: "Kijk of je niets mist. Nieuwe mail op je oude adres komt niet meer vanzelf mee.", link: "instellingen/overgezet", sleutel: `overgezet:${m.id}:klaar`, eigen: true });
 }
 async function afronden(o: Over) {
   const na = o.afronden!, toch = Date.now() - na > NIET_EEUWIG, d = watKan(o);
   for (const m of mensenVan(o.koppeling_id, "AND stand='bezig'")) if (toch || ((!d.mail || !m.user_id || mailKlaar(m, na)) && allesBinnen(m, na))) { await mensAf(m, toch); await adem(); }
-  for (const s of schijvenVan(o.koppeling_id, "AND stand='bezig'")) if (toch || allesBinnen(s, na)) db.transaction(() => schijfDicht(s))();
+  for (const s of schijvenVan(o.koppeling_id, "AND stand='bezig'")) if (toch || allesBinnen(s, na)) db.transaction(() => schijfDicht(s, toch))();
   if (!mensenVan(o.koppeling_id, "AND stand='bezig' LIMIT 1").length && !schijvenVan(o.koppeling_id, "AND stand='bezig' LIMIT 1").length) klaarNu(o);
 }
 
@@ -263,7 +291,7 @@ async function werk(id: string) {
     }
     const n = huidig(); if (!n || n.koppeling_id !== id) return;
     if (n.stand === "afronden") await afronden(n);
-    else if (n.stand === "loopt" && !n.binnen && isBinnen(n, d)) { zetOver(id, { binnen: Date.now() }); vertelEigenaar(n, "Alles van je bedrijf is binnen", "Je cloud houdt het bij tot je het afrondt. Doe dat als iedereen hier werkt.", `binnen:${n.gestart}`); }
+    else if (n.stand === "loopt" && !n.binnen && isBinnen(n, d)) { zetOver(id, { binnen: Date.now() }); const mis = uitzonderingen(n); vertelEigenaar(n, mis ? "Controleer je overstap" : "Alles van je bedrijf is binnen", mis ? "Er zijn uitzonderingen. Kijk wat er ontbreekt voordat je afrondt." : "Je cloud houdt het bij tot je het afrondt. Doe dat als iedereen hier werkt.", `binnen:${n.gestart}`); }
     if (n.fout) zetOver(id, { fout: null });
     if (n.stand === "loopt" && n.tot - Date.now() < 14 * DAG) vertelEigenaar(n, "Het overzetten stopt over twee weken", "Daarna kan je cloud niet meer bij Microsoft 365. Heb je langer nodig? Dan kun je het verlengen.", `bijna:${n.tot}`);
     if (d.mail && metMail(n).some((m) => mailAanDeBeurt(m))) nogEens = true;

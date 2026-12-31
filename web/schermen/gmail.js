@@ -1,6 +1,8 @@
 /** Gmail koppelen en volgen hoe het ophalen gaat. */
 import { icoon } from "/shared/iconen.js";
-import { mapNaam, periodOptions } from "../features/kopie.js";
+import { vanDagen } from "/shared/periode.js";
+import { periodeKeuze } from "/shared/periodekeuze.js";
+import { mapNaam } from "../features/kopie.js";
 import { $, $$, api, esc, fmtDate, fmtTime, msg } from "./basis.js";
 import { refreshHealthBanner } from "./gezondheid.js";
 import { settings, zetSettings } from "./instellingen.js";
@@ -11,7 +13,7 @@ const GMAIL_HINTS = {
   naast: "Je mail blijft bij Google binnenkomen. Eigen Cloud haalt hem elke minuut op, en jij kiest hoe ver terug. Wat je in Gmail leest, archiveert of een ster geeft, zie je hier ook.",
   vangnet: "Je mail komt bij Eigen Cloud binnen. Elke nieuwe mail gaat ook naar Gmail, zodat je daar altijd terug kunt.",
 };
-let gmail = null, gmailInit = false;
+let gmail = null, gmailInit = false, periode = null;
 
 /** De eerste keer ophalen gaat in rondes; ook even tussen twee rondes in is het nog niet klaar. */
 const gmailLoopt = (s) => gmail.mode === "naast" && s.initialSync?.total > 0 && s.initialSync.done < s.initialSync.total;
@@ -29,7 +31,7 @@ function gcalRow(c = { name: "", url: "" }) {
 function applyGmailMode() {
   const f = $("#gmailForm"), mode = f.elements.mode.value || "uit";
   $("#gmailModeHint").textContent = GMAIL_HINTS[mode];
-  $$("fieldset[data-show]", f).forEach((fs) => (fs.hidden = !fs.dataset.show.split(" ").includes(mode)));
+  $$("fieldset[data-show]", f).forEach((fs) => (fs.disabled = fs.hidden = !fs.dataset.show.split(" ").includes(mode)));
 }
 
 /** De labels uit Gmail; voor de eerste test kennen we alleen het label dat al gekozen is. */
@@ -37,11 +39,19 @@ function gmailLabels(labels, chosen) {
   const all = [...new Set([...(chosen ? [chosen] : []), ...labels])];
   $("#gmailForm").elements.scopeLabel.innerHTML = `<option value="">Alle mail</option>` + all.map((l) => `<option value="${esc(l)}"${l === chosen ? " selected" : ""}>${esc(mapNaam(l))}</option>`).join("");
 }
-const gmailScope = (f) => ({ days: Number(f.elements.scopeDays.value), label: f.elements.scopeLabel.value });
+const gmailScope = (f, keuze = periode.waarde()) => ({ ...keuze, label: f.elements.scopeLabel.value });
+/** Alleen naast Gmail kies je hoe ver terug; anders staat die keuze niet op het scherm. */
+const gekozenScope = (f) => (f.elements.mode.value === "naast" ? gmailScope(f) : undefined);
+/** Het adres en wachtwoord zoals ze nu op het scherm staan, ook als ze nog niet zijn opgeslagen. */
+const inlog = (f) => ({ address: f.elements.address.value, password: f.elements.password.value || undefined });
 
 function fillGmail() {
   const f = $("#gmailForm");
-  f.elements.scopeDays.innerHTML = periodOptions(gmail.scope.days);
+  periode = periodeKeuze($("#gmailPeriode"), {
+    periode: gmail.scope.periode ?? vanDagen(gmail.scope.days), eigen: gmail.scope.periode !== undefined, gmail: true, since: gmail.mode === "naast" && gmail.status.counts.imported ? gmail.scope.since : undefined,
+    schat: (keuze) => api("/api/gmail/schatting", { method: "POST", body: { ...inlog(f), scope: gmailScope(f, keuze) } }),
+  });
+  f.elements.scopeLabel.onchange = periode.opnieuw;
   gmailLabels([...f.elements.scopeLabel.options].map((o) => o.value).filter(Boolean), gmail.scope.label);
   f.elements.mode.value = gmail.mode;
   f.elements.address.value = gmail.address;
@@ -97,7 +107,7 @@ function initGmail() {
     const out = $("#gmailTestMsg");
     msg(out, "Verbinden met Gmail…", true);
     try {
-      const r = await api("/api/gmail/test", { method: "POST", body: { address: f.elements.address.value, password: f.elements.password.value || undefined, scope: gmailScope(f) } });
+      const r = await api("/api/gmail/test", { method: "POST", body: { ...inlog(f), scope: gekozenScope(f) } });
       gmailLabels(r.labels, f.elements.scopeLabel.value);
       msg(out, `Gelukt. In Gmail staan ${r.total.toLocaleString("nl-NL")} berichten.${f.elements.mode.value === "naast" && r.inScope < r.total ? ` Met je keuze hieronder kopieer je er ${r.inScope.toLocaleString("nl-NL")}.` : ""}`, true);
     } catch (err) { msg(out, err.message, false); }
@@ -112,7 +122,7 @@ function initGmail() {
     try {
       gmail = await api("/api/gmail", { method: "PUT", body: {
         mode: f.elements.mode.value, address: f.elements.address.value, password: f.elements.password.value || undefined,
-        sendViaGmail: f.elements.sendViaGmail.checked, copySent: f.elements.copySent.checked, copyToInbox: f.elements.copyToInbox.checked, calendars, scope: gmailScope(f), apart: f.elements.apart.checked,
+        sendViaGmail: f.elements.sendViaGmail.checked, copySent: f.elements.copySent.checked, copyToInbox: f.elements.copyToInbox.checked, calendars, scope: gekozenScope(f), apart: f.elements.apart.checked,
       } });
       fillGmail();
       features.postvakken.load();

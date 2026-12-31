@@ -86,5 +86,5 @@ test("onderweg: welke opslag, hoe ver, en na een herstart verder", async () => {
   leidt = true; ronde(id); await waitFor("hij is weer op gang", () => nu()?.keer === 2 && nu()!.eerder !== undefined, 20_000, 20);
   assert.ok(nu()!.eerder! >= 200, "wat al goed was telt meteen mee"); assert.ok(nu()!.gedaan! >= nu()!.eerder!);
   s3.st.traag = () => null; assert.equal(await doe(id), "gelukt"); assert.equal(testStand(svc), null);
-  const t = laatsteTest(db)!, [a] = JSON.parse(t.data!); assert.equal(t.oordeel, "goed"); assert.equal(laatstGelukt(db), t.ts); assert.deepEqual([a.leeg, a.inhoud, a.blobs.total], [false, { mails: 500, afspraken: 0, fotos: 0, bestanden: 0 }, 500]);
+  const t = laatsteTest(db)!, [a] = JSON.parse(t.data!); assert.equal(t.oordeel, "goed"); assert.equal(laatstGelukt(db), t.ts); assert.deepEqual([a.leeg, a.inhoud, a.blobs.total], [false, { mails: 500, afspraken: 0, fotos: 0, bestanden: 0, extra: { contacten: 1 } }, 500]);
 });

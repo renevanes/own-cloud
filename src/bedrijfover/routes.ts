@@ -9,11 +9,12 @@ import { alleGroepen } from "../groepen/index.js";
 import { fout, veldenVan, type Rij } from "../koppelingen/basis.js";
 import { maak } from "../koppelingen/index.js";
 import { dienst } from "../koppelingen/basis.js";
+import { leesPeriode } from "../mail/periode.js";
 import { plat } from "../plat.js";
 import { allePostvakken, postvak } from "../postvakken/toegang.js";
 import { checkRateLimit } from "../security/rateLimit.js";
 import { getUser, listUsers, mailDomain } from "../users.js";
-import { begin, koppelBedrijf, nieuweDelen, nu, rondAf, stop, tochAf, watKan, watMist } from "./index.js";
+import { begin, koppelBedrijf, nieuweDelen, nu, rondAf, stop, tochAf, uitzonderingen, uitval, watKan, watMist } from "./index.js";
 import { leestNog, mailTelling } from "./mail.js";
 import { RECHTEN, TENANT } from "./rechten.js";
 import { blocked, DAG, delenVan, DUUR, huidig, laatste, mensVan, zetOver, type Delen, type Mens, type Over, type Schijf } from "./stand.js";
@@ -36,12 +37,14 @@ function stand(o: Over) {
   const mensen = db.prepare(`SELECT COUNT(*) AS alle, COALESCE(SUM(doel <> 'niet'), 0) AS mee, COALESCE(SUM(doel = 'nieuw' AND stand = ''), 0) AS nieuw, COALESCE(SUM(doel <> 'niet' AND stand = ''), 0) AS wacht, COALESCE(SUM(stand = 'bezig'), 0) AS bezig, COALESCE(SUM(stand = 'klaar'), 0) AS klaar, COALESCE(SUM(fout IS NOT NULL AND stand <> ''), 0) AS mis, COALESCE(SUM(gezet), 0) AS mail FROM bedrijf_over_mens WHERE koppeling_id = ?`).get(id) as Record<string, number>;
   const schijven = db.prepare("SELECT COUNT(*) AS alle, COALESCE(SUM(doel <> 'niet'), 0) AS mee, COALESCE(SUM(doel <> 'niet' AND stand = ''), 0) AS wacht, COALESCE(SUM(stand = 'bezig'), 0) AS bezig, COALESCE(SUM(stand = 'klaar'), 0) AS klaar FROM bedrijf_over_schijf WHERE koppeling_id = ?").get(id) as Record<string, number>;
   const lezers = db.prepare("SELECT lezer_id FROM bedrijf_over_mens WHERE koppeling_id = ? AND stand = 'bezig' AND lezer_id IS NOT NULL UNION SELECT lezer_id FROM bedrijf_over_schijf WHERE koppeling_id = ? AND stand = 'bezig' AND lezer_id IS NOT NULL").pluck().all(id, id) as string[];
+  const eerder = uitval(id);
   const b = [...bestanden(lezers).values()], som = (n: "hier" | "nog" | "mis") => b.reduce((t, x) => t + (x[n] ?? 0), 0);
   return {
+    uitzonderingen: uitzonderingen(o) || !!mensen.wacht || !!schijven.wacht, bronnenMis: eerder.bronnen,
     naam: o.naam, stand: o.stand, delen: delenVan(o), kan: watKan(o), mist: watMist(o), tot: o.tot, gelezen: o.gelezen, gemaakt: o.gemaakt, gestart: o.gestart, binnen: o.binnen, afronden: o.afronden, klaar: o.klaar,
     fout: r?.fout ?? o.fout, opnieuw: !!r?.fout, via: r ? veldenVan(r)._via === "dienst" ? "dienst" : "eigen" : null, mensen, schijven,
-    mail: { hier: mensen.mail, nog: tel("SELECT COUNT(*) FROM bedrijf_over_mail WHERE opnieuw < 9e15 AND mens_id IN (SELECT id FROM bedrijf_over_mens WHERE koppeling_id = ?)", id), mis: tel("SELECT COUNT(*) FROM bedrijf_over_mail WHERE opnieuw >= 9e15 AND mens_id IN (SELECT id FROM bedrijf_over_mens WHERE koppeling_id = ?)", id) },
-    bestanden: { hier: som("hier") + tel("SELECT COALESCE(SUM(aantal), 0) FROM (SELECT aantal FROM bedrijf_over_mens WHERE koppeling_id = ? UNION ALL SELECT aantal FROM bedrijf_over_schijf WHERE koppeling_id = ?)", id, id), nog: som("nog"), mis: som("mis") },
+    mail: { hier: mensen.mail, nog: tel("SELECT COUNT(*) FROM bedrijf_over_mail WHERE opnieuw < 9e15 AND mens_id IN (SELECT id FROM bedrijf_over_mens WHERE koppeling_id = ?)", id), mis: eerder.mail + tel("SELECT COUNT(*) FROM bedrijf_over_mail WHERE opnieuw >= 9e15 AND mens_id IN (SELECT id FROM bedrijf_over_mens WHERE koppeling_id = ?)", id) },
+    bestanden: { hier: som("hier") + tel("SELECT COALESCE(SUM(aantal), 0) FROM (SELECT aantal FROM bedrijf_over_mens WHERE koppeling_id = ? UNION ALL SELECT aantal FROM bedrijf_over_schijf WHERE koppeling_id = ?)", id, id), nog: som("nog"), mis: eerder.bestanden + som("mis") },
   };
 }
 const overzicht = () => { const o = laatste(); return { reden: blocked(), via: viaAanbieder(), rechten: RECHTEN, domein: mailDomain(), stand: o ? stand(o) : null }; };
@@ -102,7 +105,7 @@ export function bedrijfOverRoutes(app: FastifyInstance) {
   app.put<{ Body: Kies }>("/api/bedrijfover/kies", { ...eigenaar, schema: { body: object({ delen, alles: object({ mensen: janee, schijven: janee }),
     mensen: { type: "array", maxItems: 100, items: object({ id: integer(1), doel: { enum: ["niet", "nieuw", "bestaand", "postvak"] }, lokaal: string(64), wie: integer(1) }, ["id", "doel"]) },
     schijven: { type: "array", maxItems: 100, items: object({ id: integer(1), doel: { enum: ["niet", "nieuw", "groep"] }, groep: integer(1) }, ["id", "doel"]) } }) } }, async (req) => {
-    const o = nuBezig("kiezen", "loopt"), b = req.body, id = o.koppeling_id;
+    const o = nuBezig("kiezen", "loopt"), b = req.body, id = o.koppeling_id; if (b.delen?.vanaf) leesPeriode(b.delen.vanaf);
     db.transaction(() => {
       // Iedereen of niemand: wie hier al is blijft bij zichzelf, en wie daar niet kan inloggen kies je apart.
       if (b.alles?.mensen !== undefined) db.prepare(`UPDATE bedrijf_over_mens SET doel = ${b.alles.mensen ? "CASE WHEN user_id IS NOT NULL THEN 'bestaand' ELSE 'nieuw' END" : "'niet'"} WHERE koppeling_id = ? AND stand = '' ${b.alles.mensen ? "AND uit=0 AND doel='niet'" : ""}`).run(id);
@@ -123,7 +126,7 @@ export function bedrijfOverRoutes(app: FastifyInstance) {
   app.post<{ Body: { proef?: number } }>("/api/bedrijfover/begin", { ...eigenaar, schema: { body: object({ proef: integer(1) }) } }, async (req) => { const mensen = begin(req, nuBezig("kiezen", "loopt"), uid(req), req.body?.proef); return { ...overzicht(), nieuw: mensen }; });
   app.post("/api/bedrijfover/nu", eigenaar, async () => { nu(nuBezig()); return overzicht(); });
   app.post("/api/bedrijfover/langer", eigenaar, async () => { const o = nuBezig("lezen", "kiezen", "loopt"); zetOver(o.koppeling_id, { tot: Date.now() + DUUR }); return overzicht(); });
-  app.post<{ Body: { toch?: boolean } }>("/api/bedrijfover/afronden", { ...eigenaar, schema: { body: object({ toch: janee }) } }, async (req) => { const o = nuBezig("loopt", "afronden"); if (req.body?.toch) tochAf(o); else if (o.stand === "loopt") rondAf(o); return overzicht(); });
+  app.post<{ Body: { toch?: boolean; gezien?: boolean } }>("/api/bedrijfover/afronden", { ...eigenaar, schema: { body: object({ toch: janee, gezien: janee }) } }, async (req) => { const o = nuBezig("loopt", "afronden"); if (!req.body?.toch && !req.body?.gezien && stand(o).uitzonderingen) throw fout("Bekijk de uitzonderingen en bevestig het afronden.", 409); if (req.body?.toch) tochAf(o); else if (o.stand === "loopt") rondAf(o); return overzicht(); });
   app.post("/api/bedrijfover/stop", eigenaar, async () => { stop(nuBezig()); return overzicht(); });
 
   // ───────── Voor iedereen ─────────
@@ -131,7 +134,7 @@ export function bedrijfOverRoutes(app: FastifyInstance) {
   app.get("/api/bedrijfover/mij", async (req) => {
     const l = db.prepare("SELECT m.* FROM bedrijf_over_mens m WHERE m.user_id = ? AND m.stand <> '' ORDER BY m.id").all(persoon(req)) as Mens[], t = mailTelling(l.map((m) => m.id)), telling = tellingen(l);
     return { van: l.map((m) => { const o = db.prepare("SELECT * FROM bedrijf_over WHERE koppeling_id = ?").get(m.koppeling_id) as Over, d = watKan(o);
-      return { bedrijf: o.naam, adres: m.adres, sinds: o.gestart, klaar: m.klaar, stand: m.stand, delen: d, mail: { hier: m.gezet, nog: t.get(m.id)?.nog ?? 0 }, bestanden: telling(m), agendas: m.lezer_id ? plekkenVan(m.lezer_id).filter((p) => p.aan).length : 0 }; }) };
+      return { bedrijf: o.naam, adres: m.adres, sinds: o.gestart, klaar: m.klaar, stand: m.stand, delen: d, mail: { hier: m.gezet, nog: t.get(m.id)?.nog ?? 0, mis: t.get(m.id)?.mis ?? 0 }, bestanden: telling(m), agendas: m.lezer_id ? plekkenVan(m.lezer_id).filter((p) => p.aan).length : 0 }; }) };
   });
 }
 /** Voor het menu: is er iets van deze persoon overgezet? Tot een maand nadat het klaar is. */

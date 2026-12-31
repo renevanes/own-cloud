@@ -88,3 +88,32 @@ if (koppel) {
     koppel.hidden = false;
   }
 }
+
+// Elke stap blijft op het toestel. Wisselen van voorbeeld begint een nieuwe oefening.
+const tuin = document.getElementById("proberen");
+if (tuin) {
+  const verhalen = [
+    ["Foto terughalen", "De foto Strand.jpg ontbreekt in je album. Kijk eerst in de prullenbak.", "Prullenbak openen", "Strand.jpg is gisteren verwijderd. De foto kan terug naar het album Zomer.", "Foto terugzetten", "Strand.jpg staat weer in Zomer. Het album telt weer 24 foto’s."],
+    ["Overstappen van Google Drive", "Er staan 36 gezinsdocumenten in Google Drive. Je wilt ze ook in je eigen cloud.", "Bestanden kopiëren", "35 van de 36 bestanden zijn gekopieerd. Eén gedeeld bestand kun je alleen bekijken.", "Resultaat controleren", "Laat de oude dienst nog aan. Vraag de eigenaar om een kopie van het ontbrekende bestand."],
+    ["Een map delen", "De kascommissie heeft twee leden. Alleen zij mogen het jaarverslag lezen.", "Kascommissie kiezen", "Je deelt de map Jaarverslag met twee mensen. Ze mogen de bestanden bekijken.", "Alleen lezen toestaan", "De twee leden hebben toegang. Andere leden zien de map niet."],
+    ["Een betaling herkennen", "Factuur 104 van € 420 staat nog open. Op je afschrift staat een bijschrijving.", "Bedragen vergelijken", "Het bedrag, de klant en het factuurnummer komen overeen. Controleer de voorgestelde koppeling.", "Als betaald markeren", "Factuur 104 is voldaan. Er staat geen herinnering meer klaar."],
+    ["Service-uren bijhouden", "Van de tien afgesproken uren zijn er acht gebruikt. Er komen drie werkregels van een uur bij.", "Werkregels controleren", "Twee uur vallen binnen de afspraak. Eén uur komt erbij voor € 95.", "Uren boeken", "De maandstaat toont elf uur gewerkt en € 95 aan meerwerk. Er is nog geen factuur verstuurd."],
+  ];
+  const keuzes = [...tuin.querySelectorAll(".proefkeuze button")], kaart = tuin.querySelector(".proefkaart");
+  const actie = kaart.querySelector("[data-stap]"), reset = kaart.querySelector("[data-reset]");
+  let keuze = 0, stap = 0;
+  function toon() {
+    const v = verhalen[keuze];
+    keuzes.forEach((b, i) => b.setAttribute("aria-pressed", String(i === keuze)));
+    kaart.querySelector("small").textContent = keuzes[keuze].textContent;
+    kaart.querySelector("h3").textContent = v[0];
+    kaart.querySelector("p").textContent = v[stap * 2 + 1];
+    kaart.querySelector("progress").value = stap;
+    actie.textContent = stap === 2 ? "Volgend voorbeeld" : v[stap * 2 + 2];
+    reset.disabled = stap === 0;
+  }
+  keuzes.forEach((b, i) => { b.onclick = () => { keuze = i; stap = 0; toon(); }; });
+  actie.onclick = () => { if (stap === 2) { keuze = (keuze + 1) % keuzes.length; stap = 0; } else stap++; toon(); };
+  reset.onclick = () => { stap = 0; toon(); actie.focus(); };
+  toon(); tuin.hidden = false;
+}

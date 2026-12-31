@@ -11,7 +11,7 @@ import { wanneer } from "./vandaag.js";
 import { wijsAan } from "./wijzen.js";
 
 const NAAM = { telefoon: "Op deze telefoon", cloud: "In je cloud" };
-const SOORT = { agenda: ["Agenda", "agenda"], taken: ["Taken", "taken"], mail: ["Mail", "mail"], notities: ["Notities", "notitie"], contacten: ["Contacten", "contacten"], bestanden: ["Bestanden", "map"], fotos: ["Foto's", "foto"], werk: ["Klanten, uren en facturen", "bedrijf"] };
+const SOORT = { agenda: ["Agenda", "agenda"], taken: ["Taken", "taken"], mail: ["Mail", "mail"], notities: ["Notities", "notitie"], contacten: ["Contacten", "contacten"], bestanden: ["Bestanden", "map"], fotos: ["Foto's", "foto"], werk: ["Klanten, uren en facturen", "bedrijf"], wiki: ["Wiki", "wiki"], tickets: ["Tickets", "hulp"], apparaten: ["Apparaten", "computer"], papieren: ["Papieren", "archief"] };
 const ICOON = (soort) => SOORT[soort]?.[1] ?? "weergave"; // de weg naar een scherm of instelling heeft geen eigen soort
 const LENGTE = { kort: "Kort", normaal: "Gewoon", uitgebreid: "Uitgebreid" };
 const VOORBEELD = ["Wat staat er vandaag op het programma?", "Wat staat er in mijn nieuwe mail?", "Waar zet ik meldingen uit?", "Zet morgen 15 uur tandarts in mijn agenda"], VOORBEELD_WERK = "Wie moet mij nog betalen?";
@@ -258,7 +258,7 @@ export function createAssistent({ api, esc, section, vandaag, openers, gedrag })
   function tekenInstellingen() {
     const c = st.cloud, t = telefoon();
     if (!c) { root.innerHTML = `<h2>Assistent</h2><p class="error" role="alert">${esc(st.fout)}</p>`; return; }
-    const over = root.querySelector("textarea[name=over]")?.value ?? c.mijn.over, stijl = root.querySelector("textarea[name=stijl]")?.value ?? c.mijn.stijl ?? "", aan = (s) => c.mijn.soorten.includes(s), soorten = Object.entries(SOORT).filter(([s]) => s !== "werk" || c.werk);
+    const over = root.querySelector("textarea[name=over]")?.value ?? c.mijn.over, stijl = root.querySelector("textarea[name=stijl]")?.value ?? c.mijn.stijl ?? "", aan = (s) => c.mijn.soorten.includes(s), soorten = Object.entries(SOORT).filter(([s]) => s === "werk" ? c.werk : !["wiki", "tickets", "apparaten", "papieren"].includes(s) || c.extra?.includes(s));
     root.innerHTML = `<h2>Assistent</h2><p class="muted">Je eigen AI. Vragen en antwoorden gaan naar geen enkele AI-dienst en worden niet bewaard.</p>
       ${t ? `<h3 data-state="${telModel(t) ? "Aan" : "Uit"}">Op deze telefoon</h3>${t.kan ? `<div>${teKiezen(t.modellen, t.gekozen).map((m) => modelRegel({ ...m, aanrader: m.id === t.aanrader }, "telefoon", m.id === t.gekozen)).join("")}
         <label class="switch"><input type="checkbox" id="aiWifi" ${t.wifi ? "checked" : ""}><span><b>Alleen via wifi ophalen</b></span></label></div>` : `<p>${esc(t.reden)}</p>`}` : ""}
@@ -280,7 +280,7 @@ export function createAssistent({ api, esc, section, vandaag, openers, gedrag })
     const bewaar = async (body) => { st.cloud.mijn = await api("/api/assistent/mijn", { method: "PUT", body }); };
     root.querySelector("#aiMijn").onsubmit = async (e) => { e.preventDefault(); const f = e.target.elements; try { await bewaar({ lengte: f.lengte.value, over: f.over.value }); melding("Opgeslagen."); tekenInstellingen(); } catch (err) { melding(err.message); } };
     root.querySelector("#aiStijl").onsubmit = async (e) => { e.preventDefault(); try { await bewaar({ stijl: e.target.elements.stijl.value }); melding("Opgeslagen."); } catch (err) { melding(err.message); } };
-    root.querySelectorAll("[data-soort]").forEach((el) => { el.onchange = async () => { try { await bewaar({ soorten: [...[...root.querySelectorAll("[data-soort]:checked")].map((x) => x.dataset.soort), ...(!c.werk && aan("werk") ? ["werk"] : [])] }); } catch (err) { el.checked = !el.checked; melding(err.message); } }; });
+    root.querySelectorAll("[data-soort]").forEach((el) => { el.onchange = async () => { try { await bewaar({ soorten: [...[...root.querySelectorAll("[data-soort]:checked")].map((x) => x.dataset.soort), ...c.mijn.soorten.filter((s) => !soorten.some(([naam]) => naam === s))] }); } catch (err) { el.checked = !el.checked; melding(err.message); } }; });
   }
   root.addEventListener("click", async (e) => {
     const v = e.target.closest("[data-vergeet]");

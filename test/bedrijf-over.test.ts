@@ -140,5 +140,11 @@ test("nog een keer beginnen haalt mail niet dubbel, en een kortere periode en ee
   b.staat.rechten.delete("Calendars.Read"); await doe("POST", "/api/bedrijfover/eigen", eigen); await rondes(1); let s = await stand(); assert.deepEqual([s.stand, s.mist, s.kan.agenda, s.kan.mail], ["kiezen", ["agenda"], false, true]);
   const id = idVan("jan"), n = mail(id).length, op = b.staat.opgehaald.length; await doe("PUT", "/api/bedrijfover/kies", { delen: { vanaf: "2025-01-01", bestanden: false } }); await doe("POST", "/api/bedrijfover/begin", {}); await rondes(3);
   assert.equal(mail(id).length, n); assert.equal(b.staat.opgehaald.length, op, "wat er al is wordt niet opgehaald"); s = await stand(); assert.ok(s.binnen, JSON.stringify(s));
-  await doe("POST", "/api/bedrijfover/stop", {}); assert.equal((await stand()).stand, "gestopt"); assert.equal(db.prepare("SELECT COUNT(*) FROM koppelingen").pluck().get(), 0); await doe("POST", "/api/bedrijfover/nu", {}, 409); b.staat.rechten.add("Calendars.Read");
+  const m = db.prepare("SELECT id FROM bedrijf_over_mens WHERE user_id = ? AND stand='bezig'").pluck().get(id);
+  db.prepare("INSERT INTO bedrijf_over_mail (mens_id,extern,user_id,map,keer,opnieuw,mis) VALUES (?, 'nietbinnen', ?, 'inbox', 6, 9e15, 'te groot')").run(m,id);
+  assert.equal((await stand()).mail.mis, 1);
+  assert.ok((await stand()).uitzonderingen);
+  await doe("POST", "/api/bedrijfover/afronden", {}, 409);
+  await doe("POST", "/api/bedrijfover/stop", {}); assert.equal((await stand()).stand, "gestopt");
+  assert.equal((await stand()).mail.mis, 1); assert.equal(db.prepare("SELECT COUNT(*) FROM koppelingen").pluck().get(), 0); await doe("POST", "/api/bedrijfover/nu", {}, 409); b.staat.rechten.add("Calendars.Read");
 });

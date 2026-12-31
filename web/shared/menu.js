@@ -209,7 +209,7 @@ export const MENU = {
     { naar: "assistent", naam: "Vraag het de assistent", sub: "Die kent de weg in de app", icoon: "assistent" },
     { doe: "vraag", naam: "Vraag de eigenaar", sub: "Een berichtje naar wie de cloud beheert", icoon: "schrijf", als: ["lid"] },
     { doe: "hulpvraag", naam: "Vraag je aanbieder", sub: "Stel een vraag of lees het antwoord", icoon: "bericht", als: ["app", "klant"] },
-    { doe: "nieuws", naam: "Wat is er nieuw", icoon: "ster", als: ["app"] },
+    { sec: "watnieuw", naam: "Wat is er nieuw", sub: "Elke versie, en wat er veranderde", icoon: "ster" },
     { sec: "fouten", naam: "Foutlogboek", sub: "Wanneer de app vastliep", icoon: "fout" },
     { sec: "cijfers", naam: "Meehelpen", sub: "Kies of er geteld wordt wat je gebruikt", icoon: "gezond" },
     { sec: "nieuw", naam: "Zelf een cloud starten", sub: "Los van deze cloud", icoon: "wolk", als: ["lid"], ook: true },

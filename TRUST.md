@@ -191,6 +191,9 @@ Teruggaan naar een versie van vóór de kenmerken kan als die inhoud hier al een
 Wie een server al helemaal in handen heeft, kan de controle daar uitzetten. De kopie van het programma in je eigen opslag, waarmee
 een nieuwe server ook zonder GitHub begint, wordt nagekeken op onze handtekening, elke keer dat hij gebruikt wordt (CLUSTER.md, *Het programma in je eigen opslag*). En maak je de software zelf (een andere registry), dan ondertekenen wij niets en zegt de app dat.
 
+**Wat er nieuw is.** Elke server en de app hebben zelf de lijst met wat er per versie veranderde (`changelog.json`), dus die is er ook zonder internet. Van een versie
+die nog moet komen haalt je cloud de tekst op bij GitHub (`src/watnieuw/log.ts`). Die tekst laat je cloud alleen zien; of een versie wordt geïnstalleerd hangt er niet van af.
+
 ## Een kastje thuis
 
 Een kastje (`kastje/LEESMIJ.md`) heeft geen domein en dus geen certificaat dat een browser kent. Het maakt er zelf een, en de app vertrouwt alleen dat ene: hij

@@ -42,3 +42,14 @@ test("Waar kom je vandaan: bij Apple brengt Foto's je bij de uitleg over iCloud"
   if (process.env.SCHERM) { await page.waitForTimeout(300); await page.screenshot({ path: `${process.env.SCHERM}/apple.png` }); }
   await expect(page.locator("#dropzone")).toContainText("Kies je zip-bestanden"); expect(errors).toEqual([]);
 });
+
+test("het overstapcentrum bewaart de controle en maakt een verslag", async ({ page, request }) => {
+  await request.post("/__test/reset");
+  await page.goto("/#instellingen/vandaan"); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click();
+  const open = page.locator('[data-sec="vandaan"] [data-controle]'), dlg = page.locator("#vandaanDlg");
+  await open.click(); await dlg.locator("summary").click(); await dlg.locator("[data-vink]").first().check();
+  const download = page.waitForEvent("download"); await dlg.locator("[data-bewaar]").click();
+  expect((await download).suggestedFilename()).toBe("overstapverslag.json");
+  await dlg.locator("[data-dicht]").click(); await open.click(); await dlg.locator("summary").click();
+  await expect(dlg.locator("[data-vink]").first()).toBeChecked();
+});

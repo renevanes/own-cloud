@@ -3,18 +3,20 @@
  * opslag kost, wat de cloud daar verder slim aan doet, en wie wat wanneer veranderde (web/features/opslagsoorten.js). De regels staan in
  * lagen.ts, het uitvoeren in verdelen.ts, de schakelaars in opslag/opties.ts.
  *
- * Instellingen: opslag_soorten, opslag_opties en opslag_log. Zonder eigen keuze volgt elke soort het profiel.
+ * Instellingen: opslag_soorten, opslag_opties, opslag_vanzelf (opslag/vanzelf.ts) en opslag_log. Zonder eigen keuze volgt elke soort het profiel.
  */
 import type { FastifyInstance } from "fastify";
 import { object } from "../apiContract.js";
 import { uid } from "../auth.js";
 import { db, getSetting, setSetting } from "../db.js";
 import { LOG, OPTIE, OPTIES, opties, type Opties } from "../opslag/opties.js";
+import { leesVanzelf, nuOveral } from "../opslag/vanzelf.js";
+import { beheerd, vanzelfStand, waaromNiet, zetVanzelf, type Reden } from "../opslag/vanzelfronde.js";
 import { getUser } from "../users.js";
 import { getAdapter, opslagIds } from "./adapters.js";
 import { PROFIELEN } from "./afweging.js";
 import { storeOfferId } from "./costs.js";
-import { DAGEN, GROOT, SOORTEN, WIJZEN, aanbieder, klasse, per100, tempoBij, wachtdagen, type Keuze, type Keuzes, type Soort } from "./lagen.js";
+import { DAGEN, GROOT, SOORTEN, WIJZEN, aanbieder, klasse, per100, tempoBij, wachtVoor, type Keuze, type Keuzes, type Soort, type Tempo } from "./lagen.js";
 import { voorkeur } from "./profiel.js";
 import type { ClusterService } from "./service.js";
 import type { StoreConfig } from "./stores.js";
@@ -39,7 +41,14 @@ const tel = (sql: string) => { try { return db.prepare(sql).get() as { aantal: n
 
 export function soortenRoutes(app: FastifyInstance, kern: () => ClusterService | null) {
   const pad = "/api/cluster/opslagsoorten";
-  const beheerd = (svc: ClusterService) => Object.values(svc.cfg.providers).some((p) => p.api);
+  /** Alleen de leider mag schrijven, en alleen als de eigenaar hier zelf over gaat. */
+  const mag = (): ClusterService => {
+    const svc = kern();
+    if (!svc?.db || !svc.cfg.stores.length) throw fout(400, "Deze cloud heeft geen opslag buiten je server. Er valt dan niets te verdelen.");
+    if (!svc.raft.isLeader()) throw fout(409, "Even geduld: het cluster wisselt van leider");
+    if (beheerd(svc)) throw fout(409, "Je aanbieder regelt waar je cloud draait.");
+    return svc;
+  };
 
   app.get(pad, async (req) => {
     const svc = kern(), slim = opties(getSetting).slim, altijd = { opties: opties(getSetting), log: logboek().slice(0, 5) };
@@ -47,28 +56,52 @@ export function soortenRoutes(app: FastifyInstance, kern: () => ClusterService |
     if (beheerd(svc)) return { enabled: false, beheerd: true, ...altijd };
     const eigen = keuzes(svc), v = voorkeur(svc), stores = svc.cfg.stores, prijs = (naam: string) => (stores.find((s) => s.name === naam)?.eigen ? 0 : svc.gewonePrijs(naam));
     const bij = (k: Keuze) => per100(eenKopie(svc) ? null : tempoBij(k, profielTempo(svc) ?? null), stores, prijs);
-    const wacht = (d: number) => ({ gewoon: d, groot: wachtdagen(d, GROOT, undefined, slim), soms: wachtdagen(d, 0, { laatst: 0, dagen: 3 }, slim), vaak: wachtdagen(d, 0, { laatst: 0, dagen: 10 }, slim) });
+    const wacht = (t: Tempo) => ({ gewoon: t.dagen, groot: wachtVoor(t, GROOT, undefined, slim), soms: wachtVoor(t, 0, { laatst: 0, dagen: 3 }, slim), vaak: wachtVoor(t, 0, { laatst: 0, dagen: 10 }, slim) });
     return {
       enabled: true, ...altijd, dagen: DAGEN, profiel: v ? PROFIELEN.find((p) => p.id === v.profiel)?.naam ?? null : null, eenKopie: eenKopie(svc) || stores.length < 2, werkopslag: stores.some((s) => s.purpose === "replica"),
-      soorten: SOORTEN.map((id) => { const t = tempoSoort(svc, id) ?? null; return { id, ...(eigen?.[id] ?? { wijze: "profiel", dagen: 90 }), geldt: t, wacht: t && wacht(t.dagen) }; }),
+      soorten: SOORTEN.map((id) => { const t = tempoSoort(svc, id) ?? null; return { id, ...(eigen?.[id] ?? { wijze: "profiel", dagen: 90 }), geldt: t, wacht: t && wacht(t) }; }),
       wijzen: Object.fromEntries(WIJZEN.map((w) => [w, bij({ wijze: w, dagen: 90 })])),
       opslagen: stores.map((s) => ({ naam: s.name, doel: s.purpose, ...plek(s), prijs: { gewoon: prijs(s.name), zuinig: klasse(s, "zuinig")?.prijs ?? null, archief: klasse(s, "archief")?.prijs ?? null }, heeft: { zuinig: !!klasse(s, "zuinig"), archief: !!klasse(s, "archief") } })),
-      stand: svc.verdeling,
+      stand: svc.verdeling, vanzelf: vanzelfStand(svc),
       gemeten: tel("SELECT COUNT(*) AS aantal, 0 AS bytes FROM bestand_gebruik").aantal, klein: tel("SELECT COUNT(*) AS aantal, SUM(bytes) AS bytes FROM opslag_klein").aantal,
       vast: db.prepare("SELECT f.id, f.name AS naam, f.is_folder AS map, v.wijze FROM opslag_vast v JOIN files f ON f.id = v.file_id WHERE v.user_id = ? AND f.deleted_at IS NULL ORDER BY f.name LIMIT 50").all(uid(req)),
     };
   });
 
   app.put<{ Body: Keuzes }>(pad, { schema: { body: object(Object.fromEntries(SOORTEN.map((s) => [s, KEUZE])), [...SOORTEN]) } }, async (req) => {
-    const svc = kern();
-    if (!svc?.db) throw fout(400, "Deze cloud heeft geen opslag buiten je server. Er valt dan niets te verdelen.");
-    if (!svc.raft.isLeader()) throw fout(409, "Even geduld: het cluster wisselt van leider");
-    if (beheerd(svc)) throw fout(409, "Je aanbieder regelt waar je cloud draait.");
+    const svc = mag();
     const oud = keuzes(svc), anders = SOORTEN.filter((s: Soort) => { const a = oud?.[s] ?? { wijze: "profiel", dagen: 90 }, b = req.body[s]; return a.wijze !== b.wijze || (b.wijze !== "profiel" && b.wijze !== "snel" && a.dagen !== b.dagen); });
     if (!anders.length) return { ok: true };
     setSetting("opslag_soorten", JSON.stringify(Object.fromEntries(SOORTEN.map((s: Soort) => [s, req.body[s]]))));
     noteerKeuze(uid(req), anders.map((s) => ({ wat: s, naar: req.body[s].wijze === "goedkoop" || req.body[s].wijze === "archief" ? `${req.body[s].wijze}:${req.body[s].dagen}` : req.body[s].wijze })));
-    svc.verdeelNu();
+    nuOveral(svc);
+    return { ok: true };
+  });
+
+  const NIET: Record<Exclude<Reden, "prijs">, string> = {
+    een: "Je koos voor één back-up. Van je servers gaat dan niets af, want er moet altijd een tweede kopie zijn.",
+    plek: "Je opslag staat op één plek. Van je servers gaat pas iets af als er een kopie op twee plekken staat.",
+    versie: "Je servers worden nog bijgewerkt. Dit kan zodra ze allemaal de nieuwste versie draaien.",
+  };
+  const eisKan = (svc: ClusterService) => { const r = waaromNiet(svc); if (r && r !== "prijs") throw fout(409, NIET[r]); };
+  /** Aan of uit. Wie het zelf aanzet hoeft niet op een datum te wachten; loopt de bedenktijd al, dan blijft die staan. */
+  app.put<{ Body: { stand: "aan" | "uit" } }>(`${pad}/vanzelf`, { schema: { body: object({ stand: { type: "string", enum: ["aan", "uit"] } }, ["stand"]) } }, async (req) => {
+    const svc = mag(), { stand } = req.body;
+    if (leesVanzelf(svc)?.stand === stand) return { ok: true };
+    if (stand === "aan") eisKan(svc);
+    zetVanzelf(svc, { stand, vanaf: stand === "aan" ? Date.now() : 0 });
+    noteerKeuze(uid(req), [{ wat: "vanzelf", naar: stand }]);
+    nuOveral(svc);
+    return { ok: true };
+  });
+  /** Nu op elke server, met dezelfde regels. Wie dit kiest slaat de rest van de bedenktijd over. */
+  app.post(`${pad}/nu`, async (req) => {
+    const svc = mag(), v = leesVanzelf(svc);
+    if (v?.stand === "uit") throw fout(409, "Zet eerst Vanzelf ruimte maken aan.");
+    eisKan(svc);
+    if (vanzelfStand(svc).telt && !(v && v.vanaf <= Date.now())) zetVanzelf(svc, { stand: "aan", vanaf: Date.now() });
+    noteerKeuze(uid(req), [{ wat: "nu", naar: "nu" }]);
+    nuOveral(svc);
     return { ok: true };
   });
 

@@ -86,3 +86,33 @@ test("intussen ergens anders gewijzigd: jouw versie wordt een kopie", async ({ p
   await page.evaluate(async () => { const { items: [f] } = await (await fetch("/api/bestanden?q=lijst")).json(), r = await fetch(`/api/bestanden/${f.id}/bewerken`), fd = new FormData(); await r.text(); fd.append("file", new Blob(["van een ander"]), "x"); const p = await fetch(`/api/bestanden/${f.id}/bewerken?basis=${r.headers.get("X-Versie")}`, { method: "POST", body: fd }); if (!p.ok) throw new Error(await p.text()); });
   await knop(page).click(); await page.locator(".bewerk-vraag").getByText("Bewaar als kopie").click(); await expect(page.locator("#fileViewer")).toBeHidden(); await expect(rij(page, "lijst (mijn versie).txt")).toBeVisible(); await rij(page, "lijst.txt").click(); await expect(page.locator("#fileViewer pre")).toHaveText("van een ander");
 });
+
+test("PowerPoint volgt de diavolgorde en bewaart de overige delen", async ({ page }) => {
+  const bytes = await page.evaluate(async () => {
+    const { Zip } = await import("/shared/zip.js" as string), zip = new Zip();
+    await zip.zet("ppt/presentation.xml", '<p:presentation xmlns:p="urn:p" xmlns:r="urn:r"><p:sldIdLst><p:sldId id="7" r:id="b"/><p:sldId id="8" r:id="a"/></p:sldIdLst></p:presentation>');
+    await zip.zet("ppt/_rels/presentation.xml.rels", '<Relationships><Relationship Id="a" Target="slides/slide1.xml"/><Relationship Id="b" Target="/ppt/slides/slide2.xml"/></Relationships>');
+    for (const i of [1, 2]) await zip.zet(`ppt/slides/slide${i}.xml`, `<a:r xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:t>Tekst ${i}</a:t></a:r>`);
+    await zip.zet("ppt/notesSlides/notesSlide1.xml", "<notes/>");
+    return [...new Uint8Array(await zip.blob().arrayBuffer())];
+  });
+  await zet(page, "lezing.pptx", Buffer.from(bytes)); await rij(page, "lezing.pptx").click();
+  const vak = page.locator(".dia-lezer textarea");
+  await expect(vak).toHaveValue("Tekst 2"); await knop(page).click(); await vak.fill("A & B");
+  await page.locator(".dia-lezer [data-volgende]").click(); await expect(vak).toHaveValue("Tekst 1");
+  await bewaar(page);
+  const [dia, notities] = await delen(page, "lezing.pptx", "ppt/slides/slide2.xml", "ppt/notesSlides/notesSlide1.xml");
+  expect(dia).toContain("A &amp; B"); expect(notities).toEqual("<notes/>");
+});
+
+test("bij verbindingsverlies een concept op het toestel bewaren en later opslaan", async ({ page }) => {
+  await zet(page, "concept.txt", Buffer.from("eerste versie")); await rij(page, "concept.txt").click();
+  await knop(page).click(); await page.locator(".bewerk textarea").fill("tweede versie");
+  await page.context().setOffline(true);
+  try { await knop(page).click(); await page.locator(".bewerk-vraag").getByText("Concept bewaren").click({ timeout: 15000 }); await expect(page.locator("#fileViewer")).toBeHidden(); }
+  finally { await page.context().setOffline(false); }
+  await rij(page, "concept.txt").click(); await page.locator(".bewerk-vraag").getByRole("button", { name: "Concept openen", exact: true }).click();
+  await expect(page.locator(".bewerk textarea")).toHaveValue("tweede versie"); await bewaar(page);
+  await page.locator("#fileViewer [data-shut]").click(); await rij(page, "concept.txt").click();
+  await expect(page.locator("#fileViewer pre")).toHaveText("tweede versie");
+});

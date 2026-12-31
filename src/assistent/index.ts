@@ -19,7 +19,7 @@ import { runtime } from "../cluster/runtime.js";
 import { checkZone } from "../taken/store.js";
 import { vertaalBericht } from "../taal/berichten.js";
 import { taalVan } from "../taal/index.js";
-import { SOORTEN, verzamel, type Soort } from "./gegevens.js";
+import { EXTRA, SOORTEN, verzamel, type Soort } from "./gegevens.js";
 import { antwoord, fail, motorKan, stopMotor, wachtrij, type Bericht } from "./motor.js";
 import { aanrader, drainModel, gekozen, geheugen, inGebruik, kiesModel, MODELLEN, opvolger, past, stand, stopOphalen } from "./modellen.js";
 import { meldNieuwer } from "./nieuwer.js";
@@ -47,7 +47,8 @@ function mijn(me: number): Mijn {
   let v: Partial<Mijn> & { kent?: Soort[] } = {};
   try { v = JSON.parse(getSetting(sleutel(me)) ?? "{}") as Partial<Mijn>; } catch { /* onleesbaar: dan de standaard */ }
   const kent = v.kent ?? EERST, alles = kent.every((s) => v.soorten?.includes(s));
-  return { soorten: Array.isArray(v.soorten) ? SOORTEN.filter((s) => v.soorten!.includes(s) || (alles && !kent.includes(s))) : [...SOORTEN], over: typeof v.over === "string" ? v.over : "", lengte: v.lengte && v.lengte in LENGTE ? v.lengte : "normaal", onthoud: Array.isArray(v.onthoud) ? v.onthoud.filter((x) => typeof x === "string") : [], stijl: typeof v.stijl === "string" ? v.stijl : "" };
+  const standaard = SOORTEN.filter((s) => !EXTRA.some((extra) => extra === s));
+  return { soorten: Array.isArray(v.soorten) ? SOORTEN.filter((s) => v.soorten!.includes(s) || (alles && !kent.includes(s) && standaard.includes(s))) : standaard, over: typeof v.over === "string" ? v.over : "", lengte: v.lengte && v.lengte in LENGTE ? v.lengte : "normaal", onthoud: Array.isArray(v.onthoud) ? v.onthoud.filter((x) => typeof x === "string") : [], stijl: typeof v.stijl === "string" ? v.stijl : "" };
 }
 
 /** Het nieuwste eerst, en hooguit 1200 tekens: een klein model leest langzaam. */
@@ -102,11 +103,11 @@ export function assistentRoutes(app: FastifyInstance) {
   app.get("/api/assistent", async (req) => {
     const me = uid(req), kort = (m: ReturnType<typeof gekozen>) => m && { id: m.id, naam: m.naam, versie: m.versie }, mem = geheugen(), eigenaar = !!getUser(me)?.owner, kan = motorKan();
     return {
-      cloud: { model: kort(gekozen()), gebruikt: kort(inGebruik()), ...(kan ? stand() : { stand: "uit" as const }), kan }, eigenaar, mijn: mijn(me), spraak: spraakStand(eigenaar), werk: onderdeelAan("werk", me),
+      cloud: { model: kort(gekozen()), gebruikt: kort(inGebruik()), ...(kan ? stand() : { stand: "uit" as const }), kan }, eigenaar, mijn: mijn(me), spraak: spraakStand(eigenaar), werk: onderdeelAan("werk", me), extra: EXTRA.filter((s) => onderdeelAan(s, me)),
       ...(eigenaar ? { modellen: MODELLEN.map((x) => ({ id: x.id, naam: x.naam, versie: x.versie, uitleg: x.uitleg, grootte: x.grootte, past: kan && past(x, mem.totaal), opvolger: opvolger(x, mem.totaal)?.id ?? null })), aanrader: (kan && aanrader(mem.totaal)?.id) || null, geheugen: mem.totaal } : {}),
     };
   });
-  app.put<{ Body: Partial<Mijn> }>("/api/assistent/mijn", { schema: { body: object({ soorten: list({ enum: SOORTEN }, 10), over: string(500), stijl: string(500), lengte: { enum: Object.keys(LENGTE) }, onthoud: list(string(200), ONTHOUD_MAX) }) } }, async (req) => {
+  app.put<{ Body: Partial<Mijn> }>("/api/assistent/mijn", { schema: { body: object({ soorten: list({ enum: SOORTEN }, SOORTEN.length), over: string(500), stijl: string(500), lengte: { enum: Object.keys(LENGTE) }, onthoud: list(string(200), ONTHOUD_MAX) }) } }, async (req) => {
     wijzigbaar();
     const me = uid(req), nieuw = { ...mijn(me), ...req.body };
     nieuw.over = nieuw.over.replace(/\s+/g, " ").trim(); nieuw.stijl = nieuw.stijl.replace(/\s+/g, " ").trim();

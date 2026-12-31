@@ -5,7 +5,7 @@ import { uid } from "../auth.js";
 import { pathOf } from "../bestanden/store.js";
 import { clusterService } from "../cluster/routes.js";
 import { runtime } from "../cluster/runtime.js";
-import { SERVER_MIN, laagVan, wachtdagen, type Gebruik } from "../cluster/lagen.js";
+import { SERVER_MIN, laagVan, wachtVoor, type Gebruik } from "../cluster/lagen.js";
 import { tempoNu } from "../cluster/verdelen.js";
 import { db, getSetting } from "../db.js";
 import { staatHier } from "../ingepakt.js";
@@ -42,7 +42,7 @@ export function plekRoutes(app: FastifyInstance) {
     const opent = server ? "meteen" : opslagen.some((o) => (o.laag && o.laag !== "archief") || !o.bereikbaar) || !opslagen.some((o) => o.laag) ? "ophalen" : "wachten", terug = opent === "wachten" ? terugKost(svc) : null;
     const komt = db.prepare("SELECT gevraagd FROM opslag_terug WHERE file_id = ? AND user_id = ? AND klaar IS NULL").pluck().get(f.id, uid(req)) as number | undefined;
     return { ...uit, server, opslagen, opent, grootte: f.size, terugKost: terug === null ? null : (terug * f.size) / 1e9, komt: komt ?? null, /** Dezelfde inhoud staat ook ergens waar die niet gearchiveerd is. */ ook: k?.wijze === "diep" && gekozenVoor(db, f.path)?.wijze !== "diep",
-      gebruik: g ?? null, klein: f.size < SERVER_MIN, dagen: t ? wachtdagen(t.dagen, f.size, g, opties(getSetting).slim) : null };
+      gebruik: g ?? null, klein: f.size < SERVER_MIN, dagen: t ? wachtVoor(t, f.size, g, opties(getSetting).slim) : null };
   });
   app.put<{ Params: { id: string }; Body: { keuze: "vanzelf" | Vast } }>("/api/bestanden/:id/opslag", { schema: { body: object({ keuze: { type: "string", enum: ["vanzelf", ...VAST] } }, ["keuze"]) } }, async (req) => {
     const f = mijn(req, req.params.id), dicht = blocked() ?? (runtime.featureMissing(FUNCTIE) ? "Je servers worden nog bijgewerkt. Dit kan zodra alle dataservers de nieuwste versie draaien." : null), { keuze } = req.body;

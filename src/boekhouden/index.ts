@@ -104,11 +104,19 @@ function kandidaten(me: number, k: Keuze): Kandidaat[] {
 }
 const klaar = (c: Kandidaat) => !!c.over?.extern && !!c.over.pdf;
 
+// Eén blijvende blokkade per administratie, ook bij een andere aanmelding of na een herstart.
+interface Controle { id: string; soort: Soort; ding: string; nummer: string; hier: number; daar: number; valuta: string }
+const SLOT = "controle:totaal";
+function controle(me: number, doel: string): Controle | null {
+  const waarde = leesRelatie(me, doel, SLOT);
+  return waarde ? JSON.parse(waarde) as Controle : null;
+}
+
 function stand(me: number) {
   const lijst = koppelingenVan(me, "boekhouden").filter((k) => k.vanMij && pakketten.has(k.dienst) && koppelingBij(me, k, maakt(me))).map((k) => ({ id: k.id, naam: k.naam, dienst: k.dienst, fout: k.fout })), k = keuzeVan(me), gekozen = k && lijst.some((x) => x.id === k.koppeling) ? k : null;
   if (!gekozen) return { koppelingen: lijst, keuze: null, begin: begin() };
   const alle = kandidaten(me, gekozen), open = alle.filter((c) => !klaar(c));
-  return { koppelingen: lijst, begin: begin(), keuze: { koppeling: gekozen.koppeling, vanaf: gekozen.vanaf, vanzelf: gekozen.vanzelf, keuzes: gekozen.keuzes ?? {} }, verkoop: open.filter((c) => c.soort === "verkoop").length, inkoop: open.filter((c) => c.soort === "inkoop").length, over: alle.length - open.length, bezig: bezig.has(me),
+  return { koppelingen: lijst, controle: controle(me, gekozen.doel), begin: begin(), keuze: { koppeling: gekozen.koppeling, vanaf: gekozen.vanaf, vanzelf: gekozen.vanzelf, keuzes: gekozen.keuzes ?? {} }, verkoop: open.filter((c) => c.soort === "verkoop").length, inkoop: open.filter((c) => c.soort === "inkoop").length, over: alle.length - open.length, bezig: bezig.has(me),
     fouten: alle.filter((c) => c.over?.fout).slice(0, 50).map((c) => ({ soort: c.soort, id: c.id, naam: c.naam, nummer: c.nummer, fout: c.over!.fout })),
     anders: alle.filter((c) => c.over?.extern && c.over.vinger !== c.vinger).slice(0, 50).map((c) => ({ soort: c.soort, id: c.id, naam: c.naam, nummer: c.nummer, adres: c.over!.adres })) };
 }
@@ -122,7 +130,7 @@ const zetRelatie = (me: number, doel: string, sleutel: string, extern: string) =
 const GENOEG = 5;
 /** Stuurt wat er openstaat, op volgorde, en wat eerder misging als laatste. Eén factuur die niet lukt, houdt de rest niet tegen. Klopt een totaal niet, dan stoppen we wel: zo gaat er hooguit één verkeerd. `vanzelf`: wat eerder misging pas opnieuw als je het wijzigde of zelf op de knop drukt. */
 export async function stuurOver(me: number, eind: number, vanzelf = false): Promise<{ gedaan: number; mis: number; wacht: number }> {
-  const uit = { gedaan: 0, mis: 0, wacht: 0 }, k = keuzeVan(me); if (!k || bezig.has(me)) return uit; bezig.add(me);
+  const uit = { gedaan: 0, mis: 0, wacht: 0 }, k = keuzeVan(me); if (!k || bezig.has(me) || controle(me, k.doel)) return uit; bezig.add(me);
   try {
     const kop = koppeling(me, k.koppeling), p = pakketten.get(kop.dienst.id); if (!p) return uit;
     const zet = (c: Kandidaat, w: Partial<Over>) => { const o = { extern: null, adres: "", pdf: 0, fout: "", poging: 0, ...c.over, ...w }; c.over = { soort: c.soort, ding: c.id, vinger: c.vinger, tijd: Date.now(), ...o };
@@ -140,10 +148,21 @@ export async function stuurOver(me: number, eind: number, vanzelf = false): Prom
           const r = await p.factuur(kop, k.doel, z, rel, { inhoud: c.pdf, lees: (wat) => leesRelatie(me, k.doel, geheugen(wat)), zet: (wat, w) => zetRelatie(me, k.doel, geheugen(wat), w) });
           let_ = r.opmerking ?? "";
           if (r.incl !== null && Math.abs(r.incl - z.incl) > 1) anders = true, let_ = "Het totaal is in je boekhoudpakket anders. Kijk hem daar even na.";
-          zet(c, { extern: r.extern, adres: r.adres, vinger: c.vinger, fout: let_ });
+          db.transaction(() => {
+            zet(c, { extern: r.extern, adres: r.adres, vinger: c.vinger, fout: let_, pdf: p.pdf ? 0 : 1 });
+            if (anders) {
+              const check: Controle = { id: crypto.randomUUID(), soort: c.soort, ding: c.id, nummer: z.nummer, hier: z.incl, daar: r.incl!, valuta: z.valuta };
+              zetRelatie(me, k.doel, SLOT, JSON.stringify(check));
+            }
+          })();
+          if (anders) {
+            meld(me, "werk.boekhouden", { titel: "Facturen overzetten gepauzeerd", tekst: "Een totaal wijkt af. Controleer de bedragen bij Geld en kies daarna of je verder wilt.", link: "werk/geld", sleutel: `bedrag:${c.id}`, eigen: true });
+            uit.gedaan++;
+            return uit;
+          }
         }
         const pdf = p.pdf ? await c.pdf() : null; if (pdf) await p.pdf!(kop, k.doel, c.soort, c.over!.extern!, pdf.naam, pdf.inhoud);
-        zet(c, { pdf: 1, fout: let_ }); uit.gedaan++; achterElkaar = 0; if (anders) return uit;
+        zet(c, { pdf: 1, fout: let_ }); uit.gedaan++; achterElkaar = 0;
       } catch (e) {
         if (e instanceof Wachten) { uit.wacht = e.seconden; return uit; }
         // Is de factuur of de klant daar weggehaald, dan zoeken we die de volgende keer opnieuw.
@@ -191,6 +210,16 @@ export function boekhoudRoutes(app: FastifyInstance) {
     const eerder = keuzeVan(me), oud = eerder?.doel === doel ? eerder.keuzes : undefined, keur = (v: Vraag, id?: string) => v.lijst.find((x) => x.id === id)?.id;
     const keuzes = Object.fromEntries(vragen.map((v) => [v.id, keur(v, b.keuzes?.[v.id]) ?? keur(v, oud?.[v.id]) ?? v.standaard]));
     setSetting(zaakSleutel(me, "boekhouden"), JSON.stringify({ koppeling: b.koppeling, doel, vanaf: b.vanaf, vanzelf: b.vanzelf, keuzes })); pauze.delete(zaakSleutel(me, "boekhouden")); return stand(me);
+  });
+  app.post<{ Body: { id: string } }>("/api/boekhouden/controle", { schema: { body: object({ id: { type: "string", maxLength: 40 } }, ["id"]) } }, async (req) => {
+    const me = uid(req), k = keuzeVan(me), c = k && controle(me, k.doel);
+    if (!k || !c || c.id !== req.body.id || bezig.has(me)) throw fail(409, "De controle is gewijzigd. Open het overzicht opnieuw.");
+    db.transaction(() => {
+      db.prepare("DELETE FROM boekhoud_relatie WHERE user_id = ? AND doel = ? AND sleutel = ?").run(me, k.doel, SLOT);
+      db.prepare("UPDATE boekhoud_over SET fout = '', pdf = ? WHERE user_id = ? AND doel = ? AND soort = ? AND ding = ?")
+        .run(pakketten.get(koppeling(me, k.koppeling).dienst.id)?.pdf ? 0 : 1, me, k.doel, c.soort, c.ding);
+    })();
+    return stand(me);
   });
   /** Hooguit een kwart minuut per keer; de app vraagt door zolang er nog iets openstaat. */
   app.post("/api/boekhouden/stuur", async (req) => { const me = uid(req); if (!stand(me).keuze) throw fail(409, "Kies eerst je boekhoudpakket."); const r = await stuurOver(me, Date.now() + 15_000); return { ...r, stand: stand(me) }; });

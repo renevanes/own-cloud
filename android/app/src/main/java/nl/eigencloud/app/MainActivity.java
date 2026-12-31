@@ -454,6 +454,13 @@ public final class MainActivity extends Scherm {
         }
     };
 
+    /** Naar een scherm van Instellingen in je cloud. Staat je cloud niet open, of heeft hij dat scherm nog niet, dan `anders`. */
+    void naarScherm(String naam, Runnable anders) {
+        if (!isCloud(Uri.parse(currentUrl))) { anders.run(); return; }
+        web.evaluateJavascript("(()=>{if(document.querySelector('#app')?.hidden!==false||!document.querySelector('section[data-sec=" + naam + "]'))return false;location.hash='#instellingen/" + naam + "';return true})()",
+                r -> { if (!"true".equals(r) && !isFinishing()) anders.run(); });
+    }
+
     /** Er staat een nieuwe versie van de app klaar. Geeft true als je cloud in beeld is: die laat het zelf zien. */
     boolean updateKlaar(String versie) {
         String cloud = Prefs.cloudUrl(this);
@@ -1069,6 +1076,12 @@ public final class MainActivity extends Scherm {
         public void whatsNew() {
             if (!trusted()) return;
             main.post(() -> WhatsNew.showAll(MainActivity.this));
+        }
+
+        /** Wat er per versie veranderde, zoals de app het zelf weet: {app: van deze versie en alles ervoor, straks: van de versie die klaarstaat}. Werkt ook zonder verbinding. */
+        @JavascriptInterface
+        public String versies() {
+            return trusted() ? WhatsNew.voorScherm(MainActivity.this) : "null";
         }
 
         /** Een fout in een scherm van je cloud: naar het foutlogboek. */

@@ -46,7 +46,7 @@
     "ical.js": "^2.2.1",
     "imapflow": "^2.15.1",
     "mailauth": "^8.2.3",
-    "mailparser": "^3.9.36",
+    "mailparser": "^3.15.12",
     "nodemailer": "^11.1.0",
     "onnxruntime-node": "^1.31.1",
     "qrcode": "^1.5.4",
@@ -77,7 +77,10 @@
   "type": "module",
   "overrides": {
     "readdir-glob": {
-      "minimatch": "~11.0.8"
+      "minimatch": "~11.0.25"
+    },
+    "hoodiecrow-imap": {
+      "smtp-server": "$smtp-server"
     }
   }
 }

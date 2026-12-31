@@ -52,6 +52,7 @@ import { ooitZwakker } from "./toets/log.js";
 import { klasseVoor, toetsKeuze, uitkomsten } from "./toets/score.js";
 import { fetchNodeInfo, maat, nodeInfos, type Maat } from "./updates.js";
 import { plekkenStraks } from "../zekerheid/straks.js";
+import { nuOveral } from "../opslag/vanzelf.js";
 import { runtime } from "./runtime.js";
 import { TELEFOON_FEATURE, telefoonstand } from "./telefoon/leden.js";
 import { OPSLAG_FEATURE, opslagstand } from "./opslagstem/leden.js";
@@ -629,7 +630,7 @@ export function profielRoutes(app: FastifyInstance, kern: () => ClusterService |
       zet(svc, "cluster_policy", { ...(lees<Partial<Policy>>(svc, "cluster_policy") ?? {}), ...BACKUP[v.backup] });
       for (const k of ["plaats_vooraf", "plaats_niet", "plaats_gemeld"]) zet(svc, k, null);
     })();
-    svc.verdeelNu();
+    nuOveral(svc);
     svc.event("plaats", "Je profiel is gewijzigd");
     // Wie zelf kiest ziet het advies meteen op het scherm; daar hoeft geen melding over. Vanzelf doen wordt wel eerst aangekondigd.
     bekeken = v.zelf ? 0 : Date.now();

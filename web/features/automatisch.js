@@ -35,7 +35,7 @@ const zoek = (lijst, w) => lijst.find(([k]) => k === String(w ?? ""))?.[1] ?? St
 
 /** De regel in gewone woorden, voor in de lijst. */
 function alsZin(a) {
-  if (a.soort === "mail") return `Mail: ${when({ conditions: a.voorwaarden })}`;
+  if (a.soort === "mail") return `Mail: ${a.eenVan ? a.voorwaarden.map((c) => when({ conditions: [c] })).join(" of ") : when({ conditions: a.voorwaarden })}`;
   if (a.soort === "bestand") return a.map && a.naam ? `Bestand met “${a.naam}” in ${a.map}` : a.map ? `Nieuw bestand in ${a.map}` : `Nieuw bestand met “${a.naam}”`;
   if (a.soort === "taak") return a.naam ? `Taak met “${a.naam}” is af` : "Een taak is af";
   if (a.soort === "tijd") return `${zoek(ELKE, a.elke)}, ${a.om}`;
@@ -63,14 +63,26 @@ export function createAutomatisch({ api, esc, section, melding, omgevingen, me }
   function teken() {
     root.innerHTML = `<h2>Automatisch</h2><p class="muted">Als dit gebeurt, doe dan dat. Een regel werkt alleen binnen je eigen cloud en stuurt nooit iets naar buiten.</p>
       ${data.reden ? `<p class="note">${esc(data.reden)}</p>` : ""}
-      ${data.regels.length ? `<ul class="meer-group">${data.regels.map((r) => rij(`data-open="${esc(r.id)}"`, r.fout ? "let-op" : r.aan ? "herhaal" : "aanuit", r.naam, r.fout ?? (r.aan ? alsZin(r.als) : "Staat uit"), !!r.fout)).join("")}</ul>` : '<p class="muted">Je hebt nog geen regels.</p>'}
+      ${data.regels.length ? `<ul class="meer-group">${data.regels.map((r) => rij(`data-open="${esc(r.id)}"`, r.fout ? "let-op" : r.aan ? "herhaal" : "aanuit", r.naam, r.fout ?? (r.wacht?.length ? "Wacht op je akkoord" : r.aan ? alsZin(r.als) : "Staat uit"), !!r.fout)).join("")}</ul>` : '<p class="muted">Je hebt nog geen regels.</p>'}
       <div class="row-actions"><button type="button" class="primary" data-nieuw ${data.reden ? "disabled" : ""}>Nieuwe regel</button></div>`;
   }
   root.onclick = (e) => { const b = e.target.closest("button"); if (!b || !data) return; if ("nieuw" in b.dataset) kies(); else if (b.dataset.open) toon(data.regels.find((r) => r.id === b.dataset.open)); };
 
   function kies() {
-    open(`${kop("Nieuwe regel")}<ul class="meer-group auto-kies">${VOORBEELDEN.map((v, i) => ((v.omgeving && !omgevingen().meer()) || (v.tickets && !metTickets()) ? "" : rij(`data-v="${i}"`, v.icoon, v.naam, v.sub))).join("")}</ul><p class="error" role="alert"></p><div class="row"><button type="button" class="ghost" data-zelf>Zelf samenstellen</button></div>`);
+    open(`${kop("Nieuwe regel")}<ul class="meer-group auto-kies">${VOORBEELDEN.map((v, i) => ((v.omgeving && !omgevingen().meer()) || (v.tickets && !metTickets()) ? "" : rij(`data-v="${i}"`, v.icoon, v.naam, v.sub))).join("")}</ul><p class="error" role="alert"></p><div class="row"><button type="button" class="ghost" data-import>Sjabloon lezen</button><button type="button" class="ghost" data-zelf>Zelf samenstellen</button></div>`);
     $("ul").onclick = (e) => { const b = e.target.closest("[data-v]"); if (b) doe(b, () => formulier(structuredClone(VOORBEELDEN[b.dataset.v]), kies)); };
+    $("[data-import]").onclick = () => {
+      const file = document.createElement("input"); file.type = "file"; file.accept = ".json";
+      file.onchange = () => doe($("[data-import]"), async () => {
+        const f = file.files[0]; if (!f) return;
+        if (f.size > 32000) throw new Error("Dit sjabloon is te groot.");
+        const { naam, als, dan } = JSON.parse(await f.text());
+        // Valideer ook verwijzingen in de doelcloud. Er komt pas een regel na controle en Opslaan.
+        await api("/api/automatisch/nakijken", { method: "POST", body: { naam, als, dan } });
+        await formulier({ naam, als, dan }, kies);
+      });
+      file.click();
+    };
     $("[data-zelf]").onclick = (e) => doe(e.currentTarget, () => formulier({ naam: "", als: LEEG.mail(), dan: [{ soort: "taak", ...NIEUW.taak }] }, kies));
   }
 
@@ -79,10 +91,23 @@ export function createAutomatisch({ api, esc, section, melding, omgevingen, me }
   async function toon(r) {
     open(`${kop(r.naam)}<p>${esc(alsZin(r.als))}</p><ul>${r.dan.map((d) => `<li>${esc(DAN[d.soort])}: ${esc(d.titel ?? d.map ?? omgevingen().vind(d.omgeving)?.naam ?? "")}</li>`).join("")}</ul>
       <label class="switch"><span>Deze regel staat aan</span><input type="checkbox" role="switch" data-aan ${r.aan ? "checked" : ""}></label>
+      ${r.wacht?.length ? `<h4 data-teken="klok">Wacht op je akkoord</h4><p>Na zeven dagen vervalt de aanvraag. Wijzigen of uitzetten wist openstaande aanvragen.</p>
+        ${r.wacht.map((b, i) => `<p>${esc(b.naam ?? "Mail niet meer beschikbaar")} · ${esc(b.van ?? "")}</p><div class="row-actions"><button type="button" class="ghost" data-weiger="${i}">Overslaan</button>${b.naam !== null ? `<button type="button" class="primary" data-akkoord="${i}">Toestaan</button>` : ""}</div>`).join("")}` : ""}
       <p class="error" role="alert">${esc(r.fout ?? "")}</p><div data-gedaan></div>
-      <div class="row"><button type="button" class="ghost danger" data-weg>Verwijderen</button><span class="grow"></span><button type="button" class="primary" data-wijzig>Wijzigen</button></div>`);
+      <div class="row"><button type="button" class="ghost danger" data-weg>Verwijderen</button><span class="grow"></span><button type="button" class="ghost" data-export>Sjabloon bewaren</button><button type="button" class="primary" data-wijzig>Wijzigen</button></div>`);
     $("[data-aan]").onchange = (e) => { const i = e.target; doe(i, async () => { try { await api(`/api/automatisch/${r.id}`, { method: "PATCH", body: { aan: i.checked } }); } catch (err) { i.checked = !i.checked; throw err; } await ververs(); }); };
     $("[data-weg]").onclick = (e) => { if (confirm("Deze regel verwijderen? Wat hij al maakte, blijft staan.")) doe(e.currentTarget, async () => { await api(`/api/automatisch/${r.id}`, { method: "DELETE" }); dialog.close(); await ververs(); }); };
+    for (const knop of dialog.querySelectorAll("[data-akkoord],[data-weiger]")) knop.onclick = () => doe(knop, async () => {
+      const aanvraag = r.wacht[knop.dataset.akkoord ?? knop.dataset.weiger].id;
+      const nieuw = await api(`/api/automatisch/${r.id}/akkoord`, { method: "POST", body: { aanvraag, ja: "akkoord" in knop.dataset } });
+      await ververs(); if (knop.isConnected) await toon(nieuw);
+    });
+    $("[data-export]").onclick = () => {
+      const a = document.createElement("a");
+      a.download = "regel.json";
+      a.href = URL.createObjectURL(new Blob([JSON.stringify({ naam: r.naam, als: r.als, dan: r.dan }, null, 2)], { type: "application/json" }));
+      a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    };
     $("[data-wijzig]").onclick = (e) => doe(e.currentTarget, () => formulier(structuredClone(r), () => toon(r)));
     const plek = $("[data-gedaan]"), l = await api(`/api/automatisch/${r.id}/gedaan`).catch(() => []);
     if (!plek.isConnected) return;
@@ -97,8 +122,9 @@ export function createAutomatisch({ api, esc, section, melding, omgevingen, me }
   const lijstKeuze = (iedere) => [...(iedere ? [["", "Elke lijst"], ["geen", "Mijn taken"]] : [["", "Mijn taken"]]), ...lijsten.map((l) => [String(l.id), l.naam])];
 
   function alsVelden(a) {
-    if (a.soort === "mail") { const van = (f) => a.voorwaarden.find((v) => v.field === f)?.pattern ?? ""; return `${["from", "subject"].map((f) => invoer(f, VELD[f], van(f), 'maxlength="200" placeholder="bevat…"')).join("")}
-      <details class="fold" ${van("to") || van("body") ? "open" : ""}><summary>Meer</summary>${["to", "body"].map((f) => invoer(f, VELD[f], van(f), 'maxlength="200" placeholder="bevat…"')).join("")}</details>${vink("attachment", van("attachment"), "Heeft een bijlage")}`; }
+    if (a.soort === "mail") { const van = (f) => a.voorwaarden.find((v) => v.field === f)?.pattern ?? ""; return `${kiezer("logica", [["en", "Alle voorwaarden (EN)"], ["of", "Minstens één voorwaarde (OF)"]], a.eenVan ? "of" : "en", "Wanneer doorgaan")}${["from", "subject"].map((f) => invoer(f, VELD[f], van(f), 'maxlength="200" placeholder="bevat…"')).join("")}
+      <details class="fold" ${van("to") || van("body") ? "open" : ""}><summary>Meer</summary>${["to", "body"].map((f) => invoer(f, VELD[f], van(f), 'maxlength="200" placeholder="bevat…"')).join("")}</details>${vink("attachment", van("attachment"), "Heeft een bijlage")}
+      ${invoer("wacht", "Wachttijd in minuten", a.wacht ?? 0, 'type="number" min="0" max="10080"')}${vink("akkoord", a.akkoord, "Eerst mijn akkoord vragen")}`; }
     if (a.soort === "bestand") return invoer("naam", "Naam", a.naam, 'maxlength="200" placeholder="bevat…"') + invoer("map", "In map", a.map, 'maxlength="500" list="autoMappen" placeholder="Elke map"');
     if (a.soort === "taak") return invoer("naam", "Naam", a.naam, 'maxlength="200" placeholder="Elke taak"') + (lijsten.length ? kiezer("lijst", lijstKeuze(true), a.lijst === null ? "geen" : a.lijst, "Lijst") : "");
     if (a.soort === "afspraak") return invoer("naam", "Naam", a.naam, 'maxlength="200" placeholder="Elke afspraak"') + kiezer("minuten", TIJDEN, a.minuten, "Tijd") + kiezer("wanneer", [["voor", "Voor het begin"], ["na", "Na het einde"]], a.wanneer, "Moment");
@@ -106,7 +132,7 @@ export function createAutomatisch({ api, esc, section, melding, omgevingen, me }
   }
   function leesAls(soort, f) {
     const w = (n) => f[n]?.value.trim() ?? "";
-    if (soort === "mail") return { soort, voorwaarden: [...Object.keys(VELD).filter(w).map((field) => ({ field, pattern: w(field) })), ...(f.attachment.checked ? [{ field: "attachment", pattern: "1" }] : [])] };
+    if (soort === "mail") return { soort, ...(f.akkoord.checked ? { akkoord: true } : {}), ...(Number(w("wacht")) ? { wacht: Number(w("wacht")) } : {}), ...(w("logica") === "of" ? { eenVan: true } : {}), voorwaarden: [...Object.keys(VELD).filter(w).map((field) => ({ field, pattern: w(field) })), ...(f.attachment.checked ? [{ field: "attachment", pattern: "1" }] : [])] };
     if (soort === "bestand") return { soort, naam: w("naam"), map: w("map") };
     if (soort === "taak") return { soort, naam: w("naam"), ...(w("lijst") ? { lijst: w("lijst") === "geen" ? null : Number(w("lijst")) } : {}) };
     if (soort === "afspraak") return { soort, naam: w("naam"), wanneer: w("wanneer"), minuten: Number(w("minuten")) };

@@ -14,7 +14,7 @@ const ORDE = { fail: 0, warn: 1, ok: 2, skip: 3 }, TEGELIJK = 3;
 /** Wat je zelf kunt doen als er geen knop bij staat. Het deel voor de laatste punt telt ook: backup.store geldt voor elke opslagplaats. */
 const RAAD = {
   alerts: "Zet in de app op je telefoon meldingen aan. Of vul een mailadres in dat niet van deze cloud afhangt; daarvoor moet mail naar buiten aan staan.",
-  disk: "Gooi weg wat je niet meer nodig hebt en leeg de prullenbak. Helpt dat niet, geef je server dan een nieuwe of grotere schijf.",
+  disk: "Bekijk waar de ruimte aan opgaat en wat je kunt opruimen. Is het vooral mail en foto's die je wilt houden, neem dan op tijd een grotere schijf.",
   "backup.spread": "Je back-up werkt, maar staat op één plek. Zet er bij Beheer een tweede opslagplaats bij, het liefst in een ander land.",
   "backup.store": "Je cloud gaat hier zelf mee verder. Alleen als hierboven staat dat de aanbieder niets aanneemt, kijk je daar of er genoeg tegoed is en of de sleutel nog geldt.",
   "backup.files": "Je cloud gaat vanzelf verder. Blijft dit staan, kijk dan hierboven of er iets mis is met de opslag of de schijf.",
@@ -26,7 +26,7 @@ const RAAD = {
   mailkopie: "Meld je bij dat postvak opnieuw aan. Daarna gaat het kopiëren vanzelf verder.",
   "cluster.lang": "Je hoeft niets te doen. Zit een taak echt vast, dan merkt je cloud dat en start hij zichzelf opnieuw. Er wordt niets gewist.",
   "cluster.nodes": "Kijk bij Servers welke er niet meedoet. Staat hij uit, zet hem dan aan bij de aanbieder.",
-  "disk.growth": "Ruim op wat je niet nodig hebt, of neem op tijd een grotere schijf.",
+  "disk.growth": "Bekijk wat er het hardst groeit en ruim op wat je niet nodig hebt, of neem op tijd een grotere schijf.",
   "dns.ptr": "Dit stel je in bij de aanbieder van je server. Het is alleen nodig om zelf mail naar buiten te sturen.",
 };
 
@@ -38,7 +38,8 @@ const HEEN = {
   "backup.telefoon": [{ naam: "Kopie bekijken", naar: "#instellingen/thuiskopie" }],
   "backup.kastje": [{ naam: "Naar Kastjes thuis", naar: "#instellingen/kastjes" }],
   "backup.thuis": [{ naam: "Kopie thuis bekijken", naar: "#instellingen/thuiskopie" }],
-  disk: [{ naam: "Naar Bestanden", naar: "#bestanden" }],
+  disk: [{ naam: "Zien waar de ruimte aan opgaat", naar: "#instellingen/opslaggebruik", server: true }],
+  "disk.growth": [{ naam: "Zien waar de ruimte aan opgaat", naar: "#instellingen/opslaggebruik" }],
   "cluster.nodes": [{ naam: "Servers bekijken", naar: "#nodes" }],
   "backup.store": [{ naam: "Opslag bekijken", naar: "#nodes" }],
   software: [{ naam: "Voortgang bekijken", naar: "#instellingen/voortgang" }],
@@ -52,6 +53,9 @@ const HEEN = {
 };
 /** Het raad of de weg bij een controle: eerst die van hemzelf ("disk.growth"), anders die van zijn soort ("disk" voor "disk.server-2"). */
 function bij(lijst, id) { for (let k = id; k; k = k.includes(".") ? k.slice(0, k.lastIndexOf(".")) : "") if (Object.hasOwn(lijst, k)) return lijst[k]; }
+
+/** Een controle van één server ("disk.server-2") opent het scherm bij die server. */
+function waarheen(id, i) { const h = bij(HEEN, id)[i], punt = id.indexOf("."); return h.server && punt > 0 ? { ...h, naar: `${h.naar}/${encodeURIComponent(id.slice(punt + 1))}` } : h; }
 
 const aantal = (n, een, meer) => `${n} ${n === 1 ? een : meer}`;
 /** "1 probleem en 2 waarschuwingen", of leeg als alles goed is. */
@@ -70,7 +74,7 @@ export function puntKnoppen(lijst, { api, weg = () => {}, klaar }) {
   lijst.onclick = async (e) => {
     const b = e.target.closest("[data-fix], [data-copytext], [data-heen]"); if (!b) return;
     if (b.dataset.copytext) { navigator.clipboard?.writeText(b.dataset.copytext); b.textContent = "Gekopieerd"; return; }
-    if (b.dataset.heen) { const i = b.dataset.heen.lastIndexOf("/"); e.stopPropagation(); weg(); wijsAan(bij(HEEN, b.dataset.heen.slice(0, i))[b.dataset.heen.slice(i + 1)]); return; }
+    if (b.dataset.heen) { const i = b.dataset.heen.lastIndexOf("/"); e.stopPropagation(); weg(); wijsAan(waarheen(b.dataset.heen.slice(0, i), b.dataset.heen.slice(i + 1))); return; }
     b.disabled = true; b.textContent = "Bezig…";
     try { const r = await api("/api/health/fix", { method: "POST", body: { action: b.dataset.fix } }); b.textContent = "✓"; klaar(r.message); }
     catch (err) { b.textContent = "Opnieuw"; b.disabled = false; melding(err.message); }

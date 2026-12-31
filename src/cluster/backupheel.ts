@@ -12,7 +12,6 @@ import fs from "node:fs";
 import path from "node:path";
 import { Writable } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import type Database from "better-sqlite3";
 import { pakUit } from "../ingepakt.js";
 import { tegelijk, type Ronde } from "./backupcontrole.js";
 import { perPlek, ritme, type DoelRij } from "./backupdoelen.js";
@@ -22,9 +21,11 @@ import type { ClusterService } from "./service.js";
 import { isReferenced, zetBlob } from "./service/bestanden.js";
 import { InArchief, kenmerk, type ObjectStore } from "./stores.js";
 import { heeftInhoud } from "./testuitslag.js";
+import { VAKKEN, vakTijden, vakVan } from "./vakken.js";
 import { verwachteHash, verwijzing, verwijzingen, type Verwijzing } from "./verwijzingen.js";
 
-export const VAKKEN = 360;
+export { VAKKEN, vakTijden, vakVan };
+
 const DAG = 864e5, TEGELIJK = 6;
 /** Een paar gemiste dagen haalt hij in één keer in, niet meer: na een lange stilstand hoeft niet alles tegelijk. */
 const INHALEN = 3;
@@ -33,14 +34,6 @@ const HERSTEL = 50;
 /** Zoveel bestanden mogen geen antwoord geven voor we zeggen dat de opslag het niet doet. */
 const STIL = 5;
 
-export const vakVan = (rel: string) => crypto.createHash("sha256").update(rel).digest().readUInt32BE(0) % VAKKEN;
-
-/** Wanneer elk vak voor het laatst goed was; 0 = nog nooit. `sinds`: toen begon de laatste volledige proef die lukte. */
-export function vakTijden(db: Database.Database, k: string, sinds: number | null): number[] {
-  const uit = new Array<number>(VAKKEN).fill(sinds ?? 0);
-  for (const r of db.prepare("SELECT vak, at FROM backup_vakken WHERE opslag = ?").all(k) as { vak: number; at: number }[]) if (r.vak < VAKKEN && r.at > uit[r.vak]) uit[r.vak] = r.at;
-  return uit;
-}
 /** Hoeveel er binnen de gekozen tijd is nagekeken (0 tot en met 1), en sinds wanneer alles een keer is nagekeken (null = nog niet alles). */
 export function dekking(svc: Parameters<typeof perPlek>[0] & Parameters<typeof ritme>[0], nu = Date.now()): { store: string; deel: number; alles: number | null }[] {
   const vol = perPlek(svc, "terug"), grens = nu - (ritme(svc, "heel") + 2) * DAG;

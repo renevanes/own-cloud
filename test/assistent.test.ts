@@ -91,7 +91,7 @@ test("je kiest zelf wat hij mag lezen, en hoe hij antwoordt", async () => {
   ok(await call("PUT", "/api/assistent/mijn", { soorten: ["agenda"], over: "  Ik woon in\nUtrecht ", lengte: "kort" }));
   const v = ok(await call("POST", "/api/assistent/vraag", { vraag: "Wat is de wificode van het vakantiehuis en wat doe ik vandaag?", tz }));
   assert.doesNotMatch(JSON.stringify(v), /zeester42/); assert.match(v.berichten[0].content, /Ik woon in Utrecht/); assert.match(v.berichten[0].content, /één of twee zinnen/);
-  assert.equal(ok(await call("GET", "/api/assistent", undefined, lid)).mijn.soorten.length, SOORTEN.length, "een ander houdt zijn eigen keuze");
+  assert.deepEqual(ok(await call("GET", "/api/assistent", undefined, lid)).mijn.soorten, ["agenda", "taken", "mail", "notities", "contacten", "bestanden", "fotos", "werk"], "extra bronnen vragen een eigen keuze");
   ok(await call("PUT", "/api/assistent/mijn", { soorten: ["geheim"] }), 400);
   ok(await call("PUT", "/api/assistent/mijn", { soorten: [...SOORTEN], over: "", lengte: "normaal" }));
 });
