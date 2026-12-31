@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.405",
+    "date": "2026-12-31",
+    "changes": [
+      "Bij Profiel staan alle keuzes van je profiel op één scherm, in groepen. Je ziet per groep en per keuze wat je anders koos, en wat het profiel zou kiezen.",
+      "Bijwerken hoort bij het profiel. De extra server tijdens het bijwerken gaat niet vanzelf aan. Of een volle server vanzelf groter wordt, is dezelfde keuze als bij Opslag en kosten."
+    ],
+    "plek": [
+      null,
+      "#instellingen/profiel"
+    ]
+  },
+  {
     "version": "1.404",
     "date": "2026-12-31",
     "changes": [
