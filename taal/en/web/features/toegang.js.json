@@ -211,6 +211,7 @@
  "zette onderhoud vanuit GitHub aan": "turned on maintenance from GitHub",
  "{0} zette een bestand weer op slot bij de virusscanner": "{0} locked a file again at the virus scanner",
  "zette onderhoud vanuit GitHub uit": "turned off maintenance from GitHub",
+ "{0} maakte de server {1} kleiner": "{0} made server {1} smaller",
  "{0} haalde een bestand van het slot van de virusscanner": "{0} unlocked a file the virus scanner had locked",
  "zei ja op een vraag over onderhoud": "said yes to a maintenance question",
  "{0} wijzigde wat het technisch beheer extra mag kosten": "{0} changed what technical management may cost extra",

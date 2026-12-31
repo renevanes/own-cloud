@@ -177,6 +177,7 @@ export function createToegang({ api, esc, me, section }) {
       case "veilig-opslagstem-uit": return `${a} liet je eigen opslag niet meer meebeslissen`;
       case "veilig-server-herstart": return `${a} startte de server ${r.detail} opnieuw`;
       case "veilig-server-groter": return `${a} maakte de server ${r.detail} groter`;
+      case "veilig-server-kleiner": return `${a} maakte de server ${r.detail} kleiner`;
       case "veilig-resten-weg": return `${a} haalde ${r.detail} weg bij een aanbieder, omdat niets het meer gebruikte`;
       case "veilig-cloud-bij": return `${a} vulde een sleutel van een aanbieder in`;
       case "veilig-cloud-weg": return `${a} haalde een sleutel van een aanbieder weg`;

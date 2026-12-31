@@ -31,3 +31,20 @@ export const zetGroei = (svc: Zet, stand: GroeiStand, nu = Date.now()) => svc.se
 /** Waarom je cloud dit nu niet zelf mag bestellen, of null als het mag. */
 export const nietBestellen = (svc: Lees, u: Uitgave): string | null =>
   leesGroei(svc).stand !== "vanzelf" ? "Vanzelf groter worden staat niet meer aan." : waaromNietUitgeven(kostenGrens((k) => svc.getSetting(k)), u);
+
+/**
+ * Kleiner worden hoort bij dezelfde keuze, naast groter worden. Wie niets koos, krijgt eerst de vraag. Je cloud zet hier zelf nooit "vanzelf".
+ * De twee staan naast elkaar en zetten elkaar niet aan of uit.
+ */
+export const KRIMP_FEATURE = "krimpen-vanzelf-v1";
+const KRIMP = "krimpen_vanzelf";
+export function leesKrimp(svc: Lees): { stand: GroeiStand; sinds: number } {
+  try {
+    const v = JSON.parse(svc.getSetting(KRIMP) || "null") as { stand?: GroeiStand; sinds?: number } | null;
+    if (v && GROEI_STANDEN.includes(v.stand!)) return { stand: v.stand!, sinds: Number(v.sinds) || 0 };
+  } catch { /* dan eerst vragen */ }
+  return { stand: "vraag", sinds: 0 };
+}
+export const zetKrimp = (svc: Zet, stand: GroeiStand, nu = Date.now()) => svc.setSettingRaw(KRIMP, JSON.stringify({ stand, sinds: nu }));
+export const nietKrimpen = (svc: Lees, u: Uitgave): string | null =>
+  leesKrimp(svc).stand !== "vanzelf" ? "Vanzelf kleiner worden staat niet meer aan." : waaromNietUitgeven(kostenGrens((k) => svc.getSetting(k)), u);

@@ -21,6 +21,9 @@ import { adresDomein, adresVanzelf } from "./adreshand.js";
 import { beheerd, fout } from "./clouds.js";
 import { euro, r2 } from "./costs.js";
 import { GROEI_FEATURE, GROEI_STANDEN, leesGroei, zetGroei, type GroeiStand } from "./groeikeuze.js";
+import { leesKrimp } from "./groeikeuze.js";
+import { krimpKeuze, zetKrimpKeuze } from "./krimpvoorstel.js";
+const leesKrimpSafe = (svc: ClusterService) => leesKrimp(svc).stand;
 import { TEGEN, anderBetaalt, nietTeKrijgen, waaromVragen } from "./groeivanzelf.js";
 import { place } from "./places.js";
 import { voorkeur, werk } from "./profiel.js";
@@ -192,16 +195,17 @@ export function groeiRoutes(app: FastifyInstance, kern: () => ClusterService | n
   const keuze = `${pad}/keuze`, kan = (svc: ClusterService | null): svc is ClusterService => !!svc?.db && !beheerd(svc) && svc.nodes("status = 'ready'").some((n) => kanGroter(svc, n)), grens = (svc: ClusterService) => { const { bedrag, bevestigd } = kostenGrens((k) => svc.getSetting(k)); return { bedrag, bevestigd }; };
   app.get(keuze, { preHandler: requireOwner }, async () => {
     const svc = kern(); if (!kan(svc)) return { enabled: false };
-    return { enabled: true, stand: leesGroei(svc).stand, grens: grens(svc), hand: !adresVanzelf(svc), anderBetaalt: anderBetaalt(svc), /** Zelf doorvoeren bij Profiel; null zonder profiel. */ profiel: voorkeur(svc)?.zelf ?? null };
+    return { enabled: true, stand: leesGroei(svc).stand, ...krimpKeuze(svc), grens: grens(svc), hand: !adresVanzelf(svc), anderBetaalt: anderBetaalt(svc), /** Zelf doorvoeren bij Profiel; null zonder profiel. */ profiel: voorkeur(svc)?.zelf ?? null };
   });
-  app.put<{ Body: { stand: GroeiStand } }>(keuze, { preHandler: requireOwner, schema: { body: object({ stand: { type: "string", enum: [...GROEI_STANDEN] } }, ["stand"]) } }, async (req) => {
-    const svc = kern(), { stand } = req.body; if (!kan(svc)) throw fout(409, "Je cloud kan hier zelf geen server groter maken.");
+  app.put<{ Body: { stand: GroeiStand; krimpen?: GroeiStand } }>(keuze, { preHandler: requireOwner, schema: { body: object({ stand: { type: "string", enum: [...GROEI_STANDEN] }, krimpen: { type: "string", enum: [...GROEI_STANDEN] } }, ["stand"]) } }, async (req) => {
+    const svc = kern(), { stand, krimpen } = req.body; if (!kan(svc)) throw fout(409, "Je cloud kan hier zelf geen server groter maken.");
     if (!svc.raft.isLeader()) throw fout(409, "Even geduld: het cluster wisselt van leider");
-    if (stand === "vanzelf") {
+    if (stand === "vanzelf" || krimpen === "vanzelf") {
       if (anderBetaalt(svc)) throw fout(409, "Je aanbieder betaalt je servers. Daarom kan dit hier niet vanzelf.");
-      if (runtime.featureMissing(GROEI_FEATURE)) throw fout(409, "Je servers worden nog bijgewerkt. Dit kan zodra ze allemaal de nieuwste versie draaien.");
+      if (stand === "vanzelf" && runtime.featureMissing(GROEI_FEATURE)) throw fout(409, "Je servers worden nog bijgewerkt. Dit kan zodra ze allemaal de nieuwste versie draaien.");
       if (!grens(svc).bevestigd) throw fout(409, "Bevestig eerst bij Kosten je grens per maand. Zonder grens koopt je cloud niets zelf.");
     }
+    if (krimpen) { const was = leesKrimpSafe(svc); zetKrimpKeuze(svc, krimpen); if (krimpen !== was) noteerKeuze(uid(req), [{ wat: "krimpen", naar: krimpen }]); }
     if (stand === leesGroei(svc).stand) return { ok: true };
     const v = lees(svc);
     svc.db!.transaction(() => {

@@ -79,6 +79,7 @@ import { vraagRonde } from "../opslag/ruimtevraag.js";
 import { ruimteHier } from "./ruimtestand.js";
 import { Teruggehaald } from "./teruggehaald.js";
 import { groeiRonde } from "./groeivoorstel.js";
+import { krimpRonde } from "./krimpvoorstel.js";
 import { profielRonde } from "./profiel.js";
 import { schijfNu } from "./schijfnodig.js";
 import { toetsRonde } from "./toets/ronde.js";
@@ -549,6 +550,7 @@ export class ClusterService {
     if (this.due("onderdelen", 60_000)) void onderdelenRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("onderdelen:", (e as Error).message); });
     if (this.due("vanzelf", process.env.CLUSTER_FAST === "1" ? 3000 : 3600e3)) void vanzelfRonde(this).then(() => vraagRonde(this)).catch((e) => { if (!isNotLeader(e)) console.error("zelf ruimte maken:", (e as Error).message); });
     if (this.due("groeivoorstel", 3600e3)) void groeiRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("voorstel om te groeien:", (e as Error).message); });
+    if (this.due("krimpvoorstel", 3600e3)) void krimpRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("voorstel om te krimpen:", (e as Error).message); });
     if (this.due("prijzen", 60_000)) void prijsRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("prijzen:", (e as Error).message); });
     if (this.due("verbruik", 3600e3)) void verbruikRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("verbruik:", (e as Error).message); });
     if (this.due("verkeer", 3600e3)) void verkeerRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("netwerkverkeer:", (e as Error).message); });
