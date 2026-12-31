@@ -22,11 +22,13 @@ const { Elders, kanVrij, tempo, verdeelRonde, vergeetVaste } = await import("../
 const { proefVan } = await import("../src/cluster/klasseproef.js");
 const { vakVan } = await import("../src/cluster/vakken.js");
 const { VANZELF, NU, leesVanzelf, vanzelfNu, nuOveral, BEDENKTIJD, erfServer, leesOpdracht, zetOpdracht, zetServerMee, doetServerMee } = await import("../src/opslag/vanzelf.js");
-const { bericht, vanzelfRonde, waaromNiet } = await import("../src/opslag/vanzelfronde.js");
+const { bericht, vanzelfRonde, vanzelfStand, waaromNiet } = await import("../src/opslag/vanzelfronde.js");
 const { genoeg, vraagRonde, vraagTekst } = await import("../src/opslag/ruimtevraag.js");
 const { ruimteHier } = await import("../src/cluster/ruimtestand.js");
 const { Teruggehaald } = await import("../src/cluster/teruggehaald.js");
 const { fetchBlob, verdeel, zetBlob } = await import("../src/cluster/service/bestanden.js");
+const { default: Fastify } = await import("fastify");
+const { soortenRoutes } = await import("../src/cluster/soortenroutes.js");
 const { vertaalBericht } = await import("../src/taal/berichten.js");
 const { fakeS3 } = await import("./helpers/fake-s3.js");
 type StoreConfig = import("../src/cluster/stores.js").StoreConfig;
@@ -66,7 +68,7 @@ const oudste = (ms: number) => { for (const t of ["users", "files", "photos", "n
 const meldingen = () => db.prepare("SELECT titel, tekst, link FROM meldingen WHERE soort = 'cloud.verplaatsen'").all() as { titel: string; tekst: string; link: string }[];
 
 beforeEach(async () => {
-  for (const k of [VANZELF, NU, "opslag_opdracht", "opslag_servers", "opslag_gevraagd", "opslag_soorten", "plaats_voorkeur", "lagen_ooit", "opslag_proef", "cluster_mode"]) setSetting(k, "");
+  for (const k of [VANZELF, NU, "opslag_opdracht", "opslag_servers", "opslag_gevraagd", "opslag_soorten", "plaats_voorkeur", "lagen_ooit", "opslag_proef", "onderdelen_dienst", "dienst_report", "cluster_mode"]) setSetting(k, "");
   for (const t of ["files", "blob_queue", "bestand_gebruik", "opslag_vast", "opslag_klein", "backup_vakken", "meldingen"]) db.exec(`DELETE FROM ${t}`);
   oudste(400 * DAG);
   s3.buckets.clear(); mist = false; leider = true; svc = await server([AMS, PAR]);
@@ -282,12 +284,34 @@ test("niet aankondigen als er al gekozen is, als het niet kan, of als iemand and
   profiel({ opslag: 2 }); await niet("profiel"); profiel(null);
   const k = (w: string) => ({ wijze: w, dagen: 90 }); kies({ fotos: k("snel"), mail: k("goedkoop"), bestanden: k("snel") }); await niet("elke soort gekozen"); kies(null);
   mist = true; await niet("een oudere server"); mist = false; leider = false; await niet("niet de leider"); leider = true;
-  svc.cfg.providers = { x: { api: "https://dienst.example" } }; await niet("de aanbieder beheert dit"); svc.cfg.providers = {};
+  setSetting("onderdelen_dienst", JSON.stringify({ "zelf-ruimte": false })); await niet("niet in het pakket"); assert.equal(waaromNiet(svc), "pakket"); setSetting("onderdelen_dienst", "");
   svc.cfg.stores = [PAR]; await niet("één opslag"); svc.cfg.stores = [PAR, { ...PAR, name: "scaleway-fr-par", bucket: "b" }]; await niet("één plek"); assert.equal(waaromNiet(svc), "plek");
   svc.cfg.stores = ["eu-west-1", "eu-north-1"].map((r) => maak(`aws-${r}`, "backup", r)); await niet("ophalen kan geld kosten"); assert.equal(waaromNiet(svc), "prijs");
   svc.cfg.stores = [svc.cfg.stores[0], maak("zolder", "backup", "", { eigen: "zolder" })]; assert.equal(waaromNiet(svc), null, "van je eigen machine ophalen is gratis");
   svc.cfg.stores = [AMS, HEL]; assert.equal(waaromNiet(svc), null); svc.cfg.stores = [AMS, PAR];
   kies({ fotos: k("snel"), mail: k("profiel"), bestanden: k("snel") }); assert.equal(await vanzelfRonde(svc), true, "mail volgt een profiel dat er niet is"); assert.equal(meldingen().length, 1);
+});
+test("wie huurt bij een aanbieder krijgt hetzelfde bericht, zonder kosten te noemen", async () => {
+  svc.cfg.providers = { x: { api: "https://dienst.example" } }; await oud(); assert.equal(await vanzelfRonde(svc), true); const [m] = meldingen() as { titel: string; tekst: string }[];
+  assert.match(m.tekst, /Je abonnement wordt er niet duurder van/); assert.doesNotMatch(m.tekst, /iets kosten/); assert.doesNotMatch(vertaalBericht("en", m.tekst), /abonnement|servers af/); assert.ok(leesVanzelf(svc)!.vanaf > Date.now() + 6 * DAG); svc.cfg.providers = {};
+  const duur = ["eu-west-1", "eu-north-1"].map((r) => maak(`aws-${r}`, "backup", r)); svc.cfg.stores = duur; assert.equal(vanzelfStand(svc).kan, true, "je eigen rekening");
+  setSetting("dienst_report", JSON.stringify({ url: "https://dienst.example", orderId: "o", token: "t" })); assert.equal(vanzelfStand(svc).kan, false, "ook met alleen servers bij Scaleway betaalt de aanbieder"); setSetting("dienst_report", ""); svc.cfg.stores = [AMS, PAR];
+});
+test("de aanbieder zet het uit in een pakket: er gaat niets meer af, en je eigen keuze blijft bewaard", async () => {
+  aan(); const a = await oud(); setSetting("onderdelen_dienst", JSON.stringify({ "zelf-ruimte": false })); await verdeelRonde(svc); assert.ok(fs.existsSync(a.abs)); assert.equal(vanzelfNu(svc), false); assert.equal(leesVanzelf(svc)!.stand, "aan");
+  profiel({ opslag: 2 }); await verdeelRonde(svc); assert.ok(fs.existsSync(a.abs), "ook niet door een profiel"); profiel(null);
+  setSetting("onderdelen_dienst", "{}"); await verdeelRonde(svc); assert.ok(!fs.existsSync(a.abs), "staat het er weer bij, dan geldt weer wat er stond");
+});
+test("wie huurt ziet geen prijzen of servers, kan ja of nee zeggen en verder niets kiezen", async () => {
+  const app = Fastify(); app.addHook("onRequest", async (r) => { r.userId = 1; }); soortenRoutes(app, () => svc); const pad = "/api/cluster/opslagsoorten", vraag = async (method: "GET" | "PUT" | "POST", url: string, payload?: object) => app.inject({ method, url: pad + url, payload });
+  svc.cfg.providers = { x: { api: "https://dienst.example" } };
+  const beeld = (await vraag("GET", "")).json(); assert.equal(beeld.enabled, false); assert.equal(beeld.vanzelf.kan, true); assert.deepEqual(Object.keys(beeld).sort(), ["beheerd", "enabled", "log", "opties", "vanzelf"]);
+  assert.equal((await vraag("PUT", "/vanzelf", { stand: "vraag" })).statusCode, 409); assert.equal((await vraag("PUT", "/vanzelf", { stand: "uit" })).statusCode, 200); assert.equal(leesVanzelf(svc)!.stand, "uit"); assert.equal(await vanzelfRonde(svc), false, "nee blijft nee");
+  const k = { wijze: "archief", dagen: 90 }; assert.equal((await vraag("PUT", "", { fotos: k, mail: k, bestanden: k })).statusCode, 409); assert.equal((await vraag("POST", "/nu", { hoeveel: "zoveel", server: null })).statusCode, 409); assert.deepEqual((await vraag("GET", "/servers")).json(), { servers: [] });
+  setSetting("onderdelen_dienst", JSON.stringify({ "zelf-ruimte": false })); const nee = await vraag("PUT", "/vanzelf", { stand: "aan" }); assert.equal(nee.statusCode, 409); assert.match(nee.json().message ?? nee.json().error, /niet in je pakket/);
+  setSetting("onderdelen_dienst", ""); assert.equal((await vraag("PUT", "/vanzelf", { stand: "aan" })).statusCode, 200); assert.equal(vanzelfNu(svc), true);
+  svc.cfg.stores = ["eu-west-1", "eu-north-1"].map((r) => maak(`aws-${r}`, "backup", r)); assert.equal((await vraag("GET", "")).json().vanzelf.kan, false, "ophalen kan de aanbieder geld kosten"); await vraag("PUT", "/vanzelf", { stand: "uit" }); assert.equal((await vraag("PUT", "/vanzelf", { stand: "aan" })).statusCode, 409);
+  svc.cfg.stores = [AMS, PAR]; svc.cfg.providers = {}; await app.close();
 });
 test("lukt het bericht niet, dan is er ook geen datum", async () => {
   const eerst = runtime.featureMissing; runtime.featureMissing = (naam: string) => naam === "meldingen-v1"; assert.equal(await vanzelfRonde(svc), false); assert.equal(getSetting(VANZELF) || "", ""); runtime.featureMissing = eerst;

@@ -10,7 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { kijkHier, pakUit, staatHier, wisHier } from "../ingepakt.js";
 import { opties } from "../opslag/opties.js";
-import { doetServerMee, leesVanzelf, opdrachtVoor, vanzelfNu, type Hoeveel, type Opdracht } from "../opslag/vanzelf.js";
+import { doetServerMee, leesVanzelf, opdrachtVoor, uitPakket, vanzelfNu, type Hoeveel, type Opdracht } from "../opslag/vanzelf.js";
 import { gearchiveerd, gekozen, gekozenVoor, type Gekozen } from "../opslag/vast.js";
 import { encryptedSize } from "./crypto.js";
 import { haalEnVergelijk, hierGoed } from "./bestandproef.js";
@@ -61,7 +61,7 @@ interface Vraag { /** Voor de schijf van deze server, die misschien niet meedoet
 function restVan(svc: Instellingen, p: Tempo | null | undefined, k: unknown, o: Vraag): Tempo | null | undefined {
   if (o.hier && !doetServerMee(svc, svc.self?.id)) return null;
   const stand = leesVanzelf(svc)?.stand;
-  if (!o.alsof && (stand === "uit" || stand === "vraag")) return undefined;
+  if (!o.alsof && (stand === "uit" || stand === "vraag" || uitPakket(svc))) return undefined;
   if (p !== undefined) return p;
   if (o.alsof || vanzelfNu(svc)) return STANDAARD;
   // Zonder profiel "volg mijn profiel": in de opslag weer gewoon, op deze server blijft het zoals het is.

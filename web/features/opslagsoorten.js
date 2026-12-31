@@ -23,6 +23,8 @@ const NIET = {
   een: "Je koos voor één back-up. Alles blijft daarom op je servers, tot er een tweede kopie is.",
   plek: "Je opslag staat op één plek. Er gaat pas iets van je servers af als er kopieën op twee plekken staan, bijvoorbeeld in twee steden.",
   versie: "Je servers worden nog bijgewerkt. Dit kan zodra ze allemaal de nieuwste versie draaien.",
+  pakket: "Dit zit niet in je pakket. Je aanbieder kan het aanzetten.",
+  prijs: "Ophalen uit deze opslag kan je aanbieder geld kosten. Daarom blijft alles op je servers.",
 };
 /** Waarom het proefbestand (src/cluster/klasseproef.ts) het niet haalde. */
 const PROEF = {
@@ -59,13 +61,13 @@ function maak({ api, esc, section, me, houdBij }) {
   /** Bovenaan: maakt je cloud zelf ruimte, vanaf wanneer, en hoe je nee zegt. */
   function vanzelf() {
     const v = d.vanzelf; if (!v) return "";
-    const iets = d.soorten.some((s) => s.geldt), wacht = v.stand === "aan" && v.vanaf > Date.now(), wat = "Grote bestanden die je drie maanden niet opende, gaan van je servers af. Ze blijven versleuteld in je opslag, op twee plekken. Er raakt niets kwijt. Openen duurt de eerste keer langer.";
+    const iets = (d.soorten ?? []).some((s) => s.geldt), wacht = v.stand === "aan" && v.vanaf > Date.now(), wat = "Grote bestanden die je drie maanden niet opende, gaan van je servers af. Ze blijven versleuteld in je opslag, op twee plekken. Er raakt niets kwijt. Openen duurt de eerste keer langer.";
     const [stand, tekst] = !v.kan ? ["Kan nog niet", NIET[v.reden]] : v.stand === "uit" ? ["Uit", "Oude bestanden blijven op je servers. Alleen wat je zelf op goedkoop of archief zette, gaat eraf."] : v.stand === "vraag" ? ["Eerst vragen", "Er gaat niets van je servers af tot je ja zegt. Kan er veel af, dan krijg je een melding, hooguit één keer per week."]
       : v.telt && wacht ? [`Vanaf ${dag(v.vanaf)}`, `${wat} Tot die dag gebeurt er niets.`] : v.telt && v.stand === "aan" ? ["Aan", `${wat} Is een server bijna vol, dan gaat het eerder.`]
       : v.telt ? ["Nog niet aan", v.reden === "prijs" ? "Ophalen uit jouw opslag kan geld kosten, of de prijs is niet bekend. Daarom begint dit niet uit zichzelf. Je kunt het hier aanzetten." : `${wat} Je krijgt eerst bericht, een week van tevoren.`]
       : iets ? ["Aan", d.profiel ? "Je profiel en je eigen keuzes bepalen wat er van je servers af gaat." : "Je koos hieronder zelf wat er van je servers af gaat."] : ["Niets te doen", d.profiel ? "Je profiel houdt alles op je servers." : "Je koos dat alles op je servers blijft."];
     const knop = (doe, naam) => `<button type="button" class="ghost" data-vanzelf="${doe}">${naam}</button>`, niets = !v.telt && !iets && v.stand !== "uit" && v.stand !== "vraag";
-    const knoppen = !v.kan || niets ? "" : knop("nu", "Ruimte maken") + knop("wanneer", "Aanpassen") + (v.telt && (wacht || !v.stand) && v.reden !== "prijs" ? knop("uit", "Niet doen") : "");
+    const knoppen = !v.kan || niets ? "" : (d.beheerd ? "" : knop("nu", "Ruimte maken")) + knop("wanneer", "Aanpassen") + (v.telt && (wacht || !v.stand) && v.reden !== "prijs" ? knop("uit", "Niet doen") : "");
     return `<div class="os-vanzelf"><h3 data-teken="server">Vanzelf ruimte maken</h3><p><b>${stand}.</b> ${tekst}</p>${knoppen ? `<div class="row">${knoppen}</div>` : ""}<p class="error" role="alert"></p></div>`;
   }
 
@@ -134,7 +136,7 @@ function maak({ api, esc, section, me, houdBij }) {
   function teken() {
     const aan = Object.values(d.opties).filter(Boolean).length, kop = `<h2>Soorten opslag</h2>`;
     const samen = `<h3 data-state="${aan} van ${Object.keys(OPTIE).length} aan">Slim bewaren</h3>${opties()}`, wie = `<h3>Wat er veranderd is</h3>${log()}`;
-    if (!d.enabled) root.innerHTML = `${kop}<p class="muted">${d.beheerd ? "Je aanbieder regelt in welke opslag alles staat." : "Deze cloud bewaart alles op je eigen server. Kiezen tussen snel en goedkoop kan zodra je er opslag buiten je server bij hebt."}</p>${samen}${wie}`;
+    if (!d.enabled) root.innerHTML = `${kop}<p class="muted">${d.beheerd ? "Je aanbieder regelt in welke opslag alles staat. Of je cloud zelf ruimte maakt, kies je hier." : "Deze cloud bewaart alles op je eigen server. Kiezen tussen snel en goedkoop kan zodra je er opslag buiten je server bij hebt."}</p>${vanzelf()}${samen}${wie}`;
     else root.innerHTML = `${kop}${d.vanzelf ? "" : `<p class="muted">Kies wat snel moet zijn en wat goedkoper mag.</p>`}
       ${vanzelf()}${proefMis()}<h3>Wat gaat waar</h3>${soorten()}${d.vanzelf?.kan ? `<h3 data-teken="server">Per server</h3><div data-servers>${perServer()}</div>` : ""}<h3>Prijzen</h3>${prijzen()}<h3>Waar het nu staat</h3>${stand()}${samen}<h3>Hoe het werkt</h3>${hoe()}${wie}`;
     foldSections(root, fold);
@@ -165,7 +167,7 @@ function maak({ api, esc, section, me, houdBij }) {
   function wanneer() {
     const nu = d.vanzelf.stand ?? (d.profiel ? "aan" : "");
     venster(`<h3>Wanneer je cloud ruimte maakt</h3>${keus("stand", "aan", nu === "aan", "Vanzelf", d.profiel ? "Je profiel bepaalt wat er van je servers af gaat." : "Grote bestanden die je drie maanden niet opende, gaan van je servers af.")}
-      ${keus("stand", "vraag", nu === "vraag", "Eerst vragen", "Kan er veel af, dan krijg je een melding. Zonder ja gebeurt er niets.")}
+      ${d.beheerd ? "" : keus("stand", "vraag", nu === "vraag", "Eerst vragen", "Kan er veel af, dan krijg je een melding. Zonder ja gebeurt er niets.")}
       ${keus("stand", "uit", nu === "uit", "Niet doen", "Alles blijft op je servers, behalve wat je zelf op goedkoop of archief zette.")}`, "Opslaan", async (f) => {
       const stand = f.elements.stand.value; if (!stand) throw new Error("Kies eerst wat je cloud moet doen."); if (stand !== d.vanzelf.stand) await zetStand(stand);
     });

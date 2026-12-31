@@ -21,8 +21,11 @@ export function leesVanzelf(svc: Lees): Vanzelf | null {
   const v = json<Vanzelf>(svc, VANZELF);
   return v && (v.stand === "uit" || v.stand === "vraag" || (v.stand === "aan" && Number.isFinite(v.vanaf))) ? v : null;
 }
+/** Huurt iemand zijn cloud bij een aanbieder, dan betaalt die het ophalen. Hij kan dit daarom uit een pakket halen (beleid/dienst.ts); de keuze van de klant blijft bewaard. */
+export const RUIMTE_PAKKET = "zelf-ruimte";
+export const uitPakket = (svc: Lees) => json<Record<string, boolean>>(svc, "onderdelen_dienst")?.[RUIMTE_PAKKET] === false;
 /** Mag de standaard nu werken? Zolang niet elke server hem kent, wacht hij. */
-export const vanzelfNu = (svc: Lees, nu = Date.now()) => { const v = leesVanzelf(svc); return v?.stand === "aan" && v.vanaf <= nu && !runtime.featureMissing(VANZELF_FEATURE); };
+export const vanzelfNu = (svc: Lees, nu = Date.now()) => { const v = leesVanzelf(svc); return v?.stand === "aan" && v.vanaf <= nu && !uitPakket(svc) && !runtime.featureMissing(VANZELF_FEATURE); };
 
 /** Elke server begint meteen, niet alleen deze: de andere zien dit getal veranderen (service/bestanden.ts). */
 export function nuOveral(svc: Zet & { verdeelNu: () => void }) { svc.setSettingRaw(NU, String(Date.now())); svc.verdeelNu(); }
