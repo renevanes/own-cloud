@@ -26,6 +26,7 @@ import { cloudRoutes } from "./clouds.js";
 import { aanbiederRoutes } from "./aanbiederroutes.js";
 import { zelfLijst } from "./aanbiedereigen.js";
 import { groeiRoutes } from "./groeivoorstel.js";
+import { krimpRoutes } from "./krimpvoorstel.js";
 import { profielRoutes } from "./profiel.js";
 import { soortenRoutes } from "./soortenroutes.js";
 import { opslagKostenRoutes } from "./opslagkosten.js";
@@ -73,7 +74,7 @@ export function clusterRoutes(app: FastifyInstance) {
     if (req.url.startsWith("/api/cluster")) return requireOwner(req, reply);
   });
 
-  cloudRoutes(app, () => svc); groeiRoutes(app, () => svc);
+  cloudRoutes(app, () => svc); groeiRoutes(app, () => svc); krimpRoutes(app, () => svc);
   aanbiederRoutes(app, () => svc);
   profielRoutes(app, () => svc);
   soortenRoutes(app, () => svc); opslagKostenRoutes(app, () => svc);

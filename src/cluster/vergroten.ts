@@ -84,3 +84,40 @@ export async function maakGroter(svc: ClusterService, n: NodeRow, keus: { size: 
   if (svc.getSetting("plaats_basis")) svc.setSettingRaw("plaats_basis", "");
   return { zelfUit: !!v?.zelf };
 }
+
+/** Zo groot moet de schijf minstens blijven: wat erop staat, met 30% vrij, zodat hij niet meteen weer vol raakt. */
+export const krimpNodig = (totaal: number, vrij: number) => Math.ceil(((totaal - vrij) / 0.7) / 1e9);
+
+/** Wat er kleiner kan op dezelfde plek. Alleen als het minstens € 3 per maand scheelt, en de schijf daarna nog 30% vrij houdt. */
+export async function kleiner(svc: ClusterService, n: NodeRow, nodig: number, maxOud = TOON) {
+  if (!kanGroter(svc, n)) throw fout(400, "Deze server kan je cloud niet kleiner maken.");
+  const l = await lijst(svc, n.provider, n.region!, maxOud);
+  if (!l) throw fout(409, "De prijzen van deze aanbieder zijn nu niet bekend. Probeer het later opnieuw.");
+  const alle = staat(svc, leesKeuzes(svc)), oud = alle.find((s) => s.nodeId === n.id)!, nu = l.sizes.find((x) => x.size === n.size), s = getAdapter(n.provider)!.servers!.schijf, velden = svc.cfg.providers[n.provider];
+  const cpus = nu?.cpus ?? oud.cpus ?? 0, ram = nu?.ramGb ?? oud.ram ?? 0, heeft = oud.schijf ? besteld(oud.schijf) : 0;
+  const maak = (x: (typeof l.sizes)[number], gb: number): Maatkeuze[] => {
+    const d = x.uit || x.monthly === null ? null : schijfBij(s, velden, l.schijf[x.size], gb);
+    if (!d) return [];
+    const bedrag = r2(x.monthly! + d.extra + l.bij), stijgt = r2(serverStijgt(svc, { provider: n.provider, region: n.region, size: x.size, schijf: d.gb, bedrag }));
+    return [{ size: x.size, naam: x.label || x.size, cpus: x.cpus, ram: x.ramGb, schijf: d.gb ?? null, bedrag, ...(stijgt ? { stijgt } : {}), ...(x.traag ? { traag: true } : {}) }];
+  };
+  const keuzes = !heeft || oud.bedrag === null ? [] : l.sizes.filter((x) => x.cpus >= cpus && x.ramGb >= ram && (!x.traag || nu?.traag)).flatMap((x) => maak(x, nodig)).filter((k) => k.schijf && k.schijf < heeft && k.schijf >= nodig && k.bedrag <= oud.bedrag! - 3).sort((a, b) => a.bedrag - b.bedrag);
+  const grens = await grensBij(svc, n, alle), vol = schijfNodig(svc)(voorkeur(svc)).nu;
+  return { nu: { size: n.size ?? "", cpus, ram, schijf: oud.schijf ?? null, bedrag: oud.bedrag === null ? null : r2(oud.bedrag) }, keus: keuzes[0] ?? null, grens, dubbel: oud.bedrag === null || !grens ? null : r2((oud.bedrag * grens.keer * dubbelDagen(vol)) / 30), hand: !adresVanzelf(svc), domein: !!adresDomein(svc), oud };
+}
+
+/** Een server kleiner maken, op dezelfde manier als groter: eerst een nieuwe ernaast, pas daarna de oude weg. */
+export async function maakKleiner(svc: ClusterService, n: NodeRow, keus: { size: string; schijf: number | null; bedrag: number }, nodig: number, zelf?: (u: Uitgave) => string | null) {
+  magBeginnen(svc);
+  const g = await kleiner(svc, n, nodig, VERS), k = g.keus;
+  if (!k || k.size !== keus.size || k.schijf !== keus.schijf || k.bedrag > keus.bedrag + 0.5) throw fout(409, "De prijzen zijn net veranderd. Bekijk het nog eens.");
+  const nu = staat(svc, leesKeuzes(svc)), v = voorkeur(svc), { opslag } = await opslagKosten(svc);
+  const nieuw: PlanServer = { kind: "data", provider: n.provider, naam: g.oud.naam, region: n.region!, stad: g.oud.stad, country: g.oud.country, size: k.size, bedrag: k.bedrag, nodeId: null, cpus: k.cpus, ram: k.ram, ...(k.schijf ? { schijf: k.schijf } : {}) };
+  const servers = nu.map((s): PlanServer => (s.nodeId === n.id ? nieuw : s));
+  const plan = { servers, erbij: [nieuw], weg: nu.filter((s) => s.nodeId === n.id), bedrag: servers.reduce((a, s) => a + (s.bedrag ?? 0), opslag) };
+  if (zelf) {
+    const uitgave = uitgaveVan(g, k), nee = zelf(uitgave); if (nee !== null) throw fout(409, nee);
+    begin(svc, plan, nu, true, v, true, { uitgave, krimpen: true }); return;
+  }
+  begin(svc, plan, nu, false, v, true, { krimpen: true });
+}

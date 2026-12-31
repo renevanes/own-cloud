@@ -121,7 +121,7 @@ export function createProfiel({ api, esc, section, me, houdBij }) {
     });
     root.querySelectorAll("[data-ip]").forEach((b) => { b.onclick = async () => melding(await kopieer(b.dataset.ip) ? "Gekopieerd" : "Kopiëren lukt hier niet. Houd het adres ingedrukt om het te kopiëren."); });
     op("[data-stop]", async () => { if (confirm("Stoppen? De nieuwe servers gaan weer weg en alles blijft zoals het was.")) await stuur("stop", "Gestopt. Alles blijft zoals het was."); });
-    op("[data-terug]", async () => { if (confirm([p.werk?.groter ? "Terug naar de server van hiervoor? Een grotere server vraagt je cloud dan weer eerst." : "Terug naar de servers en back-ups van hiervoor? Vanzelf doorvoeren gaat dan uit.", p.terugOver].filter(Boolean).join("\n\n"))) await stuur("terug", "Je cloud gaat terug naar hoe het was."); });
+    op("[data-terug]", async () => { if (confirm([p.werk?.kleiner ? "Terug naar de server van hiervoor? Een kleinere server vraagt je cloud dan weer eerst." : p.werk?.groter ? "Terug naar de server van hiervoor? Een grotere server vraagt je cloud dan weer eerst." : "Terug naar de servers en back-ups van hiervoor? Vanzelf doorvoeren gaat dan uit.", p.terugOver].filter(Boolean).join("\n\n"))) await stuur("terug", "Je cloud gaat terug naar hoe het was."); });
 
     const kiezen = root.querySelector("[data-aanbieders]");
     if (kiezen) kiezen.onclick = () => wie.open(p.aanbieders, !!v, bewaarWie);
