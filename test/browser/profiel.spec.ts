@@ -75,10 +75,19 @@ test("profiel op de telefoon: kiezen na een voorbeeld, bijstellen en doorvoeren"
   await dlg.locator(".seg label", { hasText: "Servers" }).click(); await schuif("kracht").fill("3"); await expect(prijs).toContainText("Dit past niet"); await schuif("kracht").fill("0"); await expect(prijs).toContainText("per maand");
   await expect(tekst("kleiner")).toContainText("Nooit kleiner dan nu");
   await shot("bijstellen-servers"); await dlg.locator(".primary").click(); await expect(dlg).toHaveCount(0);
-  await expect(root).toContainText("door jou bijgesteld"); expect([v.rust, v.max]).toEqual([2, 45.5]);
+  await expect(root.locator("[data-anders]")).toHaveText("1 aangepast"); expect([v.rust, v.max]).toEqual([2, 45.5]);
+  // Wat hij aanpaste staat bij elkaar, en gaat per stuk of samen terug. Zijn grens blijft van hemzelf.
+  const blok = root.locator("summary", { hasText: "Anders dan Goede balans" }); await blok.click(); const rij = root.locator(".pf-anders li"); await expect(rij).toHaveCount(1); await expect(rij).toContainText(`Goede balans: ${TREDEN.find((t) => t.id === "rust")!.opties[1]}`); expect(await hoog()).toBeLessThan(1.3); await shot("anders");
+  await rij.locator("button").click(); await expect(dlg).toContainText("Terug naar Goede balans?"); await expect(dlg.locator("[data-prijs]")).toContainText("per maand"); await expect(dlg).toContainText("Er verhuist pas iets als je het advies doorvoert."); await shot("terugzetten"); expect(v.rust).toBe(2);
+  await dlg.locator("[data-ja]").click(); await expect(dlg).toHaveCount(0); await expect(root.locator("[data-anders]")).toHaveCount(0); await expect(blok).toHaveCount(0); expect([v.rust, v.max, v.profiel]).toEqual([1, 45.5, "gewoon"]);
+  // In het venster staat onder elke schuif die anders is wat het profiel zegt.
+  await root.locator("[data-bijstellen]").click(); await dlg.locator(".seg label", { hasText: "Back-ups" }).click(); const was = dlg.locator("[data-was=opslag]"); await expect(was).toBeHidden(); await schuif("opslag").fill("0"); await expect(was).toContainText("Goede balans: Na drie maanden"); await shot("schuif-was");
+  await was.locator("button").click(); await expect(was).toBeHidden(); await expect(schuif("opslag")).toHaveValue("2"); await expect(schuif("opslag")).toBeFocused();
+  await schuif("opslag").fill("0"); await dlg.locator(".seg label", { hasText: "Kosten" }).click(); await schuif("rust").fill("2"); await dlg.locator(".primary").click(); await expect(dlg).toHaveCount(0); await expect(root.locator("[data-anders]")).toHaveText("2 aangepast");
+  await blok.click(); await root.locator('[data-zetterug=""]').click(); await expect(dlg).toContainText("Dit gaat meteen in: "); await shot("alles-terugzetten"); await dlg.locator("[data-ja]").click(); await expect(dlg).toHaveCount(0); await expect(root.locator("[data-anders]")).toHaveCount(0); expect([v.opslag, v.rust, v.max]).toEqual([2, 1, 45.5]);
   // Vanuit een ander profiel beginnen: de schuiven staan dan zoals dat profiel, en er is nog niets gekozen.
   await root.locator("summary", { hasText: "Kies een profiel" }).click(); await root.locator("summary", { hasText: "Meer profielen" }).click(); await root.locator('[data-profiel="ruim"]').click(); await dlg.locator("[data-schuif]").click();
-  await expect(schuif("ruimte")).toHaveValue("2"); await expect(prijs).toContainText("per maand"); await dlg.locator("[data-dicht]").click(); await expect(dlg).toHaveCount(0); expect(v.profiel).toBe("gewoon");
+  await dlg.locator(".seg label", { hasText: "Servers" }).click(); await expect(schuif("ruimte")).toHaveValue("2"); await expect(prijs).toContainText("per maand"); await dlg.locator("[data-dicht]").click(); await expect(dlg).toHaveCount(0); expect(v.profiel).toBe("gewoon");
   await root.locator("summary", { hasText: "Advies" }).click();
 
   // Je cloud mag het zelf, maar wacht: dan staat er waarom, en wat het eenmalig kost.

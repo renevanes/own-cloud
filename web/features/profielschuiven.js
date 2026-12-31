@@ -2,6 +2,8 @@
  * Het profiel zelf bijstellen met schuiven (profiel.js): bovenaan staat steeds wat het kost en hoeveel servers het zijn,
  * daaronder per groep een paar schuiven, en uitgeklapt alles wat erbij hoort. Schuiven bewaart niets; dat doet pas de knop Opslaan. Het rekenen doet de server.
  */
+import { toonWas, wasRegel } from "./profielterug.js";
+
 export const eur = (n) => `€ ${Number(n).toLocaleString("nl-NL", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 const GROEPEN = [["zeker", "Zekerheid", ["uitval", "beslist", "eigendom"]], ["backup", "Back-ups", ["kopie", "backup", "opslag"]], ["kosten", "Kosten", ["max", "prijs", "rust"]], ["servers", "Servers", ["kracht", "ruimte", "kleiner"]]];
@@ -23,7 +25,7 @@ export function createSchuiven({ esc, lijst, gevolgen, rekenen, venster }) {
   function teken() {
     vak.querySelector("[data-schuiven]").innerHTML = GROEPEN.find(([g]) => g === groep)[2].filter((id) => id === "max" || treden.some((t) => t.id === id)).map((id) => {
       const s = schuif(id);
-      return `<label class="pf-schuif">${esc(s.naam)}<b>${esc(s.tekst(s.nu))}</b><input type="range" name="${id}" min="0" max="${s.tot}" step="1" value="${s.nu}" aria-valuetext="${esc(s.tekst(s.nu))}" style="--vol:${(s.nu / s.tot) * 100}%"></label>`;
+      return `<label class="pf-schuif">${esc(s.naam)}<b>${esc(s.tekst(s.nu))}</b><input type="range" name="${id}" min="0" max="${s.tot}" step="1" value="${s.nu}" aria-valuetext="${esc(s.tekst(s.nu))}" style="--vol:${(s.nu / s.tot) * 100}%"></label>${id === "max" ? "" : wasRegel({ esc, id, naam: s.naam })}`;
     }).join("");
     // Wanneer iets ingaat hangt af van wat je bijstelt; zo blijft het venster kort.
     vak.querySelector("[data-wanneer]").textContent = groep === "kosten" && keuze.max !== null ? "Met Opslaan bevestig je een andere grens. Hij geldt ook bij Kosten." : groep !== "backup" ? (start.zelf ? "Wat er met je servers gebeurt, hoor je een dag van tevoren." : "Je servers veranderen pas als je het advies doorvoert.")
@@ -37,9 +39,10 @@ export function createSchuiven({ esc, lijst, gevolgen, rekenen, venster }) {
         terug(); reken();
       };
     });
+    vak.querySelectorAll("[data-terugnaar]").forEach((b) => { b.onclick = () => { const { terugnaar: id } = b.dataset; keuze[id] = profiel.v[id]; teken(); reken(0); vak.querySelector(`input[name=${id}]`).focus(); }; });
     terug();
   }
-  const terug = () => { vak.querySelector("[data-standaard]").hidden = !anders(); };
+  const terug = () => { vak.querySelector("[data-standaard]").hidden = !anders(); for (const t of treden) toonWas(vak, t.id, keuze[t.id] !== profiel.v[t.id], `${profiel.naam}: ${t.opties[profiel.v[t.id]]}`); };
 
   /** De twee regels bovenaan blijven even hoog, en wat langer of korter wordt staat onder de schuiven: zo verspringt er niets onder je vinger. */
   function toon({ plan, gevolgen: wat, kort }) {
@@ -66,7 +69,7 @@ export function createSchuiven({ esc, lijst, gevolgen, rekenen, venster }) {
     start = o.keuze; keuze = { ...o.keuze }; treden = o.treden; profiel = o.profiel;
     const d = venster(`<form id="profielTreden" class="form pf-schuiven"><h3>Zelf bijstellen</h3><p class="pf-prijs" data-prijs aria-live="polite"><b>Bezig met uitrekenen…</b><small>&nbsp;</small></p>
       <div class="seg" role="group" aria-label="Wat je wilt bijstellen">${GROEPEN.map(([g, naam]) => `<label><input type="radio" name="groep" value="${g}" ${g === groep ? "checked" : ""}>${esc(naam)}</label>`).join("")}</div>
-      <div data-schuiven></div><div data-uitkomst></div><button type="button" class="ghost" data-standaard hidden>Terug naar ${esc(profiel.naam)}</button>
+      <div data-schuiven></div><div data-uitkomst></div><button type="button" class="ghost" data-standaard hidden>Alle schuiven terugzetten</button>
       <p class="muted" data-wanneer></p><p class="error" role="alert"></p>
       <div class="row"><span class="grow"></span><button type="button" class="ghost" data-dicht>Annuleren</button><button class="primary">Opslaan</button></div></form>`);
     vak = d.querySelector("form"); teken(); reken(0);

@@ -1,0 +1,10 @@
+/* Profiel: wat iemand anders koos dan zijn profiel, en de weg terug (features/profielterug.js). */
+.pf-nu small { display: block; color: var(--muted); }
+.pf-anders { list-style: none; margin: 0 0 10px; padding: 0; }
+.pf-anders li { border-bottom: 1px solid var(--line); }
+.pf-anders li > div { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-height: 50px; padding: 6px 2px; }
+.pf-anders .sv-naam { flex: 1 1 200px; min-width: 0; } .pf-anders .sv-naam b, .pf-anders .sv-naam small { display: block; } .pf-anders .sv-naam small { color: var(--muted); font-size: 13px; }
+.pf-anders button { flex: none; }
+.pf-was { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-bottom: 6px; color: var(--muted); font-size: 13.5px; line-height: 1.35; } .pf-was[hidden] { display: none; }
+.pf-was > span { min-width: 0; overflow-wrap: anywhere; } .pf-was button { flex: none; min-height: 36px; padding: 4px 12px; font-size: 13.5px; }
+.eis-lijst label:has(+ .pf-was:not([hidden])) { border-bottom: 0; } .eis-lijst .pf-was { border-bottom: 1px solid var(--line); }

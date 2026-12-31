@@ -4,6 +4,7 @@ import { createEisen } from "./aanbiedereisen.js";
 import { foldSections } from "./fold.js";
 import { melding } from "./melding.js";
 import { eur } from "./profielschuiven.js";
+import { eisVerschillen, telVerschil } from "/shared/profielverschil.js";
 
 const CIJFER = { goed: ["Goed", "goed"], redelijk: ["Redelijk", "matig"], zwak: ["Zwak", "slecht"], onbekend: ["Onbekend", "onbekend"] };
 const STAND = { ja: ["In orde", "goed"], deels: ["Deels", "matig"], nee: ["Niet in orde", "slecht"] };
@@ -34,7 +35,7 @@ export function createBeoordeling({ api, esc, section, me }) {
   const eisen = createEisen({ api, esc, venster: groot });
   const naam = (c) => d.criteria.find((x) => x.id === c)?.naam ?? c;
   const profiel = () => d.profielen.find((p) => p.id === d.voorkeur?.profiel) ?? d.profielen.find((p) => p.aanrader);
-  const bijgesteld = () => Object.keys(d.eisen).some((c) => d.eisen[c] !== profiel().eisen[c]);
+  const bijgesteld = () => telVerschil(eisVerschillen({ ...d, profiel: profiel() }));
   /** Voldoet hij aan wat je eist? Zonder eisen is er niets om aan te voldoen. */
   const oordeel = (a) => (!d.eisen ? "" : a.mist.length ? label(["Voldoet niet", "slecht"]) : label(["Voldoet", "goed"]));
   const rij = (id, titel, sub, rechts) => `<li data-zoek="${esc(zoekWoorden(id))}"><button type="button" data-bekijk="${esc(id)}"><span class="sv-naam"><b>${esc(titel)}</b><small>${sub}</small></span>${rechts}</button></li>`;
@@ -70,7 +71,7 @@ export function createBeoordeling({ api, esc, section, me }) {
     const { ids, vreemd } = inGebruik(cloud), van = new Map(d.aanbieders.map((a) => [a.id, a])), mist = [...ids.keys()].filter((id) => van.get(id)?.mist.length);
     root.innerHTML = `<h2>Beoordeling</h2><p data-nofold data-stand>${!d.eisen ? "Je koos nog geen profiel. Tot dan stel je geen eisen." : mist.length ? "Niet alles wat je gebruikt voldoet aan je eisen." : "Alles wat je gebruikt voldoet aan je eisen."}</p>
       <h3 data-state="${ids.size + vreemd.length || ""}">Wat je nu gebruikt</h3>${nu(ids, vreemd, van)}
-      <h3 data-state="${d.eisen ? esc(bijgesteld() ? "Door jou bijgesteld" : profiel().naam) : "Nog geen"}">Jouw eisen</h3>
+      <h3 data-state="${d.eisen ? esc(bijgesteld() || profiel().naam) : "Nog geen"}">Jouw eisen</h3>
       ${d.eisen ? `${eisen.html(d)}<button type="button" class="ghost" data-eisen>Eisen aanpassen</button>` : d.beheerd ? `<p class="muted">Kies een profiel. Dat vult per criterium in wat je belangrijk vindt. Je aanbieder regelt waar je cloud draait; hier zie je of dat bij je past.</p><button type="button" class="ghost" data-eisen>Eisen kiezen</button>`
         : d.enabled ? `<p class="muted">Een profiel vult per criterium in wat je belangrijk vindt. Daarna kun je alles aanpassen.</p><p><a href="#instellingen/profiel">Een profiel kiezen</a></p>` : `<p class="muted">Deze cloud draait op een eigen server. Je kunt aanbieders wel vergelijken.</p>`}
       <h3>Vergelijk aanbieders</h3><div data-lijst>${vergelijk()}</div>

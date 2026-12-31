@@ -61,7 +61,7 @@ test("eisen aanpassen: eerst zien wat het betekent, terug naar het profiel, en w
   await dlg.locator("[data-standaard]").click(); await expect(dlg.locator("select[name=security]")).toHaveValue("2"); await expect(dlg.locator("[data-standaard]")).toBeHidden();
   await dlg.locator("select[name=security]").selectOption("4"); await dlg.locator("select[name=soevereiniteit]").selectOption("2"); await dlg.locator(".primary").click(); await expect(dlg).toHaveCount(0);
   expect(st.gestuurd[0].slice(0, 2)).toEqual(["PUT", "profiel"]); expect([st.voorkeur.eigendom, st.voorkeur.eisen.soevereiniteit, st.voorkeur.eisen.security, st.voorkeur.max]).toEqual([0, 2, 4, 30]);
-  await expect(root).toContainText("Door jou bijgesteld"); await expect(root.locator("[data-stand]")).toContainText("Niet alles"); await open("Wat je nu gebruikt"); await expect(root).toContainText("Mist: Beveiliging"); await shot("voldoet-niet");
+  await expect(root).toContainText("2 aangepast"); await expect(root.locator("[data-stand]")).toContainText("Niet alles"); await open("Wat je nu gebruikt"); await expect(root).toContainText("Mist: Beveiliging"); await shot("voldoet-niet");
   await open("Als een aanbieder slechter wordt"); await root.locator("select[name=slechter]").selectOption("2"); await expect.poll(() => st.keuze.slechter).toBe(2); await expect(root.locator("select[name=slechter]")).toHaveValue("2"); await shot("slechter");
   expect(errors).toEqual([]);
 });

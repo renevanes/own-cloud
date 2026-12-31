@@ -1,0 +1,27 @@
+/**
+ * Wat iemand anders koos dan zijn profiel, en hoe dat weer teruggaat (features/profielterug.js). Een profiel is een ingevuld voorbeeld: per criterium staat hier wat
+ * er nu geldt en wat het profiel zou kiezen.
+ *
+ * `later`: een criterium dat er nog niet was toen iemand zijn profiel koos (src/cluster/profiel.ts). Dat paste hij niet zelf aan.
+ */
+export function verschillen({ voorkeur, profiel, treden, eisen, criteria = [], wegingen = [], later = [] }) {
+  const uit = treden.map((t) => ({ id: t.id, naam: t.naam, nu: voorkeur[t.id] ?? 0, was: profiel.v[t.id] ?? 0, opties: t.opties, later: later.includes(t.id) })).filter((x) => x.nu !== x.was);
+  // Soevereiniteit is dezelfde knop als "Wie de baas is over je servers" (toets/eisen.ts). Samen tellen ze één keer.
+  const dubbel = (id) => id === "soevereiniteit" && uit.some((x) => x.id === "eigendom");
+  return [...uit, ...eisVerschillen({ profiel, eisen, criteria, wegingen }).filter((x) => !dubbel(x.id))].map(({ opties, ...x }) => ({ ...x, tekst: opties[x.nu], wasTekst: opties[x.was] }));
+}
+/** Alleen de eisen aan aanbieders. Tijdens het bijwerken kan een server van een vorige versie antwoorden; die kent nog geen eisen. */
+export const eisVerschillen = ({ profiel, eisen, criteria = [], wegingen = [] }) => (!eisen || !profiel.eisen ? [] : criteria.filter((c) => c.id in eisen && eisen[c.id] !== profiel.eisen[c.id])
+  .map((c) => ({ id: c.id, naam: c.naam, eis: true, nu: eisen[c.id], was: profiel.eisen[c.id], opties: wegingen, later: false })));
+
+/** Hoeveel het er zijn, voor naast de naam van het profiel. Leeg als alles is zoals het profiel zegt. */
+export function telVerschil(lijst) {
+  const eigen = lijst.filter((x) => !x.later).length, nieuw = lijst.length - eigen;
+  return eigen ? `${eigen} aangepast` : nieuw ? `${nieuw} nieuw` : "";
+}
+
+/** De voorkeur met deze criteria weer zoals het profiel. In `eisen` staat alleen wat anders is, dus daar gaat de regel weg. */
+export function zonder(voorkeur, lijst) {
+  const weg = new Set(lijst.flatMap((x) => (x.id === "eigendom" ? ["soevereiniteit"] : x.eis ? [x.id] : [])));
+  return { ...voorkeur, ...Object.fromEntries(lijst.filter((x) => !x.eis).map((x) => [x.id, x.was])), eisen: Object.fromEntries(Object.entries(voorkeur.eisen ?? {}).filter(([id]) => !weg.has(id))) };
+}

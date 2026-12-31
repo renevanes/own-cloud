@@ -123,7 +123,16 @@ const fout = (statusCode: number, tekst: string) => Object.assign(new Error(teks
  * niet meer bestaat (Behoudend) heet voortaan zoals de aanrader; de treden blijven wat ze waren, dus er verandert niets aan je cloud.
  */
 const bestaand = (id: string) => (PROFIELEN.find((p) => p.id === id) ?? PROFIELEN.find((p) => p.aanrader)!).id;
-export const voorkeur = (svc: ClusterService) => { const v = lees<Voorkeur>(svc, "plaats_voorkeur"); return v && { ...v, profiel: bestaand(v.profiel), beslist: v.beslist ?? 0, kopie: v.kopie ?? 2, opslag: v.opslag ?? 0, kracht: v.kracht ?? 0, ruimte: v.ruimte ?? 0, kleiner: v.kleiner ?? 0, eisen: v.eisen ?? {} }; };
+const LATER = { beslist: 0, kopie: 2, opslag: 0, kracht: 0, ruimte: 0, kleiner: 0 } as const;
+export const voorkeur = (svc: ClusterService) => { const v = lees<Voorkeur>(svc, "plaats_voorkeur"); return v && { ...LATER, ...v, profiel: bestaand(v.profiel), eisen: v.eisen ?? {} }; };
+/** De treden die er nog niet waren toen de eigenaar koos. Wijkt zo'n trede af van het profiel, dan heeft hij dat niet zelf aangepast (web/shared/profielverschil.js). */
+export const nogNietGekozen = (svc: ClusterService) => { const v = lees<Voorkeur>(svc, "plaats_voorkeur"); return v ? (Object.keys(LATER) as (keyof typeof LATER)[]).filter((k) => v[k] === undefined) : []; };
+/** Het scherm stuurt altijd alle treden mee. Zo'n trede die blijft zoals hij was, slaan we niet op als eigen keuze. */
+export function zonderLater(svc: ClusterService, v: Voorkeur): Voorkeur {
+  if (voorkeur(svc)?.profiel !== v.profiel) return v;
+  const weg = nogNietGekozen(svc).filter((k) => v[k] === LATER[k]);
+  return Object.fromEntries(Object.entries(v).filter(([k]) => !(weg as string[]).includes(k))) as unknown as Voorkeur;
+}
 /** De grens per maand die telt. Gebruik deze, en niet `max` uit de voorkeur: dat is alleen het bedrag dat ooit bij Profiel werd ingevuld. */
 const grensNu = (svc: ClusterService) => kostenGrens((k) => svc.getSetting(k));
 const metGrens = (svc: ClusterService, v = voorkeur(svc)) => v && { ...v, max: grensNu(svc).bedrag };
@@ -678,7 +687,7 @@ export function profielRoutes(app: FastifyInstance, kern: () => ClusterService |
     const b = await beeld(svc, TOON), v = metGrens(svc), w = werk(svc), vooraf = lees<{ wat: string; op: number }>(svc, "plaats_vooraf");
     const plan = v ? await maakPlan(svc, v, b) : null, eigen = eigenKopie(), t = w && await terugNu(svc, w, b, TOON);
     return {
-      enabled: true, voorkeur: v, treden: TREDEN, wegingen: WEGINGEN, criteria: KIESBAAR.map((id) => ({ id, naam: CRITERIUM[id].naam, waarom: CRITERIUM[id].waarom })), eisen: v ? eisenVan(v) : null, max: grensNu(svc).bedrag, grens: grensNu(svc),
+      enabled: true, voorkeur: v, later: nogNietGekozen(svc), treden: TREDEN, wegingen: WEGINGEN, criteria: KIESBAAR.map((id) => ({ id, naam: CRITERIUM[id].naam, waarom: CRITERIUM[id].waarom })), eisen: v ? eisenVan(v) : null, max: grensNu(svc).bedrag, grens: grensNu(svc),
       profielen: PROFIELEN.map((p) => { const x = weegAlles(svc, ingevuld(svc, p), b); return { id: p.id, naam: p.naam, uitleg: p.uitleg, aanrader: !!p.aanrader, v: p.v, eisen: standaardEisen(p.id, p.v.eigendom), bedrag: x?.bedrag ?? null, gehaald: !!x?.gehaald, kort: x ? inHetKort(x.servers, aantalKopieen(svc, x), p.v.beslist === 1, p.v.beslist === 2) : null }; }),
       plan: plan && { ...plan, wat: kenmerk(plan) }, straks: straks(svc, plan, eigen.thuis, v?.beslist), gevolgen: v && plan ? gevolgen(v, plan.servers, regels(svc, v, plan, eigen), { servers: b.staat, regels: regels(svc, null, undefined, eigen) }) : null,
       vooraf: vooraf && plan && vooraf.wat === kenmerk(plan) ? vooraf.op : null,
@@ -708,7 +717,7 @@ export function profielRoutes(app: FastifyInstance, kern: () => ClusterService |
       // Wie alleen een ander profiel kiest, zegt niets over zijn grens: die blijft zoals hij was, en ook of hij is bevestigd.
       const zelfde = v.max === g.bedrag && !bevestig;
       const diep = archiefBijKeuze(svc, v.opslag); if (diep !== null) svc.setSettingRaw(ARCHIEF, diep);
-      zet(svc, "plaats_voorkeur", zelfde && oud ? { ...v, max: oud.max } : v);
+      zet(svc, "plaats_voorkeur", zonderLater(svc, zelfde && oud ? { ...v, max: oud.max } : v));
       if (!zelfde) for (const [k, x] of Object.entries(kiesGrens((key) => svc.getSetting(key), v.max, bevestig))) svc.setSettingRaw(k, x);
       zet(svc, "cluster_policy", { ...(lees<Partial<Policy>>(svc, "cluster_policy") ?? {}), ...BACKUP[v.backup] });
       for (const k of ["plaats_vooraf", "plaats_niet", "plaats_gemeld"]) zet(svc, k, null);
