@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.400",
+    "date": "2026-12-31",
+    "changes": [
+      "Bij Kosten zie je wat er goedkoper kan, met een bedrag en een link naar het scherm dat het uitvoert."
+    ],
+    "plek": [
+      "#instellingen/kosten"
+    ]
+  },
+  {
     "version": "1.399",
     "date": "2026-12-31",
     "changes": [
