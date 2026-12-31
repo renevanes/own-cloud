@@ -156,6 +156,8 @@ export async function lijst(svc: ClusterService, id: string, regio: string, maxO
   return n && { at: nu, ...n };
 }
 
+/** Wanneer deze prijslijst gelezen is; 0 = nooit. Zonder plek telt de oudste. */
+export const gelezenOp = (svc: ClusterService, id: string, regio: string | null, soort: Soort): number => { const t = (svc.db ? alle(svc) : []).filter((r) => r.aanbieder === id && r.soort === soort && (regio === null || r.regio === regio)).map((r) => r.nagekeken); return t.length ? Math.min(...t) : 0; };
 /** Alle prijslijsten voor servers die je cloud van deze aanbieder heeft, zonder iets op te halen. */
 export const lijstenVan = (svc: ClusterService, id: string): Lijst[] => (svc.db ? alle(svc) : []).filter((r) => r.aanbieder === id && r.soort === "servers" && r.nagekeken).map(uit);
 /** Wat 100 GB gewone opslag hier per maand kost, op de goedkoopste plek. null = onbekend. */

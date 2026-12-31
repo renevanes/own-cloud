@@ -1,0 +1,22 @@
+{
+ "Je cloud neemt zelf een grotere server, binnen je grens per maand.": "Your cloud takes a bigger server by itself, within your monthly limit.",
+ "Verhuizen naar wat bij je profiel past, doet je cloud ook zelf. Dat staat bij <a>Profiel</a>.": "Your cloud also moves by itself to what fits your profile. You set that under <a>Profile</a>.",
+ "Grotere server: vanzelf": "Bigger server: automatic",
+ "Je krijgt een voorstel met de prijs. Er gebeurt niets tot je op Doen tikt.": "You get a proposal with the price. Nothing happens until you tap Do.",
+ "Je krijgt geen voorstel. Bij Gezondheid zie je nog wel als een server binnen twee weken vol is.": "You get no proposal. Under Health you still see when a server will be full within two weeks.",
+ "Dit gaat alleen over een server die vol raakt. {0}": "This is only about a server that is filling up. {0}",
+ "Vanzelf kan pas als je je grens van {0} per maand bevestigt. <a>Grens bevestigen</a>": "Automatic is only possible once you confirm your limit of {0} per month. <a>Confirm limit</a>",
+ "Verhuizen naar wat bij je profiel past, doet je cloud niet zelf. Dat staat bij <a>Profiel</a>.": "Your cloud does not move by itself to what fits your profile. You set that under <a>Profile</a>.",
+ "Wat doet je cloud als een server binnen een maand vol is?": "What does your cloud do when a server will be full within a month?",
+ "Grotere server: eerst vragen": "Bigger server: ask first",
+ "Je houdt je DNS zelf bij. Daarom vraagt je cloud het altijd eerst, ook als je Vanzelf kiest.": "You manage your DNS yourself. So your cloud always asks first, even if you choose Automatic.",
+ "Opgeslagen. Je krijgt geen voorstel meer.": "Saved. You no longer get a proposal.",
+ "Vanzelf kan pas als je een grens per maand hebt. <a>Grens kiezen</a>": "Automatic is only possible once you have a monthly limit. <a>Choose limit</a>",
+ "Grotere server": "Bigger server",
+ "Je cloud neemt zelf een grotere server, als alles samen binnen je grens van {0} per maand blijft.": "Your cloud takes a bigger server by itself, if everything together stays within your limit of {0} per month.",
+ "Let op: dit is nog niet met echte servers geprobeerd.": "Please note: this has not been tried with real servers yet.",
+ "{0} Je hoort het een dag van tevoren en kunt het tegenhouden. Het gebeurt hooguit één keer per 30 dagen, behalve als een server binnen 14 dagen vol is.": "{0} You hear about it a day in advance and can stop it. It happens at most once every 30 days, unless a server will be full within 14 days.",
+ "Grotere server: niet doen": "Bigger server: do nothing",
+ "Opgeslagen. Je hoort het een dag van tevoren als er een grotere server komt.": "Saved. You hear a day in advance when a bigger server is coming.",
+ "Vanzelf kan hier niet, want je aanbieder betaalt je servers.": "Automatic is not possible here, because your provider pays for your servers."
+}

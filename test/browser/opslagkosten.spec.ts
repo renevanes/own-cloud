@@ -59,3 +59,39 @@ test("in het Engels past het ook, en zonder antwoord blijft de rest van het sche
   await openOp(page, WEG); await expect(root(page).locator('[data-soort="mail"]')).toBeVisible(); await expect(kop(page)).toHaveCount(0); const en = await inTaal(page, "en"); await en.addInitScript(volgLaden); await en.setViewportSize({ width: 320, height: 780 }); await doeAlsof(en, { ...GELD(), trede: 3 });
   await naar(en, WEG); await expect(kop(en)).toContainText("Your limit is"); await expect(kop(en)).toContainText("in six months"); await shot(en, "kosten-en"); await klap(en, "Profile for your storage"); await expect(vak(en).getByRole("checkbox")).toBeVisible(); await expect(vak(en).getByRole("radio", { name: /^Good balance/ })).toBeVisible(); await vak(en).scrollIntoViewIfNeeded(); await shot(en, "opslagprofiel-en"); await past(en, "Engels, smal");
 });
+
+/** Wat je cloud doet als een server vol raakt. `past` klapt alles open en meet het. */
+async function groeien(page: Page, g: object, s: { log: object[] }) {
+  const k = { g: { enabled: true, stand: "vraag", grens: { bedrag: 60, bevestigd: true }, hand: false, anderBetaalt: false, profiel: false as boolean | null, ...g }, gestuurd: [] as object[], fout: "" };
+  await page.context().route("**/api/cluster/groeien/keuze", (r) => {
+    if (r.request().method() === "GET") return r.fulfill({ json: k.g }); if (k.fout) return r.fulfill({ status: 409, json: { error: k.fout } });
+    const b = r.request().postDataJSON() as { stand: string }; k.gestuurd.push(b); k.g.stand = b.stand; s.log.unshift({ at: Date.now(), door: "Rene", wat: "groeien", naar: b.stand }); return r.fulfill({ json: { ok: true } });
+  });
+  return k;
+}
+const groei = (page: Page) => root(page).locator(".os-groei");
+
+test("een grotere server: eerst vragen is de standaard, en vanzelf kies je zelf", async ({ page, request }) => {
+  const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message)); await start(page, request); const k = await groeien(page, {}, await doeAlsof(page, GELD())); await openOp(page, WEG);
+  const kopje = root(page).locator("summary", { hasText: "Grotere server" }), keus = (naam: RegExp) => groei(page).getByRole("radio", { name: naam }), opslaan = () => groei(page).getByRole("button", { name: "Opslaan" }).click();
+  await expect(kopje).toContainText("Eerst vragen"); expect(await hoog(page)).toBeLessThan(1.3); await shot(page, "groei-dicht"); await klap(page, "Grotere server"); await expect(keus(/^Eerst vragen/)).toBeChecked();
+  for (const zin of ["binnen je grens van € 60,00 per maand", "Je hoort het een dag van tevoren en kunt het tegenhouden.", "Let op: dit is nog niet met echte servers geprobeerd.", "Dit gaat alleen over een server die vol raakt. Verhuizen naar wat bij je profiel past, doet je cloud niet zelf."]) await expect(groei(page)).toContainText(zin);
+  await groei(page).scrollIntoViewIfNeeded(); await shot(page, "groei"); await keus(/^Vanzelf/).check(); expect(k.gestuurd).toEqual([]);
+  k.fout = "Je servers worden nog bijgewerkt."; await opslaan(); await expect(groei(page).getByRole("alert")).toHaveText(k.fout); k.fout = ""; await opslaan();
+  await expect(page.locator("body")).toContainText("Opgeslagen. Je hoort het een dag van tevoren als er een grotere server komt."); await expect(kopje).toContainText("Vanzelf"); expect(k.gestuurd).toEqual([{ stand: "vanzelf" }]);
+  await keus(/^Niet doen/).check(); await opslaan(); await expect(kopje).toContainText("Niet doen"); await klap(page, "Wat er veranderd is"); for (const zin of ["Grotere server: vanzelf", "Grotere server: niet doen"]) await expect(root(page)).toContainText(zin); expect(errors).toEqual([]);
+});
+
+test("een grotere server vanzelf kan alleen met een bevestigde grens, en niet als een ander betaalt", async ({ page, request }) => {
+  await start(page, request, 320); const s = await doeAlsof(page, GELD()), k = await groeien(page, { grens: { bedrag: 60, bevestigd: false } }, s), vanzelf = groei(page).locator('input[value="vanzelf"]'), weer = async () => { await naar(page, "#instellingen"); await naar(page, WEG); };
+  await openOp(page, WEG); await klap(page, "Grotere server"); await expect(vanzelf).toBeDisabled(); await expect(groei(page).getByRole("link", { name: "Grens bevestigen" })).toHaveAttribute("href", "#instellingen/kosten"); await groei(page).scrollIntoViewIfNeeded(); await shot(page, "groei-grens"); await past(page, "groei, smal");
+  k.g.grens = { bedrag: null as unknown as number, bevestigd: false }; await weer(); await expect(groei(page).locator('a[href="#instellingen/kosten"]')).toHaveText("Grens kiezen"); await expect(vanzelf).toBeDisabled();
+  // Wie vanzelf koos en daarna zijn grens weghaalt, kan het nog wel uitzetten.
+  k.g.stand = "vanzelf"; await weer(); await expect(vanzelf).toBeChecked(); await expect(vanzelf).toBeEnabled();
+  Object.assign(k.g, { stand: "vraag", grens: { bedrag: 60, bevestigd: true }, hand: true }); await weer(); await expect(groei(page)).toContainText("Je houdt je DNS zelf bij."); await expect(vanzelf).toBeEnabled();
+  Object.assign(k.g, { hand: false, anderBetaalt: true }); await weer(); await expect(groei(page)).toContainText("je aanbieder betaalt je servers"); await expect(vanzelf).toBeDisabled();
+  Object.assign(k.g, { anderBetaalt: false, profiel: true }); await weer(); await expect(groei(page)).toContainText("doet je cloud ook zelf"); k.g.profiel = null; await weer(); await expect(vanzelf).toBeAttached(); await expect(groei(page)).not.toContainText("bij je profiel past");
+  k.g.enabled = false; await weer(); await expect(vak(page)).toBeAttached(); await expect(groei(page)).toHaveCount(0);
+  k.g.enabled = true; const en = await inTaal(page, "en"); await en.addInitScript(volgLaden); await en.setViewportSize({ width: 320, height: 780 }); const t = await doeAlsof(en, GELD()); await groeien(en, { grens: { bedrag: 60, bevestigd: false } }, t);
+  await naar(en, WEG); await klap(en, "Bigger server"); await expect(groei(en)).toContainText("this has not been tried with real servers yet"); await groei(en).scrollIntoViewIfNeeded(); await shot(en, "groei-en"); await past(en, "groei, Engels");
+});
