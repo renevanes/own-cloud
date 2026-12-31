@@ -1,2 +1,0 @@
-Raakt een server bijna vol, dan wachten oude mail, imports en bestanden van andere diensten tot er weer ruimte is. Daarna gaan ze vanzelf verder. Er gaat niets weg en je nieuwe mail blijft binnenkomen.
-Kost een grotere schijf meer dan je grens per maand, dan kun je de grens met één tik verhogen, zuiniger bewaren of het zo laten.
