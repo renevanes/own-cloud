@@ -107,7 +107,7 @@ function renderImport(st) {
     ${!p.log.length ? "" : phoneScreen() ? `<details class="import-mis" data-log><summary>Wat er gebeurde</summary>${log(p)}</details>` : log(p)}
     ${st.running ? '<button class="ghost danger" data-import-action="cancel">Import stoppen</button>' : st.wacht ? '<div class="row"><button class="ghost" data-import-action="resume">Nu proberen</button><button class="ghost danger" data-import-action="cancel">Import stoppen</button></div>' : ['paused', 'cancelled'].includes(st.status) ? '<button class="ghost" data-import-action="resume">Opnieuw proberen</button>' : ""}`;
   for (const wat of open) el.querySelector(`.import-mis${wat}`)?.setAttribute("open", "");
-  for (const knop of el.querySelectorAll("[data-import-action]")) knop.addEventListener("click", async (e) => { try { await api(`/api/import/jobs/${st.id}/${e.target.dataset.importAction}`, { method: "POST", body: {} }); renderImport(await api("/api/import/status")); } catch (err) { melding(err.message); } });
+  for (const knop of el.querySelectorAll("[data-import-action]")) knop.addEventListener("click", async () => { try { await api(`/api/import/jobs/${st.id}/${knop.dataset.importAction}`, { method: "POST", body: {} }); renderImport(await api("/api/import/status")); } catch (err) { melding(err.message); } });
 }
 
 /** De knoppen op dit scherm; app.js roept dit één keer aan. */
