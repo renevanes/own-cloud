@@ -82,7 +82,7 @@ async function restoreIfNeeded(cfg: import("./cluster/config.js").ClusterConfig)
       // Eerst ruimte maken, dan pas beginnen: een schijf die tijdens het terughalen volloopt helpt niemand.
       const n = await nodigVoorHerstel(stores), over = houdVrij(r0.totaal);
       if (n) {
-        const past = await maakPlaats({ map: DATA_DIR, stores, dbKey: keys.db!, doel: Math.max(nodig, n.ruim + over) });
+        const past = await maakPlaats({ map: DATA_DIR, stores, dbKey: keys.db!, doel: Math.max(nodig, n.ruim + over), herstel: { stores: stores.slice(0, cfg.stores.length), key: keys.blobs!, minstens: Math.max(nodig, n.minstens + over) } });
         const vrij = schijfmeter.ruimte(DATA_DIR)?.vrij ?? Infinity, vol = !past && vrij < Math.max(nodig, n.minstens + over);
         if (vol) {
           if (!loket.vol) console.warn(`💽 Te weinig ruimte om de gegevens terug te halen: ${(vrij / 1e9).toFixed(1)} GB vrij, minstens ${(Math.max(nodig, n.minstens + over) / 1e9).toFixed(1)} GB nodig. Wachten tot er ruimte is…`);

@@ -300,9 +300,14 @@ Zware acties mogen de cloud niet laten omvallen, en valt er toch een server om, 
   server die antwoordt wordt pas weggehaald als er niets meer op staat wat nergens anders staat (`alleendaar.ts`); lukt dat een uur niet, dan blijft hij.
 - **Schijfruimte** (`src/schijfruimte.ts`, `src/cluster/plaats.ts`, `schijfwacht.ts`): grote acties blijven van de laatste 3% af (hooguit 1 GB). Gezondheid
   kijkt naar de schijf van elke server, ook de reserve en de getuige: onder 20% een waarschuwing, onder 10% een probleem. Onder 10% ruimt een dataserver zelf
-  op wat zeker weg kan: kopieën van een afgebroken back-up, opzij gezette databases die in twee opslagplaatsen staan, en resten. Onder 5% gaan ook grote
-  bestanden die op twee andere plekken staan van de schijf; wie er een opent krijgt hem uit de opslag. Terughalen begint pas als het past en stopt
-  vóór de schijf vol is. Past het niet, dan wacht de server, krijgt de eigenaar bericht en gaat hij verder zodra er ruimte is.
+  op wat zeker weg kan: kopieën van een afgebroken back-up, opzij gezette databases die in twee opslagplaatsen staan, en resten. Terughalen begint pas als het past en stopt vóór de schijf vol is. Past het niet, dan wacht de server, krijgt de eigenaar bericht en gaat hij verder zodra er ruimte is.
+- **Bijna vol, de noodregel** (`src/cluster/noodruimte.ts`): is er minder dan 5% vrij, of past er geen volledige back-up, dan gaan er grote bestanden (vanaf 1 MB) van de schijf
+  die een dag niet open waren, de langst ongebruikte eerst en niet meer dan nodig. Dat geldt voor elke dataserver, ook als vanzelf ruimte maken uit staat, nog in de bedenktijd
+  zit of deze server niet meedoet: een volle schijf legt alles stil. De controle is die van gewoon verplaatsen (`goedekopie.ts`): goede kopieën op twee verschillende plekken.
+  Kan er niets af, dan blijft alles staan en zegt Gezondheid waarom.
+  Vóór het terughalen is er nog geen database, dus geen dagelijkse controle (`noodherstel.ts`). Dan leest de server de kopieën helemaal en vergelijkt hij de inhoud. Staat alle opslag op
+  één plek, dan mag een bestand toch weg als het in twee losse opslagplaatsen daar goed is. Klopt er een niet of geeft een opslag geen antwoord, dan blijft het staan. Bestanden met
+  kopieën op twee plekken gaan eerst (keuze van 31-12-2026). Wat er gebeurde staat in `nood.json` op de server; de eigenaar ziet het bij Gezondheid en Soorten opslag.
 - **Oude databases na een overname** (`src/cluster/oudedatabase.ts`): de vorige leider haalt alles opnieuw op en zet zijn eigen database opzij, want daar kan iets in staan
   wat niemand anders kreeg. Staat alles ook in de opslag, dan gaat hij vanzelf weg. Anders zoekt de cloud uit welke wijzigingen nergens anders staan en legt die
   apart (`orphans/<tijd>/rest.json`); in het centrale logboek staat hoeveel het er zijn. Daarna gaat de grote database weg, tenzij de eigenaar dat bij Regels uitzet (keuze van Rene, 28-12-2026).

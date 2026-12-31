@@ -1,0 +1,3 @@
+Is een server bijna vol, dan haalt je cloud er grote bestanden af die een dag niet open waren. Eerst kijkt hij na of er op twee plekken een goede kopie staat. Dat werkt ook als vanzelf ruimte maken uit staat.
+Bij Soorten opslag en Gezondheid zie je wat er van een volle server af ging, en waarom er soms niets meer af kan.
+Past je cloud na een storing niet terug op de schijf en staat al je opslag op één plek, dan kan hij nu toch veilig ruimte maken. Je ziet daarna welke bestanden van die ene plek afhangen.

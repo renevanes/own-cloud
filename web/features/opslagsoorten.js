@@ -2,6 +2,7 @@ import { icoon } from "/shared/iconen.js";
 import { bytes } from "/shared/weergave.js";
 import { foldSections } from "./fold.js";
 import { melding } from "./melding.js";
+import { noodBlok } from "./noodruimte.js";
 import { eur } from "./profielschuiven.js";
 
 /**
@@ -103,7 +104,7 @@ function maak({ api, esc, section, me, houdBij }) {
     const samen = `<h3 data-state="${aan} van ${Object.keys(OPTIE).length} aan">Slim bewaren</h3>${opties()}`, wie = `<h3>Wat er veranderd is</h3>${log()}`;
     if (!d.enabled) root.innerHTML = `${kop}<p class="muted">${d.beheerd ? "Je aanbieder regelt in welke opslag alles staat." : "Deze cloud bewaart alles op je eigen server. Kiezen tussen snel en goedkoop kan zodra je er opslag buiten je server bij hebt."}</p>${samen}${wie}`;
     else root.innerHTML = `${kop}<p class="muted">Kies wat snel moet zijn en wat goedkoper mag.</p>
-      ${vanzelf()}<h3>Wat gaat waar</h3>${soorten()}<h3>Prijzen</h3>${prijzen()}<h3>Waar het nu staat</h3>${stand()}${samen}<h3>Hoe het werkt</h3>${hoe()}${wie}`;
+      ${vanzelf()}<h3>Wat gaat waar</h3>${soorten()}<h3>Prijzen</h3>${prijzen()}<h3>Waar het nu staat</h3>${stand()}${noodBlok(d.nood, esc)}${samen}<h3>Hoe het werkt</h3>${hoe()}${wie}`;
     foldSections(root, fold);
   }
 

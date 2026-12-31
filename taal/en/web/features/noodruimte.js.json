@@ -1,0 +1,20 @@
+{
+ "Een bestand gaat er pas af als er op twee plekken een goede kopie staat. Kan er niets af, dan blijft alles staan en meldt Gezondheid het.": "A file is only taken off when there is a good copy in two places. If nothing can be taken off, everything stays and Health reports it.",
+ "Bijna vol op {0}. Er ging niets af.": "Nearly full on {0}. Nothing was taken off.",
+ "1 groot bestand": "1 large file",
+ "Er bleven kopieën op twee plekken.": "Copies remained in two places.",
+ "Is er minder dan 5% vrij, of past er geen volledige back-up meer op? Dan haalt je cloud grote bestanden van die server die een dag niet open waren. Dat geldt voor elke server, ook als vanzelf ruimte maken uit staat of een server daar niet aan meedoet.": "Is less than 5% free, or does a full backup no longer fit? Then your cloud takes large files off that server that were not opened for a day. This applies to every server, also when making space automatically is off or a server takes no part in it.",
+ "Niet nodig geweest": "Not needed so far",
+ "Op {0} pasten je gegevens niet terug op de schijf. Eraf gehaald: {1}, samen {2}. Je cloud haalde de kopieën eerst op en vergeleek de inhoud.": "On {0} your data did not fit back on the disk. Taken off: {1}, {2} in total. Your cloud first fetched the copies and compared their content.",
+ "Bijna vol op {0}. Eraf gehaald: {1}, samen {2}.": "Nearly full on {0}. Taken off: {1}, {2} in total.",
+ "Als een server bijna vol is": "When a server is nearly full",
+ "Bestanden die nu nog van die ene plek afhangen: {0}. Valt die weg, dan ben je ze kwijt. Koppel opslag op een andere plek.": "Files that still depend on that one place: {0}. If it fails, you lose them. Connect storage in another place.",
+ "{0} grote bestanden": "{0} large files",
+ "Van de rest is geen goede kopie op twee plekken gevonden, dus die blijft staan.": "No good copy in two places was found for the rest, so it stays.",
+ "{0} {1} Blijft dit zo, neem dan een grotere server.": "{0} {1} If this continues, get a larger server.",
+ "Is gebeurd": "Has happened",
+ "De rest was net nog open, of is te klein om in de opslag te zetten.": "The rest was opened recently, or is too small to put in storage.",
+ "Een van je opslagplaatsen gaf geen antwoord. Je cloud probeert het vanzelf opnieuw.": "One of your storage places did not answer. Your cloud tries again by itself.",
+ "Bij {0} daarvan staan de kopieën in twee losse opslagplaatsen, maar op één plek. Dat mag alleen als al je opslag op één plek staat.": "For {0} of them the copies are in two separate storage places, but in one location. This is only allowed when all your storage is in one location.",
+ "Al je opslag staat op één plek, dus er kan niets meer veilig af.": "All your storage is in one place, so nothing more can safely be taken off."
+}

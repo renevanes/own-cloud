@@ -7,7 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import Database from "better-sqlite3";
 import sharp from "sharp";
-import { NOG_EVEN, laagBijSchrijven, magVanServer, rijp, teVerplaatsen, type Lijsten, type Tempo } from "../src/cluster/lagen.js";
+import { NOG_EVEN, laagBijSchrijven, rijp, teVerplaatsen, type Lijsten, type Tempo } from "../src/cluster/lagen.js";
 import { S3Store, type StoreConfig } from "../src/cluster/stores.js";
 import { gekozen, gekozenVoor, keuzeVoor } from "../src/opslag/vast.js";
 import { fakeS3 } from "./helpers/fake-s3.js";
@@ -30,8 +30,6 @@ test("diep mag overal in het archief en opent dan niet meteen; gewoon archiveren
   assert.deepEqual([kopie, { ...kopie, name: "scaleway-nl-ams-backup", region: "nl-ams" }].map((s, _i, l) => laagBijSchrijven(DIEP, s, l, F, MB)), ["archief", "archief"]);
   assert.equal(laagBijSchrijven(DIEP, kopie, [kopie], F, MB), "gewoon", "met één opslag niet");
   const l = (a: string | undefined, b: string | undefined): Lijsten => new Map([[werk.name, new Map([[F, { key: F, size: MB, klasse: a, at: nu }]])], [kopie.name, new Map([[F, { key: F, size: MB, klasse: b }]])]]);
-  assert.equal(magVanServer(l("GLACIER", "GLACIER"), F, MB), false); assert.equal(magVanServer(l("GLACIER", "GLACIER"), F, MB, undefined, true), true);
-  assert.equal(magVanServer(new Map([...l("GLACIER", "GLACIER")].slice(1)), F, MB, undefined, true), false, "altijd twee kopieën, ook diep");
   const naar = (t: Tempo | null | undefined, klasse?: string, nodig = true) => teVerplaatsen(() => t, werk, l(klasse, undefined), () => null, nu, () => undefined, true, () => nodig).map((w) => w.naar);
   assert.deepEqual([naar(ARCHIEF), naar(DIEP), naar(DIEP, "ONEZONE_IA"), naar(DIEP, "GLACIER"), naar(ARCHIEF, "ONEZONE_IA")], [["zuinig"], ["archief"], ["archief"], [], []]);
   assert.deepEqual([naar(undefined, "GLACIER"), naar(ARCHIEF, "GLACIER"), naar(null, "GLACIER"), naar(undefined, "GLACIER", false)], [["gewoon"], ["gewoon"], ["gewoon"], []], "niet meer diep: eruit, maar niet als het bestand weg is");

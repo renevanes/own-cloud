@@ -175,12 +175,6 @@ export function plekkenVan(lijsten: Lijsten, configs: Map<string, Plek>, rel: st
   });
 }
 
-/** Mag dit bestand van de schijf van de server? Er moeten twee andere kopieën zijn, en minstens één die meteen leest (tenzij iemand zelf diep koos). */
-export function magVanServer(lijsten: Lijsten, rel: string, grootte: number, klein?: number, diep = false) {
-  const k = kopieen(lijsten, rel, grootte, klein);
-  return k.aantal >= 2 && (diep || k.direct >= 1);
-}
-
 /**
  * Welke bestanden in de werkopslag naar een andere klasse moeten. `gebruikt`: wanneer het bestand op de server voor het laatst open was,
  * of null als het daar niet staat. `gebruik`: wat we van mensen weten; dat gaat voor. Tempo null: wat zuinig stond gaat terug naar gewoon.

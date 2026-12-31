@@ -9,6 +9,8 @@ import { bronnen, stand } from "./mail/kopie.js";
 import { bewakingControles } from "./bewaking.js";
 import { waardoor } from "./opslag/waardoor.js";
 import { vult, type Vult } from "./opslag/verloop.js";
+import { noodChecks, noodVast } from "./cluster/noodcontrole.js";
+import { noodNu, vastgelopen, type Nood } from "./cluster/noodstand.js";
 import { programmaCheck } from "./cluster/programmaronde.js";
 import { clusterService } from "./cluster/routes.js";
 import { telefoonKopieCheck } from "./zekerheid/telefoonkopie.js";
@@ -98,7 +100,7 @@ export interface ClusterInfo {
   autoHeal: boolean;
   unreachable: string[];
   /** De schijven van de andere servers; de eigen meten we hier zelf. */
-  schijven?: { id: string; naam: string; totaal: number; vrij: number; vult?: Vult }[];
+  schijven?: { id: string; naam: string; totaal: number; vrij: number; vult?: Vult; nood?: Nood }[];
   update?: { current?: string; window?: [number, number]; komt?: { version: string; om: number } | null; available: string | null; mode: string; rustig?: boolean; failed: { version: string; node: string; error: string; terug?: boolean; backup?: boolean; proef?: boolean } | null; running: boolean; proef?: { tot: number; op: string; van: string } | null; naar?: string | null; terug?: boolean; teruggegaan?: { van: string; tot: number } | null; checkError: string | null; /** Zijn de versies echt (cluster/uitgave.ts)? `na`: zoveel servers weten het zeker, van de `van`. */ echt?: { onecht: { version: string; waarom: string } | null; na: number; van: number } | null };
   /** Firewall van de aanbieder per server die er een heeft; null = nog niet geprobeerd. */
   firewall?: ("dicht" | "open" | "proef" | "fout" | null)[];
@@ -321,9 +323,10 @@ export async function runChecks(cluster: ClusterInfo | null): Promise<Check[]> {
   // Schijf
   try {
     const st = fs.statfsSync(config.dataDir);
-    checks.push(schijfCheck("disk", "Vrije schijfruimte", { totaal: st.blocks * st.bsize, vrij: st.bavail * st.bsize, vult: vult() }));
+    checks.push(schijfCheck("disk", "Vrije schijfruimte", { totaal: st.blocks * st.bsize, vrij: st.bavail * st.bsize, vult: vult(), nood: noodNu(config.dataDir) }));
   } catch { /* niet ondersteund */ }
   for (const s of cluster?.schijven ?? []) checks.push(schijfCheck(`disk.${s.id}`, `Vrije schijfruimte op ${s.naam}`, s));
+  checks.push(...noodChecks(noodNu(config.dataDir), cluster?.schijven ?? []));
   checks.push(...bewakingControles());
 
   if (!cluster) {
@@ -441,9 +444,11 @@ export function summarize(checks: Check[]) {
 }
 
 /** Een reserve met een volle schijf kan het niet overnemen. Daarom kijken we naar elke server, niet alleen naar die nu het werk doet. */
-export function schijfCheck(id: string, title: string, r: { totaal: number; vrij: number; vult?: Vult }): Check {
+export function schijfCheck(id: string, title: string, r: { totaal: number; vrij: number; vult?: Vult; nood?: Nood }): Check {
   const deel = r.vrij / r.totaal, gb = (r.vrij / 1e9).toFixed(1).replace(".", ","), procent = Math.round(deel * 100), door = deel < 0.2 ? waardoor(r.vult) : "";
-  const vol = deel < 0.1, detail = vol
+  const vol = deel < 0.1, vast = vastgelopen(r.nood, r.vrij);
+  if (vast) return { id, group: "Servers", title, status: vol ? "fail" : "warn", detail: [`Nog ${gb} GB vrij (${procent}%). ${noodVast(vast)}`, door].filter(Boolean).join(" ") };
+  const detail = vol
     ? door ? `Nog ${gb} GB vrij (${procent}%). Je cloud ruimt zelf op wat veilig weg kan. Blijft dit zo, neem dan een grotere server. ${door}` : `Nog ${gb} GB vrij (${procent}%). Je cloud ruimt zelf op wat veilig weg kan. Blijft dit zo, neem dan een grotere server.`
     : door ? `Nog ${gb} GB vrij (${procent}%). ${door}` : `${gb} GB vrij (${procent}%)`;
   return { id, group: "Servers", title, status: vol ? "fail" : deel < 0.2 ? "warn" : "ok", detail };

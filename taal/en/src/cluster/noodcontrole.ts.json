@@ -1,0 +1,10 @@
+{
+ "Van wat er nog op staat vond je cloud geen goede kopie op twee plekken.": "For what is still on it, your cloud found no good copy in two places.",
+ "Wat er nog op staat was vandaag nog open, of is te klein om in de opslag te zetten.": "What is still on it was opened today, or is too small to put in storage.",
+ "Grote bestanden die van {0} af gingen en nu alleen nog in je opslag op één plek staan: {1}. Dat was nodig, want anders pasten je gegevens niet terug op de schijf. Valt die plek weg, dan ben je ze kwijt.": "Large files that were taken off {0} and are now only in your storage in one place: {1}. This was needed, because otherwise your data did not fit back on the disk. If that place fails, you lose them.",
+ "Een van je opslagplaatsen gaf geen antwoord, dus je cloud kan de kopieën niet nakijken. Hij probeert het vanzelf opnieuw.": "One of your storage places did not answer, so your cloud cannot check the copies. It tries again by itself.",
+ "deze server": "this server",
+ "Er kan nu niets meer veilig van deze server af. {0} Er wordt niets gewist, maar volledige back-ups en zwaar werk kunnen stilvallen. Blijft dit zo, neem dan een grotere server.": "Nothing more can safely be taken off this server now. {0} Nothing is deleted, but full backups and heavy work can stop. If this continues, get a larger server.",
+ "Grote bestanden met kopieën op maar één plek": "Large files with copies in only one place",
+ "Al je opslag staat op één plek, en er gaat pas iets af als er goede kopieën op twee plekken staan.": "All your storage is in one place, and a file is only taken off when there are good copies in two places."
+}
