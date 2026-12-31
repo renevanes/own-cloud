@@ -4,6 +4,7 @@
  */
 import type { Placement } from "../cluster/config.js";
 import { adapters, getAdapter } from "../cluster/adapters.js";
+import { nietTraag } from "../cluster/schijfsnelheid.js";
 import type { Field, ProviderAdapter, RegionInfo, SizeOption, StorageRegion } from "../cluster/adapters/types.js";
 
 export type { RegionInfo, SizeOption } from "../cluster/adapters/types.js";
@@ -89,8 +90,9 @@ export async function fetchSizes(provider: string, cfg: Record<string, string>, 
 
 /** Kleinste geschikte formaat: data ≥ 2 GB geheugen, witness zo klein mogelijk. */
 export function pickSize(sizes: SizeOption[], kind: "data" | "witness") {
-  const ok = sizes.filter((s) => (kind === "data" ? s.ramGb >= 2 : s.ramGb >= 0.5));
-  return [...ok].sort((a, b) => (a.monthly ?? a.ramGb * 3) - (b.monthly ?? b.ramGb * 3))[0];
+  const ok = nietTraag(sizes).filter((s) => (kind === "data" ? s.ramGb >= 2 : s.ramGb >= 0.5));
+  // Een onbekende prijs alleen als er niets met een bekende prijs is: anders wint hij op een schatting.
+  return [...ok].sort((a, b) => Number(a.monthly === null) - Number(b.monthly === null) || (a.monthly ?? a.ramGb * 3) - (b.monthly ?? b.ramGb * 3))[0];
 }
 
 export interface Preset { id: string; title: string; description: string; placement: Placement[]; monthly: number | null; countries: string[]; missing?: string }

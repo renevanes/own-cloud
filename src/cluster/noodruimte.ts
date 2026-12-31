@@ -8,7 +8,7 @@ import { kijkHier, wisHier } from "../ingepakt.js";
 import { schijfmeter } from "../schijfruimte.js";
 import { encryptedSize } from "./crypto.js";
 import { nakijker, staatErNog } from "./goedekopie.js";
-import { SERVER_MIN, doetMee, plekVan, type Tempo } from "./lagen.js";
+import { SERVER_MIN, doetMee, laagVan, plekVan, type Tempo } from "./lagen.js";
 import { leesNood, nogWeg, zetNood } from "./noodstand.js";
 import type { ClusterService } from "./service.js";
 import { kennis, lijsten } from "./verdelen.js";
@@ -68,7 +68,9 @@ const kennisVan = (svc: ClusterService, rel: string) => { try { return svc.db!.p
 export async function noodNakijken(svc: ClusterService) {
   const b = leesNood(svc.dataDir); if (!b.een.length || !svc.db) return;
   if (!b.gezegd) console.warn(`${b.een.length} grote bestanden gingen van deze server, want anders pasten de gegevens er niet op. Ze staan nu alleen in de opslag, op één plek.`);
-  const refs = new Set(await svc.referencedBlobs()), plek = new Map(svc.stores.map((s) => [s.name, plekVan(s.config)])), l = new Set(plek.values()).size > 1 ? await lijsten(svc) : null;
-  const een = nogWeg(svc.dataDir, b.een).filter((rel) => refs.has(rel) && !(l && new Set([...l].filter(([, x]) => x.has(rel)).map(([naam]) => plek.get(naam))).size > 1));
+  const refs = new Set(await svc.referencedBlobs()), l = svc.stores.length > 1 ? await lijsten(svc) : null;
+  // De klasse telt mee: het archief van Scaleway staat altijd in Parijs.
+  const plekken = (rel: string) => new Set(svc.stores.flatMap((s) => { const o = l?.get(s.name)?.get(rel); return o ? [plekVan(s.config, laagVan(o.klasse))] : []; })).size;
+  const een = nogWeg(svc.dataDir, b.een).filter((rel) => refs.has(rel) && plekken(rel) < 2);
   zetNood(svc.dataDir, { ...leesNood(svc.dataDir), een, gezegd: true });
 }

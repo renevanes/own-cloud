@@ -13,7 +13,7 @@ import { hashPassword } from "../auth.js";
 import { getAdapter } from "../cluster/adapters.js";
 import { desecApi } from "../cluster/adapters/desec.js";
 import { sleep } from "../cluster/adapters/http.js";
-import { UpCloudProvider } from "../cluster/adapters/upcloud.js";
+import { UpCloudProvider, zonderVragen } from "../cluster/adapters/upcloud.js";
 import { UpCloudOpslag } from "../cluster/adapters/upcloud-opslag.js";
 import { adminProof, BACKUP_ROUTE, prepareStore, provisionFirstNode, readManifest, recoverAdminConfig, saveAdminCopy, type Manifest } from "../cluster/admin.js";
 import { DEFAULT_POLICY, keysFor } from "../cluster/config.js";
@@ -252,7 +252,7 @@ export async function mijnCloud(actie: Actie, o: Opties): Promise<{ domein: stri
     }
 
     if (!manifest && !o.wachtwoord) throw new Error("Voor een nieuwe cloud is ook CLOUD_WACHTWOORD nodig: daarmee log je de eerste keer in. Er is niets veranderd.");
-    const maat = pickSize(await upc.servers!.fetchSizes(velden, regio), "data");
+    const maat = pickSize(zonderVragen(await upc.servers!.fetchSizes(velden, regio)), "data");
     if (!maat) throw new Error("UpCloud heeft geen geschikt formaat voor de server");
     const cfg = c ?? await verseConfig(masterKey ?? await nieuweSleutel(store), domein, maat.size);
     // Een ander adres of een vernieuwd token geldt boven wat er in de back-up staat.

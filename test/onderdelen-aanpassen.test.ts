@@ -190,13 +190,17 @@ test("groter maken: de keuzes met prijs, en het plan dat daarna loopt", async ()
 });
 
 test("groter maken waar de schijf bij de prijs in zit: de hele schijf, en wat het met je grens doet", async (t) => {
-  const { groter, maakGroter } = await import("../src/cluster/vergroten.js"), SCHIJF = { klein: 80, snel: 80, groot: 160, "groot-duur": 160 };
+  const { groter, maakGroter } = await import("../src/cluster/vergroten.js"), SCHIJF = { klein: 80, snel: 80, groot: 160, "groot-duur": 320 };
   registerAdapter({ ...getAdapter("proef")!, id: "vast", name: "Vast", servers: { ...adapter, schijf: { kies: true, inbegrepen: async () => SCHIJF } } });
   svc.cfg.providers.vast = { token: "t" }; t.after(() => { delete svc.cfg.providers.vast; });
   nodes = [rij("n1", "s1"), rij("n2", "s2", { provider: "vast" })]; const n2 = nodes[1] as never, meet = (schijf: number) => setSetting("node_info", JSON.stringify({ n2: { version: "1", maat: { cpus: 2, ram: 3.8, schijf } } }));
   const kort = async () => (await groter(svc, n2)).keuzes.map((k) => [k.size, k.schijf, k.bedrag]);
-  meet(53); assert.deepEqual(await kort(), [["snel", 80, 10], ["groot", 160, 13], ["klein", 80, 6]], "de schijf alleen groter kan ook, voor dezelfde prijs");
-  meet(84); assert.deepEqual((await kort()).map(([s]) => s), ["snel", "groot"], "wie de hele schijf al heeft, krijgt hem niet nog eens aangeboden");
+  meet(53); assert.deepEqual(await kort(), [["snel", 80, 10], ["groot", 160, 13], ["groot-duur", 320, 21], ["klein", 80, 6]], "de schijf alleen groter kan ook, voor dezelfde prijs");
+  meet(84); assert.deepEqual((await kort()).map(([s]) => s), ["snel", "groot", "groot-duur"], "wie de hele schijf al heeft, krijgt hem niet nog eens aangeboden");
+  // Met een langzamere schijf staat apart en achteraan, ook als hij het goedkoopst is.
+  const vast = getAdapter("vast")!; registerAdapter({ ...vast, id: "vast2", servers: { ...vast.servers!, fetchSizes: async () => [{ size: "klein", label: "", cpus: 2, ramGb: 4, monthly: 5 }, { size: "snel", label: "", cpus: 4, ramGb: 4, monthly: 9 }, { size: "groot", label: "", cpus: 4, ramGb: 4, monthly: 4, traag: true }] } });
+  svc.cfg.providers.vast2 = { token: "t" }; t.after(() => { delete svc.cfg.providers.vast2; });
+  assert.deepEqual((await groter(svc, { ...(n2 as object), provider: "vast2" } as never)).keuzes.map((k) => [k.size, !!k.traag]), [["snel", false], ["groot", true]]);
   // Zonder profiel telt je budget bij Kosten, met een profiel de grens daarvan. Zo staat het ook bij Profiel.
   assert.equal((await groter(svc, n2)).grens, null); setSetting("cost_budget", "30"); t.after(() => setSetting("cost_budget", ""));
   assert.deepEqual((await groter(svc, n2)).grens, { max: 30, rest: 8, heel: true }, "de andere server en je opslag");

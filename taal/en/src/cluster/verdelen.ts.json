@@ -1,6 +1,7 @@
 {
  "{0} bestanden staan nu in het diepe archief bij {1}": "{0} files are now in the deep archive at {1}",
- "Bestanden goedkoper bewaren in {0} lukt niet: {1}": "Storing files more cheaply in {0} failed: {1}",
+ "Bestanden in een andere soort opslag zetten bij {0} lukt niet: {1}": "Moving files to another type of storage at {0} fails: {1}",
+ "Het bestand staat nergens meer": "The file is nowhere to be found",
  "{0} oude bestanden staan nu in een goedkopere klasse bij {1}": "{0} old files are now in a cheaper class at {1}",
  "{0} bestanden staan weer in de gewone klasse bij {1}": "{0} files are back in the standard class at {1}"
 }

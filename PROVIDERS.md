@@ -147,7 +147,10 @@ Het overzicht van de console toont bij **Kosten** wat de cloud ongeveer per maan
 - **Servers**: per draaiende server de maandprijs die de aanbieder bij het aanmaken gaf (`ServerInfo.monthlyCost`,
   nu alleen Hetzner), anders de prijs van dat formaat uit `fetchSizes` zoals de console die bij het koppelen heeft
   opgehaald. Een prijs uit de eigen prijslijst (hieronder) gaat voor. UpCloud geeft centen per uur (`/price`);
-  een maand is hooguit 672 uur. Geen prijs (Exoscale, AWS, Google, of UpCloud via een Dienst): "onbekend". Slaapt de cloud, dan zijn er geen servers en kosten die
+  een maand is hooguit 672 uur. Je cloud kent daar de pakketten Starter (gewone schijf, 99,99%), Premium (snelle schijf, 99,999%) en de oude zonder voorvoegsel, die er voor
+  nieuwe klanten niet meer zijn ([bron](https://upcloud.com/docs/products/cloud-servers/configurations/), 31-12-2026). Hoe Starter en Premium in `/price` heten is nog niet nagekeken, dus hun prijs telt als onbekend
+  (`NAGEKEKEN` in `upcloud.ts`); `npm run live-check -- upcloud` leest alleen en laat de namen zien. Een Starter heeft een langzamere schijf en wordt alleen vanzelf
+  gekozen bij het profiel Zuinig (`src/cluster/schijfsnelheid.ts`). Geen prijs (Exoscale, AWS, Google, of UpCloud via een Dienst): "onbekend". Slaapt de cloud, dan zijn er geen servers en kosten die
   niets; is hij onbereikbaar, dan tellen de servers uit het manifest nog mee.
 - **Opslag**: de bytes in elke bucket (de console telt ze hooguit eens per uur, het cluster eens per 6 uur) maal
   `storage.pricePerGbMonth` van de aanbieder van die opslag (herkend aan de naam `<id>-<regio>`). UpCloud rekent per
@@ -351,6 +354,9 @@ npm run live-check -- ovh desec                              # alleen deze aanbi
 Het script (`scripts/live-check.ts`) doet **alleen lezende verzoeken**: per aanbieder dezelfde "Sleutels
 controleren" als de console, plus `fetchSizes` in elke regio (aantal formaten en de goedkoopste met prijs). Er wordt
 niets aangemaakt of gewijzigd en geheimen worden niet afgedrukt. Exitcode 1 als er iets met ✗ is.
+
+Alleen de prijzen van UpCloud nodig? Start in GitHub *Live-test bij een aanbieder*; die staat standaard op **Alleen prijzen lezen**. Dan gaat er één vraag uit, om de prijslijst te
+lezen (`scripts/live-prijzen.mjs`). De gewone proef en zijn opruiming starten dan niet.
 
 | Aanbieder | Omgevingsvariabelen |
 |---|---|

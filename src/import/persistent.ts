@@ -12,7 +12,8 @@ import { db } from "../db.js";
 import { geremd, pauze, zwaar } from "../druk.js";
 import { blobWritten, ensureLocal, relData } from "../blobs.js";
 import { runtime } from "../cluster/runtime.js";
-import { boundedWork, fsyncFile, reserveSpace, vrijeRuimte } from "../work.js";
+import { eisServers, meetServers, plaats } from "../krapste.js";
+import { boundedWork, fsyncFile, reserveSpace } from "../work.js";
 import { cleanName } from "../bestanden/store.js";
 import { newProgress, processTakeout, type Bron, type ImportProgress } from "./takeout.js";
 import { object, integer } from "../apiContract.js";
@@ -94,9 +95,11 @@ export async function runImport(id: string) {
       if (!runtime.isLeader()) throw new Error("NOT_LEADER");
       if (!job(id) || job(id)?.cancelled || getUser(row.user_id)?.status !== "active") throw new Error("IMPORT_CANCELLED");
       if (Date.now() - lastCheckpoint < 250 && progress.phase !== "klaar") return;
+      if (progress.phase !== "klaar") { void meetServers().catch(() => {}); eisServers(row.user_id, 0); }
       db.prepare("UPDATE import_jobs SET progress=?,updated=? WHERE id=?").run(JSON.stringify(progress), Date.now(), id); lastCheckpoint = Date.now();
     };
     try {
+      await meetServers(true);
       db.prepare("UPDATE import_jobs SET status='running',error=NULL,updated=? WHERE id=?").run(Date.now(), id);
       await processTakeout(chosen.map(bronVan), dir(row.user_id), progress, checkpoint, row.user_id, { preserveAfter: row.created, cancelled: () => !job(id) || !!job(id)?.cancelled || getUser(row.user_id)?.status !== "active" || !runtime.isLeader() });
       if (runtime.enabled && !(await runtime.waitDurable())) throw new Error("Wachten op een veilige kopie; probeer de import opnieuw");
@@ -134,7 +137,8 @@ export function importRoutes(app: FastifyInstance) {
     const previous = uploads(user).find((x) => x.name === path.basename(name) && x.size === size); if (previous) return previous;
     if (uploads(user).length >= 100) return reply.code(400).send({ error: "Verwerk of verwijder eerst je bestaande uploads" });
     const other = (db.prepare("SELECT COALESCE(SUM(size-received),0) AS n FROM import_uploads").get() as { n: number }).n;
-    const release = reserveSpace(user, Math.ceil(size * 2.2 + other)); release();
+    const nodig = Math.ceil(size * 2.2 + other), release = reserveSpace(user, nodig); release();
+    await meetServers(true); eisServers(user, nodig);
     const id = crypto.randomBytes(8).toString("hex");
     db.prepare("INSERT INTO import_uploads VALUES (?,?,?,?,0,?)").run(id, user, path.basename(name), size, Date.now()); return upload(user, id);
   });
@@ -154,6 +158,9 @@ export function importRoutes(app: FastifyInstance) {
     }
     if (offset !== u.received) return reply.code(409).send({ error: "Verkeerde positie", received: u.received });
     if (offset + body.length > u.size) return reply.code(400).send({ error: "Meer data dan aangekondigd" });
+    await meetServers();
+    const nu = upload(uid(req), u.id); if (nu?.received !== offset) return reply.code(409).send({ error: "Verkeerde positie", received: nu?.received ?? 0 }); // intussen kwam hetzelfde blok nog eens
+    eisServers(uid(req), body.length, true);
     const release = reserveSpace(uid(req), body.length);
     try {
       const file = path.join(dir(uid(req)), "chunks", u.id, String(offset), sha + ".bin"); fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, body, { mode: 0o600 }); fsyncFile(file);
@@ -182,7 +189,7 @@ export function importRoutes(app: FastifyInstance) {
       .run(id, user, JSON.stringify(chosen.map((x) => x.id)), JSON.stringify({ ...newProgress(), ...(map ? { map } : {}), ...(omgeving ? { omgeving } : {}) }), Date.now(), Date.now());
     void runImport(id).catch((e) => console.error("import:", (e as Error).message)); return { ok: true, id };
   });
-  app.get("/api/import/ruimte", async (req) => ({ vrij: vrijeRuimte(uid(req)) }));
+  app.get("/api/import/ruimte", async (req) => plaats(uid(req)));
   app.get("/api/import/status", async (req) => {
     const row = db.prepare("SELECT * FROM import_jobs WHERE user_id=? ORDER BY created DESC LIMIT 1").get(uid(req)) as Job | undefined;
     return row ? { id: row.id, status: row.status, running: ["queued", "running"].includes(row.status), progress: JSON.parse(row.progress), wachtTot: ["queued", "running"].includes(row.status) ? geremd("import") : null, stil: ["queued", "running"].includes(row.status) && !!pauze("import"), error: row.error, startedAt: row.created, finishedAt: row.finished } : { running: false, progress: null, error: null };

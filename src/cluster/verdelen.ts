@@ -13,10 +13,13 @@ import { opties } from "../opslag/opties.js";
 import { doetServerMee, leesVanzelf, opdrachtVoor, vanzelfNu, type Hoeveel, type Opdracht } from "../opslag/vanzelf.js";
 import { gearchiveerd, gekozen, gekozenVoor, type Gekozen } from "../opslag/vast.js";
 import { encryptedSize } from "./crypto.js";
+import { haalEnVergelijk, hierGoed } from "./bestandproef.js";
+import { goedkoopWerkt } from "./klasseproef.js";
 import { nakijker, staatErNog } from "./goedekopie.js";
-import { NOG_EVEN, SERVER_MIN, SOORTEN, STANDAARD, TEMPO, klasse, laagVan, plekkenVan, rijp, soortVan, telOp, tempoBij, teVerplaatsen, type Gebruik, type Keuzes, type Laag, type Lijsten, type Soort, type Tempo, type TempoVan } from "./lagen.js";
+import { NOG_EVEN, SERVER_MIN, SOORTEN, STANDAARD, TEMPO, kanWarmer, klasse, laagVan, plekkenVan, rijp, soortVan, telOp, tempoBij, teVerplaatsen, zekerGoedkoper, type Gebruik, type Keuzes, type Laag, type Lijsten, type Soort, type Tempo, type TempoVan } from "./lagen.js";
 import type { ClusterService } from "./service.js";
 import { InArchief, type ObjectStore } from "./stores.js";
+import { verwijzing } from "./verwijzingen.js";
 
 const DAG = 864e5;
 /** Is er minder dan dit deel van de schijf vrij, dan gaan de langst niet gebruikte bestanden eerder weg. */
@@ -175,7 +178,7 @@ export async function kanVrij(svc: ClusterService, nu = Date.now()): Promise<Rec
   for (const b of await kiesUit(svc, regels(svc, vasteVan(svc), { at: nu, hoeveel: "zoveel", server: null }), weet)) {
     const w = waarom(b.regel, b, weet.gebruik.get(b.rel), tekort, nu, slim); if (!w) continue;
     const p = plekkenVan(l, configs, b.rel, encryptedSize(b.size), weet.klein.get(b.rel));
-    if (b.regel.tempo.diep ? p.length < 2 : new Set(p.filter((x) => x.direct || !b.regel.tempo.alleenServer).map((x) => x.plek)).size < 2 || !p.some((x) => x.direct)) continue;
+    if (b.regel.tempo.diep ? p.length < 2 : new Set(p.filter((x) => x.direct || !b.regel.tempo.zonderKosten).map((x) => x.plek)).size < 2 || !p.some((x) => x.direct)) continue;
     uit.zoveel += b.vrij;
     if (w !== "vlug") { uit.gewoon += b.vrij; tekort -= b.vrij; }
   }
@@ -215,38 +218,59 @@ export async function vanServer(svc: ClusterService, l: Lijsten, nu: number, wee
 }
 
 /** Zet oude bestanden in de werkopslag in de zuinige klasse (of het archief, als iemand dat koos), of terug naar gewoon. Geeft terug of er nog meer te doen is. */
-async function inOpslag(svc: ClusterService, t: TempoVan, l: Lijsten, nu: number, weet: ReturnType<typeof kennis>, refs: Set<string>): Promise<boolean> {
-  let meer = false; const slim = opties((k) => svc.getSetting(k)).slim;
+async function inOpslag(svc: ClusterService, t: TempoVan, l: Lijsten, nu: number, weet: ReturnType<typeof kennis>, refs: Set<string>, rust?: () => Promise<void>): Promise<boolean> {
+  let meer = false; const kijk = nakijker(svc, l, { alleenBewezen: true }), alle = svc.stores.map((s) => s.config), slim = opties((k) => svc.getSetting(k)).slim;
   for (const s of svc.stores) {
     if (!s.zetKlasse || !s.versiebeheer || s.purpose !== "replica") continue;
     const gebruikt = (rel: string) => { const st = kijkHier(path.join(svc.dataDir, rel))?.st; return st ? Math.max(st.atimeMs, st.mtimeMs) : null; };
-    const werk = teVerplaatsen(t, s.config, l, gebruikt, nu, (rel) => weet.gebruik.get(rel), slim, (rel) => refs.has(rel));
+    // Voor de standaard telt een kopie in een andere stad pas als de dagelijkse controle hem goed vond.
+    let werk = teVerplaatsen(t, s.config, l, { nu, alle, gebruikt, gebruik: (rel) => weet.gebruik.get(rel), slim, nodig: (rel) => refs.has(rel), goedkoper: zekerGoedkoper(s.config, svc.gewonePrijs(s.name)) })
+      .filter((w) => w.naar !== "zuinig" || !t(w.rel)?.zonderKosten || kijk.eldersGoed(s, w.rel, w.grootte));
     if (!werk.length || await s.versiebeheer().catch(() => true)) continue;
+    // Eerst voordoen met een eigen bestand. Lukt dat niet, dan gaat er niets naar de goedkope klasse; terug naar gewoon blijft kunnen.
+    if (werk.some((w) => w.naar === "zuinig") && !(await goedkoopWerkt(svc, s, nu))) werk = werk.filter((w) => w.naar !== "zuinig");
     const klaar = { zuinig: 0, gewoon: 0, archief: 0 }; let fouten = 0;
     for (const w of werk.slice(0, PER_RONDE)) {
       if (!svc.raft.isLeader() || fouten >= 3) return false;
       const naam = klasse(s.config, w.naar)?.naam ?? "STANDARD";
       const o = l.get(s.name)!.get(w.rel)!;
       try {
-        if (laagVan(o.klasse) !== "archief") await s.zetKlasse(`blobs/${w.rel}`, naam);
-        else if (!(await uitHetArchief(svc, s, w.rel))) continue; // het komt eraan: een volgende ronde lukt het
+        await rust?.();
+        if (w.naar !== "gewoon") await s.zetKlasse(`blobs/${w.rel}`, naam);
+        else if (!(await weerGewoon(svc, s, w.rel, laagVan(o.klasse), w.grootte))) continue; // het komt nog uit het archief, of past nu niet: een volgende ronde lukt het
         o.klasse = naam; klaar[w.naar]++;
       } catch (e) {
-        if (++fouten === 3) svc.event("store", `Bestanden goedkoper bewaren in ${s.name} lukt niet: ${(e as Error).message}`, "warn");
+        if (++fouten === 3) svc.event("store", `Bestanden in een andere soort opslag zetten bij ${s.name} lukt niet: ${(e as Error).message}`, "warn");
       }
     }
     for (const laag of ["zuinig", "archief", "gewoon"] as const) if (klaar[laag]) svc.event("store", tekst(klaar[laag], laag, s.name));
-    if (werk.length > PER_RONDE) meer = true;
+    if (werk.length > PER_RONDE && Object.values(klaar).some(Boolean)) meer = true;
   }
   return meer;
 }
 const tekst = (n: number, laag: Laag, naam: string) => (laag === "zuinig" ? `${n} oude bestanden staan nu in een goedkopere klasse bij ${naam}` : laag === "archief" ? `${n} bestanden staan nu in het diepe archief bij ${naam}` : `${n} bestanden staan weer in de gewone klasse bij ${naam}`);
 
-/** Uit de archiefklasse terug naar gewoon. Staat het bestand op deze server, dan sturen we het opnieuw; anders moet de aanbieder het eerst terughalen. */
-async function uitHetArchief(svc: ClusterService, s: ObjectStore, rel: string): Promise<boolean> {
-  const abs = path.join(svc.dataDir, rel);
-  if (await pakUit(abs)) { await svc.zetBlob(s, rel, abs, fs.statSync(abs).size); return true; }
-  try { await s.zetKlasse!(`blobs/${rel}`, "STANDARD"); return true; } catch (e) { if (!(e instanceof InArchief)) throw e; }
+/**
+ * Terug naar de gewone klasse. Kan de aanbieder dat zelf niet (Scaleway), dan sturen we het bestand opnieuw: van deze schijf, of anders uit een opslag via
+ * een tijdelijk bestand. Er gaat pas iets overheen als de inhoud is nagekeken. false: het moet eerst uit het archief komen, of er is nu geen plek voor.
+ */
+async function weerGewoon(svc: ClusterService, s: ObjectStore, rel: string, laag: Laag, grootte: number): Promise<boolean> {
+  const abs = path.join(svc.dataDir, rel), r = verwijzing(svc.db!, rel); let archief = false, fout: unknown = null;
+  if (kanWarmer(s.config) && (laag !== "archief" || !staatHier(abs))) try { await s.zetKlasse!(`blobs/${rel}`, "STANDARD"); return true; } catch (e) { if (!(e instanceof InArchief)) throw e; }
+  if (!r) return false;
+  const stuur = async (van: string) => { await svc.zetBlob(s, rel, van, fs.statSync(van).size); return true; };
+  // Hoort het weer op deze server, dan is het al onderweg: niet twee keer ophalen.
+  if (!staatHier(abs) && !svc.elders.has(rel)) await svc.fetchBlob(rel, undefined, false).catch(() => false);
+  if (await pakUit(abs) && await hierGoed(abs, r)) return stuur(abs);
+  const v = schijf(svc.dataDir); if (v && v.vrij - 2 * grootte < v.totaal * KRAP / 3) return false;
+  const tmp = path.join(svc.dataDir, "tmp"); fs.mkdirSync(tmp, { recursive: true }); const map = fs.mkdtempSync(path.join(tmp, "klasse-"));
+  try {
+    for (const bron of [s, ...svc.stores.filter((x) => x !== s)]) {
+      const er = await haalEnVergelijk(bron, svc.keys.blobs!, r, map).catch((e) => { if (e instanceof InArchief) archief = true; else fout = e; return null; });
+      if (er !== null) return await stuur(path.join(map, rel));
+    }
+  } finally { fs.rmSync(map, { recursive: true, force: true }); }
+  if (!archief) throw fout ?? new Error("Het bestand staat nergens meer");
   await s.uitArchief?.(`blobs/${rel}`, NOG_EVEN);
   return false;
 }
@@ -275,8 +299,8 @@ export async function verdeelRonde(svc: ClusterService, nu = Date.now(), rust?: 
   const ruim = aan || (!!o && !eenKopie(svc)) ? () => vanServer(svc, l, nu, weet, rust, o) : async () => 0;
   if (l.size !== svc.stores.length) { if (l.size) await ruim(); return null; }
   const weg = await ruim();
-  // De standaard maakt alleen ruimte op de server; in de opslag verandert er dan niets.
-  const ook = aan && (per.some((x) => x && !x.alleenServer) || [...zelf.values()].some((v) => v.wijze === "goedkoop" || gearchiveerd(v.wijze)));
+  // De standaard doet in de opslag alleen iets als dat zeker goedkoper is.
+  const ook = aan && (per.some((x) => x && (!x.zonderKosten || svc.stores.some((s) => zekerGoedkoper(s.config, svc.gewonePrijs(s.name))))) || [...zelf.values()].some((v) => v.wijze === "goedkoop" || gearchiveerd(v.wijze)));
   const refs = new Set(await svc.referencedBlobs());
   if (leider) ruimKennis(svc, weet, refs);
   svc.elders.bewaar([], (rel) => refs.has(rel));
@@ -285,8 +309,8 @@ export async function verdeelRonde(svc: ClusterService, nu = Date.now(), rust?: 
   let meer = !!o && weg > 0;
   if (leider && (ook || ooit)) {
     if (ook && !ooit) svc.setSettingRaw("lagen_ooit", "1");
-    const nog = await inOpslag(svc, t, l, nu, weet, refs); meer ||= nog;
-    if (!ook && !nog && svc.raft.isLeader() && !svc.stores.some((s) => teVerplaatsen(() => null, s.config, l, () => null, nu, undefined, false, (rel) => refs.has(rel)).length)) svc.setSettingRaw("lagen_ooit", "");
+    const nog = await inOpslag(svc, t, l, nu, weet, refs, rust); meer ||= nog;
+    if (!ook && !nog && svc.raft.isLeader() && !svc.stores.some((s) => teVerplaatsen(() => null, s.config, l, { nu, alle: [], gebruikt: () => null, nodig: (rel) => refs.has(rel) }).length)) svc.setSettingRaw("lagen_ooit", "");
   }
   let bytes = 0;
   for (const rel of svc.elders.lijst) bytes += Math.max(0, ...[...l.values()].map((x) => x.get(rel)?.size ?? 0));

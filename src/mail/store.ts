@@ -9,6 +9,7 @@ import { fsyncFile, reserveSpace } from "../work.js";
 import { OWNER_ID, getUser, removeUnreferencedFiles } from "../users.js";
 import { bestandBinnen } from "../virus/bij.js";
 import { blobWritten, relData } from "../blobs.js";
+import { alOud } from "../opslag/gebruik.js";
 import { adressenUit, leesBericht } from "./lezen.js";
 import { onthoudBeeld } from "./beelden.js";
 
@@ -24,6 +25,8 @@ export interface StoreOptions {
   dedupKey?: string;
   /** Wanneer het bericht binnenkwam volgens het archief of het andere postvak; telt als het zelf geen leesbare datum heeft. */
   datum?: number;
+  /** Binnengehaald van elders: oude mail is dan ook hier al oud, en blijft niet eerst maanden op de server staan. */
+  oud?: boolean;
   reserved?: boolean;
   inbound?: boolean;
 }
@@ -142,10 +145,12 @@ export async function storeRawMessage(raw: Buffer, opts: StoreOptions = {}): Pro
     // Antwoorden die eerder binnenkwamen dan dit bericht (kopiëren gaat van nieuw naar oud) horen bij hetzelfde gesprek.
     // De plus houdt SQLite bij de index op gesprek; anders loopt het bij elk nieuw bericht de hele mailbox langs.
     if (m.messageId && tk !== m.messageId) db.prepare("UPDATE messages SET thread_key = ? WHERE thread_key = ? AND +user_id = ?").run(tk, m.messageId, userId).changes && gesprekVerhuist(userId, m.messageId, tk);
-    blobWritten(rawRel);
+    // Bij twijfel de nieuwste datum: een afzender kan er alles in zetten.
+    const sinds = opts.oud ? Math.max(date, opts.datum ?? 0) : Date.now();
+    blobWritten(rawRel); alOud(rawRel, sinds, raw.length);
     for (const [i, a] of atts.entries()) {
       onthoudBeeld(Number(addAtt.run(id, a.filename, a.mime, a.size, a.rel).lastInsertRowid), m.attachments[i], m.html);
-      blobWritten(a.rel); if (!VAN_MIJ.has(opts.folder ?? "")) bestandBinnen(a.rel, a.filename, true, m.attachments[i].content);
+      blobWritten(a.rel); alOud(a.rel, sinds, a.size); if (!VAN_MIJ.has(opts.folder ?? "")) bestandBinnen(a.rel, a.filename, true, m.attachments[i].content);
     }
     return id;
   })();

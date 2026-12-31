@@ -46,15 +46,16 @@ test("archief: hooguit één back-up, nooit de werkopslag, nooit de enige kopie"
 });
 
 test("in de werkopslag gaat alleen over wat oud en ongebruikt is, en ook ergens anders staat", () => {
-  const oud = nu - 100 * DAG, doe = (w: Parameters<typeof lijst>[0], gebruikt: number | null = null, t = TEMPO[2]) => teVerplaatsen(() => t, werk, lijst(w), () => gebruikt, nu).map((x) => x.naar);
+  const oud = nu - 100 * DAG, doe = (w: Parameters<typeof lijst>[0], gebruikt: number | null = null, t = TEMPO[2]) => teVerplaatsen(() => t, werk, lijst(w), { nu, alle: [werk, { ...kopie, name: "b" }, { ...kopie, name: "zelfde", region: "nl-ams", endpoint: "https://s3.nl-ams.scw.cloud" }], gebruikt: () => gebruikt }).map((x) => x.naar);
   const twee = { "scaleway-nl-ams": { size: MB, at: oud }, b: { size: MB } };
   assert.deepEqual(doe(twee), ["zuinig"]);
   assert.deepEqual(doe(twee, nu - DAG), [], "net nog geopend");
   assert.deepEqual(doe(twee, null, TEMPO[1]), [], "nog geen jaar oud");
   assert.deepEqual(doe({ "scaleway-nl-ams": { size: MB, at: oud } }), [], "enige kopie");
+  assert.deepEqual(doe({ "scaleway-nl-ams": { size: MB, at: oud }, zelfde: { size: MB } }), [], "één gebouw alleen met een kopie in een andere stad, ook bij een eigen keuze");
   assert.deepEqual(doe({ "scaleway-nl-ams": { size: MB, at: oud, klasse: "ONEZONE_IA" }, b: { size: MB } }, null, null), ["gewoon"], "terug naar gewoon");
   const k = telOp(werk, [{ key: "a", size: 1e9 }, { key: "b", size: 1e9, klasse: "ONEZONE_IA" }], 0.016);
-  assert.equal(k.kosten!.toFixed(5), "0.02805"); assert.equal(k.zonder, 0.032);
+  assert.equal(k.kosten!.toFixed(5), "0.02403"); assert.equal(k.zonder, 0.032);
 });
 
 const base = fs.mkdtempSync(path.join(os.tmpdir(), "lagen-"));
@@ -113,7 +114,7 @@ test("op een echte server: van de schijf, goedkoper bewaard, en weer terug bij o
   assert.ok(fs.existsSync(path.join(data, a.rel)));
 
   await kies("altijd");
-  await waitFor("weer gewoon", () => obj("werk", a.rel)!.klasse === "STANDARD" && obj("werk", klein.rel)!.klasse === "STANDARD");
+  await waitFor("weer gewoon", () => !obj("werk", a.rel)!.klasse && !obj("werk", klein.rel)!.klasse); // opnieuw gestuurd, want Scaleway zet het niet zelf terug
 });
 
 test("opslagsoorten: probeert het echt bij de aanbieder en laat in de werkopslag niets achter", async (t) => {

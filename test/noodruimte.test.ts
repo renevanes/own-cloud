@@ -73,6 +73,15 @@ test("één server met alle opslag op één plek: weg mag wat in twee opslagplaa
   assert.equal(noodNu(map)!.een, 2);
 });
 
+const klasse = (c: StoreConfig, b: Bestand, naam: string) => { s3.buckets.get(c.bucket!)!.objects.get(`blobs/${b.rel}`)!.at(-1)!.klasse = naam; };
+test("de goedkope klasse staat in één gebouw: twee daarvan in één stad zijn nooit genoeg, met een gewone kopie erbij of in twee steden wel", async () => {
+  const beide = await groot([PAR, PAR2], 90), kapot = await groot([PAR, PAR2, AMS], 80), een = await groot([PAR, PAR2], 5);
+  for (const b of [beide, kapot]) klasse(PAR, b, "ONEZONE_IA"); klasse(PAR2, beide, "ONEZONE_IA"); klasse(PAR2, een, "ONEZONE_IA"); maakStuk(PAR2, kapot); schijf(MB);
+  assert.equal(await terughalen([PAR, PAR2], 3 * MB), true); assert.deepEqual(er(beide, kapot, een), [true, true, false]); assert.deepEqual(leesNood(map).een, [een.rel]);
+  // De gewone kopie is stuk: dan telt een andere stad, ook als die in de goedkope klasse staat.
+  klasse(AMS, kapot, "ONEZONE_IA"); schijf(MB); assert.equal(await terughalen([PAR, PAR2, AMS], 3 * MB), true); assert.deepEqual(er(beide, kapot), [true, false]); assert.deepEqual(leesNood(map).een, [een.rel]);
+});
+
 test("een kopie die niet klopt: er gaat niets van de schijf", async () => {
   const a = await groot([PAR, PAR2]), b = await groot([AMS, HEL]); maakStuk(PAR2, a); maakStuk(HEL, b); schijf(MB);
   assert.equal(await terughalen([PAR, PAR2], 3 * MB), false); assert.equal(await terughalen([AMS, HEL], 3 * MB), false);
@@ -122,6 +131,12 @@ test("bijna vol: ook met verplaatsen uit of nog in de bedenktijd gaat er iets af
   }
 });
 
+test("bijna vol met kopieën in de goedkope klasse: twee steden is genoeg, twee keer dezelfde stad niet, en de inhoud wordt ook daar nagekeken", async () => {
+  uit(); const goed = await groot([AMS, PAR], 10), zelfde = await groot([PAR, PAR2], 40), kapot = await groot([AMS, PAR], 30);
+  for (const [c, b] of [[AMS, goed], [PAR, goed], [PAR2, zelfde], [AMS, kapot]] as const) klasse(c, b, "ONEZONE_IA"); maakStuk(AMS, kapot); schijf(4 * MB);
+  assert.equal(await noodRuimte(server([AMS, PAR, PAR2]), 9 * MB), false); assert.deepEqual(er(goed, zelfde, kapot), [false, true, true]);
+});
+
 test("de ronde op de server: onder 5% wel, boven 5% niet, en vóór een volledige back-up ook", async () => {
   uit(); const a = await groot([AMS, PAR]), b = await groot([AMS, PAR], 5); schijf(6 * MB); await schijfRonde(server([AMS, PAR])); assert.deepEqual(er(a, b), [true, true]);
   schijf(4.5 * MB); await schijfRonde(server([AMS, PAR])); assert.equal(er(a, b).filter(Boolean).length < 2, true);
@@ -146,5 +161,7 @@ test("na het terughalen: de eigenaar ziet het tot het bestand weer hier staat, e
   const [c] = noodChecks(noodNu(map), []); assert.deepEqual([c.id, c.status], ["noodkopie", "warn"]); assert.match(c.detail, /van deze server af gingen.*op één plek staan: 4\./); assert.equal(noodChecks(undefined, [{ id: "n2", naam: "Reserve", nood: { een: 1 } }, { id: "n3", naam: "x" }])[0].id, "noodkopie.n2");
   fs.writeFileSync(l[0].abs, l[0].inhoud); db.prepare("DELETE FROM files WHERE path = ?").run(l[1].rel);
   await new S3Store(AMS).put(`blobs/${l[2].rel}`, Readable.from([l[2].inhoud]).pipe(new EncryptStream(sleutel)), encryptedSize(GROOT));
+  // In het archief van Scaleway staat ook een Amsterdamse kopie in Parijs: dat is geen tweede plek.
+  await new S3Store(AMS).put(`blobs/${l[3].rel}`, Readable.from([l[3].inhoud]).pipe(new EncryptStream(sleutel)), encryptedSize(GROOT)); klasse(AMS, l[3], "GLACIER");
   await noodNakijken(server([PAR, PAR2, AMS])); assert.deepEqual(leesNood(map).een, [l[3].rel]); assert.equal(leesNood(map).herstel!.een, 4, "wat er gebeurde blijft staan");
 });

@@ -11,6 +11,7 @@
  "Je betaalt de aanbieder ongeveer {0} per maand voor een nieuwe server.": "You pay the provider about {0} per month for a new server.",
  "In je opslag staat geen volledige back-up.": "There is no full backup in your storage.",
  "Je cloud houdt nu dezelfde sleutels, en die kent de inbreker. Met een nieuw herstelblad kan hij nieuwe krijgen. <a>Nieuw blad</a>": "Your cloud now keeps the same keys, and the intruder knows those. With a new recovery sheet it can get new ones. <a>New sheet</a>",
+ "De schijf is langzamer. Openen en zoeken duurt iets langer.": "The disk is slower. Opening and searching take a little longer.",
  "Kies een moment voordat er iets misging, liever iets te vroeg dan te laat.{0}": "Choose a moment before things went wrong, rather a bit too early than too late.{0}",
  "Van voor dat moment is er geen volledige back-up. De oudste is van {0}.": "There is no full backup from before that moment. The oldest one is from {0}.",
  "Welke back-up": "Which backup",

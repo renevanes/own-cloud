@@ -208,7 +208,7 @@ async function batch(client: ImapFlow, o: PullOptions, uids: number[], advance: 
           const rule = !archive && (place.folder ?? "inbox") === "inbox" ? await applyRules(m.source, into) : null;
           const oordeel = rule && !rule.folder ? await naarSpam(m.source, into, { echt: () => null, opgehaald: true }) : null;
           const folder = oordeel ? "spam" : rule?.folder ?? place.folder ?? "inbox";
-          const id = await storeRawMessage(m.source, { ...place, datum: m.internalDate ? new Date(m.internalDate).getTime() : undefined, userId: into, folder, labels: [...new Set([...(place.labels ?? []), ...(rule?.labels ?? [])])],
+          const id = await storeRawMessage(m.source, { ...place, datum: m.internalDate ? new Date(m.internalDate).getTime() : undefined, oud: archive, userId: into, folder, labels: [...new Set([...(place.labels ?? []), ...(rule?.labels ?? [])])],
             isRead: !!m.flags?.has("\\Seen") || !!rule?.isRead, isStarred: !!m.flags?.has("\\Flagged") || !!m.labels?.has("\\Starred") || !!rule?.isStarred });
           if (id) o.counts.imported++;
           if (id && oordeel && !dicht()) bewaarOordeel(id, into, oordeel);

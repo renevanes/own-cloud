@@ -23,15 +23,15 @@ export interface Tempo {
   sinds?: number;
   /** Zelf in het diepe archief gezet: elke kopie mag in de klasse waar lezen uren duurt. */
   diep?: boolean;
-  /** Alleen van de schijf van de server. In welke klasse het in de opslag staat blijft zoals het is, dus daar komen geen kosten bij. */
-  alleenServer?: boolean;
+  /** Er mogen nergens kosten bij komen. In de opslag dus alleen naar een klasse waar lezen gratis is, die geen minimale tijd rekent en die zeker goedkoper is. */
+  zonderKosten?: boolean;
 }
 
 /** Per trede van `opslag` in het profiel; null = alles direct bij de hand. */
 export const TEMPO: (Tempo | null)[] = [null, { dagen: 365, backup: "gewoon" }, { dagen: 90, backup: "zuinig" }, { dagen: 30, backup: "archief" }];
 
 /** Wat je cloud uit zichzelf doet voor wie niets koos (opslag/vanzelf.ts). Hetzelfde object, zodat te zien is dat het de standaard is. */
-export const STANDAARD: Tempo = { dagen: 90, backup: "gewoon", alleenServer: true };
+export const STANDAARD: Tempo = { dagen: 90, backup: "gewoon", zonderKosten: true };
 
 /** Kleinere bestanden blijven op de server: ze nemen weinig ruimte in, en ophalen zou elke mail traag maken. */
 export const SERVER_MIN = 1024 ** 2;
@@ -75,22 +75,22 @@ export function wachtdagen(dagen: number, grootte: number, g: Gebruik | undefine
 /** Wat zelf gearchiveerd is en toch weer open was, blijft nog zoveel dagen op de server. */
 export const NOG_EVEN = 7;
 /** Zoveel dagen wacht dit bestand met dit tempo. De standaard is beloofd als drie maanden, dus die gaat ook voor een groot bestand nooit sneller. */
-export const wachtVoor = (t: Tempo, grootte: number, g: Gebruik | undefined, slim: boolean) => Math.max(t.alleenServer ? t.dagen : 0, wachtdagen(t.dagen, grootte, g, slim));
+export const wachtVoor = (t: Tempo, grootte: number, g: Gebruik | undefined, slim: boolean) => Math.max(t.zonderKosten ? t.dagen : 0, wachtdagen(t.dagen, grootte, g, slim));
 /** Mag dit nu naar zijn goedkope plek? `laatst`: wat we van mensen weten; `anders`: wat de schijf of de opslag zegt. */
 export function rijp(t: Tempo, grootte: number, g: Gebruik | undefined, anders: number, nu: number, slim: boolean): boolean {
   if (t.sinds !== undefined) { const op = g?.laatst ?? 0; return op <= t.sinds || nu - op >= t.dagen * 864e5; }
   return nu - (g?.laatst ?? anders) >= wachtVoor(t, grootte, g, slim) * 864e5;
 }
 
-interface Klasse { naam: string; /** Euro per GB per maand, of null als we hem niet zeker weten. */ prijs: number | null; regios?: string[] }
+interface Klasse { naam: string; /** Euro per GB per maand, of null als we hem niet zeker weten. */ prijs: number | null; regios?: string[]; /** Lezen kost niets, en er is geen minimale tijd of grootte. */ vrij?: true; /** Staat in één gebouw: alleen als het ook in een andere stad staat. */ gebouw?: true }
 /**
  * De klassen per aanbieder. Wie hier niet staat heeft er één (Hetzner, UpCloud) of geeft de andere nog niet vrij (Exoscale, 24-12-2026).
- * Scaleway nagekeken op 29-12-2026: https://www.scaleway.com/en/pricing/storage/ (excl. btw; uit het archief halen € 0,009 per GB) en
+ * Scaleway nagekeken op 31-12-2026: https://www.scaleway.com/en/pricing/storage/ (excl. btw; One Zone € 0,000011 per GB per uur, uit het archief halen € 0,009 per GB) en
  * https://www.scaleway.com/en/docs/object-storage/concepts/ (Glacier alleen in Parijs en Amsterdam). OVHcloud en AWS rekenen ook voor
  * lezen uit de zuinige klasse.
  */
 const KLASSEN: Record<string, Partial<Record<Exclude<Laag, "gewoon">, Klasse>>> = {
-  scaleway: { zuinig: { naam: "ONEZONE_IA", prijs: 0.012045 }, archief: { naam: "GLACIER", prijs: 0.00254, regios: ["nl-ams", "fr-par"] } },
+  scaleway: { zuinig: { naam: "ONEZONE_IA", prijs: 0.00803, vrij: true, gebouw: true }, archief: { naam: "GLACIER", prijs: 0.00254, regios: ["nl-ams", "fr-par"] } },
   ovh: { zuinig: { naam: "STANDARD_IA", prijs: null } },
   aws: { zuinig: { naam: "STANDARD_IA", prijs: null }, archief: { naam: "GLACIER", prijs: null } },
 };
@@ -98,6 +98,12 @@ const KLASSEN: Record<string, Partial<Record<Exclude<Laag, "gewoon">, Klasse>>> 
 /** Euro per GB om iets uit het archief te halen, waar we dat zeker weten (Scaleway, nagekeken op 29-12-2026). */
 const TERUG: Record<string, number> = { scaleway: 0.009 };
 export const terugPrijs = (s: Plek) => TERUG[aanbieder(s) ?? ""] ?? null;
+
+/**
+ * Kan een object bij de aanbieder zelf weer naar de gewone klasse? Bij Scaleway niet: een kopie mag alleen naar een koudere klasse. Daar moet de inhoud
+ * opnieuw worden gestuurd (https://www.scaleway.com/en/docs/object-storage/storage-classes/understanding-storage-classes/, 31-12-2026).
+ */
+export const kanWarmer = (s: Plek) => aanbieder(s) !== "scaleway";
 
 export type Plek = Pick<StoreConfig, "name" | "purpose" | "region" | "endpoint" | "zuinig"> & Partial<Pick<StoreConfig, "type" | "eigen">>;
 /** Bij welke aanbieder een opslag hoort. Het adres telt mee: 'tweede-opslag' zegt zelf niet waar hij staat. */
@@ -131,6 +137,10 @@ export function klasse(s: Plek, laag: Laag): Klasse | null {
   if (laag === "gewoon") return null;
   const k = KLASSEN[aanbieder(s) ?? ""]?.[laag];
   return k && (!k.regios || k.regios.includes(s.region ?? "")) ? { ...k, prijs: opslagPrijs(s, laag) ?? k.prijs } : null;
+}
+/** Scheelt de zuinige klasse hier zeker geld, zonder dat er iets bij komt? Weten we een van de prijzen niet, dan is het antwoord nee. */
+export function zekerGoedkoper(s: Plek, gewoon: number | null): boolean {
+  const k = klasse(s, "zuinig"); return !!k?.vrij && k.prijs !== null && gewoon !== null && k.prijs < gewoon;
 }
 /** Wat de lijst van de opslag als klasse noemt, in onze lagen. Een klasse die we niet kennen telt als archief: reken er niet op. */
 export function laagVan(naam: string | undefined): Laag {
@@ -175,23 +185,44 @@ export function plekkenVan(lijsten: Lijsten, configs: Map<string, Plek>, rel: st
   });
 }
 
+/** Wat er verder te weten valt om te kiezen wat er verplaatst. */
+export interface Omstandig {
+  nu: number;
+  /** Elke opslag van deze cloud, om te zien wat in een andere stad staat. */
+  alle: Plek[];
+  /** Wanneer het bestand op de server voor het laatst open was, of null als het daar niet staat. */
+  gebruikt: (rel: string) => number | null;
+  /** Wat we van mensen weten; dat gaat voor. */
+  gebruik?: (rel: string) => Gebruik | undefined;
+  slim?: boolean;
+  /** Hoort het bestand er nog? */
+  nodig?: (rel: string) => boolean;
+  /** De zuinige klasse is hier zeker goedkoper (`zekerGoedkoper`). Alleen dan zet de standaard er iets in. */
+  goedkoper?: boolean;
+}
 /**
- * Welke bestanden in de werkopslag naar een andere klasse moeten. `gebruikt`: wanneer het bestand op de server voor het laatst open was,
- * of null als het daar niet staat. `gebruik`: wat we van mensen weten; dat gaat voor. Tempo null: wat zuinig stond gaat terug naar gewoon.
- * Wat in de archiefklasse staat kwam daar door een eigen keuze; is die weg en hoort het bestand er nog (`nodig`), dan moet het eruit.
+ * Welke bestanden in de werkopslag naar een andere klasse moeten. Tempo null: wat zuinig stond gaat terug naar gewoon. Wat in de archiefklasse staat
+ * kwam daar door een eigen keuze; is die weg en hoort het bestand er nog, dan moet het eruit. Naar een klasse in één gebouw alleen als er ook een kopie
+ * in een andere stad staat. Valt die weg, dan zet de standaard het weer gewoon; een eigen keuze blijft staan.
  */
-export function teVerplaatsen(tempo: TempoVan, s: Plek, lijsten: Lijsten, gebruikt: (rel: string) => number | null, nu: number, gebruik?: (rel: string) => Gebruik | undefined, slim = false, nodig: (rel: string) => boolean = () => true): { rel: string; naar: Laag; grootte: number }[] {
-  if (s.purpose !== "replica" || !klasse(s, "zuinig")) return [];
-  const uit: { rel: string; naar: Laag; grootte: number }[] = [];
-  for (const [rel, o] of lijsten.get(s.name) ?? []) {
-    if (!doetMee(rel) || o.size < KLASSE_MIN || o.size > KLASSE_MAX) continue;
-    const laag = laagVan(o.klasse), t = tempo(rel), doel: Laag = t?.diep && klasse(s, "archief") ? "archief" : "zuinig";
-    if (laag === "archief") { if (!t?.diep && nodig(rel)) uit.push({ rel, naar: "gewoon", grootte: o.size }); continue; }
-    if (t === undefined || t?.alleenServer) continue;
-    if (!t) { if (laag === "zuinig") uit.push({ rel, naar: "gewoon", grootte: o.size }); continue; }
-    if (laag === doel || !o.at || !rijp(t, o.size, gebruik?.(rel), Math.max(o.at, gebruikt(rel) ?? 0), nu, slim)) continue;
-    // De zuinige klasse staat bij Scaleway in één gebouw. Daarom alleen als het ook nog ergens anders staat.
-    if (kopieen(lijsten, rel, o.size).aantal >= 2) uit.push({ rel, naar: doel, grootte: o.size });
+export function teVerplaatsen(tempo: TempoVan, s: Plek, lijsten: Lijsten, o: Omstandig): { rel: string; naar: Laag; grootte: number }[] {
+  const zuinig = klasse(s, "zuinig"); if (s.purpose !== "replica" || !zuinig) return [];
+  const uit: { rel: string; naar: Laag; grootte: number }[] = [], hier = plekVan(s), { nu, slim = false, nodig = () => true } = o;
+  const elders = (rel: string, meteen: boolean, grootte?: number) => o.alle.some((c) => {
+    const x = c.name === s.name ? undefined : lijsten.get(c.name)?.get(rel), laag = laagVan(x?.klasse);
+    return !!x && (grootte === undefined || x.size === grootte) && !(meteen && laag === "archief") && plekVan(c, laag) !== hier;
+  });
+  for (const [rel, x] of lijsten.get(s.name) ?? []) {
+    if (!doetMee(rel) || x.size < KLASSE_MIN || x.size > KLASSE_MAX) continue;
+    const laag = laagVan(x.klasse), t = tempo(rel), doel: Laag = t?.diep && klasse(s, "archief") ? "archief" : "zuinig", terug = () => { if (nodig(rel)) uit.push({ rel, naar: "gewoon", grootte: x.size }); };
+    if (laag === "archief") { if (!t?.diep) terug(); continue; }
+    if (t === undefined) continue;
+    if (!t) { if (laag === "zuinig") terug(); continue; }
+    if (t.zonderKosten && laag === "zuinig") { if (zuinig.gebouw && !elders(rel, false)) terug(); continue; }
+    if (laag === doel || !x.at || (t.zonderKosten && !o.goedkoper)) continue;
+    // De standaard haalt het eerst van de servers. Die kijken dan nog naar de kopie zoals hij al was nagekeken.
+    if (!rijp(t, x.size, o.gebruik?.(rel), Math.max(x.at, o.gebruikt(rel) ?? 0), t.zonderKosten ? nu - NOG_EVEN * 864e5 : nu, slim)) continue;
+    if (doel === "zuinig" && zuinig.gebouw ? elders(rel, !!t.zonderKosten, x.size) : kopieen(lijsten, rel, x.size).aantal >= 2) uit.push({ rel, naar: doel, grootte: x.size });
   }
   return uit;
 }
@@ -211,7 +242,9 @@ export function telOp(s: Plek, objecten: Iterable<Pick<Object_, "size" | "klasse
  * onbekend is. Volgt dezelfde regels als het bewaren zelf, dus het belooft niets wat je opslag niet kan.
  */
 export function per100(t: Tempo | null, alle: Plek[], gewonePrijs: (naam: string) => number | null): { lagen: Laag[]; scheelt: number | null } {
-  const lagen = alle.map((s): Laag => (s.purpose === "backup" ? laagBijSchrijven(t, s, alle, "files/x", 1e9) : t && alle.length > 1 && klasse(s, "zuinig") ? "zuinig" : "gewoon"));
+  const naast = (s: Plek) => (klasse(s, "zuinig")?.gebouw ? alle.some((x) => plekVan(x) !== plekVan(s)) : alle.length > 1);
+  const werk = (s: Plek): Laag => (t && klasse(s, "zuinig") && naast(s) && (!t.zonderKosten || zekerGoedkoper(s, gewonePrijs(s.name))) ? "zuinig" : "gewoon");
+  const lagen = alle.map((s): Laag => (s.purpose === "backup" ? laagBijSchrijven(t, s, alle, "files/x", 1e9) : werk(s)));
   let scheelt: number | null = 0;
   alle.forEach((s, i) => {
     if (lagen[i] === "gewoon") return;

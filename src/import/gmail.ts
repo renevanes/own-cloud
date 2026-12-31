@@ -125,7 +125,7 @@ export async function importGmailMbox(bron: string | AsyncIterable<Buffer>, onPr
     if (cancelled()) throw new Error("IMPORT_CANCELLED");
     await adem(cancelled); if (cancelled()) throw new Error("IMPORT_CANCELLED");
     try {
-      const id = await storeRawMessage(raw, { ...gmailLabelsToOptions(raw, mapnaam), userId, datum });
+      const id = await storeRawMessage(raw, { ...gmailLabelsToOptions(raw, mapnaam), userId, datum, oud: true });
       id ? stats.added++ : stats.skipped++;
     } catch (e) {
       // Schijf vol, limiet bereikt of een andere server aan het werk: stoppen en later verder, anders ontbreekt de rest stil.

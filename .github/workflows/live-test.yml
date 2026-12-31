@@ -1,36 +1,46 @@
 name: Live-test bij een aanbieder
+run-name: ${{ inputs.wat || 'Live-test bij een aanbieder' }}
 # Met de hand te starten (Actions → Live-test bij een aanbieder → Run workflow). Gebruikt de sleutel uit de
 # repository-secrets (Settings → Secrets and variables → Actions): UPCLOUD_TOKEN, HCLOUD_TOKEN, AWS_ACCESS_KEY_ID en
 # AWS_SECRET_ACCESS_KEY, AZURE_TENANT_ID, AZURE_CLIENT_ID, AZURE_CLIENT_SECRET en AZURE_SUBSCRIPTION_ID, GOOGLE_SERVICE_ACCOUNT,
 # TRANSIP_PROJECT, TRANSIP_USERNAME en TRANSIP_PASSWORD, LEASEWEB_CUSTOMER, LEASEWEB_PROJECT, LEASEWEB_USERNAME en LEASEWEB_PASSWORD.
 # Eerst alleen lezen (scripts/live-check.ts); met "server" ook één server maken en weer weghalen
 # (scripts/live-server.ts, kleinste formaat, een paar cent). Geheimen worden nooit afgedrukt.
+# Standaard staat hij op "Alleen prijzen lezen". Dan gebeurt niets van dat alles en tellen de andere velden niet: er gaat
+# één vraag naar UpCloud, om de prijslijst te lezen (scripts/live-prijzen.mjs).
 on:
   workflow_dispatch:
     inputs:
+      wat:
+        description: "Wat wil je doen? Bij alleen prijzen lezen telt wat hieronder staat niet mee"
+        type: choice
+        options:
+          - "Alleen prijzen lezen (gratis, maakt niets)"
+          - "Gewone live-test (kan een server maken en geld kosten)"
+        default: "Alleen prijzen lezen (gratis, maakt niets)"
       aanbieder:
-        description: "Aanbieder"
+        description: "Gewone live-test: aanbieder"
         type: choice
         options: [upcloud, hetzner, transip, leaseweb, aws, azure, google]
         default: upcloud
       regio:
-        description: "Regio (leeg = de eerste, bij UpCloud Amsterdam)"
+        description: "Gewone live-test: regio (leeg = de eerste, bij UpCloud Amsterdam)"
         type: string
         default: ""
       server:
-        description: "Ook een echte server maken en weer weghalen"
+        description: "Gewone live-test: ook een echte server maken en weer weghalen"
         type: boolean
         default: true
       beveiliging:
-        description: "UpCloud: een echte server met al onze beveiliging maken, nakijken en weghalen"
+        description: "Gewone live-test bij UpCloud: een echte server met al onze beveiliging maken, nakijken en weghalen"
         type: boolean
         default: false
       vernieuwen:
-        description: "UpCloud: op een wegwerpserver de schijf vervangen op hetzelfde adres, en weer terug"
+        description: "Gewone live-test bij UpCloud: op een wegwerpserver de schijf vervangen op hetzelfde adres, en weer terug"
         type: boolean
         default: false
       stand:
-        description: "Welke servers van Mijn cloud staan er bij Hetzner en UpCloud, en luisteren ze?"
+        description: "Gewone live-test: welke servers van Mijn cloud staan er bij Hetzner en UpCloud, en luisteren ze?"
         type: boolean
         default: false
 permissions:
@@ -39,7 +49,21 @@ concurrency:
   group: live-test
   cancel-in-progress: false
 jobs:
+  prijzen:
+    if: ${{ inputs.wat == 'Alleen prijzen lezen (gratis, maakt niets)' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: noodgeval   # de sleutel van UpCloud; pas na goedkeuring van de eigenaar
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with: { node-version: 26 }
+      - name: Eén keer de prijslijst lezen (geen pakketten van anderen, geen server)
+        env: { UPCLOUD_TOKEN: "${{ secrets.UPCLOUD_TOKEN }}" }
+        run: node scripts/live-prijzen.mjs
   live:
+    if: ${{ inputs.wat == 'Gewone live-test (kan een server maken en geld kosten)' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     environment: noodgeval   # de sleutels van de aanbieders; pas na goedkeuring van de eigenaar

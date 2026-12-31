@@ -27,14 +27,14 @@ test("per soort kiezen gaat voor het profiel, en de besparing volgt de prijzen v
   assert.equal(tempoBij({ wijze: "profiel", dagen: 30 }, TEMPO[2]), TEMPO[2]); assert.equal(tempoBij({ wijze: "snel", dagen: 30 }, TEMPO[3]), null);
   assert.deepEqual(tempoBij({ wijze: "archief", dagen: 90 }, null), { dagen: 90, backup: "archief" });
   const prijs = () => 0.016, twee = [werk, kopie];
-  assert.equal(per100({ dagen: 90, backup: "archief" }, twee, prijs).scheelt!.toFixed(2), "1.74"); assert.equal(per100(null, twee, prijs).scheelt, 0); assert.equal(per100({ dagen: 90, backup: "archief" }, twee, () => null).scheelt, null);
+  assert.equal(per100({ dagen: 90, backup: "archief" }, twee, prijs).scheelt!.toFixed(2), "2.14"); assert.equal(per100(null, twee, prijs).scheelt, 0); assert.equal(per100({ dagen: 90, backup: "archief" }, twee, () => null).scheelt, null);
 });
 
 test("vaak gebruikt blijft langer, groot gaat eerder, en zonder slim telt alleen de tijd", () => {
   const g = (dagen: number) => ({ laatst: nu, dagen });
   assert.deepEqual([wachtdagen(90, MB, undefined, true), wachtdagen(90, 2e8, undefined, true), wachtdagen(90, 2e8, g(3), true), wachtdagen(90, MB, g(12), true), wachtdagen(90, 2e8, g(12), false)], [90, 45, 180, 360, 90]);
   const l: Lijsten = new Map([[werk.name, new Map([[F, { key: F, size: MB, at: nu - DAG }]])], ["b", new Map([[F, { key: F, size: MB }]])]]);
-  const doe = (gebruik?: { laatst: number; dagen: number }) => teVerplaatsen(() => TEMPO[2], werk, l, () => null, nu, () => gebruik, true).length;
+  const doe = (gebruik?: { laatst: number; dagen: number }) => teVerplaatsen(() => TEMPO[2], werk, l, { nu, alle: [werk, { ...kopie, name: "b" }], gebruikt: () => null, gebruik: () => gebruik, slim: true }).length;
   assert.equal(doe(), 0, "net binnen"); assert.equal(doe({ laatst: nu - 100 * DAG, dagen: 0 }), 1, "net binnen, maar elders al lang niet geopend"); assert.equal(doe({ laatst: nu - 100 * DAG, dagen: 5 }), 0, "vaak gebruikt");
 });
 

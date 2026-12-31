@@ -93,7 +93,7 @@ function placementEditor(box, b, o) {
         return `<div class="row prow" data-i="${i}">
           <label>Soort<select data-k="kind"><option value="data" ${row.kind === "data" ? "selected" : ""}>Gegevens</option><option value="witness" ${row.kind === "witness" ? "selected" : ""}>Witness</option></select></label>
           <label>Regio<select data-k="where">${provs.filter((p) => p.ready || p.id === row.provider).map((p) => `<optgroup label="${esc(p.name)}">${p.regions.map((g) => `<option value="${esc(`${p.id}:${g.id}`)}" ${`${p.id}:${g.id}` === where(row) ? "selected" : ""}>${FLAG(g.country)} ${esc(g.label)}</option>`).join("")}</optgroup>`).join("")}</select></label>
-          <label>Formaat${sizes ? `<select data-k="size">${sizes.some((s) => s.size === row.size) ? "" : `<option value="${esc(row.size)}" selected>${esc(row.size)} (niet beschikbaar)</option>`}${sizes.filter((s) => fits(s, row.kind) || s.size === row.size).map((s) => `<option value="${esc(s.size)}" ${s.size === row.size ? "selected" : ""}>${esc(s.size)} · ${esc(s.label)}${s.monthly != null ? ` · ${euro(s.monthly.toFixed(2))}` : ""}</option>`).join("")}</select>` : `<input data-k="size" value="${esc(row.size)}" autocapitalize="characters" spellcheck="false">`}</label>
+          <label>Formaat${sizes ? `<select data-k="size">${sizes.some((s) => s.size === row.size) ? "" : `<option value="${esc(row.size)}" selected>${esc(row.size)} (niet beschikbaar)</option>`}${sizes.filter((s) => fits(s, row.kind) || s.size === row.size).map((s) => `<option value="${esc(s.size)}" ${s.size === row.size ? "selected" : ""}>${esc(s.size)} · ${esc(s.label)}${s.traag ? ", langzamere schijf" : ""}${s.monthly != null ? ` · ${euro(s.monthly.toFixed(2))}` : ""}</option>`).join("")}</select>` : `<input data-k="size" value="${esc(row.size)}" autocapitalize="characters" spellcheck="false">`}</label>
           <button type="button" class="btn small" data-rm="${i}" ${rows.length <= 1 ? "disabled" : ""} aria-label="Server ${i + 1} weghalen">Weg</button></div>`;
       }).join("")}</div>
       <div class="row"><button type="button" class="btn small" data-add="data">Server met gegevens erbij</button><button type="button" class="btn small" data-add="witness">Witness erbij</button></div>
@@ -112,7 +112,7 @@ function placementEditor(box, b, o) {
           // Andere regio of soort: het goedkoopste passende formaat daar, als het huidige er niet is of niet past.
           const sizes = sizesOf(row);
           const cur = sizes?.find((s) => s.size === row.size);
-          if (sizes && (!cur || !fits(cur, row.kind))) row.size = sizes.filter((s) => fits(s, row.kind)).sort((a, z) => (a.monthly ?? 999) - (z.monthly ?? 999))[0]?.size ?? row.size;
+          if (sizes && (!cur || !fits(cur, row.kind))) row.size = sizes.filter((s) => !s.traag && fits(s, row.kind)).sort((a, z) => (a.monthly ?? 999) - (z.monthly ?? 999))[0]?.size ?? row.size;
         }
         draw();
       });
@@ -120,7 +120,7 @@ function placementEditor(box, b, o) {
     $$("[data-rm]", box).forEach((x) => x.onclick = () => { rows.splice(Number(x.dataset.rm), 1); draw(); });
     $$("[data-add]", box).forEach((x) => x.onclick = () => {
       const kind = x.dataset.add, provider = rows.at(-1)?.provider ?? "scaleway", region = rows.at(-1)?.region ?? provOf(provider).regions[0].id;
-      const s = (sizesOf({ provider, region }) ?? []).filter((y) => fits(y, kind)).sort((a, z) => (a.monthly ?? 999) - (z.monthly ?? 999))[0];
+      const s = (sizesOf({ provider, region }) ?? []).filter((y) => !y.traag && fits(y, kind)).sort((a, z) => (a.monthly ?? 999) - (z.monthly ?? 999))[0];
       rows.push({ kind, provider, region, size: s?.size ?? rows.at(-1)?.size ?? "" });
       draw();
     });

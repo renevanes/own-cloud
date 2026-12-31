@@ -4,7 +4,8 @@
  *
  *  1. Eerst bestanden met een goede kopie op twee verschillende plekken, net als wanneer de cloud draait (goedekopie.ts).
  *  2. Staat al je opslag op één plek, dan mag ook wat daar in twee losse opslagplaatsen goed staat: anders komt een cloud met één server nooit meer terug
- *     (keuze van Rene, 31-12-2026). De eigenaar ziet daarna welke bestanden van die ene plek afhangen (noodstand.ts).
+ *     (keuze van Rene, 31-12-2026). Minstens een van die twee staat dan verspreid over meer gebouwen: in de goedkope klasse van Scaleway staat een kopie in
+ *     één gebouw, en twee daarvan kunnen in hetzelfde staan. De eigenaar ziet daarna welke bestanden van die ene plek afhangen (noodstand.ts).
  *
  * Er gaat niets weg voordat zeker is dat het genoeg oplevert, en niet meer dan nodig is. Laad hier niets wat de database opent.
  */
@@ -12,7 +13,7 @@ import { kijkHier, wisHier } from "../ingepakt.js";
 import { GeenAntwoord, haalEnVergelijk } from "./bestandproef.js";
 import { encryptedSize } from "./crypto.js";
 import { staatErNog } from "./goedekopie.js";
-import { plekVan, plekkenVan } from "./lagen.js";
+import { klasse, laagVan, plekVan, plekkenVan } from "./lagen.js";
 import { leesNood, zetNood } from "./noodstand.js";
 import { InArchief, kenmerk, type ObjectStore } from "./stores.js";
 import { Elders, lijsten } from "./verdelen.js";
@@ -51,6 +52,7 @@ export async function ruimVoorHerstel(o: { map: string; stores: ObjectStore[]; k
   if (l.size < 2) return 0;
   const lijst = [...o.bestanden].sort((a, z) => a.op - z.op), kies: { b: Groot; waar: ObjectStore[]; een: boolean }[] = []; let som = 0;
   const neem = (b: Groot, waar: ObjectStore[], een: boolean) => { kies.push({ b, waar, een }); som += b.vrij; };
+  const inEenGebouw = (s: ObjectStore, b: Groot) => !!klasse(s.config, laagVan(l.get(s.name)?.get(b.rel)?.klasse))?.gebouw;
   const plekken = (b: Groot) => plekkenVan(l, configs, b.rel, encryptedSize(b.size));
   for (const b of lijst) {
     if (som >= o.tekort) break;
@@ -65,8 +67,10 @@ export async function ruimVoorHerstel(o: { map: string; stores: ObjectStore[]; k
   if (som < o.tekort && new Set(o.stores.map((s) => plekVan(s.config))).size === 1 && !o.stores.some((s) => s.config.type === "fs")) for (const b of lijst) {
     if (som >= o.tekort) break;
     if (kies.some((k) => k.b === b)) continue;
-    const waar = await tweeGoed(plekken(b).filter((x) => x.direct).map((x) => winkel(x.naam)).map((s) => ({ s, groep: `${s.config.endpoint}/${s.config.bucket}` })), o.key, b);
-    if (waar) neem(b, waar, true);
+    const hier = plekken(b).filter((x) => x.direct).map((x) => winkel(x.naam)).sort((a, z) => Number(inEenGebouw(a, b)) - Number(inEenGebouw(z, b)));
+    if (!hier.length || inEenGebouw(hier[0], b)) continue;
+    const waar = await tweeGoed(hier.map((s) => ({ s, groep: `${s.config.endpoint}/${s.config.bucket}` })), o.key, b);
+    if (waar?.some((s) => !inEenGebouw(s, b))) neem(b, waar, true);
   }
   if (!kies.length || som < o.minstens) return 0;
 
