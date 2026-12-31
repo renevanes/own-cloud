@@ -1,2 +1,0 @@
-Raakt een server binnen een maand vol en helpt verplaatsen niet genoeg, dan krijg je één melding met wat een grotere schijf per maand extra kost. Bij Opslag kies je Doen, Later of Andere mogelijkheden. Er verandert niets tot je ja zegt.
-Verhuist een grote cloud naar een nieuwe server, dan mag dat langer dan een dag duren zolang het vooruitgaat. Bij Profiel zie je hoeveel er nog komt en wat twee servers intussen kosten.
