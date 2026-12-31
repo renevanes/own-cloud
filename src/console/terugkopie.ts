@@ -9,7 +9,7 @@
 import { resolve4 } from "node:dns/promises";
 import { getAdapter } from "../cluster/adapters.js";
 import { sleep } from "../cluster/adapters/http.js";
-import { UpCloudProvider } from "../cluster/adapters/upcloud.js";
+import { UpCloudProvider, zonderVragen } from "../cluster/adapters/upcloud.js";
 import { provisionFirstNode, readManifest, saveAdminCopy } from "../cluster/admin.js";
 import { oudeSchijf } from "../cluster/zelfdeserver.js";
 import { makeStore } from "../cluster/stores.js";
@@ -42,7 +42,7 @@ export async function terugUitKopie(o: Opties): Promise<{ domein: string; draait
     c.stores = [...andere.filter((_, i) => werkt[i]), kopie];
     if (werkt.includes(false)) o.log(`! ${werkt.filter((w) => !w).length} van je andere opslagplaatsen antwoorden niet meer. Je cloud gaat zonder die verder; daar is niets gewist`);
 
-    const beheer = new UpCloudProvider(velden), maat = pickSize(await getAdapter("upcloud")!.servers!.fetchSizes(velden, k.regio), "data");
+    const beheer = new UpCloudProvider(velden), maat = pickSize(zonderVragen(await getAdapter("upcloud")!.servers!.fetchSizes(velden, k.regio)), "data");
     if (!maat) throw new Error("UpCloud heeft geen geschikt formaat voor de server; er is niets veranderd");
     // Wat er bij UpCloud nog staat antwoordt niet, maar zou terug kunnen komen en dan ook willen leiden. Weg dus, met behoud van de schijf: daar kan
     // iets op staan dat de kopie net niet haalde.

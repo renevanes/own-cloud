@@ -1,4 +1,4 @@
-import type { AccountCosts, CreateSpec, Provider, ProviderAdapter, ServerInfo } from "./types.js";
+import type { AccountCosts, CreateSpec, Provider, ProviderAdapter, ServerInfo, SizeOption } from "./types.js";
 import { api, getJson } from "./http.js";
 import { L, RIGHTS_HIDDEN, failText, good, look, loginFailed, row, type KeyCheck } from "./check.js";
 import { telPosten } from "./rekening.js";
@@ -7,10 +7,23 @@ import { leesUpcloud } from "../onderdelen/bij/upcloud.js";
 import { upcAuth, upcBase } from "./upcloud-api.js";
 import { isServerAccount, serverAccount } from "./upcloud-account.js";
 import { upcloudMaakt } from "./upcloud-opslag.js";
+import { STANDAARD } from "../schijfmaat.js";
 
 export { upcApi, upcAuth, upcBase } from "./upcloud-api.js";
 
 // ───────── UpCloud (Finland, met zones in o.a. Amsterdam en Frankfurt) ─────────
+
+/**
+ * De pakketten die we kennen (nagekeken 31-12-2026, upcloud.com/docs/products/cloud-servers/configurations): Starter, Premium, en de oude zonder voorvoegsel.
+ * Die oude zijn niet meer te koop voor nieuwe klanten, maar via de API nog wel te maken. Cloud Native heeft geen schijf en geen adres in de prijs, dus die niet.
+ */
+const PAKKET = /^(?:(STARTER|PREMIUM)-)?\d+xCPU-\d+GB$/, SOORT: Record<string, string> = { STARTER: "Starter", PREMIUM: "Premium" };
+/** Hoe Starter en Premium in GET /price heten is niet nagekeken. Tot dat zo is, is hun prijs onbekend: dan geeft je cloud er niets aan uit zonder te vragen. */
+const NAGEKEKEN = (size: string) => !PAKKET.exec(size)?.[1];
+/** Voor een server die gemaakt wordt zonder de prijs te laten zien. Is de prijslijst even niet te lezen, dan blijven de pakketten over die we al kennen. */
+export const zonderVragen = (l: SizeOption[]) => l.filter((x) => x.monthly !== null || NAGEKEKEN(x.size));
+/** De schijf die bij het pakket hoort. Met een andere soort telt hij niet als inbegrepen en komt hij er apart bij. */
+const schijfsoort = (size: string) => (PAKKET.exec(size)?.[1] === "STARTER" ? "standard" : "maxiops");
 
 /** Rust na het uitzetten; tegen een nagebootste API is dat niet nodig. */
 const UPC_REST_MS = () => (process.env.EIGEN_UPCLOUD_API ? 0 : 15_000);
@@ -43,7 +56,7 @@ export class UpCloudProvider implements Provider {
       server: {
         zone: s.region, title: `${s.cluster}-${s.nodeId}`, hostname: `${s.nodeId}.${s.cluster}`, plan: s.size, metadata: "yes", user_data: s.userData,
         labels: { label: [{ key: "cluster", value: s.cluster }, { key: "node", value: s.nodeId }, { key: "kind", value: s.kind }] },
-        storage_devices: { storage_device: [{ action: "clone", storage: await this.template(), title: "root", size: s.disk || Number(this.cfg.disk) || 25, tier: "maxiops", encrypted: "yes" }] },
+        storage_devices: { storage_device: [{ action: "clone", storage: await this.template(), title: "root", size: s.disk || Number(this.cfg.disk) || 25, tier: schijfsoort(s.size), encrypted: "yes" }] },
         networking: { interfaces: { interface: [
           { type: "public", ip_addresses: { ip_address: [{ family: "IPv4" }] } },
           { type: "public", ip_addresses: { ip_address: [{ family: "IPv6" }] } },
@@ -251,7 +264,7 @@ const sameRules = (a: UpcRule[], b: UpcRule[]) => {
  * server kost per maand hooguit 672 uur (upcloud.com/docs/products/cloud-servers/pricing). Lukt het niet (de serverproxy van
  * een Dienst geeft geen prijzen): leeg, dan is de prijs onbekend.
  */
-async function upcloudPrices(f: Record<string, string>, zone: string): Promise<Record<string, number>> {
+export async function upcloudPrices(f: Record<string, string>, zone: string): Promise<Record<string, number>> {
   const out: Record<string, number> = {};
   const j = await getJson(`${upcBase(f)}/price`, { authorization: upcAuth(f) }).catch(() => null);
   const z = ((j?.prices?.zone ?? []) as Record<string, any>[]).find((x) => x.name === zone) ?? {};
@@ -324,8 +337,9 @@ export const upcloud: ProviderAdapter = {
     async fetchSizes(cfg, region) {
       const [j, prices] = await Promise.all([getJson(`${upcBase(cfg)}/plan`, { authorization: upcAuth(cfg) }), upcloudPrices(cfg, region)]);
       return (j.plans.plan as any[])
-        .filter((p) => /^\d+xCPU-\d+GB$/.test(p.name))
-        .map((p) => ({ size: p.name, label: `${p.core_number} vCPU, ${p.memory_amount / 1024} GB`, ramGb: p.memory_amount / 1024, cpus: p.core_number, monthly: prices[p.name] ?? null }))
+        // De kleinste Starters hebben minder schijf dan een server nodig heeft.
+        .filter((p) => PAKKET.test(p.name) && (p.storage_size ?? STANDAARD) >= STANDAARD)
+        .map((p) => ({ size: p.name, label: [`${p.core_number} vCPU, ${p.memory_amount / 1024} GB`, SOORT[PAKKET.exec(p.name)![1]]].filter(Boolean).join(", "), ramGb: p.memory_amount / 1024, cpus: p.core_number, monthly: NAGEKEKEN(p.name) ? prices[p.name] ?? null : null, ...(schijfsoort(p.name) === "standard" ? { traag: true } : {}) }))
         .sort((a, b) => a.ramGb - b.ramGb || a.cpus - b.cpus);
     },
     // Een plan heeft een schijf inbegrepen. Groter kan ook, maar kost extra; die prijs gebruiken we niet, dus dat bieden we niet aan.

@@ -1,0 +1,3 @@
+Je cloud kent nu ook de nieuwe servers van UpCloud: Starter en Premium. Zolang hun prijs niet zeker is, geeft je cloud er niets aan uit.
+Een server met een langzamere schijf kiest je cloud alleen zelf bij het profiel Zuinig. Bij Groter maken staat het erbij.
+Bij Groter maken zie je nu ook de keuze met een grotere schijf als die er is met dezelfde snelheid en hetzelfde geheugen.

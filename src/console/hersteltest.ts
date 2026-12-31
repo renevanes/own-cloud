@@ -16,6 +16,7 @@ import { openUitkomst, type ProefUitkomst, proefUserData, verpakOpdracht } from 
 import { makeProvider } from "../cluster/providers.js";
 import { makeStore, type ObjectStore, type StoreConfig } from "../cluster/stores.js";
 import { vasteImages } from "../cluster/uitgave.js";
+import { zonderVragen } from "../cluster/adapters/upcloud.js";
 import { pickSize } from "./catalog.js";
 import { openKopie, tot } from "./kopie.js";
 import type { Opties } from "./mijncloud-basis.js";
@@ -56,7 +57,7 @@ export async function oefen(x: {
   const servers = makeProvider("upcloud", x.velden), keys = keysFor({ masterKey: x.masterKey });
   const opruimen = async () => { for (const s of await servers.list(PROEF)) await servers.destroy(s.serverId); };
   await opruimen();
-  const maat = pickSize(await getAdapter("upcloud")!.servers!.fetchSizes(x.velden, x.regio), "data");
+  const maat = pickSize(zonderVragen(await getAdapter("upcloud")!.servers!.fetchSizes(x.velden, x.regio)), "data");
   if (!maat) throw new Error("UpCloud heeft geen geschikt formaat voor de server");
   const id = crypto.randomBytes(6).toString("hex"), token = crypto.randomBytes(32).toString("hex");
   // Deze server krijgt je hele cloud te zien, dus alleen met software die echt van ons is.

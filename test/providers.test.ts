@@ -93,6 +93,22 @@ test("UpCloud: template opzoeken, server in Amsterdam met user_data", async () =
   assert.equal(body.server.user_data, "#!/bin/bash");
 });
 
+test("UpCloud: ook Starter en Premium, elk met zijn eigen soort schijf en zonder prijs, en niets zonder schijf", async () => {
+  const { upcloud, zonderVragen } = await import("../src/cluster/adapters/upcloud.js");
+  const plan = (name: string, core_number: number, gb: number, storage_size: number, storage_tier: string | null = "maxiops") => ({ name, core_number, memory_amount: gb * 1024, storage_size, storage_tier });
+  mock([[/GET .*\/plan$/, () => ({ json: { plans: { plan: [plan("2xCPU-4GB", 2, 4, 80), plan("STARTER-1xCPU-2GB", 1, 2, 20, "standard"), plan("STARTER-2xCPU-4GB", 2, 4, 30, "standard"), plan("PREMIUM-2xCPU-4GB", 2, 4, 50), plan("CLOUDNATIVE-2xCPU-4GB", 2, 4, 0, null), plan("HIMEM-2xCPU-8GB", 2, 8, 100), plan("GPU-8xCPU-64GB-1xL40S", 8, 64, 0, null)] } } })],
+    [/GET .*\/price$/, () => ({ json: { prices: { zone: [{ name: "nl-ams1", "server_plan_2xCPU-4GB": { amount: 1, price: 4 }, "server_plan_STARTER-2xCPU-4GB": { amount: 1, price: 1.5 }, "server_plan_PREMIUM-2xCPU-4GB": { amount: 1, price: 3 } }] } } })],
+    [/GET .*\/storage\/template/, () => ({ json: { storages: { storage: [{ title: "Ubuntu Server 24.04 LTS (Noble Numbat)", uuid: "tpl-1" }] } } })], [/POST .*\/server$/, () => ({ status: 202, json: { server: { uuid: "u-1" } } })]]);
+  const l = await upcloud.servers!.fetchSizes({ token: "t" }, "nl-ams1");
+  assert.deepEqual(l.map((x) => [x.size, x.label, x.monthly]), [["2xCPU-4GB", "2 vCPU, 4 GB", 26.88], ["STARTER-2xCPU-4GB", "2 vCPU, 4 GB, Starter", null], ["PREMIUM-2xCPU-4GB", "2 vCPU, 4 GB, Premium", null]], "de naam in de prijslijst is niet nagekeken, dus de prijs is onbekend");
+  assert.deepEqual(l.map((x) => !!x.traag), [false, true, false]); assert.equal((await import("../src/console/catalog.js")).pickSize(l, "data")!.size, "2xCPU-4GB", "een onbekende prijs wint niet van een bekende");
+  // Een server die gemaakt wordt zonder te vragen, zoals bij de hersteltest: nooit een pakket met een prijs die niet is nagekeken, ook niet als de prijslijst even weg is.
+  assert.deepEqual([zonderVragen(l), zonderVragen(l.map((x) => ({ ...x, monthly: null }))), zonderVragen(l.slice(1))].map((x) => x.map((y) => y.size)), [["2xCPU-4GB"], ["2xCPU-4GB"], []]);
+  const inbegrepen = await upcloud.servers!.schijf!.inbegrepen!({ token: "t" }, "nl-ams1"); assert.deepEqual([inbegrepen["STARTER-2xCPU-4GB"], inbegrepen["PREMIUM-2xCPU-4GB"]], [30, 50]);
+  for (const { size } of l) await new UpCloudProvider({ token: "ut" }).create({ cluster: "eigen", nodeId: "n", kind: "data", region: "nl-ams1", size, disk: inbegrepen[size], userData: "" });
+  assert.deepEqual(calls.filter((c) => c.method === "POST").map((c) => { const s = (c.body as any).server; return [s.plan, s.storage_devices.storage_device[0].tier, s.storage_devices.storage_device[0].size]; }), [["2xCPU-4GB", "maxiops", 80], ["STARTER-2xCPU-4GB", "standard", 30], ["PREMIUM-2xCPU-4GB", "maxiops", 50]]);
+});
+
 test("UpCloud: maandprijs uit centen per uur, verbruik en tegoed in euro, en onbekend als het niet te lezen is", async () => {
   const { upcloud } = await import("../src/cluster/adapters/upcloud.js");
   const plan: [RegExp, () => any] = [/GET .*\/plan$/, () => ({ json: { plans: { plan: [{ name: "1xCPU-2GB", core_number: 1, memory_amount: 2048 }] } } })];

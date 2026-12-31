@@ -25,6 +25,7 @@
  */
 import { UITGESLOTEN } from "./aanbiederkeuze.js";
 import { euro, r2 } from "./costs.js";
+import { magTraag } from "./schijfsnelheid.js";
 import { opslagTrede, staatBij, type Stemplek } from "./opslagstem/plaats.js";
 
 export interface Voorkeur { profiel: string; uitval: number; beslist: number; kopie: number; eigendom: number; prijs: number; rust: number; backup: number; opslag: number; kracht: number; ruimte: number; kleiner: number; max: number | null; zelf: boolean; /** Alleen wat anders is dan het profiel. */ eisen?: Record<string, number> }
@@ -76,7 +77,7 @@ export const RUSTDAGEN = [7, 30, 90];
 
 export type Soort = "data" | "witness";
 /** Een plek waar een server kan komen. Alleen met een bekende prijs. */
-export interface Kandidaat { kind: Soort; provider: string; naam: string; region: string; stad: string; country: string; size: string; bedrag: number; oordeel: string; cpus?: number; ram?: number; schijf?: number; /** Minder geheugen dan de server van nu; alleen bij de keuze `kleiner`. */ minder?: boolean; mist?: boolean; achter?: number }
+export interface Kandidaat { kind: Soort; provider: string; naam: string; region: string; stad: string; country: string; size: string; bedrag: number; oordeel: string; cpus?: number; ram?: number; schijf?: number; /** Minder geheugen dan de server van nu; alleen bij de keuze `kleiner`. */ minder?: boolean; /** Met een langzamere schijf; alleen bij het profiel Zuinig (schijfsnelheid.ts). */ traag?: boolean; mist?: boolean; achter?: number }
 /** Een server die er al staat. `vast`: je cloud kan hem niet weghalen (geen sleutel, of met de hand gemaakt). */
 export interface Staat extends Omit<Kandidaat, "bedrag"> { nodeId: string; bedrag: number | null; vast: boolean }
 
@@ -105,7 +106,7 @@ export interface Telefoonstand { gekoppeld: boolean; klaar: boolean }
 /** Mag je eigen opslag meebeslissen, is er nu een die dat kan, en waar staat alles wat ervoor in aanmerking komt? */
 export interface Opslagstand { aan: boolean; klaar: boolean; plekken: Stemplek[] }
 
-type Plek = PlanServer & { oordeel: string; vast: boolean; achter?: number };
+type Plek = PlanServer & { oordeel: string; vast: boolean; achter?: number; traag?: boolean };
 const plekken = (s: Plek[]) => new Set(s.map((x) => x.stad || x.nodeId || x.region)).size;
 const bedrijven = (s: Plek[]) => new Set(s.map((x) => x.provider)).size;
 
@@ -181,7 +182,7 @@ export function weeg(v: Voorkeur, kandidaten: Kandidaat[], staat: Staat[], opsla
   const beste = new Map<string, Kandidaat>();
   for (const k of kandidaten) {
     const id = `${k.kind}/${k.provider}/${k.stad}`, b = beste.get(id);
-    if (mag(k) && groot(v, k, false) && (v.kleiner || !k.minder) && (!b || k.bedrag < b.bedrag)) beste.set(id, k);
+    if (mag(k) && groot(v, k, false) && (v.kleiner || !k.minder) && (!k.traag || magTraag(v)) && (!b || k.bedrag < b.bedrag)) beste.set(id, k);
   }
   const lijst = (kind: Soort): Plek[] => [
     ...staat.filter((s) => s.kind === kind && (s.vast || (mag(s) && groot(v, s, true)))),
@@ -257,6 +258,7 @@ export function weeg(v: Voorkeur, kandidaten: Kandidaat[], staat: Staat[], opsla
     if (verkeerd.some((s) => !blijft.has(s.nodeId))) waarom.push("Er gaat een server weg bij een bedrijf dat niet bij je keuze past.");
     if (klein.some((s) => !blijft.has(s.nodeId))) waarom.push("Er komt een grotere server in de plaats van een die te klein is voor je keuze.");
     if (krimpt(erbij, weg)) waarom.push("Er komt een kleinere server in de plaats. Zwaar werk, zoals foto's verwerken, duurt daar langer.");
+    if (erbij.some((s) => s.traag)) waarom.push("Je nieuwe server heeft een langzamere schijf. Openen en zoeken duurt daar iets langer.");
     if (!onbekend && bedrag < nu - 0.005) waarom.push(`Het scheelt ${euro(r2(nu - bedrag))} per maand.`);
     if (!onbekend && bedrag > nu + 0.005) waarom.push(`Het kost ${euro(r2(bedrag - nu))} per maand meer.`);
     if (staat.some((s) => blijft.has(s.nodeId))) waarom.push("Wat al goed staat, blijft staan.");
