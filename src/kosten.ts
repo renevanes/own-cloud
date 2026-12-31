@@ -35,7 +35,9 @@ export interface Maandverbruik { maand: string; naam: string; bedrag: number; ge
 export interface AanbiederRekening { naam: string; tegoed: number | null; gelezen: number | null; uitleg: string | null; url: string | null; maanden: { maand: string; bedrag: number; geschat: boolean; posten: { naam: string; bedrag: number }[] }[] }
 /** Waar het totaal uit bestaat, voor de lijst "Wat er meetelt". Bedragen zonder btw. */
 export interface Delen { servers: number; opslagen: number; verkeer: Verkeersregel[]; tijdelijk: Tijdelijk[]; oud: { bytes: number; bedrag: number; /** Ergens mag de sleutel het niet zien. */ onbekend: boolean }; /** Een GB uit het archief halen, als daar iets staat. */ ophalen: number | null; /** Van je cloud geweest en niet meer gebruikt. null = nog nooit gekeken. */ los?: { aantal: number; onbekend: number } | null; /** Van een schijf is de maat of de prijs per GB niet bekend. Ontbreekt het, dan wist een oudere server het niet. */ schijfOnbekend?: boolean }
-export interface Stand { delen?: Delen; providers: Aanbieder[]; total: number; complete: boolean; sleeping: boolean; at: number }
+/** Eén server of opslagplek, zonder btw. `hoe` zegt waar het bedrag vandaan komt. */
+export interface Kostenregel { soort: "server" | "opslag"; id: string; naam: string; aanbieder: string; maand: number | null; hoe: "prijslijst" | "eigen" | "gemeten" | "onbekend"; bytes?: number | null }
+export interface Stand { delen?: Delen; providers: Aanbieder[]; total: number; complete: boolean; sleeping: boolean; at: number; /** Ontbreekt bij een oudere server. */ regels?: Kostenregel[] }
 
 /** Koppeling naar het cluster (alleen gezet in clustermodus). */
 export const kostenBron: {
@@ -130,6 +132,29 @@ export function overzicht(stand: Stand | null, btw = btwProcent()) {
   };
 }
 export type Overzicht = ReturnType<typeof overzicht>;
+
+const HOE = { prijslijst: "Uit de prijslijst", eigen: "Je eigen prijs", gemeten: "Gemeten", onbekend: "Nog niet bekend", aanbieder: "Volgens de aanbieder", cloud: "Uitgerekend door je cloud" } as const;
+
+/** Wat het scherm Kosten laat zien: het bedrag van deze maand, wat al gebruikt is, de soorten, en wat nog niet bekend is. */
+export function kostenBeeld(o: Overzicht, stand: Stand | null) {
+  const keer = 1 + (o.btw ?? 0) / 100, met = (n: number | null | undefined) => (typeof n === "number" ? r2(n * keer) : null);
+  const regels = (stand?.regels ?? []).map((r) => ({ ...r, maand: met(r.maand), hoeTekst: HOE[r.hoe] }));
+  const som = (soort: Kostenregel["soort"]) => { const l = regels.filter((r) => r.soort === soort); return l.length && l.every((r) => r.maand !== null) ? r2(l.reduce((a, r) => a + r.maand!, 0)) : l.some((r) => r.maand === null) ? null : o.aanbieders.reduce((a, p) => a + ((soort === "server" ? p.servers : p.opslag) ?? 0), 0); };
+  const soorten = [
+    { id: "servers", naam: "Servers", bedrag: som("server"), hoe: regels.some((r) => r.soort === "server" && r.hoe === "onbekend") ? HOE.onbekend : HOE.prijslijst, regels: regels.filter((r) => r.soort === "server") },
+    { id: "opslag", naam: "Opslag", bedrag: som("opslag"), hoe: regels.some((r) => r.soort === "opslag" && r.hoe === "onbekend") ? HOE.onbekend : HOE.gemeten, regels: regels.filter((r) => r.soort === "opslag") },
+    { id: "verkeer", naam: "Verkeer naar buiten", bedrag: o.aanbieders.some((a) => a.verkeer === null) ? null : r2(o.aanbieders.reduce((a, p) => a + (p.verkeer ?? 0), 0)), hoe: o.delen?.verkeer.length ? HOE.gemeten : HOE.onbekend, regels: [] },
+    { id: "vast", naam: "Vaste kosten", bedrag: o.vast, hoe: "Zelf ingevuld", regels: [] },
+  ];
+  const onbekend: { wat: string; doen: string }[] = [];
+  if (!o.compleet) onbekend.push({ wat: "Van een deel is de prijs niet bekend.", doen: "Vul de prijs in bij Aanbieders, of wacht tot je cloud de prijslijst heeft gelezen." });
+  if (o.delen?.schijfOnbekend) onbekend.push({ wat: "Van een schijf is de grootte of de prijs niet bekend.", doen: "Die telt niet als 25 GB mee." });
+  if (o.aanbieders.some((a) => a.verkeer === null)) onbekend.push({ wat: "Van verkeer naar buiten is bij een aanbieder de prijs niet bekend.", doen: "Het aantal GB staat er wel." });
+  if (o.aanbieders.some((a) => a.verbruikt !== null)) onbekend.push({ wat: "Wat je echt betaalde staat op de factuur.", doen: "Je facturen komen uit je mail, als je dat toestaat. Tot die tijd telt het bedrag van de aanbieder, als dat hoger is." });
+  else onbekend.push({ wat: "Wat je echt betaalde is nog niet bekend.", doen: "Je facturen komen uit je mail, als je dat toestaat." });
+  const leidt = o.verbruikt !== null && r2(o.verbruikt + o.vast) > o.geschat;
+  return { gaatKosten: o.bedrag, alGebruikt: o.totNu === null ? null : r2(o.totNu + o.vast), alGebruiktGeschat: o.totNuGeschat, leidt, soorten, onbekend };
+}
 
 /** Het bedrag van de hele cloud, zoals Kosten het toont. Opslag en kosten en Profiel lezen hetzelfde. */
 export async function cloudBedrag() {
@@ -251,8 +276,8 @@ export function kostenRoutes(app: FastifyInstance) {
   app.get<{ Querystring: { vers?: string } }>("/api/kosten", async (req) => {
     const id = uid(req), eigenaar = heeftRecht(id, "kosten");
     if (!eigenaar && !gebruikersZien()) return { eigenaar, zichtbaar: false };
-    const o = overzicht(await stand(eigenaar && req.query.vers === "1"));
-    if (eigenaar) return { eigenaar, zichtbaar: true, ...o, grens: { ...grensBeeld(o), jij: id === OWNER_ID }, gebruikersZien: gebruikersZien(), cluster: runtime.enabled, maanden: maanden() };
+    const standNu = await stand(eigenaar && req.query.vers === "1"), o = overzicht(standNu);
+    if (eigenaar) return { eigenaar, zichtbaar: true, ...o, ...kostenBeeld(o, standNu), grens: { ...grensBeeld(o), jij: id === OWNER_ID }, gebruikersZien: gebruikersZien(), cluster: runtime.enabled, maanden: maanden() };
     const u = o.gebruikers.find((x) => x.id === id);
     return { eigenaar, zichtbaar: !!u, maand: o.maand, compleet: o.compleet, ...(u ? { bedrag: u.totaal, vast: u.vast, opslag: u.opslag, bytes: u.bytes, budget: u.budget, niveau: u.niveau } : {}),
       maanden: geschiedenis().filter(([, m]) => m.users[id] !== undefined).map(([maand, m]) => ({ maand, bedrag: m.total ? r2((m.users[id] * metBtw(m)) / m.total) : m.users[id] })) };

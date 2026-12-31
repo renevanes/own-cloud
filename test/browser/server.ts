@@ -258,7 +258,11 @@ app.post("/__test/kosten", async () => {
     { ...leeg, soort: "server" as const, id: "b", naam: "Hetzner Helsinki", aanbieder: "hetzner", uit: 1e9, binnen: 2e9, hele: 3e9, prijs: vastVerkeer("servers", "hetzner") },
     { ...leeg, soort: "opslag" as const, id: "c", naam: "Scaleway, Parijs", aanbieder: "scaleway", uit: 96e9, binnen: 14e9, gratis: 3e9, hele: 248e9, prijs: vastVerkeer("opslag", "scaleway") },
     { ...leeg, soort: "opslag" as const, id: "d", naam: "Andere opslag", aanbieder: "x", uit: 1e6, hele: 2e6 }] };
-  kostenBron.stand = async () => ({ delen, total: 18, complete: true, sleeping: false, at: Date.now(), providers: [{ id: "upcloud", name: "UpCloud", servers: 11.2, storage: 5, verkeer: 1.7, tijdelijk: 0.1, los: 0.88, bytes: 3e9, total: 18, source: "geschat", spent: 4.5, balance: 6 }] });
+  kostenBron.stand = async () => ({ delen, total: 18, complete: true, sleeping: false, at: Date.now(), regels: [
+    { soort: "server", id: "a", naam: "UpCloud Frankfurt", aanbieder: "upcloud", maand: 6.2, hoe: "prijslijst" },
+    { soort: "server", id: "b", naam: "Hetzner Helsinki", aanbieder: "hetzner", maand: 5, hoe: "prijslijst" },
+    { soort: "opslag", id: "c", naam: "Scaleway, Parijs", aanbieder: "scaleway", maand: 5, hoe: "gemeten", bytes: 3e9 },
+  ], providers: [{ id: "upcloud", name: "UpCloud", servers: 11.2, storage: 5, verkeer: 1.7, tijdelijk: 0.1, los: 0.88, bytes: 3e9, total: 18, source: "geschat", spent: 4.5, balance: 6 }] });
   return { ok: true };
 });
 // Bewaking: een dag en een maand aan metingen, met onderbrekingen, en een herstart die alleen telt.
