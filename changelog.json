@@ -1,5 +1,20 @@
 [
   {
+    "version": "1.371",
+    "date": "2026-12-31",
+    "changes": [
+      "Je cloud maakt voortaan zelf ruimte: grote bestanden die je lang niet opende gaan van je servers af en blijven veilig in je opslag staan. Je krijgt eerst bericht en kunt het uitzetten.",
+      "Voor het bijwerken zie je nu wat er verandert in elke versie ertussen, ook als je er een heleboel oversloeg. Dat werkt voor je cloud en voor de app.",
+      "Nieuw scherm Wat is er nieuw, bij Instellingen, Hulp: alle versies met de datum en wat er veranderde, de nieuwste eerst. Je kunt er ook in zoeken.",
+      "Je ziet er ook wanneer je eigen cloud een versie kreeg, en of dat lukte of dat de vorige versie is teruggezet. Is iets van vroeger niet bijgehouden, dan staat dat erbij.",
+      "Wat er nieuw is kun je ook lezen als er geen verbinding is: de app en elke server hebben de lijst zelf.",
+      "Bij Opslag zie je nu van elke server waar zijn ruimte aan opgaat, en wat er de laatste week het hardst groeide.",
+      "Opruimen zet alles wat ruimte kan opleveren op volgorde, met ongeveer hoeveel het scheelt en waar je het bekijkt. Er gaat niets weg zonder dat je het zelf kiest.",
+      "De waarschuwing over een volle schijf zegt waar de meeste ruimte aan opgaat en opent meteen het overzicht van die server.",
+      "Haal je oude mail op, dan kijkt je cloud of het past op de server met de minste ruimte, en zegt hij welke dat is. Weet hij het van een server niet, dan staat dat erbij."
+    ]
+  },
+  {
     "version": "1.370",
     "date": "2026-12-30",
     "changes": [
