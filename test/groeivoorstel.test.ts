@@ -40,12 +40,14 @@ let vrij = 0, stil = false;
 const meet = (gb: number, perDag: number) => { vrij = gb; setSetting("node_info", JSON.stringify({ n2: { version: "1", maat: { cpus: 2, ram: 3.8, schijf: 60 }, vult: { perDag: perDag * GB } } })); };
 const ronde = (nu = Date.now()) => { klok.clear(); return groeiRonde(svc, nu); };
 
+/** De schijf van de machine waar deze proef op draait telt niet mee: op GitHub is daar al meer op gebruikt dan een kleine server heeft. */
+const echteSchijf = fs.statfsSync, schijfVan = (gebruikt: number) => { fs.statfsSync = ((..._: unknown[]) => ({ bsize: 1e6, blocks: 200_000, bfree: 200_000 - gebruikt * 1000, bavail: 200_000 - gebruikt * 1000 })) as never; };
 const echt = { ruimtes: runtime.ruimtes, eraf: verplaatsen.eraf, aan: verplaatsen.aan };
 before(async () => {
-  app = await buildApp(); setPassword(PW); token = createToken(undefined, "test"); setClusterService(svc);
+  schijfVan(10);   app = await buildApp(); setPassword(PW); token = createToken(undefined, "test"); setClusterService(svc);
   (runtime as any).ruimtes = async () => [{ id: "n1", naam: "Een", hier: true, ruimte: { totaal: 60 * GB, vrij: 50 * GB } }, { id: "n2", naam: "Twee", hier: false, ruimte: stil ? null : { totaal: 60 * GB, vrij: vrij * GB } }];
 });
-after(async () => { (runtime as any).ruimtes = echt.ruimtes; await app.close(); db.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
+after(async () => { fs.statfsSync = echteSchijf; (runtime as any).ruimtes = echt.ruimtes; await app.close(); db.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
 beforeEach(() => {
   db.exec("DELETE FROM meldingen; DELETE FROM cluster_jobs; DELETE FROM settings WHERE key LIKE 'plaats_%' OR key LIKE 'cluster_%' OR key IN ('node_info','cost_budget')");
   nodes = [rij("n1"), rij("n2")]; svc.leider = true; stil = false; prijs.groot = 21; verplaatsen.eraf = async () => 0; verplaatsen.aan = () => false;
