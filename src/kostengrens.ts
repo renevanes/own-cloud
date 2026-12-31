@@ -53,10 +53,12 @@ export function waaromNietUitgeven(g: Kostengrens, u: Uitgave): string | null {
 /** De eigenaar tikt zelf op Doorvoeren en het gaat over zijn grens: dat mag, maar hij ziet vooraf met welk bedrag. Zijn grens verandert daar niet van. */
 export function bovenGrens(g: Kostengrens, u: Uitgave): string | null {
   if (g.bedrag === null) return null;
-  if (u.straks === null || u.eenmalig === null) return `Niet van alles is de prijs in euro's bekend. Je cloud kan dus boven je grens van ${euro(g.bedrag)} per maand komen.`;
-  if (u.straks > g.bedrag + 0.005) return `Je hele cloud kost daarna ongeveer ${euro(u.straks)} per maand. Dat is meer dan je grens van ${euro(g.bedrag)}.`;
+  // Elke zin apart, zodat hij ook midden in een langere tekst te vertalen is (taal/berichten.ts).
+  const meer = `Dat is meer dan je grens van ${euro(g.bedrag)}.`;
+  if (u.straks === null || u.eenmalig === null) return ["Niet van alles is de prijs in euro's bekend.", `Je cloud kan dus boven je grens van ${euro(g.bedrag)} per maand komen.`].join(" ");
+  if (u.straks > g.bedrag + 0.005) return [`Je hele cloud kost daarna ongeveer ${euro(u.straks)} per maand.`, meer].join(" ");
   const nu = u.straks + (u.eenmalig ?? 0);
-  return nu > g.bedrag + 0.005 ? `Deze maand kan je cloud ongeveer ${euro(nu)} kosten, omdat oude en nieuwe servers even naast elkaar draaien. Dat is meer dan je grens van ${euro(g.bedrag)}.` : null;
+  return nu > g.bedrag + 0.005 ? [`Deze maand kan je cloud ongeveer ${euro(nu)} kosten, omdat oude en nieuwe servers even naast elkaar draaien.`, meer].join(" ") : null;
 }
 
 /** Een voorstel: wat je cloud nu kost met een kwart erbij, en minstens € 10, naar boven afgerond op tien euro. */
