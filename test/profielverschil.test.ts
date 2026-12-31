@@ -6,7 +6,7 @@ import { pathToFileURL } from "node:url";
 import { PROFIELEN, TREDEN, type Voorkeur } from "../src/cluster/afweging.js";
 import { CRITERIUM } from "../src/cluster/toets/criteria.js";
 import { eisenVan, KIESBAAR, schoon, standaardEisen, WEGINGEN } from "../src/cluster/toets/eisen.js";
-const { telVerschil, verschillen, zonder } = await import(pathToFileURL(path.resolve("web/shared/profielverschil.js")).href);
+const { houdLijst, metKeuze, telVerschil, verschillen, zonder } = await import(pathToFileURL(path.resolve("web/shared/profielverschil.js")).href);
 
 const criteria = KIESBAAR.map((id) => ({ id, naam: CRITERIUM[id].naam }));
 const profielen = PROFIELEN.map((p) => ({ ...p, eisen: standaardEisen(p.id, p.v.eigendom) }));
@@ -29,6 +29,18 @@ test("terugzetten raakt alleen dat ene criterium; de grens en zelf doorvoeren bl
     const na = schoon(zonder(v, [x]) as Voorkeur); assert.deepEqual(ids(na), ids(v).filter((id) => id !== x.id), x.id); assert.deepEqual([na.max, na.zelf, na.profiel], [30, true, "gewoon"]);
   }
   assert.deepEqual(schoon(zonder(v, anders(v)) as Voorkeur), keuze("gewoon"));
+});
+test("wisselen houdt alleen aan wat aangevinkt is; de grens en zelf doorvoeren blijven", () => {
+  const v = keuze("gewoon", { rust: 2, eisen: { security: 4 } }), nieuw = profielen.find((p) => p.id === "veilig")!;
+  const lijst = houdLijst({ voorkeur: v, oud: profielen.find((p) => p.id === "gewoon"), nieuw, treden: TREDEN, eisen: eisenVan(v), criteria, wegingen: WEGINGEN });
+  assert.deepEqual(lijst.map((x) => x.id), ["rust", "security"]);
+  const mee = schoon(metKeuze(v, nieuw, lijst) as Voorkeur);
+  assert.equal(mee.profiel, "veilig"); assert.equal(mee.rust, 2); assert.equal(mee.eisen.security, 4); assert.deepEqual([mee.max, mee.zelf], [30, true]);
+  assert.equal(mee.uitval, nieuw.v.uitval);
+  const los = schoon(metKeuze(v, nieuw, []) as Voorkeur);
+  assert.equal(los.rust, nieuw.v.rust); assert.equal(los.eisen.security, undefined); assert.deepEqual([los.max, los.zelf], [30, true]);
+  const later = houdLijst({ voorkeur: v, oud: profielen.find((p) => p.id === "gewoon"), nieuw, treden: TREDEN, eisen: eisenVan(v), criteria, wegingen: WEGINGEN, later: ["rust"] });
+  assert.deepEqual(later.map((x) => x.id), ["security"]);
 });
 test("een criterium dat er later bij kwam is geen eigen aanpassing, en blijft dat na het bewaren van iets anders", async () => {
   const { nogNietGekozen, voorkeur, zonderLater } = await import("../src/cluster/profiel.js");
