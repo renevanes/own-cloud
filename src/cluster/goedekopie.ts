@@ -4,12 +4,13 @@
  * (vakken.ts); zo niet, dan halen we het hier op en vergelijken het. Bij twijfel is het antwoord nee: dan blijft het bestand staan.
  */
 import { perPlek } from "./backupdoelen.js";
+import { leesKost } from "./betaaldlezen.js";
 import { GeenAntwoord, haalEnVergelijk } from "./bestandproef.js";
-import { aanbieder, plekVan, plekkenVan, type Lijsten, type Tempo } from "./lagen.js";
+import { aanbieder, betaaldeKlasse, plekVan, plekkenVan, type Lijsten, type Tempo } from "./lagen.js";
 import type { ClusterService } from "./service.js";
 import { InArchief, kenmerk, type ObjectStore } from "./stores.js";
 import { vastVerkeer } from "./tarieven.js";
-import { vakTijden, vakVan } from "./vakken.js";
+import { duurVak, vakTijden, vakVan } from "./vakken.js";
 import { verwijzing } from "./verwijzingen.js";
 
 /** De klok van een opslag kan iets anders lopen dan die van ons. */
@@ -17,7 +18,7 @@ const SPELING = 3600e3;
 /** Zoveel halen we per ronde hooguit op om na te kijken. Is de schijf bijna vol, dan geldt dat niet. */
 export const LEES_MAX = 5e9;
 /** Waar lezen het minst kost eerst. Weten we de prijs niet, dan als laatste. */
-const leesprijs = (s: ObjectStore) => (s.config.eigen || s.config.type === "fs" ? 0 : vastVerkeer("opslag", aanbieder(s.config) ?? "")?.gb ?? 1);
+const leesprijs = (s: ObjectStore, duur: boolean) => (s.config.eigen || s.config.type === "fs" ? 0 : (vastVerkeer("opslag", aanbieder(s.config) ?? "")?.gb ?? 1) + (duur ? betaaldeKlasse(s.config)?.ophalen ?? 1 : 0));
 
 export interface Bestand { rel: string; /** Zo groot als het in de opslag hoort te staan. */ grootte: number; klein?: number; /** Sinds wanneer het op deze schijf staat. */ mtime: number }
 
@@ -25,10 +26,12 @@ export interface Bestand { rel: string; /** Zo groot als het in de opslag hoort 
 export function nakijker(svc: ClusterService, l: Lijsten, o: { alleenBewezen?: boolean; rust?: () => Promise<void> } = {}) {
   const tijden = new Map<string, number[]>(), configs = new Map(svc.stores.map((s) => [s.name, s.config])), sinds = new Map(perPlek(svc, "terug").map((p) => [p.store, p.vanaf]));
   let gelezen = 0;
-  /** Was dit vak helemaal goed nadat het bestand er kwam, in de opslag en hier? */
+  const duur = (s: ObjectStore, rel: string) => leesKost(s.config, l.get(s.name)?.get(rel)?.klasse);
+  /** Was dit vak helemaal goed nadat het bestand er kwam, in de opslag en hier? Waar lezen geld kost telt alleen wat daar zelf is gelezen. */
   const bewezen = (s: ObjectStore, rel: string, at: number | undefined, mtime: number) => {
     if (!at) return false;
-    let t = tijden.get(s.name); if (!t) tijden.set(s.name, (t = vakTijden(svc.db!, kenmerk(s.config), sinds.get(s.name) ?? null)));
+    const k = duur(s, rel) ? duurVak(kenmerk(s.config)) : kenmerk(s.config);
+    let t = tijden.get(k); if (!t) tijden.set(k, (t = vakTijden(svc.db!, k, sinds.get(s.name) ?? null)));
     return t[vakVan(rel)] > Math.max(at, mtime) + SPELING;
   };
   async function leesNa(s: ObjectStore, b: Bestand): Promise<boolean> {
@@ -47,7 +50,7 @@ export function nakijker(svc: ClusterService, l: Lijsten, o: { alleenBewezen?: b
       if (t.diep) return p.length >= 2 ? p.map((x) => winkel(x.naam)) : null;
       if (new Set(p.map((x) => x.plek)).size < 2) return null;
       const goed = new Map<string, ObjectStore>(), direct = p.filter((x) => x.direct).map((x) => ({ ...x, s: winkel(x.naam) })).map((x) => ({ ...x, al: bewezen(x.s, b.rel, x.at, b.mtime) }));
-      for (const x of direct.sort((a, z) => Number(z.al) - Number(a.al) || leesprijs(a.s) - leesprijs(z.s))) {
+      for (const x of direct.sort((a, z) => Number(z.al) - Number(a.al) || leesprijs(a.s, duur(a.s, b.rel)) - leesprijs(z.s, duur(z.s, b.rel)))) {
         if (goed.size >= 2) break;
         if (goed.has(x.plek) || (!x.al && o.alleenBewezen) || (!x.al && !krap && gelezen + b.grootte > LEES_MAX)) continue;
         if (x.al || await leesNa(x.s, b)) goed.set(x.plek, x.s);

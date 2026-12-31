@@ -1087,6 +1087,12 @@ alle klanten of per klantgroep. Per bundel kies je welke onderdelen erbij horen;
 gezondheidsmelding: de cloud stuurt in `kent` welke instellingen en onderdelen hij heeft (namen, geen keuzes van gebruikers) en krijgt in `regels`
 terug wat er geldt. Een cloud die iets nog niet kent, slaat het over tot hij is bijgewerkt.
 
+**Vanzelf ruimte maken** (`zelf-ruimte`) is ook zo'n onderdeel, al is het geen app. Het staat standaard aan: grote bestanden die een klant drie maanden niet
+opende, gaan van zijn servers en blijven in de opslag (CLUSTER.md). De klant krijgt een week van tevoren bericht en kan nee zeggen bij *Soorten opslag*; prijzen ziet
+hij daar niet. Het ophalen uit de opslag betaalt de aanbieder. Wil je dat niet, haal het vinkje dan weg bij die bundel. De keuze van de klant blijft bewaard.
+Er gaat alleen iets van een server als de opslag op twee plekken staat. Bij elke bundel uit het beheer is dat zo (`checkStorage`); bij eigen bundels uit
+`bundles.json` zonder tweede plek gebeurt er niets.
+
 ### Rollen
 
 | Rol | Mag |
