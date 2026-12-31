@@ -5,6 +5,7 @@
  */
 import { db, getSetting, setSetting } from "../db.js";
 import { alleOnderdelen, zetPakket } from "../gebruik/index.js";
+import { RUIMTE_PAKKET } from "../opslag/vanzelf.js";
 import { schrijf } from "../rollen/logboek.js";
 import { alleInstellingen, beleidVan, type Regel, zetBeleid } from "./index.js";
 
@@ -13,7 +14,9 @@ const STAND = "beleid_dienst_stand";
 export const kent = () => ({
   // Onderdelen aan of uit gaat via het pakket, niet nog eens als instelling.
   instellingen: alleInstellingen().filter((i) => !i.elders).map((i) => ({ id: i.id, naam: i.naam, uitleg: i.uitleg, soort: i.soort, standaard: i.standaard, ...(i.keuzes ? { keuzes: i.keuzes } : {}) })),
-  onderdelen: alleOnderdelen().filter((o) => o.label !== "prive").map((o) => ({ id: o.id, naam: o.naam, uitleg: o.uitleg })),
+  onderdelen: alleOnderdelen().filter((o) => o.label !== "prive").map((o) => ({ id: o.id, naam: o.naam, uitleg: o.uitleg }))
+    // Geen app, maar wel iets wat de aanbieder per pakket uit kan zetten: hij betaalt het ophalen.
+    .concat({ id: RUIMTE_PAKKET, naam: "Vanzelf ruimte maken", uitleg: "Grote oude bestanden gaan van de servers en blijven in de opslag. Het ophalen betaalt de aanbieder. De klant kan het ook zelf uitzetten." }),
   stand: getSetting(STAND) || null,
 });
 

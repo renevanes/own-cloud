@@ -21,3 +21,17 @@ test("tijdens het terughalen: de webserver hoort 'nog niet', de andere servers '
   assert.deepEqual(opnieuw.poorten, [clusterPort, httpPort]);
   await opnieuw.dicht();
 });
+
+test("is de schijf te vol om terug te halen, dan zegt de server dat en wat je kunt doen", async () => {
+  const [clusterPort, httpPort] = [await freePort(), await freePort()], loket = await openLoket({ id: "n1", version: "1.2", clusterPort, httpPort, goedNaMs: 60_000 });
+  const haal = (accept: string, pad = "/") => fetch(`http://127.0.0.1:${httpPort}${pad}`, { headers: { accept } });
+  try {
+    assert.match((await (await haal("application/json", "/api/me")).json() as { error: string }).error, /zo weer klaar/);
+    loket.vol = true;
+    const app = await haal("application/json", "/api/me"), pagina = await haal("text/html,*/*");
+    assert.equal(app.status, 503); assert.match((await app.json() as { error: string }).error, /te vol .*grotere schijf.*nieuwe server/);
+    assert.equal(pagina.status, 503); assert.match(pagina.headers.get("content-type")!, /text\/html/);
+    const tekst = await pagina.text(); assert.match(tekst, /Je cloud heeft te weinig ruimte/); assert.match(tekst, /grotere schijf.*nieuwe server/); assert.match(tekst, /larger disk/);
+    assert.equal((await haal("*/*", "/healthz?klaar=1")).status, 503, "bezoekers gaan nog steeds naar een andere server als die er is");
+  } finally { await loket.dicht(); }
+});

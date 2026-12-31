@@ -198,7 +198,7 @@ async function round(id: string): Promise<void> {
         if (st && String(st.uidValidity) === have.uidValidity && Number(st.uidNext) - 1 <= have.lastUid && (!st.highestModseq || String(st.highestModseq) === have.modseq)) continue;
       }
       await pullBox(client, {
-        path: f.path, into: b.postvak ?? OWNER_ID, from: b.was, state: have ?? null, since: b.since, counts: s.counts, stop,
+        path: f.path, into: b.postvak ?? OWNER_ID, from: b.was, state: have ?? null, since: b.since, counts: s.counts, stop, wacht: (zin) => { s.error = zin; },
         save: (x) => { s.boxes[f.path] = x; s.progress = { done: ready(), total: list.length }; saveStand(id, s); },
         ...(gmail ? { options: gmailLabelListToOptions, gmailLabels: true, ownLabel: !b.folder ? undefined : f.path.toUpperCase() === "INBOX" ? "\\Inbox" : f.path } : { options: () => where }),
         // Uit de inbox naar een andere map verplaatst: hier ook, met die map als label.

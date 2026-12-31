@@ -180,7 +180,7 @@ export async function testConnection(address: string, password: string, scope: G
 interface ImapState extends BoxState { /** Leeg = 'Alle e-mail', anders het gekozen label. */ label?: string }
 
 /** Haalt nieuwe berichten op (in porties) uit 'Alle e-mail' of het gekozen label, en neemt gelezen/ster-wijzigingen over. */
-async function pullMail(client: ImapFlow, scope: GmailScope, status: GmailStatus, deadline: number) {
+async function pullMail(client: ImapFlow, scope: GmailScope, status: GmailStatus, deadline: number, wacht: (zin: string) => void) {
   const { boxes, all } = await findAllMail(client);
   if (!all) throw new Error(NO_ALL_MAIL);
   if (scope.label && !boxes.some((b) => b.path === scope.label)) throw new Error(`Het label '${scope.label}' staat niet (meer) in Gmail. Kies een ander label.`);
@@ -194,7 +194,7 @@ async function pullMail(client: ImapFlow, scope: GmailScope, status: GmailStatus
     state: saved && (saved.label ?? "") === scope.label ? saved : null,
     save: (s) => setSetting("gmail_imap_state", JSON.stringify({ ...s, label: scope.label })),
     since: scope.since,
-    counts: status.counts,
+    counts: status.counts, wacht,
     options: gmailLabelListToOptions,
     gmailLabels: true,
     ownLabel: scope.label === "INBOX" ? "\\Inbox" : scope.label || undefined,
@@ -343,7 +343,7 @@ export async function gmailRound(): Promise<void> {
       let client: ImapFlow | null = null;
       try {
         client = await connectGmail(cfg.address, cfg.password);
-        if (cfg.mode === "naast") await pullMail(client, cfg.scope, status, deadline);
+        if (cfg.mode === "naast") await pullMail(client, cfg.scope, status, deadline, (zin) => errors.push(zin));
         else await pushMail(client, cfg, status, deadline);
       } catch (e) {
         if (isNotLeader(e)) throw e;

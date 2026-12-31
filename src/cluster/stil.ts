@@ -103,7 +103,7 @@ async function ronde(svc: ClusterService, nu: number, vraag: typeof vraagStand) 
       s.volGemeld = s.gemeld = true;
       svc.event("stil", `${place(n)} heeft te weinig schijfruimte om je gegevens terug te halen`, "warn");
       meld(OWNER_ID, "cloud.server", { titel: `De schijf van ${place(n)} is te vol`, link: "instellingen/bewaking", sleutel: `server:${n.id}:${s.sinds}:vol`,
-        tekst: "Je cloud werkt gewoon door op je andere server. Deze heeft te weinig ruimte om je gegevens terug te halen. Geef hem een grotere schijf, dan gaat hij vanzelf verder." });
+        tekst: "Je cloud werkt gewoon door op je andere server. Deze heeft te weinig ruimte om je gegevens terug te halen. Geef hem een grotere schijf, dan gaat hij vanzelf verder. Of laat je cloud een nieuwe server maken." });
     }
     const p = svc.cfg.providers[n.provider] && n.server_id ? svc.provider(n.provider) : null, kan = !!p?.restart;
     if (!s.gemeld) {
