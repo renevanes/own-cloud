@@ -164,9 +164,12 @@ test("gezondheid: alleen als iets nieuw misgaat, en weg als het weer goed is", a
 
 test("opslag bijna vol: één keer per maand", async () => {
   setSetting("storage_limit:1", "100"); db.prepare("UPDATE photos SET size = 95 WHERE id = (SELECT MIN(id) FROM photos)").run();
-  const later = Date.now() + 2 * 36e5; meldRonde(later); meldRonde(later + 2 * 36e5);
-  assert.equal(db.prepare("SELECT tekst FROM meldingen WHERE soort='cloud.opslag'").pluck().all().length, 1);
-  setSetting("storage_limit:1", "0");
+  try {
+    // Twee momenten in dezelfde UTC-maand, meer dan een uur uit elkaar: de ronde kijkt per uur, de melding geldt per maand.
+    const nu = new Date(), later = Date.UTC(nu.getUTCFullYear(), nu.getUTCMonth(), 15, 12);
+    meldRonde(later); meldRonde(later + 2 * 36e5);
+    assert.equal(db.prepare("SELECT tekst FROM meldingen WHERE soort='cloud.opslag'").pluck().all().length, 1);
+  } finally { setSetting("storage_limit:1", "0"); }
 });
 
 test("een ander onderdeel meldt zijn eigen soort aan; alleen de eigenaar ziet beheer", async () => {
