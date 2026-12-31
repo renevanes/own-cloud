@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.388",
+    "date": "2026-12-31",
+    "changes": [
+      "Bij Profiel zie je wat je zelf anders koos dan je profiel, en wat het profiel zou kiezen. Je zet het per keuze terug, of alles in één keer. Je ziet vooraf wat dat kost en wat er meteen ingaat."
+    ]
+  },
+  {
     "version": "1.387",
     "date": "2026-12-31",
     "changes": [
