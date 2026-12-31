@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.390",
+    "date": "2026-12-31",
+    "changes": [
+      "Als je een ander profiel kiest, zie je wat je zelf anders had gekozen. Alles staat aan. Je zet uit wat het nieuwe profiel mag invullen. Je ziet wat meteen ingaat en wat pas verandert als je op Nu doorvoeren tikt."
+    ]
+  },
+  {
     "version": "1.389",
     "date": "2026-12-31",
     "changes": [
