@@ -34,10 +34,10 @@ beforeEach(() => {
   k.kostenBron.stand = async () => ({ providers: [{ id: "scaleway", name: "Scaleway", servers: 30, storage: 8, verkeer: 0, bytes: 3e11, total: 38, source: "geschat", spent: null, balance: null }], total: 38, complete: true, sleeping: false, at: nu }) as never;
 });
 
-test("wie Zuinig al had houdt het archief; wie er nu voor kiest krijgt het niet ongevraagd", () => {
+test("wie Na een maand al had houdt het archief; wie er nu voor kiest krijgt het niet ongevraagd", () => {
   const had = lees({ plaats_voorkeur: voorkeur(3) }); assert.equal(metArchief(had), true); assert.equal(profielTempo(had)!.backup, "archief"); assert.equal(archiefBijKeuze(had, 3), null, "opnieuw opslaan verandert niets");
   assert.equal(archiefBijKeuze(lees({ plaats_voorkeur: voorkeur(2) }), 3), "0"); assert.equal(archiefBijKeuze(lees({}), 3), "0"); assert.equal(archiefBijKeuze(lees({ [ARCHIEF]: "1" }), 3), null, "wat hij zelf koos blijft staan");
-  assert.equal(profielTempo(lees({ plaats_voorkeur: voorkeur(3), [ARCHIEF]: "0" }))!.backup, "zuinig"); assert.equal(profielTempo(lees({ plaats_voorkeur: voorkeur(2), [ARCHIEF]: "1" }))!.backup, "zuinig", "alleen bij Zuinig");
+  assert.equal(profielTempo(lees({ plaats_voorkeur: voorkeur(3), [ARCHIEF]: "0" }))!.backup, "zuinig"); assert.equal(profielTempo(lees({ plaats_voorkeur: voorkeur(2), [ARCHIEF]: "1" }))!.backup, "zuinig", "alleen bij Na een maand");
   assert.equal(tempoVanTrede(3, false)!.dagen, 30); assert.equal(PROFIELEN.find((p) => p.id === "zuinig")!.v.opslag, 3);
 });
 
@@ -60,14 +60,14 @@ test("wat elk profiel scheelt met de bestanden die er staan; eigen keuzes tellen
   const p = await doe(); assert.equal(p[0], 0); assert.ok(p[2]! < 0 && p[3]! < p[2]! * 1.8, JSON.stringify(p));
   l.set(ams.name, new Map([...alles.slice(0, 50), ...alles.slice(50).map(([r, o]) => [r, { ...o, klasse: "ONEZONE_IA" }] as const)]));
   const q = await doe(); assert.deepEqual([Math.round(q[0]! * 100), q[2]], [Math.round(-p[2]! * 100), 0], "terug naar alles bij de hand kost weer meer"); assert.ok(q[3]! < 0);
-  setSetting("opslag_soorten", JSON.stringify({ bestanden: { wijze: "snel", dagen: 90 } })); assert.deepEqual(Object.values(await doe()).map((x) => x === q[0]), [true, true, true], "wie zelf altijd snel koos, krijgt van elk profiel hetzelfde");
+  setSetting("opslag_soorten", JSON.stringify({ bestanden: { wijze: "snel", dagen: 90 } })); assert.deepEqual(Object.values(await doe()).map((x) => x === q[0]), [true, true, true, true], "wie zelf altijd snel koos, krijgt van elke keuze hetzelfde");
   setSetting("opslag_soorten", ""); prijs = null; assert.equal((await doe())[0], null, "zonder prijs geen bedrag");
 });
 
 test("het scherm: wat het kost, je grens en de keuze; kiezen verandert alleen de opslag", async () => {
-  let x = ok(await call("GET")); assert.deepEqual([x.bedrag, x.grens.bedrag, x.trede, x.plekken, x.straks, x.meet, x.gerekend], [38, null, null, 3, null, true, false]); assert.deepEqual(x.profielen.map((p: any) => p.verschil), [null, null, null]);
-  svc.verdeling = { at: nu, server: { bytes: 0, aantal: 0 }, opslag: [{ naam: ams.name, doel: "replica", bytes: { gewoon: 1, zuinig: 5 * GB, archief: 0 }, kosten: 1, zonder: 1.5 }], profielen: { 0: 0.5, 2: 0, 3: -1.25 } };
-  x = ok(await call("GET")); assert.deepEqual([x.goedkoper, x.profielen[2].verschil], [{ bytes: 5 * GB, scheelt: 0.5 }, -1.25]); assert.ok(x.archief.kan && x.archief.scheelt > 0 && !x.archief.aan);
+  let x = ok(await call("GET")); assert.deepEqual([x.bedrag, x.grens.bedrag, x.trede, x.plekken, x.straks, x.meet, x.gerekend], [38, null, null, 3, null, true, false]); assert.deepEqual(x.profielen.map((p: any) => [p.trede, p.verschil]), [[0, null], [1, null], [2, null], [3, null]]);
+  svc.verdeling = { at: nu, server: { bytes: 0, aantal: 0 }, opslag: [{ naam: ams.name, doel: "replica", bytes: { gewoon: 1, zuinig: 5 * GB, archief: 0 }, kosten: 1, zonder: 1.5 }], profielen: { 0: 0.5, 1: -0.4, 2: 0, 3: -1.25 } };
+  x = ok(await call("GET")); assert.deepEqual([x.goedkoper, x.profielen.find((p: any) => p.trede === 3).verschil], [{ bytes: 5 * GB, scheelt: 0.5 }, -1.25]); assert.ok(x.archief.kan && x.archief.scheelt > 0 && !x.archief.aan);
   ok(await call("PUT", { trede: 3 })); assert.deepEqual([getSetting("opslag_profiel"), getSetting(ARCHIEF), getSetting("plaats_voorkeur")], ["3", "0", undefined]);
   ok(await call("PUT", { trede: 3, archief: true })); x = ok(await call("GET")); assert.deepEqual([x.trede, x.archief.aan], [3, true]);
 });
@@ -77,7 +77,11 @@ test("met een profiel verandert alleen de trede voor oude bestanden", async () =
   ok(await call("PUT", { trede: 2 })); assert.deepEqual(JSON.parse(getSetting("plaats_voorkeur")!), { ...JSON.parse(voorkeur(2)) }); assert.equal(getSetting("opslag_profiel"), undefined);
   ok(await call("PUT", { trede: 3 })); assert.equal(ok(await call("GET")).archief.aan, false, "wie eraf ging en terugkomt, kiest het archief zelf");
   assert.deepEqual(JSON.parse(getSetting("opslag_log")!).map((r: any) => `${r.wat}:${r.naar}`), ["opslagprofiel:3", "opslagprofiel:2"]);
-  ok(await call("PUT", { trede: 1 }), 400); svc.cfg.stores = [ams, upc]; ok(await call("PUT", { trede: 3, archief: true }), 409); svc.cfg.stores = [ams, par, upc];
+  ok(await call("PUT", { trede: 1 })); assert.equal(JSON.parse(getSetting("plaats_voorkeur")!).opslag, 1);
+  const { runtime } = await import("../src/cluster/runtime.js"), mist = runtime.featureMissing;
+  try { (runtime as { featureMissing: (n: string) => boolean }).featureMissing = (n) => n === "opslagprofiel-jaar-v1"; assert.deepEqual(ok(await call("GET")).profielen.map((p: { trede: number }) => p.trede), [0, 2, 3]); ok(await call("PUT", { trede: 1 }), 409); }
+  finally { runtime.featureMissing = mist; }
+  svc.cfg.stores = [ams, upc]; ok(await call("PUT", { trede: 3, archief: true }), 409); svc.cfg.stores = [ams, par, upc];
 });
 
 test("mist er een prijs, dan komt er geen voorspelling", async () => {

@@ -16,14 +16,14 @@ import { schijfmeter } from "../schijfruimte.js";
 import { estimate, r2 } from "./costs.js";
 import { rekenVan } from "./klassekosten.js";
 import { klasse, per100, plekVan } from "./lagen.js";
-import { ARCHIEF, OPSLAGPROFIELEN, OPSLAGPROFIEL_FEATURE, TREDE, ZUINIG, archiefBijKeuze, metArchief, opslagTrede, tempoVanTrede } from "./opslagprofiel.js";
+import { ARCHIEF, JAAR_FEATURE, OPSLAGPROFIELEN, OPSLAGPROFIEL_FEATURE, TREDE, ZUINIG, archiefBijKeuze, metArchief, opslagTrede, tempoVanTrede } from "./opslagprofiel.js";
 import { place } from "./places.js";
 import { runtime } from "./runtime.js";
 import type { ClusterService } from "./service.js";
 import { noteerKeuze } from "./soortenroutes.js";
 import { FEATURES, nodeInfos } from "./updates.js";
 
-FEATURES.push(OPSLAGPROFIEL_FEATURE);
+FEATURES.push(OPSLAGPROFIEL_FEATURE, JAAR_FEATURE);
 export const MAANDEN = 6;
 const DAGEN = 182;
 const fout = (statusCode: number, tekst: string) => Object.assign(new Error(tekst), { statusCode });
@@ -61,7 +61,7 @@ export function opslagKostenRoutes(app: FastifyInstance, kern: () => ClusterServ
       enabled: true, bedrag: stand ? nu : null, bekend: g.bekend, schijfOnbekend: !!stand?.delen?.schijfOnbekend, slaapt: o.slaapt, btw: !!o.btw, grens: { bedrag: g.bedrag, bevestigd: g.bevestigd }, maanden: MAANDEN, meet: perDag === null, straks: erbij === null ? null : r2(nu + erbij * keer),
       vol: v && v.dagen < 90 ? { id: v.id, naam: m.length > 1 ? v.naam : null, dagen: v.past ? v.dagen : 0 } : null, plekken: new Set(svc.cfg.stores.map((s) => plekVan(s))).size,
       goedkoper: { bytes: Math.max(0, ...oud.map((x) => x.bytes.zuinig + x.bytes.archief)), scheelt: verschil(oud.reduce((a, x) => a + (x.kosten === null || x.zonder === null ? 0 : x.zonder - x.kosten), 0)) },
-      trede: opslagTrede(svc) ?? null, telt: !["uit", "vraag"].includes(leesVanzelf(svc)?.stand ?? ""), profielen: OPSLAGPROFIELEN.map(({ trede }) => ({ trede, verschil: verschil(svc.verdeling?.profielen?.[trede]) })), gerekend: !!svc.verdeling?.profielen,
+      trede: opslagTrede(svc) ?? null, telt: !["uit", "vraag"].includes(leesVanzelf(svc)?.stand ?? ""), profielen: OPSLAGPROFIELEN.filter(({ trede }) => trede !== 1 || !runtime.featureMissing(JAAR_FEATURE)).map(({ trede }) => ({ trede, verschil: verschil(svc.verdeling?.profielen?.[trede]) })), gerekend: !!svc.verdeling?.profielen,
       archief: { kan: archiefKan(svc), aan: metArchief(svc), scheelt: met === null || zonder === null ? null : verschil(met - zonder) },
     };
   });
@@ -71,7 +71,7 @@ export function opslagKostenRoutes(app: FastifyInstance, kern: () => ClusterServ
     if (!svc?.db || !svc.cfg.stores.length) throw fout(400, "Deze cloud heeft geen opslag buiten je server. Er valt dan niets te verdelen.");
     if (!svc.raft.isLeader()) throw fout(409, "Even geduld: het cluster wisselt van leider");
     if (beheerd(svc)) throw fout(409, "Je aanbieder regelt waar je cloud draait.");
-    if (runtime.featureMissing(OPSLAGPROFIEL_FEATURE)) throw fout(409, "Je servers worden nog bijgewerkt. Dit kan zodra ze allemaal de nieuwste versie draaien.");
+    if (runtime.featureMissing(OPSLAGPROFIEL_FEATURE) || (trede === 1 && runtime.featureMissing(JAAR_FEATURE))) throw fout(409, "Je servers worden nog bijgewerkt. Dit kan zodra ze allemaal de nieuwste versie draaien.");
     if (archief && !archiefKan(svc)) throw fout(409, "Geen van je back-ups heeft een archief, of je hebt er maar één.");
     const was = opslagTrede(svc), had = metArchief(svc), bij = archief !== undefined ? (archief ? "1" : "0") : archiefBijKeuze({ getSetting }, trede);
     svc.db.transaction(() => {

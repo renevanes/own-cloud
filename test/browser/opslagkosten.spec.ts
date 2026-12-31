@@ -6,7 +6,7 @@ import { inTaal, naar, openOp, past } from "./toestel.js";
 test.use({ serviceWorkers: "block", deviceScaleFactor: process.env.SCHERM ? 2 : 1 });
 
 const nul = { gewoon: 0, zuinig: 0, archief: 0 }, GELD = () => ({ enabled: true, bedrag: 41, bekend: true, slaapt: false, btw: true, grens: { bedrag: 60 as number | null, bevestigd: true }, maanden: 6, meet: false, straks: 52 as number | null, vol: null as object | null, plekken: 2, goedkoper: { bytes: 180e9, scheelt: 1.6 },
-  trede: null as number | null, telt: true, gerekend: true, profielen: [{ trede: 0, verschil: 1.6 as number | null }, { trede: 2, verschil: -2.35 as number | null }, { trede: 3, verschil: -4.1 as number | null }], archief: { kan: true, aan: false, scheelt: 0.6 } });
+  trede: null as number | null, telt: true, gerekend: true, profielen: [{ trede: 0, verschil: 1.6 as number | null }, { trede: 1, verschil: -0.8 as number | null }, { trede: 2, verschil: -2.35 as number | null }, { trede: 3, verschil: -4.1 as number | null }], archief: { kan: true, aan: false, scheelt: 0.6 } });
 async function doeAlsof(page: Page, geld: any) {
   const s = { geld, gevraagd: [] as object[], log: [] as object[], fout: "" };
   await page.context().route("**/api/cluster/opslagkosten", (r) => {
@@ -34,13 +34,13 @@ test("bovenaan staat wat het kost, je grens en over een half jaar; een profiel k
   await klap(page, "Profiel voor je opslag"); await expect(vak(page)).toContainText("Je koos nog niets"); await expect(vak(page).locator("input:checked")).toHaveCount(0); await expect(vak(page).getByRole("checkbox")).toBeHidden();
   await expect(vak(page)).toContainText("Je cloud kost dan ongeveer € 38,65 per maand, € 2,35 minder dan nu."); await expect(vak(page)).toContainText("€ 1,60 meer dan nu");
   await vak(page).getByRole("button", { name: "Opslaan" }).click(); await expect(vak(page).getByRole("alert")).toHaveText("Kies eerst een profiel."); expect(s.gevraagd).toEqual([]);
-  await vak(page).getByRole("radio", { name: /^Goede balans/ }).check(); await expect(vak(page).getByRole("alert")).toBeEmpty(); await expect(vak(page).getByRole("checkbox")).toBeHidden(); await vak(page).scrollIntoViewIfNeeded(); await shot(page, "opslagprofiel");
+  await expect(vak(page).getByRole("radio", { name: /^Na een jaar/ })).toBeVisible(); await vak(page).getByRole("radio", { name: /^Na drie maanden/ }).check(); await expect(vak(page).getByRole("alert")).toBeEmpty(); await expect(vak(page).getByRole("checkbox")).toBeHidden(); await vak(page).scrollIntoViewIfNeeded(); await shot(page, "opslagprofiel");
   s.fout = "Je servers worden nog bijgewerkt."; await vak(page).getByRole("button", { name: "Opslaan" }).click(); await expect(vak(page).getByRole("alert")).toHaveText("Je servers worden nog bijgewerkt."); s.fout = "";
   await vak(page).getByRole("button", { name: "Opslaan" }).click(); await expect(vak(page)).not.toContainText("Je koos nog niets"); expect(s.gevraagd).toEqual([{ trede: 2 }]);
-  await vak(page).getByRole("radio", { name: /^Zuinig/ }).check(); const archief = vak(page).getByRole("checkbox"); await expect(archief).toBeVisible(); await expect(archief).not.toBeChecked(); await expect(vak(page)).toContainText("Scheelt ongeveer € 0,60 per maand voor elke 100 GB"); await past(page, "met archief"); 
+  await vak(page).getByRole("radio", { name: /^Na een maand/ }).check(); const archief = vak(page).getByRole("checkbox"); await expect(archief).toBeVisible(); await expect(archief).not.toBeChecked(); await expect(vak(page)).toContainText("Scheelt ongeveer € 0,60 per maand voor elke 100 GB"); await past(page, "met archief"); 
   await archief.check(); await archief.scrollIntoViewIfNeeded(); await shot(page, "opslagprofiel-archief"); await vak(page).getByRole("button", { name: "Opslaan" }).click(); await expect.poll(() => s.gevraagd.length).toBe(2); expect(s.gevraagd[1]).toEqual({ trede: 3, archief: true });
-  await expect(root(page).locator("summary", { hasText: "Profiel voor je opslag" })).toContainText("Zuinig");
-  await klap(page, "Wat er veranderd is"); for (const zin of ["Profiel voor je opslag: Zuinig", "Eén back-up in het archief: aan"]) await expect(root(page)).toContainText(zin);
+  await expect(root(page).locator("summary", { hasText: "Profiel voor je opslag" })).toContainText("Na een maand");
+  await klap(page, "Wat er veranderd is"); for (const zin of ["Profiel voor je opslag: Na een maand", "Eén back-up in het archief: aan"]) await expect(root(page)).toContainText(zin);
   await kop(page).getByRole("link", { name: "€ 60,00" }).click(); await expect(page).toHaveURL(/#instellingen\/kosten$/); expect(errors).toEqual([]);
 });
 
@@ -49,15 +49,15 @@ test("mist er een prijs, dan staat er geen verzonnen bedrag; de grens is nog nie
   const s = await doeAlsof(page, g); await openOp(page, WEG);
   for (const zin of ["Niet van alles is de prijs in euro's bekend", "nog niet bevestigd", "Scaleway Amsterdam is over ongeveer 40 dagen vol", "op één plek"]) await expect(kop(page)).toContainText(zin);
   await expect(kop(page)).not.toContainText("half jaar ongeveer"); await shot(page, "kosten-onbekend"); await klap(page, "Profiel voor je opslag"); await expect(vak(page)).toContainText("want er mist een prijs"); await expect(vak(page)).toContainText("Vanzelf ruimte maken staat niet aan"); await expect(vak(page)).not.toContainText("€");
-  await vak(page).getByRole("radio", { name: /^Zuinig/ }).check(); await expect(vak(page).getByRole("checkbox")).toHaveCount(0); await past(page, "smal, zonder prijs");
+  await vak(page).getByRole("radio", { name: /^Na een maand/ }).check(); await expect(vak(page).getByRole("checkbox")).toHaveCount(0); await past(page, "smal, zonder prijs");
   s.geld = { ...GELD(), bedrag: null, grens: { bedrag: null, bevestigd: false } }; await naar(page, "#instellingen"); await naar(page, WEG); await expect(kop(page)).toContainText("De kosten zijn nog niet bekend");
-  s.geld = { ...GELD(), straks: 63, grens: { bedrag: 60, bevestigd: true }, trede: 1 }; await naar(page, "#instellingen"); await naar(page, WEG); await expect(kop(page)).toContainText("Dan kom je boven je grens"); await expect(vak(page)).toContainText("na een jaar goedkoper");
+  s.geld = { ...GELD(), straks: 63, grens: { bedrag: 60, bevestigd: true }, trede: 1 }; await naar(page, "#instellingen"); await naar(page, WEG); await expect(kop(page)).toContainText("Dan kom je boven je grens"); await klap(page, "Profiel voor je opslag"); await expect(vak(page).getByRole("radio", { name: /^Na een jaar/ })).toBeChecked(); await expect(vak(page)).not.toContainText("na een jaar goedkoper");
 });
 
 test("in het Engels past het ook, en zonder antwoord blijft de rest van het scherm werken", async ({ page, request }) => {
   await start(page, request, 320); await doeAlsof(page, GELD()); await page.context().route("**/api/cluster/opslagkosten", (r) => r.fulfill({ status: 500, json: { error: "stuk" } }));
   await openOp(page, WEG); await expect(root(page).locator('[data-soort="mail"]')).toBeVisible(); await expect(kop(page)).toHaveCount(0); const en = await inTaal(page, "en"); await en.addInitScript(volgLaden); await en.setViewportSize({ width: 320, height: 780 }); await doeAlsof(en, { ...GELD(), trede: 3 });
-  await naar(en, WEG); await expect(kop(en)).toContainText("Your limit is"); await expect(kop(en)).toContainText("in six months"); await shot(en, "kosten-en"); await klap(en, "Profile for your storage"); await expect(vak(en).getByRole("checkbox")).toBeVisible(); await expect(vak(en).getByRole("radio", { name: /^Good balance/ })).toBeVisible(); await vak(en).scrollIntoViewIfNeeded(); await shot(en, "opslagprofiel-en"); await past(en, "Engels, smal");
+  await naar(en, WEG); await expect(kop(en)).toContainText("Your limit is"); await expect(kop(en)).toContainText("in six months"); await shot(en, "kosten-en"); await klap(en, "Profile for your storage"); await expect(vak(en).getByRole("checkbox")).toBeVisible(); await expect(vak(en).getByRole("radio", { name: /^After three months/ })).toBeVisible(); await vak(en).scrollIntoViewIfNeeded(); await shot(en, "opslagprofiel-en"); await past(en, "Engels, smal");
 });
 
 /** Wat je cloud doet als een server vol raakt. `past` klapt alles open en meet het. */

@@ -7,10 +7,11 @@ import { eur as bedrag } from "./profielschuiven.js";
  */
 const UITLEG = {
   0: "Alles blijft op je servers en in gewone opslag. Alles opent meteen.",
+  1: "Wat groter is dan 1 MB en een jaar niet open was, gaat van je servers af en in goedkopere opslag als dat echt scheelt. Een oud groot bestand opent de eerste keer trager.",
   2: "Wat groter is dan 1 MB en 90 dagen niet open was, gaat van je servers af en in goedkopere opslag als dat echt scheelt. Een oud groot bestand opent de eerste keer trager.",
-  3: "Als Goede balans, maar al na 30 dagen. Je merkt vaker dat een groot bestand trager opent.",
+  3: "Wat groter is dan 1 MB en 30 dagen niet open was, gaat van je servers af en in goedkopere opslag als dat echt scheelt. Je merkt vaker dat een groot bestand trager opent.",
 };
-const NAAM = { 0: "Alles bij de hand", 2: "Goede balans", 3: "Zuinig" };
+const NAAM = { 0: "Alles bij de hand", 1: "Na een jaar", 2: "Na drie maanden", 3: "Na een maand" };
 const KOSTEN = "#instellingen/kosten";
 const eur = (n) => bedrag(n).replace(" ", "\u00a0");
 
@@ -68,4 +69,4 @@ export function maakOpslagKosten({ api, esc, root, klaar }) {
     laad: async () => { k = await api(pad).catch(() => null); } };
 }
 /** Zo staat een keuze hier in de lijst met wat er veranderd is. */
-export const opslagRegel = (r) => (r.wat === "opslagprofiel" ? { 0: "Profiel voor je opslag: Alles bij de hand", 2: "Profiel voor je opslag: Goede balans", 3: "Profiel voor je opslag: Zuinig" }[r.naar] : r.wat === "archiefkopie" ? (r.naar === "aan" ? "Eén back-up in het archief: aan" : "Eén back-up in het archief: uit") : null);
+export const opslagRegel = (r) => (r.wat === "opslagprofiel" ? { 0: "Profiel voor je opslag: Alles bij de hand", 1: "Profiel voor je opslag: Na een jaar", 2: "Profiel voor je opslag: Na drie maanden", 3: "Profiel voor je opslag: Na een maand" }[r.naar] : r.wat === "archiefkopie" ? (r.naar === "aan" ? "Eén back-up in het archief: aan" : "Eén back-up in het archief: uit") : null);
