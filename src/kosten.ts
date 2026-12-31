@@ -24,6 +24,7 @@ import type { Tijdelijk } from "./cluster/tijdelijk.js";
 import type { Verkeersregel } from "./cluster/verkeerstand.js";
 import type { Check } from "./health.js";
 import { kiesGrens, kostenGrens, stelVoor, type Lees } from "./kostengrens.js";
+import { facturenBeeld } from "./kostenfacturen.js";
 import { blocked, meld } from "./meldingen/index.js";
 import { OWNER_ID, getUser, listUsers, storageUsage } from "./users.js";
 
@@ -163,8 +164,8 @@ export function kostenBeeld(o: Overzicht, stand: Stand | null) {
   if (!o.compleet) onbekend.push({ wat: "Van een deel is de prijs niet bekend.", doen: "Vul de prijs in bij Aanbieders, of wacht tot je cloud de prijslijst heeft gelezen." });
   if (o.delen?.schijfOnbekend) onbekend.push({ wat: "Van een schijf is de grootte of de prijs niet bekend.", doen: "Die telt niet als 25 GB mee." });
   if (o.aanbieders.some((a) => a.verkeer === null)) onbekend.push({ wat: "Van verkeer naar buiten is bij een aanbieder de prijs niet bekend.", doen: "Het aantal GB staat er wel." });
-  if (o.aanbieders.some((a) => a.verbruikt !== null)) onbekend.push({ wat: "Wat je echt betaalde staat op de factuur.", doen: "Je facturen komen uit je mail, als je dat toestaat. Tot die tijd telt het bedrag van de aanbieder, als dat hoger is." });
-  else onbekend.push({ wat: "Wat je echt betaalde is nog niet bekend.", doen: "Je facturen komen uit je mail, als je dat toestaat." });
+  if (o.aanbieders.some((a) => a.verbruikt !== null)) onbekend.push({ wat: "Wat je echt betaalde staat op de factuur.", doen: "Die facturen komen vanzelf uit je mail. Tot die tijd telt het bedrag van de aanbieder, als dat hoger is." });
+  else onbekend.push({ wat: "Wat je echt betaalde is nog niet bekend.", doen: "Die facturen komen vanzelf uit je mail." });
   const leidt = o.verbruikt !== null && r2(o.verbruikt + o.vast) > o.geschat;
   return { gaatKosten: o.bedrag, alGebruikt: o.totNu === null ? null : r2(o.totNu + o.vast), alGebruiktGeschat: o.totNuGeschat, leidt, soorten, onbekend };
 }
@@ -341,7 +342,13 @@ export function kostenRoutes(app: FastifyInstance) {
     const id = uid(req), eigenaar = heeftRecht(id, "kosten");
     if (!eigenaar && !gebruikersZien()) return { eigenaar, zichtbaar: false };
     const standNu = await stand(eigenaar && req.query.vers === "1"), o = overzicht(standNu);
-    if (eigenaar) return { eigenaar, zichtbaar: true, ...o, ...kostenBeeld(o, standNu), ...vooruitBeeld(o, kostenBron.vooruit?.() ?? null), ...goedkoperBeeld(await kostenBron.goedkoper?.() ?? [], o.btw), grens: { ...grensBeeld(o), jij: id === OWNER_ID }, gebruikersZien: gebruikersZien(), cluster: runtime.enabled, maanden: maanden() };
+    if (eigenaar) {
+      const facturen = facturenBeeld(o.aanbieders, o.posten, o.btw);
+      const beeld = kostenBeeld(o, standNu);
+      if (facturen.facturen.some((f) => f.factuur)) beeld.onbekend = beeld.onbekend.filter((x) => !x.wat.includes("echt betaalde"));
+      else if (o.aanbieders.length) beeld.onbekend = beeld.onbekend.map((x) => x.wat.includes("echt betaalde") ? { wat: x.wat, doen: "Er is nog geen factuur van je aanbieders in je mail gevonden." } : x);
+      return { eigenaar, zichtbaar: true, ...o, ...beeld, ...vooruitBeeld(o, kostenBron.vooruit?.() ?? null), ...goedkoperBeeld(await kostenBron.goedkoper?.() ?? [], o.btw), ...facturen, grens: { ...grensBeeld(o), jij: id === OWNER_ID }, gebruikersZien: gebruikersZien(), cluster: runtime.enabled, maanden: maanden() };
+    }
     const u = o.gebruikers.find((x) => x.id === id);
     return { eigenaar, zichtbaar: !!u, maand: o.maand, compleet: o.compleet, ...(u ? { bedrag: u.totaal, vast: u.vast, opslag: u.opslag, bytes: u.bytes, budget: u.budget, niveau: u.niveau } : {}),
       maanden: geschiedenis().filter(([, m]) => m.users[id] !== undefined).map(([maand, m]) => ({ maand, bedrag: m.total ? r2((m.users[id] * metBtw(m)) / m.total) : m.users[id] })) };

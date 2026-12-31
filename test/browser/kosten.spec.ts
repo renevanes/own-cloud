@@ -32,7 +32,11 @@ test("kosten op de telefoon: kort scherm, grens, vaste kosten en budget per pers
   await expect(root.locator('[data-fold="Kan het goedkoper?"]')).toContainText("Schijven, kopieën en adressen die niets meer doen");
   await expect(root.locator('[data-fold="Kan het goedkoper?"]')).toContainText("0,88");
   await expect(root.locator('[data-fold="Kan het goedkoper?"]')).toContainText("Samen");
-  await root.locator("summary", { hasText: "Nog niet bekend" }).click(); await expect(root.locator('[data-fold="Nog niet bekend"]')).toContainText("Je facturen komen uit je mail");
+  await root.locator("summary", { hasText: "Van je aanbieders" }).click();
+  await expect(root.locator('[data-fold="Van je aanbieders"]')).toContainText("UpCloud"); await expect(root.locator('[data-fold="Van je aanbieders"]')).toContainText("18,00");
+  await expect(root.locator('[data-fold="Van je aanbieders"]')).toContainText("Alles blijft in je eigen cloud");
+  await root.locator("summary", { hasText: "Uit je facturen" }).click();
+  await expect(root.locator('[data-fold="Uit je facturen"]')).toContainText("Openprovider");
   await root.locator("summary", { hasText: "Wat er meetelt" }).click(); const rij = (naam: string) => root.locator("details[open] li", { hasText: naam });
   await expect(rij("Verkeer naar buiten")).toContainText("1,70"); await expect(rij("Verkeer naar buiten")).toContainText("ook tussen je clouds"); await expect(rij("Verkeer naar binnen")).toContainText("Gratis"); await expect(rij("Oude versies")).toContainText("0,50"); await expect(rij("Domeinnaam")).toContainText("3,00");
   await expect(rij("niet meer gebruikt")).toContainText("3 schijven, kopieën, adressen of servers zijn achtergebleven. Van een deel weten we de prijs niet."); await expect(rij("niet meer gebruikt")).toContainText("0,88"); await expect(rij("niet meer gebruikt").getByRole("link")).toHaveAttribute("href", "#instellingen/onderdelen/kwijt");
@@ -53,6 +57,9 @@ test("kosten op de telefoon: kort scherm, grens, vaste kosten en budget per pers
   await root.locator("summary", { hasText: "Per persoon" }).click(); await root.getByRole("button", { name: "Budget voor Sanne <b>" }).click();
   await page.locator("dialog input[name=budget]").fill("5,50"); await page.locator("dialog[open] button.primary").click();
   await expect(page.locator("dialog[open]")).toHaveCount(0); await expect(root).toContainText("budget € 5,50");
+  await root.locator("summary", { hasText: "Uit je facturen" }).click();
+  await root.locator('[data-fold="Uit je facturen"]').getByRole("button", { name: "Openprovider toevoegen" }).click();
+  await expect(root.locator('[data-fold="Vaste kosten"]')).toContainText("Openprovider");
   if (process.env.SCHERM) { await page.screenshot({ path: `${process.env.SCHERM}/telefoon.png` }); await page.setViewportSize({ width: 1100, height: 900 }); await page.reload(); await expect(root.locator(".kosten-kop")).toBeVisible(); await page.screenshot({ path: `${process.env.SCHERM}/computer.png`, fullPage: true }); }
   expect(errors).toEqual([]);
 });
