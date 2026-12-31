@@ -65,6 +65,24 @@ test("btw: bij alles van aanbieders, niet bij vaste kosten en tegoed; bewaren ge
   const z = ok(await call("GET", "/api/kosten")); assert.deepEqual([z.btw, z.bedrag, z.maanden[0].bedrag], [null, 22.1, 22.1], "ook een oude maand rekent mee met wat je nu kiest");
 });
 
+test("je grens: de cloud stelt een bedrag voor, en alleen de eigenaar bevestigt", async () => {
+  const g = async () => ok(await call("GET", "/api/kosten")).grens;
+  const leeg = await g(); assert.deepEqual([leeg.bedrag, leeg.bevestigd, leeg.bekend, leeg.jij], [null, false, true, true]); assert.ok(leeg.voorstel >= 28);
+  assert.equal(getSetting("cost_budget"), undefined, "een voorstel wordt nergens ingevuld");
+  ok(await call("PUT", "/api/kosten", { budget: 40 })); assert.deepEqual([(await g()).bedrag, (await g()).bevestigd], [40, false], "een bedrag zonder ja");
+  ok(await call("PUT", "/api/kosten", { budget: 40, bevestig: true })); assert.equal((await g()).bevestigd, true);
+  ok(await call("PUT", "/api/kosten", { posten: [] })); assert.equal((await g()).bevestigd, true, "iets anders opslaan verandert de grens niet");
+  k.kostenBron.stand = async () => null; const zonder = await g(); assert.deepEqual([zonder.voorstel, zonder.bekend], [null, false], "zonder prijzen geen voorstel");
+});
+
+test("wie de kosten beheert vult een bedrag in, maar bevestigt het niet", async () => {
+  ok(await call("PUT", `/api/rechten/van/${sanneId}`, { rol: "betaler" }));
+  try {
+    ok(await call("PUT", "/api/kosten", { budget: 45, bevestig: true }, sanne)); const g = ok(await call("GET", "/api/kosten", undefined, sanne)).grens;
+    assert.deepEqual([g.bedrag, g.bevestigd, g.jij], [45, false, false]); assert.equal(ok(await call("GET", "/api/kosten")).grens.bevestigd, false);
+  } finally { ok(await call("PUT", `/api/rechten/van/${sanneId}`, { rol: "lid" })); }
+});
+
 test("het budget van de beheerconsole geldt tot je er in de app een kiest", () => {
   const zet = (key: string, v: string) => db.prepare("INSERT OR REPLACE INTO settings (key,value) VALUES (?,?)").run(key, v);
   zet("budget_month", "20"); assert.equal(k.totaalBudget(), 20);
@@ -89,10 +107,10 @@ test("een gebruiker ziet alleen zijn eigen deel, en alleen als de eigenaar dat w
 test("waarschuwen: bij 80%, daarna één keer erboven, en de volgende maand opnieuw", async () => {
   ok(await call("PUT", "/api/kosten", { budget: 20 }));
   await k.kostenRonde(stand(), DEC); await k.kostenRonde(stand(), DEC);
-  assert.deepEqual(berichten(1), ["Je budget is bijna op"]);
+  assert.deepEqual(berichten(1), ["Je bent bijna bij je grens"]);
   ok(await call("PUT", "/api/kosten", { budget: 15 }));
   await k.kostenRonde(stand(), DEC); await k.kostenRonde(stand(), DEC);
-  assert.deepEqual(berichten(1), ["Je budget is bijna op", "Je cloud komt boven je budget"]);
+  assert.deepEqual(berichten(1), ["Je bent bijna bij je grens", "Je cloud komt boven je grens"]);
   await k.kostenRonde(stand(), JAN);
   assert.equal(berichten(1).length, 3);
   assert.deepEqual(berichten(sanneId), []);
@@ -117,13 +135,13 @@ test("tegoed bijna op: twee keer waarschuwen, en in Gezondheid", async () => {
   assert.deepEqual([c(30), c(6), c(1)], [[["credit.upcloud", "ok"]], [["credit.upcloud", "warn"]], [["credit.upcloud", "fail"]]]);
 });
 
-test("Gezondheid: bijna en boven het budget geven elk een eigen melding", () => {
+test("Gezondheid: bijna en boven je grens geven elk een eigen melding", () => {
   const zet = (v: string) => { db.prepare("INSERT OR REPLACE INTO settings (key,value) VALUES ('cost_budget',?)").run(v); return k.kostenControles(k.overzicht(stand())).filter((c) => c.id.startsWith("costs")); };
   assert.deepEqual(zet(""), []);
   const bijna = zet("20"), over = zet("15");
   assert.deepEqual(isMailNoticeDue({ costs: "ok" }, bijna).worse.map((c) => c.id), ["costs.near"]);
   assert.deepEqual(isMailNoticeDue({ costs: "ok", "costs.near": "warn" }, over).worse.map((c) => c.id), ["costs"]);
-  assert.match(over[0].detail, /€ 18,00 per maand; je budget is € 15,00/);
+  assert.match(over[0].detail, /€ 18,00 per maand; je grens is € 15,00/);
 });
 
 test("per aanbieder: maanden van aanbieders en van je cloud zelf bij elkaar, met de vaste kosten, en een venster per aanbieder", async () => {

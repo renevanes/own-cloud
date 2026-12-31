@@ -2,6 +2,7 @@ import { icoon } from "/shared/iconen.js";
 import { bytes } from "/shared/weergave.js";
 import { foldSections } from "./fold.js";
 import { btwVenster, meetelt, verkeerVenster } from "./kostendelen.js";
+import { grensKnoppen, grensStand, grensUitleg, grensVraag } from "./kostengrens.js";
 
 const eur = (n) => `€ ${Number(n).toLocaleString("nl-NL", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const invoer = (n) => (n == null ? "" : String(n).replace(".", ","));
@@ -15,14 +16,14 @@ const bedrag = (v) => {
 const maandNaam = (m) => { const [y, n] = m.split("-").map(Number); return new Date(y, n - 1, 1).toLocaleDateString("nl-NL", { month: "long", year: "numeric" }); };
 const dagen = (n) => `${n} ${n === 1 ? "dag" : "dagen"}`;
 
-/** Kosten: wat je cloud kost, wat iedereen daarvan veroorzaakt, en een budget met een waarschuwing vooraf. */
+/** Kosten: wat je cloud kost, wat iedereen daarvan veroorzaakt, en je grens per maand met een waarschuwing vooraf. */
 export function createKosten({ api, esc, section, houdBij }) {
   const root = section("kosten", "Kosten"), fold = {};
   let stand = null;
 
   const regel = (naam, sub, rechts, extra = "") => `<li><span class="grow">${naam}${sub ? `<small>${sub}</small>` : ""}</span><b class="kosten-bedrag">${rechts}</b>${extra}</li>`;
-  const meter = (b, budget, niveau) => `<div class="kosten-meter ${niveau}" role="meter" aria-label="Deel van je budget" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.min(100, Math.round((b / budget) * 100))}"><i style="width:${Math.min(100, (b / budget) * 100)}%"></i></div>`;
-  const kop = (k, wat) => `<div class="kosten-kop"><p><b>${eur(k.bedrag)}</b> ${!k.aanbieders?.length ? "per maand" : k.btw ? "per maand, met btw" : "per maand, zonder btw"}</p>${k.budget != null ? `${meter(k.bedrag, k.budget, k.niveau)}<p class="${k.niveau === "over" ? "error" : "muted"}">${k.niveau === "over" ? `${eur(k.bedrag - k.budget)} boven ${wat} van ${eur(k.budget)}` : `Nog ${eur(k.budget - k.bedrag)} over van ${wat} van ${eur(k.budget)}`}</p>` : ""}`;
+  const meter = (b, budget, niveau, wat) => `<div class="kosten-meter ${niveau}" role="meter" aria-label="Deel van ${wat}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.min(100, Math.round((b / budget) * 100))}"><i style="width:${Math.min(100, (b / budget) * 100)}%"></i></div>`;
+  const kop = (k, wat) => `<div class="kosten-kop"><p><b>${eur(k.bedrag)}</b> ${!k.aanbieders?.length ? "per maand" : k.btw ? "per maand, met btw" : "per maand, zonder btw"}</p>${k.budget != null ? `${meter(k.bedrag, k.budget, k.niveau, wat)}<p class="${k.niveau === "over" ? "error" : "muted"}">${k.niveau === "over" ? `${eur(k.bedrag - k.budget)} boven ${wat} van ${eur(k.budget)}` : `Nog ${eur(k.budget - k.bedrag)} over van ${wat} van ${eur(k.budget)}`}</p>` : ""}`;
   const namen = (l) => l.map(esc).join(" en ");
   /** Waar het bedrag van een maand vandaan komt. */
   const herkomst = (m) => (m.van?.length ? (m.geschat.length ? `Volgens ${namen(m.van)}. De rest rekende je cloud uit.` : `Volgens ${namen(m.van)}`) : m.geschat?.length ? "Uitgerekend door je cloud" : m.verbruikt != null ? "Verbruik volgens je aanbieder" : "Geschat");
@@ -32,12 +33,12 @@ export function createKosten({ api, esc, section, houdBij }) {
     const laag = k.aanbieders.filter((a) => a.dagen != null && a.dagen < 14);
     const deel = (a) => [a.servers === 0 ? "" : `servers ${a.servers == null ? "onbekend" : eur(a.servers)}`, a.opslag === 0 && !a.bytes ? "" : `opslag ${a.opslag == null ? "onbekend" : eur(a.opslag)}${a.bytes ? ` (${bytes(a.bytes)})` : ""}`, a.verkeer === null ? "verkeer onbekend" : a.verkeer ? `verkeer ${eur(a.verkeer)}` : "", a.tijdelijk ? `tijdelijke servers ${eur(a.tijdelijk)}` : "", a.los ? `achtergebleven ${eur(a.los)}` : ""].filter(Boolean).join(", ");
     root.innerHTML = `<h2>Kosten</h2><p class="form-msg ok" role="status">${esc(melding)}</p>
-      ${kop(k, "je budget")}
+      ${kop(k, "je grens")}
       ${k.totNu != null ? `<p class="muted">${k.totNuGeschat ? `Deze maand tot nu toe ongeveer ${eur(k.totNu)}` : `Deze maand tot nu toe: ${eur(k.totNu)}`}</p>` : ""}
       ${k.compleet ? "" : `<p class="muted">Van een deel is de prijs onbekend. Dat telt niet mee.</p>`}</div>
       ${laag.map((a) => `<p class="note">Je tegoed bij ${esc(a.naam)} is genoeg voor nog ${dagen(a.dagen)}. Vul het op tijd aan, anders gaan je servers uit.</p>`).join("")}
-      <h3 data-state="${k.budget != null ? eur(k.budget) : "Geen"}">Budget</h3>
-      <form id="budgetForm" class="form narrow-form"><label>Budget per maand in euro<input name="budget" inputmode="decimal" autocomplete="off" placeholder="Bijvoorbeeld 25" value="${invoer(k.budget)}"><small>Je krijgt een bericht bij 80% en als je erboven komt. Leeg is geen budget.</small></label><p class="error" role="alert"></p><button class="primary">Opslaan</button></form>
+      ${grensVraag(k, eur)}<h3 data-state="${grensStand(k, eur)}">Grens per maand</h3>
+      <form id="budgetForm" class="form narrow-form"><label>Hooguit per maand, in euro<input name="budget" inputmode="decimal" autocomplete="off" placeholder="Bijvoorbeeld 25" value="${invoer(k.budget)}"><small>Voor alles samen: servers, opslag, verkeer en vaste kosten. Je krijgt een bericht bij 80% en als je erboven komt. Leeg is geen grens.</small></label>${grensUitleg(k, eur)}<p class="error" role="alert"></p><button class="primary">Opslaan</button></form>
       <h3>Per aanbieder</h3>
       ${k.aanbieders.length ? `<ul class="feature-list">${k.aanbieders.map((a) => regel(esc(a.naam), [esc(deel(a)), a.verbruikt != null ? `deze maand verbruikt ${eur(a.verbruikt)}` : a.totNu ? `deze maand ongeveer ${eur(a.totNu)}, uitgerekend` : "", a.tegoed != null ? `tegoed ${eur(a.tegoed)}${a.dagen != null ? `, genoeg voor ${dagen(a.dagen)}` : ""}` : ""].filter(Boolean).join("<br>"), eur(a.bedrag), `<button type="button" class="ghost" data-aanbieder="${esc(a.id)}" aria-label="Verbruik bij ${esc(a.naam)}">Verbruik</button>`)).join("")}</ul>
       <p class="muted">Rechts staat een hele maand, geschat met de <a href="#instellingen/prijzen">prijzen</a> van de aanbieder. Het verbruik geldt voor je hele account daar.</p>` : `<p class="muted">${k.cluster ? "De kosten zijn nog niet bekend. Kijk over een kwartier nog eens." : "Deze cloud draait niet bij een aanbieder die we kennen. Zet wat je betaalt bij Vaste kosten."}</p>`}
@@ -54,7 +55,8 @@ export function createKosten({ api, esc, section, houdBij }) {
 
     const save = async (body, tekst, url = "/api/kosten") => { await api(url, { method: "PUT", body }); await render(tekst); };
     const op = (id, doe) => { const f = root.querySelector(id); f.onsubmit = async (e) => { e.preventDefault(); try { await doe(f.elements); } catch (err) { f.querySelector(".error").textContent = err.message; } }; };
-    op("#budgetForm", (f) => { const b = bedrag(f.budget.value); return save({ budget: b }, b ? "Budget opgeslagen." : "Budget weggehaald."); });
+    op("#budgetForm", (f) => { const b = bedrag(f.budget.value); return save({ budget: b, bevestig: true }, !b ? "Je grens is weggehaald." : k.grens?.jij ? "Je grens is bevestigd." : "Je grens is opgeslagen."); });
+    grensKnoppen(root, k, (bedrag) => save({ budget: bedrag, bevestig: true }, "Je grens is bevestigd.").catch(status));
     op("#postForm", (f) => { const b = bedrag(f.bedrag.value); if (!b) throw new Error("Vul een bedrag in, bijvoorbeeld 12,50"); return save({ posten: [...k.posten, { naam: f.naam.value, bedrag: b, per: f.per.value }] }, "Toegevoegd."); });
     const status = (err) => { root.querySelector('[role="status"]').textContent = err.message; };
     root.querySelector("#kostenZien").onchange = (e) => save({ gebruikersZien: e.target.checked }, e.target.checked ? "Gebruikers zien nu hun eigen deel." : "Gebruikers zien geen kosten meer.").catch(status);

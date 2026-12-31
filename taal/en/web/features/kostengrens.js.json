@@ -1,0 +1,14 @@
+{
+ "Voorstel invullen": "Fill in suggestion",
+ "Hij geldt voor alles samen: servers, opslag, verkeer en vaste kosten.": "It applies to everything together: servers, storage, traffic and fixed costs.",
+ "Welke grens per maand geldt?": "Which monthly limit applies?",
+ "Alleen de eigenaar kan dit bevestigen.": "Only the owner can confirm this.",
+ "Bij Kosten staat {0} en bij Profiel {1}. Tot je kiest, telt de laagste.": "Costs says {0} and Profile says {1}. Until you choose, the lowest one counts.",
+ "{0}{1} Tot je ja zegt, past je cloud je servers niet zelf aan. De rest gaat gewoon door.": "{0}{1} Until you say yes, your cloud won't change your servers by itself. Everything else goes on as usual.",
+ "Kies {0}": "Choose {0}",
+ "Ander bedrag": "Other amount",
+ "Je cloud kan geen bedrag voorstellen, want niet van alles is de prijs in euro's bekend.": "Your cloud can't suggest an amount, because not everything has a known price in euros.",
+ "Is {0} je grens per maand?": "Is {0} your monthly limit?",
+ "Voorstel: {0}. Dat is wat je cloud nu kost, met ruimte om te groeien.": "Suggestion: {0}. That is what your cloud costs now, with room to grow.",
+ "Je cloud kost nu meer: {0}.": "Your cloud costs more right now: {0}."
+}

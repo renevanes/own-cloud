@@ -33,7 +33,7 @@ export function createProfiel({ api, esc, section, me, houdBij }) {
   const lijst = (plan) => `<ul class="sv-lijst">${plan.erbij.map((s) => serverRij(s, "erbij")).join("")}${plan.weg.map((s) => serverRij(s, "weg")).join("")}${plan.servers.filter((s) => s.nodeId).map((s) => serverRij(s, "blijft")).join("")}${plan.weer.map((s) => backupRij(s, true)).join("")}${plan.los.map((s) => backupRij(s, false)).join("")}</ul>`;
   const ietsTeDoen = (plan) => !!plan && [plan.erbij, plan.weg, plan.los, plan.weer].some((l) => l.length);
   const planHtml = (plan) => (plan ? `${lijst(plan)}
-      <p>${plan.waarom.map(esc).join(" ")}</p>${plan.letOp.map((t) => `<p class="note">${esc(t)}</p>`).join("")}`
+      <p>${plan.waarom.map(esc).join(" ")}</p>${plan.alles > plan.bedrag + 0.005 ? `<p class="muted">Met verkeer, vaste kosten en btw: ${eur(plan.alles)} per maand.</p>` : ""}${plan.letOp.map((t) => `<p class="note">${esc(t)}</p>`).join("")}`
     : `<p class="note">Met deze keuzes past er geen enkele server. Verhoog je grens, of kies ruimer.</p>`);
 
   /** Waar alles staat als je dit advies doorvoert, op dezelfde tekening als bij Waar alles staat. Een server van een vorige versie stuurt dit nog niet mee. */
@@ -50,6 +50,7 @@ export function createProfiel({ api, esc, section, me, houdBij }) {
     const iets = ietsTeDoen(p.plan);
     return `${w?.fase === "mislukt" ? `<p class="note">${esc(w.fout)}</p>` : ""}${adresHtml(p.adres, { esc, moment })}${p.voorkeur ? planHtml(p.plan) : ""}${iets ? straks(p.straks) : ""}
       ${p.losgekoppeld.map((x) => `<p class="note">De back-up ${esc(x.naam)} bij ${esc(x.bedrijf)} wordt niet meer gebruikt, maar kost nog geld. Gooi hem daar weg als je zeker weet dat je hem niet meer nodig hebt. Is hij beveiligd tegen wissen, dan kan dat pas na 30 dagen.${x.url ? ` <a href="${esc(x.url)}" target="_blank" rel="noopener">Naar ${esc(x.bedrijf)}</a>` : ""}</p>`).join("")}
+      ${iets && p.voorkeur?.zelf && p.plan.vanzelf ? `<p class="note grens-wacht">Dit gaat niet vanzelf. ${esc(p.plan.vanzelf)}${p.grens?.bevestigd === false ? ` <a href="#instellingen/kosten">Naar Kosten</a>` : ""}</p>` : ""}
       ${p.vooraf ? `<p class="note">Je cloud doet dit vanzelf na ${esc(moment(p.vooraf))}.</p>` : ""}
       <div class="row wrap">${iets ? `<button type="button" class="primary" data-doen>Nu doorvoeren</button>` : ""}${p.vooraf ? `<button type="button" class="ghost" data-tegen>Tegenhouden</button>` : ""}${p.terug ? `<button type="button" class="ghost" data-terug>${icoon("terugdraai")}Laatste aanpassing terugdraaien</button>` : ""}</div>`;
   }
@@ -96,7 +97,7 @@ export function createProfiel({ api, esc, section, me, houdBij }) {
       ${v && p.eisen ? `<h3 data-state="${eigenEisen() ? "Door jou bijgesteld" : esc(g.naam)}">Eisen aan aanbieders</h3>${eisen.html(p)}<div class="row wrap"><button type="button" class="ghost" data-eisen ${bezig ? "disabled" : ""}>Eisen aanpassen</button><a href="#instellingen/beoordeling">Alle beoordelingen</a></div>` : ""}
       ${p.aanbieders?.length ? `<h3 data-state="${wie.stand(p.aanbieders)}">Aanbieders</h3>${wie.html(p.aanbieders, bezig)}` : ""}
       ${v ? `<h3 data-state="${oud() ? "Aan" : "Uit"}">Oude bestanden</h3>${bestanden()}` : ""}
-      ${v ? `<h3 data-state="${v.zelf ? "Aan" : "Uit"}">Vanzelf doorvoeren</h3><form id="profielZelf" class="form narrow-form"><label>Hooguit per maand, in euro<input name="max" inputmode="decimal" autocomplete="off" placeholder="Bijvoorbeeld 30" value="${v.max == null ? "" : String(v.max).replace(".", ",")}"><small>Voor servers en opslag samen. Het advies blijft hier altijd onder.</small></label>
+      ${v ? `<h3 data-state="${v.zelf ? "Aan" : "Uit"}">Vanzelf doorvoeren</h3><form id="profielZelf" class="form narrow-form"><label>Hooguit per maand, in euro<input name="max" inputmode="decimal" autocomplete="off" placeholder="Bijvoorbeeld 30" value="${v.max == null ? "" : String(v.max).replace(".", ",")}"><small>Dit is dezelfde grens als bij Kosten, voor alles samen. Het advies blijft eronder. Met Opslaan bevestig je dit bedrag.</small></label>
         <label class="check"><input type="checkbox" name="zelf" ${v.zelf ? "checked" : ""}> Mijn cloud mag het advies zelf uitvoeren</label>
         <p class="muted">Je hoort het een dag van tevoren en kunt het tegenhouden. Er gaat pas een server weg als alles over is en herstellen uit de back-up is getest.</p>
         ${p.adresVanzelf ? "" : `<p class="note">Je houdt je DNS zelf bij. Een server met je gegevens gaat daarom nooit vanzelf weg. Dat doe je met Nu doorvoeren: je cloud zegt dan wat je in je DNS aanpast. De scheidsrechter verhuist wel vanzelf.</p>`}
@@ -127,7 +128,7 @@ export function createProfiel({ api, esc, section, me, houdBij }) {
       e.preventDefault();
       const t = zelf.elements.max.value.trim().replace(/^€\s*/, ""), err = zelf.querySelector(".error");
       if (t && !/^\d+([.,]\d{1,2})?$/.test(t)) { err.textContent = "Vul een bedrag in, bijvoorbeeld 12,50"; return; }
-      try { await bewaar({ max: t ? Number(t.replace(",", ".")) : null, zelf: zelf.elements.zelf.checked }); } catch (x) { err.textContent = x.message; }
+      try { await bewaar({ max: t ? Number(t.replace(",", ".")) : null, zelf: zelf.elements.zelf.checked, bevestig: true }); } catch (x) { err.textContent = x.message; }
     };
   }
 
@@ -158,7 +159,7 @@ export function createProfiel({ api, esc, section, me, houdBij }) {
   }
 
   function bevestig(doe) {
-    const d = venster(`<h3>Nu doorvoeren?</h3>${planHtml(p.plan)}<p><b>Je cloud kost daarna ongeveer ${eur(p.plan.bedrag)} per maand</b>, nu ${eur(p.plan.nu)}.${p.plan.erbij.length ? " Tijdens het verhuizen betaal je even voor allebei." : ""}</p><p class="error" role="alert"></p>
+    const d = venster(`<h3>Nu doorvoeren?</h3>${planHtml(p.plan)}<p><b>Je cloud kost daarna ongeveer ${eur(p.plan.bedrag)} per maand</b>, nu ${eur(p.plan.nu)}.${p.plan.erbij.length ? ` Tijdens het verhuizen betaal je even voor allebei${p.plan.eenmalig ? `: eenmalig hooguit ${eur(p.plan.eenmalig)}` : ""}.` : ""}</p><p class="error" role="alert"></p>
       <div class="row"><span class="grow"></span><button type="button" class="ghost" data-dicht>Annuleren</button><button type="button" class="primary" data-ja>Doorvoeren</button></div>`);
     const ja = d.querySelector("[data-ja]");
     ja.onclick = async () => { ja.disabled = true; try { await doe(); d.close(); } catch (e) { d.querySelector(".error").textContent = e.message; ja.disabled = false; } };

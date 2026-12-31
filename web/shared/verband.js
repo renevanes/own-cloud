@@ -149,7 +149,8 @@ export const BEPAALT = [
   ["telefoon", "meldingen", "Of er meldingen op je telefoon komen kies je bij Telefoon, waarvan en wanneer bij Meldingen."],
   ["agendagedrag", "meldingen", "Bij Agenda kies je hoe lang vooraf je een herinnering krijgt, bij Meldingen waar die komt."],
   ["automatisch", "meldingen", "Een regel bij Automatisch kan je een melding geven. Waar die komt kies je bij Meldingen."],
-  ["kosten", "meldingen", "Is je budget bijna op, dan krijg je een melding. Waar die komt kies je bij Meldingen."],
+  ["kosten", "meldingen", "Ben je bijna bij je grens, dan krijg je een melding. Waar die komt kies je bij Meldingen."],
+  ["kosten", "profiel", "Je grens per maand geldt ook voor het advies bij Profiel. Pas als je hem bevestigt, voert je cloud dat zelf uit."],
   ["bewaking", "meldingen", "Is er iets mis met je cloud, dan krijg je een melding. Waar die komt kies je bij Meldingen."],
 
   // Wat er nog openstaat komt vanzelf bij Wat moet er nog

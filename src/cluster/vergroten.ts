@@ -3,7 +3,7 @@
  * nooit meer kleiner. Daarom doet je cloud het zoals bij Profiel (profiel.ts, `begin`): er komt een grotere server bij op dezelfde plek, die krijgt
  * alles, de hersteltest slaagt, en pas dan gaat de oude weg. Zo is terugdraaien ook gewoon mogelijk.
  */
-import { totaalBudget } from "../kosten.js";
+import { kostenGrens } from "../kostengrens.js";
 import { leesKeuzes } from "./aanbiederkeuze.js";
 import { getAdapter } from "./adapters.js";
 import { adresDomein, adresVanzelf } from "./adreshand.js";
@@ -18,13 +18,13 @@ import type { ClusterService, NodeRow } from "./service.js";
 const VERS = 10 * 60_000, AANTAL = 6;
 export interface Maatkeuze { size: string; naam: string; cpus: number; ram: number; schijf: number | null; bedrag: number; /** Met een langzamere schijf. */ traag?: true }
 
-/** Je grens per maand, en wat de rest van je cloud kost. `heel`: van alles is de prijs bekend. null = geen grens. */
-export interface Grens { max: number; rest: number; heel: boolean }
+/** Je grens per maand, en wat de rest van je cloud kost, met verkeer, vaste kosten en btw. `heel`: van alles is de prijs bekend. `keer`: de btw die nog bij de server komt. null = geen grens. */
+export interface Grens { max: number; rest: number; heel: boolean; keer: number }
 async function grensBij(svc: ClusterService, n: NodeRow, alle: Staat[]): Promise<Grens | null> {
-  const v = voorkeur(svc), max = v ? v.max : totaalBudget();
+  const max = kostenGrens((k) => svc.getSetting(k)).bedrag;
   if (max === null) return null;
-  const rest = alle.filter((s) => s.nodeId !== n.id && s.provider !== "manual"), { opslag, opslagBekend } = await opslagKosten(svc);
-  return { max, rest: r2(rest.reduce((a, s) => a + (s.bedrag ?? 0), opslag)), heel: opslagBekend && rest.every((s) => s.bedrag !== null) };
+  const rest = alle.filter((s) => s.nodeId !== n.id && s.provider !== "manual"), { opslag, opslagBekend, verkeerBekend, rest: bij } = await opslagKosten(svc);
+  return { max, rest: r2(rest.reduce((a, s) => a + (s.bedrag ?? 0), opslag) * bij.keer + bij.erbij), keer: bij.keer, heel: opslagBekend && verkeerBekend && rest.every((s) => s.bedrag !== null) };
 }
 
 /** Alleen een server met je gegevens die je cloud zelf bij een aanbieder maakte. */
