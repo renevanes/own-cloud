@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.384",
+    "date": "2026-12-31",
+    "changes": [
+      "Terugdraaien bij Profiel begint niet meer als alles niet meer op de oude maat past. Je ziet dan welke maat wel past en wat die per maand kost",
+      "Kom je met terugdraaien boven je grens per maand, dan hoor je dat van tevoren",
+      "Het bestand om zelf een kastje voor thuis te maken is voortaan vanzelf bijgewerkt: verandert er iets aan het kastje, dan staat er na alle proeven een nieuw bestand klaar.",
+      "Zet je zelf ruimte maken uit, op eerst vragen of kies je iets anders, dan luistert je cloud meteen. Voorheen kon hij nog afmaken waar hij mee bezig was, en gingen er nog oude bestanden naar goedkopere opslag of het diepe archief. Er is niets kwijtgeraakt"
+    ]
+  },
+  {
     "version": "1.383",
     "date": "2026-12-31",
     "changes": [
