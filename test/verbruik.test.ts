@@ -26,11 +26,11 @@ const lees = (id: string, velden: Record<string, string>, maand = "2026-11") => 
 
 test("Scaleway: alle regels van je project, per soort, en uitleg als de sleutel het niet mag", async (t) => {
   let mag = true; const gevraagd: string[] = [];
-  const r = (product_name: string, units: number, nanos: number, currency_code = "EUR") => ({ product_name, category_name: "x", value: { currency_code, units, nanos } });
+  const r = (product_name: string, units: number, nanos: number, currency_code = "EUR", resource_name?: string, consumer_id?: string) => ({ product_name, category_name: "x", resource_name, consumer_id, value: { currency_code, units, nanos } });
   await nep(t, ["EIGEN_SCW_API"], (u) => { gevraagd.push(u.search); return u.pathname !== "/billing/v2beta1/consumptions" ? undefined : !mag ? { status: 403, json: { type: "permissions_denied" } }
-    : { consumptions: u.searchParams.get("page") === "1" ? [r("DEV1-S Instance", 6, 420000000), r("Object Storage Standard Multi-AZ", 0, 160000000), r("Block Storage 5K", 2, 150000000), r("Flexible IPv4 address", 2, 920000000), ...Array.from({ length: 96 }, () => r("Egress", 0, 0))] : [r("Object Storage Glacier", 0, 40000000)], total_count: 101 }; });
+    : { consumptions: u.searchParams.get("page") === "1" ? [r("DEV1-S Instance", 6, 420000000, "EUR", "web", "srv-1"), r("Object Storage Standard Multi-AZ", 0, 160000000), r("Block Storage 5K", 2, 150000000), r("Flexible IPv4 address", 2, 920000000), ...Array.from({ length: 96 }, () => r("Egress", 0, 0))] : [r("Object Storage Glacier", 0, 40000000)], total_count: 101 }; });
   const f = { secretKey: "k", projectId: "p 1" };
-  assert.deepEqual(await lees("scaleway", f), { spent: 11.69, balance: null, posten: [{ naam: "Servers", bedrag: 6.42 }, { naam: "Internetadressen", bedrag: 2.92 }, { naam: "Schijven", bedrag: 2.15 }, { naam: "Opslag", bedrag: 0.2 }] });
+  assert.deepEqual(await lees("scaleway", f), { spent: 11.69, balance: null, posten: [{ naam: "Servers", bedrag: 6.42 }, { naam: "Internetadressen", bedrag: 2.92 }, { naam: "Schijven", bedrag: 2.15 }, { naam: "Opslag", bedrag: 0.2 }], delen: [{ id: "srv-1", naam: "web", bedrag: 6.42 }] });
   assert.match(gevraagd[0], /project_id=p%201&billing_period=2026-11&page=1/);
   mag = false; const x = await lees("scaleway", f); assert.deepEqual([x.spent, x.balance], [null, null]); assert.match(x.uitleg!, /BillingReadOnly/);
 });
@@ -38,8 +38,8 @@ test("Scaleway: alle regels van je project, per soort, en uitleg als de sleutel 
 test("UpCloud: tegoed, totaal en de verdeling; een storing is een fout en geen nul", async (t) => {
   let stuk = false;
   await nep(t, ["EIGEN_UPCLOUD_API"], (u) => (stuk ? { status: 500, json: {} } : u.pathname.endsWith("/account") ? { account: { credits: 1234.5 } } : u.pathname.endsWith("/billing/summary/2026-11")
-    ? { currency: "EUR", total_amount: 20.4, servers: { total_amount: 15.4, resources: [] }, managed_object_storages: { total_amount: 5, resources: [] } } : undefined));
-  assert.deepEqual(await lees("upcloud", { token: "t" }), { balance: 12.35, spent: 20.4, posten: [{ naam: "Servers", bedrag: 15.4 }, { naam: "Opslag", bedrag: 5 }] });
+    ? { currency: "EUR", total_amount: 20.4, servers: { total_amount: 15.4, server: { total_amount: 15.4, resources: [{ resource_id: "srv-a", amount: 15.4, details: [{ plan: "2xCPU-4GB" }] }] } }, managed_object_storages: { total_amount: 5, managed_object_storage: { total_amount: 5, resources: [{ resource_id: "os-1", amount: 5 }] } } } : undefined));
+  assert.deepEqual(await lees("upcloud", { token: "t" }), { balance: 12.35, spent: 20.4, posten: [{ naam: "Servers", bedrag: 15.4 }, { naam: "Opslag", bedrag: 5 }], delen: [{ id: "srv-a", naam: "2xCPU-4GB", bedrag: 15.4 }, { id: "os-1", naam: "os-1", bedrag: 5 }] });
   stuk = true; await assert.rejects(lees("upcloud", { token: "t" }));
 });
 
@@ -47,10 +47,19 @@ test("OVHcloud: een afgelopen maand via de geschiedenis, zonder iets dubbel te t
   const deze = new Date().toISOString().slice(0, 7);
   await nep(t, ["EIGEN_OVH_API"], (u) => (u.pathname === "/auth/time" ? 1 : u.pathname.endsWith("/usage/history") ? [{ id: "u1", period: { from: "2026-11-01T00:00:00Z" } }, { id: "u2", period: { from: "2026-12-01T00:00:00Z" } }]
     : u.pathname.endsWith("/usage/history/u1") ? { id: "u1", period: { from: "x" }, hourlyUsage: { instance: [{ totalPrice: 7.5, details: [{ totalPrice: 7.5 }] }], storage: [{ type: "standard", totalPrice: { value: 1.2, currencyCode: "EUR" } }] }, resourcesUsage: [{ type: "publicip", totalPrice: 1.97 }] }
-    : u.pathname.endsWith("/usage/current") ? { hourlyUsage: { instance: [{ totalPrice: 3 }] } } : undefined));
+    : u.pathname.endsWith("/usage/current") ? { hourlyUsage: { instance: [{ reference: "b3-8", totalPrice: 3, details: [{ instanceId: "i-1", totalPrice: 3 }] }] } }
+    : u.pathname.endsWith("/usage/forecast") ? { totalPrice: { value: 9.5, currencyCode: "EUR" } } : undefined));
   const f = { appKey: "a", appSecret: "b", consumerKey: "c", projectId: "p" };
   const x = await lees("ovh", f); assert.equal(x.spent, 10.67); assert.deepEqual(x.posten!.slice(0, 1).concat(x.posten!.filter((p) => p.naam === "Opslag")), [{ naam: "Servers", bedrag: 7.5 }, { naam: "Opslag", bedrag: 1.2 }]);
-  assert.equal((await lees("ovh", f, deze)).spent, 3); assert.equal((await lees("ovh", f, "2026-10")).spent, null, "die maand kent hij niet");
+  const nu = await lees("ovh", f, deze); assert.equal(nu.spent, 3); assert.deepEqual(nu.delen, [{ id: "i-1", naam: "b3-8", bedrag: 3 }]); assert.equal(nu.verwacht, 9.5);
+  assert.equal((await lees("ovh", f, "2026-10")).spent, null, "die maand kent hij niet");
+});
+
+test("IONOS, Infomaniak en Elastx zeggen niet meer dat verbruik lezen niet bestaat", async () => {
+  assert.match(getAdapter("ionos")!.servers!.accountUitleg!, /kan verbruik/);
+  assert.match(getAdapter("infomaniak")!.servers!.accountUitleg!, /reader/);
+  assert.match(getAdapter("elastx")!.servers!.accountUitleg!, /vier uur/);
+  assert.equal(getAdapter("ionos")!.servers!.account, undefined);
 });
 
 test("Azure: per dienst, alleen in euro's, en uitleg zonder recht", async (t) => {

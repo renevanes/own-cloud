@@ -102,12 +102,12 @@ export function createKosten({ api, esc, section, houdBij }) {
     try { r = await api(`/api/kosten/aanbieders/${encodeURIComponent(id)}`); } catch (e) { dialog.querySelector("[data-vak]").innerHTML = ""; dialog.querySelector(".error").textContent = e.message; return; }
     dialog.querySelector("h3").textContent = r.naam;
     const vak = dialog.querySelector("[data-vak]");
-    vak.innerHTML = `${r.uitleg ? `<p class="note">${esc(r.uitleg)}</p>` : ""}${r.tegoed != null ? `<p>Je tegoed is ${eur(r.tegoed)}.</p>` : ""}
+    vak.innerHTML = `${r.uitleg ? `<p class="note">${esc(r.uitleg)}</p>` : ""}${r.tegoed != null ? `<p>Je tegoed is ${eur(r.tegoed)}.</p>` : ""}${r.verwacht != null ? `<p>${esc(r.naam)} verwacht voor het einde van deze maand ${eur(r.verwacht)}.</p>` : ""}
       ${r.maanden.length ? `<label>Maand<select>${r.maanden.map((m) => `<option value="${m.maand}">${maandNaam(m.maand)}</option>`).join("")}</select></label><div data-maand></div>` : `<p class="muted">Er is nog geen verbruik bekend.</p>`}
       ${r.gelezen ? `<p class="muted">Bijgewerkt op ${new Date(r.gelezen).toLocaleString("nl-NL", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}. Zonder btw.</p>` : ""}${r.url ? `<p><a href="${esc(r.url)}" target="_blank" rel="noopener">Naar ${esc(r.naam)}</a></p>` : ""}`;
     const kies = vak.querySelector("select");
     if (!kies) return;
-    const toon = () => { const m = r.maanden.find((x) => x.maand === kies.value); vak.querySelector("[data-maand]").innerHTML = `<ul class="feature-list">${m.posten.map((p) => regel(esc(p.naam), "", eur(p.bedrag))).join("")}${regel("<b>Samen</b>", m.geschat ? "Uitgerekend door je cloud" : "Volgens de aanbieder", eur(m.bedrag))}</ul>`; };
+    const toon = () => { const m = r.maanden.find((x) => x.maand === kies.value); vak.querySelector("[data-maand]").innerHTML = `<ul class="feature-list">${m.posten.map((p) => regel(esc(p.naam), "", eur(p.bedrag))).join("")}${regel("<b>Samen</b>", m.geschat ? "Uitgerekend door je cloud" : "Volgens de aanbieder", eur(m.bedrag))}</ul>${m.delen?.length ? `<p>Per server en opslagplek</p><ul class="feature-list">${m.delen.map((d) => regel(esc(d.naam), "", eur(d.bedrag))).join("")}</ul>` : ""}`; };
     kies.onchange = toon; toon();
   }
 

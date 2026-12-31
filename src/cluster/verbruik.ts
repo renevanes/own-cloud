@@ -8,7 +8,8 @@
 import { maandVan, type AanbiederRekening, type Maandverbruik } from "../kosten.js";
 import { getAdapter } from "./adapters.js";
 import { row, type KeyCheck } from "./adapters/check.js";
-import type { AccountCosts, Kostenpost, ProviderAdapter } from "./adapters/types.js";
+import type { AccountCosts, Kostendeel, Kostenpost, ProviderAdapter } from "./adapters/types.js";
+import { place } from "./places.js";
 import type { ProviderCost } from "./costs.js";
 import { isNotLeader } from "./fence.js";
 import type { ClusterService } from "./service.js";
@@ -35,6 +36,18 @@ const postenVan = (r: { posten: string }) => JSON.parse(r.posten) as Kostenpost[
 function schrijf(doe: () => void) { try { doe(); } catch (e) { if (!isNotLeader(e)) throw e; } }
 const zetMaand = (svc: ClusterService, r: Omit<Maandrij, "posten"> & { posten: Kostenpost[] }) => svc.db?.prepare("INSERT OR REPLACE INTO verbruik (aanbieder, maand, bedrag, posten, geschat, gehaald, klaar) VALUES (?,?,?,?,?,?,?)")
   .run(r.aanbieder, r.maand, r.bedrag, JSON.stringify(r.posten), r.geschat, r.gehaald, r.klaar);
+const heeftDelen = (svc: ClusterService) => !!svc.db?.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'verbruik_delen'").get();
+function zetDelen(svc: ClusterService, aanbieder: string, maand: string, delen: Kostendeel[] | undefined, verwacht: number | null | undefined) {
+  if (!svc.db || !heeftDelen(svc)) return;
+  svc.db.prepare("DELETE FROM verbruik_delen WHERE aanbieder = ? AND maand = ?").run(aanbieder, maand);
+  const zet = svc.db.prepare("INSERT INTO verbruik_delen (aanbieder, maand, id, naam, bedrag) VALUES (?,?,?,?,?)");
+  for (const d of delen ?? []) zet.run(aanbieder, maand, d.id, d.naam, d.bedrag);
+  if (typeof verwacht === "number") svc.db.prepare("INSERT OR REPLACE INTO aanbieder_verwacht (aanbieder, bedrag, bij) VALUES (?,?,?)").run(aanbieder, verwacht, Date.now());
+}
+const deelNaam = (svc: ClusterService, aanbieder: string, id: string, naam: string) => {
+  const n = svc.nodes?.().find((x) => x.provider === aanbieder && x.server_id && (x.server_id === id || x.server_id.split("/").includes(id)));
+  return n ? place(n) : naam;
+};
 const zetRekening = (svc: ClusterService, r: Rekening) => svc.db?.prepare("INSERT OR REPLACE INTO aanbieder_rekening (aanbieder, tegoed, gelezen, gevraagd, uitleg) VALUES (?,?,?,?,?)").run(r.aanbieder, r.tegoed, r.gelezen, r.gevraagd, r.uitleg);
 
 /** De adapter en sleutels om het te vragen, of waarom dat niet kan. */
@@ -72,7 +85,7 @@ export async function ditVerbruik(svc: ClusterService, id: string, maxOud: numbe
     const c = await b.vraag(maand).catch(() => null);
     schrijf(() => svc.db?.transaction(() => {
       zetRekening(svc, c ? { aanbieder: id, tegoed: c.balance, gelezen: c.uitleg ? oud?.gelezen ?? 0 : nu, gevraagd: nu, uitleg: c.uitleg ?? null } : { aanbieder: id, tegoed: oud?.tegoed ?? null, gelezen: oud?.gelezen ?? 0, gevraagd: nu, uitleg: oud?.uitleg ?? null });
-      if (c && c.spent !== null) zetMaand(svc, { aanbieder: id, maand, bedrag: c.spent, posten: c.posten ?? [], geschat: 0, gehaald: nu, klaar: 0 });
+      if (c && c.spent !== null) { zetMaand(svc, { aanbieder: id, maand, bedrag: c.spent, posten: c.posten ?? [], geschat: 0, gehaald: nu, klaar: 0 }); zetDelen(svc, id, maand, c.delen, c.verwacht); }
     })());
     if (c && !svc.db) return c;
   }
@@ -114,7 +127,7 @@ export async function verbruikRonde(svc: ClusterService, nu = Date.now()): Promi
       if (c.uitleg) return;
       const klaar = voorbij(maand, nu) ? 1 : 0;
       // Geeft de aanbieder niets, dan blijft een eigen schatting staan.
-      if (c.spent !== null || !maandrij(svc, id, maand)?.geschat) schrijf(() => zetMaand(svc, { aanbieder: id, maand, bedrag: c.spent, posten: c.posten ?? [], geschat: 0, gehaald: nu, klaar }));
+      if (c.spent !== null || !maandrij(svc, id, maand)?.geschat) schrijf(() => { zetMaand(svc, { aanbieder: id, maand, bedrag: c.spent, posten: c.posten ?? [], geschat: 0, gehaald: nu, klaar }); zetDelen(svc, id, maand, c.delen, null); });
       else if (klaar) schrijf(() => svc.db!.prepare("UPDATE verbruik SET klaar = 1 WHERE aanbieder = ? AND maand = ?").run(id, maand));
     }
   }));
@@ -135,6 +148,8 @@ export const maanden = (svc: ClusterService): Maandverbruik[] => ((svc.db?.prepa
 export function rekeningVan(svc: ClusterService, id: string): AanbiederRekening | null {
   const a = getAdapter(id), r = rekening(svc, id), b = bron(svc, id), rijen = (svc.db?.prepare("SELECT * FROM verbruik WHERE aanbieder = ? AND bedrag > 0 ORDER BY maand DESC").all(id) ?? []) as Maandrij[];
   if (!a && !rijen.length) return null;
-  return { naam: a?.name ?? id, tegoed: r?.tegoed ?? null, gelezen: r?.gelezen || null, uitleg: ("vraag" in b ? r?.uitleg : b.uitleg) ?? null, url: a?.signupUrl || null,
-    maanden: rijen.map((x) => ({ maand: x.maand, bedrag: x.bedrag!, geschat: !!x.geschat, posten: postenVan(x) })) };
+  const delen = (maand: string) => !heeftDelen(svc) ? [] : (svc.db!.prepare("SELECT id, naam, bedrag FROM verbruik_delen WHERE aanbieder = ? AND maand = ? ORDER BY bedrag DESC").all(id, maand) as Kostendeel[]).map((d) => ({ naam: deelNaam(svc, id, d.id, d.naam), bedrag: d.bedrag }));
+  const verwacht = svc.db?.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'aanbieder_verwacht'").get() ? (svc.db.prepare("SELECT bedrag FROM aanbieder_verwacht WHERE aanbieder = ?").get(id) as { bedrag: number } | undefined)?.bedrag ?? null : null;
+  return { naam: a?.name ?? id, tegoed: r?.tegoed ?? null, gelezen: r?.gelezen || null, uitleg: ("vraag" in b ? r?.uitleg : b.uitleg) ?? null, url: a?.signupUrl || null, verwacht,
+    maanden: rijen.map((x) => ({ maand: x.maand, bedrag: x.bedrag!, geschat: !!x.geschat, posten: postenVan(x), delen: delen(x.maand) })) };
 }

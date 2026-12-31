@@ -1,0 +1,2 @@
+Bij Kosten zie je wat elke server en opslagplek bij UpCloud, Scaleway en OVHcloud kostte, als je sleutel dat al mag. De uitleg bij IONOS, Infomaniak en Elastx klopt weer.
+# plek #instellingen/kosten
