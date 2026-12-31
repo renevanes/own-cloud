@@ -75,6 +75,9 @@ import { begin, magLeiden } from "./opvolging.js";
 import { bewaardeServers, onthoudOude, oudeRonde } from "./oudeservers.js";
 import { prijsRonde } from "./prijzen.js";
 import { vanzelfRonde } from "../opslag/vanzelfronde.js";
+import { vraagRonde } from "../opslag/ruimtevraag.js";
+import { ruimteHier } from "./ruimtestand.js";
+import { Teruggehaald } from "./teruggehaald.js";
 import { profielRonde, schijfNu } from "./profiel.js";
 import { toetsRonde } from "./toets/ronde.js";
 import { verbruikRonde } from "./verbruik.js";
@@ -147,6 +150,9 @@ export class ClusterService {
   /** Bestanden die expres niet op deze server staan (verdelen.ts), en hoe alles nu verdeeld is. */
   readonly elders: Elders;
   verdeling: VerdeelStand | null = null;
+  /** Wat er terugkwam omdat iemand het opende, en welke eenmalige opdracht hier al klaar is. */
+  readonly terug: Teruggehaald;
+  opdrachtKlaar = 0;
   verdeelt = false;
   /** Is na de start nagekeken welke bestanden hier nog ontbreken? Zo niet, dan telt deze server nog niet als bij. */
   private gezien = false;
@@ -169,6 +175,7 @@ export class ClusterService {
     this.keys = keysFor(cfg);
     this.slot = cfg.kind === "witness" ? new Getuigeslot(cfg, cfgFile, this.keys.cluster) : null;
     this.elders = new Elders(dataDir);
+    this.terug = new Teruggehaald(dataDir);
     this.eerst = new BestandEerst({
       db: () => this.db, dataDir, veilig: this.safeBlobs, open: () => this.kopie.open(), haast: () => this.kopie.start(),
       losgelaten: () => { if (this.due("losgelaten", 10 * 60_000)) this.event("store", "Een bestand staat na een minuut nog op één server. De rest van je cloud gaat vast door, het bestand volgt.", "warn"); },
@@ -537,7 +544,7 @@ export class ClusterService {
     if (this.due("ingreep", 5 * 60_000)) void ingreepRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("onderhoud:", (e as Error).message); });
     if (this.due("telefoon", TELT_MS)) telBereik(this);
     if (this.due("onderdelen", 60_000)) void onderdelenRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("onderdelen:", (e as Error).message); });
-    if (this.due("vanzelf", process.env.CLUSTER_FAST === "1" ? 3000 : 3600e3)) void vanzelfRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("zelf ruimte maken:", (e as Error).message); });
+    if (this.due("vanzelf", process.env.CLUSTER_FAST === "1" ? 3000 : 3600e3)) void vanzelfRonde(this).then(() => vraagRonde(this)).catch((e) => { if (!isNotLeader(e)) console.error("zelf ruimte maken:", (e as Error).message); });
     if (this.due("prijzen", 60_000)) void prijsRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("prijzen:", (e as Error).message); });
     if (this.due("verbruik", 3600e3)) void verbruikRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("verbruik:", (e as Error).message); });
     if (this.due("verkeer", 3600e3)) void verkeerRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("netwerkverkeer:", (e as Error).message); });
@@ -856,6 +863,8 @@ export class ClusterService {
         return { ...updates.localNodeInfo(), ...(this.slot?.eigen ? { eigenSleutel: true } : {}), mist: this.ontbreekt(), kwijt: this.kwijt().length, alleenHier: this.db ? this.kopie.aantal() : 0 };
       case "schijfstand":
         return this.db ? schijfstand(!!m.vers) : {};
+      case "ruimtestand":
+        return this.db ? ruimteHier(this, m.reken === true) : {};
       case "verkeer":
         return meterstand();
       case "mailKlaar":
