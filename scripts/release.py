@@ -9,7 +9,8 @@ dat moment op main staat:
   python3 scripts/release.py apply [--base-version FILE] [--base-changelog FILE] [--message-file FILE]
 
   - leest alle wijzigingen/*.txt (regels voor de gebruiker; lege regels en regels met # tellen niet; een regel "!major"
-    maakt er een hoofdversie van: 1.9 -> 2.0);
+    maakt er een hoofdversie van: 1.9 -> 2.0). Een regel "# plek #scherm" hoort bij de zin erboven en zegt op welk scherm
+    die zin te vinden is. Oude bestanden zonder zo'n regel blijven gewoon werken;
   - laat regels weg die al bij een eerdere versie staan. Een voorstel dat bovenop een ander voorstel is gemaakt, brengt bij het
     samenvoegen de wijzigingsbestanden van dat andere opnieuw mee, ook als die al uitgebracht zijn. Is er daarna niets nieuws
     over, dan krijgt de versie één algemene regel, zodat de code wel gewoon uitkomt;
@@ -39,32 +40,49 @@ def read_version(text):
 
 
 ALGEMEEN = "Kleine verbeteringen en reparaties."
+# Het scherm zoals de app het opent: #mail, #instellingen/profiel. Geen spaties, geen adres van buiten.
+PLEK = re.compile(r"^#[A-Za-z0-9][A-Za-z0-9/_.-]{0,78}$")
+PLEKREGEL = re.compile(r"^#\s*plek(?:\s+(\S+))?\s*$")
 
 
 def fragments(published):
-    """De bestanden, hun nieuwe regels, of het een hoofdversie wordt, en de regels die al bij een eerdere versie staan."""
+    """De bestanden, hun nieuwe regels met de plek erbij, of het een hoofdversie wordt, en de regels die al bij een eerdere versie staan."""
     files = sorted(f for f in glob.glob(os.path.join(ROOT, "wijzigingen", "*.txt")))
-    lines, major, known = [], False, []
+    lines, plekken, major, known = [], [], False, []
     for f in files:
         wants_major = seen_before = False
+        laatste = None
         for raw in open(f, encoding="utf-8").read().splitlines():
             line = raw.strip()
-            if not line or line.startswith("#"):
+            if not line:
+                continue
+            plek = PLEKREGEL.match(line)
+            if plek:
+                scherm = plek.group(1) or ""
+                if laatste is None or not PLEK.match(scherm):
+                    sys.exit(f"Ongeldige plek in {os.path.basename(f)}: {line}")
+                if laatste in lines:
+                    plekken[lines.index(laatste)] = scherm
+                laatste = None
+                continue
+            if line.startswith("#"):
                 continue
             if line == "!major":
                 wants_major = True
                 continue
             if line.startswith("- "):
                 line = line[2:].strip()
+            laatste = line
             if line in published:
                 seen_before = True
                 if line not in known:
                     known.append(line)
             elif line not in lines:
                 lines.append(line)
+                plekken.append(None)
         # Een bestand dat al eens uitgebracht is, maakt er niet nog een keer een hoofdversie van.
         major = major or (wants_major and not seen_before)
-    return files, lines, major, known
+    return files, lines, plekken, major, known
 
 
 def main():
@@ -81,15 +99,18 @@ def main():
 
     published = {c for e in base_log for c in e.get("changes", [])}
 
-    files, lines, major, known = fragments(published)
+    files, lines, plekken, major, known = fragments(published)
     # Oude stijl (scripts/bump.sh van vóór versie 1.20): een eigen item bovenaan changelog.json dat main nog niet kent.
     current_log = json.load(open(os.path.join(ROOT, "changelog.json"), encoding="utf-8"))
     for e in current_log:
         if e["version"] in base_versions:
             break
-        for c in e.get("changes", []):
+        oud = e.get("plek") if isinstance(e.get("plek"), list) else []
+        for i, c in enumerate(e.get("changes", [])):
             if c not in lines and c not in published:
                 lines.append(c)
+                scherm = oud[i] if i < len(oud) else None
+                plekken.append(scherm if isinstance(scherm, str) and PLEK.match(scherm) else None)
 
     if a.cmd == "check":
         print(f"{len(files)} wijzigingsbestand(en), {len(lines)} regel(s)")
@@ -98,6 +119,7 @@ def main():
         sys.exit(0 if lines else 2)
     if known and not lines:
         lines.append(ALGEMEEN)
+        plekken.append(None)
     if not lines:
         print("Geen beschreven wijziging gevonden. Beschrijf wat je veranderde: scripts/wijziging.sh \"wat de gebruiker merkt\"", file=sys.stderr)
         sys.exit(2)
@@ -112,7 +134,11 @@ def main():
     open(os.path.join(ROOT, "VERSION"), "w", encoding="utf-8").write(version_text)
 
     today = datetime.datetime.now(zoneinfo.ZoneInfo("Europe/Amsterdam")).date().isoformat()
-    log = [{"version": name, "date": today, "changes": lines}] + base_log
+    item = {"version": name, "date": today, "changes": lines}
+    # Alleen als er een plek is. Oude versies blijven zonder dit veld, en de zinnen blijven gewone taal.
+    if any(plekken):
+        item["plek"] = plekken
+    log = [item] + base_log
     with open(os.path.join(ROOT, "changelog.json"), "w", encoding="utf-8") as fh:
         json.dump(log, fh, ensure_ascii=False, indent=2)
         fh.write("\n")
