@@ -19,7 +19,7 @@ function maak({ api, esc }, delen) {
     if (!phone) return null;
     try {
       const i = JSON.parse(phone.info() ?? "null"), v = typeof phone.versies === "function" ? JSON.parse(phone.versies() ?? "null") : null;
-      const log = [...(v?.app ?? [])].map((x) => ({ versie: x.version, regels: x.changes ?? [] }));
+      const log = [...(v?.app ?? [])].map((x) => ({ versie: x.version, regels: x.changes ?? [], ...(Array.isArray(x.plek) ? { plek: x.plek } : {}) }));
       return i?.version ? { versie: i.version, log } : null;
     } catch { return null; }
   }
