@@ -3,6 +3,7 @@ import { adapters, getAdapter } from "../adapters.js";
 import { estimate, metErbij, storeOfferId, type Erbij } from "../costs.js";
 import { extraServers } from "../extraserver.js";
 import { isNotLeader } from "../fence.js";
+import { leesKosten } from "../klassekosten.js";
 import { aanbieder, laagVan, telOp } from "../lagen.js";
 import { TOON, lijst, ophaalPrijs, prijsBij, serverPrijs } from "../prijzen.js";
 import { tijdelijkeKosten } from "../tijdelijk.js";
@@ -39,9 +40,11 @@ export async function refreshCosts(cluster: ClusterService, vers = false) {
     const telt = !s.config?.eigen && !!s.oudeVersies;
     if (!m || Date.now() - m.at > METEN || (telt && !m.oud)) {
       const l = await s.list("").catch(() => null);
-      const bytes = l ? l.reduce((a, o) => a + o.size, 0) : m?.bytes ?? null, kosten = l ? telOp(s.config, l, cluster.gewonePrijs(s.name)).kosten : null, archief = l ? l.some((o) => laagVan(o.klasse) === "archief") : m?.archief ?? false;
+      const bytes = l ? l.reduce((a, o) => a + o.size, 0) : m?.bytes ?? null, t = l && telOp(s.config, l, cluster.gewonePrijs(s.name)), archief = l ? l.some((o) => laagVan(o.klasse) === "archief") : m?.archief ?? false;
       // Oude versies ziet een gewone lijst niet, maar een aanbieder rekent ze wel. Alles opvragen duurt langer, dus eens per dag.
       let oud = m?.oud;
+      // Je cloud leest alles geregeld na. Kost lezen geld in de klasse waar het staat, dan hoort dat bij wat de opslag kost.
+      const kosten = !t || t.kosten === null ? null : t.kosten + leesKosten(cluster, s.config, t.bytes.zuinig);
       if (telt && (!oud || Date.now() - oud.at > OUD_METEN)) {
         const v = l && await s.oudeVersies!().catch(() => null);
         // Lukt het een keer niet, dan blijft staan wat we wisten.

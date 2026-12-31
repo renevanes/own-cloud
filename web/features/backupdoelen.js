@@ -15,7 +15,7 @@ export const toenZin = (t) => t && `Versie ${t.versie}. Je cloud had toen ${t.se
 
 const TEKST = {
   compleet: { vraag: "Is alles er?", uitleg: "Je cloud legt zijn eigen lijst naast wat er in elke opslagplaats staat. Hij haalt niets op, dus het kost bijna niets. Mist er iets, dan zet hij het er meteen opnieuw neer.", kies: "Hoe vaak" },
-  heel: { vraag: "Is alles nog heel?", uitleg: "Elke dag haalt je cloud een deel van je bestanden op uit elke opslagplaats, en kijkt of ze nog precies hetzelfde zijn. Is er een stuk, dan zet hij een goed exemplaar terug.", kies: "Alles een keer nagekeken" },
+  heel: { vraag: "Is alles nog heel?", uitleg: "Elke dag haalt je cloud een deel van je bestanden op uit elke opslagplaats, en kijkt of ze nog precies hetzelfde zijn. Is er een stuk, dan zet hij een goed exemplaar terug. Kost ophalen ergens geld, dan leest hij het daar elk half jaar, zolang een andere plek klopt.", kies: "Alles een keer nagekeken" },
   terug: { vraag: "Krijg ik mijn cloud terug?", uitleg: "Je cloud haalt alles terug uit één opslagplaats, op een aparte plek, en kijkt elk bestand na. De opslagplaatsen komen om de beurt. Een nieuwe is meteen aan de beurt.", kies: "Hoe vaak" },
   ramp: { vraag: "Ook zonder mijn servers?", uitleg: "Je cloud huurt een lege server en komt daar terug uit alleen een opslagplaats. Dan komt er een reserve bij, valt de eerste server uit en moet de reserve het overnemen. Kan je opslag meebeslissen, dan is daar geen derde server bij nodig. Daarna gaat alles weer weg. Je eigen servers en je adres doen niet mee, en er gaat niets naar buiten.", kies: "Hoe vaak" },
   hack: { vraag: "Ook na een inbraak?", uitleg: "Je cloud speelt een inbraak na, in een tijdelijke map met verzonnen gegevens. Hij overschrijft en wist daar alles, zoals een inbreker zou doen. Dan kijkt hij of alles terugkomt. Aan je echte back-up komt hij niet, en het kost bijna niets.", kies: "Hoe vaak" },
@@ -62,8 +62,11 @@ function zin(id, p) {
   }
   const deel = p.deel >= 1 ? "Alles is een keer nagekeken." : `Nu ${Math.floor(100 * (p.deel ?? 0))}% van alles nagekeken. De rest volgt.`;
   if (p.stand === "mis") return `Beschadigd: ${nf(p.stuk)}. Ontbreekt: ${nf(p.mist)}. Een goed exemplaar terugzetten lukte niet.`;
-  return p.hersteld ? `Opnieuw neergezet omdat ze stuk of weg waren: ${nf(p.hersteld)}. ${deel}` : deel;
+  return [p.hersteld && `Opnieuw neergezet omdat ze stuk of weg waren: ${nf(p.hersteld)}.`, deel, p.later && `Nu overgeslagen omdat ophalen hier geld kost: ${nf(p.later)}.`, p.archiefproef && archief(p.archiefproef)].filter(Boolean).join(" ");
 }
+
+/** Uit het archief leest je cloud elk kwartaal een paar bestanden (cluster/archiefproef.ts). */
+const archief = ({ at, goed, mis }) => (mis ? `Op ${dag(at)} haalde je cloud een paar bestanden uit het archief. Niet goed: ${nf(mis)}.` : goed === 1 ? `Op ${dag(at)} haalde je cloud een bestand uit het archief. Het was heel.` : `Op ${dag(at)} haalde je cloud ${nf(goed)} bestanden uit het archief. Ze waren heel.`);
 
 /** Eén regel onder de vraag. */
 function kort(d) {

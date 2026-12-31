@@ -72,9 +72,9 @@ export function clusterRoutes(app: FastifyInstance) {
     if (req.url.startsWith("/api/cluster")) return requireOwner(req, reply);
   });
 
-  cloudRoutes(app, () => svc);
+  cloudRoutes(app, () => svc); groeiRoutes(app, () => svc);
   aanbiederRoutes(app, () => svc);
-  profielRoutes(app, () => svc); groeiRoutes(app, () => svc);
+  profielRoutes(app, () => svc);
   soortenRoutes(app, () => svc);
   onderdelenRoutes(app, () => svc);
   prijzenRoutes(app, () => svc);

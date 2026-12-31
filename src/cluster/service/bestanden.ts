@@ -8,6 +8,7 @@ import { FUNCTIE, opties } from "../../opslag/opties.js";
 import { NU, opdrachtVoor } from "../../opslag/vanzelf.js";
 import { nakijker } from "../goedekopie.js";
 import { blijftWeg } from "../schijfnodig.js";
+import { rekenVan } from "../klassekosten.js";
 import { klasse, laagBijSchrijven, soortVan } from "../lagen.js";
 import { runtime } from "../runtime.js";
 import { ingepakt } from "../klein.js";
@@ -115,7 +116,7 @@ export async function zetBlob(cluster: ClusterService, s: ObjectStore, rel: stri
 
 export async function zetInhoud(cluster: ClusterService, s: ObjectStore, rel: string, abs: string, size: number, klein: boolean) {
   const inhoud = () => door(fs.createReadStream(abs), new EncryptStream(cluster.keys.blobs!, klein)), groot = encryptedSize(size);
-  const k = klasse(s.config, laagBijSchrijven(tempoNu(cluster, rel) ?? null, s.config, cluster.cfg.stores, rel, groot));
+  const k = klasse(s.config, laagBijSchrijven(tempoNu(cluster, rel) ?? null, s.config, cluster.cfg.stores, rel, groot, rekenVan(cluster)));
   if (k) try { return await s.put(`blobs/${rel}`, inhoud(), groot, k.naam); } catch { /* hieronder zonder klasse */ }
   await s.put(`blobs/${rel}`, inhoud(), groot);
 }

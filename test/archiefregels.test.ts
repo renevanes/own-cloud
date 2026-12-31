@@ -27,7 +27,8 @@ const regel = (b: Record<string, unknown>) => call("PUT", `${A}/regels`, { soort
 before(async () => {
   app = await buildApp(); setPassword("long-test-password"); owner = createToken();
   const store = (purpose: string, region: string) => ({ name: `scaleway-${region}-${purpose}`, type: "s3", purpose, region });
-  setClusterService({ db, cfg: { stores: [store("replica", "nl-ams"), store("backup", "fr-par")] }, elders: { lijst: new Map() }, gewonePrijs: () => 0.015, verdeelNu() {} } as any);
+  const stores = [store("replica", "nl-ams"), store("backup", "fr-par")];
+  setClusterService({ db, cfg: { stores }, stores: stores.map((s) => ({ name: s.name, config: s })), getSetting: (k: string) => db.prepare("SELECT value FROM settings WHERE key = ?").pluck().get(k), policy: () => ({}), elders: { lijst: new Map() }, gewonePrijs: () => 0.015, verdeelNu() {} } as any);
 });
 after(async () => { await app.close(); db.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
 beforeEach(() => { for (const t of ["archief_regels", "archief_nee", "archief_stand", "offline_houd", "opslag_vast", "opslag_archief", "bestand_gebruik", "file_links", "files"]) db.exec(`DELETE FROM ${t}`); });

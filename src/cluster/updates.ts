@@ -17,6 +17,7 @@
  *  - alleen een echte versie komt erop (uitgave.ts). De leider kijkt dat na bij het zoeken, en elke server zelf nog eens voor hij hem ophaalt.
  */
 import { vult, vultKort, type Vult } from "../opslag/verloop.js";
+import { noodKort, noodNu, type Nood } from "./noodstand.js";
 import { schijfmeter, type Ruimte } from "../schijfruimte.js";
 import fs from "node:fs";
 import os from "node:os";
@@ -50,7 +51,7 @@ import { haalNieuw } from "../watnieuw/log.js";
 export interface Release { version: string; image: string; caddyImage?: string | null; /** Gevonden op de rustige lijn. */ rustig?: boolean; /** Tot welke versie een cloud terug mag (vorige.ts). */ terug?: string | null; /** Wie deze versie of een oudere draait, werkt zo snel mogelijk bij (bijwerktijd.ts). */ dringend?: string | null; /** Nagekeken (uitgave.ts); null bij een eigen bouw. */ echt?: Echt | null }
 /** Hoe groot een server is, zoals hij het zelf ziet: geheugen en schijf in GB. */
 export interface Maat { cpus: number; ram: number; schijf?: number }
-export interface NodeInfo { version: string; updater: boolean; result: UpdateResult | null; features?: string[]; /** Deze scheidsrechter heeft een eigen sleutel (getuigesleutel.ts). */ eigenSleutel?: boolean; /** Bestanden die deze server nog moet ophalen. */ mist?: number; /** Hij kijkt nog na welke: `mist` is nog te laag. */ telt?: boolean; /** Daarvan nergens te vinden (kwijt.ts). */ kwijt?: number; /** Bestanden die nog alleen op deze server staan (service/eerstekopie.ts). */ alleenHier?: number; maat?: Maat; /** Bytes op de schijf van deze server. */ ruimte?: Ruimte; /** Hoe dicht de server zelf zit (hostlevel.ts). */ dicht?: number | null; /** De gegevens staan in een map met ons eigen slot (cloudinit.ts). */ slot?: boolean; /** "x64" of "arm64". */ soort?: string; /** Bijvoorbeeld "Raspberry Pi 5". */ apparaat?: string; /** Sinds wanneer de machine zelf aan staat (ms). */ aan?: number; /** Wat deze server zelf naging over de versie die hij draait (bewijs.ts). */ echt?: Bewijs; /** false: net gestart, en de database moet nog van de schijf komen (warm.ts). */ warm?: boolean; /** Waar de schijf van deze server vol mee staat, voor Gezondheid (opslag/verloop.ts). */ vult?: Vult }
+export interface NodeInfo { version: string; updater: boolean; result: UpdateResult | null; features?: string[]; /** Deze scheidsrechter heeft een eigen sleutel (getuigesleutel.ts). */ eigenSleutel?: boolean; /** Bestanden die deze server nog moet ophalen. */ mist?: number; /** Hij kijkt nog na welke: `mist` is nog te laag. */ telt?: boolean; /** Daarvan nergens te vinden (kwijt.ts). */ kwijt?: number; /** Bestanden die nog alleen op deze server staan (service/eerstekopie.ts). */ alleenHier?: number; maat?: Maat; /** Bytes op de schijf van deze server. */ ruimte?: Ruimte; /** Hoe dicht de server zelf zit (hostlevel.ts). */ dicht?: number | null; /** De gegevens staan in een map met ons eigen slot (cloudinit.ts). */ slot?: boolean; /** "x64" of "arm64". */ soort?: string; /** Bijvoorbeeld "Raspberry Pi 5". */ apparaat?: string; /** Sinds wanneer de machine zelf aan staat (ms). */ aan?: number; /** Wat deze server zelf naging over de versie die hij draait (bewijs.ts). */ echt?: Bewijs; /** false: net gestart, en de database moet nog van de schijf komen (warm.ts). */ warm?: boolean; /** Waar de schijf van deze server vol mee staat, voor Gezondheid (opslag/verloop.ts). */ vult?: Vult; /** Wat er van de schijf ging omdat die bijna vol was. */ nood?: Nood }
 
 /**
  * Wat deze versie kan, voor de andere servers. "users" = kent de tabel users en de kolom user_id (meerdere gebruikers).
@@ -70,7 +71,7 @@ const file = (name: string) => path.join(config.dataDir, name);
 export function localNodeInfo(): NodeInfo {
   let result: UpdateResult | null = null;
   try { result = JSON.parse(fs.readFileSync(file("update-result.json"), "utf8")); } catch { /* nog geen update gehad */ }
-  return { version: VERSION(), updater: fs.existsSync(file("updater.json")), result, features: FEATURES, maat: maat(), ruimte: schijfmeter.ruimte(config.dataDir) ?? undefined, dicht: hostLevel(), slot: eigenSlot(), soort: process.arch, apparaat: apparaat(), aan: Math.round(Date.now() - os.uptime() * 1000), echt: bewijs(config.dataDir, VERSION()), warm: isWarm(), vult: vult() };
+  return { version: VERSION(), updater: fs.existsSync(file("updater.json")), result, features: FEATURES, maat: maat(), ruimte: schijfmeter.ruimte(config.dataDir) ?? undefined, dicht: hostLevel(), slot: eigenSlot(), soort: process.arch, apparaat: apparaat(), aan: Math.round(Date.now() - os.uptime() * 1000), echt: bewijs(config.dataDir, VERSION()), warm: isWarm(), vult: vult(), nood: noodNu(config.dataDir) };
 }
 
 export function maat(): Maat {
@@ -267,7 +268,7 @@ export async function pollNodeInfo(svc: ClusterService) {
   // Leerden we tijdens het vragen een nieuwe server kennen (leerKennen), dan houden we wat we van hem weten.
   const net = nodeInfos(svc);
   for (const n of svc.nodes("status IN ('syncing','ready')")) if (!next[n.id]?.at && net[n.id]?.at) next[n.id] = net[n.id]!;
-  const strip = (o: Record<string, { version: string; updater: boolean; result: unknown; features?: string[]; maat?: Maat; ruimte?: Ruimte; dicht?: number | null; slot?: boolean; soort?: string; echt?: Bewijs; eigenSleutel?: boolean; vult?: Vult }>) => JSON.stringify(Object.fromEntries(Object.entries(o).map(([k, v]) => [k, [v.version, v.updater, v.result, v.features ?? [], v.maat ?? null, v.ruimte ? Math.round((100 * v.ruimte.vrij) / v.ruimte.totaal) : null, v.dicht ?? null, v.slot ?? null, v.soort ?? null, v.echt ? `${v.echt.versie} ${v.echt.door}` : null, ...(v.eigenSleutel ? [1] : []), ...(v.vult ? [vultKort(v.vult)] : [])]])));
+  const strip = (o: Record<string, { version: string; updater: boolean; result: unknown; features?: string[]; maat?: Maat; ruimte?: Ruimte; dicht?: number | null; slot?: boolean; soort?: string; echt?: Bewijs; eigenSleutel?: boolean; vult?: Vult; nood?: Nood }>) => JSON.stringify(Object.fromEntries(Object.entries(o).map(([k, v]) => [k, [v.version, v.updater, v.result, v.features ?? [], v.maat ?? null, v.ruimte ? Math.round((100 * v.ruimte.vrij) / v.ruimte.totaal) : null, v.dicht ?? null, v.slot ?? null, v.soort ?? null, v.echt ? `${v.echt.versie} ${v.echt.door}` : null, ...(v.eigenSleutel ? [1] : []), ...(v.vult ? [vultKort(v.vult)] : []), ...(v.nood ? [noodKort(v.nood)] : [])]])));
   if (strip(next) !== strip(net)) setSetting(svc, "node_info", next);
   return next;
 }

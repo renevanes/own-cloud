@@ -31,13 +31,13 @@
  "Straatsburg": "Strasbourg",
  "Londen": "London",
  "Public Cloud → Users & Roles → gebruiker met de rol ObjectStore operator → S3-sleutels genereren.": "Public Cloud → Users & Roles → user with the role ObjectStore operator → generate S3 keys.",
- "Prijs niet nagekeken": "Price not checked",
  "Je domein moet bij OVHcloud DNS staan (Web Cloud → Domeinen → DNS-zone). De sleutel heeft GET/POST/DELETE-rechten op /domain/zone/* nodig; daarmee haalt je server ook zelf zijn HTTPS-certificaten.": "Your domain must be at OVHcloud DNS (Web Cloud → Domains → DNS zone). The key needs GET/POST/DELETE permissions on /domain/zone/*; with those your server also gets its own HTTPS certificates.",
  "OVHcloud accepteert deze sleutels niet (controleer de rechten op /domain/zone)": "OVHcloud does not accept these keys (check the permissions on /domain/zone)",
  "dns ovh {\n endpoint ovh-eu\n application_key {0}\n application_secret {1}\n consumer_key {2}\n }": "dns ovh {\n endpoint ovh-eu\n application_key {0}\n application_secret {1}\n consumer_key {2}\n }",
  "onbekend": "unknown",
  "OVHcloud Object Storage": "OVHcloud Object Storage",
  "OVHcloud DNS": "OVHcloud DNS",
+ "Voor opslag in één gebouw": "For storage in one building",
  "object storage": "object storage",
  "De sleutel van je cloud mag je verbruik bij OVHcloud niet lezen. Maak daar nieuwe sleutels met de link bij Aanbieders. Daar staan de juiste rechten al in.": "Your cloud's key may not read your usage at OVHcloud. Create new keys there with the link under Providers. The right permissions are already filled in."
 }

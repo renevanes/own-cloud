@@ -11,6 +11,7 @@
  *
  * Hoe snel dat gaat is een trede van het profiel (afweging.ts, `opslag`), of een eigen keuze per soort gegevens (Keuzes). De database, miniaturen en kleine bestanden doen niet mee.
  */
+import { inEuro, plaats, type Klasse as Lijstklasse } from "./klassen.js";
 import type { StoreConfig } from "./stores.js";
 
 export type Laag = "gewoon" | "zuinig" | "archief";
@@ -82,22 +83,10 @@ export function rijp(t: Tempo, grootte: number, g: Gebruik | undefined, anders: 
   return nu - (g?.laatst ?? anders) >= wachtVoor(t, grootte, g, slim) * 864e5;
 }
 
-interface Klasse { naam: string; /** Euro per GB per maand, of null als we hem niet zeker weten. */ prijs: number | null; regios?: string[]; /** Lezen kost niets, en er is geen minimale tijd of grootte. */ vrij?: true; /** Staat in één gebouw: alleen als het ook in een andere stad staat. */ gebouw?: true }
-/**
- * De klassen per aanbieder. Wie hier niet staat heeft er één (Hetzner, UpCloud) of geeft de andere nog niet vrij (Exoscale, 24-12-2026).
- * Scaleway nagekeken op 31-12-2026: https://www.scaleway.com/en/pricing/storage/ (excl. btw; One Zone € 0,000011 per GB per uur, uit het archief halen € 0,009 per GB) en
- * https://www.scaleway.com/en/docs/object-storage/concepts/ (Glacier alleen in Parijs en Amsterdam). OVHcloud en AWS rekenen ook voor
- * lezen uit de zuinige klasse.
- */
-const KLASSEN: Record<string, Partial<Record<Exclude<Laag, "gewoon">, Klasse>>> = {
-  scaleway: { zuinig: { naam: "ONEZONE_IA", prijs: 0.00803, vrij: true, gebouw: true }, archief: { naam: "GLACIER", prijs: 0.00254, regios: ["nl-ams", "fr-par"] } },
-  ovh: { zuinig: { naam: "STANDARD_IA", prijs: null } },
-  aws: { zuinig: { naam: "STANDARD_IA", prijs: null }, archief: { naam: "GLACIER", prijs: null } },
-};
-
-/** Euro per GB om iets uit het archief te halen, waar we dat zeker weten (Scaleway, nagekeken op 29-12-2026). */
-const TERUG: Record<string, number> = { scaleway: 0.009 };
-export const terugPrijs = (s: Plek) => TERUG[aanbieder(s) ?? ""] ?? null;
+/** Een klasse zoals klassen.ts hem beschrijft, met de prijs van nu. Rekent de aanbieder in dollars, dan zijn `prijs` en `ophalen` onbekend. */
+export type Klasse = Lijstklasse & { /** Lezen kost niets, en er is geen minimale tijd of grootte. */ vrij: boolean };
+/** Euro per GB om iets uit het archief te halen, waar we dat zeker weten. */
+export const terugPrijs = (s: Plek) => klasse(s, "archief")?.ophalen ?? null;
 
 /**
  * Kan een object bij de aanbieder zelf weer naar de gewone klasse? Bij Scaleway niet: een kopie mag alleen naar een koudere klasse. Daar moet de inhoud
@@ -131,12 +120,23 @@ export const zetOpslagPrijzen = (id: string, regio: string, p: Partial<Record<La
 /** Alles vergeten: daarna komt wat er nog geldt er opnieuw in (prijzen.ts). */
 export const wisOpslagPrijzen = () => vanNu.clear();
 export const opslagPrijs = (s: Plek, laag: Laag) => vanNu.get(`${aanbieder(s)}/${s.region ?? ""}`)?.[laag] ?? null;
-export const vastePrijs = (id: string, laag: Exclude<Laag, "gewoon">) => KLASSEN[id]?.[laag]?.prijs ?? null;
+export const vastePrijs = (id: string, laag: Exclude<Laag, "gewoon">) => inEuro(id, laag)?.prijs ?? null;
 
 export function klasse(s: Plek, laag: Laag): Klasse | null {
   if (laag === "gewoon") return null;
-  const k = KLASSEN[aanbieder(s) ?? ""]?.[laag];
-  return k && (!k.regios || k.regios.includes(s.region ?? "")) ? { ...k, prijs: opslagPrijs(s, laag) ?? k.prijs } : null;
+  const p = plaats(aanbieder(s), s.region), k = p?.[laag]; if (!p || !k) return null;
+  const euro = p.munt === "euro";
+  return { ...k, prijs: opslagPrijs(s, laag) ?? (euro ? k.prijs : null), ophalen: euro ? k.ophalen : null, vrij: k.ophalen === 0 && !k.dagen && !k.minstens && !k.zetten && !k.lezen };
+}
+/** De zuinige klasse van deze opslag, als lezen daar geld kost. */
+export const betaaldeKlasse = (s: Plek) => { const k = klasse(s, "zuinig"); return k && !k.vrij ? k : null; };
+
+/** Rekent uit wat een klasse onder de streep doet (klassekosten.ts). */
+export interface Reken {
+  /** Is de zuinige klasse hier voor een bestand van deze grootte echt goedkoper? */
+  loont: (s: Plek, grootte: number, t: Tempo | null) => boolean;
+  /** Euro per GB per maand die het scheelt, of null als we een prijs niet weten. */
+  scheelt: (s: Plek, laag: Exclude<Laag, "gewoon">, grootte: number, t: Tempo | null) => number | null;
 }
 /** Scheelt de zuinige klasse hier zeker geld, zonder dat er iets bij komt? Weten we een van de prijzen niet, dan is het antwoord nee. */
 export function zekerGoedkoper(s: Plek, gewoon: number | null): boolean {
@@ -150,15 +150,16 @@ export function laagVan(naam: string | undefined): Laag {
 
 /**
  * In welke laag een nieuw bestand in een back-up komt. Archief alleen als een andere opslag hetzelfde bestand altijd meteen kan
- * geven: hooguit één back-up staat in het archief, en er is altijd nog een opslag naast.
+ * geven: hooguit één back-up staat in het archief, en er is altijd nog een opslag naast. Naar zuinig alleen als het onder de streep scheelt, behalve als
+ * dat voor deze opslag zo is afgesproken (`zuinig`).
  */
-export function laagBijSchrijven(t: Tempo | null, s: Plek, alle: Plek[], rel: string, grootte: number): Laag {
+export function laagBijSchrijven(t: Tempo | null, s: Plek, alle: Plek[], rel: string, grootte: number, reken?: Reken): Laag {
   const doel = t && t.backup !== "gewoon" ? t.backup : s.zuinig ? "zuinig" : "gewoon";
   if (s.purpose !== "backup" || doel === "gewoon" || alle.length < 2 || grootte < KLASSE_MIN || !doetMee(rel)) return "gewoon";
   if (t?.diep && klasse(s, "archief")) return "archief";
   const eerste = alle.find((x) => x.purpose === "backup" && klasse(x, "archief"));
   if (doel === "archief" && eerste?.name === s.name) return "archief";
-  return klasse(s, "zuinig") ? "zuinig" : "gewoon";
+  return klasse(s, "zuinig") && (s.zuinig || !reken || reken.loont(s, grootte, t)) ? "zuinig" : "gewoon";
 }
 
 export interface Object_ { key: string; size: number; klasse?: string; at?: number }
@@ -185,12 +186,6 @@ export function plekkenVan(lijsten: Lijsten, configs: Map<string, Plek>, rel: st
   });
 }
 
-/** Mag dit bestand van de schijf van de server? Er moeten twee andere kopieën zijn, en minstens één die meteen leest (tenzij iemand zelf diep koos). */
-export function magVanServer(lijsten: Lijsten, rel: string, grootte: number, klein?: number, diep = false) {
-  const k = kopieen(lijsten, rel, grootte, klein);
-  return k.aantal >= 2 && (diep || k.direct >= 1);
-}
-
 /** Wat er verder te weten valt om te kiezen wat er verplaatst. */
 export interface Omstandig {
   nu: number;
@@ -205,11 +200,14 @@ export interface Omstandig {
   nodig?: (rel: string) => boolean;
   /** De zuinige klasse is hier zeker goedkoper (`zekerGoedkoper`). Alleen dan zet de standaard er iets in. */
   goedkoper?: boolean;
+  /** Zonder dit telt elke zuinige klasse als goedkoper. */
+  reken?: Reken;
 }
 /**
  * Welke bestanden in de werkopslag naar een andere klasse moeten. Tempo null: wat zuinig stond gaat terug naar gewoon. Wat in de archiefklasse staat
  * kwam daar door een eigen keuze; is die weg en hoort het bestand er nog, dan moet het eruit. Naar een klasse in één gebouw alleen als er ook een kopie
- * in een andere stad staat. Valt die weg, dan zet de standaard het weer gewoon; een eigen keuze blijft staan.
+ * in een andere stad staat. Valt die weg, dan zet de standaard het weer gewoon; een eigen keuze blijft staan. Naar zuinig gaat alleen wat daar onder de
+ * streep goedkoper is, en waar een minimale tijd geldt pas wat al zo lang in de opslag staat: iets nieuws gaat eerder weer weg.
  */
 export function teVerplaatsen(tempo: TempoVan, s: Plek, lijsten: Lijsten, o: Omstandig): { rel: string; naar: Laag; grootte: number }[] {
   const zuinig = klasse(s, "zuinig"); if (s.purpose !== "replica" || !zuinig) return [];
@@ -225,7 +223,8 @@ export function teVerplaatsen(tempo: TempoVan, s: Plek, lijsten: Lijsten, o: Oms
     if (t === undefined) continue;
     if (!t) { if (laag === "zuinig") terug(); continue; }
     if (t.zonderKosten && laag === "zuinig") { if (zuinig.gebouw && !elders(rel, false)) terug(); continue; }
-    if (laag === doel || !x.at || (t.zonderKosten && !o.goedkoper)) continue;
+    if (laag === doel || !x.at || (t.zonderKosten && (!o.goedkoper || !zuinig.vrij))) continue;
+    if (doel === "zuinig" && (nu - x.at < zuinig.dagen * 864e5 || (o.reken && !o.reken.loont(s, x.size, t)))) continue;
     // De standaard haalt het eerst van de servers. Die kijken dan nog naar de kopie zoals hij al was nagekeken.
     if (!rijp(t, x.size, o.gebruik?.(rel), Math.max(x.at, o.gebruikt(rel) ?? 0), t.zonderKosten ? nu - NOG_EVEN * 864e5 : nu, slim)) continue;
     if (doel === "zuinig" && zuinig.gebouw ? elders(rel, !!t.zonderKosten, x.size) : kopieen(lijsten, rel, x.size).aantal >= 2) uit.push({ rel, naar: doel, grootte: x.size });
@@ -245,17 +244,17 @@ export function telOp(s: Plek, objecten: Iterable<Pick<Object_, "size" | "klasse
 
 /**
  * Waar 100 GB nieuwe bestanden met dit tempo uiteindelijk staat, en wat dat per maand scheelt met de gewone klasse. Null als een prijs
- * onbekend is. Volgt dezelfde regels als het bewaren zelf, dus het belooft niets wat je opslag niet kan.
+ * onbekend is. Volgt dezelfde regels als het bewaren zelf, dus het belooft niets wat je opslag niet kan. Met `reken` telt ook wat lezen kost.
  */
-export function per100(t: Tempo | null, alle: Plek[], gewonePrijs: (naam: string) => number | null): { lagen: Laag[]; scheelt: number | null } {
+export function per100(t: Tempo | null, alle: Plek[], gewonePrijs: (naam: string) => number | null, reken?: Reken): { lagen: Laag[]; scheelt: number | null } {
   const naast = (s: Plek) => (klasse(s, "zuinig")?.gebouw ? alle.some((x) => plekVan(x) !== plekVan(s)) : alle.length > 1);
-  const werk = (s: Plek): Laag => (t && klasse(s, "zuinig") && naast(s) && (!t.zonderKosten || zekerGoedkoper(s, gewonePrijs(s.name))) ? "zuinig" : "gewoon");
-  const lagen = alle.map((s): Laag => (s.purpose === "backup" ? laagBijSchrijven(t, s, alle, "files/x", 1e9) : werk(s)));
+  const werk = (s: Plek): Laag => (t && klasse(s, "zuinig") && naast(s) && (!t.zonderKosten || zekerGoedkoper(s, gewonePrijs(s.name))) && (!reken || reken.loont(s, 1e9, t)) ? "zuinig" : "gewoon");
+  const lagen = alle.map((s): Laag => (s.purpose === "backup" ? laagBijSchrijven(t, s, alle, "files/x", 1e9, reken) : werk(s)));
   let scheelt: number | null = 0;
   alle.forEach((s, i) => {
-    if (lagen[i] === "gewoon") return;
-    const gewoon = gewonePrijs(s.name), nu = klasse(s, lagen[i])?.prijs ?? null;
-    scheelt = scheelt === null || gewoon === null || nu === null ? null : scheelt + (gewoon - nu) * 100;
+    const laag = lagen[i]; if (laag === "gewoon") return;
+    const gewoon = gewonePrijs(s.name), nu = klasse(s, laag)?.prijs ?? null, per = reken ? reken.scheelt(s, laag, 1e9, t) : gewoon === null || nu === null ? null : gewoon - nu;
+    scheelt = scheelt === null || per === null ? null : scheelt + per * 100;
   });
   return { lagen, scheelt };
 }

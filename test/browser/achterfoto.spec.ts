@@ -42,12 +42,13 @@ test.describe("kiezen", () => {
     await context.setOffline(true); expect(await page.evaluate(async () => (await fetch("/beelden/achterfotos/matterhorn-tel.webp")).ok)).toBe(true);
   });
   test("elke stijl doet iets anders met de foto: achter alles, als omslag, donker, in een vak of in één kleur", async ({ page }) => {
-    const hoe: Record<string, unknown> = {}; await dag.zet("thema", { foto: "sherburne" }); await openOp(page, "vandaag");
+    const hoe: Record<string, string[]> = { panorama: ["vol", "heel", "achter"], omslag: ["vol", "deel", "achter"], schemer: ["donker", "deel", "achter"], venster: ["vak", "deel", "vak"], duotoon: ["tint", "deel", "achter"] };
+    expect(STIJLEN.map((s) => s.id).sort()).toEqual(Object.keys(hoe).sort()); await dag.zet("thema", { foto: "sherburne" }); await openOp(page, "vandaag");
     for (const { id } of STIJLEN) {
       await dag.zet("thema", { skin: id }); await page.reload(); await expect(page.locator("html")).toHaveAttribute("data-skin", id); await klaar(page, "sherburne");
-      hoe[id] = await page.evaluate(() => { const f = document.querySelector<HTMLElement>("#achterFoto")!, r = f.getBoundingClientRect(); return [f.dataset.soort, r.height >= innerHeight ? "heel" : "deel", f.parentElement === document.body ? "achter" : "vak"]; });
+      // De opmaak van een nieuwe stijl komt iets na zijn naam binnen; tot dan heeft de foto nog zijn oude maat.
+      await expect.poll(() => page.evaluate(() => { const f = document.querySelector<HTMLElement>("#achterFoto")!, r = f.getBoundingClientRect(); return [f.dataset.soort, r.height >= innerHeight ? "heel" : "deel", f.parentElement === document.body ? "achter" : "vak"]; }), id).toEqual(hoe[id]);
     }
-    expect(hoe).toEqual({ panorama: ["vol", "heel", "achter"], omslag: ["vol", "deel", "achter"], schemer: ["donker", "deel", "achter"], venster: ["vak", "deel", "vak"], duotoon: ["tint", "deel", "achter"] });
     // Van een foto in een vak terug naar een stijl zonder foto, en weer naar een foto achter alles.
     for (const [id, waar] of [["strak", ""], ["venster", "zicht"], ["omslag", "body"]] as const) { await dag.zet("thema", { skin: id }); await page.reload(); if (waar) await klaar(page, "sherburne"); await expect.poll(() => page.evaluate(() => { const f = document.querySelector<HTMLElement>("#achterFoto"); return !f || f.hidden ? "" : f.parentElement!.dataset.stuk ?? f.parentElement!.localName; })).toBe(waar); }
   });

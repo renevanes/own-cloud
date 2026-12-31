@@ -85,6 +85,7 @@ import { toetsRonde } from "./toets/ronde.js";
 import { verbruikRonde } from "./verbruik.js";
 import { meterstand } from "./verkeermeter.js";
 import { verkeerRonde, volgAlles } from "./verkeerstand.js";
+import { regioPrijs } from "./klassen.js";
 import { aanbieder, opslagPrijs } from "./lagen.js";
 import { Elders, type VerdeelStand } from "./verdelen.js";
 import { door } from "../stroom.js";
@@ -729,8 +730,10 @@ export class ClusterService {
   verdeelNu() { this.timers.verdeel = 0; }
   haalOp(rels: string[]) { for (const r of rels) this.fetchQueue.add(r); }
   gewonePrijs(naam: string): number | null {
-    const s = this.cfg.stores.find((x) => x.name === naam) ?? { name: naam, purpose: "replica" as const }, id = storeOfferId(naam, adapters().filter((a) => a.storage).map((a) => a.id)) ?? aanbieder(s);
-    return opslagPrijs(s, "gewoon") ?? ((id && getAdapter(id)?.storage?.pricePerGbMonth) || null);
+    const s = this.cfg.stores.find((x) => x.name === naam) ?? { name: naam, purpose: "replica" as const, region: undefined }, id = storeOfferId(naam, adapters().filter((a) => a.storage).map((a) => a.id)) ?? aanbieder(s);
+    const a = id ? getAdapter(id)?.storage : undefined;
+    // Een plek die de aanbieder zelf niet in zijn lijst heeft (een eigen adres) kan een andere prijs hebben.
+    return opslagPrijs(s, "gewoon") ?? ((a && !a.regions.some((r) => r.id === s.region) && regioPrijs(id!, s.region)) || a?.pricePerGbMonth || null);
   }
 
   blobQueueLength() {

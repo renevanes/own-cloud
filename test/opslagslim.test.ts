@@ -10,7 +10,7 @@ import { pipeline } from "node:stream/promises";
 import Database from "better-sqlite3";
 import { DecryptStream, EncryptStream, encryptedSize } from "../src/cluster/crypto.js";
 import { ingepakt } from "../src/cluster/klein.js";
-import { TEMPO, magVanServer, per100, soortVan, tempoBij, teVerplaatsen, wachtdagen, type Lijsten } from "../src/cluster/lagen.js";
+import { TEMPO, per100, soortVan, tempoBij, teVerplaatsen, wachtdagen, type Lijsten } from "../src/cluster/lagen.js";
 import { S3Store, type StoreConfig } from "../src/cluster/stores.js";
 import { vasteBestanden } from "../src/opslag/vast.js";
 import { fakeS3 } from "./helpers/fake-s3.js";
@@ -55,7 +55,6 @@ test("ingepakt en dan versleuteld: komt precies zo terug, en knoeien valt op", a
   await assert.rejects(door(dicht.subarray(0, dicht.length - 9), new DecryptStream(key)));
   const foto = crypto.randomBytes(2 * MB); fs.writeFileSync(abs, foto); assert.equal(await ingepakt(abs, `files/ab/${sha(foto)}`, foto.length, path.join(base, "tmp")), null, "wat niet kleiner wordt blijft zoals het is");
   assert.equal(await ingepakt(abs, F, foto.length, path.join(base, "tmp")), null);
-  const l: Lijsten = new Map([["a", new Map([[F, { key: F, size: 40 }]])], ["b", new Map([[F, { key: F, size: 100 }]])]]); assert.equal(magVanServer(l, F, 100), false); assert.equal(magVanServer(l, F, 100, 40), true);
 });
 
 test("op een echte server: per soort, per map, ingepakt, en in het scherm te volgen", { timeout: 240_000 }, async (t) => {
