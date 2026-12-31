@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.401",
+    "date": "2026-12-31",
+    "changes": [
+      "Bij Profiel kies je uit zes profielen: Allergoedkoopst, Zuinig, Voordelig met reserve, Goede balans, Extra veilig en Altijd bereikbaar.",
+      "Had je een profiel dat er niet meer is, dan zie je het dichtstbijzijnde. Wat je anders had, staat als aanpassing. Er verhuist niets vanzelf.",
+      "De merken bij wat nieuw is blijven twee weken staan, gerekend vanaf het moment dat jouw cloud of jouw app die versie kreeg. Met Niet meer wijzen, of met de keuze Nieuwe dingen aanwijzen, gaan ze weg. Zet je die keuze weer aan, dan komen de merken terug zolang die twee weken nog lopen. Op Wat is er nieuw kun je de korte lijst later opnieuw zien."
+    ],
+    "plek": [
+      null,
+      "#instellingen/profiel",
+      "#instellingen/watnieuw"
+    ]
+  },
+  {
     "version": "1.400",
     "date": "2026-12-31",
     "changes": [
