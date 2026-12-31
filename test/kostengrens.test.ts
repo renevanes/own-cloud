@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { PROFIELEN, weeg, type Kandidaat, type Staat } from "../src/cluster/afweging.js";
-import { dubbelBetaald, nuDubbel, voorNiets, type Verhuizing } from "../src/cluster/dubbel.js";
+import { dubbelBetaald, dubbelDagen, dubbelStand, nuDubbel, voorNiets, type Verhuizing } from "../src/cluster/dubbel.js";
 import { GEVRAAGD, bovenGrens, kiesGrens, kostenGrens, stelVoor, waaromNietUitgeven } from "../src/kostengrens.js";
 
 const cloud = (o: Record<string, unknown> = {}) => {
@@ -70,6 +70,9 @@ test("oude en nieuwe servers samen: wat dubbel draait is een eenmalig bedrag", (
   assert.deepEqual(dubbelBetaald(w, 2 * DAG), [{ at: 2 * DAG, aanbieder: "a", wat: "verhuizing", bedrag: 2 }]);
   assert.deepEqual(voorNiets(w, 2 * DAG), [{ at: 2 * DAG, aanbieder: "b", wat: "verhuizing", bedrag: 1 }]);
   assert.deepEqual(dubbelBetaald({ ...w, spawn: [] }, DAG), [], "alleen iets weg: niets dubbel");
+  assert.deepEqual(dubbelStand(w, 1, 5 * DAG), { dag: 1, tot: 5 }); assert.deepEqual(dubbelStand(w, 1.2, 5 * DAG), { dag: 1.2, tot: 6 }, "met btw"); assert.equal(dubbelStand({ ...w, spawn: [] }, 1, DAG), null);
+  assert.equal(dubbelStand({ ...w, vorige: [{ nodeId: "oud", provider: "a", bedrag: null }] }, 1, DAG), null, "prijs onbekend"); assert.equal(dubbelStand({ ...w, weg: ["thuis"] }, 1, DAG), null, "een eigen machine kost niets extra");
+  assert.deepEqual([0, 200, 500, 2000].map(dubbelDagen), [2, 2, 3, 9], "een grote cloud doet er langer dan een dag over");
   const svc = (x: Verhuizing | null, state: object) => ({ getSetting: () => JSON.stringify(x), db: { prepare: () => ({ get: () => ({ state: JSON.stringify(state) }) }) } }) as never;
   assert.deepEqual([...nuDubbel(svc(w, { nodeId: "nieuw" }), DAG).weg], ["oud"]);
   assert.deepEqual([...nuDubbel(svc(w, {}), DAG).weg], [], "de nieuwe staat er nog niet");

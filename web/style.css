@@ -703,6 +703,7 @@ dialog::backdrop { background: rgb(8 16 13 / .45); }
 .opslag-servers .kosten-meter { height: 6px; margin: 5px 0 4px; } .opslag-servers small { display: block; color: var(--muted); font-size: 13px; } .opslag-servers .deel { font-variant-numeric: tabular-nums; color: var(--muted); }
 .opslag-uitleg { margin: 0 0 8px; padding-left: 20px; color: var(--muted); font-size: 14px; } .opslag-uitleg li { margin: 4px 0; }
 .opslag-klein { margin: 0 0 12px; } .opslag-klein > summary { padding: 6px 0; color: var(--muted); font-size: 14px; cursor: pointer; }
+.settings-sec .groei { margin: 12px 0; border-radius: var(--radius-s); } .groei p { margin: 0 0 8px; } .groei .row { flex-wrap: wrap; gap: 6px; } .groei .row button { white-space: nowrap; }
 [data-sec="opslaggebruik"] .feature-list { max-width: 720px; }
 [data-sec="opslaggebruik"] .feature-list button.link.grow { min-width: 0; color: var(--text); text-decoration: none; overflow-wrap: anywhere; }
 /* Bewaking en beheer (features/bewaking.js) */
