@@ -24,7 +24,7 @@ export function createFeatures(context) {
   for (const naam of namen) Object.defineProperty(delen, naam, { enumerable: true, get: () => geef(naam) });
   namen.forEach(geef);
   return Object.assign(Object.create(delen), {
-    boot: () => { delen.rechten.begin(); delen.meldingen.aantal(); void delen.chat.begin(); delen.uitbreidingen.bewaar(); delen.telefoonbestand.kijk(); void delen.kastjes.kijk(); return delen.offline.start().catch(() => {}); }, clearOffline: delen.offline.clear,
+    boot: () => { delen.rechten.begin(); delen.meldingen.aantal(); void delen.chat.begin(); delen.uitbreidingen.bewaar(); delen.telefoonbestand.kijk(); void delen.kastjes.kijk(); void delen.watisnieuw.kijk(); return delen.offline.start().catch(() => {}); }, clearOffline: delen.offline.clear,
     /** Klaar zodra elk scherm dat zegt: `instellingen` mag een belofte teruggeven. */
     settings: (naam, blokken = []) => Promise.allSettled(namen.map((n) => gevonden[n].instellingen?.(delen[n], blokken.find((b) => van.get(n).has(b)) ?? naam))),
   });

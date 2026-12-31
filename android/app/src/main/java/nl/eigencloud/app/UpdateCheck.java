@@ -117,7 +117,7 @@ final class UpdateCheck implements Application.ActivityLifecycleCallbacks {
         if (visible.get() == a && a instanceof MainActivity) ((MainActivity) a).updateKlaar(version);
     }
 
-    /** Dialoog met een knop Bijwerken (wat er nieuw is staat er bewust niet bij: dat toont WhatsNew na de update); "Later" vraagt het pas de volgende dag weer. */
+    /** Dialoog met een knop Bijwerken (wat er nieuw is staat er bewust niet bij: dat zie je na de update in je cloud); "Later" vraagt het pas de volgende dag weer. */
     private static void offer(Activity a, String version) {
         if (a.isFinishing() || visible.get() != a) return;
         // In je cloud staat het al onderin beeld, met één knop (web/features/bijwerken.js). Dan geen tweede vraag eroverheen.
