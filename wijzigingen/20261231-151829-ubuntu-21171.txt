@@ -1,0 +1,2 @@
+Bij Opslag en kosten heten de keuzes voor oude bestanden nu Alles bij de hand, Na een jaar, Na drie maanden en Na een maand. Zo heten ze ook bij Profiel.
+Staat vanzelf ruimte maken uit of vraagt je cloud het eerst, dan zie je dat bij Profiel.

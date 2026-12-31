@@ -61,7 +61,7 @@ import { ooitZwakker } from "./toets/log.js";
 import { klasseVoor, toetsKeuze, uitkomsten } from "./toets/score.js";
 import { FEATURES, fetchNodeInfo, maat, nodeInfos, type Maat } from "./updates.js";
 import { plekkenStraks } from "../zekerheid/straks.js";
-import { nuOveral } from "../opslag/vanzelf.js";
+import { leesVanzelf, nuOveral } from "../opslag/vanzelf.js";
 import { runtime } from "./runtime.js";
 import { TELEFOON_FEATURE, telefoonstand } from "./telefoon/leden.js";
 import { OPSLAG_FEATURE, opslagstand } from "./opslagstem/leden.js";
@@ -719,7 +719,7 @@ export function profielRoutes(app: FastifyInstance, kern: () => ClusterService |
       werk: w && { fase: w.fase, sinds: w.sinds, begonnen: w.begonnen, vanzelf: w.vanzelf, groter: !!w.groter, fout: w.fout ?? null, rest: w.fase === "kijk" ? w.voortgang?.rest ?? null : null, dubbel: ["kijk", "weg"].includes(w.fase) ? dubbelStand(w, metBtw(svc)) : null, wacht: w.fase === "kijk" ? await wachtOp(svc, w) : w.fase === "los" ? wachtOpLos(svc, w) : null },
       terug: !!t, terugNiet: t?.niet ?? null, terugOver: t?.over ?? null,
       losgekoppeld: losNu(svc).map((x) => { const id = opslagBij(x.store), a = id ? getAdapter(id) : undefined; return { bedrijf: a?.name ?? (x.store.eigen ? `Eigen machine ${x.store.eigen}` : x.store.name), naam: x.store.eigen ? x.store.name : x.store.bucket ?? x.store.name, url: a?.signupUrl ?? null }; }),
-      verdeling: svc.verdeling, aanbieders: aanbieders(svc),
+      verdeling: svc.verdeling, ruimte: leesVanzelf(svc)?.stand ?? null, aanbieders: aanbieders(svc),
       adresVanzelf: adresVanzelf(svc), adres: await adresBeeld(svc, w), sleutels: new Set(b.lijst.map((k) => k.provider)).size, prijzen: prijsStand(svc),
     };
   });

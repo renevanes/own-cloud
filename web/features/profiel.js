@@ -75,9 +75,10 @@ export function createProfiel({ api, esc, section, me, houdBij }) {
   /** Waar de bestanden nu staan: van de server af, en per opslag in welke klasse. */
   function bestanden() {
     const v = p.verdeling, keuze = p.treden.find((t) => t.id === "opslag")?.opties[oud()] ?? "", uit = `<p><b>${esc(keuze)}</b></p>`;
-    if (!v) return `${uit}<p class="muted">Je cloud kijkt nog waar alles staat. Kom over een paar minuten terug.</p>`;
+    const wacht = p.ruimte === "uit" ? `<p class="note">Vanzelf ruimte maken staat uit. Wat je niet opent, blijft staan waar het staat.</p>` : p.ruimte === "vraag" ? `<p class="note">Je cloud vraagt het eerst, voordat er iets van je servers af gaat.</p>` : "";
+    if (!v) return `${uit}${wacht}<p class="muted">Je cloud kijkt nog waar alles staat. Kom over een paar minuten terug.</p>`;
     const verschil = v.opslag.reduce((a, o) => a + (o.kosten === null || o.zonder === null ? 0 : o.zonder - o.kosten), 0);
-    return `${uit}<ul class="sv-lijst">${v.opslag.map((o) => `<li data-teken="${o.doel === "backup" ? "bewaar" : "opslag"}"><div><span class="sv-naam"><b>${esc(o.naam)}</b><small>${Object.keys(LAAG).filter((l) => o.bytes[l]).map((l) => LAAG[l](gb(o.bytes[l]))).join(", ") || "Nog leeg"}</small></span><span class="sv-merk onbekend">${o.doel === "backup" ? "Back-up" : "Werkopslag"}</span></div></li>`).join("")}</ul>
+    return `${uit}${wacht}<ul class="sv-lijst">${v.opslag.map((o) => `<li data-teken="${o.doel === "backup" ? "bewaar" : "opslag"}"><div><span class="sv-naam"><b>${esc(o.naam)}</b><small>${Object.keys(LAAG).filter((l) => o.bytes[l]).map((l) => LAAG[l](gb(o.bytes[l]))).join(", ") || "Nog leeg"}</small></span><span class="sv-merk onbekend">${o.doel === "backup" ? "Back-up" : "Werkopslag"}</span></div></li>`).join("")}</ul>
       ${v.server.aantal ? `<p>Van je server af: ${v.server.aantal} grote bestanden, samen ${gb(v.server.bytes)}. Open je er een, dan komt hij vanzelf terug.</p>` : ""}
       ${verschil >= 0.01 ? `<p>Dit scheelt ongeveer ${eur(verschil)} per maand aan opslag.</p>` : ""}
       <p class="muted">Per soort gegevens kiezen, prijzen en uitleg: <a href="#instellingen/opslagsoorten">Opslag en kosten</a>.</p>`;
@@ -100,7 +101,7 @@ export function createProfiel({ api, esc, section, me, houdBij }) {
       ${keuzes(p.profielen.filter((x) => !MEER.includes(x.id)))}<details class="fold" data-nofold ${MEER.includes(v?.profiel) ? "open" : ""}><summary>Meer profielen</summary>${keuzes(p.profielen.filter((x) => MEER.includes(x.id)))}</details>
       ${v && p.eisen ? `<h3 data-state="${eisAnders || esc(g.naam)}">Eisen aan aanbieders</h3>${eisen.html(p)}<div class="row wrap"><button type="button" class="ghost" data-eisen ${bezig ? "disabled" : ""}>Eisen aanpassen</button><a href="#instellingen/beoordeling">Alle beoordelingen</a></div>` : ""}
       ${p.aanbieders?.length ? `<h3 data-state="${wie.stand(p.aanbieders)}">Aanbieders</h3>${wie.html(p.aanbieders, bezig)}` : ""}
-      ${v ? `<h3 data-state="${oud() ? "Aan" : "Uit"}">Oude bestanden</h3>${bestanden()}` : ""}
+      ${v ? `<h3 data-state="${p.ruimte === "uit" ? "Uit" : p.ruimte === "vraag" ? "Eerst vragen" : oud() ? "Aan" : "Uit"}">Oude bestanden</h3>${bestanden()}` : ""}
       ${v ? `<h3 data-state="${v.zelf ? "Aan" : "Uit"}">Vanzelf doorvoeren</h3><form id="profielZelf" class="form narrow-form"><label>Hooguit per maand, in euro<input name="max" inputmode="decimal" autocomplete="off" placeholder="Bijvoorbeeld 30" value="${v.max == null ? "" : String(v.max).replace(".", ",")}"><small>Dit is dezelfde grens als bij Kosten, voor alles samen. Het advies blijft eronder. Met Opslaan bevestig je dit bedrag.</small></label>
         <label class="check"><input type="checkbox" name="zelf" ${v.zelf ? "checked" : ""}> Mijn cloud mag het advies zelf uitvoeren</label>
         <p class="muted">Je hoort het een dag van tevoren en kunt het tegenhouden. Er gaat pas een server weg als alles over is en herstellen uit de back-up is getest.</p>
