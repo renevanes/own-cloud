@@ -25,7 +25,7 @@ registreerSoort({ id: "cloud.ruimtevraag", onderdeel: "cloud", naam: "Mag je clo
 export const genoeg = (l: ServerRuimtestand[]) => l.some(({ stand: s }) => !!s?.kan && s.kan.gewoon > 0 && (s.kan.gewoon >= MINSTENS || (!!s.totaal && s.kan.gewoon >= s.totaal * DEEL)));
 export function vraagTekst(l: ServerRuimtestand[]) {
   const mb = Math.round(l.reduce((n, s) => n + (s.stand?.kan?.gewoon ?? 0), 0) / 1e6), wat = mb >= 1000 ? `${Math.round(mb / 1000)} GB` : `${mb} MB`;
-  return { titel: `Je cloud kan ongeveer ${wat} ruimte maken`, tekst: "Op je servers staan grote bestanden die je al lang niet opende. Ze kunnen eraf en blijven versleuteld in je opslag staan, op twee plekken. Er raakt niets kwijt; openen duurt de eerste keer langer. Er gebeurt niets tot je ja zegt." };
+  return { titel: `Je cloud kan ongeveer ${wat} ruimte maken`, tekst: "Op je servers staan grote bestanden die je al lang niet opende. Ze kunnen eraf en blijven versleuteld in je opslag staan, op twee plekken. Er raakt niets kwijt; openen duurt de eerste keer langer. Er gebeurt niets tot je ja zegt, behalve als een server bijna helemaal vol is." };
 }
 
 let loopt = false;

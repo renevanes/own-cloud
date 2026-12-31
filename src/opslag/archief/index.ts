@@ -10,6 +10,7 @@
 import { kijktMee } from "../../bestanden/delen.js";
 import { blocked, fail, getFile, type FileRow } from "../../bestanden/basis.js";
 import { clusterService } from "../../cluster/routes.js";
+import { rekenVan } from "../../cluster/klassekosten.js";
 import { KLASSE_MAX, KLASSE_MIN, SERVER_MIN, klasse, type Laag } from "../../cluster/lagen.js";
 import { noteerKeuze } from "../../cluster/soortenroutes.js";
 import { vergeetVaste } from "../../cluster/verdelen.js";
@@ -19,7 +20,7 @@ import { ernaast } from "../../leesdraad.js";
 import { OWNER_ID } from "../../users.js";
 import { telOpnieuw } from "../gebruik.js";
 import { gearchiveerd, keuzeVoor, type Vast } from "../vast.js";
-import { kanArchief, prijsVan, terugKost } from "./kan.js";
+import { kanArchief, terugKost } from "./kan.js";
 
 export type Door = "zelf" | "voorstel" | "regel";
 export type Wijze = "archief" | "diep";
@@ -56,11 +57,12 @@ export async function alles(user: number, dingen: FileRow[], extra: number[] = [
 
 /** Wat een GB per maand scheelt in deze klasse. Alleen in een werkopslag: in een back-up blijft wat er al staat zoals het is. Null: een prijs is onbekend. */
 export function scheeltPerGb(diep: boolean): number | null {
-  const svc = clusterService(); let som = 0;
+  const svc = clusterService(), reken = svc && rekenVan(svc); let som = 0;
   for (const s of svc?.cfg.stores ?? []) {
     const laag: Laag | null = s.purpose !== "replica" ? null : diep && klasse(s, "archief") ? "archief" : klasse(s, "zuinig") ? "zuinig" : null; if (!laag) continue;
-    const van = prijsVan(svc!, s, "gewoon"), naar = prijsVan(svc!, s, laag); if (van === null || naar === null) return null;
-    som += Math.max(0, van - naar);
+    // Is het onder de streep niet goedkoper, dan gaat er niets heen (klassekosten.ts) en scheelt het ook niets.
+    const per = reken!.scheelt(s, laag, 1e9, null); if (per === null) return null;
+    if (laag === "archief" || reken!.loont(s, 1e9, null)) som += Math.max(0, per);
   }
   return som;
 }

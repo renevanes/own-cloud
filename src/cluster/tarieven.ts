@@ -5,6 +5,8 @@
  * Wat hier niet staat weten we niet, en dan zegt het scherm Kosten dat ook. Een prijs in dollars rekenen we niet om. Waar de aanbieder zelf een
  * prijslijst doorgeeft (Hetzner verkeer, Scaleway opslag) gaat die voor (prijzen.ts).
  */
+import { inEuro } from "./klassen.js";
+
 export interface Verkeer {
   /** Euro per GB boven wat gratis is. 0 = verkeer kost niets extra. null = er is een prijs, maar niet in euro. */
   gb: number | null;
@@ -59,7 +61,7 @@ export const scalewaySchijf = (nu = Date.now()) => (nu < Date.UTC(2026, 11, 31, 
 export const SCALEWAY_ADRES = 0.005 * 730;
 
 /** Uit het archief halen, per GB: dat rekent alleen wie een archief heeft. */
-export const vastOphalen = (id: string): number | null => (id === "scaleway" ? 0.009 : null);
+export const vastOphalen = (id: string): number | null => inEuro(id, "archief")?.ophalen ?? null;
 
 /** Losse onderdelen per maand: een schijf en een kopie per GB, een adres per stuk. `type` is hoe de aanbieder de schijf noemt. */
 const LOS: Record<string, { schijf?: (type: string) => number | undefined; kopie?: number; adres?: number }> = {

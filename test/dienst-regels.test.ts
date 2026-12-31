@@ -13,6 +13,7 @@ const { db, getSetting, setSetting } = await import("../src/db.js");
 const { beleidVan, geldt, registreerInstelling } = await import("../src/beleid/index.js");
 const { kent, pasToe } = await import("../src/beleid/dienst.js");
 const { onderdeelAan, registreerOnderdeel } = await import("../src/gebruik/index.js");
+const { uitPakket } = await import("../src/opslag/vanzelf.js");
 const { ClusterService } = await import("../src/cluster/service.js");
 const { catalogus } = await import("../src/broker/regels/kern.js");
 let app: Awaited<ReturnType<typeof buildApp>>, d: Awaited<ReturnType<typeof proefDienst>>, klant: ReturnType<typeof d.klant>, beheer: string, support: string;
@@ -58,6 +59,13 @@ test("een onderdeel dat niet bij de bundel hoort staat uit, en de klant ziet dat
   await d.ok("PUT", "/v1/admin/regels/bundels/compleet", { zonder: ["proefuren"] }, beheer); await meld(); assert.equal(onderdeelAan("proefuren"), false);
   const info = await d.ok("GET", "/v1/info"); assert.deepEqual(info.bundles.find((b: any) => b.id === "compleet").nietErbij, ["Uren schrijven"]); assert.ok(info.bundles.some((b: any) => b.id !== "compleet" && !b.nietErbij.length));
   await d.ok("PUT", "/v1/admin/regels/bundels/compleet", { zonder: [] }, beheer); await meld(); assert.equal(onderdeelAan("proefuren"), true);
+});
+
+test("vanzelf ruimte maken zet de aanbieder per pakket uit; zonder zijn keuze mag het", async () => {
+  await meld(); assert.equal(uitPakket({ getSetting }), false); assert.ok((await d.ok("GET", "/v1/admin/regels", undefined, beheer)).onderdelen.some((o: any) => o.id === "zelf-ruimte" && o.naam === "Vanzelf ruimte maken"));
+  await d.ok("PUT", "/v1/admin/regels/bundels/ruim", { zonder: ["zelf-ruimte"] }, beheer); await meld(); assert.equal(uitPakket({ getSetting }), false, "een ander pakket");
+  await d.ok("PUT", "/v1/admin/regels/bundels/compleet", { zonder: ["zelf-ruimte"] }, beheer); await meld(); assert.equal(uitPakket({ getSetting }), true);
+  for (const b of ["ruim", "compleet"]) await d.ok("PUT", `/v1/admin/regels/bundels/${b}`, { zonder: [] }, beheer); await meld(); assert.equal(uitPakket({ getSetting }), false);
 });
 
 test("vreemde antwoorden, een oudere Dienst en geen aanbieder meer", async () => {

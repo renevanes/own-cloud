@@ -1,5 +1,32 @@
 [
   {
+    "version": "1.379",
+    "date": "2026-12-31",
+    "changes": [
+      "Heb je je cloud bij een aanbieder, dan maakt je cloud nu ook zelf ruimte op je servers. Je krijgt een week van tevoren bericht en kunt nee zeggen bij Soorten opslag. Je abonnement wordt er niet duurder van.",
+      "Ben je zelf aanbieder, dan kun je dit per bundel uitzetten bij Regels en pakketten."
+    ]
+  },
+  {
+    "version": "1.378",
+    "date": "2026-12-31",
+    "changes": [
+      "Is een server bijna vol, dan haalt je cloud er grote bestanden af die een dag niet open waren. Eerst kijkt hij na of er op twee plekken een goede kopie staat. Dat werkt ook als vanzelf ruimte maken uit staat.",
+      "Bij Soorten opslag en Gezondheid zie je wat er van een volle server af ging, en waarom er soms niets meer af kan.",
+      "Past je cloud na een storing niet terug op de schijf en staat al je opslag op één plek, dan kan hij nu toch veilig ruimte maken. Je ziet daarna welke bestanden van die ene plek afhangen.",
+      "Is de schijf te vol om je gegevens terug te halen, dan zegt je server dat op het adres van je cloud, met wat je kunt doen: een grotere schijf, of je cloud terugzetten op een nieuwe server.",
+      "Google Drive en andere opslag bijhouden kijkt nu ook of het op al je servers past. Is er een bijna vol, dan wacht het ophalen, hoor je welke server het is, en gaat het vanzelf verder zodra er weer ruimte is",
+      "Oude mail ophalen wacht nu ook als een van je servers bijna vol is. Nieuwe mail blijft gewoon binnenkomen"
+    ]
+  },
+  {
+    "version": "1.377",
+    "date": "2026-12-31",
+    "changes": [
+      "Gezondheid voorspelt nu voor elke server wanneer hij vol raakt, en noemt de server die als eerste vol is. Een import telt niet als gewone groei. Wat er nog binnenkomt van een import of van oude mail telt wel mee."
+    ]
+  },
+  {
     "version": "1.376",
     "date": "2026-12-31",
     "changes": [

@@ -55,10 +55,10 @@ test("rekenregels: servers, opslag, onbekend en afronden", () => {
   assert.deepEqual([25, "25,50", " 7.5 ", "0", "-1", "1e3", "abc", "", null].map(costs.parseBudget), [25, 25.5, 7.5, null, null, null, null, null, null]);
 });
 
-test("lijstprijzen: Scaleway nagekeken, de rest onbekend (null)", () => {
+test("lijstprijzen: Scaleway en OVHcloud nagekeken, de rest onbekend (null)", () => {
   const p = Object.fromEntries(storeOffers().map((o) => [o.id, o.pricePerGbMonth]));
-  assert.equal(p.scaleway, 0.01606);
-  for (const id of ["hetzner", "upcloud", "exoscale", "ovh", "aws", "google", "custom"]) assert.equal(p[id], null, id);
+  assert.deepEqual([p.scaleway, p.ovh], [0.01606, 0.00661]);
+  for (const id of ["hetzner", "upcloud", "exoscale", "aws", "google", "custom"]) assert.equal(p[id], null, id);
   assert.deepEqual(storeOffers().find((o) => o.id === "upcloud")!.priceStep, { gb: 250, price: 5 });
 });
 

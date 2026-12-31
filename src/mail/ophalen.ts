@@ -8,6 +8,7 @@ import { bewaarOordeel, naarSpam } from "./spam/nieuw.js";
 import { dicht } from "./spam/stand.js";
 import { noteReply } from "../calendar/gasten.js";
 import { isNotLeader } from "../cluster/fence.js";
+import { eisServersStraks, ServerVol } from "../krapste.js";
 import { storageFull } from "../work.js";
 import { OWNER_ID } from "../users.js";
 
@@ -49,6 +50,8 @@ export interface PullOptions {
   /** Stoppen na deze portie? */
   stop: () => boolean;
   progress?: (done: number, total: number) => void;
+  /** Oude mail wacht omdat een andere server bijna vol is. Nieuwe mail komt gewoon binnen. */
+  wacht?: (zin: string) => void;
   /** Gmail: labels meelezen, en wat daar gearchiveerd is ook hier uit de inbox halen. */
   gmailLabels?: boolean;
   /** Gmail noemt het label van de map die je open hebt niet; dat zetten we er zelf bij. */
@@ -137,6 +140,7 @@ export async function pullBox(client: ImapFlow, o: PullOptions): Promise<void> {
       report();
     }
     while (older.length && !stopped) {
+      try { await eisServersStraks(OWNER_ID, BATCH_BYTES); } catch (e) { if (!(e instanceof ServerVol)) throw e; o.wacht?.(e.message); break; }
       const n = await batch(client, o, older, (uid) => { state.lowUid = uid; }, () => o.save(state), false, true);
       older = older.slice(n);
       report();

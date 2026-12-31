@@ -2,21 +2,20 @@
  * Ruimte maken op de schijf van deze server, met alleen wat zeker weg kan. Van onschuldig naar minder onschuldig, en niet verder dan nodig:
  *  1. klad: halve bestanden en kopieën van iets wat werd afgebroken;
  *  2. opzij gezette databases (orphans/) die in de opslag staan, wijziging voor wijziging na te gaan;
- *  3. grote bestanden die ook op twee andere plekken staan, de langst niet gebruikte eerst. Wie er een opent, krijgt hem uit de opslag.
+ *  3. alleen vóór het terughalen: grote bestanden waarvan de kopieën zijn opgehaald en kloppen (noodherstel.ts). Draait de cloud, dan doet noodruimte.ts dat.
  * Alles waar twijfel over is blijft staan. Dit draait ook vóór het terughalen: laad hier niets wat de database opent.
  */
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { kijkHier, wisHier } from "../ingepakt.js";
+import { kijkHier } from "../ingepakt.js";
 import { schijfmeter } from "../schijfruimte.js";
 import { aaneenTot, listChain, readSegment } from "./backup.js";
 import type { Entry } from "./changelog.js";
-import { encryptedSize } from "./crypto.js";
 import { laatsteWijziging } from "./keuren.js";
-import { SERVER_MIN, doetMee, magVanServer } from "./lagen.js";
+import { SERVER_MIN, doetMee } from "./lagen.js";
+import { ruimVoorHerstel, type Groot } from "./noodherstel.js";
 import type { ObjectStore } from "./stores.js";
-import { Elders, lijsten } from "./verdelen.js";
 
 const UUR = 3600e3, DAG = 24 * UUR;
 const weg = (f: string) => { try { fs.rmSync(f, { recursive: true, force: true }); return true; } catch { return false; } };
@@ -75,36 +74,29 @@ async function staatErin(s: ObjectStore, dbKey: Buffer, e: Entry): Promise<boole
   return zelfde;
 }
 
-/** Grote bestanden van de schijf die ook op twee andere plekken staan, tot er genoeg vrij is. */
-async function ruimBestanden(map: string, stores: ObjectStore[], elders: Elders, genoeg: () => boolean, ongebruikt: number): Promise<number> {
-  const l = await lijsten({ stores }), kan: { rel: string; abs: string; size: number; op: number }[] = [];
-  if (l.size < 2) return 0;
+/** Elk bestand dat groot genoeg is om alleen in de opslag te staan. Een bestand met een tweede naam op de schijf levert geen ruimte op. */
+async function groteBestanden(map: string): Promise<Groot[]> {
+  const uit: Groot[] = [];
   for await (const f of bestanden(map)) {
     const abs = f.replace(/\.gz$/, ""), rel = path.relative(map, abs).split(path.sep).join("/");
     if (f.endsWith(".part") || !doetMee(rel)) continue;
     const h = kijkHier(abs);
-    if (h && h.size >= SERVER_MIN && h.st.nlink === 1) kan.push({ rel, abs, size: h.size, op: Math.max(h.st.atimeMs, h.st.mtimeMs) });
+    if (h && h.size >= SERVER_MIN && h.st.nlink === 1) uit.push({ rel, abs, size: h.size, vrij: h.st.size, op: Math.max(h.st.atimeMs, h.st.mtimeMs) });
   }
-  const klaar: string[] = [];
-  for (const b of kan.sort((a, z) => a.op - z.op)) {
-    if (genoeg() || Date.now() - b.op < ongebruikt) break;
-    if (!magVanServer(l, b.rel, encryptedSize(b.size))) continue;
-    wisHier(b.abs); klaar.push(b.rel);
-  }
-  if (klaar.length) { elders.bewaar(klaar); console.log(`🧹 ${klaar.length} grote bestanden staan nu alleen nog in de opslag`); }
-  return klaar.length;
+  return uit;
 }
 
-export interface Plaats { map: string; stores: ObjectStore[]; dbKey: Buffer; /** Zoveel bytes moeten er vrij zijn. */ doel: number; /** Alleen als de cloud al draait. */ elders?: Elders; /** Ook grote bestanden (stap 3). */ bestanden?: boolean }
+export interface Plaats { map: string; stores: ObjectStore[]; dbKey: Buffer; /** Zoveel bytes moeten er vrij zijn. */ doel: number; /** De cloud draait al: laat staan wat nog bezig kan zijn. */ draait?: boolean;
+  /** Vóór het terughalen ook grote bestanden (stap 3). `stores`: de opslag van nu, zonder die van vroeger. `minstens`: met minder vrij kan het niet. */ herstel?: { stores: ObjectStore[]; key: Buffer; minstens: number } }
 
 /** Geeft terug of er nu genoeg vrij is. */
 export async function maakPlaats(o: Plaats): Promise<boolean> {
-  const genoeg = () => (schijfmeter.ruimte(o.map)?.vrij ?? Infinity) >= o.doel, draait = !!o.elders;
+  const vrij = () => schijfmeter.ruimte(o.map)?.vrij ?? Infinity, genoeg = () => vrij() >= o.doel;
   if (genoeg()) return true;
-  ruimKopieen(o.map, draait ? 6 * UUR : 0);
-  for await (const f of bestanden(o.map)) if (f.endsWith(".part") && oud(f, draait ? DAG : 0)) weg(f);
+  ruimKopieen(o.map, o.draait ? 6 * UUR : 0);
+  for await (const f of bestanden(o.map)) if (f.endsWith(".part") && oud(f, o.draait ? DAG : 0)) weg(f);
   if (!genoeg()) await ruimOpzijGezet(o.map, o.stores, o.dbKey);
-  if (!genoeg() && o.bestanden !== false) await ruimBestanden(o.map, o.stores, o.elders ?? new Elders(o.map), genoeg, draait ? DAG : 0);
+  if (!genoeg() && o.herstel) await ruimVoorHerstel({ map: o.map, stores: o.herstel.stores, key: o.herstel.key, bestanden: await groteBestanden(o.map), tekort: o.doel - vrij(), minstens: o.herstel.minstens - vrij() });
   return genoeg();
 }
 
