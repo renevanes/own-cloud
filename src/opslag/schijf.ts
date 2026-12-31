@@ -10,7 +10,8 @@ import { db } from "../db.js";
 import { staatHier } from "../ingepakt.js";
 import { ernaast } from "../leesdraad.js";
 import { removeUnreferencedFiles } from "../users.js";
-import { laatsteMeting, onthoud } from "./verloop.js";
+import { haaldeBinnen } from "./onderweg.js";
+import { laatsteMeting, onthoud, vorigPunt } from "./verloop.js";
 
 export const ONDERDELEN = ["mail", "bijlagen", "fotos", "videos", "bestanden", "versies", "weg", "kluis", "appbackups", "database", "app", "assistent", "virus", "import", "tijdelijk", "resten", "oud", "overig", "systeem"] as const;
 export type Onderdeel = (typeof ONDERDELEN)[number];
@@ -141,7 +142,7 @@ async function meet(rust?: Rust): Promise<Schijf> {
   let bekend = 0; for (const x of som.values()) bekend += x.bytes;
   som.set("systeem", { bytes: Math.max(0, gebruikt - bekend), aantal: 0 });
   laatste = { totaal, vrij, gebruikt, gespaard, gemeten: now, lang, leeg: leegInDatabase(), delen: ONDERDELEN.flatMap((id) => { const x = som.get(id); return x?.bytes ? [{ id, ...x }] : []; }) };
-  onthoud(laatste);
+  onthoud(laatste, haaldeBinnen(vorigPunt(now) ?? now, now));
   return laatste;
 }
 /** Even bewaard: alles langslopen kost op een volle schijf een paar seconden. */
