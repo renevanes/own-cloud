@@ -14,6 +14,7 @@ async function cloud(page: Page, stand: { v: object | null; gestuurd: object[]; 
   await page.context().route((u) => u.pathname.startsWith("/api/cluster/groeien"), async (x) => {
     const pad = new URL(x.request().url()).pathname;
     if (pad.endsWith("/later")) { stand.v = { ...VOORSTEL, later: Date.now() + 11 * 864e5 }; return x.fulfill({ json: { dagen: 11 } }); }
+    if (pad.endsWith("/tegen")) { stand.v = { ...VOORSTEL, tegen: true, reden: "Je hield dit eerder tegen. Daarom beslis jij.", later: Date.now() + 11 * 864e5 }; return x.fulfill({ json: { dagen: 11 } }); }
     if (pad.endsWith("/doen")) { if (stand.fout) { stand.v = { ...VOORSTEL, keus: { ...KEUS, bedrag: 23 }, extra: 15 }; return x.fulfill({ status: 409, json: { error: stand.fout } }); } stand.gestuurd.push(x.request().postDataJSON()); stand.v = null; return x.fulfill({ json: { ok: true } }); }
     return x.fulfill({ json: { voorstel: stand.v } });
   });
@@ -52,6 +53,16 @@ test("boven je grens: drie keuzes, en een hogere grens koopt niets", async ({ pa
   await knop("Andere mogelijkheden").click(); await dlg.getByRole("button", { name: /Toch een grotere schijf/ }).click(); await expect(dlg).toContainText("Zolang het duurt, betaal je voor allebei."); await dlg.getByRole("button", { name: "Annuleren" }).click(); await vensterDicht(page);
   await knop(/Grens verhogen/).click(); await expect(dlg).toContainText("Je grens gaat van € 30,00 naar € 35,00 per maand. Er wordt nu niets gekocht."); await foto(page, "verhogen"); await dlg.getByRole("button", { name: "Verhogen" }).click();
   await vensterDicht(page); await expect(knop("Doen")).toBeVisible(); await expect(kaart).not.toContainText("Dat is meer dan je grens"); expect(grens).toEqual([{ budget: 35, bevestig: true }]); expect(stand.gestuurd).toEqual([]); expect(errors).toEqual([]);
+});
+
+test("vanzelf: er staat wanneer het begint en wat het samen kost, en Tegenhouden maakt er weer een vraag van", async ({ page }) => {
+  const errors: string[] = [], op = Date.now() + 20 * 3600e3, stand = { v: { ...VOORSTEL, uitgave: { straks: 47, eenmalig: 0 }, vooraf: { op, bedrag: 21 } } as object, gestuurd: [] as object[] }; page.on("pageerror", (e) => errors.push(e.message)); await cloud(page, stand);
+  await page.goto("/#instellingen/opslaggebruik"); const kaart = page.locator('.settings-sec[data-sec="opslaggebruik"] .groei'), dlg = page.locator("dialog[open]"), knop = (naam: string) => kaart.getByRole("button", { name: naam });
+  await expect(kaart).toContainText("Je cloud begint hier vanzelf aan, na"); await expect(kaart).toContainText("Alles samen kost je cloud dan ongeveer € 47,00 per maand."); await foto(page, "vooraf");
+  expect(await schermen(page)).toBeLessThanOrEqual(1.3); expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await knop("Nu al doen").click(); await expect(dlg).toContainText("Zolang het duurt, betaal je voor allebei."); await dlg.getByRole("button", { name: "Annuleren" }).click(); await vensterDicht(page); expect(stand.gestuurd).toEqual([]);
+  await knop("Tegenhouden").click(); await expect(kaart).toContainText("opnieuw of er een grotere schijf mag komen"); await expect(page.locator("body")).toContainText("Tegengehouden. Je cloud vraagt het later opnieuw.");
+  await knop("Nu bekijken").click(); await expect(kaart).toContainText("Je hield dit eerder tegen. Daarom beslis jij."); await expect(knop("Doen")).toBeVisible(); await expect(knop("Tegenhouden")).toHaveCount(0); await foto(page, "tegen"); expect(errors).toEqual([]);
 });
 
 test("bijna geen ruimte: Opslag zegt wat er wacht, en een import die wacht zegt dat ook", async ({ page }) => {
