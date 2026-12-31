@@ -1,4 +1,12 @@
 /* Wat is er nieuw (web/features/watnieuw.js): wat er nu draait, de lijst met versies, en het venster met alles tussen twee versies. */
+/* Na een update: de korte lijst bovenaan Instellingen (web/features/watisnieuw.js). */
+.wn-kort { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 8px; align-items: start; margin: 0 0 12px; padding: 10px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--hoek-vak, 16px); }
+.wn-kort-tik { display: grid; gap: 4px; color: inherit; text-decoration: none; }
+.wn-kort h3 { margin: 0; font-size: 16px; }
+.wn-kort ul { list-style: disc; margin: 0; padding-left: 18px; }
+.wn-kort li { margin: 2px 0; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.wn-kort small { display: block; color: var(--muted); font-size: 13px; }
+.wn-kort > .ghost { min-height: 40px; }
 [data-sec="watnieuw"] .meer-status { margin: 0 0 10px; }
 [data-sec="watnieuw"] > input[type="search"] { width: 100%; max-width: 720px; margin: 10px 0; }
 [data-sec="watnieuw"] > [data-wn="nu"] > .row-actions { margin-top: 12px; }
