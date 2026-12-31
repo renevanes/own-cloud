@@ -444,6 +444,16 @@ Elk profiel is te kiezen vanaf elk ander profiel (`src/cluster/profiel.ts`). Kie
   zonder Doen, en vlak ervoor haalt je cloud de prijs opnieuw op. Een langzamere schijf stelt hij niet voor. Later vraagt hij opnieuw na de helft van de tijd die er nog is, hooguit
   14 dagen. Kost het meer dan de grens, dan zijn er drie keuzes: de grens verhogen met een genoemd bedrag, zuiniger bewaren, of zo laten. Een hogere grens koopt niets; daarna
   staat Doen er. Het voorstel verdwijnt pas als er weer ruimte is voor meer dan 45 dagen.
+- **Vanzelf groter worden** (`src/cluster/groeikeuze.ts`, `groeivanzelf.ts`): de eigenaar kiest bij Opslag en kosten tussen eerst vragen (de standaard), vanzelf en niet doen. Niemand
+  krijgt vanzelf zonder dat hij het zelf koos, en het kan pas met een bevestigde grens. Een dag van tevoren komt er een melding met het nieuwe bedrag; bij Opslag staat
+  Tegenhouden. Na die dag rekent je cloud opnieuw, en is het duurder of anders, dan begint de dag opnieuw. De keuze en de grens leest hij nog eens vlak voor hij begint, en in de opdracht
+  zelf vlak voor er iets besteld wordt (`jobs.ts`, `groei` in de opdracht). Hooguit één verandering per 30 dagen, tenzij de schijf binnen 14 dagen vol is. Het blijft een vraag met de reden erbij
+  als de eigenaar zijn DNS zelf bijhoudt, een prijs niet bekend is, het boven de grens komt (ook met de eenmalige kosten), hij de aanbieder uitsloot, een ander de servers betaalt,
+  of de melding uit staat. Kan de aanbieder het formaat niet leveren, dan kondigt je cloud één keer het volgende aan, en daarna is het een vraag. Terugdraaien zet de keuze terug op
+  eerst vragen. Zelf doorvoeren bij Profiel is een andere vraag, namelijk of je cloud mag verhuizen naar wat bij het profiel past; een volle schijf is daar nooit een reden voor. De twee
+  zetten elkaar niet aan of uit, en terugdraaien zet alleen uit wat de aanpassing deed. Kondigde Profiel al iets aan, dan wacht groter worden daarop. De keuze bij Profiel verandert dus niet, maar het profiel maakt een server die zo groter werd niet uit zichzelf weer kleiner (`plaats_gegroeid`).
+  Kondigde een aanbieder al een hogere prijs aan voor deze of volgende maand, en is de prijslijst nog van vóór die verhoging, dan telt je cloud het hoogste van de twee maanden. Zo koopt hij op de 30e niets dat op de 1e boven de grens komt. Staat de nieuwe prijs al in de lijst, dan komt er niets meer bij.
+  Dit is alleen getest met nagebootste aanbieders, nog niet met echte servers.
 - **Hoe lang overzetten duurt** (`src/cluster/kopieertijd.ts`): zolang er minder bestanden te halen zijn dan ooit eerder, loopt de tijd door. Komt het een dag lang niet verder, dan
   gaat alles terug. Bij Profiel staat hoeveel er nog komt en wat twee servers intussen kosten. Duurt het langer dan een dag, dan krijgt de eigenaar daar één melding over.
 - **DNS die je zelf bijhoudt** (`src/cluster/adreshand.ts`): je cloud kan de regels niet wijzigen, maar wel lezen, bij de nameservers van het domein zelf. Hij laat

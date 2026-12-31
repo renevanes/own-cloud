@@ -8,6 +8,7 @@
  "Dat is meer dan je grens van {0}.": "That is more than your limit of {0}.",
  "Niet van alles is de prijs in euro's bekend. Daarom beslis jij.": "Not everything has a known price in euros, so you decide.",
  "Je hebt je grens per maand nog niet bevestigd. Tot dan beslis jij.": "You haven't confirmed your monthly limit yet. Until then, you decide.",
+ "De aangekondigde prijsverhoging telt daarin mee.": "The announced price rise is included in that.",
  "Deze maand kan je cloud ongeveer {0} kosten, omdat oude en nieuwe servers even naast elkaar draaien.": "This month your cloud may cost about {0}, because old and new servers run side by side for a while.",
  "Je hebt nog geen grens per maand. Daarom beslis jij.": "You don't have a monthly limit yet, so you decide."
 }

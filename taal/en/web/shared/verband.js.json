@@ -67,6 +67,7 @@
  "Wat de assistent klaarzet, zie je in het Ochtendoverzicht. Dat zet je aan of uit bij Indeling.": "What the assistant prepares appears in the Morning overview. You turn that on or off at Layout.",
  "Bij Op de achtergrond kun je importeren even stilzetten.": "At In the background you can pause importing for a while.",
  "Of de virusscanner aanstaat, telt mee bij Compliance.": "Whether the virus scanner is on counts towards Compliance.",
+ "Bij Opslag en kosten kies je wat goedkoper mag staan, en of een grotere server vanzelf mag komen.": "Under Storage and costs you choose what may be stored cheaper, and whether a bigger server may come automatically.",
  "Meekijken is alleen kijken en stopt vanzelf. Met Noodhulp neemt iemand het beheer over.": "Looking along is only looking and stops by itself. With Emergency help someone takes over managing.",
  "Een regel kan een thema voor iedereen vooraf invullen of vastzetten.": "A rule can fill in a theme for everyone in advance, or fix it.",
  "Ging er iets mis in je cloud, dan neemt Probleem doorgeven dat over uit het centrale logboek.": "If something went wrong in your cloud, Report a problem includes it from the central log.",
@@ -252,6 +253,5 @@
  "Het logboek van de cloud zegt wat mensen deden, het centrale logboek wat servers en taken meldden.": "The cloud log says what people did, the central log what servers and tasks reported.",
  "Wat in je Kluis staat, gaat nooit naar nabestaanden.": "What is in your Vault never goes to your next of kin.",
  "Een regel bepaalt of er met andere clouds gedeeld mag worden.": "A rule decides whether sharing with other clouds is allowed.",
- "Je profiel bepaalt hoeveel servers en back-ups je hebt, en in welke steden.": "Your profile decides how many servers and backups you have, and in which cities.",
- "Bij Opslag en kosten kies je wat snel moet blijven en wat goedkoper mag staan.": "In Storage and costs you choose what must stay fast and what can be stored more cheaply."
+ "Je profiel bepaalt hoeveel servers en back-ups je hebt, en in welke steden.": "Your profile decides how many servers and backups you have, and in which cities."
 }
