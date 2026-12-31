@@ -263,6 +263,9 @@ app.post("/__test/kosten", async () => {
     { soort: "server", id: "b", naam: "Hetzner Helsinki", aanbieder: "hetzner", maand: 5, hoe: "prijslijst" },
     { soort: "opslag", id: "c", naam: "Scaleway, Parijs", aanbieder: "scaleway", maand: 5, hoe: "gemeten", bytes: 3e9 },
   ], providers: [{ id: "upcloud", name: "UpCloud", servers: 11.2, storage: 5, verkeer: 1.7, tijdelijk: 0.1, los: 0.88, bytes: 3e9, total: 18, source: "geschat", spent: 4.5, balance: 6 }] });
+  const vandaag = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Amsterdam" });
+  kostenBron.vooruit = () => ({ dagen: 20, dagNu: 0.59, groeiMaand: 1.2, stijgt: 0.4 });
+  kostenBron.dagen = (soort, id) => (soort === "server" && id === "a" ? [{ dag: vandaag, bedrag: 0.2, maand: 6.2 }] : []);
   return { ok: true };
 });
 // Bewaking: een dag en een maand aan metingen, met onderbrekingen, en een herstart die alleen telt.

@@ -49,7 +49,13 @@ export const kostenBron: {
   maanden?: () => Maandverbruik[];
   /** Verbruik, tegoed en uitleg bij één aanbieder. */
   rekening?: (id: string) => AanbiederRekening | null;
+  /** Wat er nodig is om vooruit te kijken. Bedragen zonder btw. */
+  vooruit?: () => VooruitFeiten;
+  /** De dagen van één server of opslagplek, zonder btw. */
+  dagen?: (soort: string, id: string) => { dag: string; bedrag: number | null; maand: number | null }[];
 } = {};
+
+export interface VooruitFeiten { dagen: number; dagNu: number | null; groeiMaand: number | null; stijgt: number }
 
 export const BIJNA = 0.8, KEEP_MONTHS = 24, MAX_ITEMS = 30;
 const DAGEN_LET_OP = 14, DAGEN_BIJNA_OP = 4;
@@ -154,6 +160,33 @@ export function kostenBeeld(o: Overzicht, stand: Stand | null) {
   else onbekend.push({ wat: "Wat je echt betaalde is nog niet bekend.", doen: "Je facturen komen uit je mail, als je dat toestaat." });
   const leidt = o.verbruikt !== null && r2(o.verbruikt + o.vast) > o.geschat;
   return { gaatKosten: o.bedrag, alGebruikt: o.totNu === null ? null : r2(o.totNu + o.vast), alGebruiktGeschat: o.totNuGeschat, leidt, soorten, onbekend };
+}
+
+/** Dag van de maand in Nederland, en hoeveel dagen die maand heeft. */
+export function maandDagen(nu = Date.now()) {
+  const dag = new Date(nu).toLocaleDateString("sv-SE", { timeZone: "Europe/Amsterdam" });
+  const [jaar, maand, d] = dag.split("-").map(Number);
+  return { dag: d, inMaand: new Date(Date.UTC(jaar, maand, 0)).getUTCDate() };
+}
+
+/**
+ * Einde van deze maand, en volgende maand als van en tot. Het bedrag bovenaan blijft wat deze maand gaat kosten.
+ * Minder dan 3 dagen: nog te kort, zonder groei. Tot 2 weken: alleen het einde van deze maand. Daarna volgende maand.
+ * Groei uit de laatste twee weken telt als twee weken gegevens.
+ */
+export function vooruitBeeld(o: Overzicht, feiten: VooruitFeiten | null, nu = Date.now()) {
+  const keer = 1 + (o.btw ?? 0) / 100, { dag, inMaand } = maandDagen(nu), rest = inMaand - dag;
+  const dagNu = feiten?.dagNu != null ? feiten.dagNu * keer : (o.geschat - o.vast) / inMaand;
+  const al = o.totNu === null ? null : r2(o.totNu + o.vast);
+  const eindeMaand = al === null ? o.bedrag : r2(Math.max(al, al + rest * dagNu));
+  const dagen = feiten?.dagen ?? 0, groeiBekend = feiten?.groeiMaand != null;
+  const kort = dagen < 3 && !groeiBekend;
+  const volgende = !kort && (dagen >= 14 || groeiBekend);
+  const tijdelijk = o.aanbieders.reduce((a, p) => a + (p.tijdelijk ?? 0), 0);
+  const van = r2(Math.max(0, o.geschat - tijdelijk + (kort ? 0 : feiten?.stijgt ?? 0) * keer));
+  const tot = r2(van + (volgende && feiten?.groeiMaand != null ? feiten.groeiMaand * keer : 0));
+  const vooruitTekst = kort ? "Nog te kort bezig. Alleen wat het nu kost." : volgende ? null : "Volgende maand zie je als er twee weken gegevens zijn.";
+  return { eindeMaand, volgendeVan: volgende ? van : null, volgendeTot: volgende ? tot : null, vooruitTekst };
 }
 
 /** Het bedrag van de hele cloud, zoals Kosten het toont. Opslag en kosten en Profiel lezen hetzelfde. */
@@ -277,7 +310,7 @@ export function kostenRoutes(app: FastifyInstance) {
     const id = uid(req), eigenaar = heeftRecht(id, "kosten");
     if (!eigenaar && !gebruikersZien()) return { eigenaar, zichtbaar: false };
     const standNu = await stand(eigenaar && req.query.vers === "1"), o = overzicht(standNu);
-    if (eigenaar) return { eigenaar, zichtbaar: true, ...o, ...kostenBeeld(o, standNu), grens: { ...grensBeeld(o), jij: id === OWNER_ID }, gebruikersZien: gebruikersZien(), cluster: runtime.enabled, maanden: maanden() };
+    if (eigenaar) return { eigenaar, zichtbaar: true, ...o, ...kostenBeeld(o, standNu), ...vooruitBeeld(o, kostenBron.vooruit?.() ?? null), grens: { ...grensBeeld(o), jij: id === OWNER_ID }, gebruikersZien: gebruikersZien(), cluster: runtime.enabled, maanden: maanden() };
     const u = o.gebruikers.find((x) => x.id === id);
     return { eigenaar, zichtbaar: !!u, maand: o.maand, compleet: o.compleet, ...(u ? { bedrag: u.totaal, vast: u.vast, opslag: u.opslag, bytes: u.bytes, budget: u.budget, niveau: u.niveau } : {}),
       maanden: geschiedenis().filter(([, m]) => m.users[id] !== undefined).map(([maand, m]) => ({ maand, bedrag: m.total ? r2((m.users[id] * metBtw(m)) / m.total) : m.users[id] })) };
@@ -286,6 +319,14 @@ export function kostenRoutes(app: FastifyInstance) {
   /** Eén aanbieder: wat er per maand verbruikt is en waaraan, het tegoed, en waarom iets er niet bij staat. */
   app.get<{ Params: { id: string } }>("/api/kosten/aanbieders/:id", { preHandler: requireRecht("kosten"), schema: { params: object({ id: string(80) }, ["id"]) } }, async (req, reply) =>
     kostenBron.rekening?.(req.params.id) ?? reply.code(404).send({ error: "Van deze aanbieder is nog niets bekend." }));
+
+  /** De dagen van één server of opslagplek. */
+  app.get<{ Params: { soort: string; id: string } }>("/api/kosten/dagen/:soort/:id", { preHandler: requireRecht("kosten"), schema: { params: object({ soort: { type: "string", enum: ["server", "opslag"] }, id: string(80) }, ["soort", "id"]) } }, async (req, reply) => {
+    const dagen = kostenBron.dagen?.(req.params.soort, req.params.id) ?? [];
+    if (!dagen.length) return reply.code(404).send({ error: "Van deze plek zijn de dagen nog niet bekend." });
+    const keer = 1 + (btwProcent() ?? 0) / 100, met = (n: number | null) => (n === null ? null : r2(n * keer));
+    return { dagen: dagen.map((d) => ({ dag: d.dag, bedrag: met(d.bedrag), maand: met(d.maand) })) };
+  });
 
   app.put<{ Body: { budget?: number | null; bevestig?: boolean; btw?: number | null; posten?: Post[]; gebruikersZien?: boolean; schijfGezien?: boolean } }>("/api/kosten", {
     preHandler: requireRecht("kosten"),

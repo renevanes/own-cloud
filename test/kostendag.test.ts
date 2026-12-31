@@ -11,7 +11,7 @@ await import("../src/server.js");
 const { db } = await import("../src/db.js");
 const { default: Database } = await import("better-sqlite3");
 const { ClusterService } = await import("../src/cluster/service.js");
-const { bewaarDag, dagVan, opslagMaand } = await import("../src/cluster/kostendag.js");
+const { bewaarDag, dagSom, dagVan, dagenBewaard, dagenVan, opslagMaand } = await import("../src/cluster/kostendag.js");
 const { default: prijstabellen } = await import("../src/migraties/202612271633-prijzen.js");
 const { default: netverkeer } = await import("../src/migraties/202612290053-netverkeer.js");
 const { default: onderdelen } = await import("../src/migraties/202612291015-onderdelen.js");
@@ -64,6 +64,9 @@ test("na het bijwerken staat per server en opslagplek wat die dag kost", async (
   const opnieuw = await fake.refreshCosts();
   assert.equal((mem.prepare("SELECT COUNT(*) AS n FROM cost_dagen").get() as { n: number }).n, 2, "dezelfde dag blijft één regel per server en plek");
   assert.equal(opnieuw.providers[0].servers, server.maand);
+  assert.equal(dagenBewaard(mem), 1);
+  assert.ok((dagSom(mem) ?? 0) > 0);
+  assert.equal(dagenVan(mem, "server", "n2")[0]?.dag, dag);
 });
 
 test("een nagebootste cloud zonder eigen server laat het bijwerken van de kosten gewoon doorgaan", async () => {

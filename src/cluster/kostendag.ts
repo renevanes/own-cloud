@@ -1,5 +1,5 @@
 /**
- * Elke dag bewaren wat elke server en elke opslagplek kost. Het scherm laat dit nog niet zien; de geschiedenis begint wel.
+ * Elke dag bewaren wat elke server en elke opslagplek kost. Kosten laat de dagen zien.
  * Bedragen zijn zonder btw, zoals de rest van de kosten. Een dag is een dag in Nederland.
  */
 import { KEEP_MONTHS } from "../kosten.js";
@@ -62,4 +62,29 @@ export function bewaarDag(cluster: ClusterService, servers: { id: string; provid
     cluster.db!.prepare("DELETE FROM cost_dagen WHERE dag < ?").run(grens);
   });
   try { schrijf(); } catch (e) { if (!isNotLeader(e)) throw e; }
+}
+
+type Db = NonNullable<ClusterService["db"]>;
+const heeftDagen = (db: Db | undefined) => !!db?.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'cost_dagen'").get();
+
+/** Hoeveel dagen er al bewaard zijn. */
+export function dagenBewaard(db: Db | undefined): number {
+  if (!heeftDagen(db)) return 0;
+  return (db!.prepare("SELECT COUNT(DISTINCT dag) AS n FROM cost_dagen").get() as { n: number }).n;
+}
+
+/** Wat de laatste bewaarde dag samen kostte, zonder btw. Null als van een deel de prijs ontbreekt. */
+export function dagSom(db: Db | undefined): number | null {
+  if (!heeftDagen(db)) return null;
+  const dag = (db!.prepare("SELECT MAX(dag) AS dag FROM cost_dagen").get() as { dag: string | null }).dag;
+  if (!dag) return null;
+  const rijen = db!.prepare("SELECT bedrag FROM cost_dagen WHERE dag = ?").all(dag) as { bedrag: number | null }[];
+  if (!rijen.length || rijen.some((r) => r.bedrag === null)) return null;
+  return rijen.reduce((a, r) => a + r.bedrag!, 0);
+}
+
+/** De dagen van één server of opslagplek, nieuwste eerst. */
+export function dagenVan(db: Db | undefined, soort: string, id: string): { dag: string; bedrag: number | null; maand: number | null }[] {
+  if (!heeftDagen(db)) return [];
+  return db!.prepare("SELECT dag, bedrag, maand FROM cost_dagen WHERE soort = ? AND id = ? ORDER BY dag DESC LIMIT 62").all(soort, id) as { dag: string; bedrag: number | null; maand: number | null }[];
 }
