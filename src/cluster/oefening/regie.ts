@@ -28,7 +28,7 @@ import { imageSource } from "../jobs.js";
 import { place } from "../places.js";
 import { misZin } from "../recovery.js";
 import { lijst, prijsBij, serverPrijs } from "../prijzen.js";
-import { schijfNu } from "../profiel.js";
+import { schijfNu } from "../schijfnodig.js";
 import type { ServerInfo } from "../providers.js";
 import { schijfBij } from "../schijfmaat.js";
 import type { ClusterService } from "../service.js";

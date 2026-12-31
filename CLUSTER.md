@@ -428,6 +428,10 @@ Elk profiel is te kiezen vanaf elk ander profiel (`src/cluster/profiel.ts`). Kie
 
 - **Kleiner**: met "Kleinere servers" (standaard bij Allergoedkoopst, Zuinig en Voordelig) mag het advies een server kiezen met minder geheugen dan nu. Er past
   altijd in wat je cloud de laatste twee dagen gebruikte met een derde erbij, en wat de assistent op de server nodig heeft; nooit minder dan 2 GB.
+- **De schijf** (`src/cluster/schijfnodig.ts`): een nieuwe server krijgt de goedkoopste schijf waar alles op past, met wat er in 90 dagen bij komt en 20% vrij. Je cloud telt wat
+  een nieuwe server zou ophalen: grote oude bestanden met twee bewezen kopieën in de opslag niet, de rest wel, ook wat eerder van de schijf ging omdat die vol raakte. Dat gebeurt op de
+  achtergrond, hooguit eens per 6 uur; tot het klaar is telt wat er nu op de hoofdserver staat. Past zo'n server niet bij de keuzes, dan staat er een bij waar het nu op past, met de
+  waarschuwing dat hij eerder vol raakt, en dan gaat het niet vanzelf. Een server die er al staat wordt hier niet om vervangen.
 - **DNS die je zelf bijhoudt** (`src/cluster/adreshand.ts`): je cloud kan de regels niet wijzigen, maar wel lezen, bij de nameservers van het domein zelf. Hij laat
   de nieuwe server eerst alles ophalen en een certificaat halen, zegt dan welk adres erbij en weg moet, en wacht (hooguit 14 dagen) tot het klopt. Daarna wacht hij
   tot niemand het oude antwoord nog bewaart (de ttl, minstens een half uur), test het herstellen, en haalt pas dan de oude server weg. Een regel naar een server

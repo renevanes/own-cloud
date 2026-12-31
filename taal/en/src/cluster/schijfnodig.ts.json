@@ -1,0 +1,7 @@
+{
+ "Je cloud rekende uit dat een schijf van {0} GB genoeg is. Daar past alles op, met 20% vrij. Hoe hard je cloud groeit is nog niet bekend.": "Your cloud worked out that a {0} GB disk is enough. It holds everything, with 20% free. How fast your cloud grows is not known yet.",
+ "Je nieuwe server raakt waarschijnlijk binnen drie maanden vol. Daarom beslis jij.": "Your new server will probably be full within three months. That is why you decide.",
+ "Je cloud heeft een schijf van minstens {0} GB nodig. Zo'n server is er niet bij {1}.": "Your cloud needs a disk of at least {0} GB. There is no server like that at {1}.",
+ "Je cloud rekende uit dat een schijf van {0} GB genoeg is. Daar past alles op, met wat er in drie maanden bij komt en 20% vrij.": "Your cloud worked out that a {0} GB disk is enough. It holds everything, plus what is added in three months, with 20% free.",
+ "Met wat er de komende drie maanden bij komt heb je een schijf van ongeveer {0} GB nodig. Zo'n server past niet bij je keuzes, dus deze raakt eerder vol.": "With what will be added in the next three months, you need a disk of about {0} GB. A server like that doesn't fit your choices, so this one fills up sooner."
+}
