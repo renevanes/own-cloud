@@ -43,15 +43,15 @@ export const zetVanzelf = (svc: Pick<ClusterService, "setSettingRaw">, v: Vanzel
 export const vanzelfStand = (svc: Pick<ClusterService, "cfg" | "getSetting">) => { const v = leesVanzelf(svc), reden = waaromNiet(svc); return { stand: v?.stand ?? null, vanaf: v?.stand === "aan" ? v.vanaf : null, bezig: vanzelfNu(svc), telt: open(svc), kan: !reden || reden === "prijs", reden }; };
 
 registreerSoort({ id: "cloud.verplaatsen", onderdeel: "cloud", naam: "Je cloud maakt zelf ruimte", uitleg: "Vooraf, voordat grote oude bestanden voor het eerst van je servers af gaan.", eigenaar: true,
-  doen: ["Vind je het goed, dan hoef je niets te doen.", "Wil je het niet? Open Soorten opslag en kies Niet doen.", "Per soort kiezen kan daar ook. Voor één map of bestand doe je dat bij Bestanden."], knop: "Naar Soorten opslag", naar: "instellingen/opslagsoorten",
-  nu: () => { const v = leesVanzelf({ getSetting }); return v?.stand === "uit" ? { klaar: true, tekst: "Je zette dit uit. Je cloud maakt niet zelf ruimte." } : v?.stand === "vraag" ? { klaar: true, tekst: "Je cloud vraagt het voortaan eerst." } : v && v.vanaf <= Date.now() ? { klaar: true, tekst: "Dit is begonnen. Uitzetten kan altijd bij Soorten opslag." } : null; } });
+  doen: ["Vind je het goed, dan hoef je niets te doen.", "Wil je het niet? Open Opslag en kosten en kies Niet doen.", "Per soort kiezen kan daar ook. Voor één map of bestand doe je dat bij Bestanden."], knop: "Naar Opslag en kosten", naar: "instellingen/opslagsoorten",
+  nu: () => { const v = leesVanzelf({ getSetting }); return v?.stand === "uit" ? { klaar: true, tekst: "Je zette dit uit. Je cloud maakt niet zelf ruimte." } : v?.stand === "vraag" ? { klaar: true, tekst: "Je cloud vraagt het voortaan eerst." } : v && v.vanaf <= Date.now() ? { klaar: true, tekst: "Dit is begonnen. Uitzetten kan altijd bij Opslag en kosten." } : null; } });
 
 const giga = (b: number) => Math.round(b / 1e9);
 export function bericht(vanaf: number, bytes: number) {
   const dag = new Date(vanaf).toLocaleDateString("nl-NL", { day: "numeric", month: "long", timeZone: "Europe/Amsterdam" });
   return { titel: `Je cloud maakt vanaf ${dag} zelf ruimte`,
     tekst: "Grote bestanden die je drie maanden niet opende, gaan dan van je servers af, en eerder als een server bijna vol is. Ze blijven versleuteld in je opslag staan, op twee plekken. Er raakt niets kwijt. Openen kan gewoon, maar duurt de eerste keer langer. Je opslag wordt per maand niet duurder; ophalen kan bij sommige aanbieders iets kosten."
-      + (giga(bytes) ? ` Nu zou dit ongeveer ${giga(bytes)} GB vrijmaken.` : "") + " Wil je dit niet? Tik op Soorten opslag en kies Niet doen." };
+      + (giga(bytes) ? ` Nu zou dit ongeveer ${giga(bytes)} GB vrijmaken.` : "") + " Wil je dit niet? Tik op Opslag en kosten en kies Niet doen." };
 }
 
 /** Waar aan te zien is hoe lang deze cloud al bestaat. De eigenaar zelf staat niet bij users, en servers worden vervangen: daarom meer dan één plek. */

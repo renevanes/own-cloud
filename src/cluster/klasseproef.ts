@@ -1,7 +1,7 @@
 /**
  * Voordat er voor het eerst bestanden van mensen naar de goedkope klasse van een opslag gaan, doet je cloud het voor met een klein eigen bestand: erin,
  * naar de goedkope klasse, terug naar gewoon, en weer weg. Na elke stap kijkt hij of de klasse en de inhoud kloppen. Lukt er iets niet, dan blijft alles
- * in de gewone klasse staan, zegt Soorten opslag waarom, en volgt er een dag later een nieuwe poging.
+ * in de gewone klasse staan, zegt Opslag en kosten waarom, en volgt er een dag later een nieuwe poging.
  */
 import crypto from "node:crypto";
 import { kanWarmer, klasse, laagVan } from "./lagen.js";

@@ -17,7 +17,9 @@ import { haalEnVergelijk, hierGoed } from "./bestandproef.js";
 import { leesKosten, rekenVan } from "./klassekosten.js";
 import { goedkoopWerkt } from "./klasseproef.js";
 import { nakijker, staatErNog } from "./goedekopie.js";
-import { NOG_EVEN, SERVER_MIN, SOORTEN, STANDAARD, TEMPO, kanWarmer, klasse, laagVan, plekkenVan, rijp, soortVan, telOp, tempoBij, teVerplaatsen, zekerGoedkoper, type Gebruik, type Keuzes, type Laag, type Lijsten, type Soort, type Tempo, type TempoVan } from "./lagen.js";
+import { metArchief, opslagTrede, tempoVanTrede } from "./opslagprofiel.js";
+import { scheeltPerProfiel } from "./opslagprofielkosten.js";
+import { NOG_EVEN, SERVER_MIN, SOORTEN, STANDAARD, kanWarmer, klasse, laagVan, plekkenVan, rijp, soortVan, telOp, tempoBij, teVerplaatsen, zekerGoedkoper, type Gebruik, type Keuzes, type Laag, type Lijsten, type Soort, type Tempo, type TempoVan } from "./lagen.js";
 import type { ClusterService } from "./service.js";
 import { InArchief, type ObjectStore } from "./stores.js";
 import { verwijzing } from "./verwijzingen.js";
@@ -34,8 +36,7 @@ const lees = <T>(svc: Instellingen, key: string): T | null => { try { return JSO
 export const keuzes = (svc: Instellingen) => lees<Partial<Keuzes>>(svc, "opslag_soorten");
 /** Wat het profiel zegt. null: alles direct bij de hand. undefined: er is geen profiel gekozen. */
 export function profielTempo(svc: Instellingen): Tempo | null | undefined {
-  const v = lees<{ opslag?: number }>(svc, "plaats_voorkeur");
-  return v ? TEMPO[v.opslag ?? 0] ?? null : undefined;
+  const n = opslagTrede(svc); return n === undefined ? undefined : tempoVanTrede(n, metArchief(svc));
 }
 /** Met één back-up blijft alles op de server: anders is er van een oud bestand nog maar één kopie. */
 export const eenKopie = (svc: Instellingen) => lees<{ kopie?: number }>(svc, "plaats_voorkeur")?.kopie === 0;
@@ -57,7 +58,7 @@ export function kennis(svc: Pick<ClusterService, "db">) {
     klein: new Map(heeft(db, "opslag_klein") ? db.prepare("SELECT rel, bytes FROM opslag_klein").raw().all() as [string, number][] : []),
   };
 }
-interface Vraag { /** Voor de schijf van deze server, die misschien niet meedoet. */ hier?: boolean; /** Wat zou er gelden als het vanzelf ging? */ alsof?: boolean }
+interface Vraag { /** Voor de schijf van deze server, die misschien niet meedoet. */ hier?: boolean; /** Wat zou er gelden als het vanzelf ging? */ alsof?: boolean; /** Alsof dit profiel gekozen was. */ profiel?: Tempo | null }
 /** Wat geldt voor alles waar niemand zelf iets voor koos. De server gaat voor de hoofdschakelaar, die voor het profiel, en dat voor de standaard. */
 function restVan(svc: Instellingen, p: Tempo | null | undefined, k: unknown, o: Vraag): Tempo | null | undefined {
   if (o.hier && !doetServerMee(svc, svc.self?.id)) return null;
@@ -73,7 +74,7 @@ function restVan(svc: Instellingen, p: Tempo | null | undefined, k: unknown, o: 
  * (`restVan`). undefined laat alles zoals het is: uit haalt dus niets terug. null: direct bij de hand, dus wat weg is komt terug.
  */
 export function tempo(svc: Instellingen & Partial<Pick<ClusterService, "db">>, zelf = vasteVan(svc), o: Vraag = {}): TempoVan {
-  const p = profielTempo(svc), k = keuzes(svc), een = eenKopie(svc), rest = restVan(svc, p, k, o);
+  const p = o.profiel !== undefined ? o.profiel : profielTempo(svc), k = keuzes(svc), een = eenKopie(svc), rest = restVan(svc, p, k, o);
   if (p === undefined && !k && !zelf.size && rest === undefined) return () => undefined;
   return (rel) => {
     const s = soortVan(rel), v = zelf.get(rel);
@@ -136,7 +137,7 @@ export class Elders {
 }
 
 export interface OpslagStand { naam: string; doel: "replica" | "backup"; bytes: Record<Laag, number>; kosten: number | null; zonder: number | null; /** Per soort gegevens wat er in welke laag staat. */ soorten: Record<Soort, Record<Laag, number>> }
-export interface VerdeelStand { at: number; server: { bytes: number; aantal: number }; opslag: OpslagStand[] }
+export interface VerdeelStand { at: number; server: { bytes: number; aantal: number }; opslag: OpslagStand[]; /** Wat de opslag per maand scheelt met elk profiel (opslagprofielkosten.ts). */ profielen?: Record<number, number | null> }
 
 const schijf = (dir: string) => { try { const s = fs.statfsSync(dir); return { totaal: s.blocks * s.bsize, vrij: s.bavail * s.bsize }; } catch { return null; } };
 
@@ -318,7 +319,7 @@ export async function verdeelRonde(svc: ClusterService, nu = Date.now(), rust?: 
   }
   let bytes = 0;
   for (const rel of svc.elders.lijst) bytes += Math.max(0, ...[...l.values()].map((x) => x.get(rel)?.size ?? 0));
-  return { meer, stand: { at: nu, server: { bytes, aantal: svc.elders.lijst.length }, opslag: svc.stores.map((s) => ({ naam: s.name, doel: s.purpose, ...metLezen(svc, s, telOp(s.config, l.get(s.name)!.values(), s.config.eigen ? 0 : svc.gewonePrijs(s.name))), soorten: perSoort(l.get(s.name)!) })) } };
+  return { meer, stand: { at: nu, server: { bytes, aantal: svc.elders.lijst.length }, opslag: svc.stores.map((s) => ({ naam: s.name, doel: s.purpose, ...metLezen(svc, s, telOp(s.config, l.get(s.name)!.values(), s.config.eigen ? 0 : svc.gewonePrijs(s.name))), soorten: perSoort(l.get(s.name)!) })), ...(leider ? { profielen: await scheeltPerProfiel(svc, l, (p) => tempo(svc, zelf, { alsof: true, profiel: p }), weet.gebruik, nu) } : {}) } };
 }
 
 /** Wat van een gewist bestand is, hoeven we niet te onthouden. */

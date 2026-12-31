@@ -1,4 +1,4 @@
-/** Zelf ruimte maken: het bericht vooraf, en op het scherm Soorten opslag kiezen wanneer (vanzelf, eerst vragen, niet), nu, en per server. */
+/** Zelf ruimte maken: het bericht vooraf, en op het scherm Opslag en kosten kiezen wanneer (vanzelf, eerst vragen, niet), nu, en per server. */
 import { expect, test, type Page } from "@playwright/test";
 import { volgLaden } from "../helpers/kaders.js";
 import { naarRust, openOp, past } from "./toestel.js";
@@ -42,7 +42,7 @@ test("het bericht zegt wat er verandert en brengt je naar het scherm waar je nee
   await page.locator("#meldingList .file-row", { hasText: "zelf ruimte" }).click(); await expect(venster).toBeVisible();
   for (const zin of ["Er raakt niets kwijt", "duurt de eerste keer langer", "ongeveer 38 GB", "kies Niet doen", "Vind je het goed, dan hoef je niets te doen"]) await expect(venster).toContainText(zin);
   await past(page, "het bericht"); await shot(page, "bericht");
-  await venster.getByRole("button", { name: "Naar Soorten opslag" }).click(); await expect(venster).toBeHidden();
+  await venster.getByRole("button", { name: "Naar Opslag en kosten" }).click(); await expect(venster).toBeHidden();
   await expect(blok(page)).toContainText("Vanaf "); await expect(blok(page)).toContainText("Tot die dag gebeurt er niets"); expect(await hoog(page)).toBeLessThan(1.3); await shot(page, "scherm-vooraf");
 
   await knop(page, "Niet doen").click(); await expect(blok(page)).toContainText("Oude bestanden blijven op je servers"); await expect(knop(page, "Niet doen")).toHaveCount(0);

@@ -1,5 +1,5 @@
 /**
- * Soorten opslag: per soort gegevens (foto's, mail, bestanden) kiezen of het snel, goedkoop of in het archief staat, met wat elke soort
+ * Opslag en kosten: per soort gegevens (foto's, mail, bestanden) kiezen of het snel, goedkoop of in het archief staat, met wat elke soort
  * opslag kost, wat de cloud daar verder slim aan doet, en wie wat wanneer veranderde (web/features/opslagsoorten.js). De regels staan in
  * lagen.ts, het uitvoeren in verdelen.ts, de schakelaars in opslag/opties.ts.
  *
@@ -19,6 +19,7 @@ import { storeOfferId } from "./costs.js";
 import { rekenVan } from "./klassekosten.js";
 import { DAGEN, GROOT, SOORTEN, STANDAARD, WIJZEN, aanbieder, betaaldeKlasse, klasse, per100, tempoBij, wachtVoor, type Keuze, type Keuzes, type Soort, type Tempo } from "./lagen.js";
 import { proefVan } from "./klasseproef.js";
+import { OPSLAGPROFIELEN, opslagTrede } from "./opslagprofiel.js";
 import { place } from "./places.js";
 import { voorkeur } from "./profiel.js";
 import { ruimteOveral } from "./ruimtestand.js";
@@ -67,7 +68,7 @@ export function soortenRoutes(app: FastifyInstance, kern: () => ClusterService |
     const duurder = (s: StoreConfig) => { const t = SOORTEN.map((x) => tempoSoort(svc, x)).find(Boolean) ?? tempoBij({ wijze: "goedkoop", dagen: 90 }, null); return !s.zuinig && !!betaaldeKlasse(s) && reken.scheelt(s, "zuinig", 1e9, t) !== null && !reken.loont(s, 1e9, t); };
     const wacht = (t: Tempo) => ({ gewoon: t.dagen, groot: wachtVoor(t, GROOT, undefined, slim), soms: wachtVoor(t, 0, { laatst: 0, dagen: 3 }, slim), vaak: wachtVoor(t, 0, { laatst: 0, dagen: 10 }, slim) });
     return {
-      enabled: true, ...altijd, dagen: DAGEN, profiel: v ? PROFIELEN.find((p) => p.id === v.profiel)?.naam ?? null : null, eenKopie: eenKopie(svc) || stores.length < 2, werkopslag: stores.some((s) => s.purpose === "replica"),
+      enabled: true, ...altijd, dagen: DAGEN, profiel: v ? PROFIELEN.find((p) => p.id === v.profiel)?.naam ?? null : OPSLAGPROFIELEN.find((p) => p.trede === opslagTrede(svc))?.naam ?? null, eenKopie: eenKopie(svc) || stores.length < 2, werkopslag: stores.some((s) => s.purpose === "replica"),
       soorten: SOORTEN.map((id) => { const t = tempoSoort(svc, id) ?? null; return { id, ...(eigen?.[id] ?? { wijze: "profiel", dagen: 90 }), geldt: t, wacht: t && wacht(t) }; }),
       wijzen: Object.fromEntries(WIJZEN.map((w) => [w, bij({ wijze: w, dagen: 90 })])),
       opslagen: stores.map((s) => ({ naam: s.name, doel: s.purpose, ...plek(s), prijs: { gewoon: prijs(s.name), zuinig: klasse(s, "zuinig")?.prijs ?? null, archief: klasse(s, "archief")?.prijs ?? null, ophalen: klasse(s, "zuinig")?.ophalen ?? null, uitArchief: klasse(s, "archief")?.ophalen ?? null }, duurder: duurder(s), heeft: { zuinig: !!klasse(s, "zuinig"), archief: !!klasse(s, "archief"), gebouw: s.purpose === "replica" && !!klasse(s, "zuinig")?.gebouw }, proef: proefVan(svc, s) })),

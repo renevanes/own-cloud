@@ -3,10 +3,11 @@ import { onderdeelLink } from "/shared/onderdeellink.js";
 import { bytes } from "/shared/weergave.js";
 import { foldSections } from "./fold.js";
 import { melding } from "./melding.js";
+import { maakOpslagKosten, opslagRegel } from "./opslagkosten.js";
 import { eur } from "./profielschuiven.js";
 
 /**
- * Soorten opslag: welke gegevens snel, goedkoop of in het archief staan, wat dat kost, wat je cloud daar verder slim aan doet en wie wat
+ * Opslag en kosten: welke gegevens snel, goedkoop of in het archief staan, wat dat kost, wat je cloud daar verder slim aan doet en wie wat
  * veranderde. De regels staan op de server (src/cluster/lagen.ts en src/opslag/opties.ts).
  */
 const SOORT = { fotos: ["Foto's en video's", "foto"], mail: ["Mail en bijlagen", "mail"], bestanden: ["Bestanden", "map"] };
@@ -45,8 +46,9 @@ const dagen = (n) => (n === 1 ? "1 dag" : `${n} dagen`);
 const per100 = (p) => (p === null ? "Prijs onbekend" : eur(p * 100));
 
 function maak({ api, esc, section, me, houdBij }) {
-  const root = section("opslagsoorten", "Soorten opslag"), pad = "/api/cluster/opslagsoorten", fold = { open: "Wat gaat waar" };
+  const root = section("opslagsoorten", "Opslag en kosten"), pad = "/api/cluster/opslagsoorten", fold = {};
   let d = null, servers = null, gestart = () => {};
+  const geld = maakOpslagKosten({ api, esc, root, klaar: async (tekst) => { await laad(); melding(tekst); } });
 
   /** Wat het profiel doet, of je cloud uit zichzelf. */
   const profielWijze = () => (d.profiel ? [`${WIJZE.profiel[0]} (${d.profiel})`, WIJZE.profiel[1]] : inOpslagGoedkoper() ? ZELF_GOEDKOOP : ZELF);
@@ -127,17 +129,19 @@ function maak({ api, esc, section, me, houdBij }) {
     if (r.wat === "nu") return `${r.naar === "zoveel" ? "Zoveel mogelijk ruimte gemaakt" : "Ruimte gemaakt"}${r.naam ? `: ${r.naam}` : ""}`;
     if (r.wat === "server") return r.naar === "mee" ? `${r.naam}: doet mee met ruimte maken` : `${r.naam}: houdt alles op zijn schijf`;
     if (r.wat === "vast") return `${r.naam}: ${VAST[r.naar] ?? r.naar}`;
-    return `${OPTIE[r.wat]?.[0] ?? r.wat}: ${r.naar === "aan" ? "aan" : "uit"}`;
+    return opslagRegel(r) ?? `${OPTIE[r.wat]?.[0] ?? r.wat}: ${r.naar === "aan" ? "aan" : "uit"}`;
   }
   const log = () => (d.log.length ? `<ul class="feature-list">${d.log.map((r) => `<li><span class="grow">${esc(regel(r))}<small>${esc(r.door)}${r.door ? ", " : ""}${dag(r.at)}</small></span></li>`).join("")}</ul>` : `<p class="muted">Er is nog niets veranderd. Alles staat zoals je cloud het voorstelt.</p>`);
 
   function teken() {
-    const aan = Object.values(d.opties).filter(Boolean).length, kop = `<h2>Soorten opslag</h2>`;
+    const aan = Object.values(d.opties).filter(Boolean).length, kop = `<h2>Opslag en kosten</h2>`;
     const samen = `<h3 data-state="${aan} van ${Object.keys(OPTIE).length} aan">Slim bewaren</h3>${opties()}`, wie = `<h3>Wat er veranderd is</h3>${log()}`;
     if (!d.enabled) root.innerHTML = `${kop}<p class="muted">${d.beheerd ? "Je aanbieder regelt in welke opslag alles staat." : "Deze cloud bewaart alles op je eigen server. Kiezen tussen snel en goedkoop kan zodra je er opslag buiten je server bij hebt."}</p>${samen}${wie}`;
     else root.innerHTML = `${kop}${d.vanzelf ? "" : `<p class="muted">Kies wat snel moet zijn en wat goedkoper mag.</p>`}
-      ${vanzelf()}${proefMis()}<h3>Wat gaat waar</h3>${soorten()}${d.vanzelf?.kan ? `<h3 data-teken="server">Per server</h3><div data-servers>${perServer()}</div>` : ""}<h3>Prijzen</h3>${prijzen()}<h3>Waar het nu staat</h3>${stand()}${samen}<h3>Hoe het werkt</h3>${hoe()}${wie}`;
-    foldSections(root, fold);
+      ${geld.kop()}${vanzelf()}${proefMis()}${geld.profiel()}<h3>Wat gaat waar</h3>${soorten()}${d.vanzelf?.kan ? `<h3 data-teken="server">Per server</h3><div data-servers>${perServer()}</div>` : ""}<h3>Prijzen</h3>${prijzen()}<h3>Waar het nu staat</h3>${stand()}${samen}<h3>Hoe het werkt</h3>${hoe()}${wie}`;
+    // Staan de kosten er niet boven, dan is er plek om meteen te laten zien wat waar gaat.
+    if (!("open" in fold)) fold.open = geld.enabled() ? null : "Wat gaat waar";
+    foldSections(root, fold); geld.teken();
   }
 
   root.addEventListener("click", (e) => {
@@ -219,11 +223,11 @@ function maak({ api, esc, section, me, houdBij }) {
     dlg.showModal();
   }
 
-  async function laad() { d = await api(pad); teken(); if (d.vanzelf?.kan) void laadServers().catch(() => { /* de volgende keer weer */ }); }
+  async function laad() { [d] = await Promise.all([api(pad), geld.laad()]); teken(); if (d.vanzelf?.kan) void laadServers().catch(() => { /* de volgende keer weer */ }); }
   async function render() {
-    if (!me()?.owner) { root.innerHTML = `<h2>Soorten opslag</h2><p class="muted">Dit ziet alleen de eigenaar van deze cloud.</p>`; return; }
-    if (!d) root.innerHTML = `<h2>Soorten opslag</h2><p class="muted">Bezig met laden…</p>`;
-    try { await laad(); } catch (e) { root.innerHTML = `<h2>Soorten opslag</h2><p class="error" role="alert">${esc(e.message)}</p>`; }
+    if (!me()?.owner) { root.innerHTML = `<h2>Opslag en kosten</h2><p class="muted">Dit ziet alleen de eigenaar van deze cloud.</p>`; return; }
+    if (!d) root.innerHTML = `<h2>Opslag en kosten</h2><p class="muted">Bezig met laden…</p>`;
+    try { await laad(); } catch (e) { root.innerHTML = `<h2>Opslag en kosten</h2><p class="error" role="alert">${esc(e.message)}</p>`; }
   }
   gestart = houdBij("opslagsoorten", async (knop) => { if (!me()?.owner) return false; if (knop) await laad(); return !!d?.vanzelf?.kan && laadServers(); });
   return { show: (naam) => (naam === "opslagsoorten" ? render() : undefined) };

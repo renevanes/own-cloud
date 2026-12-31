@@ -15,7 +15,7 @@ import { beheerd, waaromNiet } from "./vanzelfronde.js";
 const GEVRAAGD = "opslag_gevraagd", WEEK = 7 * 864e5, MINSTENS = 5e9, DEEL = 0.05;
 
 registreerSoort({ id: "cloud.ruimtevraag", onderdeel: "cloud", naam: "Mag je cloud ruimte maken?", uitleg: "Als er veel van je servers af kan en je koos om het eerst te vragen. Hooguit één keer per week.", eigenaar: true,
-  doen: ["Open Soorten opslag en tik op Ruimte maken.", "Je ziet eerst hoeveel er vrijkomt.", "Wil je het niet? Dan hoef je niets te doen."], knop: "Naar Soorten opslag", naar: "instellingen/opslagsoorten",
+  doen: ["Open Opslag en kosten en tik op Ruimte maken.", "Je ziet eerst hoeveel er vrijkomt.", "Wil je het niet? Dan hoef je niets te doen."], knop: "Naar Opslag en kosten", naar: "instellingen/opslagsoorten",
   nu: (m) => {
     if (leesVanzelf({ getSetting })?.stand !== "vraag") return { klaar: true, tekst: "Je koos intussen iets anders. Hier hoef je niets meer mee." };
     const o = leesOpdracht({ getSetting }); return o && o.at >= m.gemaakt ? { klaar: true, tekst: "Je zei ja. Je cloud maakt ruimte." } : null;
