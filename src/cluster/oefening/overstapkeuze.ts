@@ -5,6 +5,7 @@ import type { ProviderAdapter } from "../adapters/types.js";
 import { maakPlekken, serversleutel } from "../opslagmaken.js";
 import { lijst } from "../prijzen.js";
 import { schijfBij } from "../schijfmaat.js";
+import { nietTraag } from "../schijfsnelheid.js";
 import type { ClusterService } from "../service.js";
 import { bezigMet, grens, oefening } from "./regie.js";
 
@@ -27,7 +28,7 @@ async function keuzes(svc: ClusterService, a: ProviderAdapter): Promise<{ l: Ple
   const velden = svc.cfg.providers[a.id]; let onbekend = false;
   const l = (await Promise.all(a.servers!.regions.filter((r) => !r.uit).map(async (r) => {
     const p = await lijst(svc, a.id, r.id, 7 * DAG).catch(() => null);
-    return (p?.sizes ?? []).filter((x) => !x.uit && x.ramGb >= 2).flatMap((x): Plek[] => {
+    return nietTraag(p?.sizes ?? []).filter((x) => !x.uit && x.ramGb >= 2).flatMap((x): Plek[] => {
       const schijf = schijfBij(a.servers!.schijf, velden, p!.schijf[x.size], 20);
       if (!schijf) return [];
       if (x.monthly === null) { onbekend = true; return []; }

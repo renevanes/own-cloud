@@ -12,6 +12,7 @@ import type { Manifest } from "../cluster/admin.js";
 import { bereik, type Bereik } from "../cluster/bereik.js";
 import { makeProvider } from "../cluster/providers.js";
 import { schijfBij } from "../cluster/schijfmaat.js";
+import { nietTraag } from "../cluster/schijfsnelheid.js";
 import { makeStore, type StoreConfig } from "../cluster/stores.js";
 import { totWaar, zonderNa } from "../cluster/terugkijken.js";
 import { fetchSizes } from "./catalog.js";
@@ -51,13 +52,14 @@ export async function overzicht(k: Kluis) {
   };
 }
 
-export interface Maat { size: string; cpus: number; ram: number; monthly: number | null; schijf?: number }
-/** Van klein, gewoon en ruim steeds de goedkoopste. */
+export interface Maat { size: string; cpus: number; ram: number; monthly: number | null; schijf?: number; /** Met een langzamere schijf. */ traag?: true }
+/** Van klein, gewoon en ruim steeds de goedkoopste. Is er een goedkopere met een langzamere schijf, dan staat die er als laatste bij. */
 export function maten(l: (SizeOption & { gb?: number })[]): Maat[] {
   const prijs = (s: SizeOption) => s.monthly ?? s.ramGb * 3, uit = new Map<string, Maat>();
-  for (const gb of [2, 4, 8]) {
-    const s = l.filter((x) => !x.uit && x.ramGb >= gb).sort((a, b) => prijs(a) - prijs(b) || b.ramGb - a.ramGb)[0];
-    if (s) uit.set(s.size, { size: s.size, cpus: s.cpus, ram: s.ramGb, monthly: s.monthly, ...(s.gb ? { schijf: s.gb } : {}) });
+  const beste = (alle: typeof l, gb: number) => alle.filter((x) => !x.uit && x.ramGb >= gb).sort((a, b) => Number(a.monthly === null) - Number(b.monthly === null) || prijs(a) - prijs(b) || b.ramGb - a.ramGb)[0];
+  const traag = beste(l.filter((x) => x.traag && x.monthly !== null), 4), gewoon = beste(nietTraag(l), 4);
+  for (const s of [...[2, 4, 8].map((gb) => beste(nietTraag(l), gb)), traag && (!gewoon || gewoon.monthly === null || traag.monthly! < gewoon.monthly) ? traag : undefined]) {
+    if (s) uit.set(s.size, { size: s.size, cpus: s.cpus, ram: s.ramGb, monthly: s.monthly, ...(s.gb ? { schijf: s.gb } : {}), ...(s.traag ? { traag: true as const } : {}) });
   }
   return [...uit.values()];
 }

@@ -58,6 +58,7 @@ export async function oefen(x: {
   await opruimen();
   const maat = pickSize(await getAdapter("upcloud")!.servers!.fetchSizes(x.velden, x.regio), "data");
   if (!maat) throw new Error("UpCloud heeft geen geschikt formaat voor de server");
+  if (maat.monthly === null) throw new Error("UpCloud geeft de prijs van de tijdelijke server niet door. Daarom is er niets gemaakt.");
   const id = crypto.randomBytes(6).toString("hex"), token = crypto.randomBytes(32).toString("hex");
   // Deze server krijgt je hele cloud te zien, dus alleen met software die echt van ons is.
   const ref = x.image ?? "ghcr.io/renevanes/eigen-cloud:latest", image = (await vasteImages({ ref })).appImage ?? ref;
