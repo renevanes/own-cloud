@@ -1,7 +1,7 @@
 /**
  * Leest één keer de prijslijst van UpCloud (GET /price) en laat de namen en prijzen van de servers zien. Meer kan dit bestand niet: het laadt niets anders
  * in, kent één adres, volgt geen doorverwijzing en probeert het niet opnieuw. Van een fout staat er alleen het nummer, want een antwoord kan iets over het
- * account zeggen en het logboek is openbaar. Alleen voor "Live-test bij een aanbieder", met "alleen_prijzen". test/live-prijzen.test.ts bewaakt dit.
+ * account zeggen en het logboek is openbaar. Alleen voor "Live-test bij een aanbieder", met "Alleen prijzen lezen". test/live-prijzen.test.ts bewaakt dit.
  */
 const LIJST = "https://api.upcloud.com/1.3/price";
 /** Alleen de openbare plekken: een lijst kan ook een plek noemen die van het account zelf is. */

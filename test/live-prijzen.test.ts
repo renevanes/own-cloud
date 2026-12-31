@@ -38,9 +38,11 @@ test("gaat het mis, dan blijft het bij die ene vraag en staat er niets uit het a
 
 test("in GitHub: alleen prijzen draait los van de gewone proef, na goedkeuring, met één sleutel en één opdracht", () => {
   const yml = lees(".github/workflows/live-test.yml"), [kop, onder] = yml.split(/^jobs:\n/m), taken = new Map(onder.split(/^(?=  \S)/m).map((t) => [t.trim().split(":")[0], t])), prijzen = taken.get("prijzen")!;
-  assert.match(kop, /alleen_prijzen:\n.*\n\s+type: boolean\n\s+default: false/); assert.match(kop, /permissions:\n  contents: read\n(?! )/);
-  assert.match(prijzen, /^    if: \$\{\{ inputs\.alleen_prijzen \}\}$/m); assert.match(prijzen, /^    environment: noodgeval\b/m); assert.doesNotMatch(prijzen, /permissions:/);
-  assert.ok(taken.size > 1); for (const [naam, t] of taken) if (naam !== "prijzen") assert.match(t, /^    if: \$\{\{ !inputs\.alleen_prijzen \}\}$/m, `${naam} slaat over bij alleen prijzen`);
+  // De standaard is lezen. De gewone proef start alleen als iemand die met zoveel woorden kiest.
+  const [lezen, gewoon] = [...kop.matchAll(/^          - "(.*)"$/gm)].map((m) => m[1]), als = (t: string) => /^    if: \$\{\{ inputs\.wat == '(.*)' \}\}$/m.exec(t)?.[1];
+  assert.match(lezen, /^Alleen prijzen lezen/); assert.match(gewoon, /geld kosten/); assert.ok(kop.includes(`        default: "${lezen}"\n`)); assert.match(kop, /permissions:\n  contents: read\n(?! )/);
+  assert.equal(als(prijzen), lezen); assert.match(prijzen, /^    environment: noodgeval\b/m); assert.doesNotMatch(prijzen, /permissions:/);
+  assert.ok(taken.size > 1); for (const [naam, t] of taken) if (naam !== "prijzen") assert.equal(als(t), gewoon, `${naam} slaat over bij alleen prijzen`);
   const alle = (r: RegExp) => [...prijzen.matchAll(r)].map((m) => m[1].trim());
   assert.deepEqual(alle(/\brun:(.*)/g), ["node scripts/live-prijzen.mjs"]); assert.deepEqual(alle(/uses: ([^@]+)@/g), ["actions/checkout", "actions/setup-node"]); assert.deepEqual(alle(/secrets\.(\w+)/g), ["UPCLOUD_TOKEN"]);
   assert.doesNotMatch(lees("scripts/live-prijzen.mjs").replace(/\/\*\*[^]*?\*\//g, ""), /\bimport\b|\brequire\b/);

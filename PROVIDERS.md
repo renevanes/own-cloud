@@ -352,7 +352,7 @@ Het script (`scripts/live-check.ts`) doet **alleen lezende verzoeken**: per aanb
 controleren" als de console, plus `fetchSizes` in elke regio (aantal formaten en de goedkoopste met prijs). Er wordt
 niets aangemaakt of gewijzigd en geheimen worden niet afgedrukt. Exitcode 1 als er iets met ✗ is.
 
-Alleen de prijzen van UpCloud nodig? Start in GitHub *Live-test bij een aanbieder* met **alleen_prijzen**. Dan gaat er één vraag uit, om de prijslijst te
+Alleen de prijzen van UpCloud nodig? Start in GitHub *Live-test bij een aanbieder*; die staat standaard op **Alleen prijzen lezen**. Dan gaat er één vraag uit, om de prijslijst te
 lezen (`scripts/live-prijzen.mjs`). De gewone proef en zijn opruiming starten dan niet.
 
 | Aanbieder | Omgevingsvariabelen |
