@@ -5,6 +5,15 @@ import type { ServersCapability, SizeOption } from "./adapters/types.js";
 export const STANDAARD = 25;
 /** Wat er besteld is bij een schijf die je zelf kiest. Een server meet hem iets kleiner. */
 export const besteld = (gemeten: number) => Math.ceil((gemeten * 1.04) / 5) * 5;
+/**
+ * Wat een gemeten schijf extra kost boven de 25 GB die al in de prijs van de server zit. Zo telt Profiel hem.
+ * Een server meet zelf iets minder dan er betaald wordt, en tot 5 GB verschil telt niet. null = de maat is onbekend.
+ */
+export function schijfExtra(prijsGb: number | undefined, gemeten: number | undefined): number | null {
+  if (!prijsGb) return 0;
+  if (gemeten == null || !(gemeten > 0)) return null;
+  return Math.max(0, gemeten * 1.04 - STANDAARD - 5) * prijsGb;
+}
 /** De schijf die dit formaat krijgt en wat hij extra kost. undefined = onbekend; null = zo groot kan hier niet. */
 export function schijfBij(s: ServersCapability["schijf"], velden: Record<string, string>, inbegrepen: number | undefined, nodig: number): { gb?: number; extra: number } | null {
   const gewoon = Number(velden.disk ?? velden.diskGb) || STANDAARD;

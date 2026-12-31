@@ -44,7 +44,7 @@ import { neemNaamMee } from "./onderdelen/namen.js";
 import { aanbieder } from "./lagen.js";
 import { TOON, lijst, prijsBij, prijsStand, serverPrijs } from "./prijzen.js";
 import { nogOpTeHalen, sindsVooruit, verder, type Voortgang } from "./kopieertijd.js";
-import { besteld, goedkoopst, STANDAARD } from "./schijfmaat.js";
+import { besteld, goedkoopst, schijfExtra } from "./schijfmaat.js";
 import { houdInhoudBij, metRuimte, schijfNodig, type SchijfNodig } from "./schijfnodig.js";
 import type { ClusterService } from "./service.js";
 import { noteerTijdelijk } from "./tijdelijk.js";
@@ -191,9 +191,10 @@ export function staat(svc: ClusterService, mag: Keuzes): Staat[] {
     const a = getAdapter(n.provider), r = a?.servers?.regions.find((x) => x.id === n.region);
     const p = serverPrijs(svc, n);
     const m: Partial<Maat> = n.id === svc.self.id ? maat() : infos[n.id]?.maat ?? {}, gb = a?.servers?.schijf?.prijsGb;
-    const extra = gb && m.schijf ? Math.max(0, m.schijf * 1.04 - STANDAARD - 5) * gb : 0; // hij meet zelf iets minder dan er betaald wordt
+    const extra = n.provider === "manual" ? 0 : schijfExtra(gb, m.schijf); // hij meet zelf iets minder dan er betaald wordt
+    // Zonder maat telt de schijf niet als 25 GB: dan is het bedrag onbekend, en beslist de eigenaar.
     return { kind: n.kind, nodeId: n.id, provider: n.provider, naam: n.provider === "manual" ? "Eigen server" : a?.name ?? n.provider, region: n.region ?? "", stad: r?.city ?? eigenPlek(n, alle), country: r?.country ?? n.country ?? "",
-      size: n.size ?? "", bedrag: p === null ? null : p + (n.provider === "manual" ? 0 : prijsBij(svc, n.provider, n.region) + extra), ...m,
+      size: n.size ?? "", bedrag: p === null || extra === null ? null : p + (n.provider === "manual" ? 0 : prijsBij(svc, n.provider, n.region) + extra), ...m,
       oordeel: n.provider === "manual" ? "eigen" : magServers(mag, n.provider) ? klasse(n.provider) : UITGESLOTEN, vast: n.provider === "manual" || !n.server_id || !svc.cfg.providers[n.provider] };
   });
 }
@@ -295,6 +296,21 @@ async function terugNu(svc: ClusterService, w: Werk, b: Beeld, maxOud: number): 
   return t.erbij.length || t.weg.length || losNu(svc).some((x) => w.los?.includes(x.store.name)) ? t : null;
 }
 
+/** Zou het bedrag zonder de extra schijf nog binnen de grens passen? Dan komt het overschrijden alleen door het meetellen. */
+function schijfDuwtOver(svc: ClusterService, b: Beeld, grens: number) {
+  const infos = nodeInfos(svc);
+  let extra = 0;
+  for (const s of b.staat) {
+    if (s.bedrag === null || s.provider === "manual") continue;
+    const gb = getAdapter(s.provider)?.servers?.schijf?.prijsGb, gemeten = s.nodeId === svc.self.id ? maat().schijf : infos[s.nodeId!]?.maat?.schijf;
+    extra += schijfExtra(gb, gemeten) ?? 0;
+  }
+  if (extra < 0.005) return false;
+  const nu = r2((b.staat.reduce((a, s) => a + (s.bedrag ?? 0), 0) + b.opslag) * b.rest.keer + b.rest.erbij);
+  const zonder = r2(nu - extra * b.rest.keer);
+  return nu > grens + 0.005 && zonder <= grens + 0.005;
+}
+
 async function maakPlan(svc: ClusterService, v: Voorkeur, b: Beeld): Promise<Plan | null> {
   const p = weegAlles(svc, v, b);
   if (!p) return null;
@@ -308,6 +324,8 @@ async function maakPlan(svc: ClusterService, v: Voorkeur, b: Beeld): Promise<Pla
   if (kenmerk(p)) {
     const g = grensNu(svc), uitgave = { straks: p.onbekend || !b.opslagBekend || !b.verkeerBekend ? null : p.alles, eenmalig: p.eenmalig };
     p.vanzelf ??= waaromNietUitgeven(g, uitgave); p.over = bovenGrens(g, uitgave);
+    // Alleen door het meetellen van grotere schijven boven de grens: niets kopen en niets weghalen.
+    if (g.bedrag !== null && schijfDuwtOver(svc, b, g.bedrag)) p.vanzelf ??= "Het bedrag is hoger omdat grotere schijven nu meetellen. Je betaalt niet meer dan eerst. Daarom beslis jij.";
   }
   if (v.max !== null && !b.opslagBekend) p.letOp.push("De kosten van je opslag zijn nog niet bekend. Die tellen niet mee.");
   if (b.stil.length) p.letOp.push(`Van ${b.stil.join(" en ")} zijn de prijzen nu niet bekend.`);

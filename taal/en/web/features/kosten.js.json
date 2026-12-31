@@ -63,7 +63,9 @@
  "{0} bewaard{1}": "{0} kept{1}",
  "{0} weghalen": "Remove {0}",
  "jaar": "year",
+ "Van een schijf is de grootte of de prijs niet bekend. Die telt niet als 25 GB mee.": "The size or price of a disk is unknown. It is not counted as 25 GB.",
  "maand": "month",
+ "Duidelijk": "Got it",
  "Volgens {0}. De rest rekende je cloud uit.": "According to {0}. Your cloud worked out the rest.",
  "Volgens {0}": "According to {0}",
  "Uitgerekend door je cloud": "Worked out by your cloud",
@@ -76,5 +78,6 @@
  "Rechts staat een hele maand, geschat met de <a>prijzen</a> van de aanbieder. Het verbruik geldt voor je hele account daar.": "On the right is a whole month, estimated with the provider's <a>prices</a>. The usage is for your whole account there.",
  "Je tegoed is {0}.": "Your credit is {0}.",
  "Er is nog geen verbruik bekend.": "No usage is known yet.",
+ "Grotere schijven tellen nu mee. Het bedrag kan daardoor hoger zijn. Je betaalt niet meer dan eerst.": "Larger disks now count. The amount can be higher because of that. You do not pay more than before.",
  "Volgens de aanbieder": "According to the provider"
 }

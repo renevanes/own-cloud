@@ -34,7 +34,7 @@ export type Aanbieder = ProviderCost & { spent: number | null; balance: number |
 export interface Maandverbruik { maand: string; naam: string; bedrag: number; geschat: boolean }
 export interface AanbiederRekening { naam: string; tegoed: number | null; gelezen: number | null; uitleg: string | null; url: string | null; maanden: { maand: string; bedrag: number; geschat: boolean; posten: { naam: string; bedrag: number }[] }[] }
 /** Waar het totaal uit bestaat, voor de lijst "Wat er meetelt". Bedragen zonder btw. */
-export interface Delen { servers: number; opslagen: number; verkeer: Verkeersregel[]; tijdelijk: Tijdelijk[]; oud: { bytes: number; bedrag: number; /** Ergens mag de sleutel het niet zien. */ onbekend: boolean }; /** Een GB uit het archief halen, als daar iets staat. */ ophalen: number | null; /** Van je cloud geweest en niet meer gebruikt. null = nog nooit gekeken. */ los?: { aantal: number; onbekend: number } | null }
+export interface Delen { servers: number; opslagen: number; verkeer: Verkeersregel[]; tijdelijk: Tijdelijk[]; oud: { bytes: number; bedrag: number; /** Ergens mag de sleutel het niet zien. */ onbekend: boolean }; /** Een GB uit het archief halen, als daar iets staat. */ ophalen: number | null; /** Van je cloud geweest en niet meer gebruikt. null = nog nooit gekeken. */ los?: { aantal: number; onbekend: number } | null; /** Van een schijf is de maat of de prijs per GB niet bekend. Ontbreekt het, dan wist een oudere server het niet. */ schijfOnbekend?: boolean }
 export interface Stand { delen?: Delen; providers: Aanbieder[]; total: number; complete: boolean; sleeping: boolean; at: number }
 
 /** Koppeling naar het cluster (alleen gezet in clustermodus). */
@@ -62,6 +62,19 @@ export const maandVan = (ts: number) => new Date(ts).toISOString().slice(0, 7);
 export const posten = () => json<Post[]>("cost_items", []);
 const perMaand = (p: Post) => (p.per === "jaar" ? p.bedrag / 12 : p.bedrag);
 export const totaalBudget = () => kostenGrens(getSetting).bedrag;
+/** Eén zin op Kosten, tot de eigenaar hem wegklikt. Oudere servers kennen de instelling niet. */
+export function schijfMeer(): { meer: number } | null {
+  try {
+    const v = JSON.parse(getSetting("cost_schijf_meer") || "null") as { meer?: number; gezien?: boolean } | null;
+    return v && !v.gezien && typeof v.meer === "number" && v.meer > 0 ? { meer: v.meer } : null;
+  } catch { return null; }
+}
+export const zagSchijfMeer = () => {
+  try {
+    const v = JSON.parse(getSetting("cost_schijf_meer") || "null") as { meer?: number; gezien?: boolean } | null;
+    if (v) setSetting("cost_schijf_meer", JSON.stringify({ ...v, gezien: true }));
+  } catch { /* niets te zien */ }
+};
 /** Een andere grens bewaren. `ja`: de eigenaar bevestigt hem zelf. */
 export const zetGrens = (bedrag: number | null, ja: boolean) => { for (const [k, v] of Object.entries(kiesGrens(getSetting, bedrag, ja))) setSetting(k, v); };
 export const btwProcent = () => parseBudget(getSetting("cost_btw") ?? "");
@@ -110,7 +123,7 @@ export function overzicht(stand: Stand | null, btw = btwProcent()) {
   const deel = verdeel(bedrag - opslag, opslag, users);
   return {
     maand: maandVan(Date.now()), bedrag, geschat, verbruikt, totNu, totNuGeschat: totNu !== null && providers.some((p) => p.spent === null && !!p.totNu), vast, compleet: stand?.complete ?? true, slaapt: stand?.sleeping ?? false, gemeten: stand?.at ?? null,
-    budget, niveau: niveau(bedrag, budget), btw, delen: stand?.delen ?? null,
+    budget, niveau: niveau(bedrag, budget), btw, delen: stand?.delen ?? null, schijfMeer: schijfMeer(),
     aanbieders: providers.map((p) => ({ id: p.id, naam: p.name, servers: p.servers, opslag: p.storage, verkeer: p.verkeer, tijdelijk: p.tijdelijk ?? 0, los: p.los ?? 0, bytes: p.bytes, bedrag: p.total, verbruikt: p.spent, totNu: p.totNu ?? p.spent, tegoed: p.balance, dagen: p.dagen, uitleg: p.uitleg ?? null })),
     posten: items,
     gebruikers: users.map((u) => { const d = deel.get(u.id)!, b = eigenBudget(u.id); return { ...u, ...d, budget: b, niveau: niveau(d.totaal, b) }; }),
@@ -243,9 +256,9 @@ export function kostenRoutes(app: FastifyInstance) {
   app.get<{ Params: { id: string } }>("/api/kosten/aanbieders/:id", { preHandler: requireRecht("kosten"), schema: { params: object({ id: string(80) }, ["id"]) } }, async (req, reply) =>
     kostenBron.rekening?.(req.params.id) ?? reply.code(404).send({ error: "Van deze aanbieder is nog niets bekend." }));
 
-  app.put<{ Body: { budget?: number | null; bevestig?: boolean; btw?: number | null; posten?: Post[]; gebruikersZien?: boolean } }>("/api/kosten", {
+  app.put<{ Body: { budget?: number | null; bevestig?: boolean; btw?: number | null; posten?: Post[]; gebruikersZien?: boolean; schijfGezien?: boolean } }>("/api/kosten", {
     preHandler: requireRecht("kosten"),
-    schema: { body: object({ budget: nullableBedrag, bevestig: { type: "boolean" }, btw: { type: ["number", "null"], minimum: 0, maximum: 30 }, gebruikersZien: { type: "boolean" },
+    schema: { body: object({ budget: nullableBedrag, bevestig: { type: "boolean" }, btw: { type: ["number", "null"], minimum: 0, maximum: 30 }, gebruikersZien: { type: "boolean" }, schijfGezien: { type: "boolean" },
       posten: list(object({ naam: { ...string(60), minLength: 1 }, bedrag: { type: "number", exclusiveMinimum: 0, maximum: 100_000 }, per: { type: "string", enum: ["maand", "jaar"] } }, ["naam", "bedrag", "per"]), MAX_ITEMS) }) },
   }, async (req) => {
     const b = req.body;
@@ -255,6 +268,7 @@ export function kostenRoutes(app: FastifyInstance) {
       if (b.btw !== undefined) setSetting("cost_btw", String(parseBudget(b.btw) ?? ""));
       if (b.posten) setSetting("cost_items", JSON.stringify(b.posten.map((p) => ({ naam: p.naam.trim() || "Vaste kosten", bedrag: r2(p.bedrag), per: p.per }))));
       if (b.gebruikersZien !== undefined) setSetting("cost_show_users", b.gebruikersZien ? "1" : "");
+      if (b.schijfGezien) zagSchijfMeer();
     })();
     return { ok: true };
   });

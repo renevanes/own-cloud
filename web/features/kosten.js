@@ -35,7 +35,8 @@ export function createKosten({ api, esc, section, houdBij }) {
     root.innerHTML = `<h2>Kosten</h2><p class="form-msg ok" role="status">${esc(melding)}</p>
       ${kop(k, "je grens")}
       ${k.totNu != null ? `<p class="muted">${k.totNuGeschat ? `Deze maand tot nu toe ongeveer ${eur(k.totNu)}` : `Deze maand tot nu toe: ${eur(k.totNu)}`}</p>` : ""}
-      ${k.compleet ? "" : `<p class="muted">Van een deel is de prijs onbekend. Dat telt niet mee.</p>`}</div>
+      ${k.schijfMeer ? `<p class="note" data-schijfmeer>Grotere schijven tellen nu mee. Het bedrag kan daardoor hoger zijn. Je betaalt niet meer dan eerst. <button type="button" class="ghost" data-schijfweg>Duidelijk</button></p>` : ""}
+      ${k.delen?.schijfOnbekend ? `<p class="muted">Van een schijf is de grootte of de prijs niet bekend. Die telt niet als 25 GB mee.</p>` : k.compleet ? "" : `<p class="muted">Van een deel is de prijs onbekend. Dat telt niet mee.</p>`}</div>
       ${laag.map((a) => `<p class="note">Je tegoed bij ${esc(a.naam)} is genoeg voor nog ${dagen(a.dagen)}. Vul het op tijd aan, anders gaan je servers uit.</p>`).join("")}
       ${grensVraag(k, eur)}<h3 data-state="${grensStand(k, eur)}">Grens per maand</h3>
       <form id="budgetForm" class="form narrow-form"><label>Hooguit per maand, in euro<input name="budget" inputmode="decimal" autocomplete="off" placeholder="Bijvoorbeeld 25" value="${invoer(k.budget)}"><small>Voor alles samen: servers, opslag, verkeer en vaste kosten. Je krijgt een bericht bij 80% en als je erboven komt. Leeg is geen grens.</small></label>${grensUitleg(k, eur)}<p class="error" role="alert"></p><button class="primary">Opslaan</button></form>
@@ -60,6 +61,7 @@ export function createKosten({ api, esc, section, houdBij }) {
     op("#postForm", (f) => { const b = bedrag(f.bedrag.value); if (!b) throw new Error("Vul een bedrag in, bijvoorbeeld 12,50"); return save({ posten: [...k.posten, { naam: f.naam.value, bedrag: b, per: f.per.value }] }, "Toegevoegd."); });
     const status = (err) => { root.querySelector('[role="status"]').textContent = err.message; };
     root.querySelector("#kostenZien").onchange = (e) => save({ gebruikersZien: e.target.checked }, e.target.checked ? "Gebruikers zien nu hun eigen deel." : "Gebruikers zien geen kosten meer.").catch(status);
+    const schijfWeg = root.querySelector("[data-schijfweg]"); if (schijfWeg) schijfWeg.onclick = () => save({ schijfGezien: true }, "").catch(status);
     root.querySelectorAll("[data-weg]").forEach((b) => { b.onclick = () => save({ posten: k.posten.filter((_, i) => i !== Number(b.dataset.weg)) }, "Weggehaald.").catch(status); });
     root.querySelectorAll("[data-delen]").forEach((b) => { b.onclick = () => (b.dataset.delen === "btw" ? btwVenster(k, save) : verkeerVenster(k, { regel, eur, esc })); });
     root.querySelectorAll("[data-aanbieder]").forEach((b) => { b.onclick = () => void verbruik(b.dataset.aanbieder); });

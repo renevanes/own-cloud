@@ -19,7 +19,7 @@ export function maakOpslagKosten({ api, esc, root, klaar }) {
   const zuinig = () => k.profielen.at(-1).trede;
 
   function straks() {
-    if (!k.bekend) return "Niet van alles is de prijs in euro's bekend. Het echte bedrag ligt hoger, en wat het straks kost is niet te zeggen.";
+    if (!k.bekend) return k.schijfOnbekend ? "Van een schijf is de grootte of de prijs niet bekend. Die telt niet als 25 GB mee, en wat het straks kost is niet te zeggen." : "Niet van alles is de prijs in euro's bekend. Het echte bedrag ligt hoger, en wat het straks kost is niet te zeggen.";
     if (k.straks === null) return k.meet ? "Over een paar dagen weet je cloud hoe hard hij groeit, en wat hij straks kost." : "Wat het straks kost, is nog niet te zeggen.";
     if (k.straks - k.bedrag < 0.5) return "Als het zo doorgaat, blijft dat het komende half jaar ongeveer gelijk.";
     return `Als het zo doorgaat, is dat over een half jaar ongeveer <b>${eur(k.straks)}</b>.${k.grens.bedrag !== null && k.straks > k.grens.bedrag && k.bedrag <= k.grens.bedrag ? " Dan kom je boven je grens." : ""}`;

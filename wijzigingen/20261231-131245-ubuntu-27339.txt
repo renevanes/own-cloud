@@ -1,0 +1,2 @@
+Kosten telt nu de echte grootte van de schijf, net als Profiel. Een grotere schijf maakt het bedrag hoger, maar je betaalt niet meer dan eerst.
+Is de grootte van een schijf niet bekend, dan zegt Kosten dat, in plaats van 25 GB te tellen.

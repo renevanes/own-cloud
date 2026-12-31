@@ -63,6 +63,7 @@
  "Je cloud is al langer dan een dag bezig met overzetten. Dat gaat gewoon door.{0}": "Your cloud has been moving everything for more than a day. It simply continues.{0}",
  "Je enige back-up staat op dezelfde plek als je server. Bij brand of diefstal ben je alles kwijt. Zet er een back-up ergens anders bij.": "Your only backup is in the same place as your server. In a fire or burglary you lose everything. Add a backup somewhere else.",
  "Deze keuze kan niet bij deze aanbieder.": "This choice is not possible for this provider.",
+ "Het bedrag is hoger omdat grotere schijven nu meetellen. Je betaalt niet meer dan eerst. Daarom beslis jij.": "The amount is higher because larger disks now count. You do not pay more than before. That is why you decide.",
  "Je keuze van aanbieders is gewijzigd": "Your choice of providers has changed",
  "Je cloud heeft geen sleutel van {0} meer. Vul hem in bij Aanbieders.": "Your cloud no longer has a key for {0}. Enter it under Providers.",
  "Een oude server weghalen lukte niet. Hij kan nog geld kosten. Kijk bij Servers.": "Removing an old server didn't work. It may still cost money. Check under Servers.",

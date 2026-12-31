@@ -76,3 +76,23 @@ test("je grens per maand: een voorstel is nog geen ja, en bevestigen doe je zelf
   const en = await inTaal(page, "en"), er = en.locator('.settings-sec[data-sec="kosten"]'); await doe(en); await en.setViewportSize({ width: 360, height: 740 }); await naar(en, "#instellingen/kosten");
   await expect(er).toContainText("Which monthly limit applies?"); await expect(er.getByRole("button", { name: /Choose .*60/ })).toBeVisible(); await shot("grens-en", en);
 });
+
+test("grotere schijven: één zin dat je niet meer betaalt, en een onbekende schijf telt niet als 25 GB", async ({ page }) => {
+  let gezien = false;
+  const echt = await page.evaluate(async () => (await fetch("/api/kosten")).json());
+  await page.context().route(/\/api\/kosten$/, async (r) => {
+    if (r.request().method() === "PUT") { gezien = r.request().postDataJSON().schijfGezien === true; return r.fulfill({ json: { ok: true } }); }
+    await r.fulfill({ json: { ...echt, schijfMeer: gezien ? null : { meer: 9 }, compleet: false, delen: { ...echt.delen, schijfOnbekend: true } } });
+  });
+  await page.setViewportSize({ width: 390, height: 780 });
+  await naar(page, "#instellingen/kosten");
+  const root = page.locator('.settings-sec[data-sec="kosten"]');
+  await expect(root.locator("[data-schijfmeer]")).toContainText("Grotere schijven tellen nu mee. Het bedrag kan daardoor hoger zijn. Je betaalt niet meer dan eerst.");
+  await expect(root).toContainText("Van een schijf is de grootte of de prijs niet bekend. Die telt niet als 25 GB mee.");
+  await root.locator("summary", { hasText: "Wat er meetelt" }).click();
+  await expect(root.locator("details[open]")).toContainText("Van een schijf is de grootte niet bekend.");
+  if (process.env.SCHERM) await page.screenshot({ path: `${process.env.SCHERM}/kosten-schijf.png` });
+  await root.getByRole("button", { name: "Duidelijk" }).click();
+  await expect(root.locator("[data-schijfmeer]")).toHaveCount(0);
+  expect(gezien).toBe(true);
+});
