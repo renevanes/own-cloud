@@ -355,9 +355,9 @@ export const ovh: ProviderAdapter = {
       { id: "uk", label: "Londen", country: "GB", endpoint: "https://s3.uk.io.cloud.ovh.net" },
     ],
     keyHelp: "Public Cloud → Users & Roles → gebruiker met de rol ObjectStore operator → S3-sleutels genereren.",
-    // De prijslijst was op 12-10-2026 niet op te halen; daarom onbekend.
-    pricePerGbMonth: null,
-    priceInfo: { vat: "onbekend", checked: "2026-10-12", source: "https://www.ovhcloud.com/nl/public-cloud/prices/", note: "Prijs niet nagekeken" },
+    // € 0,0070956 per GiB. De gewone klasse in één gebouw, want zo staan deze locaties (klassen.ts).
+    pricePerGbMonth: 0.00661,
+    priceInfo: { vat: "excl", checked: "2026-12-31", source: "https://www.ovhcloud.com/en-ie/public-cloud/prices/", note: "Voor opslag in één gebouw" },
   },
   dns: {
     name: "OVHcloud DNS",

@@ -14,6 +14,7 @@ import { doetServerMee, leesVanzelf, opdrachtVoor, vanzelfNu, type Hoeveel, type
 import { gearchiveerd, gekozen, gekozenVoor, type Gekozen } from "../opslag/vast.js";
 import { encryptedSize } from "./crypto.js";
 import { haalEnVergelijk, hierGoed } from "./bestandproef.js";
+import { leesKosten, rekenVan } from "./klassekosten.js";
 import { goedkoopWerkt } from "./klasseproef.js";
 import { nakijker, staatErNog } from "./goedekopie.js";
 import { NOG_EVEN, SERVER_MIN, SOORTEN, STANDAARD, TEMPO, kanWarmer, klasse, laagVan, plekkenVan, rijp, soortVan, telOp, tempoBij, teVerplaatsen, zekerGoedkoper, type Gebruik, type Keuzes, type Laag, type Lijsten, type Soort, type Tempo, type TempoVan } from "./lagen.js";
@@ -219,12 +220,12 @@ export async function vanServer(svc: ClusterService, l: Lijsten, nu: number, wee
 
 /** Zet oude bestanden in de werkopslag in de zuinige klasse (of het archief, als iemand dat koos), of terug naar gewoon. Geeft terug of er nog meer te doen is. */
 async function inOpslag(svc: ClusterService, t: TempoVan, l: Lijsten, nu: number, weet: ReturnType<typeof kennis>, refs: Set<string>, rust?: () => Promise<void>): Promise<boolean> {
-  let meer = false; const kijk = nakijker(svc, l, { alleenBewezen: true }), alle = svc.stores.map((s) => s.config), slim = opties((k) => svc.getSetting(k)).slim;
+  let meer = false; const kijk = nakijker(svc, l, { alleenBewezen: true }), alle = svc.stores.map((s) => s.config), slim = opties((k) => svc.getSetting(k)).slim, reken = rekenVan(svc);
   for (const s of svc.stores) {
     if (!s.zetKlasse || !s.versiebeheer || s.purpose !== "replica") continue;
     const gebruikt = (rel: string) => { const st = kijkHier(path.join(svc.dataDir, rel))?.st; return st ? Math.max(st.atimeMs, st.mtimeMs) : null; };
     // Voor de standaard telt een kopie in een andere stad pas als de dagelijkse controle hem goed vond.
-    let werk = teVerplaatsen(t, s.config, l, { nu, alle, gebruikt, gebruik: (rel) => weet.gebruik.get(rel), slim, nodig: (rel) => refs.has(rel), goedkoper: zekerGoedkoper(s.config, svc.gewonePrijs(s.name)) })
+    let werk = teVerplaatsen(t, s.config, l, { nu, alle, gebruikt, gebruik: (rel) => weet.gebruik.get(rel), slim, nodig: (rel) => refs.has(rel), goedkoper: zekerGoedkoper(s.config, svc.gewonePrijs(s.name)), reken })
       .filter((w) => w.naar !== "zuinig" || !t(w.rel)?.zonderKosten || kijk.eldersGoed(s, w.rel, w.grootte));
     if (!werk.length || await s.versiebeheer().catch(() => true)) continue;
     // Eerst voordoen met een eigen bestand. Lukt dat niet, dan gaat er niets naar de goedkope klasse; terug naar gewoon blijft kunnen.
@@ -275,6 +276,9 @@ async function weerGewoon(svc: ClusterService, s: ObjectStore, rel: string, laag
   return false;
 }
 
+/** Met wat het nakijken kost, zodat het scherm niet meer besparing noemt dan er is. */
+const metLezen = (svc: ClusterService, s: ObjectStore, t: ReturnType<typeof telOp>) => ({ ...t, kosten: t.kosten === null ? null : t.kosten + leesKosten(svc, s.config, t.bytes.zuinig) });
+
 function perSoort(l: Map<string, { size: number; klasse?: string }>) {
   const uit = Object.fromEntries(SOORTEN.map((s) => [s, { gewoon: 0, zuinig: 0, archief: 0 }])) as Record<Soort, Record<Laag, number>>;
   for (const [rel, o] of l) { const s = soortVan(rel); if (s) uit[s][laagVan(o.klasse)] += o.size; }
@@ -314,7 +318,7 @@ export async function verdeelRonde(svc: ClusterService, nu = Date.now(), rust?: 
   }
   let bytes = 0;
   for (const rel of svc.elders.lijst) bytes += Math.max(0, ...[...l.values()].map((x) => x.get(rel)?.size ?? 0));
-  return { meer, stand: { at: nu, server: { bytes, aantal: svc.elders.lijst.length }, opslag: svc.stores.map((s) => ({ naam: s.name, doel: s.purpose, ...telOp(s.config, l.get(s.name)!.values(), s.config.eigen ? 0 : svc.gewonePrijs(s.name)), soorten: perSoort(l.get(s.name)!) })) } };
+  return { meer, stand: { at: nu, server: { bytes, aantal: svc.elders.lijst.length }, opslag: svc.stores.map((s) => ({ naam: s.name, doel: s.purpose, ...metLezen(svc, s, telOp(s.config, l.get(s.name)!.values(), s.config.eigen ? 0 : svc.gewonePrijs(s.name))), soorten: perSoort(l.get(s.name)!) })) } };
 }
 
 /** Wat van een gewist bestand is, hoeven we niet te onthouden. */
