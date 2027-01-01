@@ -19,7 +19,7 @@ let app: Awaited<ReturnType<typeof buildApp>>, owner: string, sanne: string, waa
 const call = (method: string, url: string, token = owner) => app.inject({ method: method as any, url, headers: { authorization: `Bearer ${token}` }, ...(method === "POST" ? { payload: {} } : {}) });
 const loop = (van: number, minuten: number) => { for (let i = 0; i <= minuten; i++) b.bewaakRonde(van + i * MIN); return van + minuten * MIN; };
 const storingen = () => JSON.parse(getSetting("bewaking_storingen") ?? "[]") as import("../src/bewaking.js").Storing[];
-const berichten = () => db.prepare("SELECT titel, tekst FROM meldingen WHERE soort = 'cloud.storing'").all() as { titel: string; tekst: string }[];
+const berichten = () => db.prepare("SELECT user_id, titel, tekst, link FROM meldingen WHERE soort = 'cloud.storing' ORDER BY user_id").all() as { user_id: number; titel: string; tekst: string; link: string }[];
 const hart = path.join(tmp, "data", "bewaking.hart"), bestand = path.join(tmp, "data", "bewaking.json");
 
 before(async () => {
@@ -47,18 +47,23 @@ test("meten: blokken van vijf minuten, een dagtotaal, en na een herstart gaat he
   assert.equal(JSON.parse(fs.readFileSync(bestand, "utf8")).length, 24);
 });
 
-test("een onderbreking wordt herkend, op de minuut, met één bericht", () => {
+test("een onderbreking wordt herkend, op de minuut, met een bericht voor ieder lid", async () => {
   const t = loop(T0, 12); b.begin(t + 2 * MIN); loop(t + 2 * MIN, 1);
   assert.equal(storingen().length, 0, "twee minuten is een gewone herstart");
   const u = loop(t + 4 * MIN, 1); b.begin(u + 21 * MIN); loop(u + 21 * MIN, 5);
   assert.deepEqual(storingen(), [{ van: u, tot: u + 21 * MIN, reden: "storing" }]);
-  assert.equal(berichten().length, 1); assert.match(berichten()[0].tekst, /Van ongeveer 11:17 tot 11:38, 21 minuten/);
+  assert.equal(berichten().length, 2); assert.match(berichten()[0].tekst, /Van ongeveer 11:17 tot 11:38, 21 minuten/);
+  assert.deepEqual(berichten().map((x) => [x.user_id, x.link]), [[1, "instellingen/bewaking"], [2, ""]]);
+  const id = db.prepare("SELECT id FROM meldingen WHERE user_id = 2 AND soort = 'cloud.storing'").pluck().get() as number;
+  const open = await call("POST", `/api/meldingen/${id}/open`, sanne);
+  assert.equal(open.statusCode, 200, open.body); assert.equal(open.json().link, ""); assert.equal(open.json().detail.knop, "");
+  assert.match(open.json().detail.doen.join(" "), /Vraag de eigenaar/); assert.doesNotMatch(JSON.stringify(open.json().detail), /Bewaking|server/);
   const h = b.bereikbaar(u + 26 * MIN); assert.ok(h.procent > 50 && h.procent < 53, String(h.procent));
 });
 
 test("op een nieuwe schijf blijft het tijdstip uit de back-up over; tot acht minuten zegt dat niets", () => {
   const t = loop(T0, 10); fs.rmSync(hart); b.begin(t + 6 * MIN); b.bewaakRonde(t + 6 * MIN); assert.equal(storingen().length, 0);
-  loop(t + 6 * MIN, 5); fs.rmSync(hart); b.begin(t + 60 * MIN); b.bewaakRonde(t + 60 * MIN); assert.equal(storingen().length, 1);
+  loop(t + 6 * MIN, 5); fs.rmSync(hart); b.begin(t + 60 * MIN); b.bewaakRonde(t + 60 * MIN); assert.equal(storingen().length, 1); assert.equal(berichten().length, 2);
 });
 
 test("bijwerken, zelf herstarten en slapen zijn geen storing", () => {
@@ -84,12 +89,13 @@ test("Gezondheid: te weinig metingen zegt niets, vol geheugen is een probleem, e
   waarde = { cpu: 97, mem: 98, schijf: 40 }; t = loop(t + MIN, 60); assert.deepEqual(stand(), { "load.mem": "fail", "load.cpu": "warn" });
 });
 
-test("alleen de eigenaar ziet het scherm; de telefoon hoort of hij moet opletten", async () => {
+test("alleen de eigenaar ziet het scherm; de telefoon van een lid let ook op", async () => {
   for (const [m, u] of [["GET", "/api/bewaking"], ["POST", "/api/bewaking/herstart"]]) { assert.equal((await call(m, u, sanne)).statusCode, 403); assert.equal((await app.inject({ method: m as any, url: u })).statusCode, 401); }
   const r = await call("GET", "/api/bewaking"); assert.equal(r.statusCode, 200, r.body);
   assert.deepEqual([r.json().gebruikers, r.json().herstart, r.json().werk.mail], [{ totaal: 2, actief: 2 }, false, 0]);
-  assert.deepEqual((await call("GET", "/api/meldingen/telefoon")).json().bewaak, { aan: true, belang: "gewoon", naam: "Je cloud is of was niet bereikbaar" });
-  assert.equal((await call("GET", "/api/meldingen/telefoon", sanne)).json().bewaak, undefined);
+  assert.deepEqual((await call("GET", "/api/meldingen/telefoon")).json().bewaak, { aan: true, belang: "gewoon", naam: "Je cloud is of was niet bereikbaar", eigenaar: true });
+  assert.deepEqual((await call("GET", "/api/meldingen/telefoon", sanne)).json().bewaak, { aan: true, belang: "gewoon", naam: "Je cloud is of was niet bereikbaar", eigenaar: false });
+  assert.ok((await call("GET", "/api/meldingen/instellingen", sanne)).json().soorten.some((s: { id: string }) => s.id === "cloud.storing"));
 });
 
 test("opnieuw starten: niet waar het niet kan, niet tijdens een back-up, en niet twee keer achter elkaar", async () => {
