@@ -1,1 +1,0 @@
-Een webtaak loopt niet meer vast als je op een website een venster sluit met de knop in dat venster zelf.

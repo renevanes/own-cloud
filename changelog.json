@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.407",
+    "date": "2027-01-01",
+    "changes": [
+      "Een webtaak loopt niet meer vast als je op een website een venster sluit met de knop in dat venster zelf."
+    ]
+  },
+  {
     "version": "1.406",
     "date": "2027-01-01",
     "changes": [
