@@ -4,6 +4,7 @@
  */
 import type { Placement } from "../cluster/config.js";
 import { adapters, getAdapter } from "../cluster/adapters.js";
+import { geenNieuweData, geenNieuwePlek } from "../cluster/geenieuwe.js";
 import { nietTraag } from "../cluster/schijfsnelheid.js";
 import type { Field, ProviderAdapter, RegionInfo, SizeOption, StorageRegion } from "../cluster/adapters/types.js";
 
@@ -35,6 +36,8 @@ export interface ServerOffer {
   signupUrl: string;
   /** Waar maak je de sleutel en welke rechten zijn nodig. */
   keyHelp?: string;
+  /** Waarom hier geen nieuwe server met gegevens komt. */
+  geenNieuweData?: string;
 }
 
 export interface DnsOffer {
@@ -61,7 +64,8 @@ export function storeOfferOf(a: ProviderAdapter): StoreOffer {
 }
 
 export function serverOfferOf(a: ProviderAdapter): ServerOffer {
-  return { id: a.id, name: a.name, owner: a.owner, home: a.home, regions: a.servers!.regions.map((r) => ({ ...r })), fields: a.fields.map((f) => ({ ...f })), signupUrl: a.signupUrl, keyHelp: a.keyHelp };
+  const geen = geenNieuweData(a.id);
+  return { id: a.id, name: a.name, owner: a.owner, home: a.home, regions: a.servers!.regions.map((r) => ({ ...r, ...(geenNieuwePlek(a.id, r.id) ? { geenNieuw: geenNieuwePlek(a.id, r.id)! } : {}) })), fields: a.fields.map((f) => ({ ...f })), signupUrl: a.signupUrl, keyHelp: a.keyHelp, ...(geen ? { geenNieuweData: geen } : {}) };
 }
 
 export function dnsOfferOf(a: ProviderAdapter): DnsOffer {

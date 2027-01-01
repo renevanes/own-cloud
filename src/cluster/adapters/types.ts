@@ -95,7 +95,7 @@ export interface Provider {
  */
 export interface SizeOption { size: string; label: string; ramGb: number; cpus: number; monthly: number | null; uit?: boolean; alles?: boolean; /** Met een langzamere schijf dan de gewone servers van deze aanbieder. Je cloud kiest zo'n formaat niet uit zichzelf, ook niet bij Zuinig (schijfsnelheid.ts). */ traag?: boolean }
 
-export interface RegionInfo { id: string; label: string; country: string; city: string; uit?: boolean }
+export interface RegionInfo { id: string; label: string; country: string; city: string; uit?: boolean; /** Waarom hier geen nieuwe server komt. Wat er al staat houdt zijn naam. */ geenNieuw?: string }
 
 // ───────── Opslag ─────────
 

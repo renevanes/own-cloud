@@ -116,12 +116,13 @@ function renderUpdate(u) {
 
 function choosePlacement(title, kind) {
   return new Promise((resolve) => {
-    const opts = cluster.policy.placement.filter((p) => !p.kind || p.kind === kind);
-    if (!opts.length) { alert("Je cloud weet nog niet waar een nieuwe server mag staan. Stel eerst een aanbieder in bij Aanbieders."); return resolve(null); }
+    const alle = cluster.policy.placement.filter((p) => !p.kind || p.kind === kind);
+    const opts = alle.filter((p) => !(kind === "data" && p.provider === "vultr") && !(p.provider === "akamai" && p.region === "eu-central"));
+    if (!opts.length) { alert(alle.length ? "Hier komt geen nieuwe server meer. De schijf heeft daar geen slot. Kies een andere aanbieder of plek bij Aanbieders." : "Je cloud weet nog niet waar een nieuwe server mag staan. Stel eerst een aanbieder in bij Aanbieders."); return resolve(null); }
     $("#placeTitle").textContent = title;
     $("#placeSelect").innerHTML = `<option value="auto">Automatisch (spreiden over aanbieders en landen)</option>` +
       opts.map((p, i) => `<option value="${i}">${FLAGS[p.country] || ""} ${esc(p.provider)} / ${esc(p.region)} · ${esc(p.size)}</option>`).join("");
-    $("#placeHint").textContent = "De nieuwe server haalt zelf de versleutelde data op en sluit aan. Dat duurt meestal een paar minuten.";
+    $("#placeHint").textContent = opts.length < alle.length ? "Sommige plekken staan hier niet: daar komt geen nieuwe server meer, omdat de schijf geen slot heeft. Wat er al staat blijft werken." : "De nieuwe server haalt zelf de versleutelde data op en sluit aan. Dat duurt meestal een paar minuten.";
     const dlg = $("#placeDlg");
     dlg.returnValue = ""; // anders telt Escape als de vorige keuze
     dlg.onclose = () => resolve(dlg.returnValue === "ok" ? ($("#placeSelect").value === "auto" ? "auto" : opts[Number($("#placeSelect").value)]) : null);

@@ -18,7 +18,7 @@ export function createAanbieders({ esc, lijst, rekenen, venster }) {
 
   /** Het stuk op het scherm: wat in gebruik is of waar je iets over koos. */
   const html = (l, dicht) => `<p class="muted">Kies bij welke aanbieders je cloud iets nieuws mag neerzetten.</p>
-    <ul class="sv-lijst">${l.filter((a) => a.keuze !== "alles" || a.servers || a.opslag).map((a) => `<li><div><span class="sv-naam"><b>${naam(a)}</b><small>${nu(a)}</small></span><span class="sv-merk ${a.keuze === "alles" ? "goed" : a.keuze === "niet" ? "slecht" : "matig"}">${KEUZE[a.keuze]}</span></div></li>`).join("")}</ul>
+    <ul class="sv-lijst">${l.filter((a) => a.keuze !== "alles" || a.servers || a.opslag).map((a) => `<li><div><span class="sv-naam"><b>${naam(a)}</b><small>${nu(a)}</small>${a.geenNieuweData ? `<small>${esc(a.geenNieuweData)}</small>` : ""}${a.geenNieuwePlek ? `<small>${esc(a.geenNieuwePlek)}</small>` : ""}</span><span class="sv-merk ${a.keuze === "alles" ? "goed" : a.keuze === "niet" ? "slecht" : "matig"}">${KEUZE[a.keuze]}</span></div></li>`).join("")}</ul>
     ${nogDaar(l.filter((a) => nietGewenst(a)))}<button type="button" class="ghost" data-aanbieders ${dicht ? "disabled" : ""}>Aanbieders kiezen</button>`;
 
   /** Het venster met een keuze per aanbieder. Zonder gekozen profiel (`metAdvies` uit) is er nog geen advies om voor te rekenen. */
@@ -26,7 +26,7 @@ export function createAanbieders({ esc, lijst, rekenen, venster }) {
     const keuze = Object.fromEntries(l.map((a) => [a.id, a.keuze]));
     const kan = (a) => ["alles", ...(a.kanServers && a.kanOpslag ? ["servers", "opslag"] : []), "niet"];
     const d = venster(`<form class="form"><h3>Aanbieders kiezen</h3><p class="muted">Dit geldt voor nieuwe servers en voor het advies. Er verhuist niets en er wordt niets gewist als je hier iets uitsluit. Valt een server uit die daar nog staat en kan hij nergens anders heen, dan komt de vervanger wel daar.</p>
-      <div class="pa-lijst">${l.map((a) => `<label data-zoek="${esc(zoekWoorden(a.id))}"><span><b>${naam(a)}</b><small>${nu(a)}</small>${a.mist?.length ? "<small>Voldoet niet aan je eisen</small>" : ""}</span><select name="${esc(a.id)}">${kan(a).map((k) => `<option value="${k}" ${k === a.keuze ? "selected" : ""}>${KEUZE[k]}</option>`).join("")}</select></label>`).join("")}</div>
+      <div class="pa-lijst">${l.map((a) => `<label data-zoek="${esc(zoekWoorden(a.id))}"><span><b>${naam(a)}</b><small>${nu(a)}</small>${a.mist?.length ? "<small>Voldoet niet aan je eisen</small>" : ""}${a.geenNieuweData ? `<small>${esc(a.geenNieuweData)}</small>` : ""}${a.geenNieuwePlek ? `<small>${esc(a.geenNieuwePlek)}</small>` : ""}</span><select name="${esc(a.id)}">${kan(a).map((k) => `<option value="${k}" ${k === a.keuze ? "selected" : ""}>${KEUZE[k]}</option>`).join("")}</select></label>`).join("")}</div>
       <div data-uitkomst aria-live="polite"></div>
       <p class="muted">Een aanbieder zonder sleutel stel je in bij <a href="#instellingen/clouds">Aanbieders</a>.</p><p class="error" role="alert"></p>
       <div class="row"><span class="grow"></span><button type="button" class="ghost" data-dicht>Annuleren</button><button class="primary">Opslaan</button></div></form>`);

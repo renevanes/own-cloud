@@ -7,6 +7,7 @@
  * dan mag het ook terwijl de oude cloud nog antwoordt: juist die is dan niet meer te vertrouwen.
  */
 import { getAdapter } from "../cluster/adapters.js";
+import { geenNieuweData, geenNieuweServer, magNieuweServer } from "../cluster/geenieuwe.js";
 import type { SizeOption } from "../cluster/adapters/types.js";
 import type { Manifest } from "../cluster/admin.js";
 import { bereik, type Bereik } from "../cluster/bereik.js";
@@ -47,7 +48,7 @@ export async function overzicht(k: Kluis) {
   const was = new Set((m?.nodes ?? []).filter((n) => n.kind === "data").map((n) => n.provider));
   return {
     toestand: await toestand(k, m), gezien: m?.updated ?? null, opslag, /** Kan je cloud nieuwe sleutels krijgen? */ nieuw: sleutels.kan(c),
-    aanbieders: k.serverOffers().map((o) => ({ id: o.id, naam: o.name, land: o.home, sleutel: !!c.providers[o.id], /** Staat de nieuwe sleutel al klaar? */ vers: !!c.console.nieuweStart?.providers[o.id], was: was.has(o.id), velden: o.fields, hulp: o.keyHelp, account: o.signupUrl }))
+    aanbieders: k.serverOffers().map((o) => ({ id: o.id, naam: o.name, land: o.home, sleutel: !!c.providers[o.id], /** Staat de nieuwe sleutel al klaar? */ vers: !!c.console.nieuweStart?.providers[o.id], was: was.has(o.id), velden: o.fields, hulp: o.keyHelp, account: o.signupUrl, ...(o.geenNieuweData ? { geenNieuweData: o.geenNieuweData } : {}), ...(o.regions.some((r) => r.geenNieuw) ? { geenNieuwePlek: o.regions.find((r) => r.geenNieuw)!.geenNieuw } : {}) }))
       .sort((a, b) => Number(b.sleutel) - Number(a.sleutel) || Number(a.was) - Number(b.was)),
   };
 }
@@ -85,10 +86,10 @@ export async function plekken(k: Kluis, id: string, velden: Record<string, unkno
     const [alle, bij] = await Promise.all([fetchSizes(id, cfg, regio).catch((e) => { mis.push(e); return []; }), s?.inbegrepen?.(cfg, regio).catch(() => ({})) ?? {}]) as [SizeOption[], Record<string, number>];
     return alle.flatMap((x) => { const d = schijfBij(s, cfg, bij[x.size], nodig); return d ? [{ ...x, gb: d.gb, monthly: x.monthly === null ? null : Math.round((x.monthly + d.extra) * 100) / 100 }] : []; });
   };
-  const l = (await Promise.all(o.regions.map(async (r) => ({ id: r.id, plaats: r.city, land: r.country, maten: maten(await ruim(r.id)) })))).filter((r) => r.maten.length);
+  const l = (await Promise.all(o.regions.filter((r) => magNieuweServer(id, r.id, "data")).map(async (r) => ({ id: r.id, plaats: r.city, land: r.country, maten: maten(await ruim(r.id)) })))).filter((r) => r.maten.length);
   // Niet elke aanbieder zegt bij het opsommen al dat een sleutel niet klopt; dan blijkt het hier.
   if (mis.length === o.regions.length) throw inlogfout(mis[0]);
-  if (!l.length) throw new Error(nodig ? `${o.name} heeft nu geen server met ${nodig} GB schijf, en dat heeft je cloud nodig. Kies een andere aanbieder.` : `${o.name} heeft nu geen geschikte server. Kies een andere aanbieder.`);
+  if (!l.length) throw new Error(geenNieuweData(id) ?? (nodig ? `${o.name} heeft nu geen server met ${nodig} GB schijf, en dat heeft je cloud nodig. Kies een andere aanbieder.` : `${o.name} heeft nu geen geschikte server. Kies een andere aanbieder.`));
   if (JSON.stringify(in_[id]) !== JSON.stringify(cfg)) { in_[id] = cfg; if (inbraak || nieuw) k.bewaar(); else k.save(); }
   return { id, naam: o.name, plekken: l };
 }
@@ -110,6 +111,7 @@ const HOOGSTENS = 1e6;
 export async function ga(k: Kluis, keus: { id?: string; plek?: string; maat?: string; /** Met de back-up van dit moment (ms) in plaats van de laatste. */ moment?: number; /** Er is ingebroken: ook beginnen als de oude cloud nog antwoordt. */ inbraak?: boolean; /** Met nieuwe sleutels, een nieuwe opslag en dit wachtwoord. */ nieuw?: { wachtwoord?: string } }) {
   const c = k.cfg(), a = getAdapter(keus.id ?? ""), r = a?.servers?.regions.find((x) => x.id === keus.plek);
   if (beheerd(c) || !a || !r || !keus.maat || !(keus.nieuw ? sleutels.concept(c) : c).providers[a.id]) throw new Error("Kies eerst een plek.");
+  const nee = geenNieuweServer(a.id, r.id, "data"); if (nee) throw new Error(nee);
   if (bezig()) throw new Error("Er wordt al gestart");
   if (keus.inbraak && keus.moment === undefined) throw new Error("Kies een moment van voor de inbraak.");
   if (keus.nieuw && !keus.inbraak) throw new Error("Nieuwe sleutels zijn er alleen na een inbraak.");

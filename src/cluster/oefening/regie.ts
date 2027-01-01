@@ -17,6 +17,7 @@
 import crypto from "node:crypto";
 import { toegestaan } from "../aanbiederkeuze.js";
 import { plekkenAan } from "../aanbiedereigen.js";
+import { nieuweServers } from "../geenieuwe.js";
 import { getAdapter } from "../adapters.js";
 import { SOORT, perPlek, toen, volgendeOefening } from "../backupdoelen.js";
 import { kijkNa, type Nagekeken } from "../backupheel.js";
@@ -89,7 +90,7 @@ function kiesBron(svc: ClusterService): ObjectStore | null {
 /** Waar de servers komen: het liefst bij een andere aanbieder dan je hoofdserver, en daarbinnen de goedkoopste waar alles op past. */
 async function kiesPlek(svc: ClusterService): Promise<{ plek: Placement; uurprijs: number | null } | null> {
   const hier = svc.nodes("status = 'ready'").find((n) => n.id === svc.self.id)?.provider, er = svc.nodes("status = 'ready' AND kind = 'data'").filter((n) => n.region && n.size).map((n): Placement => ({ provider: n.provider, region: n.region!, size: n.size!, country: n.country ?? undefined }));
-  const plekken = plekkenAan(toegestaan(magNieuw(svc), [...svc.policy().placement, ...er])).filter((p) => (!p.kind || p.kind === "data") && svc.cfg.providers[p.provider]);
+  const plekken = nieuweServers(plekkenAan(toegestaan(magNieuw(svc), [...svc.policy().placement, ...er])), "data").filter((p) => (!p.kind || p.kind === "data") && svc.cfg.providers[p.provider]);
   // Op je server staan grote oude bestanden soms niet meer; hier komt alles terug.
   const nodig = schijfNu(Math.max(0, ...(svc.verdeling?.opslag ?? []).map((o) => Object.values(o.bytes).reduce((a, b) => a + b, 0) - svc.verdeling!.server.bytes)));
   const uit = (await Promise.all(plekken.map(async (p) => {

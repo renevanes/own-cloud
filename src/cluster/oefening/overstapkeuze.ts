@@ -1,6 +1,7 @@
 /** Waar de proefcloud van overstap.ts langs gaat, waar zijn opslag komt, en wat dat hooguit kost. */
 import { leesKeuzes, magOpslag, magServers } from "../aanbiederkeuze.js";
 import { getAdapter } from "../adapters.js";
+import { magNieuweServer } from "../geenieuwe.js";
 import type { ProviderAdapter } from "../adapters/types.js";
 import { maakPlekken, serversleutel } from "../opslagmaken.js";
 import { lijst } from "../prijzen.js";
@@ -26,7 +27,7 @@ export type WaaromOverstap = /** Hij kan niet op twee plekken een server huren. 
 /** Alle formaten waar de proefcloud op past, de goedkoopste eerst. Per plek hooguit twee, zodat er ook andere plekken tussen staan. */
 async function keuzes(svc: ClusterService, a: ProviderAdapter): Promise<{ l: Plek[]; onbekend: boolean }> {
   const velden = svc.cfg.providers[a.id]; let onbekend = false;
-  const l = (await Promise.all(a.servers!.regions.filter((r) => !r.uit).map(async (r) => {
+  const l = (await Promise.all(a.servers!.regions.filter((r) => !r.uit && magNieuweServer(a.id, r.id, "data")).map(async (r) => {
     const p = await lijst(svc, a.id, r.id, 7 * DAG).catch(() => null);
     return nietTraag(p?.sizes ?? []).filter((x) => !x.uit && x.ramGb >= 2).flatMap((x): Plek[] => {
       const schijf = schijfBij(a.servers!.schijf, velden, p!.schijf[x.size], 20);

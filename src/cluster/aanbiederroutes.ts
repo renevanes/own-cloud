@@ -13,6 +13,7 @@ import { veiligAdres } from "../veiligophalen.js";
 import { EIGEN_INST, eigenVan, isZelf, zonderAanpassing, type Aanpassing, type Eigen } from "./aanbiedereigen.js";
 import { leesKeuzes, magOpslag } from "./aanbiederkeuze.js";
 import { getAdapter } from "./adapters.js";
+import { geenNieuwePlek } from "./geenieuwe.js";
 import { prepareStore } from "./admin.js";
 import { aanbieders, beheerd, fout, LEVEND, metWachtwoord, winkels } from "./clouds.js";
 import { haalWeg } from "./eigenopslag.js";
@@ -75,7 +76,7 @@ export function aanbiederRoutes(app: FastifyInstance, kern: () => ClusterService
     const { svc, a, kaal } = kies(req.params.id), x = eigenVan(svc).aanpassing[a.id] ?? {};
     return {
       gewijzigd: Object.keys(x).some((k) => !isZelf(a.id) || !["bij", "opslagBij"].includes(k)),
-      servers: a.servers ? { vind: !!a.servers.vindPlekken, plekken: a.servers.regions.map((r) => ({ id: r.id, naam: r.label, stad: r.city, land: r.country, aan: !r.uit, eigen: !!x.bij?.some((b) => b.id === r.id), gebruikt: bezet(svc, a.id, "servers", r.id) })) } : null,
+      servers: a.servers ? { vind: !!a.servers.vindPlekken, plekken: a.servers.regions.map((r) => ({ id: r.id, naam: r.label, stad: r.city, land: r.country, aan: !r.uit && !geenNieuwePlek(a.id, r.id), eigen: !!x.bij?.some((b) => b.id === r.id), gebruikt: bezet(svc, a.id, "servers", r.id), ...(geenNieuwePlek(a.id, r.id) ? { geenNieuw: geenNieuwePlek(a.id, r.id) } : {}) })) } : null,
       opslag: a.storage ? { prijs: kaal.storage?.pricePerGbMonth ?? null, stap: kaal.storage?.priceStep ?? null, eigenPrijs: x.opslagPrijs ?? null,
         plekken: a.storage.regions.map((r) => ({ id: r.id, naam: r.label, land: r.country, adres: r.endpoint, aan: !r.uit, eigen: !!x.opslagBij?.some((b) => b.id === r.id), vast: !!kaal.storage!.regions.some((b) => b.id === r.id), gebruikt: bezet(svc, a.id, "opslag", r.id) })) } : null,
     };
@@ -103,6 +104,7 @@ export function aanbiederRoutes(app: FastifyInstance, kern: () => ClusterService
   }, async (req) => {
     const b = req.body, { svc, a, kaal } = kies(req.params.id), servers = b.soort === "servers", deel = servers ? a.servers : a.storage, id = b.id.trim(), er = deel?.regions.find((r) => r.id === id);
     if (!deel) throw fout(400, "Dit kan niet bij deze aanbieder.");
+    if (servers && b.aan && geenNieuwePlek(a.id, id)) throw fout(400, geenNieuwePlek(a.id, id)!);
     if (!(servers ? /^[A-Za-z0-9][A-Za-z0-9._@-]{0,63}$/ : /^[A-Za-z0-9][A-Za-z0-9-]{0,39}$/).test(id)) throw fout(400, "De naam van de locatie klopt niet. Neem hem precies over van de aanbieder.");
     const stad = b.stad?.trim() || (er && ("city" in er ? er.city : er.label)), land = b.land ?? er?.country, wijzigt = b.stad !== undefined || b.land !== undefined || b.adres !== undefined;
     if (!er || wijzigt) {

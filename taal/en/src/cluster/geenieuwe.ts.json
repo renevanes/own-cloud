@@ -1,0 +1,4 @@
+{
+ "In Frankfurt zet je cloud bij Akamai geen nieuwe server. De schijf heeft daar geen slot. Wat er al staat blijft werken.": "In Frankfurt your cloud does not put a new server at Akamai. The disk there has no lock. What is already there keeps working.",
+ "Je cloud zet bij Vultr geen nieuwe server met je gegevens. De schijf heeft daar geen slot. Wat er al staat blijft werken. Opslag bij Vultr kan nog wel.": "Your cloud does not put a new server with your data at Vultr. The disk there has no lock. What is already there keeps working. Storage at Vultr is still possible."
+}

@@ -50,6 +50,7 @@ function teken(r) {
       ${keuze.inbraak ? sleutelKeuze(r) : ""}
       <label>Aanbieder<select name="id">${groep("Sleutel in je kluis", r.aanbieders.filter((x) => x.sleutel))}${groep("Andere aanbieders", r.aanbieders.filter((x) => !x.sleutel))}</select></label>
       ${a.was && r.toestand !== "slaapt" && !keuze.inbraak ? `<p class="note warn" style="margin:0">Hier draaide je cloud. Ligt deze aanbieder eruit, kies dan een andere.</p>` : ""}
+      ${a.geenNieuweData ? `<p class="note" style="margin:0">${esc(a.geenNieuweData)}</p>` : ""}${a.geenNieuwePlek ? `<p class="note" style="margin:0">${esc(a.geenNieuwePlek)}</p>` : ""}
       ${nieuw && !heeft ? `<p class="muted" style="margin:0">Maak een nieuwe sleutel bij ${esc(a.naam)} en trek de oude daar in.</p>` : ""}
       ${heeft && !keuze.anders ? `<p style="margin:0">Je sleutel staat in je kluis. <button type="button" class="link" id="anders">Andere sleutel</button></p>`
         : `${a.hulp ? `<p class="muted" style="margin:0">${esc(a.hulp)}</p>` : ""}${fieldInputs(a.velden)}${a.account ? `<p class="muted" style="margin:0">Nog geen account? <a href="${esc(a.account)}" target="_blank" rel="noopener">Naar ${esc(a.naam)}</a></p>` : ""}`}
