@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.412",
+    "date": "2027-01-01",
+    "changes": [
+      "Iedereen moet een tweede inlogstap instellen. Wie hem nog niet heeft, krijgt een week de tijd."
+    ],
+    "plek": [
+      "#instellingen/beveiliging"
+    ]
+  },
+  {
     "version": "1.411",
     "date": "2027-01-01",
     "changes": [
