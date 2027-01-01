@@ -40,13 +40,14 @@ test("het advies: weg bij een uitgesloten aanbieder, maar nooit vanzelf", () => 
   assert.equal(weeg(v, plek("goed", "A", 5, UITGESLOTEN), [], 0), null, "alles uitgesloten: er past niets");
 });
 
-test("een server met een langzamere schijf kiest je cloud alleen bij Zuinig, ook als hij veel goedkoper is", () => {
+test("een server met een langzamere schijf kiest je cloud nooit vanzelf, ook niet bij Zuinig, ook als hij veel goedkoper is", () => {
   const k = (size: string, bedrag: number, traag = false): Kandidaat => ({ kind: "data", provider: "a", naam: "A", region: "r", stad: "S", country: "NL", size, bedrag, oordeel: "europees", ...(traag ? { traag } : {}) }), l = [k("traag", 3, true), k("gewoon", 9)];
   for (const { id } of PROFIELEN.filter((p) => p.v.uitval === 0)) {
-    const p = weeg(keuze(id), l, [], 0)!; assert.deepEqual(p.servers.map((s) => s.size), [id === "zuinig" ? "traag" : "gewoon"], id);
-    assert.equal(p.waarom.some((t) => /langzamere schijf/.test(t)), id === "zuinig");
+    const p = weeg(keuze(id), l, [], 0)!; assert.deepEqual(p.servers.map((s) => s.size), ["gewoon"], id);
+    assert.equal(p.waarom.some((t) => /langzamere schijf/.test(t)), false, id);
   }
   assert.equal(weeg(keuze("goedkoopst"), [l[0]], [], 0), null, "liever geen voorstel dan een langzamere");
+  assert.equal(weeg(keuze("zuinig"), [l[0]], [], 0), null, "ook bij Zuinig liever geen voorstel dan een langzamere");
 });
 
 test("back-ups bij een uitgesloten aanbieder: los als er twee andere zijn, anders blijven ze met uitleg", () => {
