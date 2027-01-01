@@ -6,6 +6,7 @@ import { privateIp } from "../net.js";
 import { pauze, zwaar } from "../druk.js";
 import { isNotLeader } from "../cluster/fence.js";
 import { runtime } from "../cluster/runtime.js";
+import { FEATURES } from "../cluster/updates.js";
 import type { Folder } from "./store.js";
 import { aanbieder } from "./aanbieders.js";
 import { PROEF_UITLEG, proefHoudtMailTegen } from "./bereik.js";
@@ -14,6 +15,12 @@ import { gmailLabelListToOptions } from "../import/gmail.js";
 import { boxDone, connectImap, pullBox, selectable, sinceDays, storageFull, type BoxState } from "./ophalen.js";
 import type { Periode } from "./periode.js";
 import { OWNER_ID } from "../users.js";
+import { registreerVertrek } from "../vertrek/index.js";
+
+/** Een lid haalt zelf oude mail op, in het eigen postvak. Een oudere server zou die mail bij de eigenaar zetten. */
+export const MAILKOPIE_LID_FEATURE = "mailkopie-lid-v1";
+FEATURES.push(MAILKOPIE_LID_FEATURE);
+export const lidKopieDicht = () => runtime.featuresBlocked() ?? (runtime.featureMissing(MAILKOPIE_LID_FEATURE) ? "Je servers worden nog bijgewerkt. Je oude mail zelf ophalen kan zodra ze allemaal de nieuwste versie draaien." : null);
 
 /**
  * Andere postvakken naar je eigen mail kopiëren: eenrichtings, doorlopend, en in het andere postvak verandert er niets.
@@ -33,6 +40,8 @@ export interface Bron {
   /** In een eigen postvak (src/postvakken) in plaats van bij de gewone mail; `was` = waar het eerst heen ging. */
   postvak?: number;
   was?: number;
+  /** Wie dit oude postvak koppelde. Ontbreekt bij bronnen van vóór deze versie: dan de eigenaar. */
+  wie?: number;
   /** Eén keer ophalen: zodra alles binnen is stopt het, en wordt het wachtwoord gewist. */
   once?: boolean;
 }
@@ -53,6 +62,11 @@ const ROUND_BUDGET_MS = 40_000, REST_MS = 5 * 60_000;
 export const bronnen = (): Bron[] => { try { return JSON.parse(getSetting("mailkopie_bronnen") ?? "[]") as Bron[]; } catch { return []; } };
 export const saveBronnen = (list: Bron[]) => setSetting("mailkopie_bronnen", JSON.stringify(list));
 export const bron = (id: string) => bronnen().find((b) => b.id === id);
+/** Wie dit oude postvak koppelde. Oude bronnen zonder `wie` horen bij de eigenaar. */
+export const wieVan = (b: Bron) => b.wie ?? OWNER_ID;
+/** Waar de gekopieerde mail terechtkomt: een extra postvak, of de gewone mail van wie het koppelde. */
+export const naarVan = (b: Bron) => b.postvak ?? wieVan(b);
+export const bronnenVan = (wie: number) => bronnen().filter((b) => wieVan(b) === wie);
 export function stand(id: string): Stand {
   let s: Partial<Stand> = {};
   try { s = JSON.parse(getSetting(`mailkopie_stand_${id}`) ?? "{}"); } catch { /* leeg */ }
@@ -68,6 +82,11 @@ export function forget(id: string) {
   })();
   access.delete(id);
 }
+/** Iemand gaat weg: de oude postvakken die hij zelf koppelde, gaan mee. */
+export function vergeetVan(wie: number) {
+  for (const b of bronnenVan(wie)) forget(b.id);
+}
+registreerVertrek({ id: "mailkopie", naam: "Oude mail ophalen", eigen: true, wissen: vergeetVan });
 /** Pauze en fout wissen, bijvoorbeeld na een nieuw wachtwoord. */
 export function clearError(id: string) { saveStand(id, { ...stand(id), error: null, pauseUntil: null, loginAgain: false, finished: null }); }
 /** Kan dit postvak nu verbinden? Na één keer ophalen zijn wachtwoord en toestemming gewist. */
@@ -186,7 +205,8 @@ async function round(id: string): Promise<void> {
     if (!list.length) throw new Error(b.folder ? `De map '${b.folder}' bestaat niet (meer). Kies een andere map.` : "Dit postvak heeft geen mappen om te kopiëren.");
     const paths = all.map((f) => f.path), now = bron(id);
     if (now && JSON.stringify(now.folders) !== JSON.stringify(paths)) saveBronnen(bronnen().map((x) => (x.id === id ? { ...x, folders: paths } : x)));
-    const current = (x: BoxState | undefined) => boxDone(x) && (x!.since ?? null) === b.since && (x!.into ?? OWNER_ID) === (b.postvak ?? OWNER_ID);
+    const naar = naarVan(b);
+    const current = (x: BoxState | undefined) => boxDone(x) && (x!.since ?? null) === b.since && (x!.into ?? OWNER_ID) === naar;
     const ready = () => list.filter((f) => current(s.boxes[f.path])).length;
     // Eerst wat al bij is (nieuwe mail is snel klaar), daarna de mappen waarvan het archief nog loopt.
     const order = [...list].sort((x, y) => Number(boxDone(s.boxes[y.path])) - Number(boxDone(s.boxes[x.path])));
@@ -198,11 +218,11 @@ async function round(id: string): Promise<void> {
         if (st && String(st.uidValidity) === have.uidValidity && Number(st.uidNext) - 1 <= have.lastUid && (!st.highestModseq || String(st.highestModseq) === have.modseq)) continue;
       }
       await pullBox(client, {
-        path: f.path, into: b.postvak ?? OWNER_ID, from: b.was, state: have ?? null, since: b.since, counts: s.counts, stop, wacht: (zin) => { s.error = zin; },
+        path: f.path, into: naar, from: b.was, state: have ?? null, since: b.since, counts: s.counts, stop, wacht: (zin) => { s.error = zin; },
         save: (x) => { s.boxes[f.path] = x; s.progress = { done: ready(), total: list.length }; saveStand(id, s); },
         ...(gmail ? { options: gmailLabelListToOptions, gmailLabels: true, ownLabel: !b.folder ? undefined : f.path.toUpperCase() === "INBOX" ? "\\Inbox" : f.path } : { options: () => where }),
         // Uit de inbox naar een andere map verplaatst: hier ook, met die map als label.
-        known: (msg) => { if (!gmail && where.folder !== "inbox") db.prepare("UPDATE messages SET folder = ?, labels = ? WHERE id = ? AND user_id = ? AND folder = 'inbox'").run(where.folder, JSON.stringify(where.labels), msg, b.postvak ?? OWNER_ID); },
+        known: (msg) => { if (!gmail && where.folder !== "inbox") db.prepare("UPDATE messages SET folder = ?, labels = ? WHERE id = ? AND user_id = ? AND folder = 'inbox'").run(where.folder, JSON.stringify(where.labels), msg, naar); },
       });
     }
     s.progress = { done: ready(), total: list.length };

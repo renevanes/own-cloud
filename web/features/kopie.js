@@ -36,9 +36,9 @@ export const microsoftCode = (login, esc) => `<p>Open de site van Microsoft, vul
   <div class="copyline"><input id="msCode" readonly value="${esc(login.code)}" aria-label="Code"><button type="button" class="ghost" data-copy="msCode">Kopiëren</button></div>`;
 
 /** Mail kopiëren uit andere postvakken: Microsoft, iCloud, KPN, Ziggo en elke andere aanbieder met IMAP. */
-export function createKopie({ api, esc, section, postvakken, houdBij }) {
+export function createKopie({ api, me, esc, section, postvakken, houdBij }) {
   const root = section("mailkopie", "Andere mail kopiëren"), fold = {};
-  document.querySelector('#settingsNav a[data-sec="mailkopie"]').dataset.owner = "";
+  const eigenaar = () => !!me()?.owner;
   const nf = (n) => Number(n).toLocaleString("nl-NL");
   const mails = (n) => `${nf(n)} ${n === 1 ? "mail" : "mails"}`;
   const when = (ms) => { const d = new Date(ms); return (d.toDateString() === new Date().toDateString() ? "" : d.toLocaleDateString("nl-NL", { day: "numeric", month: "short" }) + " ") + d.toLocaleTimeString("nl-NL", { hour: "2-digit", minute: "2-digit" }); };
@@ -57,7 +57,7 @@ export function createKopie({ api, esc, section, postvakken, houdBij }) {
       <div data-status role="status">${status(s)}</div>
       <div data-periode></div>
       <label>Welke map<select name="folder"><option value="">Alle mappen</option>${s.folders.map((f) => `<option value="${esc(f)}"${f === s.folder ? " selected" : ""}>${esc(mapNaam(f))}</option>`).join("")}</select></label>
-      <label class="check"><input type="checkbox" name="apart" ${s.apart || !s.on && !s.status.imported ? "checked" : ""}> In een eigen postvak, naast je andere mail</label>
+      ${eigenaar() ? `<label class="check"><input type="checkbox" name="apart" ${s.apart || !s.on && !s.status.imported ? "checked" : ""}> In een eigen postvak, naast je andere mail</label>` : ""}
       ${s.provider === "microsoft" ? "" : `<details class="ww"${s.status.error || !s.login ? " open" : ""}><summary>Wachtwoord wijzigen</summary><label>Nieuw wachtwoord<input name="password" type="password" autocomplete="new-password"></label></details>`}
       <p class="error" role="alert"></p>
       <div class="row-actions"><button class="primary">${s.on ? "Opslaan" : "Begin met kopiëren"}</button>
@@ -68,15 +68,15 @@ export function createKopie({ api, esc, section, postvakken, houdBij }) {
   const addForm = () => `<h3>Postvak toevoegen</h3>
     <form class="form narrow-form" id="kopieAdd" autocomplete="off">
       <label>E-mailadres<input name="address" type="email" required placeholder="Bijvoorbeeld jij@outlook.com"></label>
-      <label>Aanbieder<select name="provider" required><option value="">Kies…</option><option value="gmail">Gmail</option>${data.providers.map((p) => `<option value="${p.id}">${esc(p.name)}</option>`).join("")}</select></label>
+      <label>Aanbieder<select name="provider" required><option value="">Kies…</option>${data.gmailApart ? '<option value="gmail">Gmail</option>' : ""}${data.providers.map((p) => `<option value="${p.id}">${esc(p.name)}</option>`).join("")}</select></label>
       <div data-extra></div><p class="error" role="alert"></p><div class="row-actions"><button class="primary">Verbinden</button></div></form>`;
 
   function extra(form) {
     const id = form.elements.provider.value, p = data.providers.find((x) => x.id === id), box = form.querySelector("[data-extra]"), button = form.querySelector("button.primary");
-    button.hidden = id === "gmail"; button.textContent = id === "microsoft" ? "Inloggen bij Microsoft" : "Verbinden";
-    if (id === "gmail") box.innerHTML = 'Gmail heeft een eigen scherm, ook voor je Google-agenda. <a href="#instellingen/gmail">Gmail koppelen</a>';
-    else if (!p) box.innerHTML = "";
-    else box.innerHTML = inlogVelden(p, { esc, microsoftReady: data.microsoftReady });
+    button.hidden = id === "gmail" && data.gmailApart; button.textContent = id === "microsoft" ? "Inloggen bij Microsoft" : "Verbinden";
+    if (id === "gmail" && data.gmailApart) box.innerHTML = 'Gmail heeft een eigen scherm, ook voor je Google-agenda. <a href="#instellingen/gmail">Gmail koppelen</a>';
+    else if (!p && id !== "gmail") box.innerHTML = "";
+    else box.innerHTML = inlogVelden(p ?? { id: "gmail", login: "wachtwoord", help: "Gebruik een app-wachtwoord van Google (16 letters), niet je gewone wachtwoord. Daarvoor moet verificatie in twee stappen aan staan.", link: { url: "https://myaccount.google.com/apppasswords", label: "App-wachtwoord maken" } }, { esc, microsoftReady: data.microsoftReady });
   }
 
   function render(message = "") {
@@ -114,7 +114,7 @@ export function createKopie({ api, esc, section, postvakken, houdBij }) {
     const id = form.dataset.source, s0 = source(id), f = form.elements, patch = (body) => api(`/api/mail-kopie/${id}`, { method: "PATCH", body });
     const periode = bronPeriode(form.querySelector("[data-periode]"), s0, { api, folder: () => f.folder.value, nieuw: !s0.status.imported }); f.folder.addEventListener("change", periode.opnieuw);
     form.onsubmit = (e) => { e.preventDefault(); run(form, async () => {
-      data = await patch({ on: true, ...(s0.once && s0.status.finished ? { once: false } : {}), ...periode.waarde(), folder: f.folder.value, apart: f.apart.checked, password: f.password?.value || undefined });
+      data = await patch({ on: true, ...(s0.once && s0.status.finished ? { once: false } : {}), ...periode.waarde(), folder: f.folder.value, ...(eigenaar() ? { apart: f.apart.checked } : {}), password: f.password?.value || undefined });
       postvakken.load();
       render("Opgeslagen. Het kopiëren gaat vanzelf door, ook als je dit scherm sluit.");
     }); };
