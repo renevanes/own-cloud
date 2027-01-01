@@ -154,8 +154,14 @@ function maak({ api, esc, me, section }, delen) {
   async function mijn() {
     try {
       const x = await api("/api/rechten/mij"), wel = x.punten.filter((p) => p.mag), niet = x.punten.filter((p) => !p.mag), perReden = (l) => { const m = new Map(); for (const p of l) { const r = p.door === "persoon" ? "Gekozen door de eigenaar" : ["gewoon", "iedereen"].includes(p.door) ? "Zoals bij iedereen" : door(p); m.set(r, [...(m.get(r) ?? []), p.naam]); } return `<ul class="feature-list">${[...m].map(([r, namen]) => `<li><span class="grow">${esc(r)}<small>${esc(namen.join(", "))}</small></span></li>`).join("")}</ul>`; };
-      mij.innerHTML = `<h2>Wat jij mag</h2><p class="muted">De eigenaar van de cloud kiest dit. Alleen jij kunt bij wat je zelf bewaart.</p>
+      mij.innerHTML = `<h2>Wat jij mag</h2><p class="muted">Je doet zelf wat over jou gaat. Alleen jij kunt bij wat je zelf bewaart.</p>
         ${x.rol.id === "lid" ? "" : `<p><b>${esc(x.rol.tot ? `Je rol is ${x.rol.naam}, tot en met ${datum(x.rol.tot)}.` : `Je rol is ${x.rol.naam}.`)}</b> ${esc(x.rol.uitleg)}</p>`}
+        <h3>Dit doe je zelf</h3>
+        <p>Je mail, agenda, foto's, bestanden en je account. Je eigen oude mail ophalen, delen, een groep maken voor mensen die je kiest, je gegevens meenemen, en overstappen.</p>
+        <h3>Dit vraag je de eigenaar</h3>
+        <p>Mensen toevoegen, de maandgrens bevestigen en de volle kluis horen bij de eigenaar. Ook de servers, het domein, extra postvakken, het mailadres van een groep, en de regels van de hele cloud.</p>
+        <p>Iets vragen doe je bij <a href="#instellingen/hulp">Hulp</a>, met Vraag de eigenaar.</p>
+        <p class="muted">De eigenaar van de cloud kiest welke apps en rechten je hebt.</p>
         <h3 data-state="${wel.length}">Dit mag je</h3>${perReden(wel)}
         <h3 data-state="${niet.length || "Niets"}">Dit staat voor jou uit</h3>${niet.length ? perReden(niet) : "<p>Er staat niets uit.</p>"}`;
       foldSections(mij, mijnFold);

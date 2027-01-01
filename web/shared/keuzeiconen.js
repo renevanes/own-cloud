@@ -29,7 +29,7 @@ export const TEKENS = {
   inbox: ["Waar komt de mail?", "Mail ontvangen", "Mail uit Gmail, Outlook en andere postvakken", "Postvak"],
   spam: ["Spamcontrole", "Spam en virussen", "Gemelde nepmail", "Spamfilter", "Nepmail herkennen"],
   handtekening: ["Handtekening", "Onder mijn mail zetten", "Ik teken zelf ook", "Hoe hij eruitziet", "Wat erin staat", "Ondertekening van het bedrijf", "Onder je bericht", "Handtekening onder je mail", "Om te ondertekenen"],
-  schrijf: ["Zelf aanpassen", "Zelf een eerste wachtwoord kiezen", "Een ingevuld formulier", "Een antwoord voorstellen bij een mail", "Wat je klant invult", "Teksten", "Naam en grens", "Wijzigingen op dit apparaat", "Naam en land", "Opzeggen, betalen en gegevens", "Teksten voorbereiden", "Naam en uitleg"],
+  schrijf: ["Zelf aanpassen", "Zelf een eerste wachtwoord kiezen", "Een ingevuld formulier", "Een antwoord voorstellen bij een mail", "Wat je klant invult", "Teksten", "Naam en grens", "Wijzigingen op dit apparaat", "Naam en land", "Opzeggen, betalen en gegevens", "Teksten voorbereiden", "Naam en uitleg", "Dit vraag je de eigenaar"],
   zon: ["Afwezigheidsbericht", "Licht", "Tijd in de ochtend", "Vandaag"],
   ongelezen: ["Ongelezen", "Een geopende mail op gelezen zetten"],
   ster: ["Met ster", "Nieuwe dingen aanwijzen"],
@@ -40,7 +40,7 @@ export const TEKENS = {
   wekker: ["Later terugzien en later versturen", "Op tijd terugzien", "Herinnering", "Seintje als je elkaar lang niet sprak", "Mail die je later wilde zien", "Herinnering aan een afspraak", "Herinnering aan een taak"],
   links: ["Naar links vegen"],
   rechts: ["Naar rechts vegen"],
-  hand: ["Vegen op de telefoon", "Doe ik zelf"],
+  hand: ["Vegen op de telefoon", "Doe ik zelf", "Dit doe je zelf"],
   wereld: ["Domein", "Domeinen", "Adressen", "Adressen erbij", "Alleen voor je adres", "Afbeeldingen van internet tonen", "Gaan ze naar een land buiten Europa?", "Alleen een deel van de website", "Zet dit bij de beheerder van je domein", "Taal en regio", "Ook van een eigen adres", "Op je website zetten", "Internetadres zelf invullen", "Websites overnemen", "Recept van een website", "Buiten deze cloud", "Taal van de pagina voor de ander", "DNS-regels", "Waar het beleid daarvoor staat"],
 
   // Agenda, taken en notities
