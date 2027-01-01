@@ -54,7 +54,7 @@ async function vraag<T>(k: Koppeling, pad: string, o: Record<string, string> = {
   if (r.status === 429 || r.status >= 500) throw new Later(wachttijd(r.kop), WIE);
   if (r.status === 410 || /^(?:syncState|resync)/i.test(code)) throw new Verlopen();
   if (r.status === 401) throw fout("De aanmelding geldt niet meer. Meld je opnieuw aan.", 401);
-  if (r.status === 403 || /^Mailbox/i.test(code)) throw new Niet("Microsoft laat dit niet toe. Bij een account van je werk moet de beheerder misschien eerst akkoord geven.");
+  if (r.status === 403 || /^Mailbox/i.test(code)) throw new Niet("Microsoft laat dit niet toe. Bij een account van je werk moet de beheerder van je werk misschien eerst akkoord geven.");
   if (r.status === 404) throw new DaarWeg();
   throw fout(`Microsoft gaf een fout (${r.status}).`, 400);
 }

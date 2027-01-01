@@ -244,7 +244,7 @@ test("Wat je nodig hebt: van niets tot alles klaar", { timeout: 60_000 }, async 
   // Een voorstel op GitHub (github.ts) dat nog open is; en een regel met een oude sleutel.
   c.console.github = { voorstel: { nummer: 12, url: "https://github.com/renevanes/own-cloud/pull/12", titel: "ESAPE", status: "open", repo: "x/own-cloud", branch: "b", at: 1, samengevoegdOp: null } };
   l = await nodig.benodigdheden(c, true);
-  assert.deepEqual([statuses(l).lijst, det(l, "lijst")], ["bijna", "Voorstel #12 wacht op de beheerders"]);
+  assert.deepEqual([statuses(l).lijst, det(l, "lijst")], ["bijna", "Voorstel #12 wacht op de beheerders van het project"]);
   f.st.dienst.lijst = { opLijst: true, sleutelKlopt: false };
   l = await nodig.benodigdheden(c, true);
   assert.deepEqual([statuses(l).lijst, det(l, "lijst")], ["bijna", "Je regel staat erop, maar met een andere sleutel"]);

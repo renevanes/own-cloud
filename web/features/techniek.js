@@ -45,7 +45,7 @@ function maak({ api, esc, me, section, houdBij }) {
   const invoer = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
   let d = null, b = null;
 
-  const grenzen = `<h3 data-teken="slot">Wat kan een beheerder wel en niet?</h3><p>Wel: bijwerken en terug naar een eerdere versie, back-ups maken en testen, servers opnieuw starten, vervangen, groter maken, erbij zetten of weghalen, en de kosten bekijken.</p>
+  const grenzen = `<h3 data-teken="slot">Wat kan een technisch beheerder wel en niet?</h3><p>Wel: bijwerken en terug naar een eerdere versie, back-ups maken en testen, servers opnieuw starten, vervangen, groter maken, erbij zetten of weghalen, en de kosten bekijken.</p>
     <p>Nooit: iemands mail, foto's, bestanden of wachtwoorden openen, een sleutel van een aanbieder zien, mensen toevoegen, je adres wijzigen of back-ups weggooien.</p>
     <p>Een nieuwe server komt altijd waar jouw profiel dat zegt. Iets doen kan alleen met een tweede inlogstap. Bij alles wat je servers of kosten verandert, krijg jij bericht.</p>
     <p>Standaard heeft technisch beheer geen kluis. De volle kluis, het herstelblad en Beheer in de app blijven van jou.</p>`;
@@ -60,7 +60,7 @@ function maak({ api, esc, me, section, houdBij }) {
       ${d.wie.length ? `<ul class="feature-list">${d.wie.map(wieRij).join("")}</ul>` : ""}
       ${d.kan.length ? `<button type="button" class="${d.wie.length ? "ghost" : "primary"}" data-kies ${d.dicht ? "disabled" : ""}>${d.wie.length ? "Nog iemand kiezen" : "Iemand kiezen"}</button>` : d.wie.length ? "" : '<p class="muted">Er is nog niemand anders in je cloud. Voeg eerst iemand toe bij <a href="#instellingen/gebruikers">Gebruikers</a>.</p>'}
       <p class="error" role="alert"></p>
-      <h3 data-teken="euro" data-state="€ ${g.bedrag}">Wat het extra mag kosten</h3><p>Zoveel mogen beheerders er in ${g.dagen} dagen samen bij zetten. Is het meer, dan moet jij het doen.</p>
+      <h3 data-teken="euro" data-state="€ ${g.bedrag}">Wat het extra mag kosten</h3><p>Zoveel mogen technische beheerders er in ${g.dagen} dagen samen bij zetten. Is het meer, dan moet jij het doen.</p>
       <label>Extra per maand<select data-grens ${d.dicht ? "disabled" : ""}>${g.keuzes.map((n) => `<option value="${n}" ${n === g.bedrag ? "selected" : ""}>${grensZin(n)}</option>`).join("")}</select></label>${g.gebruikt ? `<p class="muted">Nu gebruikt: ${eur(g.gebruikt)}.</p>` : ""}
       <h3 data-teken="sleutel" data-state="${d.kluis?.aan ? "Aan" : "Uit"}">Eigen kluis</h3>
       <p>Zet dit apart aan als wie het technisch beheer doet de cloud weer moet kunnen laten draaien, ook als de app niet bereikbaar is. Die kluis kan minder: geen hoofdsleutel, geen herstelblad, geen mail en geen bestanden. De volle kluis blijft van jou.</p>

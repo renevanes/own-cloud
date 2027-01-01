@@ -12,5 +12,5 @@ export const BASISAPPS = {
   notities: { uitleg: "Snel iets opschrijven, met lijstjes en foto's erbij.", kan: ["Afvinklijstjes maken", "Samen aan een notitie werken"], gegevens: "Alles blijft in je eigen cloud." },
   assistent: { uitleg: "Stel een vraag over je mail, agenda of bestanden, of laat iets samenvatten.", kan: ["Vragen hoe iets in de app werkt", "Een antwoord laten voorstellen", "Praten in plaats van typen"], gegevens: "Hij draait op je eigen server of telefoon. Er gaat niets naar een AI-dienst van buiten." },
   contacten: { uitleg: "Je adresboek, op je telefoon en computer hetzelfde.", kan: ["Dubbele contacten samenvoegen", "Verjaardagen in je agenda"], gegevens: "Je contacten staan in je eigen cloud." },
-  kluis: { uitleg: "Voor papieren en notities die niemand anders mag zien.", kan: ["Een map uit Bestanden op slot zetten", "In de app openen met je vingerafdruk"], gegevens: "Alles gaat op je eigen toestel op slot. Ook wie de cloud beheert kan er niet bij." },
+  kluis: { uitleg: "Voor papieren en notities die niemand anders mag zien.", kan: ["Een map uit Bestanden op slot zetten", "In de app openen met je vingerafdruk"], gegevens: "Alles gaat op je eigen toestel op slot. Ook de eigenaar kan er niet bij." },
 };

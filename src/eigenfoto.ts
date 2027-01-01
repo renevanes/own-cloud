@@ -94,7 +94,7 @@ export const eigenfoto = {
   mijn(userId: number): Record<string, object> { const f = over(userId); return f ? { achterfoto: f } : {}; },
   routes(app: FastifyInstance) {
     app.addHook("preHandler", requireAuth);
-    const mag = (wie: number) => { if (geldt("thema", wie).stand === "verplicht") throw fout("Het thema is voor je vastgezet. Vraag het aan wie je cloud beheert.", 403); };
+    const mag = (wie: number) => { if (geldt("thema", wie).stand === "verplicht") throw fout("Het thema is voor je vastgezet. Vraag het aan de eigenaar.", 403); };
     /** Een foto van dit toestel. */
     app.put<{ Body: Buffer }>("/api/achterfoto", async (req) => {
       const wie = persoon(req); mag(wie); if (!Buffer.isBuffer(req.body) || !req.body.length) throw fout("Kies een foto.");

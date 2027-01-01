@@ -55,7 +55,7 @@ const alsDag = (ms: number) => new Date(ms).toLocaleDateString("nl-NL", { day: "
 logSoorten("mensen", { "techniek-doet": "Technisch beheer", "techniek-grens": "Grens voor het technisch beheer", "techniek-kluis": "Kluis voor het technisch beheer" });
 registreerSoort({ id: "veilig.techniek", onderdeel: "cloud", naam: "Wie het technisch beheer doet", uitleg: "Als iemand het technisch beheer van je cloud krijgt of niet meer heeft. Het komt ook altijd in je postvak.",
   doen: (m) => (m.user_id === OWNER_ID ? ["Klopt dit? Dan hoef je niets te doen.", "Klopt het niet? Stop het bij Technisch beheer en wijzig je wachtwoord."] : ["Kijk bij Technisch beheer wat je kunt doen."]), knop: "Naar Technisch beheer" });
-registreerSoort({ id: "cloud.techniek", onderdeel: "cloud", naam: "Je beheerder veranderde iets", uitleg: "Aan je servers, de versie of wat je cloud kost. Al het andere staat in het logboek van je cloud.", eigenaar: true,
+registreerSoort({ id: "cloud.techniek", onderdeel: "cloud", naam: "Je technisch beheerder veranderde iets", uitleg: "Aan je servers, de versie of wat je cloud kost. Al het andere staat in het logboek van je cloud.", eigenaar: true,
   doen: ["Je hoeft niets te doen.", "Bij Technisch beheer zie je wat er gebeurde, en kun je het stoppen."], knop: "Naar Technisch beheer" });
 
 // ───────── Wie het doet ─────────

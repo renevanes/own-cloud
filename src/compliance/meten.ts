@@ -98,7 +98,7 @@ export function feitenVan(m: Meting): Record<string, Feit[]> {
   zet("rechten", m.stil ? { stand: "let", tekst: m.stil === 1 ? "Eén account is al 90 dagen niet gebruikt." : `${m.stil} accounts zijn al 90 dagen niet gebruikt.`, naar: "iedereen" } : { stand: "goed", tekst: "Alle accounts zijn in gebruik." },
     m.gasten > 0 && { stand: "info", tekst: m.gasten === 1 ? "Eén gast van buiten kan bij wat met die persoon gedeeld is." : `${m.gasten} gasten van buiten kunnen bij wat met ze gedeeld is.`, naar: "gasten" });
 
-  zet("beheer", m.eigenaarStap ? { stand: "goed", tekst: "Wie de cloud beheert, heeft een tweede inlogstap." } : { stand: "let", tekst: "Wie de cloud beheert, heeft nog geen tweede inlogstap.", naar: "beveiliging" },
+  zet("beheer", m.eigenaarStap ? { stand: "goed", tekst: "De eigenaar heeft een tweede inlogstap." } : { stand: "let", tekst: "De eigenaar heeft nog geen tweede inlogstap.", naar: "beveiliging" },
     m.noodhulp ? { stand: "goed", tekst: "Iemand anders kan het beheer overnemen als dat nodig is." } : m.mensen > 1 && { stand: "let", tekst: "Er is nog niemand die het beheer kan overnemen.", naar: "noodhulp" });
 
   zet("toestellen", m.toestellenOud ? { stand: "let", tekst: m.toestellenOud === 1 ? "Eén toestel is al twee maanden niet gebruikt, maar nog wel ingelogd." : `${m.toestellenOud} toestellen zijn al twee maanden niet gebruikt, maar nog wel ingelogd.`, naar: "ieders" } : { stand: "goed", tekst: "Er zijn geen vergeten toestellen." });
