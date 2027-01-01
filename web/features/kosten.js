@@ -132,7 +132,7 @@ export function createKosten({ api, esc, section, houdBij }) {
     if (!stand) root.innerHTML = `<h2>Kosten</h2><p class="muted">Kosten ophalen…</p>`;
     try { stand = await api("/api/kosten"); } catch (e) { root.innerHTML = `<h2>Kosten</h2><p class="error" role="alert">${esc(e.message)}</p>`; return; }
     if (stand.eigenaar) return eigenaar(stand, melding);
-    root.innerHTML = `<h2>Kosten</h2>${stand.zichtbaar ? `${kop(stand, "je budget")}<p class="muted">Dit is jouw deel van de cloud: ${eur(stand.opslag)} voor de ${bytes(stand.bytes)} die je bewaart, en ${eur(stand.vast)} voor de rest.</p></div><h3>Eerdere maanden</h3>${maanden(stand)}` : `<p class="muted">De eigenaar van deze cloud laat de kosten niet zien.</p>`}`;
+    root.innerHTML = `<h2>Kosten</h2>${stand.zichtbaar ? `${kop(stand, "je budget")}<p class="muted">Dit is jouw deel van de cloud: ${eur(stand.opslag)} voor de ${bytes(stand.bytes)} die je bewaart, en ${eur(stand.vast)} voor de rest.</p></div><h3>Eerdere maanden</h3>${maanden(stand)}` : `<p>De eigenaar van deze cloud laat de kosten niet zien.</p><p class="muted">Vraag het de eigenaar als je wilt weten wat jouw deel is.</p>`}`;
     foldSections(root, fold);
   }
   // De ververs-knop vraagt het verbruik opnieuw aan de aanbieders; vanzelf gebeurt dat elk kwartier.
