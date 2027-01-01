@@ -10,8 +10,8 @@ import { run } from "node:test";
 import { tap } from "node:test/reporters";
 import { zetKlaar } from "./ts.mjs";
 
-/** Tests die een hele cloud met echte servers opzetten en daar vooral op wachten (30 seconden of meer), de langste eerst. */
-const LANG = ["wisselen", "update", "patstelling", "proefdraaien", "extraserver", "cluster", "verdertoen", "nieuwesleutels", "verder", "overstappen", "overstap", "klantreis-cloud", "profiel", "eenbackup", "profieladres", "herstel", "terug", "mijn-cloud", "bevestigd", "bestandsverlies", "extra-backup", "eigenserver", "eigenopslag", "console", "reserve", "indelingen", "oefening", "oefening-opslag", "telefoon-cloud", "opslag-cloud", "opslagvanzelf-servers", "zonderderde-cloud", "webtaken-browser"].map((n) => `test/${n}.test.ts`);
+/** Tests die een hele cloud met echte servers opzetten en daar vooral op wachten (30 seconden of meer), de langste eerst. Ook wat een echte browser nodig heeft: die staat bij GitHub alleen bij deze groep klaar. */
+const LANG = ["wisselen", "update", "patstelling", "proefdraaien", "extraserver", "cluster", "verdertoen", "nieuwesleutels", "verder", "overstappen", "overstap", "klantreis-cloud", "profiel", "eenbackup", "profieladres", "herstel", "terug", "mijn-cloud", "bevestigd", "bestandsverlies", "extra-backup", "eigenserver", "eigenopslag", "console", "reserve", "indelingen", "oefening", "oefening-opslag", "telefoon-cloud", "opslag-cloud", "opslagvanzelf-servers", "zonderderde-cloud", "webtaken-browser", "webtaken-venster"].map((n) => `test/${n}.test.ts`);
 
 const keuze = process.argv.slice(2), alle = fs.readdirSync("test").filter((f) => f.endsWith(".test.ts")).sort().map((f) => `test/${f}`);
 const weg = [...LANG, ...keuze.filter((k) => !["lang", "kort"].includes(k))].filter((f) => !fs.existsSync(f));
