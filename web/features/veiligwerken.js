@@ -59,7 +59,7 @@ function maak({ api, esc, section }) {
       <label>Vertel er iets meer over<textarea name="wat" rows="4" maxlength="4000"></textarea><small class="muted">Wanneer was het, om wie gaat het, en wat deed je zelf al?</small></label>
       <p class="error" role="alert"></p>${knoppen(`<button class="primary" ${d.dicht ? "disabled" : ""}>Melden</button>`)}</form>`);
     const form = dialog.querySelector("form");
-    form.onsubmit = async (e) => { e.preventDefault(); const knop = form.querySelector(".primary"); knop.disabled = true; try { d = await api("/api/veiligwerken/melden", { method: "POST", body: { soort: form.soort.value, naam: form.naam.value, wat: form.wat.value } }); dialog.close(); fold.open = "Wat je meldde"; teken("Bedankt voor het melden. Wie de cloud beheert, ziet het nu."); } catch (err) { knop.disabled = false; mis(err); } };
+    form.onsubmit = async (e) => { e.preventDefault(); const knop = form.querySelector(".primary"); knop.disabled = true; try { d = await api("/api/veiligwerken/melden", { method: "POST", body: { soort: form.soort.value, naam: form.naam.value, wat: form.wat.value } }); dialog.close(); fold.open = "Wat je meldde"; teken("Bedankt voor het melden. De eigenaar ziet het nu."); } catch (err) { knop.disabled = false; mis(err); } };
   }
 
   dialog.addEventListener("click", (e) => { if (e.target === dialog || e.target.closest("[data-close]")) dialog.close(); });

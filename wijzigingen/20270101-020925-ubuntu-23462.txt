@@ -1,0 +1,5 @@
+Wie je cloud beheert heet nu overal de eigenaar. Beheerder staat er alleen nog bij als het om technisch beheer, een groep of de Dienst gaat.
+Bij Groepen heet iemand die de groep leidt beheerder van de groep.
+# plek #instellingen/groepen
+Bij Technisch beheer staat er technisch beheerder.
+# plek #instellingen/techniek

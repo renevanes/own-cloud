@@ -44,7 +44,7 @@ export function indelingRoutes(app: FastifyInstance) {
   /** Alleen wat je meestuurt verandert, dus je telefoon en je computer zitten elkaar niet in de weg. null = weer zoals standaard. */
   app.put<{ Body: Record<string, unknown> }>("/api/settings/indeling", { schema: { body } }, async (req, reply) => {
     const id = uid(req);
-    if (req.body.start && lagen.start(id)?.vast) return reply.code(403).send({ error: "Het beginscherm is voor je vastgezet. Vraag het aan wie je cloud beheert." });
+    if (req.body.start && lagen.start(id)?.vast) return reply.code(403).send({ error: "Het beginscherm is voor je vastgezet. Vraag het aan de eigenaar." });
     zetIndeling(id, req.body);
     return { ok: true, indeling: indelingNu(id) };
   });

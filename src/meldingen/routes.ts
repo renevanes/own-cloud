@@ -74,7 +74,7 @@ export function meldingRoutes(app: FastifyInstance) {
   }, async (req) => {
     const me = uid(req), { soort: s, stil, ...rest } = req.body, i = lees(me);
     if (rest.tz !== undefined) checkZone(rest.tz);
-    if (stil && stilVast(me)) throw fout(403, "De stille uren zijn voor je vastgezet. Vraag het aan wie je cloud beheert.");
+    if (stil && stilVast(me)) throw fout(403, "De stille uren zijn voor je vastgezet. Vraag het aan de eigenaar.");
     Object.assign(i, rest); if (stil) Object.assign(i.stil, stil, { eigen: true });
     if (s) {
       const { id, ...k } = s, d = van(me, id);

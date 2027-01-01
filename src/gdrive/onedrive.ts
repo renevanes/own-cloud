@@ -46,7 +46,7 @@ function weiger(status: number, tekst: string, kop: Record<string, string>): nev
   const zin = status === 401 ? "De aanmelding geldt niet meer. Meld je opnieuw aan."
     : /mysite|resourceNotFound/i.test(reden) || /mysite not found/i.test(tekst) ? "Bij dit account hoort geen OneDrive."
     : /malware|virus/i.test(reden) ? "Microsoft noemt dit bestand onveilig en geeft het niet door."
-    : status === 404 ? "Dit staat niet meer in OneDrive." : status === 403 ? "Microsoft laat dit niet toe. Bij een account van je werk moet de beheerder misschien eerst akkoord geven." : `Microsoft gaf een fout (${status}).`;
+    : status === 404 ? "Dit staat niet meer in OneDrive." : status === 403 ? "Microsoft laat dit niet toe. Bij een account van je werk moet de beheerder van je werk misschien eerst akkoord geven." : `Microsoft gaf een fout (${status}).`;
   throw Object.assign(fout(zin, status === 401 ? 401 : 502), { microsoft: status, reden });
 }
 /** Wiens bestanden: die van jezelf, of via het bedrijf die van één persoon of een gedeelde schijf (bedrijfover/toegang.ts). */

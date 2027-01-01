@@ -11,7 +11,7 @@ export async function microsoftAanbod(g, box) {
       <label>Toepassings-ID (client)<input name="id" maxlength="80" autocomplete="off" spellcheck="false" autocapitalize="off" value="${esc(r.id)}"></label>
       <label>Waarde van het clientgeheim<input name="geheim" type="password" maxlength="200" autocomplete="off" placeholder="${r.heeftGeheim ? "Ongewijzigd" : ""}"></label>
       <p class="hint">Voeg bij API-machtigingen voor Microsoft Graph deze toepassingsmachtigingen toe: ${r.vraagt.map((x) => `<code>${esc(x)}</code>`).join(", ")}.</p>
-      <p class="hint">Zet in het manifest <code>groupMembershipClaims</code> op <code>DirectoryRole</code>. Zo zien wij of iemand echt beheerder is.</p>
+      <p class="hint">Zet in het manifest <code>groupMembershipClaims</code> op <code>DirectoryRole</code>. Zo zien wij of iemand echt beheerder van Microsoft 365 is.</p>
       <p class="hint">Laat je bedrijf ook verifiëren als uitgever bij Microsoft. Zonder dat staat er bij de toestemming dat je niet geverifieerd bent.</p></div></details>
     ${r.privacy ? "" : `<p class="hint">Publiceer eerst je privacyverklaring bij <a class="link" href="#/voorwaarden">Voorwaarden en privacy</a>. Een bedrijf moet die kunnen lezen voordat het toestemming geeft.</p>`}
     <div class="row"><button class="btn primary">Opslaan</button></div></form>`;

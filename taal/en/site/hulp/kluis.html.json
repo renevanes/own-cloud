@@ -1,5 +1,5 @@
 {
- "<b>Ben je het wachtwoord en de herstelcode allebei kwijt, dan is de inhoud voorgoed weg.</b> Niemand kan je dan helpen, ook wie je cloud beheert niet.": "<b>If you lose both the password and the recovery code, the contents are gone for good.</b> Nobody can help you then, not even whoever manages your cloud.",
+ "<b>Ben je het wachtwoord en de herstelcode allebei kwijt, dan is de inhoud voorgoed weg.</b> Niemand kan je dan helpen, ook de eigenaar niet.": "<b>If you lose both the password and the recovery code, the contents are gone for good.</b> Nobody can help you then, not even the owner.",
  "Wat je in de Kluis zet, gaat op je eigen toestel op slot voordat het naar je cloud gaat. Je cloud bewaart het, maar kan het niet lezen. Je hebt daarom een apart wachtwoord en een herstelcode.": "What you put in the Vault is locked on your own device before it goes to your cloud. Your cloud keeps it but can't read it. That is why you have a separate password and a recovery code.",
  "Bewaar het blad met de herstelcode buiten je cloud, bijvoorbeeld op papier.": "Keep the sheet with the recovery code outside your cloud, for example on paper.",
  "In de app open je hem daarna met je vingerafdruk.": "In the app you then open it with your fingerprint.",
