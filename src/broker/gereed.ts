@@ -106,7 +106,7 @@ export const PUNTEN: Punt[] = [
       const beheerders = (ctx.db.prepare("SELECT COUNT(*) AS n FROM staff s WHERE s.role IN ('eigenaar','beheer') AND (s.totp_enc IS NOT NULL OR EXISTS (SELECT 1 FROM staff_keys k WHERE k.staff_id = s.id))").get() as { n: number }).n;
       return [
         { ok: !!a?.vervanger, tekst: "De afspraken zijn ingevuld, met een vervanger" },
-        { ok: beheerders >= 2, tekst: "Je vervanger kan zelf inloggen als eigenaar of beheerder" },
+        { ok: beheerders >= 2, tekst: "Je vervanger kan zelf inloggen als eigenaar of beheerder van de Dienst" },
         { ok: !!backup?.lastBackupAt, tekst: "De Dienst heeft een eigen back-up" },
         { ok: geoefend(ctx), tekst: "Een datalek is één keer geoefend" },
       ];

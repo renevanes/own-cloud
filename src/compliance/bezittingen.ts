@@ -27,7 +27,7 @@ function uitLijst(): Bezit[] {
 export function bezittingenNu(opSlot: boolean, nu = Date.now()): Bezit[] {
   const svc = clusterService(), servers = svc?.db ? plekkenVan(svc, nu).filter((p) => ["hoofd", "reserve", "getuige"].includes(p.soort)) : [], per = new Map<string, Bezit>();
   for (const b of uitLijst()) per.set(b.id, b); const bekend = new Set(apparatenAan() ? db.prepare("SELECT toestel FROM apparaten WHERE toestel IS NOT NULL").pluck().all() as string[] : []);
-  for (const p of servers) { const naam = `Server bij ${p.naam}${p.stad ? `, ${p.stad}` : ""}`, id = `server-${sleutel(`${p.naam}-${p.stad ?? ""}`)}`; per.set(id, { id, naam, soort: "server", wie: "Wie de cloud beheert", beveiligd: opSlot ? "ja" : "zoek", bij: "ja", weetjes: [{ tekst: "Je cloud houdt deze server zelf bij." }] }); }
+  for (const p of servers) { const naam = `Server bij ${p.naam}${p.stad ? `, ${p.stad}` : ""}`, id = `server-${sleutel(`${p.naam}-${p.stad ?? ""}`)}`; per.set(id, { id, naam, soort: "server", wie: "De eigenaar", beveiligd: opSlot ? "ja" : "zoek", bij: "ja", weetjes: [{ tekst: "Je cloud houdt deze server zelf bij." }] }); }
   for (const u of listUsers().filter((x) => x.status === "active")) {
     if (!beheert(OWNER_ID, u.id)) { per.set(`van-${u.id}`, { id: `van-${u.id}`, naam: `Toestellen van ${u.name}`, soort: "toestel", wie: u.name, beveiligd: "zoek", bij: "zoek", weetjes: [{ tekst: `${u.name} regelt de eigen toestellen zelf. Vraag of ze op slot gaan en updates krijgen.` }] }); continue; }
     for (const t of toestellenVan(u.id).filter((x) => x.ingelogd && !bekend.has(x.id))) {

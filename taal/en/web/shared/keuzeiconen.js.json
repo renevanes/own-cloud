@@ -30,6 +30,7 @@
  "Raak ik niets kwijt?": "Is my data safe from loss?",
  "label:has(> :is(select, [type=time]))": "label:has(> :is(select, [type=time]))",
  "Beleid en afspraken": "Policy and agreements",
+ "Beheerder van de groep": "Group manager",
  "Een kastje erbij": "Add a home box",
  "Regels": "Lines",
  "Uit je facturen": "From your invoices",

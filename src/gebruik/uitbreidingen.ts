@@ -38,7 +38,7 @@ export function uitbreidingRoutes(app: FastifyInstance) {
     const me = uid(req), { aan, anderen } = req.body, o = keuzeVoor(me).find((x) => x.id === req.params.id);
     if (!o) return reply.code(404).send({ error: "Dit onderdeel bestaat niet" });
     if (anderen !== undefined && me !== OWNER_ID) return reply.code(403).send({ error: "Dit kan alleen de eigenaar" });
-    if (aan !== undefined && vastgezet(o.id, me)) return reply.code(403).send({ error: "Dit is voor je vastgezet. Vraag het aan wie je cloud beheert." });
+    if (aan !== undefined && vastgezet(o.id, me)) return reply.code(403).send({ error: "Dit is voor je vastgezet. Vraag het aan de eigenaar." });
     db.transaction(() => {
       if (me !== OWNER_ID) return zetEigen(me, instellingVan(o.id), aan ? null : false);
       // Uit voor jou betekent niet uit voor een ander, en andersom. In de cloud staat het aan zolang iemand het heeft.

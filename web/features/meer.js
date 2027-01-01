@@ -101,7 +101,7 @@ function maak({ api, esc, me }, delen) {
       ${a.kan.length ? `<ul class="app-kan">${a.kan.map((k) => `<li>${icoon("vink")}<span>${esc(k)}</span></li>`).join("")}</ul>` : ""}
       ${a.gegevens ? `<p class="app-gegevens">${icoon("slot")}<span>${esc(a.gegevens)}</span></p>` : ""}
       ${rijen.length ? `<ul class="meer-group">${rijen.join("")}</ul>` : ""}
-      ${!a.extra ? "" : a.vast ? `<p class="muted">Wie je cloud beheert, heeft dit voor je vastgezet.</p>` : a.aan ? `<p class="app-weg"><button type="button" class="ghost" data-weg="${esc(a.id)}">Weghalen</button><small class="muted">Wat je erin bewaarde, blijft bewaard.</small></p>` : ""}`;
+      ${!a.extra ? "" : a.vast ? `<p class="muted">De eigenaar heeft dit voor je vastgezet.</p>` : a.aan ? `<p class="app-weg"><button type="button" class="ghost" data-weg="${esc(a.id)}">Weghalen</button><small class="muted">Wat je erin bewaarde, blijft bewaard.</small></p>` : ""}`;
   }
 
   // ───────── Halen en bewaren ─────────

@@ -32,7 +32,7 @@ function reden(b: { error?: string; error_codes?: number[] }): string {
   const heeft = (...n: number[]) => n.some((x) => b.error_codes?.includes(x));
   if (heeft(7000215, 7000222)) return "Het geheim van de aanmelding bij Microsoft klopt niet of is verlopen. Maak daar een nieuw geheim en vul het hier in.";
   if (heeft(90002, 900023)) return "Microsoft kent dit bedrijf niet. Kijk het nummer van de organisatie na.";
-  if (heeft(700016, 7000229, 65001)) return "De beheerder heeft bij Microsoft geen akkoord gegeven, of het weer ingetrokken.";
+  if (heeft(700016, 7000229, 65001)) return "De beheerder van je bedrijf heeft bij Microsoft geen akkoord gegeven, of het weer ingetrokken.";
   return "Microsoft neemt de aanmelding van dit bedrijf niet meer aan. Geef opnieuw akkoord.";
 }
 /** Een toegang van een uur voor het hele bedrijf. Alleen in het geheugen. */
@@ -40,7 +40,7 @@ async function bedrijf(id: string, v: Velden): Promise<string> {
   const er = tokens.get(id); if (er && er.tot > Date.now()) return er.toegang;
   let status: number, b: { access_token?: string; expires_in?: number; error?: string; error_codes?: number[] };
   if (v._via === "dienst") {
-    const r = await vraagDienst("toegang"); if (r.status === 404 || r.status === 403) throw dicht("Je aanbieder heeft deze toestemming niet meer. Laat de beheerder opnieuw akkoord geven.");
+    const r = await vraagDienst("toegang"); if (r.status === 404 || r.status === 403) throw dicht("Je aanbieder heeft deze toestemming niet meer. Laat de beheerder van je bedrijf opnieuw akkoord geven.");
     if (r.status !== 200 || typeof r.b.status !== "number") throw new Later(300, "Je aanbieder");
     status = r.b.status; b = (r.b.antwoord ?? {}) as typeof b;
   } else {
