@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.416",
+    "date": "2027-01-01",
+    "changes": [
+      "In de winkel zie je bij een nieuwe app eerst het icoon, met een tekening eromheen. Tik op dat plaatje om de schermafbeeldingen te zien. Die kun je ook op het hele scherm bekijken."
+    ],
+    "plek": [
+      "#meer/winkel"
+    ]
+  },
+  {
     "version": "1.415",
     "date": "2027-01-01",
     "changes": [
