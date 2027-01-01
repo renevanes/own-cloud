@@ -126,7 +126,7 @@ export function createMeldingen({ api, esc, section, openers, message }) {
       ${delen.filter((d) => !rest.includes(d)).map(deel).join("")}
       ${rest.length ? `<h3 data-state="${hoeveel(rest.flatMap(([id]) => soortenVan(id)))}">Andere onderdelen</h3>${rest.map(deel).join("")}` : ""}
       <h3 data-state="${s.aan ? `${s.van} tot ${s.tot}` : "Uit"}">Stille uren</h3>
-      <div class="stille-uren">${inst.stilVast ? `<p class="note">Vastgezet door wie je cloud of groep beheert.</p>` : ""}<fieldset class="kaal" ${inst.stilVast ? "disabled" : ""}>${schakel("stil", s.aan, "Stil in deze uren", "Wat dan binnenkomt, krijg je daarna in één bericht. Herinneringen gaan door, tenzij je dat bij de soort uitzet.")}
+      <div class="stille-uren">${inst.stilVast ? `<p class="note">Vastgezet door de eigenaar of de beheerder van de groep.</p>` : ""}<fieldset class="kaal" ${inst.stilVast ? "disabled" : ""}>${schakel("stil", s.aan, "Stil in deze uren", "Wat dan binnenkomt, krijg je daarna in één bericht. Herinneringen gaan door, tenzij je dat bij de soort uitzet.")}
         <div class="row"><label>Van<input type="time" name="van" value="${s.van}" required></label><label>Tot<input type="time" name="tot" value="${s.tot}" required></label></div>
         <div class="dagen" role="group" aria-label="Op welke dagen">${DAGEN.map(([d, n]) => `<button type="button" class="ghost" data-dag="${d}" aria-pressed="${s.dagen.includes(d)}">${n}</button>`).join("")}</div></fieldset></div>
       <h3 data-state="${TONEN[inst.tonen]}">Wat er op je scherm staat</h3>

@@ -79,7 +79,7 @@ export const RUSTDAGEN = [7, 30, 90];
 
 export type Soort = "data" | "witness";
 /** Een plek waar een server kan komen. Alleen met een bekende prijs. */
-export interface Kandidaat { kind: Soort; provider: string; naam: string; region: string; stad: string; country: string; size: string; bedrag: number; oordeel: string; cpus?: number; ram?: number; schijf?: number; /** Minder geheugen dan de server van nu; alleen bij de keuze `kleiner`. */ minder?: boolean; /** Met een langzamere schijf; alleen bij het profiel Zuinig (schijfsnelheid.ts). */ traag?: boolean; mist?: boolean; achter?: number }
+export interface Kandidaat { kind: Soort; provider: string; naam: string; region: string; stad: string; country: string; size: string; bedrag: number; oordeel: string; cpus?: number; ram?: number; schijf?: number; /** Minder geheugen dan de server van nu; alleen bij de keuze `kleiner`. */ minder?: boolean; /** Met een langzamere schijf; je cloud kiest die niet uit zichzelf, ook niet bij Zuinig (schijfsnelheid.ts). */ traag?: boolean; mist?: boolean; achter?: number }
 /** Een server die er al staat. `vast`: je cloud kan hem niet weghalen (geen sleutel, of met de hand gemaakt). */
 export interface Staat extends Omit<Kandidaat, "bedrag"> { nodeId: string; bedrag: number | null; vast: boolean }
 

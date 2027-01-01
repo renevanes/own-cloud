@@ -109,7 +109,12 @@ function onderbreking(van: number, tot: number) {
   // Slapen en zelf herstarten was de bedoeling; bijwerken alleen melden als het echt lang duurde.
   if (reden === "slapen" || reden === "herstart" || (reden === "bijwerken" && tot - van < 15 * MIN)) return;
   const uur = (t: number) => new Date(t).toLocaleTimeString("nl-NL", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Amsterdam" });
-  meld(OWNER_ID, "cloud.storing", { titel: "Je cloud was even weg", tekst: `Van ongeveer ${uur(van)} tot ${uur(tot)}, ${duur(tot - van)}. Nu werkt alles weer.`, link: "instellingen/bewaking", sleutel: `storing:${van}` }, tot);
+  const tekst = `Van ongeveer ${uur(van)} tot ${uur(tot)}, ${duur(tot - van)}. Nu werkt alles weer.`;
+  // Ieder lid hoort het, net als de eigenaar. Bewaking blijft van de eigenaar: een lid krijgt geen lijst van servers.
+  for (const u of listUsers()) {
+    if (u.status !== "active") continue;
+    meld(u.id, "cloud.storing", { titel: "Je cloud was even weg", tekst, link: u.id === OWNER_ID ? "instellingen/bewaking" : "", sleutel: `storing:${van}` }, tot);
+  }
 }
 
 /** Deel van de tijd dat de cloud werkte, over de laatste 30 dagen. Bewust slapen telt niet mee. */

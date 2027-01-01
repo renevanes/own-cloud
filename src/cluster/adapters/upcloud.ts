@@ -18,10 +18,9 @@ export { upcApi, upcAuth, upcBase } from "./upcloud-api.js";
  * Die oude zijn niet meer te koop voor nieuwe klanten, maar via de API nog wel te maken. Cloud Native heeft geen schijf en geen adres in de prijs, dus die niet.
  */
 const PAKKET = /^(?:(STARTER|PREMIUM)-)?\d+xCPU-\d+GB$/, SOORT: Record<string, string> = { STARTER: "Starter", PREMIUM: "Premium" };
-/** Hoe Starter en Premium in GET /price heten is niet nagekeken. Tot dat zo is, is hun prijs onbekend: dan geeft je cloud er niets aan uit zonder te vragen. */
-const NAGEKEKEN = (size: string) => !PAKKET.exec(size)?.[1];
-/** Voor een server die gemaakt wordt zonder de prijs te laten zien. Is de prijslijst even niet te lezen, dan blijven de pakketten over die we al kennen. */
-export const zonderVragen = (l: SizeOption[]) => l.filter((x) => x.monthly !== null || NAGEKEKEN(x.size));
+/** In GET /price heten Starter en Premium `server_plan_STARTER-…` en `server_plan_PREMIUM-…` (nagekeken 1-1-2027). */
+/** Voor een server die gemaakt wordt zonder de prijs te laten zien. Is de prijslijst even niet te lezen, dan blijven de oude pakketten over. Starter niet: de schijf na opnieuw installeren is niet nagekeken. */
+export const zonderVragen = (l: SizeOption[]) => l.filter((x) => PAKKET.exec(x.size)?.[1] !== "STARTER" && (x.monthly !== null || !PAKKET.exec(x.size)?.[1]));
 /** De schijf die bij het pakket hoort. Met een andere soort telt hij niet als inbegrepen en komt hij er apart bij. */
 const schijfsoort = (size: string) => (PAKKET.exec(size)?.[1] === "STARTER" ? "standard" : "maxiops");
 
@@ -349,7 +348,7 @@ export const upcloud: ProviderAdapter = {
       return (j.plans.plan as any[])
         // De kleinste Starters hebben minder schijf dan een server nodig heeft.
         .filter((p) => PAKKET.test(p.name) && (p.storage_size ?? STANDAARD) >= STANDAARD)
-        .map((p) => ({ size: p.name, label: [`${p.core_number} vCPU, ${p.memory_amount / 1024} GB`, SOORT[PAKKET.exec(p.name)![1]]].filter(Boolean).join(", "), ramGb: p.memory_amount / 1024, cpus: p.core_number, monthly: NAGEKEKEN(p.name) ? prices[p.name] ?? null : null, ...(schijfsoort(p.name) === "standard" ? { traag: true } : {}) }))
+        .map((p) => ({ size: p.name, label: [`${p.core_number} vCPU, ${p.memory_amount / 1024} GB`, SOORT[PAKKET.exec(p.name)![1]]].filter(Boolean).join(", "), ramGb: p.memory_amount / 1024, cpus: p.core_number, monthly: prices[p.name] ?? null, ...(schijfsoort(p.name) === "standard" ? { traag: true } : {}) }))
         .sort((a, b) => a.ramGb - b.ramGb || a.cpus - b.cpus);
     },
     // Een plan heeft een schijf inbegrepen. Groter kan ook, maar kost extra; die prijs gebruiken we niet, dus dat bieden we niet aan.

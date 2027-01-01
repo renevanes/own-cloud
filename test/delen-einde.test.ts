@@ -40,7 +40,10 @@ test("delen stopt vanzelf na de einddatum, met een persoon en met een groep, en 
 test("in een open groep voegt elk lid iemand toe, maar beheert daarmee niet", async () => {
   const g = ok(await call("POST", "/api/groepen", { naam: "Buurt", leden: [{ id: sanneId, beheer: true }, { id: timId }] })).id;
   ok(await call("POST", `/api/groepen/${g}/leden`, { id: noorId }, tim), 403); ok(await call("PATCH", `/api/groepen/${g}`, { open: true }, tim), 403);
+  assert.ok(ok(await call("GET", "/api/groepen", undefined, tim)).mensen, "wie een groep mag maken krijgt de lijst van mensen");
+  ok(await call("PUT", "/api/beleid", { id: "groepen-maken", stand: "verplicht", waarde: false }));
   assert.equal(ok(await call("GET", "/api/groepen", undefined, tim)).mensen, undefined, "wie niets kan toevoegen krijgt geen lijst");
+  ok(await call("PUT", "/api/beleid", { id: "groepen-maken", stand: "vrij" }));
   ok(await call("PATCH", `/api/groepen/${g}`, { open: true }, sanne));
   const na = ok(await call("POST", `/api/groepen/${g}/leden`, { id: noorId }, tim)); assert.deepEqual(na.groepen.find((x: any) => x.id === g).leden.map((l: any) => [l.naam, l.beheer]).sort(), [["Noor", false], ["Sanne", true], ["Tim", false]]);
   ok(await call("POST", `/api/groepen/${g}/leden`, { id: noorId }, tim), 409); ok(await call("POST", `/api/groepen/${g}/leden`, { id: 999 }, tim), 400);

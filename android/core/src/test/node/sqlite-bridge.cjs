@@ -11,7 +11,7 @@ rl.on("line", (line) => {
     const r = JSON.parse(line);
     const args = (r.args || []).map((a) => (typeof a === "boolean" ? (a ? 1 : 0) : a));
     if (r.op === "exec") {
-      if (!args.length && /^\s*(BEGIN|COMMIT|ROLLBACK)\b/i.test(r.sql)) db.exec(r.sql);
+      if (!args.length && /^\s*(BEGIN|COMMIT|ROLLBACK|VACUUM)\b/i.test(r.sql)) db.exec(r.sql);
       else db.prepare(r.sql).run(...args);
       out = { ok: true };
     } else {

@@ -78,7 +78,7 @@ function maak({ api, esc, section, metTerugknop, houdBij }, delen) {
   }
   async function inloggen() {
     const { adres } = await api("/api/bedrijfover/aanmelden", { method: "POST", body: {} });
-    open(`${kop("Akkoord van de beheerder")}<ol class="howto"><li>Log bij Microsoft in met het account waarmee je Microsoft 365 beheert.</li><li>Kijk of het adres van je cloud klopt, en geef toestemming.</li><li>Vul de code die je daarna ziet hier in.</li></ol><div class="row-actions"><a class="btn primary" href="${esc(adres)}" target="_blank" rel="noopener noreferrer">${icoon("extern")}Naar Microsoft</a></div>
+    open(`${kop("Akkoord van de beheerder van je bedrijf")}<ol class="howto"><li>Log bij Microsoft in met het account waarmee je Microsoft 365 beheert.</li><li>Kijk of het adres van je cloud klopt, en geef toestemming.</li><li>Vul de code die je daarna ziet hier in.</li></ol><div class="row-actions"><a class="btn primary" href="${esc(adres)}" target="_blank" rel="noopener noreferrer">${icoon("extern")}Naar Microsoft</a></div>
       <form class="form"><label>Code<input name="code" inputmode="numeric" maxlength="9" autocomplete="off" required></label><p class="error" role="alert"></p><div class="row"><span class="grow"></span><button class="primary">Verder</button></div></form>`);
     $("form").onsubmit = (e) => { e.preventDefault(); void bewaar(async () => { await doe("code", { code: e.target.elements.code.value }); dlg.close(); }); };
   }

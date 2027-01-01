@@ -1,5 +1,36 @@
 [
   {
+    "version": "1.408",
+    "date": "2027-01-01",
+    "changes": [
+      "Wie je cloud beheert heet nu overal de eigenaar. Beheerder staat er alleen nog bij als het om technisch beheer, een groep of de Dienst gaat.",
+      "Bij Groepen heet iemand die de groep leidt beheerder van de groep.",
+      "Bij Technisch beheer staat er technisch beheerder."
+    ],
+    "plek": [
+      null,
+      "#instellingen/groepen",
+      "#instellingen/techniek"
+    ]
+  },
+  {
+    "version": "1.407",
+    "date": "2027-01-01",
+    "changes": [
+      "Een webtaak loopt niet meer vast als je op een website een venster sluit met de knop in dat venster zelf."
+    ]
+  },
+  {
+    "version": "1.406",
+    "date": "2027-01-01",
+    "changes": [
+      "Je cloud kent nu de prijzen van de pakketten Starter en Premium bij UpCloud. Bij Zuinig kiest hij Starter niet vanzelf."
+    ],
+    "plek": [
+      "#instellingen/profiel"
+    ]
+  },
+  {
     "version": "1.405",
     "date": "2026-12-31",
     "changes": [

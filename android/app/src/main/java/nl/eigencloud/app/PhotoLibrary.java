@@ -8,12 +8,9 @@ import android.provider.MediaStore;
 import android.webkit.WebResourceResponse;
 
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -22,6 +19,7 @@ import java.util.Map;
 
 import nl.eigencloud.core.Bytes;
 import nl.eigencloud.core.Json;
+import nl.eigencloud.core.Slot;
 import nl.eigencloud.core.fotos.CloudPhotos;
 import nl.eigencloud.core.fotos.PhotoCache;
 import nl.eigencloud.core.fotos.TakeoutImport;
@@ -36,6 +34,32 @@ final class PhotoLibrary {
 
     /** Voor elke cloud een eigen map. */
     static File root(Context c) { return new File(new File(c.getFilesDir(), "telefoon"), "fotos" + Clouds.achter(c)); }
+
+    private static Slot slot(Context c) { return TelefoonSlot.van(c); }
+
+    /** Wat er nog open stond gaat op slot; onderbroken werk gaat de volgende keer verder. */
+    private static void zetOm(Context c) {
+        try { slot(c).zetOmMap(root(c)); } catch (IOException | RuntimeException e) { /* het oude blijft tot het om is */ }
+    }
+
+    private static void bewaar(Context c, File dest, CloudPhotos api, long id, boolean thumb) throws IOException {
+        File tmp = new File(dest.getPath() + ".deel");
+        try {
+            Slot s = slot(c);
+            // Eerst leesbaar in een tijdelijk bestand, daarna op slot; het tijdelijke gaat meteen weg.
+            api.download(id, thumb, tmp);
+            s.zetOm(tmp);
+            dest.delete();
+            if (!tmp.renameTo(dest)) { tmp.delete(); throw new IOException("Bewaren op de telefoon lukt niet"); }
+        } catch (IOException e) {
+            tmp.delete();
+            throw e;
+        }
+    }
+
+    private static long lengte(Context c, File f) {
+        try { return slot(c).lengte(f); } catch (IOException | RuntimeException e) { return f.length(); }
+    }
 
     private static File miniDir(Context c) { return new File(root(c), "mini"); }
 
@@ -75,11 +99,12 @@ final class PhotoLibrary {
 
     static synchronized List<CloudPhotos.Photo> index(Context c) {
         if (index != null && vanCloud == Clouds.nr(c)) return index;
+        zetOm(c);
         List<CloudPhotos.Photo> out = new ArrayList<>();
         File f = new File(root(c), "index.json");
         if (f.isFile()) {
-            try (InputStream in = new FileInputStream(f)) {
-                List<Object> l = Json.asList(Json.parse(Bytes.utf8(Bytes.readAll(in))));
+            try {
+                List<Object> l = Json.asList(Json.parse(Bytes.utf8(slot(c).lees(f))));
                 if (l != null) for (Object o : l) out.add(CloudPhotos.Photo.fromJson(Json.asMap(o)));
             } catch (IOException | RuntimeException e) {
                 out.clear();
@@ -106,9 +131,7 @@ final class PhotoLibrary {
         if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("Map voor foto's maken lukt niet");
         List<Object> json = new ArrayList<>();
         for (CloudPhotos.Photo p : l) json.add(p.toJson());
-        File tmp = new File(dir, "index.json.tmp");
-        try (OutputStream o = new FileOutputStream(tmp)) { o.write(Bytes.utf8(Json.stringify(json))); }
-        if (!tmp.renameTo(new File(dir, "index.json"))) throw new IOException("Overzicht bewaren lukt niet");
+        slot(c).schrijf(new File(dir, "index.json"), Bytes.utf8(Json.stringify(json)));
         setIndex(c, l);
     }
 
@@ -144,6 +167,7 @@ final class PhotoLibrary {
      * wat erbij moet, tot {@code deadline}. Alleen via wifi, tenzij mobiele data mag.
      */
     static Map<String, Object> sync(Context c, TakeoutImport.Cancel cancel, long deadline, boolean force) {
+        zetOm(c);
         if (!OnPhonePrefs.flag(c, OnPhonePrefs.PH_CACHE)) return Json.obj("off", true);
         CloudPhotos api = api(c);
         if (api == null) return note(c, "Log in in de app om je foto's op te halen");
@@ -165,7 +189,7 @@ final class PhotoLibrary {
                 if ((cancel != null && cancel.cancelled()) || System.currentTimeMillis() > deadline) break;
                 if (!PhotoCache.prefetchAllowed(metered(c), s)) { OnPhonePrefs.setStr(c, OnPhonePrefs.PH_ERROR, "Wacht op wifi"); break; }
                 try {
-                    api.download(w.photo.id, w.kind == PhotoCache.Kind.THUMB, file(c, w.photo.id, w.kind));
+                    bewaar(c, file(c, w.photo.id, w.kind), api, w.photo.id, w.kind == PhotoCache.Kind.THUMB);
                     fetched++;
                 } catch (java.io.FileNotFoundException gone) {
                     // intussen verwijderd in de cloud; volgende keer uit het overzicht
@@ -225,15 +249,16 @@ final class PhotoLibrary {
             if (api == null) throw new IOException("Log in in de app om dit origineel op te halen");
             if (!online(c)) throw new IOException("Geen internet");
             grootDir(c).mkdirs();
-            api.download(id, false, f);
+            bewaar(c, f, api, id, false);
         }
         f.setLastModified(System.currentTimeMillis());
         CloudPhotos.Photo p = photo(c, id);
-        return Json.obj("ready", true, "video", p != null && p.video, "bytes", f.length());
+        return Json.obj("ready", true, "video", p != null && p.video, "bytes", lengte(c, f));
     }
 
     /** Antwoord voor de WebView op /foto/mini/&lt;id&gt; en /foto/groot/&lt;id&gt; (met Range voor video's). */
     static WebResourceResponse serve(Context c, Uri u, Map<String, String> headers) {
+        zetOm(c);
         List<String> seg = u.getPathSegments();
         if (seg.size() != 3) return notFound();
         long id;
@@ -246,15 +271,15 @@ final class PhotoLibrary {
                     CloudPhotos api = api(c);
                     if (api == null || !online(c)) return notFound();
                     miniDir(c).mkdirs();
-                    api.download(id, true, f);
+                    bewaar(c, f, api, id, true);
                 }
-                return file(f, "image/webp", headers);
+                return file(c, f, "image/webp", headers);
             }
             if ("groot".equals(seg.get(1))) {
                 File f = groot(c, id);
                 if (!f.isFile()) return notFound();
                 CloudPhotos.Photo p = photo(c, id);
-                return file(f, p != null && p.mime != null ? p.mime : "application/octet-stream", headers);
+                return file(c, f, p != null && p.mime != null ? p.mime : "application/octet-stream", headers);
             }
         } catch (IOException | RuntimeException e) {
             return notFound();
@@ -268,8 +293,9 @@ final class PhotoLibrary {
         return null;
     }
 
-    static WebResourceResponse file(File f, String mime, Map<String, String> req) throws IOException {
-        long len = f.length();
+    static WebResourceResponse file(Context c, File f, String mime, Map<String, String> req) throws IOException {
+        Slot s = slot(c);
+        long len = s.lengte(f);
         Map<String, String> h = new HashMap<>();
         h.put("Accept-Ranges", "bytes");
         h.put("Cache-Control", "no-store");
@@ -280,8 +306,13 @@ final class PhotoLibrary {
                 long start = p[0].isEmpty() ? Math.max(0, len - Long.parseLong(p[1])) : Long.parseLong(p[0]);
                 long end = p.length > 1 && !p[1].isEmpty() && !p[0].isEmpty() ? Math.min(Long.parseLong(p[1]), len - 1) : len - 1;
                 if (start <= end && start < len) {
-                    FileInputStream in = new FileInputStream(f);
-                    in.getChannel().position(start);
+                    InputStream in = s.open(f);
+                    long skipped = 0;
+                    while (skipped < start) {
+                        long n = in.skip(start - skipped);
+                        if (n <= 0) break;
+                        skipped += n;
+                    }
                     h.put("Content-Range", "bytes " + start + "-" + end + "/" + len);
                     h.put("Content-Length", String.valueOf(end - start + 1));
                     return new WebResourceResponse(mime, null, 206, "Partial Content", h, new Limited(in, end - start + 1));
@@ -291,7 +322,7 @@ final class PhotoLibrary {
             }
         }
         h.put("Content-Length", String.valueOf(len));
-        return new WebResourceResponse(mime, null, 200, "OK", h, new FileInputStream(f));
+        return new WebResourceResponse(mime, null, 200, "OK", h, s.open(f));
     }
 
     private static final class Limited extends FilterInputStream {

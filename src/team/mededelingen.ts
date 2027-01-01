@@ -9,7 +9,7 @@ import { meld, registreerSoort } from "../meldingen/index.js";
 import { OWNER_ID } from "../users.js";
 import { beheerdeGroepen, DEEL, fout, mensen, naam, zitIn } from "./mensen.js";
 
-registreerSoort({ id: "team.mededeling", onderdeel: "team", deel: DEEL, naam: "Nieuwe mededeling", uitleg: "Van wie je cloud of je groep beheert.", direct: true });
+registreerSoort({ id: "team.mededeling", onderdeel: "team", deel: DEEL, naam: "Nieuwe mededeling", uitleg: "Van de eigenaar of de beheerder van je groep.", direct: true });
 
 interface Rij { id: number; user_id: number; groep_id: number | null; titel: string; tekst: string; bevestig: number; created: number; herinnerd: number | null }
 const LIJST = 30, DAG = 864e5;

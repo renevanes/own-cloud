@@ -9,7 +9,7 @@
  "Dit staat niet meer in Dropbox.": "This is no longer in Dropbox.",
  "Dropbox geeft dit bestand niet door, om de rechten van een ander.": "Dropbox doesn't pass on this file because of someone else's rights.",
  "Dropbox kan hier geen bestand van maken.": "Dropbox can't make a file of this.",
- "Dropbox laat dit niet toe. Bij een account van je werk moet de beheerder misschien eerst akkoord geven.": "Dropbox doesn't allow this. For a work account, the administrator may have to approve it first.",
  "Dropbox gaf een fout ({0}).": "Dropbox gave an error ({0}).",
+ "Dropbox laat dit niet toe. Bij een account van je werk moet de beheerder van je werk misschien eerst akkoord geven.": "Dropbox doesn't allow this. For a work account, the administrator at your work may have to approve it first.",
  "Kopieer de App key van Settings en plak die hieronder.": "Copy the App key from Settings and paste it below."
 }

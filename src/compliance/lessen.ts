@@ -35,7 +35,7 @@ export const LESSEN: Les[] = [
   { id: "mensen", versie: 1, naam: "Gegevens van mensen",
     tekst: ["Bewaar alleen gegevens die je echt nodig hebt, en gooi ze weg als je klaar bent.", "Gezondheid, geloof, afkomst en een kopie van een identiteitsbewijs zijn extra gevoelig. Die horen in de Kluis, niet in een mail.", "Zet geen gegevens van klanten in een gratis AI-dienst. Je weet niet wat die ermee doet."],
     vragen: [
-      { vraag: "Een klant vraagt welke gegevens je van hem hebt. Wat doe je?", antwoorden: ["Zeggen dat dat geheim is", "Het doorgeven aan wie de cloud beheert", "Het negeren tot hij terugkomt"], goed: 1, waarom: "Iedereen mag dat vragen, en het antwoord moet binnen een maand komen." },
+      { vraag: "Een klant vraagt welke gegevens je van hem hebt. Wat doe je?", antwoorden: ["Zeggen dat dat geheim is", "Het doorgeven aan de eigenaar", "Het negeren tot hij terugkomt"], goed: 1, waarom: "Iedereen mag dat vragen, en het antwoord moet binnen een maand komen." },
       { vraag: "Je wilt een brief aan een klant laten verbeteren door een AI. Wat doe je?", antwoorden: ["Naam en adres weghalen, of de assistent van je cloud gebruiken", "De hele brief in een gratis AI-dienst plakken", "Een foto van de brief uploaden"], goed: 0, waarom: "De assistent in je cloud werkt met een eigen model. Een gratis dienst kan bewaren wat je erin zet." },
     ] },
   { id: "mis", versie: 1, naam: "Er gaat iets mis",

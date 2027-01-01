@@ -50,7 +50,7 @@ function weiger(status: number, tekst: string, kop: Record<string, string>): nev
     : /not_found/.test(reden) ? "Dit staat niet meer in Dropbox."
     : /restricted_content/.test(reden) ? "Dropbox geeft dit bestand niet door, om de rechten van een ander."
     : /unsupported|non_exportable|not_file/.test(reden) ? "Dropbox kan hier geen bestand van maken."
-    : status === 403 ? "Dropbox laat dit niet toe. Bij een account van je werk moet de beheerder misschien eerst akkoord geven." : `Dropbox gaf een fout (${status}).`;
+    : status === 403 ? "Dropbox laat dit niet toe. Bij een account van je werk moet de beheerder van je werk misschien eerst akkoord geven." : `Dropbox gaf een fout (${status}).`;
   throw Object.assign(fout(zin, status === 401 ? 401 : 502), { reden });
 }
 async function vraag<T>(k: Koppeling, wat: string, json: unknown): Promise<T> {
