@@ -35,7 +35,7 @@ export default {
     ] },
     { naam: "Je cloud beheren", over: "Mensen, servers, kosten en onderhoud", beheer: true, paginas: [
       { id: "cloud", naam: "Mijn cloud", intro: "Alles voor de eigenaar staat bij elkaar: kosten, mensen, servers en back-ups." },
-      { id: "mensen", naam: "Mensen in je cloud", intro: "Voeg huisgenoten, collega's of gasten toe. Ieder heeft een eigen account dat de anderen niet zien." },
+      { id: "mensen", naam: "Mensen in je cloud", intro: "De eigenaar beheert de cloud. Ieder ander heeft een eigen account dat de anderen niet zien, ook de eigenaar niet." },
       { id: "regels", naam: "Regels en toegang", intro: "Leg vast wat iedereen mag of moet, en zie wie waar bij kan." },
       { id: "inrichten", naam: "Inrichten en huisstijl", intro: "Kies waarvoor je de cloud gebruikt en geef hem je eigen naam, logo en kleur." },
       { id: "domein", naam: "Domein en mail", intro: "Mail op je eigen adres, met je eigen domeinnaam." },

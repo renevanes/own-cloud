@@ -1,8 +1,10 @@
 {
  "Een tweede server die alles bijhoudt en het werk overneemt als de hoofdserver uitvalt.": "A second server that keeps up with everything and takes over the work if the main server fails.",
  "Wat bij een andere dienst verandert, komt steeds vanzelf mee.": "What changes at another service keeps coming along by itself.",
+ "Een stuk beheer dat de eigenaar uitdeelt, zoals kosten bekijken of technisch beheer. Een rol opent nooit wat een ander bewaart.": "A piece of management that the owner hands out, such as viewing costs or technical management. A role never opens what someone else keeps.",
  "Het telefoonboek van internet. Daarin staat bij welke server jouw domein hoort.": "The phone book of the internet. It says which server belongs to your domain.",
  "De plek voor wat echt niemand anders mag zien. Alleen jij hebt de sleutel.": "The place for what really nobody else may see. Only you have the key.",
+ "Iemand van buiten, zonder eigen postvak. Die ziet alleen wat met hem gedeeld is.": "Someone from outside, without a mailbox of their own. They only see what is shared with them.",
  "Een kopie op een andere plek, waarmee je teruggaat naar hoe het eerder was.": "A copy in another place, with which you go back to how it was before.",
  "Een code voor nood. Bij het inloggen gebruik je hem als je telefoon weg is, bij de Kluis als je het wachtwoord vergeten bent.": "A code for emergencies. When signing in you use it if your phone is gone, at the Vault if you forgot the password.",
  "Eén zo'n computer. Je huurt hem bij een aanbieder of zet er zelf een neer.": "One such computer. You rent it from a provider or set one up yourself.",
@@ -17,7 +19,8 @@
  "Een apart wachtwoord voor één ander programma, zoals Outlook. Je trekt het in zonder dat de rest iets merkt.": "A separate password for one other program, such as Outlook. You withdraw it without the rest noticing.",
  "Het scherm waarop je een eerdere dag kiest en iets terughaalt.": "The screen where you choose an earlier day and get something back.",
  "Een kleine server zonder jouw gegevens. Hij beslist mee wie het werk doet, zodat er nooit twee tegelijk aan de slag gaan.": "A small server without your data. It helps decide who does the work, so that two never start at the same time.",
- "Degene die de cloud beheert. In een gezin is dat vaak één van de ouders.": "The person who manages the cloud. In a family that is often one of the parents.",
+ "Degene die de cloud beheert. Er is er één. In een gezin is dat vaak één van de ouders. Hij heeft ook zijn eigen mail, agenda en foto's.": "The person who manages the cloud. There is one. In a family that is often one of the parents. They also have their own mail, calendar and photos.",
+ "Iemand in de cloud met een eigen postvak, agenda, foto's en bestanden. Anderen zien daar niets van, ook de eigenaar niet, tenzij iemand zelf iets deelt.": "Someone in the cloud with a mailbox, calendar, photos and files of their own. Others see nothing of it, not even the owner, unless someone shares something themselves.",
  "Inloggen met je vingerafdruk, je gezicht of een fysieke sleutel, zonder wachtwoord.": "Signing in with your fingerprint, your face or a physical key, without a password.",
  "De server die nu het werk doet.": "The server that does the work now.",
  "Computers die altijd aanstaan en je gegevens bewaren, zodat je er op elk toestel bij kunt.": "Computers that are always on and keep your data, so you can reach it on any device."
