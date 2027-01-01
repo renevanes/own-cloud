@@ -17,7 +17,9 @@ const DOELEN = {
   domein: { icoon: "wereld", titel: "Je eigen domein", sub: "Je adres houden, alleen de plek verandert" },
   programma: { icoon: "computer", titel: "In een mailprogramma", sub: "Outlook, Thunderbird of Apple Mail" },
 };
-const EERST = ["nieuw", "naast", "over", "eenkeer", "bestand", "samen"], MEER = ["klein", "oud", "gezin", "doorsturen", "domein", "programma"], IEDEREEN = ["bestand", "doorsturen", "programma"];
+const EERST = ["nieuw", "naast", "over", "eenkeer", "bestand", "samen"], MEER = ["klein", "oud", "gezin", "doorsturen", "domein", "programma"];
+/** Een lid haalt alleen de eigen oude mail op. Extra adressen, een gedeeld postvak, mail van een ander en het domein blijven bij de eigenaar. */
+const LID_EERST = ["naast", "over", "eenkeer", "bestand"], LID_MEER = ["klein", "oud", "doorsturen", "programma"], IEDEREEN = [...LID_EERST, ...LID_MEER];
 
 const BESTANDEN = {
   google: ["Google (Gmail)", ['Ga naar <a href="https://takeout.google.com" target="_blank" rel="noopener">takeout.google.com</a> en kies alleen Mail.', "Google mailt je als het klaar is. Download de zip-bestanden."]],
@@ -46,8 +48,9 @@ export function createMailstart({ api, me, esc, section, metTerugknop, reloadMai
   // ───────── De keuzes ─────────
   const mag = (ids) => ids.filter((d) => info.owner || IEDEREEN.includes(d));
   const tegel = (d) => `<button type="button" class="start-tegel" data-doel="${d}">${icoon(DOELEN[d].icoon)}<b>${esc(DOELEN[d].titel)}</b><small>${esc(DOELEN[d].sub)}</small></button>`;
-  const keuzes = () => (info.owner ? `<div class="start-tegels">${EERST.map(tegel).join("")}</div><button type="button" class="ghost start-meer" data-doel="meer">Meer manieren</button>`
-    : `<div class="start-tegels">${mag([...EERST, ...MEER]).map(tegel).join("")}</div><p class="muted">Staat je mail nu ergens anders? De eigenaar van deze cloud kan die voor je laten ophalen.</p>`);
+  const tegels = (ids) => `<div class="start-tegels">${ids.map(tegel).join("")}</div><button type="button" class="ghost start-meer" data-doel="meer">Meer manieren</button>`;
+  const keuzes = () => (info.owner ? tegels(EERST) : info.providers ? tegels(LID_EERST)
+    : `<div class="start-tegels">${mag([...EERST, ...MEER]).map(tegel).join("")}</div><p class="muted">Staat je mail nu ergens anders? Dat kan zodra alle servers van deze cloud zijn bijgewerkt.</p>`);
   const stand = (s) => (s.error ? s.error : s.finished ? `Klaar, ${mails(s.imported)} opgehaald` : !s.on ? "Verbonden, nog niet begonnen" : s.complete ? `Bij, ${mails(s.imported)} opgehaald` : s.imported ? `Bezig, ${mails(s.imported)} opgehaald` : "Het ophalen begint zo");
   const rij = (s) => `<li><button type="button" class="meer-row" data-bron="${esc(s.id)}">${icoon(s.plan ? "verhuis" : "mail")}<span class="grow">${esc(s.address)}<small>${esc(stand(s))}</small></span>${s.plan ? '<span class="val">Verhuisplan</span>' : ""}${icoon("rechts", "chev")}</button></li>`;
   const bronnen = () => (info.sources.length ? `<ul class="meer-group">${info.sources.map(rij).join("")}</ul>` : "");
@@ -156,7 +159,7 @@ export function createMailstart({ api, me, esc, section, metTerugknop, reloadMai
   function doorsturen() {
     const staat = scherm("Laten doorsturen", `<p data-bereik></p><ol class="howto"><li>Kopieer je adres hier:${adresRegel()}</li>
       <li>Stel bij je oude mail in dat nieuwe berichten daarheen gaan. ${Object.values(DOORSTUREN).map(([url, t]) => `<a href="${url}" target="_blank" rel="noopener">${t}</a>`).join(" · ")}</li><li>Vaak krijg je hier eerst een bericht om dat te bevestigen.</li></ol>
-      <p class="muted">Je oude mail komt niet mee.${info.owner ? " Kies daarvoor 'Eén keer ophalen'." : ""}</p>${info.owner ? '<div class="row-actions"><button type="button" class="ghost" data-doel="eenkeer">Eén keer ophalen</button></div>' : ""}`);
+      <p class="muted">Je oude mail komt niet mee.${info.providers ? " Kies daarvoor 'Eén keer ophalen'." : ""}</p>${info.providers ? '<div class="row-actions"><button type="button" class="ghost" data-doel="eenkeer">Eén keer ophalen</button></div>' : ""}`);
     meldBereik(staat);
   }
   function domein() {
@@ -181,7 +184,7 @@ export function createMailstart({ api, me, esc, section, metTerugknop, reloadMai
     dlg.querySelector(".primary").onclick = () => bestand(naam === "Proton" ? "proton" : "los");
   }
   /** Je eerste Gmail gaat via de Gmail-koppeling: die kan ook je Google-agenda volgen en later als vangnet dienen. */
-  const viaGmail = (w) => w.provider === "gmail" && info.gmailFree && ["naast", "over", "klein"].includes(w.doel);
+  const viaGmail = (w) => info.owner && w.provider === "gmail" && info.gmailFree && ["naast", "over", "klein"].includes(w.doel);
   function inloggen(w) {
     const p = info.providers.find((x) => x.id === w.provider), microsoft = p.login === "microsoft";
     scherm("Inloggen", `<form autocomplete="off"><p>${esc(w.address)}</p><label>Aanbieder<select name="provider">${info.providers.map((x) => `<option value="${x.id}" ${x === p ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select></label>
@@ -211,7 +214,7 @@ export function createMailstart({ api, me, esc, section, metTerugknop, reloadMai
     const map = w.folders.find((x) => x.toUpperCase() === haal.folder) ?? "", keuze = (naam, opties, nu) => `<div class="seg">${opties.map(([v, t]) => `<label><input type="radio" name="${naam}" value="${v}" ${v === nu ? "checked" : ""}> ${t}</label>`).join("")}</div>`;
     scherm("Wat neem je mee?", `<form><div data-periode></div>
       ${haal.voor ? `<label>Voor wie<select name="wie">${mensen.map((m) => `<option value="${m.id}" ${m === mensen[1] ? "selected" : ""}>${esc(m.name)}</option>`).join("")}</select></label><small>Alleen deze persoon kan het lezen.${mensen.length < 2 ? " Nodig je gezinslid eerst uit bij Gebruikers; je kunt het postvak ook later delen." : ""}</small>`
-        : `<fieldset><legend>Waar komt het</legend>${keuze("apart", [["", "Bij mijn mail"], ["1", "In een eigen postvak"]], haal.apart ? "1" : "")}</fieldset>`}
+        : info.owner ? `<fieldset><legend>Waar komt het</legend>${keuze("apart", [["", "Bij mijn mail"], ["1", "In een eigen postvak"]], haal.apart ? "1" : "")}</fieldset>` : ""}
       <details ${map ? "open" : ""}><summary>Alleen één map</summary><label>Map<select name="folder"><option value="">Alle mappen</option>${w.folders.map((x) => `<option value="${esc(x)}" ${x === map ? "selected" : ""}>${esc(mapNaam(x))}</option>`).join("")}</select></label></details>
       ${haal.once ? '<p class="muted">Zodra alles binnen is, stopt het en wordt je wachtwoord gewist.</p>' : ""}${knoppen("Begin met ophalen")}</form>`);
     const form = dlg.querySelector("form"), f = form.elements, plek = form.querySelector("[data-periode]"), eigen = !!info.eigenPeriode, folder = () => f.folder.value;
@@ -219,9 +222,9 @@ export function createMailstart({ api, me, esc, section, metTerugknop, reloadMai
       : bronPeriode(plek, { id: w.id, periode: haal.periode }, { api, folder, eigen, nieuw: true });
     f.folder.addEventListener("change", periode.opnieuw);
     form.onsubmit = (e) => { e.preventDefault(); doe(async () => {
-      const k = periode.waarde(), apart = haal.voor || f.apart.value === "1", map = folder(), id = w.gmail ? "gmail" : w.id;
+      const k = periode.waarde(), apart = info.owner && (haal.voor || f.apart?.value === "1"), map = folder(), id = w.gmail ? "gmail" : w.id;
       if (w.gmail) await api("/api/gmail", { method: "PUT", body: { mode: "naast", address: w.address, password: w.gmail, scope: { ...k, label: map }, apart } });
-      else await api(`/api/mail-kopie/${id}`, { method: "PATCH", body: { on: true, ...k, folder: map, apart, once: !!haal.once, ...(haal.voor ? { members: [Number(f.wie.value)] } : {}) } });
+      else await api(`/api/mail-kopie/${id}`, { method: "PATCH", body: { on: true, ...k, folder: map, once: !!haal.once, ...(info.owner ? { apart } : {}), ...(haal.voor ? { members: [Number(f.wie.value)] } : {}) } });
       await postvakken.load();
       if (w.doel === "over") { info = await api(`/api/mail-start/plan/${id}`, { method: "PUT", body: { done: [] } }); plan(id); } else bezig(id);
     }); };
@@ -243,8 +246,8 @@ export function createMailstart({ api, me, esc, section, metTerugknop, reloadMai
     const zelf = (id) => ({ zelf: id, af: s.plan.includes(id) });
     return [
       { titel: "Oude mail ophalen", tekst: stand(s), af: s.complete || !!s.finished },
-      { titel: "Mail van buiten ontvangen", tekst: bereik?.in ? `${info.domain} wijst naar je cloud.` : zelfdeAdres ? "Doe dit als laatste, dan gaat er niets verloren." : "Dit staat nog dicht.", naar: "instellingen/gezondheid", af: !!bereik?.in },
-      { titel: "Mail naar buiten sturen", tekst: bereik?.out ? "Dit staat open." : "Dit staat nog dicht.", naar: "instellingen/mail", af: !!bereik?.out },
+      { titel: "Mail van buiten ontvangen", tekst: bereik?.in ? `${info.domain} wijst naar je cloud.` : info.owner ? (zelfdeAdres ? "Doe dit als laatste, dan gaat er niets verloren." : "Dit staat nog dicht.") : "De eigenaar van deze cloud regelt dat.", naar: info.owner ? "instellingen/gezondheid" : undefined, af: !!bereik?.in },
+      { titel: "Mail naar buiten sturen", tekst: bereik?.out ? "Dit staat open." : info.owner ? "Dit staat nog dicht." : "De eigenaar van deze cloud regelt dat.", naar: info.owner ? "instellingen/mail" : undefined, af: !!bereik?.out },
       ...(zelfdeAdres ? [] : [
         { titel: "Oude adres laten doorsturen", tekst: bereik?.in ? `Naar ${info.address}.` : "Kan pas als mail van buiten hier aankomt.", dicht: !bereik?.in, url: bereik?.in && url, uitleg, ...zelf("doorsturen") },
         { titel: "Je nieuwe adres doorgeven", tekst: "Bank, overheid, werk, webwinkels en familie.", ...zelf("adressen") },
@@ -278,7 +281,7 @@ export function createMailstart({ api, me, esc, section, metTerugknop, reloadMai
   const eerst = (daarna) => haalOp().then(daarna);
   return { leeg, erbij: () => eerst(() => begin("alles")), verhuisplan: (id) => eerst(() => open(() => plan(id))), show: async (naam) => {
     if (naam !== "mailstart") return;
-    if (!info) { info = { owner: !!me()?.owner, sources: [] }; render(); info = null; } // de tegels meteen: anders springt wat eronder staat straks omlaag
+    if (!info) { info = { owner: !!me()?.owner, sources: [], ...(me()?.owner ? {} : { providers: [] }) }; render(); info = null; } // de tegels meteen: anders springt wat eronder staat straks omlaag
     try { await haalOp(); render(); } catch (e) { root.textContent = e.message; }
   } };
 }

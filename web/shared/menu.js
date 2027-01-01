@@ -117,7 +117,7 @@ export const MENU = {
   mailover: { naam: "Mail starten of verhuizen", onder: "overstap", regels: [
     { sec: "mailstart", naam: "Mail starten of verhuizen", sub: "Nieuw adres, of je oude mail erbij", icoon: "verhuis", binnen: "heel" },
     { sec: "gmail", naam: "Gmail koppelen", sub: "Ook je Google-agenda", icoon: "stekker", als: ["eigenaar"] },
-    { sec: "mailkopie", naam: "Andere mail kopiëren", sub: "Microsoft, iCloud, KPN, Ziggo en meer", icoon: "kopieer", als: ["eigenaar"] },
+    { sec: "mailkopie", naam: "Andere mail kopiëren", sub: "Microsoft, iCloud, KPN, Ziggo en meer", icoon: "kopieer" },
   ] },
   mijncloud: { naam: "Mijn cloud", onder: "begin", als: ["eigenaar"], stand: true, voet: { sec: "nieuw", naam: "Nog een cloud, of zelf aanbieder worden" }, regels: [
     { sec: "kastje", naam: "Je kastje", sub: "Back-up op een schijf, adres en uitzetten", icoon: "huis", als: ["kastje"] },

@@ -76,5 +76,5 @@ test("Microsoft toont de code; een opgeruimde inbox blijft gewoon leeg; een gezi
   const ander = await (await browser.newContext({ viewport: { width: 390, height: 780 } })).newPage(); await ander.goto(`${ADRES}/`);
   await expect(ander.locator("#loginUser")).toBeVisible(); await ander.locator("#loginUser").fill("sanne");
   await ander.locator("#password").fill("sanne-password"); await ander.locator("#loginForm button.primary").click(); await expect(ander.locator("#app")).toBeVisible();
-  await ander.goto(`${ADRES}/#mail`); await expect(ander.locator("#messages .start-tegel")).toHaveCount(3); await foto(ander, "gezinslid"); await ander.context().close();
+  await ander.goto(`${ADRES}/#mail`); await expect(ander.locator("#messages .start-tegel")).toHaveCount(4); await expect(ander.locator("#messages")).not.toContainText("De eigenaar van deze cloud kan die voor je laten ophalen"); await foto(ander, "gezinslid"); await ander.context().close();
 });

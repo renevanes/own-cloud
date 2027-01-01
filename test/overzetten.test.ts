@@ -68,5 +68,13 @@ test("de lijst: agenda en foto's vink je zelf af, de back-up volgt uit de cloud,
   const sanne = { authorization: "Bearer " + (await app.inject({ method: "POST", url: "/api/login", payload: { user: "sanne", password: "sanne-wachtwoord" } })).json().token };
   v = await good("POST", "/api/overzetten/stand", {}, sanne); assert.deepEqual([v.owner, v.bronnen, v.punten.map((p: { id: string }) => p.id), punt(v, "fotos").af], [false, [], ["agenda", "contacten", "fotos", "bestanden", "lijstjes"], false]);
   assert.equal((await call("PUT", "/api/overzetten/af", { id: "mail:gmail", af: true }, sanne)).statusCode, 404);
+  const eigenVak = await fakePostvak("sanne@kpnmail.nl", { password: "geheim" }), wasImap = process.env.MAILKOPIE_TEST_IMAP;
+  process.env.MAILKOPIE_TEST_IMAP = eigenVak.address;
+  try {
+    const eigen = (await good("POST", "/api/mail-kopie", { provider: "kpn", address: "sanne@kpnmail.nl", password: "geheim" }, sanne)).added as string;
+    v = await good("POST", "/api/overzetten/stand", {}, sanne); assert.equal(v.bronnen[0].id, eigen); assert.ok(punt(v, `mail:${eigen}`));
+    assert.equal((await good("POST", "/api/overzetten/stand", {})).bronnen.some((s: { id: string }) => s.id === eigen), false, "de eigenaar ziet het postvak van een lid niet");
+    await good("DELETE", `/api/mail-kopie/${eigen}`, {}, sanne);
+  } finally { process.env.MAILKOPIE_TEST_IMAP = wasImap; await eigenVak.close(); }
   assert.equal((await call("POST", "/api/overzetten/stand", {}, {})).statusCode, 401);
 });

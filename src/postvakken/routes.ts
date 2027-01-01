@@ -6,7 +6,7 @@ import { requireAuth, requireOwner, uid } from "../auth.js";
 import { integer, list, object, string } from "../apiContract.js";
 import { accountVast } from "../bewaartermijn/vast.js";
 import { runtime } from "../cluster/runtime.js";
-import { bronnen } from "../mail/kopie.js";
+import { bronnen, wieVan } from "../mail/kopie.js";
 import { gmailConfig } from "../gmail/sync.js";
 import { OWNER_ID, adresFout, deleteUserData, getUser, listUsers, mailDomain, storageUsage, usersBlocked } from "../users.js";
 import { groep } from "../groepen/index.js";
@@ -47,7 +47,7 @@ function zetLeden(id: number, members: number[]) {
 /** Mail van elders die nu tussen de eigen mail van de eigenaar staat, en die een eigen postvak kan krijgen. */
 const doorElkaar = () => {
   const g = gmailConfig();
-  return [...(g.mode === "naast" && !g.postvak ? [{ id: "gmail", address: g.address }] : []), ...bronnen().filter((b) => b.on && !b.postvak).map((b) => ({ id: b.id, address: b.address }))];
+  return [...(g.mode === "naast" && !g.postvak ? [{ id: "gmail", address: g.address }] : []), ...bronnen().filter((b) => b.on && !b.postvak && wieVan(b) === OWNER_ID).map((b) => ({ id: b.id, address: b.address }))];
 };
 
 /** Kopieert er nog iets naar dit postvak? */

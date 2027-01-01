@@ -1,0 +1,2 @@
+Je haalt nu zelf je oude mail op, in je eigen postvak. Mail van buiten en het domein blijven bij de eigenaar.
+# plek #instellingen/mailstart
