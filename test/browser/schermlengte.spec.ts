@@ -41,8 +41,8 @@ test("Regels: per onderwerp een blok, met erbij hoeveel regels er gelden", async
 
 test("Meer: je apps en een kort blad van de winkel, en de pagina van elke app past ook", async ({ page }) => {
   await ga(page, "meer"); await expect(page.locator(".winkel-wenk")).toBeVisible(); await expect(page.locator(".stijl-rij img").first()).toBeVisible(); expect(await schermen(page)).toBeLessThanOrEqual(GRENS); await foto(page, "meer");
-  await ga(page, "meer/winkel"); const rijen = page.locator("#meerList .winkel > li"); await expect(rijen).toHaveCount(6); expect(await schermen(page)).toBeLessThanOrEqual(GRENS); await foto(page, "meer-winkel");
-  await page.locator('#meerList [data-soort="persoonlijk"]').click(); await expect(rijen).toHaveCount(6); await page.locator('#meerList [data-blad="1"]').click(); await expect(page.locator("#meerList .files-pager")).toContainText("2 van"); expect(await schermen(page)).toBeLessThanOrEqual(GRENS);
+  await ga(page, "meer/winkel"); const rijen = page.locator("#meerList .winkel > li"); await expect(page.locator(".app-carrousel")).toBeVisible(); await expect(rijen).toHaveCount(3); expect(await schermen(page)).toBeLessThanOrEqual(GRENS); await foto(page, "meer-winkel");
+  await page.locator('#meerList [data-soort="persoonlijk"]').click(); await expect(rijen).toHaveCount(3); await page.locator('#meerList [data-blad="1"]').click(); await expect(page.locator("#meerList .files-pager")).toContainText("2 van"); expect(await schermen(page)).toBeLessThanOrEqual(GRENS);
   const ids: string[] = await page.evaluate(async () => (await (await fetch("/api/uitbreidingen")).json()).pakketten.flatMap((p: any) => p.delen).map((o: any) => o.id)); expect(ids.length).toBeGreaterThan(20);
   // Ook met alles aan: de telefoon laat eerst twee rijen zien, en met één tik de rest.
   await page.evaluate(async (alle) => { for (const id of alle) await fetch(`/api/uitbreidingen/${id}`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ aan: true }) }); }, ids);

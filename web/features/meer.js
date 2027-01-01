@@ -1,3 +1,4 @@
+import { BEELDEN, UITGELICHT, beeldenVan } from "/shared/appbeelden.js";
 import { BASISAPPS } from "/shared/basisapps.js";
 import { hulpAdres } from "/shared/hulpadres.js";
 import { icoon } from "/shared/iconen.js";
@@ -12,21 +13,21 @@ import { melding } from "./melding.js";
  * je zelf aanzet (src/gebruik, met zijn uitleg erbij) of een app van een ander (features/apps.js).
  *
  *   #meer            je apps, je stijl met een rij andere om op te tikken, en hoeveel er nog in de winkel staat
- *   #meer/winkel     alle apps, per soort
- *   #meer/<id>       de pagina van één app: openen, toevoegen, in de balk zetten, weghalen
+ *   #meer/winkel     alle apps, per soort, met bovenaan een carrousel van uitgelichte apps
+ *   #meer/<id>       de pagina van één app: schermafbeeldingen, openen, toevoegen, in de balk zetten, weghalen
  *   #meer/anderen    apps van anderen
  *   #meer/stijlen    hoe de app eruitziet (features/stijlen.js), en #meer/foto de foto erachter (features/achterfoto.js)
  *
  * Instellingen is een eigen scherm (features/menu.js) en hoort hier niet bij.
  */
-/** Zoveel tegelijk op de telefoon, zodat elk blad op het scherm past. */
-const RIJEN = 10, PER_BLAD = 6;
+/** Zoveel tegelijk op de telefoon, zodat elk blad op het scherm past. Met de carrousel erbij passen er minder rijen. */
+const RIJEN = 10, PER_BLAD = 6, PER_BLAD_UIT = 3;
 const LABEL = { proef: ["Proef", "Deze app werkt, maar kan nog veranderen."], prive: ["Privé", "Alleen voor deze cloud gemaakt."] };
 const BASIS = "basis", MIJN = "mijn";
 
 function maak({ api, esc, me }, delen) {
   const $ = (s) => document.querySelector(s), tab = $("#tab-meer"), begin = $("#meerBegin"), thuis = $("#meerThuis"), een = $("#meerApp"), anderen = $("#meerAnderen"), stijlen = $("#meerStijlen"), foto = $("#meerFoto");
-  let stand = null, fout = "", soort = "", blad = 0, alles = false, vraag = "", hier = "", winkelt = false, volgorde = [], bezig = false;
+  let stand = null, fout = "", soort = "", blad = 0, alles = false, vraag = "", hier = "", winkelt = false, volgorde = [], bezig = false, uitPlek = 0, uitKlok = 0;
 
   // ───────── Welke apps er zijn ─────────
 
@@ -49,13 +50,44 @@ function maak({ api, esc, me }, delen) {
 
   /** Wat je nog niet hebt eerst. Blijft staan zolang je kijkt: anders springt een app weg op het moment dat je hem toevoegt. */
   function orden() { volgorde = apps().sort((a, b) => Number(a.aan) - Number(b.aan) || Number(a.soort === BASIS) - Number(b.soort === BASIS)).map((a) => a.id); }
+  const beeld = (id, n, naam) => `<img src="${beeldenVan(id)[n]}" alt="${esc(n ? `${naam}, tweede scherm` : naam)}" width="390" height="760" loading="lazy" decoding="async">`;
+  /** Uitgelichte apps die je nog niet hebt, van de gekozen soort. */
+  function uitgelicht() {
+    if (soort === MIJN || soort === BASIS) return [];
+    const past = (a) => a && a.extra && !a.aan && !a.vast && BEELDEN[a.id] && (!soort || a.soort === soort);
+    const eerst = UITGELICHT.map(vind).filter(past), rest = apps().filter((a) => past(a) && !eerst.includes(a));
+    return [...eerst, ...rest].slice(0, 6);
+  }
+  function carrousel() {
+    const l = uitgelicht(); if (l.length < 2) return "";
+    uitPlek = Math.max(0, Math.min(uitPlek, l.length - 1));
+    return `<section class="app-carrousel" aria-roledescription="carrousel" aria-label="Uitgelicht">
+      <div class="meer-kop"><h3>Uitgelicht</h3><button type="button" class="ghost icoonknop" data-uit="-1" data-geen-icoon aria-label="Vorige">${icoon("links")}</button><button type="button" class="ghost icoonknop" data-uit="1" data-geen-icoon aria-label="Volgende">${icoon("rechts")}</button></div>
+      <div class="app-carrousel-rij" tabindex="0">${l.map((a, i) => `<article class="app-kaart" data-i="${i}"><a href="#meer/${esc(a.id)}">${beeld(a.id, 0, a.naam)}<span><b>${esc(a.naam)}${pil(a)}</b><small>${esc(a.uitleg)}</small></span></a>${knopVan(a)}</article>`).join("")}</div>
+      <div class="app-stippen" role="tablist" aria-label="Uitgelicht">${l.map((a, i) => `<button type="button" role="tab" data-stip="${i}" data-geen-icoon aria-label="${esc(a.naam)}" aria-selected="${i === uitPlek}"></button>`).join("")}</div>
+    </section>`;
+  }
+  function schuifUit(n, naar) {
+    const rij = $("#meerList .app-carrousel-rij"), kaarten = [...(rij?.querySelectorAll(".app-kaart") ?? [])]; if (!kaarten.length) return;
+    uitPlek = naar ?? (uitPlek + n + kaarten.length) % kaarten.length;
+    kaarten[uitPlek].scrollIntoView({ inline: "start", block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    for (const s of $("#meerList .app-stippen")?.children ?? []) s.setAttribute("aria-selected", String(Number(s.dataset.stip) === uitPlek));
+  }
+  function uitBij() {
+    clearInterval(uitKlok); const rij = $("#meerList .app-carrousel-rij"); if (!rij) return;
+    rij.addEventListener("scroll", () => { const kaarten = [...rij.querySelectorAll(".app-kaart")]; const i = kaarten.findIndex((k) => k.offsetLeft + k.offsetWidth / 2 > rij.scrollLeft + 8); if (i >= 0 && i !== uitPlek) { uitPlek = i; for (const s of $("#meerList .app-stippen")?.children ?? []) s.setAttribute("aria-selected", String(Number(s.dataset.stip) === uitPlek)); } }, { passive: true });
+    rij.addEventListener("keydown", (e) => { if (e.key === "ArrowRight") { e.preventDefault(); schuifUit(1); } if (e.key === "ArrowLeft") { e.preventDefault(); schuifUit(-1); } });
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) uitKlok = setInterval(() => { if (!tab.hidden && winkelt && !vraag && !rij.matches(":hover") && !rij.contains(document.activeElement)) schuifUit(1); }, 6000);
+    schuifUit(0, uitPlek);
+  }
   function winkel() {
     const soorten = [["", "Alles"], ...(apps().some((a) => a.extra && a.aan) ? [[MIJN, "Toegevoegd"]] : []), ...stand.pakketten.map((p) => [p.id, p.naam]), [BASIS, "Basis"]];
     if (!soorten.some(([id]) => id === soort)) soort = ""; // de laatste van die soort is weg
     const lijst = volgorde.map(vind).filter((a) => a && (!soort || (soort === MIJN ? a.extra && a.aan : a.soort === soort)));
-    const bladen = phoneScreen() ? Math.ceil(lijst.length / PER_BLAD) : 1; blad = Math.max(0, Math.min(blad, bladen - 1));
-    return `<div class="winkel-soorten" role="tablist" aria-label="Soort">${soorten.map(([id, naam]) => `<button type="button" role="tab" data-soort="${esc(id)}" data-geen-icoon aria-selected="${id === soort}">${esc(naam)}</button>`).join("")}</div>
-      <ul class="winkel">${(bladen > 1 ? lijst.slice(blad * PER_BLAD, (blad + 1) * PER_BLAD) : lijst).map(regel).join("")}</ul>
+    const per = phoneScreen() ? (uitgelicht().length >= 2 ? PER_BLAD_UIT : PER_BLAD) : lijst.length;
+    const bladen = phoneScreen() ? Math.ceil(lijst.length / per) : 1; blad = Math.max(0, Math.min(blad, bladen - 1));
+    return `${carrousel()}<div class="winkel-soorten" role="tablist" aria-label="Soort">${soorten.map(([id, naam]) => `<button type="button" role="tab" data-soort="${esc(id)}" data-geen-icoon aria-selected="${id === soort}">${esc(naam)}</button>`).join("")}</div>
+      <ul class="winkel">${(bladen > 1 ? lijst.slice(blad * per, (blad + 1) * per) : lijst).map(regel).join("")}</ul>
       ${bladen > 1 ? `<div class="files-pager"><button type="button" class="ghost" data-blad="-1" ${blad ? "" : "disabled"}>Vorige</button><span class="muted">${blad + 1} van ${bladen}</span><button type="button" class="ghost" data-blad="1" ${blad < bladen - 1 ? "" : "disabled"}>Volgende</button></div>` : ""}
       <p class="winkel-voet"><a href="#meer/anderen">Apps van anderen</a></p>`;
   }
@@ -83,6 +115,7 @@ function maak({ api, esc, me }, delen) {
     // De gekozen soort in beeld, ook als de rij breder is dan het scherm.
     const gekozen = $("#meerList .winkel-soorten [aria-selected=true]"), rijtje = gekozen?.parentElement;
     if (rijtje) rijtje.scrollLeft = gekozen.offsetLeft - rijtje.offsetLeft - (rijtje.clientWidth - gekozen.offsetWidth) / 2;
+    uitBij();
   }
 
   // ───────── De pagina van één app ─────────
@@ -95,11 +128,12 @@ function maak({ api, esc, me }, delen) {
     const rijen = [a.aan && a.knop?.past ? schakel("balk", a.knop.inBalk, "In de balk", phoneScreen() ? "Onderin op je telefoon" : "Links op je computer") : "",
       a.extra && stand.samen ? schakel("anderen", a.anderen, "Ook voor de anderen", "Iedereen in je cloud kan hem dan gebruiken") : "",
       eigen ? `<li><a class="meer-row" href="#instellingen/${eigen[0]}"><span class="grow">${esc(eigen[1].naam)}</span>${icoon("rechts", "chev")}</a></li>` : ""].filter(Boolean);
+    const platen = beeldenVan(a.id), kan = `${a.kan.length ? `<ul class="app-kan">${a.kan.map((k) => `<li>${icoon("vink")}<span>${esc(k)}</span></li>`).join("")}</ul>` : ""}${a.gegevens ? `<p class="app-gegevens">${icoon("slot")}<span>${esc(a.gegevens)}</span></p>` : ""}`;
     een.innerHTML = `<header class="app-kop"><span class="tegel">${icoon(a.icoon)}</span><div><h2>${esc(a.naam)}</h2><p class="muted">${esc(a.soortnaam)}${label ? ` <span class="pill">${label}</span>` : ""}</p></div></header>
       <p class="app-doe">${!a.aan ? (a.vast ? "" : `<button type="button" class="primary" data-erbij="${esc(a.id)}">Toevoegen</button>`) : a.knop ? `<a class="btn primary" href="${esc(a.knop.adres ?? `#${a.knop.id}`)}">Openen</a>` : ""} <a class="btn" href="${hulpAdres(`#meer/${a.id}`)}" target="_blank" rel="noopener noreferrer">Uitleg</a></p>
+      ${platen.length ? `<div class="app-beelden" role="group" tabindex="0" aria-label="${esc(`Schermafbeeldingen van ${a.naam}`)}">${platen.map((_, i) => beeld(a.id, i, a.naam)).join("")}</div>` : ""}
       <p>${esc(a.uitleg)}</p>${label ? `<p class="muted">${esc(zegt)}</p>` : ""}
-      ${a.kan.length ? `<ul class="app-kan">${a.kan.map((k) => `<li>${icoon("vink")}<span>${esc(k)}</span></li>`).join("")}</ul>` : ""}
-      ${a.gegevens ? `<p class="app-gegevens">${icoon("slot")}<span>${esc(a.gegevens)}</span></p>` : ""}
+      ${phoneScreen() && kan ? `<details class="fold"><summary>Wat je ermee kunt</summary>${kan}</details>` : kan}
       ${rijen.length ? `<ul class="meer-group">${rijen.join("")}</ul>` : ""}
       ${!a.extra ? "" : a.vast ? `<p class="muted">De eigenaar heeft dit voor je vastgezet.</p>` : a.aan ? `<p class="app-weg"><button type="button" class="ghost" data-weg="${esc(a.id)}">Weghalen</button><small class="muted">Wat je erin bewaarde, blijft bewaard.</small></p>` : ""}`;
   }
@@ -129,7 +163,9 @@ function maak({ api, esc, me }, delen) {
     const b = e.target.closest(":is(#meerList, #meerApp) button"); if (!b) return; const d = b.dataset; // de stijlen en de foto regelen hun eigen knoppen
     if (d.app) return delen.indeling.open(d.app);
     if ("alles" in d) { alles = true; vul(); return $(`#meerList .menu-apps > :nth-child(${RIJEN + 1})`).focus(); }
-    if ("soort" in d) { soort = d.soort; blad = 0; orden(); vul(); return $(`[data-soort="${soort}"]`).focus(); }
+    if ("soort" in d) { soort = d.soort; blad = 0; uitPlek = 0; orden(); vul(); return $(`[data-soort="${soort}"]`).focus(); }
+    if (d.uit) return schuifUit(Number(d.uit));
+    if ("stip" in d) return schuifUit(0, Number(d.stip));
     if (d.blad) { blad += Number(d.blad); vul(); return ($(`#meerList [data-blad="${d.blad}"]:enabled`) ?? $("#meerList [data-blad]:enabled")).focus({ preventScroll: true }); }
     if (d.weg) return weg(d.weg);
     if (!d.erbij) return;
@@ -155,7 +191,7 @@ function maak({ api, esc, me }, delen) {
       const ander = sub === "anderen", vorm = delen.stijlen.past(sub), beeld = sub === "foto", blad1 = ["", "winkel", "stijlen"].includes(sub); winkelt = sub === "winkel"; hier = ander || vorm || beeld || blad1 ? "" : sub;
       begin.hidden = !blad1; thuis.hidden = !blad1 || vorm; een.hidden = !hier; anderen.hidden = !ander; stijlen.hidden = !vorm; foto.hidden = !beeld; delen.terug.pijl(!blad1 && `meer/${sub}`);
       for (const a of begin.querySelectorAll("nav a")) if (a.hash === (sub ? `#meer/${sub}` : "#meer")) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
-      if (blad1) { orden(); blad = 0; } tab.scrollTop = 0; if (vorm) return delen.stijlen.show(sub); if (beeld) return delen.achterfoto.show(); if (!ander) teken();
+      if (blad1) { orden(); blad = 0; uitPlek = 0; } tab.scrollTop = 0; if (vorm) return delen.stijlen.show(sub); if (beeld) return delen.achterfoto.show(); if (!ander) teken();
       if (ander) return delen.apps.show();
       if (!sub) void delen.stijlen.haal().then(() => { if (!thuis.hidden && !winkelt && !vraag) teken(); });
       await haal(); if (!volgorde.length || !hier && !vraag) orden(); teken();
