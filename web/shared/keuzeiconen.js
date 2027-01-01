@@ -85,7 +85,7 @@ export const TEKENS = {
   // Telefoon, computer en assistent
   telefoon: ["Android-app", "Telefoons", "iPhone of iPad", "Op je telefoon", "Alleen op dit apparaat", "App verbinden met deze cloud", "Inloggen met je telefoon", "Op je telefoon en computer", "Zo installeer je het profiel", "Knop achter de naam", "Telefoons en computers", "Een ander sloot je toestel af", "Keukenscherm", "App", "Andere apparaten", "Op deze telefoon", "Oproepkracht", "Vergeten toestellen afsluiten"],
   computer: ["Deze computer", "Op je computer", "Meldingen op deze computer", "Toestellen", "Andere programma's", "Al ingesteld", "Instellingen vanzelf vinden", "Op een Raspberry Pi", "Andere mail- en agendaprogramma's", "Een map op je computer", "Apparaten en programma's"],
-  offline: ["Op dit apparaat bewaren, om zonder internet te lezen", "Wat je offline bewaart", "Je cloud is of was niet bereikbaar", "Wat je bewaart", "Als jouw internet uitvalt"],
+  offline: ["Op dit apparaat bewaren, om zonder internet te lezen", "Wat je offline bewaart", "Kopieën op je telefoon", "Je cloud is of was niet bereikbaar", "Wat je bewaart", "Als jouw internet uitvalt"],
   assistent: ["Je eigen assistent", "Wat hij klaarzet", "Zwevend icoon", "Laten zien welke mail op je antwoord wacht", "Een voorstel is", "Nieuwer model voor de assistent", "Je eigen AI"],
   boek: ["Wat hij mag lezen", "Wat hij onthoudt", "Luisteren en lezen", "Korte lessen"],
   microfoon: ["Praten", "Doorpraten", "Spraakmodel"],

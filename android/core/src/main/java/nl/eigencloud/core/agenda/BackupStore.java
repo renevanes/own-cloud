@@ -18,6 +18,7 @@ import java.util.regex.Pattern;
 
 import nl.eigencloud.core.Bytes;
 import nl.eigencloud.core.Json;
+import nl.eigencloud.core.Slot;
 
 /**
  * Reservekopieën van agenda's als .ics-bestanden in een map van de app: per agenda een map met een paar recente
@@ -33,8 +34,16 @@ public final class BackupStore {
     private static final Pattern FILE = Pattern.compile("\\d{8}-\\d{6}(-\\d{1,3})?\\.ics");
 
     private final File root;
+    private final Slot slot;
 
-    public BackupStore(File root) { this.root = root; }
+    public BackupStore(File root) { this(root, null); }
+
+    /** Met {@code slot}: bestanden gaan op slot; wat er nog open stond wordt omgezet. */
+    public BackupStore(File root, Slot slot) {
+        this.root = root;
+        this.slot = slot;
+        if (slot != null) try { slot.zetOmMap(root); } catch (IOException e) { /* volgende keer verder; het oude blijft leesbaar */ }
+    }
 
     public static final class Copy {
         public String file;
@@ -71,7 +80,7 @@ public final class BackupStore {
         Saved s = new Saved();
         List<File> files = files(dir);
         byte[] data = Bytes.utf8(ics);
-        if (!files.isEmpty() && Arrays.equals(read(files.get(0)), data)) {
+        if (!files.isEmpty() && Arrays.equals(lees(files.get(0)), data)) {
             s.file = files.get(0).getName();
             s.unchanged = true;
             writeInfo(dir, info);
@@ -80,9 +89,7 @@ public final class BackupStore {
         String base = stamp(now);
         File f = new File(dir, base + ".ics");
         for (int i = 1; f.exists() && i < 1000; i++) f = new File(dir, base + "-" + i + ".ics");
-        File tmp = new File(dir, f.getName() + ".tmp");
-        try (OutputStream o = new FileOutputStream(tmp)) { o.write(data); }
-        if (!tmp.renameTo(f)) { tmp.delete(); throw new IOException("Reservekopie bewaren lukt niet"); }
+        schrijf(f, data);
         Map<String, Object> counts = Json.asMap(info.get("counts"));
         if (counts == null) { counts = Json.obj(); info.put("counts", counts); }
         counts.put(f.getName(), events);
@@ -109,7 +116,7 @@ public final class BackupStore {
                 Copy k = new Copy();
                 k.file = f.getName();
                 k.time = timeOf(f.getName());
-                k.bytes = f.length();
+                k.bytes = lengte(f);
                 Number n = counts == null ? null : Json.num(counts, f.getName());
                 k.events = n == null ? -1 : n.intValue();
                 c.copies.add(k);
@@ -124,7 +131,7 @@ public final class BackupStore {
         if (!KEY.matcher(key == null ? "" : key).matches() || !FILE.matcher(file == null ? "" : file).matches()) throw new IllegalArgumentException("Onbekende reservekopie");
         File f = new File(new File(root, key), file);
         if (!f.isFile()) throw new IOException("Deze reservekopie bestaat niet meer");
-        return Bytes.utf8(read(f));
+        return Bytes.utf8(lees(f));
     }
 
     /** Ruimte die alle kopieën innemen (bytes). */
@@ -196,10 +203,10 @@ public final class BackupStore {
         }
     }
 
-    private static Map<String, Object> info(File dir) {
+    private Map<String, Object> info(File dir) {
         File f = new File(dir, "info.json");
         try {
-            Map<String, Object> m = Json.asMap(Json.parse(Bytes.utf8(read(f))));
+            Map<String, Object> m = Json.asMap(Json.parse(Bytes.utf8(lees(f))));
             if (m != null) return m;
         } catch (IOException | RuntimeException e) {
             // nieuw of beschadigd
@@ -207,14 +214,25 @@ public final class BackupStore {
         return Json.obj();
     }
 
-    private static void writeInfo(File dir, Map<String, Object> info) throws IOException {
-        File tmp = new File(dir, "info.json.tmp");
-        try (OutputStream o = new FileOutputStream(tmp)) { o.write(Bytes.utf8(Json.stringify(info))); }
-        if (!tmp.renameTo(new File(dir, "info.json"))) { tmp.delete(); throw new IOException("info.json bewaren lukt niet"); }
+    private void writeInfo(File dir, Map<String, Object> info) throws IOException {
+        schrijf(new File(dir, "info.json"), Bytes.utf8(Json.stringify(info)));
     }
 
-    private static byte[] read(File f) throws IOException {
+    private void schrijf(File f, byte[] data) throws IOException {
+        if (slot != null) { slot.schrijf(f, data); return; }
+        File tmp = new File(f.getPath() + ".tmp");
+        try (OutputStream o = new FileOutputStream(tmp)) { o.write(data); }
+        if (!tmp.renameTo(f)) { tmp.delete(); throw new IOException("Reservekopie bewaren lukt niet"); }
+    }
+
+    private byte[] lees(File f) throws IOException {
+        if (slot != null) return slot.lees(f);
         try (InputStream in = new FileInputStream(f)) { return Bytes.readAll(in); }
+    }
+
+    private long lengte(File f) {
+        if (slot == null) return f.length();
+        try { return slot.lengte(f); } catch (IOException e) { return f.length(); }
     }
 
     static long size(File f) {
