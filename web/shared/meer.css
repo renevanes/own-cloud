@@ -32,7 +32,30 @@
 .winkel :is(.btn, li > .muted) { flex: none; min-height: 36px; padding: 4px 14px; border-radius: 999px; font-size: 14px; }
 .winkel button.btn { background: var(--accent-soft); color: var(--accent); }
 .winkel li > .muted { display: inline-flex; align-items: center; padding: 0 4px; }
-:is(.winkel, .app-kop) .pill { padding: 1px 8px; font-size: 12px; font-weight: 400; vertical-align: 1px; }
+:is(.winkel, .app-kop, .app-kaart) .pill { padding: 1px 8px; font-size: 12px; font-weight: 400; vertical-align: 1px; }
+
+/* Uitgelicht bovenaan de winkel: een rij kaarten met een schermafbeelding. */
+.app-carrousel { min-width: 0; }
+.app-carrousel .meer-kop { align-items: center; }
+.app-carrousel .meer-kop .icoonknop { min-width: 40px; min-height: 40px; margin: 0; padding: 0; color: var(--accent); }
+.app-carrousel-rij { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; padding: 2px 2px 8px; outline: none; }
+.app-carrousel-rij:focus-visible { box-shadow: 0 0 0 2px var(--accent); border-radius: var(--hoek-vak, 16px); }
+.app-kaart { flex: none; display: flex; flex-direction: column; gap: 8px; width: 176px; min-width: 0; padding: 8px; border: 1px solid var(--line); border-radius: var(--hoek-vak, 16px); background: var(--panel); scroll-snap-align: start; }
+.app-kaart a { display: grid; gap: 8px; min-width: 0; color: var(--text); text-decoration: none; }
+.app-kaart img { display: block; width: 100%; height: 156px; object-fit: cover; object-position: top; border-radius: 12px; background: var(--sunk); }
+.app-kaart b { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-weight: 600; overflow-wrap: anywhere; }
+.app-kaart small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--muted); font-size: 13px; line-height: 1.35; }
+.app-kaart a:hover b { color: var(--accent); }
+.app-kaart .btn { justify-content: center; min-height: 36px; padding: 4px 14px; border-radius: 999px; font-size: 14px; }
+.app-kaart button.btn { background: var(--accent-soft); color: var(--accent); }
+.app-stippen { display: flex; justify-content: center; gap: 2px; }
+.app-stippen button { width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: none; }
+.app-stippen button::after { content: ""; display: block; width: 8px; height: 8px; margin: 10px; border-radius: 50%; background: var(--line); }
+.app-stippen [aria-selected=true]::after { background: var(--accent); }
+.app-beelden { display: flex; gap: 10px; overflow-x: auto; padding: 2px 2px 6px; scroll-snap-type: x proximity; scrollbar-width: none; outline: none; }
+.app-beelden:focus-visible { box-shadow: 0 0 0 2px var(--accent); border-radius: 14px; }
+.app-beelden img { flex: none; width: 132px; height: 220px; object-fit: cover; object-position: top; border-radius: 14px; background: var(--sunk); box-shadow: 0 0 0 1px var(--line); scroll-snap-align: start; }
+#meerApp details.fold { margin: 0; }
 
 .app-kop { display: flex; align-items: center; gap: 16px; }
 .app-kop .tegel { width: 72px; height: 72px; border-radius: var(--hoek-vak, 20px); }
@@ -88,4 +111,11 @@
   .winkel li { padding: 8px 10px; border: 0; border-radius: 0; background: none; } .winkel li + li { border-top: 1px solid var(--line); }
   .winkel-app .tegel { width: 42px; height: 42px; border-radius: var(--hoek-knop, 13px); }
   .app-doe .primary { flex: 1; }
+  .app-carrousel-rij { margin-inline: -14px; padding-inline: 14px; gap: 10px; }
+  .app-kaart { width: 132px; gap: 6px; padding: 6px; }
+  .app-kaart img { height: 108px; }
+  .app-kaart small { display: none; }
+  .app-beelden { margin-inline: -4px; }
+  #meerApp { gap: 10px; }
+  .app-beelden img { width: 108px; height: 196px; border-radius: 12px; }
 }
