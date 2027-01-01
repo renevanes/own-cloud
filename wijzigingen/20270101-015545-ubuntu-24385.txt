@@ -1,2 +1,0 @@
-Een lid kan een groep maken voor mensen die hij zelf kiest. De eigenaar kan dat uitzetten.
-# plek #instellingen/groepen

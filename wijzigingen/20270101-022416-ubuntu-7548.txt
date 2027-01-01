@@ -1,2 +1,0 @@
-Je cloud zet geen nieuwe server met je gegevens meer bij Vultr, en geen nieuwe server meer in Frankfurt bij Akamai. Wat er al staat blijft werken.
-# plek #instellingen/clouds

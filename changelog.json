@@ -1,5 +1,25 @@
 [
   {
+    "version": "1.409",
+    "date": "2027-01-01",
+    "changes": [
+      "Een ernstig lek in een onderdeel van je cloud valt nu ook op, niet alleen een heel ernstig lek.",
+      "Is je cloud een half uur niet te bereiken, dan waarschuwt je telefoon je ook als je geen eigenaar bent.",
+      "Een lid kan een groep maken voor mensen die hij zelf kiest. De eigenaar kan dat uitzetten.",
+      "Je haalt nu zelf je oude mail op, in je eigen postvak. Mail van buiten en het domein blijven bij de eigenaar.",
+      "Foto's, Gmail en de agenda die de app op je telefoon bewaart, blijven na een update gewoon beschikbaar.",
+      "Je cloud zet geen nieuwe server met je gegevens meer bij Vultr, en geen nieuwe server meer in Frankfurt bij Akamai. Wat er al staat blijft werken."
+    ],
+    "plek": [
+      null,
+      "#instellingen/meldingen",
+      "#instellingen/groepen",
+      "#instellingen/mailstart",
+      "#instellingen/versleuteling",
+      "#instellingen/clouds"
+    ]
+  },
+  {
     "version": "1.408",
     "date": "2027-01-01",
     "changes": [
