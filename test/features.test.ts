@@ -22,7 +22,7 @@ const { totpCode, base32Decode } = await import("../src/security/totp.js");
 const { processOutbox } = await import("../src/mail/outbox.js");
 const { drainImports } = await import("../src/import/persistent.js");
 const { deliverInbound, withEnvelope } = await import("../src/mail/inbound.js");
-let app: Awaited<ReturnType<typeof buildApp>>, owner: string, member: string, memberId: number;
+let app: Awaited<ReturnType<typeof buildApp>>, owner: string, member: string, memberId: number, memberCodes: string[] = [];
 const call = (method: string, url: string, payload?: unknown, token = owner, headers: Record<string, string> = {}) => app.inject({ method: method as any, url, payload: payload as any, headers: { authorization: `Bearer ${token}`, ...headers } });
 const ok = (r: any, code = 200) => { assert.equal(r.statusCode, code, r.body); return r.headers["content-type"]?.includes("json") ? r.json() : r.body; };
 before(async () => {
@@ -73,12 +73,13 @@ test("MFA counters and recovery codes cannot be replayed; logout and generation 
   ok(await call("POST", "/api/logout", {}, session)); ok(await call("GET", "/api/me", undefined, session), 401);
   const devices = ok(await call("GET", "/api/security", undefined, member)); assert.ok(devices.sessions.some((s: any) => s.current));
   const old = member;
-  member = ok(await call("POST", "/api/security/mfa/disable", { password: "member-password", code: confirmed.recoveryCodes[1] }, member)).token;
-  ok(await call("GET", "/api/me", undefined, old), 401);
+  ok(await call("POST", "/api/security/mfa/disable", { password: "member-password", code: confirmed.recoveryCodes[1] }, member), 403);
+  memberCodes = confirmed.recoveryCodes;
+  ok(await call("GET", "/api/me", undefined, old));
 });
 
 test("DAV discovery, conditional CalDAV updates, XML hardening, and scoped CardDAV credentials", async () => {
-  const credential = ok(await call("POST", "/api/security/credentials", { password: "member-password", label: "Contacts client", scopes: ["carddav"] }, member));
+  const credential = ok(await call("POST", "/api/security/credentials", { password: "member-password", code: memberCodes[1], label: "Contacts client", scopes: ["carddav"] }, member));
   const basic = { authorization: `Basic ${Buffer.from(`${credential.username}:${credential.password}`).toString("base64")}` };
   const home = `/dav/principals/${memberId}/`;
   ok(await call("PROPFIND", home, "", member, { depth: "1", "content-type": "application/xml" }), 207);
@@ -112,7 +113,7 @@ test("DAV discovery, conditional CalDAV updates, XML hardening, and scoped CardD
 
 test("iPhone profile bundles mail, agenda, contacts and web clip with its own revocable app password", async () => {
   ok(await call("POST", "/api/security/apple-profile", { password: "wrong" }, member), 400);
-  const r = ok(await call("POST", "/api/security/apple-profile", { password: "member-password", label: "iPhone" }, member));
+  const r = ok(await call("POST", "/api/security/apple-profile", { password: "member-password", code: memberCodes[2], label: "iPhone" }, member));
   assert.match(r.url, /^\/api\/security\/apple-profile\?t=[\w-]+$/);
   ok(await call("GET", r.url, undefined, owner), 410);
   const got = await call("GET", r.url, undefined, member, { host: "cloud.family.test" }); ok(got);

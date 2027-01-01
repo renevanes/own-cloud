@@ -30,8 +30,8 @@ function klap(plek, id) {
 export function regelLijst(plek, { api, esc }, pad, laag, gegevens, na) {
   const vastDoor = (i) => (i.dienst?.stand === "verplicht" ? "je aanbieder" : laag === "groep" && i.cloud?.stand === "verplicht" ? "de eigenaar van de cloud" : null);
   const rij = (i) => {
-    const nu = i[laag], vast = vastDoor(i), hoger = (laag === "groep" && i.cloud) || i.dienst, basis = hoger?.waarde ?? i.standaard;
-    const zin = vast ? `Vastgezet door ${vast}: ${heet(i, hoger.waarde)}` : !nu ? `Geen regel: ${heet(i, basis)}` : nu.stand === "verplicht" ? `Verplicht: ${heet(i, nu.waarde)}` : `Vooraf ingevuld: ${heet(i, nu.waarde)}`;
+    const nu = i[laag], vast = vastDoor(i) || i.id === "tweede-stap", hoger = (laag === "groep" && i.cloud) || i.dienst, basis = hoger?.waarde ?? i.standaard;
+    const zin = i.id === "tweede-stap" ? "Altijd aan" : vast ? `Vastgezet door ${vast}: ${heet(i, hoger.waarde)}` : !nu ? `Geen regel: ${heet(i, basis)}` : nu.stand === "verplicht" ? `Verplicht: ${heet(i, nu.waarde)}` : `Vooraf ingevuld: ${heet(i, nu.waarde)}`;
     return `<details class="fold regel" data-id="${esc(i.id)}"><summary data-teken="${esc(i.icoon ?? "")}"><span>${esc(i.naam)}<small>${esc(zin)}</small></span></summary><p class="muted">${esc(i.uitleg)}</p>${vast ? "" : `<form>
         <label>Regel<select name="stand"><option value="vrij">Geen regel</option><option value="voor" ${nu?.stand === "voor" ? "selected" : ""}>Vooraf ingevuld, afwijken mag</option><option value="verplicht" ${nu?.stand === "verplicht" ? "selected" : ""}>Verplicht voor iedereen</option></select></label>
         <label data-waarde>Wat geldt er?${veld(esc, i, nu?.waarde ?? basis)}</label><p class="error" role="alert"></p><div class="row"><span class="grow"></span><button class="primary">Opslaan</button></div></form>`}</details>`;

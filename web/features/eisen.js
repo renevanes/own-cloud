@@ -5,7 +5,7 @@ import { foldSections } from "./fold.js";
  * Ieders veiligheid (src/security/eisen.ts): voor de eigenaar en de controleur, hoe iemand inlogt en wat er beter kan. En het
  * venster voor wie de verplichte tweede inlogstap te lang niet instelde: eerst dat, dan pas de rest.
  */
-function createEisen({ api, esc, me, section }) {
+function createEisen({ api, esc, section }) {
   const root = section("iedereen", "Ieders veiligheid"), fold = {};
   const dag = (ms) => new Date(ms).toLocaleDateString("nl-NL", { day: "numeric", month: "long" });
   function regel(m) {
@@ -18,14 +18,9 @@ function createEisen({ api, esc, me, section }) {
     const zonder = d.mensen.filter((m) => !m.tweedeStap), met = d.mensen.filter((m) => m.tweedeStap), stil = d.mensen.filter((m) => m.stil);
     fold.open ??= zonder.length ? "Zonder tweede inlogstap" : "Met tweede inlogstap";
     root.innerHTML = `<h2>Ieders veiligheid</h2><p>${!zonder.length ? "Iedereen heeft een tweede inlogstap." : zonder.length === 1 ? "1 persoon logt in met alleen een wachtwoord." : `${zonder.length} mensen loggen in met alleen een wachtwoord.`}</p>
-      ${me().owner ? `<label class="check"><input type="checkbox" id="stapEis" ${d.eis ? "checked" : ""}> Een tweede inlogstap is voor iedereen verplicht</label><p class="muted">Wie hem nog niet heeft, krijgt een week de tijd. Een passkey alleen telt niet, omdat inloggen met een wachtwoord dan ook nog kan.</p>` : ""}
+      <p class="muted">Een tweede inlogstap is voor iedereen verplicht. Wie hem nog niet heeft, krijgt een week de tijd. Een passkey alleen telt niet, omdat inloggen met een wachtwoord dan ook nog kan.</p>
       <p class="form-msg" role="status">${esc(tekst)}</p>${lijst("Zonder tweede inlogstap", zonder)}${lijst("Met tweede inlogstap", met)}${lijst("Al lang niet gezien", stil, "Heeft iemand de cloud niet meer nodig? Zet het account dan uit bij Gebruikers.")}`;
     foldSections(root, fold);
-    const eis = root.querySelector("#stapEis"); if (eis) eis.onchange = async () => {
-      eis.disabled = true;
-      try { await api("/api/beleid", { method: "PUT", body: eis.checked ? { id: "tweede-stap", stand: "verplicht", waarde: true } : { id: "tweede-stap", stand: "vrij" } }); teken(await api("/api/security/iedereen"), eis.checked ? "Verplicht. Iedereen die hem mist, ziet dat op Vandaag." : "Niet meer verplicht."); }
-      catch (err) { teken(d, err.message); }
-    };
   }
 
   /** Alles is dicht tot de tweede stap er is; hierna laadt de app opnieuw. */

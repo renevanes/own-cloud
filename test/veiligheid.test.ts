@@ -172,7 +172,7 @@ test("te makkelijke wachtwoorden worden bij het kiezen geweigerd", () => {
 
 test("Veiligheidscheck: tweede stap, wachtwoordwijziging en overal uitloggen", async () => {
   const c = (await vraag("GET", "/api/security/check", { token })).json().punten as { id: string; status: string }[];
-  assert.equal(c.find((p) => p.id === "tweestap")!.status, "warn");
+  assert.equal(c.find((p) => p.id === "tweestap")!.status, "fail");
   assert.equal(c.find((p) => p.id === "nieuw")!.status, "warn");
   assert.equal(c.find((p) => p.id === "mailuit")!.status, "ok");
   assert.equal((await vraag("GET", "/api/security/check")).statusCode, 401);

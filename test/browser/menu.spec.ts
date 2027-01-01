@@ -106,10 +106,10 @@ test("wat moet er nog: één regel op Vandaag, één lijst, en wat je niet wilt 
   await regel.click(); await expect(page.locator("#schermTitel")).toHaveText("Wat moet er nog"); const lijst = scherm(page).locator(".doen-lijst > li"); await expect(lijst.first()).toBeVisible();
   expect(await schermen(page)).toBeLessThanOrEqual(1.3); expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/doen.png` });
-  const n = await lijst.count(); await lijst.filter({ hasText: "tweede inlogstap" }).locator("[data-weg]").click(); await expect(lijst).toHaveCount(n - 1);
+  const n = await lijst.count(); await lijst.locator("[data-weg]").first().click(); await expect(lijst).toHaveCount(n - 1);
   await scherm(page).locator("[data-terug]").click(); await expect(lijst).toHaveCount(n);
   for (let k = await scherm(page).locator("[data-weg]").count(); k > 0; k--) { await scherm(page).locator("[data-weg]").first().click(); await expect(scherm(page).locator("[data-weg]")).toHaveCount(k - 1); }
-  await naar(page, "vandaag"); if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/vandaag.png` }); await expect(regel).toBeHidden();
+  await naar(page, "vandaag"); if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/vandaag.png` }); await expect(regel).toBeVisible(); await expect(regel).toHaveAttribute("aria-label", "1 te doen");
 });
 
 test("een klant van een aanbieder: abonnement en hulp openen op de goede plek in Beheer", async ({ page }) => {

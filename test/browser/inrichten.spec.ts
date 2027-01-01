@@ -21,8 +21,8 @@ test("na het inloggen wijst een kaart op Vandaag de weg, kiezen werkt meteen, en
   await stap("startscherm").locator("button").click(); const venster = page.locator("dialog[open]"); await expect(venster.getByLabel("Vandaag")).toBeChecked(); await foto(page, "kiezen");
   await venster.getByLabel("Mail").check(); await venster.getByRole("button", { name: "Opslaan" }).click(); await expect(stap("startscherm")).toHaveAttribute("data-stand", "klaar"); await expect(stap("startscherm")).toContainText("Mail");
   await stap("uiterlijk").locator("a").click(); await expect(page.locator('.settings-sec[data-sec="weergave"]')).toBeVisible(); await page.goBack(); await expect(stap("uiterlijk")).toHaveAttribute("data-stand", "klaar");
-  await root.locator("[data-goed]").click(); await expect(root).toContainText("Alles is ingesteld"); await expect(root.locator('[data-stand="open"]')).toHaveCount(0); await foto(page, "klaar");
-  await page.goto("/"); await page.reload(); await expect(page.locator('[data-tab="mail"]')).toHaveClass(/active/); await page.locator('[data-tab="vandaag"]').click(); await expect(kaart).toBeHidden();
+  await root.locator("[data-goed]").click(); await expect(stap("tweede-stap")).toHaveAttribute("data-stand", "open"); await expect(root.locator('[data-stand="open"]')).toHaveCount(1); await expect(root).toContainText("De tweede stap is hier verplicht"); await foto(page, "klaar");
+  await page.goto("/"); await page.reload(); await expect(page.locator('[data-tab="mail"]')).toHaveClass(/active/); await page.locator('[data-tab="vandaag"]').click(); await expect(kaart).toBeVisible();
   await page.goto("/#instellingen/meldingen"); await page.locator('.settings-sec[data-sec="meldingen"] summary', { hasText: "Stille uren" }).click(); await expect(page.locator("[name=stil]")).toBeDisabled(); await foto(page, "stille-uren");
   expect(fouten).toEqual([]);
 });

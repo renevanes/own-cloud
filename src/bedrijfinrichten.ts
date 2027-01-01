@@ -9,6 +9,7 @@ import { beleidVan } from "./beleid/index.js";
 import { db, getSetting, setSetting } from "./db.js";
 import { gebruik, onderdeelAan } from "./gebruik/index.js";
 import { alleGroepen } from "./groepen/index.js";
+import { heeftTweedeStap } from "./security/eisen.js";
 import { countUsers, listUsers } from "./users.js";
 
 interface Stap { id: string; naam: string; uitleg: string; icoon: string; naar: string; klaar: () => boolean; als?: () => boolean }
@@ -20,7 +21,7 @@ const STAPPEN: Stap[] = [
   { id: "overzetten", naam: "Alles uit Microsoft 365 overzetten", uitleg: "Mail, agenda's en bestanden van iedereen in één keer.", icoon: "verhuis", naar: "instellingen/bedrijfover", klaar: () => er("SELECT 1 FROM bedrijf_over WHERE stand = 'klaar'") },
   { id: "groepen", naam: "Teams maken", uitleg: "Elk team een eigen map, agenda, takenlijst en als je wilt een mailadres.", icoon: "contacten", naar: "instellingen/groepen", klaar: () => alleGroepen().length > 0 },
   { id: "sets", naam: "Mappen en lijsten klaarzetten", uitleg: "Kant-en-klaar voor een kantoor, salon, praktijk of club.", icoon: "pakket", naar: "instellingen/klaarzetten", klaar: () => getSetting("sets_klaar") === "1" },
-  { id: "veilig", naam: "Een tweede inlogstap kiezen", uitleg: "Zet je dit aan, dan krijgt iedereen een week om hem in te stellen.", icoon: "beveiligd", naar: "instellingen/iedereen", klaar: () => regel("tweede-stap") },
+  { id: "veilig", naam: "Tweede inlogstap van iedereen", uitleg: "Iedereen krijgt een week om hem in te stellen. Daarna kan wie hem mist nergens meer bij.", icoon: "beveiligd", naar: "instellingen/iedereen", klaar: () => listUsers().filter((u) => u.status === "active").every((u) => heeftTweedeStap(u.id)) },
   { id: "inloggen", naam: "Inloggen met het bedrijfsaccount", uitleg: "Met Microsoft of Google van je bedrijf, als je dat hebt.", icoon: "sleutel", naar: "instellingen/inloggen", klaar: () => er("SELECT 1 FROM inlog_aanbieders WHERE aan = 1") },
   { id: "ruimtes", naam: "Ruimtes en spullen", uitleg: "Zoals een vergaderkamer of een auto, om te reserveren.", icoon: "kaart", naar: "instellingen/samenplannen", klaar: () => er("SELECT 1 FROM ruimtes") },
   { id: "gasten", naam: "Kiezen wie gasten uitnodigt", uitleg: "Nu mag alleen jij iemand van buiten laten meewerken.", icoon: "contacten", naar: "instellingen/afspraken", klaar: () => regel("gasten-uitnodigen") || er("SELECT 1 FROM gasten") },

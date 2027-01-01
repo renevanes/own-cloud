@@ -147,6 +147,15 @@ export function accountSecurityRoutes(app: FastifyInstance) {
     waarschuw(id, "De tweede inlogstap staat uit", `De tweede inlogstap van je cloud is uitgezet met ${apparaat(req.headers["user-agent"])}. Inloggen kan nu met alleen je wachtwoord.`);
     return { ok: true, token: fresh(id, reply) };
   });
+  /** Nieuwe herstelcodes, zonder de authenticator-app opnieuw in te stellen. De oude codes werken daarna niet meer. */
+  app.post<{ Body: { password: string; code?: string } }>("/api/security/mfa/recovery", { schema: { body: sensitive } }, async (req, reply) => {
+    const id = uid(req);
+    if (!hasMfa(id)) return reply.code(400).send({ error: "De tweede inlogstap staat nog uit" });
+    if (!confirm(id, req.body)) return reply.code(400).send({ error: "Controleer je wachtwoord en tweede inlogcode" });
+    const codes = Array.from({ length: 10 }, () => crypto.randomBytes(8).toString("hex"));
+    db.prepare("UPDATE user_mfa SET recovery = ?, updated = ? WHERE user_id = ?").run(JSON.stringify(codes.map(hash)), Date.now(), id);
+    return { ok: true, recoveryCodes: codes };
+  });
   app.post<{ Body: { password: string; code?: string; label: string; scopes: string[] } }>("/api/security/credentials", {
     schema: { body: object({ password: string(1024), code: string(100), label: string(80), scopes: { type: "array", minItems: 1, maxItems: 4, uniqueItems: true, items: { enum: ["caldav", "carddav", "mail", "bestanden"] } } }, ["password", "label", "scopes"]) },
   }, async (req, reply) => {
