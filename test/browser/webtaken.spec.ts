@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { schermen } from "../helpers/hoogte.js";
 import { meet, volgLaden } from "../helpers/kaders.js";
+import { vensterDicht } from "../helpers/vensterdicht.js";
 import { naar, openOp } from "./toestel.js";
 
 const kiek = async (p: Page, n: string) => { if (process.env.KIJK) await p.waitForTimeout(400), await p.screenshot({ path: `${process.env.KIJK}/webtaken-${n}.png` }); expect(await p.evaluate(meet), n).toEqual([]); };
@@ -48,8 +49,9 @@ test("iets bestellen vraagt om jouw ja, en iets bijhouden komt in een lijst", as
   await v("lezen").click(); await expect(venster.locator(".wt-onder")).toContainText("Tik op het getal"); await tik("td"); await expect(venster.locator(".wt-onder")).toContainText("111 kWh"); await kiek(page, "bijhouden"); await venster.locator("[name=tekst]").fill("Verbruik"); await venster.locator("button.primary").click(); await expect(venster.locator(".wt-onder")).toContainText("Houdt “Verbruik” bij");
   // De website vraagt zelf ook nog eens of je het zeker weet; nee zeggen doet niets.
   await tik("form[action='/bestel'] button"); await expect(venster.locator(".wt-onder")).toContainText("verstuurt of wijzigt de website iets"); await kiek(page, "vraag"); await v("onthoud").click(); await expect(venster.locator(".wt-onder")).toContainText("Tikt op “Bestelling plaatsen”"); await v("klaar").click();
-  await expect(venster).toBeHidden(); if (await dlg.isVisible()) await dlg.locator("[data-close]").click(); await expect(deel.locator(".wt-let")).toContainText("alleen als jij erbij bent"); await kiek(page, "computer");
-  await doe("nu").click(); await expect(v("ja")).toBeVisible({ timeout: 30_000 }); await v("nee").click(); await expect(venster.locator(".wt-onder")).toContainText("Je zei nee"); await v("sluit").last().click(); await doe("gelezen").click(); await expect(dlg).toContainText("111 kWh"); await kiek(page, "gelezen"); expect(fouten).toEqual([]);
+  // Na het voordoen vraagt hij wanneer, maar pas als de taak opnieuw is opgehaald. Wacht daarop, anders staat die vraag later ineens voor de knoppen.
+  await expect(venster).toBeHidden(); await expect(dlg.locator("[name=elke]")).toBeVisible(); await dlg.locator("[data-close]").click(); await vensterDicht(page); await expect(deel.locator(".wt-let")).toContainText("alleen als jij erbij bent"); await kiek(page, "computer");
+  await doe("nu").click(); await expect(v("ja")).toBeVisible({ timeout: 30_000 }); await v("nee").click(); await expect(venster.locator(".wt-onder")).toContainText("Je zei nee"); await v("sluit").last().click(); await expect(doe("gelezen")).toContainText("111 kWh"); await doe("gelezen").click(); await expect(dlg).toContainText("111 kWh"); await kiek(page, "gelezen"); expect(fouten).toEqual([]);
 });
 
 test("webtaken passen op een smalle telefoon met lange namen en in het Engels, en een server die het niet kan zegt dat", async ({ page }) => {
