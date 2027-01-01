@@ -6,12 +6,14 @@
 import type { Readable, Writable } from "node:stream";
 
 export type Params = Record<string, unknown>;
-interface Bericht { id?: number; method?: string; params?: Params; result?: Params; error?: { message: string }; sessionId?: string }
+interface Bericht { id?: number; method?: string; params?: Params; result?: Params; error?: { code?: number; message: string }; sessionId?: string }
 type Luister = (params: Params, sessie?: string) => void;
+/** Het venster ging dicht. `aangekomen`: de opdracht was al onderweg toen dat gebeurde, dus er komt alleen geen antwoord meer. */
+export class VensterDicht extends Error { constructor(readonly aangekomen: boolean) { super("het venster is dicht"); } }
 
 export class Lijn {
   private id = 0; private buf: Buffer[] = []; dood = false;
-  private wacht = new Map<number, { ok: (r: Params) => void; mis: (e: Error) => void; t: NodeJS.Timeout }>();
+  private wacht = new Map<number, { ok: (r: Params) => void; mis: (e: Error) => void; t: NodeJS.Timeout; sessie?: string }>();
   private horen = new Map<string, Set<Luister>>();
 
   constructor(private naar: Writable, van: Readable) {
@@ -23,7 +25,9 @@ export class Lijn {
   }
   private lees(b: Buffer) {
     let m: Bericht; try { m = JSON.parse(b.toString("utf8")) as Bericht; } catch { return; }
-    if (m.id !== undefined) { const w = this.wacht.get(m.id); if (!w) return; this.wacht.delete(m.id); clearTimeout(w.t); if (m.error) w.mis(new Error(m.error.message)); else w.ok(m.result ?? {}); return; }
+    if (m.id !== undefined) { const w = this.wacht.get(m.id); if (!w) return; this.wacht.delete(m.id); clearTimeout(w.t); if (m.error) w.mis(m.error.code === -32001 ? new VensterDicht(false) : new Error(m.error.message)); else w.ok(m.result ?? {}); return; }
+    // Sluit een knop zijn eigen venster, dan antwoordt de browser soms nooit meer op wat daar nog liep.
+    if (m.method === "Target.detachedFromTarget") for (const [id, w] of this.wacht) if (w.sessie && w.sessie === m.params?.sessionId) { this.wacht.delete(id); clearTimeout(w.t); w.mis(new VensterDicht(true)); }
     for (const f of this.horen.get(m.method ?? "") ?? []) f(m.params ?? {}, m.sessionId);
   }
   /** Een opdracht aan de browser, of aan één pagina (`sessie`). */
@@ -32,7 +36,7 @@ export class Lijn {
     const id = ++this.id;
     return new Promise<Params>((ok, mis) => {
       const t = setTimeout(() => { this.wacht.delete(id); mis(new Error(`de browser antwoordt niet (${method})`)); }, ms); t.unref();
-      this.wacht.set(id, { ok, mis, t });
+      this.wacht.set(id, { ok, mis, t, sessie });
       this.naar.write(`${JSON.stringify({ id, method, params, ...(sessie ? { sessionId: sessie } : {}) })}\0`);
     }) as Promise<T>;
   }
