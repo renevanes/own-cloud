@@ -14,6 +14,7 @@ import nl.eigencloud.core.agenda.AgendaEvent;
 import nl.eigencloud.core.agenda.AndroidAgenda;
 import nl.eigencloud.core.agenda.BackupStore;
 import nl.eigencloud.core.agenda.Ics;
+import nl.eigencloud.core.Slot;
 import nl.eigencloud.core.agenda.Restore;
 
 /**
@@ -264,6 +265,31 @@ public class AgendaBackupTest {
             T.eq(2, s.prune(1), "vrijmaken: alleen de nieuwste per agenda");
             T.eq(1, s.list().get(1).copies.size(), "één over");
             T.eq(6, s.list().get(1).copies.get(0).events, "telling blijft bij het overgebleven bestand");
+        } finally {
+            deleteTree(root);
+        }
+        storeOpSlot();
+    }
+
+    static void storeOpSlot() throws Exception {
+        File root = Files.createTempDirectory("agenda-slot").toFile();
+        try {
+            byte[] key = new byte[32];
+            java.util.Arrays.fill(key, (byte) 7);
+            Slot slot = new Slot(key);
+            String keyCal = BackupStore.keyFor("rene@example.com", "Werk");
+            BackupStore open = new BackupStore(root);
+            long t0 = LocalDateTime.of(2026, 10, 1, 7, 0).toInstant(ZoneOffset.UTC).toEpochMilli();
+            open.save(keyCal, "Werk", "rene@example.com", "ICS-geheim", 3, t0, 3);
+            File ics = new File(new File(root, keyCal), "20261001-070000.ics");
+            T.check(!slot.isBestandDicht(ics), "eerst nog open");
+            BackupStore s = new BackupStore(root, slot);
+            T.check(slot.isBestandDicht(ics), "na openen op slot");
+            T.eq("ICS-geheim", s.read(keyCal, "20261001-070000.ics"), "oude kopie nog te lezen");
+            T.eq("Werk", s.list().get(0).name, "naam uit info");
+            T.check(!new String(Files.readAllBytes(ics.toPath()), java.nio.charset.StandardCharsets.ISO_8859_1).contains("ICS-geheim"), "schijf onleesbaar");
+            s.save(keyCal, "Werk", "rene@example.com", "ICS-nieuw", 4, t0 + DAY, 3);
+            T.eq("ICS-nieuw", s.read(keyCal, s.list().get(0).copies.get(0).file), "nieuwe kopie");
         } finally {
             deleteTree(root);
         }

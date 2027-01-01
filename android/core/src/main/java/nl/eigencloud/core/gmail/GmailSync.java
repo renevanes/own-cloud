@@ -1,7 +1,6 @@
 package nl.eigencloud.core.gmail;
 
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -1003,7 +1002,7 @@ public final class GmailSync {
         if (!f.exists()) { store.outboxState(o.seq, "failed", "Het bericht is niet meer op de telefoon", 0); return; }
         store.outboxState(o.seq, "sending", null, 0);
         try {
-            Smtp.send(smtp, account.address(), account.password(), account.address(), o.rcpt, () -> new FileInputStream(f));
+            Smtp.send(smtp, account.address(), account.password(), account.address(), o.rcpt, () -> store.openOutbox(o.seq));
             store.outboxSent(o.seq);
         } catch (Smtp.SmtpException e) {
             long wait = Math.min(60L * 60_000, 60_000L << Math.min(6, o.tries));

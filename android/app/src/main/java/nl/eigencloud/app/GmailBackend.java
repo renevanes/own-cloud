@@ -55,7 +55,7 @@ final class GmailBackend {
 
     private GmailBackend(Context app) {
         this.app = app;
-        store = new GmailStore(new GmailSql(app), new File(app.getFilesDir(), "gmail"));
+        store = new GmailStore(new GmailSql(app), new File(app.getFilesDir(), "gmail"), TelefoonSlot.van(app));
         api = new GmailApi(store, new GmailApi.Host() {
             @Override public String[] credentials() { return GmailBackend.this.credentials(); }
 

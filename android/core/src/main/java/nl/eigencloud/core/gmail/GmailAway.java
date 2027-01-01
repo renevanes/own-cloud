@@ -1,9 +1,7 @@
 package nl.eigencloud.core.gmail;
 
-import java.io.File;
-import java.io.FileOutputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.OutputStream;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -137,11 +135,9 @@ final class GmailAway {
     static long queue(GmailStore store, MailBuilder.Draft d, String me, String replyTo) throws IOException {
         String msgId = MailBuilder.newMessageId(me);
         long seq = store.outboxCreate(msgId, d.subject, d.recipients(), replyTo);
-        File out = store.outboxFile(seq), tmp = new File(out.getPath() + ".tmp");
-        try (OutputStream o = new FileOutputStream(tmp)) {
-            MailBuilder.write(d, System.currentTimeMillis(), msgId, o);
-        }
-        if (!tmp.renameTo(out)) throw new IOException("Kon het bericht niet bewaren");
+        ByteArrayOutputStream buf = new ByteArrayOutputStream();
+        MailBuilder.write(d, System.currentTimeMillis(), msgId, buf);
+        store.writeOutbox(seq, buf.toByteArray());
         store.outboxReady(seq);
         return seq;
     }

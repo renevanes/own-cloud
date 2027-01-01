@@ -1329,7 +1329,7 @@ public final class MainActivity extends Scherm {
                 if ("all".equals(scope)) {
                     c.getSystemService(android.app.job.JobScheduler.class).cancelAll();
                     for (int nr : Clouds.alle(c)) Clouds.koppelLos(c, nr);
-                    new Thread(() -> { OnPhoneStorage.reset(c); GmailBackend.reset(c); }).start();
+                    new Thread(() -> { OnPhoneStorage.reset(c); GmailBackend.reset(c); TelefoonSlot.wis(c); }).start();
                     long teller = Clouds.actief(c); // wat nog loopt voor een oude cloud, hoort niet bij de volgende
                     Prefs.get(c).edit().clear().apply();
                     Clouds.beginBij(c, teller);

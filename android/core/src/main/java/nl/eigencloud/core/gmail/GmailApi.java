@@ -617,9 +617,9 @@ public final class GmailApi {
                 if (token == null || !token.matches("[a-f0-9]{16,64}")) throw new IllegalArgumentException("Bijlage niet gevonden");
                 File file = new File(tmpDir(), token);
                 if (!file.exists()) throw new IllegalArgumentException("Bijlage niet gevonden; kies hem opnieuw");
-                d.attachments.add(new MailBuilder.Attachment(Json.str(f, "name"), Json.str(f, "type"), file));
+                d.attachments.add(new MailBuilder.Attachment(Json.str(f, "name"), Json.str(f, "type"), file, store));
                 temps.add(file);
-                total += file.length();
+                total += store.lengte(file);
             }
         }
         List<Object> fwd = Json.listAt(b, "forwardAttachments");
