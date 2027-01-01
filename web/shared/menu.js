@@ -41,7 +41,7 @@ export const MENU = {
     { sec: "meekijken", naam: "Laten meekijken", sub: "Even hulp van iemand, zolang jij wilt", icoon: "oog" },
     { sec: "nabestaanden", naam: "Nabestaanden", sub: "Wie erbij mag als jij er niet meer bent", icoon: "doorsturen" },
     { sec: "omgevingen", naam: "Omgevingen", sub: "Werk en privé uit elkaar", icoon: "kolommen" },
-    { sec: "groepen", naam: "Mijn groepen", sub: "Wie erin zit en wat je samen hebt", icoon: "personen", als: ["lid", "groep"], ook: true },
+    { sec: "groepen", naam: "Mijn groepen", sub: "Wie erin zit en wat je samen hebt", icoon: "personen", als: ["lid"], ook: true },
     { sec: "kosten", naam: "Kosten", sub: "Jouw deel van de cloud", icoon: "kosten", als: ["lid", "kosten"], ook: true },
     { sec: "gasten", naam: "Gasten", sub: "Iemand van buiten laten meewerken", icoon: "contacten", als: ["lid", "gasten"], ook: true },
     { sec: "toegang", naam: "Wie heeft toegang", sub: "Rollen, delen en links in deze cloud", icoon: "delen", als: ["lid", "logboek"], ook: true },

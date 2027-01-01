@@ -9,6 +9,7 @@ import { meetMee } from "./cijfers/index.js";
 import { gebruik, onderdelenAan, schermenVan, uitbreidbaar } from "./gebruik/index.js";
 import { heeftRegels } from "./beleid/index.js";
 import { gast, groepenVan } from "./groepen/index.js";
+import { magGroepMaken } from "./groepen/maken.js";
 import { eigenaarGevraagd } from "./eigenaar/index.js";
 import { opKastje } from "./kastje/host.js";
 import { publicBase } from "./adres.js";
@@ -44,6 +45,7 @@ export const overMij = (id: number, persoon: number) => ({
   ...(noodhulp()?.user_id === id ? { noodhulp: true } : {}),
   ...(persoon !== OWNER_ID && technisch(persoon) ? { techniek: true } : {}),
   groepen: groepenVan(id).map((g) => ({ id: g.id, naam: g.naam, soort: g.soort })),
+  ...(magGroepMaken(persoon) ? { groepmaken: true } : {}),
   ...(heeftKinderen(persoon) ? { kinderen: true } : {}),
   ...(samenAan() && !gast(persoon) ? { veiligwerken: true } : {}),
   ...(vertrekGevraagd(id) ? { vertrek: true } : {}),

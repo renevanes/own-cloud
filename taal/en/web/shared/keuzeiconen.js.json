@@ -19,6 +19,7 @@
  "summary, h3, legend": "summary, h3, legend",
  "label > :is(input:not([type=checkbox], [type=radio], [type=range], [type=time], [type=date], [type=number], [type=color]), textarea)": "label > :is(input:not([type=checkbox], [type=radio], [type=range], [type=time], [type=date], [type=number], [type=color]), textarea)",
  "Zo maak je een kastje": "How to make a home box",
+ "Groepen maken": "Making groups",
  "Je grens per maand bevestigen": "Confirm your monthly limit",
  "Er is ineens veel veranderd": "A lot has suddenly changed",
  "Op een kastje": "On a home box",

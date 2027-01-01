@@ -1,6 +1,7 @@
 /**
- * Groepen: een gezin of team met een eigen map, agenda, takenlijst, fotoalbum en postvak (src/groepen). De eigenaar van de cloud
- * maakt ze en ziet ze allemaal; een ander ziet de groepen waar hij in zit, en kiest als beheerder wie erbij hoort.
+ * Groepen: een gezin of team met een eigen map, agenda, takenlijst, fotoalbum en postvak (src/groepen). Een lid maakt een groep
+ * voor mensen die hij kiest, tot de eigenaar dat uitzet. De eigenaar ziet ze allemaal. Een beheerder kiest wie erbij hoort.
+ * Een adres geven, de groep openzetten voor mail van buiten en de groep weghalen blijven bij de eigenaar.
  */
 import { icoon } from "/shared/iconen.js";
 import { datumTijd } from "/shared/weergave.js";
@@ -29,6 +30,7 @@ function maak({ api, esc, me, section, reloadShared }, delen) {
     data = d; me().groepen = d.groepen.filter((g) => g.lid).map(({ id, naam, soort }) => ({ id, naam, soort }));
     root.innerHTML = `<h2>Groepen</h2><p class="muted">Een gezin of team met een eigen map, agenda en meer. Wie erbij komt, heeft meteen alles van de groep.</p>
       <ul class="meer-group">${d.groepen.map((g) => `<li><button type="button" class="meer-row" data-open="${g.id}">${icoon("personen")}<span class="grow">${esc(g.naam)}<small>${esc([g.soort !== "groep" && SOORT[g.soort], mensen(g.leden.length)].filter(Boolean).join(" · "))}</small></span>${icoon("rechts", "chev")}</button></li>`).join("") || `<li class="muted postvak-leeg">${d.maken ? "Er is nog geen groep." : "Je zit nog niet in een groep. De eigenaar van je cloud kan er een maken."}</li>`}</ul>
+      ${!d.maken && !d.eigenaar && d.groepen.length ? `<p class="muted">Een nieuwe groep vraag je aan de eigenaar van je cloud.</p>` : ""}
       ${d.maken ? `${d.reden ? `<p class="muted">${esc(d.reden)}</p>` : ""}<div class="row-actions"><button type="button" class="primary" data-nieuw ${d.reden ? "disabled" : ""}>Nieuwe groep</button></div>` : ""}`;
   }
   root.onclick = (e) => {
@@ -43,7 +45,7 @@ function maak({ api, esc, me, section, reloadShared }, delen) {
     const heeft = g.lid ? Object.entries(DEEL).filter(([k]) => g.delen[k]) : [];
     open(`${kop(g.naam)}<p>${g.leden.map((l) => `${esc(l.naam)}${l.beheer ? " (beheerder)" : ""}`).join(", ")}</p>${g.adres ? `<p class="muted">${esc(g.adres)}<br>${esc(HOE[g.post.hoe][2])} ${esc(VAN[g.post.van][2])}</p>` : ""}
       <ul class="files-acts">${g.lid && delen.chat.kan() ? actie("chat", "gesprek", "Gesprek van de groep") : ""}${g.post?.mailen ? actie("schrijf", "mail", "Mail aan de groep schrijven") : ""}${heeft.map(([k, [, beeld, naam, naar]]) => `<li><a class="meer-row" href="#${naar(g.delen[k])}" data-close>${icoon(beeld)}<span class="grow">${naam}</span>${icoon("rechts", "chev")}</a></li>`).join("")}
-      ${g.lid ? omg().regel("groep", g.id) : ""}${g.lid && g.delen.file ? actie("prullenbak", "herhaal", "Verwijderde bestanden terughalen") : ""}${g.lid && g.open && !g.beheer ? actie("erbij", "plus", "Iemand toevoegen") : ""}${g.beheer ? actie("wijzig", "schrijf", "Groep wijzigen") + (g.adres || data.maken ? actie("post", "instellingen", g.adres ? "Mail van de groep regelen" : "Een mailadres geven") : "") + actie("regels", "beveiligd", "Regels voor deze groep") : ""}${data.maken ? actie("rechten", "aanuit", "Wat de leden mogen") + actie("weg", "prullenbak", "Groep verwijderen", "danger") : ""}</ul>${fout}`);
+      ${g.lid ? omg().regel("groep", g.id) : ""}${g.lid && g.delen.file ? actie("prullenbak", "herhaal", "Verwijderde bestanden terughalen") : ""}${g.lid && g.open && !g.beheer ? actie("erbij", "plus", "Iemand toevoegen") : ""}${g.beheer ? actie("wijzig", "schrijf", "Groep wijzigen") + (g.adres || data.eigenaar ? actie("post", "instellingen", g.adres ? "Mail van de groep regelen" : "Een mailadres geven") : "") + actie("regels", "beveiligd", "Regels voor deze groep") : ""}${data.eigenaar ? actie("rechten", "aanuit", "Wat de leden mogen") + actie("weg", "prullenbak", "Groep verwijderen", "danger") : ""}</ul>${fout}`);
     dialog.querySelector("ul").onclick = (e) => {
       const a = e.target.closest("[data-act]")?.dataset.act;
       if (a === "rechten") { dialog.close(); return delen.rechten.open(g.id, laad); }
@@ -60,7 +62,7 @@ function maak({ api, esc, me, section, reloadShared }, delen) {
       <fieldset class="postvak-leden"><legend>Wie erin zit</legend>${lijst.map((m) => { const nu = lid(m.id), aan = g ? !!nu : m.id === eigen; return `<div class="row"><label class="check grow"><input type="checkbox" name="lid" value="${m.id}" ${aan ? "checked" : ""}> ${esc(m.naam)}</label><label class="check" ${aan ? "" : "hidden"}><input type="checkbox" data-beheer="${m.id}" ${(g ? nu?.beheer : aan) ? "checked" : ""}> Beheerder</label></div>`; }).join("")}</fieldset>
       <fieldset class="postvak-leden"><legend>Wat de groep samen heeft</legend>${Object.entries(DEEL).map(([k, [naam]]) => `<label class="check"><input type="checkbox" name="deel" value="${k}" ${!g || g.delen[k] ? "checked" : ""} ${g?.delen[k] ? "disabled" : ""}> ${naam}</label>`).join("")}</fieldset>
       ${g ? `<label class="check"><input type="checkbox" name="open" ${g.open ? "checked" : ""}> Elk lid mag iemand toevoegen</label>` : ""}
-      ${data.maken && !g?.adres ? `<label>Mailadres (mag leeg blijven)<span class="postvak-adres"><input name="adres" maxlength="64" autocomplete="off" autocapitalize="none" spellcheck="false"><span>@${esc(data.domein)}</span></span><small>Alleen mensen in deze cloud kunnen erheen mailen. Dat verander je later bij de groep.</small></label>` : ""}
+      ${data.eigenaar && !g?.adres ? `<label>Mailadres (mag leeg blijven)<span class="postvak-adres"><input name="adres" maxlength="64" autocomplete="off" autocapitalize="none" spellcheck="false"><span>@${esc(data.domein)}</span></span><small>Alleen mensen in deze cloud kunnen erheen mailen. Dat verander je later bij de groep.</small></label>` : ""}
       ${fout}<div class="row"><span class="grow"></span><button class="primary">${g ? "Opslaan" : "Maken"}</button></div></form>`);
     const form = dialog.querySelector("form"), f = form.elements;
     form.onchange = (e) => { if (e.target.name === "lid") form.querySelector(`[data-beheer="${e.target.value}"]`).parentElement.hidden = !e.target.checked; };
@@ -77,7 +79,7 @@ function maak({ api, esc, me, section, reloadShared }, delen) {
 
   /** Het adres, bij wie de mail komt en wie erheen mag mailen. */
   function post(g) {
-    open(`${kop(`Mail aan ${g.naam}`)}<form>${postFormulier({ esc, groep: g, domein: data.domein, eigenaar: data.maken })}${fout}<div class="row"><span class="grow"></span><button class="primary">Opslaan</button></div></form>`);
+    open(`${kop(`Mail aan ${g.naam}`)}<form>${postFormulier({ esc, groep: g, domein: data.domein, eigenaar: data.eigenaar })}${fout}<div class="row"><span class="grow"></span><button class="primary">Opslaan</button></div></form>`);
     const form = dialog.querySelector("form"); postUitleg(form);
     form.onsubmit = async (e) => {
       e.preventDefault(); const knop = form.querySelector("button.primary"); knop.disabled = true;

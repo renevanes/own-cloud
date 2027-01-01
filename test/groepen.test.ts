@@ -25,7 +25,6 @@ before(async () => { app = await buildApp(); setPassword("long-test-password"); 
 after(async () => { await app.close(); db.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
 
 test("een nieuwe groep heeft een eigen map, agenda, lijst en album, en leden kunnen er meteen bij", async () => {
-  ok(await call("POST", "/api/groepen", { naam: "X", leden: [{ id: sanneId }] }, sanne), 403);
   ok(await call("POST", "/api/groepen", { naam: " ", leden: [{ id: sanneId }] }), 400); ok(await call("POST", "/api/groepen", { naam: "X", leden: [] }), 400);
   ok(await call("POST", "/api/groepen", { naam: "X", leden: [{ id: 999 }] }), 400);
   const r = ok(await call("POST", "/api/groepen", { naam: "Thuis/wij", soort: "gezin", leden: [{ id: sanneId, beheer: true }, { id: timId }], delen: ["file", "calendar", "tasklist", "album"] }));
@@ -111,6 +110,26 @@ test("een groep verwijderen haalt alles van de groep weg en laat de rest staan",
 test("een groep maken wacht tot elke server het kent", async () => {
   const echt = runtime.featureMissing;
   try { (runtime as any).featureMissing = (f: string) => f === "groepen-v1"; ok(await call("POST", "/api/groepen", { naam: "Later", leden: [{ id: 1 }] }), 409); } finally { (runtime as any).featureMissing = echt; }
+});
+
+test("een lid maakt een groep voor mensen die hij kiest, tot de eigenaar dat uitzet", async () => {
+  const r = ok(await call("POST", "/api/groepen", { naam: "Club", leden: [{ id: timId }], delen: ["calendar"] }, noor));
+  const g = r.groepen.find((x: any) => x.id === r.id);
+  assert.deepEqual([g.lid, g.beheer, g.leden.map((l: any) => [l.naam, l.beheer]).sort()], [true, true, [["Noor", true], ["Tim", false]]]);
+  assert.ok((await agendas(noor)).includes("Club")); assert.ok((await agendas(tim)).includes("Club")); assert.ok(!(await agendas(owner)).includes("Club"));
+  ok(await call("POST", "/api/groepen", { naam: "Met adres", adres: "club", leden: [{ id: noorId }] }, noor), 403);
+  ok(await call("PATCH", `/api/groepen/${r.id}`, { adres: "club" }, noor), 403);
+  ok(await call("DELETE", `/api/groepen/${r.id}`, { confirm: "Club" }, noor), 403);
+  ok(await call("POST", "/api/postvakken", { name: "Info", localpart: "info", members: [noorId] }, noor), 403);
+  ok(await call("PUT", "/api/beleid", { id: "groepen-maken", stand: "verplicht", waarde: false }));
+  assert.equal(ok(await call("GET", "/api/me", undefined, noor)).user.groepmaken, undefined);
+  assert.equal(ok(await call("GET", "/api/groepen", undefined, tim)).maken, false);
+  ok(await call("POST", "/api/groepen", { naam: "Dicht", leden: [{ id: timId }] }, tim), 403);
+  ok(await call("POST", "/api/groepen", { naam: "Eigenaar", leden: [{ id: 1 }] }));
+  ok(await call("PUT", "/api/beleid", { id: "groepen-maken", stand: "vrij" }));
+  const echt = runtime.featureMissing;
+  try { (runtime as any).featureMissing = (f: string) => f === "groepen-lid-v1"; ok(await call("POST", "/api/groepen", { naam: "Later lid", leden: [{ id: noorId }] }, noor), 409); ok(await call("POST", "/api/groepen", { naam: "Later eigenaar", leden: [{ id: 1 }] })); } finally { (runtime as any).featureMissing = echt; }
+  ok(await call("DELETE", `/api/groepen/${r.id}`, { confirm: "Club" }));
 });
 
 test("in de lijst van een groep doen alleen leden een taak, en wie eruit gaat doet hem niet meer", async () => {

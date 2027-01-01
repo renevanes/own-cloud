@@ -191,7 +191,7 @@ function maak({ api, esc, me, section, reloadShared, reloadMail, lijst: mailLijs
     const leeg = !d.groepen.length && !d.mensen.length;
     venster(`${kop(`Samen in ${o.naam}`)}${leeg ? "<p>Hier doet nog niemand mee.</p>" : ""}<p class="muted">Anderen zien alleen wat je met ze deelt, niet deze omgeving.</p>
       ${leeg ? "" : `<ul class="files-acts">${d.groepen.map((g) => rij(`data-groep="${g.id}"`, "personen", g.naam, g.leden.join(", ") || "Alleen jij")).join("")}${d.mensen.map((m) => `<li class="deel-rij"><span class="grow"><b>${esc(m.naam)}</b><small>${esc(m.gast ? `Gast, ziet ${m.dingen.join(", ")}` : `Ziet ${m.dingen.join(", ")}`)}</small></span></li>`).join("")}</ul>`}
-      <div class="row omg-keuze">${me().gasten ? '<button type="button" class="primary" data-geen-icoon data-gast>Gast uitnodigen</button>' : ""}${me().owner ? '<button type="button" class="ghost" data-geen-icoon data-nieuwgroep>Nieuwe groep</button>' : ""}</div><p class="error" role="alert"></p>`);
+      <div class="row omg-keuze">${me().gasten ? '<button type="button" class="primary" data-geen-icoon data-gast>Gast uitnodigen</button>' : ""}${me().groepmaken ? '<button type="button" class="ghost" data-geen-icoon data-nieuwgroep>Nieuwe groep</button>' : ""}</div><p class="error" role="alert"></p>`);
     for (const b of dialog.querySelectorAll("[data-groep]")) b.onclick = () => { dialog.close(); void delen.groepen.open(Number(b.dataset.groep)); };
     const nieuw = $("[data-nieuwgroep]"); if (nieuw) nieuw.onclick = () => probeer(async () => { if (open() !== o) await zet(o.id); dialog.close(); await delen.groepen.nieuw(); });
     const g = $("[data-gast]"); if (g) g.onclick = () => gast(o, d.dingen);
