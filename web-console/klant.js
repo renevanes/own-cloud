@@ -3,6 +3,7 @@
  * klaarzetten en starten. Wat er al in de kluis staat bepaalt waar je bent, dus na een onderbreking ga je gewoon verder. Alles zelf regelen staat
  * in regelen.js.
  */
+import { veiligheidLink } from "/shared/hulplink.js";
 import { aanbiederBrands, aanbiederChoice, applyBrand, zoekCode } from "./aanbieders.js";
 import { bedenktijdRegel } from "./abonnement.js";
 import { $, $$, api, busy, esc, eurStr, formMsg, NATIVE, openCheckout, root } from "./basis.js";
@@ -264,6 +265,7 @@ function pakket() {
       ${info.beheer ? beheerKeuze(keuze.beheerd) : ""}
       <label class="check"><input type="checkbox" name="terms" required><span>Ik ga akkoord met de ${link(info.termsUrl, "voorwaarden")} en heb de ${link(info.privacyUrl, "privacyverklaring")} gelezen</span></label>
       ${bedenktijdRegel(info.url)}
+      <p class="muted" style="margin:0"><small><a href="${veiligheidLink()}" target="_blank" rel="noopener">Tot wanneer er veiligheidsupdates komen</a></small></p>
       <p class="msg"></p><div class="next"><button class="btn primary">Betalen met iDEAL</button></div>
       ${geldHtml(b, esc)}</form>`, ga(houderNodig() ? "houder" : "adres"));
   const f = $("#f");

@@ -7,7 +7,8 @@ let dag: string | null | undefined;
 export function uitgaveDag(): string | null {
   if (dag === undefined) {
     const map = process.env.APP_DIST_DIR ?? path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../app-dist");
-    try { dag = /^\d{4}-\d\d-\d\d/.exec(JSON.parse(fs.readFileSync(path.join(map, "update.json"), "utf8")).date)?.[0] ?? null; } catch { dag = null; }
+    // De dag uit het wijzigingslog, net als in het dossier en op de site; de app zelf kan na middernacht gebouwd zijn.
+    try { const u = JSON.parse(fs.readFileSync(path.join(map, "update.json"), "utf8")); dag = /^\d{4}-\d\d-\d\d/.exec(u.changelog?.[0]?.date ?? u.date)?.[0] ?? null; } catch { dag = null; }
   }
   return dag;
 }
