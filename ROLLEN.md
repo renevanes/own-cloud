@@ -1,14 +1,17 @@
-# Twee perspectieven: aanbieder en consument
+# Rollen: aanbieder, consument, en wie wat doet in één cloud
 
 Vastgelegd na het interview van 11 oktober 2026 (bijgesteld: elke aanbieder is zijn eigen platform). Dit is het doel;
-wat al gebouwd is staat in BROKER.md en de README.
+wat al gebouwd is staat in BROKER.md en de README. Het verschil binnen één cloud staat hieronder, naast aanbieder en consument.
 
 ## In het kort
 
-Eén app, twee rollen. **Consumenten** gebruiken hun cloud (mail, agenda, foto's) en regelen hun abonnement.
+Eén app, twee kanten daarbuiten. **Consumenten** gebruiken hun cloud (mail, agenda, foto's) en regelen hun abonnement.
 **Aanbieders** draaien zelf de Eigen Cloud Dienst, met hun eigen accounts, prijzen en huisstijl, en beheren hun
 klanten. Er is geen centraal platform dat aanbieders goedkeurt of geld afroomt: de software is open source en elke
 aanbieder is zelfstandig. Aanbieders verbeteren de software samen via GitHub.
+
+Binnen één cloud is er geen apart soort account dat "beheerder" heet. De beheerder van de cloud is de **eigenaar**.
+"Beheerder" alleen met het stuk ervoor: technisch beheerder, beheerder van een groep, of beheerder van de Dienst.
 
 ```
 Open-source project (GitHub: renevanes/own-cloud)
@@ -16,8 +19,41 @@ Open-source project (GitHub: renevanes/own-cloud)
    ├─ centraal en gedeeld: de app in de releases · de lijst van aanbieders · de gratis-adressendienst
    └─ Aanbieder A, B, … — elk een eigen Dienst met eigen Scaleway, Mollie, deSEC, prijzen, merk
         ├─ medewerkers: eigenaar · beheer · support · financiën
-        └─ consumenten → hun cloud → gebruikers (gezin)
+        └─ consumenten → hun cloud → eigenaar en gebruikers (gezin)
 ```
+
+## Binnen één cloud
+
+De eigenaar is ook gewoon gebruiker: hij heeft zijn eigen mail, agenda en foto's. Daarnaast beheert hij de cloud.
+Hij alleen: mensen toevoegen, rechten en rollen uitdelen, regels, domein, de volle kluis, Beheer, abonnement,
+overdracht en de maandgrens. Wat een ander bewaart, ziet hij alleen als diegene het zelf deelt.
+
+Iedereen anders is **gebruiker** (in de code vaak lid). Een gebruiker heeft een eigen postvak, agenda, foto's en
+bestanden. Anderen zien daar niets van, ook de eigenaar niet, tenzij iemand zelf iets deelt.
+
+Een **gast** is geen gebruiker. Die ziet alleen wat met hem gedeeld is.
+
+De eigenaar kan een gebruiker een **rol** geven. Een rol is een stuk beheer, nooit het hele eigenaarschap, en nooit
+toegang tot wat een ander bewaart:
+
+| Rol | Mag wel | Mag nooit |
+|---|---|---|
+| Betaler | Alle kosten, budget, vaste kosten | De maandgrens bevestigen. Dat blijft de eigenaar. |
+| Controleur | Wie waarbij kan, het logboek | Iets wijzigen |
+| Administratie | Goedgekeurde onkosten zien en bijhouden wat is uitbetaald | |
+| Technisch beheerder | Bijwerken, back-up maken en testen, servers, kosten bekijken | Mail, bestanden, mensen, het adres, sleutels. De volle kluis van de eigenaar. |
+
+Daarnaast, los van die rollen:
+
+- **Noodhulp**: één persoon die tijdelijk mag helpen als de eigenaar weg is
+- **Beheerder van een groep**: kiest wie erin zit, en mag de regels van die groep strenger zetten
+- **Ouder** in een gezin: zet afspraken voor een kind, en leest niet mee
+- **Functie in een vereniging**: volgt uit het bestuur, niet uit de eigenaar van de cloud
+
+**Beheer** (de console) is van wie de kluis heeft. De volle kluis blijft van de eigenaar.
+
+Medewerkers van een aanbieder zijn geen eigenaar van de cloud van een klant. Zij zien technische stand, nooit mail
+of foto's.
 
 ## Besluiten
 

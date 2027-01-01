@@ -40,7 +40,7 @@ staat en maak geen eigen versie. Mist er iets, breid het hier uit.
 
 ## Regels
 
-- **De eigenaar is gebruiker 1** en mag alles. Verder is iedereen lid, met hooguit één rol, kant-en-klaar of zelf gemaakt. Een rol die iets extra's geeft kan een einddatum hebben.
+- **De eigenaar is gebruiker 1** en beheert de cloud. "Mag alles" gaat over beheer, niet over de mail, foto's of bestanden van een ander. Verder is iedereen lid, met hooguit één rol, kant-en-klaar of zelf gemaakt. Een rol die iets extra's geeft kan een einddatum hebben. "Beheerder" alleen met het stuk ervoor: technisch beheerder, beheerder van een groep, of beheerder van de Dienst.
 - **Wie zegt iets over een recht, het meest precieze eerst**: de persoon, zijn rol, zijn groepen, iedereen. Zeggen groepen iets anders, dan wint "mag niet". De aanbieder en
   een afspraak met een ouder gaan daarboven. Alleen de eigenaar deelt rechten uit, en bepaalt wie er in een groep met rechten zit. Geen recht geeft ooit een ander wachtwoord of een rol aan iemand.
 - **Een rol opent nooit wat een ander bewaart.** Ook de eigenaar ziet geen mail, foto's of bestanden van een ander. Wil je dat

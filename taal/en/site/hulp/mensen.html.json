@@ -1,8 +1,15 @@
 {
- "Beheert de cloud: mensen, servers, kosten en regels. Er is er één.": "Manages the cloud: people, servers, costs and rules. There is one.",
+ "Ziet wie waarbij kan en het logboek, en wijzigt niets.": "Sees who can access what and the log, and changes nothing.",
  "Logt in met het eigen mailadres en ziet alleen wat iemand deelt.": "Signs in with their own email address and only sees what someone shares.",
- "Heeft een eigen postvak, agenda, foto's en bestanden. Anderen zien daar niets van, ook andere gebruikers niet.": "Has a mailbox, calendar, photos and files of their own. Others see nothing of it, including other users.",
- "Een gebruiker kun je een rol geven: iemand die de kosten bekijkt, iemand die meekijkt in het logboek of iemand die onkosten betaalt. Een rol geeft nooit toegang tot wat een ander bewaart.": "You can give a user a role: someone who views the costs, someone who looks along in the log, or someone who pays expenses. A role never gives access to what someone else keeps.",
- "Een gezin of team, met een eigen map en als je wilt een eigen mailadres.": "A family or team, with a folder of its own and an email address if you like.",
+ "Medewerkers van een aanbieder zijn geen eigenaar van jouw cloud. Zij zien technische stand, nooit je mail of foto's.": "Staff of a provider are not the owner of your cloud. They see technical status, never your mail or photos.",
+ "Heeft een eigen postvak, agenda, foto's en bestanden. Anderen zien daar niets van, ook de eigenaar niet, tenzij iemand zelf iets deelt.": "Has a mailbox, calendar, photos and files of their own. Others see nothing of it, not even the owner, unless someone shares something themselves.",
+ "Ziet alle kosten en zet het budget. De maandgrens bevestigen blijft bij de eigenaar.": "Sees all costs and sets the budget. Confirming the monthly limit stays with the owner.",
+ "Regelt updates, back-ups en servers. Nooit mail, bestanden of sleutels.": "Takes care of updates, backups and servers. Never mail, files or keys.",
+ "Ziet goedgekeurde onkosten en houdt bij wat is uitbetaald.": "Sees approved expenses and keeps track of what has been paid out.",
+ "De eigenaar kan een gebruiker een rol geven. Een rol is een stuk beheer, nooit het hele eigenaarschap, en nooit toegang tot wat een ander bewaart.": "The owner can give a user a role. A role is a piece of management, never full ownership, and never access to what someone else keeps.",
+ "Daarnaast kan de eigenaar iemand kiezen voor noodhulp: die helpt tijdelijk als de eigenaar weg is. Een ouder zet afspraken voor een kind, en leest niet mee. In een vereniging volgt wat iemand mag uit zijn functie in het bestuur.": "The owner can also choose someone for emergency help: they help for a while when the owner is away. A parent sets rules for a child, and does not read along. In an association, what someone may do follows from their role on the board.",
+ "Beheert de cloud: mensen, servers, kosten en regels. Er is er één. Hij heeft ook zijn eigen mail, agenda en foto's. Wat een ander bewaart, ziet hij alleen als diegene het zelf deelt.": "Manages the cloud: people, servers, costs and rules. There is one. They also have their own mail, calendar and photos. They only see what someone else keeps if that person shares it.",
+ "Administratie": "Administration",
+ "Een gezin of team, met een eigen map en als je wilt een eigen mailadres. Wie de groep leidt, heet beheerder van de groep.": "A family or team, with a folder of its own and an email address if you like. The person who leads the group is called the group manager.",
  "Wie is wie in je cloud?": "Who is who in your cloud?"
 }

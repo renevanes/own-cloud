@@ -21,7 +21,7 @@ function maak({ api, esc, me, section }, delen) {
   // ───────── Het scherm ─────────
 
   const apart = (n) => (n === 1 ? "1 ding apart gekozen" : `${n} dingen apart gekozen`);
-  const stand = (x) => [x.eigenaar ? "Eigenaar, mag alles" : x.tot ? `${x.rolNaam} tot en met ${datum(x.tot)}` : x.rolNaam, x.apart && apart(x.apart), x.uit && "uitgeschakeld"].filter(Boolean).join(" · ");
+  const stand = (x) => [x.eigenaar ? "Eigenaar, beheert de cloud" : x.tot ? `${x.rolNaam} tot en met ${datum(x.tot)}` : x.rolNaam, x.apart && apart(x.apart), x.uit && "uitgeschakeld"].filter(Boolean).join(" · ");
   function mensen() {
     const woorden = plat(vraag).split(/\s+/).filter(Boolean), lijst = d.mensen.filter((m) => { const t = plat(`${m.naam} ${m.adres} ${m.rolNaam}`); return woorden.every((w) => t.includes(w)); });
     const per = phoneScreen() ? PER_BLAD : 25, bladen = Math.max(1, Math.ceil(lijst.length / per)); blad = Math.max(0, Math.min(blad, bladen - 1));
@@ -93,7 +93,7 @@ function maak({ api, esc, me, section }, delen) {
   }
   function tekenWie(x) {
     const { wie } = x, kan = x.beheer && !x.dicht && !wie.eigenaar, iedereen = wie.soort === "iedereen", pad = `/api/rechten/van/${iedereen ? "iedereen" : wie.id}`, zo = (r) => tekenWie(r); open = () => tekenWie(x);
-    const eigen = x.punten.some((p) => p.eigen), wat = iedereen ? "Dit geldt voor wie niets anders heeft. Jij mag als eigenaar altijd alles." : wie.eigenaar ? "De eigenaar van de cloud mag altijd alles." : wie.soort === "groep" ? "Dit geldt voor iedereen in deze groep, tenzij je voor iemand iets anders kiest." : x.groepen.length ? `Zit in ${x.groepen.map((g) => g.naam).join(", ")}. Wat je hier kiest, gaat voor op de groep.` : "";
+    const eigen = x.punten.some((p) => p.eigen), wat = iedereen ? "Dit geldt voor wie niets anders heeft. Jij beheert als eigenaar de cloud. Wat een ander bewaart, blijft dicht." : wie.eigenaar ? "De eigenaar beheert de cloud. Wat een ander bewaart, blijft dicht." : wie.soort === "groep" ? "Dit geldt voor iedereen in deze groep, tenzij je voor iemand iets anders kiest." : x.groepen.length ? `Zit in ${x.groepen.map((g) => g.naam).join(", ")}. Wat je hier kiest, gaat voor op de groep.` : "";
     zet(`${kop(iedereen ? "Iedereen" : wie.naam)}${wat ? `<p class="muted">${esc(wat)}</p>` : ""}${x.dicht ? `<p class="note">${esc(x.dicht)}</p>` : ""}
       ${iedereen || wie.eigenaar ? "" : `<form><label>Rol<select name="rol" ${kan ? "" : "disabled"}>${x.rollen.map((r) => `<option value="${esc(r.id)}" ${r.id === x.rol.id ? "selected" : ""}>${esc(r.naam)}</option>`).join("")}</select></label>
         ${x.rol.uitleg ? `<p class="muted">${esc(x.rol.uitleg)}</p>` : ""}${x.rol.kanTot ? `<label>Tot en met (leeg is zonder einde)<input name="tot" type="date" min="${invoer(Date.now())}" value="${x.rol.tot ? invoer(x.rol.tot) : ""}" ${kan ? "" : "disabled"}></label>` : ""}</form>`}
