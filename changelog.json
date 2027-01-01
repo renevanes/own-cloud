@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.410",
+    "date": "2027-01-01",
+    "changes": [
+      "Als de eigenaar de kosten voor gebruikers uit heeft, zie je bij Kosten waarom."
+    ],
+    "plek": [
+      "#instellingen/kosten"
+    ]
+  },
+  {
     "version": "1.409",
     "date": "2027-01-01",
     "changes": [
