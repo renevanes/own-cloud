@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.411",
+    "date": "2027-01-01",
+    "changes": [
+      "De eigenaar kan apart aanzetten dat technisch beheer een eigen kluis krijgt. Die kluis kan de cloud weer laten draaien. De volle kluis blijft van de eigenaar."
+    ],
+    "plek": [
+      "#instellingen/techniek"
+    ]
+  },
+  {
     "version": "1.410",
     "date": "2027-01-01",
     "changes": [
