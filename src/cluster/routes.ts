@@ -23,6 +23,7 @@ import { telefoonRoutes } from "./telefoon/routes.js";
 import { opslagstemRoutes } from "./opslagstem/routes.js";
 import { eigenApparaten } from "../zekerheid/apparaten.js";
 import { naarAppRoutes } from "./naarapp.js";
+import { techniekKluisRoutes } from "../techniek/kluisroutes.js";
 import { cloudRoutes } from "./clouds.js";
 import { aanbiederRoutes } from "./aanbiederroutes.js";
 import { zelfLijst } from "./aanbiedereigen.js";
@@ -84,6 +85,7 @@ export function clusterRoutes(app: FastifyInstance) {
   toetsRoutes(app, () => svc);
   eigenServerRoutes(app, () => svc); telefoonRoutes(app, () => svc); opslagstemRoutes(app, () => svc);
   naarAppRoutes(app, () => svc);
+  techniekKluisRoutes(app, () => svc);
 
   /** Status van déze node (wordt niet doorgestuurd naar de leider). */
   app.get("/api/cluster/local", async () => (svc ? { enabled: true, ...svc.raft.status() } : { enabled: false }));

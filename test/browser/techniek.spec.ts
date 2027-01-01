@@ -28,8 +28,10 @@ test("de eigenaar geeft het, kiest een grens en stopt het weer", async ({ page, 
   expect(await meetVenster(page, "[data-kies]")).toEqual([]); await vak.locator("[data-kies]").click(); await beeld(page, "techniek-kies"); const dag = new Date(nu + 60 * DAG).toISOString().slice(0, 10); await dlg.locator("[name=tot]").fill(dag); await dlg.getByRole("button", { name: "Opslaan" }).click(); await expect(dlg).toBeHidden();
   await expect(vak.locator("[data-stop]")).toBeVisible(); await expect(vak).toContainText("Sanne <b>"); await expect(vak).toContainText("Heeft nog geen tweede inlogstap"); await beeld(page, "techniek-gekozen");
   await vak.locator("summary", { hasText: "Wat het extra mag kosten" }).click(); await vak.locator("[data-grens]").selectOption("25"); await expect(vak.locator("[role=status]")).toHaveText("Opgeslagen."); await beeld(page, "techniek-grens");
-  const stand = await (await request.get("/api/techniek", { headers: { authorization: `Bearer ${token}` } })).json(); expect(stand.grens.bedrag).toBe(25); expect(new Date(stand.wie[0].tot).getHours()).toBe(23);
+  await vak.locator("summary", { hasText: "Eigen kluis" }).click(); await expect(vak.locator("[data-kluis]")).not.toBeChecked(); await vak.locator("[data-kluis]").check(); await expect(vak.locator("[role=status]")).toContainText("eigen kluis"); await beeld(page, "techniek-kluis");
+  const stand = await (await request.get("/api/techniek", { headers: { authorization: `Bearer ${token}` } })).json(); expect(stand.grens.bedrag).toBe(25); expect(stand.kluis.aan).toBe(true); expect(new Date(stand.wie[0].tot).getHours()).toBe(23);
   await kort(page); expect(await page.evaluate(meet)).toEqual([]);
+  await vak.locator("[data-kluis]").uncheck(); await expect(vak.locator("[role=status]")).toContainText("niet meer");
   await vak.locator("[data-stop]").click(); await expect(vak.locator("[data-stop]")).toHaveCount(0); expect(errors).toEqual([]);
   await naarRust(page, "instellingen/logboek"); await expect(page.locator('.settings-sec[data-sec="logboek"]')).toContainText("Owner wijzigde wat het technisch beheer extra mag kosten");
 });

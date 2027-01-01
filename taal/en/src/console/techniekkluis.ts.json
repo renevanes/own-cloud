@@ -1,0 +1,6 @@
+{
+ "Deze server kan vanaf hier niet opnieuw starten. Vraag het de eigenaar.": "This server cannot restart from here. Ask the owner.",
+ "Deze server hoort niet bij deze cloud": "This server does not belong to this cloud",
+ "Deze aanbieder kan een server niet opnieuw starten.": "This provider cannot restart a server.",
+ "Deze kluis werkt niet meer. De eigenaar zette het uit, of je doet het technisch beheer niet meer.": "This vault no longer works. The owner turned it off, or you no longer do the technical management."
+}

@@ -15,7 +15,7 @@ import { persoon, requireAuth, requireOwner } from "../auth.js";
 import { bewakingBron, herstart as herstartCloud } from "../bewaking.js";
 import { lopendeTest } from "../cluster/backuptest.js";
 import { testNu } from "../cluster/backupronde.js";
-import { beheerd } from "../cluster/clouds.js";
+import { beheerd, metWachtwoord } from "../cluster/clouds.js";
 import { euro } from "../cluster/costs.js";
 import { createJob } from "../cluster/jobs.js";
 import { clusterService } from "../cluster/routes.js";
@@ -40,6 +40,7 @@ import { OWNER_ID, getUser, listUsers } from "../users.js";
 import { backups, controles, gebeurd, HERSTEL, laad, magAntwoorden, openVragen, opnieuw, taken, versie } from "./gezond.js";
 import * as s from "./servers.js";
 import { DAGEN, gebruikt, grens, GRENZEN, lees, reserveer, technici, technisch, vrij, zetGrens } from "./stand.js";
+import { kluisAan, kluisDicht, kluisRonde, maakKluisCode, magKluis, trekKluisIn, zetKluisAan } from "./kluis.js";
 
 export const TECHNIEK_FEATURE = "techniek-v1";
 FEATURES.push(TECHNIEK_FEATURE);
@@ -51,7 +52,7 @@ export const techniekDicht = () => runtime.featuresBlocked() ?? (runtime.feature
 const naam = (id: number) => getUser(id)?.name ?? "";
 const alsDag = (ms: number) => new Date(ms).toLocaleDateString("nl-NL", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Amsterdam" });
 
-logSoorten("mensen", { "techniek-doet": "Technisch beheer", "techniek-grens": "Grens voor het technisch beheer" });
+logSoorten("mensen", { "techniek-doet": "Technisch beheer", "techniek-grens": "Grens voor het technisch beheer", "techniek-kluis": "Kluis voor het technisch beheer" });
 registreerSoort({ id: "veilig.techniek", onderdeel: "cloud", naam: "Wie het technisch beheer doet", uitleg: "Als iemand het technisch beheer van je cloud krijgt of niet meer heeft. Het komt ook altijd in je postvak.",
   doen: (m) => (m.user_id === OWNER_ID ? ["Klopt dit? Dan hoef je niets te doen.", "Klopt het niet? Stop het bij Technisch beheer en wijzig je wachtwoord."] : ["Kijk bij Technisch beheer wat je kunt doen."]), knop: "Naar Technisch beheer" });
 registreerSoort({ id: "cloud.techniek", onderdeel: "cloud", naam: "Je technisch beheerder veranderde iets", uitleg: "Aan je servers, de versie of wat je cloud kost. Al het andere staat in het logboek van je cloud.", eigenaar: true,
@@ -73,9 +74,11 @@ export function techniekRonde(nu = Date.now()) {
     zeg(id, "Je doet nu het technisch beheer van deze cloud", tot ? `Dat duurt tot en met ${alsDag(tot)}. Je regelt updates, back-ups en servers.` : "Je regelt updates, back-ups en servers.", id);
   }
   for (const id of weg) if (getUser(id)?.status !== "removed") {
+    trekKluisIn(id);
     zeg(OWNER_ID, `${naam(id)} doet het technisch beheer niet meer`, "Diegene kan niets meer aan je servers of back-ups doen.", id);
     if (id !== OWNER_ID) zeg(id, "Je doet het technisch beheer niet meer", "De eigenaar stopte het, of de einddatum is voorbij.", id);
   }
+  kluisRonde();
 }
 
 /** Voor de eigenaar: wie het doet, wie het kan doen, en wat er de laatste tijd gebeurde. */
@@ -86,6 +89,7 @@ const voorEigenaar = () => inEenKeer(() => ({
 }));
 const geef = (me: number) => ({
   eigenaar: me === OWNER_ID, mag: technisch(me), van: naam(OWNER_ID), dicht: techniekDicht(), grens: { bedrag: grens(), gebruikt: gebruikt(), vrij: vrij(), dagen: DAGEN, keuzes: GRENZEN },
+  kluis: { aan: kluisAan(), mag: magKluis(me), dicht: kluisDicht() },
   ...(me === OWNER_ID ? voorEigenaar() : technisch(me) ? { stap: heeftTweedeStap(me), tot: rechtenVan(me).tot } : {}),
 });
 
@@ -126,12 +130,25 @@ export function techniekRoutes(app: FastifyInstance) {
     if (rolVan(wie).rol === ROL) { zetRol(wie, "lid", null); schrijf(OWNER_ID, { soort: "rol", over: wie, detail: "lid" }); }
     // Kwam het uit een andere rol of een groep, dan geldt een nee voor deze persoon altijd.
     if (technisch(wie)) { zetPunt(wie, "recht-techniek", false); schrijf(OWNER_ID, { soort: "recht-nee", over: wie, detail: "Technisch beheer" }); }
+    trekKluisIn(wie);
     techniekRonde();
     return geef(OWNER_ID);
   });
   app.put<{ Body: { bedrag: number } }>("/api/techniek/grens", { preHandler: requireOwner, schema: { body: object({ bedrag: { type: "integer", enum: GRENZEN } }, ["bedrag"]) } }, async (req) => {
     if (req.body.bedrag !== grens()) { zetGrens(req.body.bedrag); schrijf(OWNER_ID, { soort: "techniek-grens" }); }
     return geef(OWNER_ID);
+  });
+  app.put<{ Body: { aan: boolean } }>("/api/techniek/kluis", { preHandler: requireOwner, schema: { body: object({ aan: { type: "boolean" } }, ["aan"]) } }, async (req) => {
+    const dicht = kluisDicht();
+    if (dicht && req.body.aan) throw fout(503, dicht);
+    if (req.body.aan !== kluisAan()) { zetKluisAan(req.body.aan); schrijf(OWNER_ID, { soort: "techniek-kluis", detail: req.body.aan ? "aan" : "uit" }); }
+    return geef(OWNER_ID);
+  });
+  app.post<{ Body: { password: string; code?: string } }>("/api/techniek/kluis-code", {
+    preHandler: [requireTechniek, requireStap], schema: { body: object({ password: string(1024), code: string(100) }, ["password"]) },
+  }, async (req) => {
+    metWachtwoord(req)();
+    return maakKluisCode(persoon(req));
   });
 
   // ───────── Wat een beheerder ziet ─────────

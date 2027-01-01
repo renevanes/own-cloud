@@ -4,6 +4,7 @@ import * as extras from "../extras.js";
 import { leesBladCode, zoekMetBlad } from "../herstelsleutel.js";
 import { bewaarLogin, cloudConfig, dienstConfig, klantConfig, type CloudInput } from "../nieuwekluis.js";
 import { AlEenBlad, haalOp, vergeetOpgehaald } from "../ophalen.js";
+import { haalTechniek, vergeetTechniek } from "../techniekkluis.js";
 import type { AdminConfig } from "../vault.js";
 import type { Aanbod, Antwoord, Routes, Verzoek } from "./basis.js";
 import { brandCached } from "./dienst.js";
@@ -116,6 +117,13 @@ export function voordeurRoutes(s: Routes, v: Voordeur) {
 
   // De cloud draait nog, maar staat hier niet in de kluis: met een code uit de cloud zelf (ophalen.ts).
   nieuw<{ Body: Slot & { adres?: string; code?: string; toch?: boolean } }>("/api/setup/ophalen", BEZET, (b) => haalOp(b));
+  // De beperkte kluis van het technisch beheer: een andere code, zonder hoofdsleutel en zonder herstelblad.
+  nieuw<{ Body: Slot & { adres?: string; code?: string } }>("/api/setup/techniek", BEZET, async (b) => {
+    if (b.useKey) throw new Error("Kies een wachtwoordzin. Deze kluis heeft geen herstelblad.");
+    const c = await haalTechniek(b);
+    vergeetTechniek();
+    return c;
+  });
 
   // Herstellen via de Eigen Cloud Dienst: inloggen met een code; opslag en sleutels komen uit je pakket.
   s.post<{ Body: { email: string; url?: string } }>("/api/recover/dienst/login", async (req, reply) => {

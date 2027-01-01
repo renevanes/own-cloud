@@ -45,6 +45,7 @@
  "Servers: {0}": "Servers: {0}",
  "ongeveer € {0} per maand bij Scaleway, plus een paar euro voor opslag": "about € {0} a month at Scaleway, plus a few euros for storage",
  "Mail versturen via Scaleway": "Sending mail through Scaleway",
+ "Deze kluis kan minder. De volle kluis blijft van de eigenaar.": "This vault can do less. The full vault stays with the owner.",
  "{0}. Je kunt dit later bij Mail regelen; je cloud werkt ook zonder.": "{0}. You can arrange this later at Mail; your cloud works without it too.",
  "Je cloud is al gestart. Opnieuw beginnen kan dan niet meer vanuit de assistent.": "Your cloud has already been started. You can then no longer start again from the assistant.",
  "In deze kluis staat ook je Eigen Cloud Dienst. Wissen kan niet: dan ben je de sleutel van je Dienst kwijt.": "Your Eigen Cloud Service is in this vault too. Wiping is not possible: you would lose your Service's key.",
