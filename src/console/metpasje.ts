@@ -67,7 +67,13 @@ export async function metPasje(actie: string, o: PasOpties): Promise<{ draait: b
     if (u?.echt?.onecht) o.log(`○ Versie ${u.echt.onecht.version} is tegengehouden: ${u.echt.onecht.waarom}`);
     const mis = (begin.gezondheid?.checks ?? []).filter((c: { status: string }) => c.status === "fail" || c.status === "warn").length;
     o.log(mis ? `○ ${mis} ${mis === 1 ? "punt vraagt" : "punten vragen"} aandacht bij Gezondheid` : "✓ Bij Gezondheid is alles in orde");
-    return { draait: true, ...(o.lees ? { gezondheid: regelsVanStand(begin.cluster, begin.gezondheid, begin.bewaking, begin.opslag, begin.logboek, begin.backuptests) } : {}) };
+    return { draait: true, ...(o.lees ? { gezondheid: [
+      ...begin.cluster.nodes.filter((n: any) => n.status !== "removed").map((n: any) => `NODE ${JSON.stringify({ ...n, ip: undefined, ipv4: undefined, ipv6: undefined, cluster_url: undefined, url: undefined, provider_ref: undefined })}`),
+      ...(begin.gezondheid?.checks ?? []).map((c: any) => `CHECK ${c.status} ${c.id}: ${c.title}. ${c.detail}`.slice(0, 300)),
+      `BEWAKING ${JSON.stringify({ ...begin.bewaking, punten: undefined }).slice(0, 9000)}`,
+      `RUIMTE ${JSON.stringify(begin.opslag?.schijf?.delen ?? null)}`,
+      ...(begin.logboek?.regels ?? []).filter((r: any) => /schijf|ruimte|vrij|traag|stil/i.test(r.tekst)).slice(0, 40).map((r: any) => `LOG ${new Date(r.at).toISOString().slice(5, 19)} ${r.waar} ${r.tekst} | ${(r.detail ?? "").slice(0, 900)}`),
+    ] } : {}) };
   }
   if (INGREEP.includes(actie)) {
     const r = await stuur(actie);
