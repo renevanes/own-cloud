@@ -107,7 +107,7 @@ export function beleidRoutes(app: FastifyInstance) {
   app.put<{ Body: { id: string; waarde: Waarde | null } }>("/api/beleid/mij", { schema: { body: object({ id: string(40), waarde }, ["id", "waarde"]) } }, async (req, reply) => {
     const me = uid(req), i = instellingen.get(req.body.id);
     if (!i || i.alleenBeheer || i.alleenCloud || (req.body.waarde !== null && !past(i, req.body.waarde))) return reply.code(400).send({ error: "Deze instelling bestaat niet of kan dit niet zijn" });
-    if (geldt(i.id, me).stand === "verplicht") return reply.code(403).send({ error: "Dit is voor je vastgezet. Vraag het aan wie je cloud beheert." });
+    if (geldt(i.id, me).stand === "verplicht") return reply.code(403).send({ error: "Dit is voor je vastgezet. Vraag het aan de eigenaar." });
     zetEigen(me, i.id, req.body.waarde);
     return { instellingen: mij(req) };
   });

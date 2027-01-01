@@ -59,8 +59,8 @@ export const thema = {
     app.put<{ Body: Record<string, string | null> }>("/api/settings/thema", { schema: { body: { type: "object", additionalProperties: false, properties } } }, async (req, reply) => {
       const wie = persoon(req);
       const dicht = (id: string) => geldt(id, wie).stand === "verplicht", velden = Object.keys(req.body);
-      if (velden.includes("skin") && dicht("skin")) return reply.code(403).send({ error: "De stijl is voor je vastgezet. Vraag het aan wie je cloud beheert." });
-      if (velden.some((v) => v !== "skin") && dicht("thema")) return reply.code(403).send({ error: "Het thema is voor je vastgezet. Vraag het aan wie je cloud beheert." });
+      if (velden.includes("skin") && dicht("skin")) return reply.code(403).send({ error: "De stijl is voor je vastgezet. Vraag het aan de eigenaar." });
+      if (velden.some((v) => v !== "skin") && dicht("thema")) return reply.code(403).send({ error: "Het thema is voor je vastgezet. Vraag het aan de eigenaar." });
       if (req.body.skin && !vorm(req.body.skin)) await neem(req.body.skin); // staat hij nog in de winkel, dan haalt de cloud hem nu op
       zetThema(wie, req.body);
       return { ok: true, thema: themaVan(wie) };

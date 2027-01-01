@@ -7,9 +7,9 @@
  "De beheerder van een bedrijf logt één keer in bij Microsoft en geeft toestemming. De cloud van dat bedrijf haalt daarna mail, agenda's, contacten, taken en bestanden van iedereen op. Dat kan alleen lezen, en hier bewaren we niets van wat er langskomt.": "The administrator of a company signs in to Microsoft once and gives permission. That company's cloud then fetches everyone's mail, calendars, contacts, tasks and files. It can only read, and nothing that passes through is kept here.",
  "Wie kan dit gebruiken": "Who can use this",
  "Je aanmelding bij Microsoft": "Your registration at Microsoft",
+ "Zet in het manifest <code>groupMembershipClaims</code> op <code>DirectoryRole</code>. Zo zien wij of iemand echt beheerder van Microsoft 365 is.": "Set <code>groupMembershipClaims</code> to <code>DirectoryRole</code> in the manifest. That way we can see whether someone really is a Microsoft 365 administrator.",
  "Maak in Microsoft Entra één app-registratie voor al je klanten: voor accounts in elke organisatie, met het platform Web. Geef daar dit adres op als omleidings-URI:": "In Microsoft Entra, create one app registration for all your customers: for accounts in any organisation, with the Web platform. Enter this address there as the redirect URI:",
  "Waarde van het clientgeheim": "Value of the client secret",
  "Voeg bij API-machtigingen voor Microsoft Graph deze toepassingsmachtigingen toe: {0}.": "Under API permissions, add these application permissions for Microsoft Graph: {0}.",
- "Zet in het manifest <code>groupMembershipClaims</code> op <code>DirectoryRole</code>. Zo zien wij of iemand echt beheerder is.": "In the manifest, set <code>groupMembershipClaims</code> to <code>DirectoryRole</code>. That lets us see whether someone really is an administrator.",
  "Laat je bedrijf ook verifiëren als uitgever bij Microsoft. Zonder dat staat er bij de toestemming dat je niet geverifieerd bent.": "Also have your company verified as a publisher at Microsoft. Without that, the permission screen says you are not verified."
 }

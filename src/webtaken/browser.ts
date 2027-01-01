@@ -16,7 +16,7 @@ import { geheugen } from "../assistent/modellen.js";
 import { config } from "../config.js";
 import { hulp } from "../hulp.js";
 import { hoofddomein } from "../inkoop/websites.js";
-import { Lijn, type Params } from "./cdp.js";
+import { Lijn, VensterDicht, type Params } from "./cdp.js";
 import { nooit } from "./nooit.js";
 import { maakPoort, type Poort } from "./poortwachter.js";
 
@@ -57,6 +57,11 @@ interface Blad { target: string; sessie: string; frame: string; van?: string; we
 const slaap = (ms: number) => new Promise<void>((k) => setTimeout(k, ms));
 /** Gegevens als stukje code: ook tekens die in een pagina iets betekenen, blijven gewoon tekst. */
 const alsCode = (o: unknown) => JSON.stringify(o).replace(/[<>/\u2028\u2029]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`);
+
+/** Deed deze opdracht het venster zelf dicht ("Sluiten"), dan is hij gewoon gelukt. */
+const sloot = (e: unknown) => e instanceof VensterDicht && e.aangekomen;
+/** Wat de robot één keer mag doen: nog een keer proberen zou op de pagina eronder klikken. */
+const DOET = new Set(["klik", "vul", "kies"]);
 
 export class Browser {
   private bladen: Blad[] = []; private klok?: NodeJS.Timeout; private halen = new Map<string, { naam: string; grootte: number; af: boolean }>();
@@ -163,16 +168,17 @@ export class Browser {
   /** Een functie van de robot (hulp/webtaak-robot.js), in zijn eigen wereld: de website ziet hem niet en kan er niet aan zitten. */
   async robot<T>(naam: string, ...a: unknown[]): Promise<T> {
     for (let keer = 0; ; keer++) {
-      const b = this.leeft();
+      const b = this.leeft(); let doet = false;
       try {
         if (b.wereld === undefined) {
           const w = (await this.lijn.stuur<{ executionContextId: number }>("Page.createIsolatedWorld", { frameId: b.frame, worldName: "wt" }, b.sessie)).executionContextId;
           await this.lijn.stuur("Runtime.evaluate", { contextId: w, expression: fs.readFileSync(bron.robot, "utf8") }, b.sessie); b.wereld = w;
         }
+        doet = DOET.has(naam);
         const r = await this.lijn.stuur<{ result: { value?: string }; exceptionDetails?: { exception?: { description?: string }; text: string } }>("Runtime.evaluate", { contextId: b.wereld, userGesture: true, returnByValue: true, expression: `__wt.${naam}(${a.map((x) => JSON.stringify(x ?? null)).join(",")})` }, b.sessie);
         if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text);
         return JSON.parse(r.result.value ?? "null") as T;
-      } catch (e) { b.wereld = undefined; this.leeft(); if (keer >= 4) throw e; await slaap(200 * (keer + 1)); } // de pagina ververste er net onder vandaan
+      } catch (e) { b.wereld = undefined; if (doet && sloot(e)) return { ok: true } as T; this.leeft(); if (keer >= 4) throw e; await slaap(200 * (keer + 1)); } // de pagina ververste er net onder vandaan
     }
   }
   stand = () => this.robot<Stand>("stand");
@@ -193,7 +199,12 @@ export class Browser {
   async tik(x: number, y: number) {
     // Een vraag van de website ("Weet je het zeker?") houdt de tik op tot er een antwoord is.
     const b = this.leeft(), m = (type: string, extra = {}) => this.lijn.stuur("Input.dispatchMouseEvent", { type, x, y, ...extra }, b.sessie, 330_000);
-    await m("mouseMoved"); await m("mousePressed", { button: "left", clickCount: 1 }); await m("mouseReleased", { button: "left", clickCount: 1 });
+    await m("mouseMoved"); await this.paar(() => m("mousePressed", { button: "left", clickCount: 1 }), () => m("mouseReleased", { button: "left", clickCount: 1 }));
+  }
+  /** Indrukken en loslaten. Ging het venster daardoor dicht, dan is het gelukt en valt er niets meer los te laten. */
+  private async paar(neer: () => Promise<unknown>, los: () => Promise<unknown>) {
+    try { await neer(); } catch (e) { if (sloot(e)) return; throw e; }
+    await los().catch((e) => { if (!(e instanceof VensterDicht)) throw e; });
   }
   async rol(x: number, y: number, dy: number) { await this.lijn.stuur("Input.dispatchMouseEvent", { type: "mouseWheel", x, y, deltaX: 0, deltaY: dy }, this.leeft().sessie); }
   /** Typen in het veld waar de muis net op tikte, in plaats van wat er stond. */
@@ -203,7 +214,7 @@ export class Browser {
   }
   async toets(key: string, modifiers = 0) {
     const s = this.leeft().sessie, code = { Enter: 13, Backspace: 8, Tab: 9, a: 65 }[key] ?? 0, o = { key, code: key === "a" ? "KeyA" : key, windowsVirtualKeyCode: code, modifiers, ...(key === "Enter" ? { text: "\r" } : {}), ...(modifiers ? { commands: ["selectAll"] } : {}) };
-    await this.lijn.stuur("Input.dispatchKeyEvent", { type: key === "Enter" ? "keyDown" : "rawKeyDown", ...o }, s, 330_000); await this.lijn.stuur("Input.dispatchKeyEvent", { type: "keyUp", ...o, text: undefined }, s);
+    await this.paar(() => this.lijn.stuur("Input.dispatchKeyEvent", { type: key === "Enter" ? "keyDown" : "rawKeyDown", ...o }, s, 330_000), () => this.lijn.stuur("Input.dispatchKeyEvent", { type: "keyUp", ...o, text: undefined }, s));
   }
 
   /** Waar je bent ingelogd: alleen van de websites die in beeld waren, niet van advertenties en meetbureaus. */
