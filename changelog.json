@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.415",
+    "date": "2027-01-01",
+    "changes": [
+      "In de winkel bij Meer staan een paar apps uitgelicht, met een plaatje van hoe ze eruitzien. Op de pagina van een app zie je ook schermafbeeldingen."
+    ],
+    "plek": [
+      "#meer/winkel"
+    ]
+  },
+  {
     "version": "1.414",
     "date": "2027-01-01",
     "changes": [
