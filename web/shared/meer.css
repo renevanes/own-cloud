@@ -34,7 +34,7 @@
 .winkel li > .muted { display: inline-flex; align-items: center; padding: 0 4px; }
 :is(.winkel, .app-kop, .app-kaart) .pill { padding: 1px 8px; font-size: 12px; font-weight: 400; vertical-align: 1px; }
 
-/* Uitgelicht bovenaan de winkel: een rij kaarten met een schermafbeelding. */
+/* Uitgelicht bovenaan de winkel: een rij kaarten met het icoon en een tekening, geen schermafbeelding. */
 .app-carrousel { min-width: 0; }
 .app-carrousel .meer-kop { align-items: center; }
 .app-carrousel .meer-kop .icoonknop { min-width: 40px; min-height: 40px; margin: 0; padding: 0; color: var(--accent); }
@@ -42,7 +42,26 @@
 .app-carrousel-rij:focus-visible { box-shadow: 0 0 0 2px var(--accent); border-radius: var(--hoek-vak, 16px); }
 .app-kaart { flex: none; display: flex; flex-direction: column; gap: 8px; width: 176px; min-width: 0; padding: 8px; border: 1px solid var(--line); border-radius: var(--hoek-vak, 16px); background: var(--panel); scroll-snap-align: start; }
 .app-kaart a { display: grid; gap: 8px; min-width: 0; color: var(--text); text-decoration: none; }
-.app-kaart img { display: block; width: 100%; height: 156px; object-fit: cover; object-position: top; border-radius: 12px; background: var(--sunk); }
+.app-plaat { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 10px; overflow: hidden; width: 100%; min-height: 156px; padding: 16px 10px 14px; border: 0; border-radius: 12px; background: linear-gradient(165deg, var(--accent-soft), var(--sunk) 72%); color: var(--accent); }
+.app-plaat .tegel { position: relative; z-index: 1; width: 56px; height: 56px; border-radius: var(--hoek-knop, 16px); background: var(--vol-panel, var(--panel)); box-shadow: var(--shadow); }
+.app-plaat .tegel .ic { width: 28px; height: 28px; }
+.app-plaat i { position: absolute; border-radius: 50%; pointer-events: none; background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.app-plaat i:nth-of-type(1) { width: 92px; height: 92px; right: -22px; bottom: -28px; }
+.app-plaat i:nth-of-type(2) { width: 54px; height: 54px; left: -16px; bottom: 18px; background: color-mix(in srgb, var(--trail) 55%, transparent); }
+.app-plaat i:nth-of-type(3) { width: 18px; height: 18px; right: 18px; top: 58px; background: color-mix(in srgb, var(--accent) 35%, transparent); }
+.app-plaat[data-vorm="1"] i:nth-of-type(1) { right: auto; left: -26px; bottom: -24px; width: 80px; height: 80px; }
+.app-plaat[data-vorm="1"] i:nth-of-type(2) { left: auto; right: -10px; bottom: 28px; }
+.app-plaat[data-vorm="1"] i:nth-of-type(3) { right: auto; left: 22px; top: 64px; }
+.app-plaat[data-vorm="2"] { background: linear-gradient(200deg, var(--accent-soft), var(--sunk) 68%); }
+.app-plaat[data-vorm="2"] i:nth-of-type(1) { width: 120px; height: 48px; border-radius: 40px; right: -30px; bottom: 10px; }
+.app-plaat[data-vorm="2"] i:nth-of-type(2) { width: 36px; height: 36px; left: 14px; bottom: 22px; }
+.app-plaat[data-vorm="3"] i:nth-of-type(1) { width: 70px; height: 70px; right: 12px; bottom: -20px; background: color-mix(in srgb, var(--trail) 40%, transparent); }
+.app-plaat[data-vorm="3"] i:nth-of-type(2) { width: 44px; height: 44px; left: -8px; top: 72px; bottom: auto; }
+.app-plaat-groot { min-height: 188px; padding-top: 22px; border-radius: var(--hoek-vak, 16px); }
+.app-plaat-groot .tegel { width: 72px; height: 72px; border-radius: var(--hoek-vak, 20px); }
+.app-plaat-groot .tegel .ic { width: 34px; height: 34px; }
+.app-plaat-groot small { position: relative; z-index: 1; color: var(--muted); font-size: 13.5px; }
+.app-plaat:hover .tegel, .app-plaat:focus-visible .tegel { box-shadow: 0 0 0 2px var(--accent), var(--shadow); }
 .app-kaart b { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-weight: 600; overflow-wrap: anywhere; }
 .app-kaart small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--muted); font-size: 13px; line-height: 1.35; }
 .app-kaart a:hover b { color: var(--accent); }
@@ -54,7 +73,9 @@
 .app-stippen [aria-selected=true]::after { background: var(--accent); }
 .app-beelden { display: flex; gap: 10px; overflow-x: auto; padding: 2px 2px 6px; scroll-snap-type: x proximity; scrollbar-width: none; outline: none; }
 .app-beelden:focus-visible { box-shadow: 0 0 0 2px var(--accent); border-radius: 14px; }
-.app-beelden img { flex: none; width: 132px; height: 220px; object-fit: cover; object-position: top; border-radius: 14px; background: var(--sunk); box-shadow: 0 0 0 1px var(--line); scroll-snap-align: start; }
+.app-beeld { flex: none; padding: 0; border: 0; background: none; border-radius: 14px; scroll-snap-align: start; }
+.app-beelden img { display: block; width: 132px; height: 220px; object-fit: cover; object-position: top; border-radius: 14px; background: var(--sunk); box-shadow: 0 0 0 1px var(--line); }
+#appBeeldDlg .viewer-bar .grow { padding: 0 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #meerApp details.fold { margin: 0; }
 
 .app-kop { display: flex; align-items: center; gap: 16px; }
@@ -113,9 +134,12 @@
   .app-doe .primary { flex: 1; }
   .app-carrousel-rij { margin-inline: -14px; padding-inline: 14px; gap: 10px; }
   .app-kaart { width: 132px; gap: 6px; padding: 6px; }
-  .app-kaart img { height: 108px; }
+  .app-kaart .app-plaat { min-height: 108px; padding: 12px 8px 10px; }
+  .app-kaart .app-plaat .tegel { width: 44px; height: 44px; }
+  .app-kaart .app-plaat .tegel .ic { width: 22px; height: 22px; }
   .app-kaart small { display: none; }
   .app-beelden { margin-inline: -4px; }
   #meerApp { gap: 10px; }
+  .app-plaat-groot { min-height: 156px; }
   .app-beelden img { width: 108px; height: 196px; border-radius: 12px; }
 }
