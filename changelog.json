@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.413",
+    "date": "2027-01-01",
+    "changes": [
+      "In de uitleg staat nu wie de eigenaar is, wie gebruiker is, en welk stuk beheer je kunt uitdelen."
+    ],
+    "plek": [
+      "#instellingen/gebruikers"
+    ]
+  },
+  {
     "version": "1.412",
     "date": "2027-01-01",
     "changes": [
