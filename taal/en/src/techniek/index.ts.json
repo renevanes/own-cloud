@@ -26,6 +26,7 @@
  "{0} stopte het proefdraaien": "{0} stopped the trial run",
  "Je doet het technisch beheer niet meer": "You no longer do the technical management",
  "Er is nu geen back-up om te testen.": "There is no backup to test now.",
+ "Kluis voor het technisch beheer": "Vault for technical management",
  "Deze cloud draait op één losse server. Dit kan daar niet.": "This cloud runs on a single server. This is not possible there.",
  "Dat duurt tot je het stopt.": "That lasts until you stop it.",
  "Je cloud doet het niet.": "Your cloud won't do it.",

@@ -54,10 +54,12 @@ function teken() {
       ${state.dienst ? `<button class="choice" id="klant"><span class="tegel">${icoon("wolk")}</span><b>Een cloud die voor je geregeld wordt</b><span class="muted">Bij een aanbieder, voor een vast bedrag per maand. Je hoeft niets van techniek te weten.</span></button>` : ""}
       <button class="choice" id="new"><span class="tegel">${icoon("server")}</span><b>Ik regel het zelf</b><span class="muted">Met je eigen account bij een hostingbedrijf. De app helpt je stap voor stap.</span></button>
       <button class="choice" id="recover"><span class="tegel">${icoon("sleutel")}</span><b>Ik heb al een Eigen Cloud</b><span class="muted">Op een nieuwe ${NATIVE ? "telefoon" : "computer"}, of na een storing: herstellen met je herstelsleutel. Ook voor het beheer van je Dienst.</span></button>
+      <button class="choice" id="techniek"><span class="tegel">${icoon("server")}</span><b>Ik doe het technisch beheer</b><span class="muted">Met een code uit de cloud. Deze kluis kan minder: de cloud weer laten draaien, zonder de sleutels van de eigenaar.</span></button>
     </div><p style="margin-top:18px"><button class="link" id="provider">Aanbieder worden</button></p></section>`;
   $("#klant")?.addEventListener("click", () => goHash("klant"));
   $("#new").onclick = () => goHash("jij");
   $("#recover").onclick = () => goHash("herstellen");
+  $("#techniek").onclick = () => goHash("techniek");
   $("#provider").onclick = () => goHash("aanbieder");
 }
 

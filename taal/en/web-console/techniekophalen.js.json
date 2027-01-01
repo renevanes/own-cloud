@@ -1,0 +1,10 @@
+{
+ "Deze kluis kan minder dan die van de eigenaar: geen hoofdsleutel, geen herstelblad, geen mail en geen bestanden.": "This vault can do less than the owner's: no master key, no recovery sheet, no mail and no files.",
+ "Adres van de cloud": "Address of the cloud",
+ "Technisch beheer in Beheer": "Technical management in Management",
+ "Kies een wachtwoordzin die je nergens anders gebruikt, bijvoorbeeld vier losse woorden. Deze kluis heeft geen herstelblad.": "Choose a passphrase you do not use anywhere else, for example four separate words. This vault has no recovery sheet.",
+ "Kies een wachtwoordzin. Deze kluis heeft geen herstelblad.": "Choose a passphrase. This vault has no recovery sheet.",
+ "Maak eerst een code. Open de cloud, ga naar Technisch beheer, en kies Een code voor je kluis.": "First make a code. Open the cloud, go to Technical management, and choose A code for your vault.",
+ "Zet deze kluis op {0}": "Put this vault on {0}",
+ "Daarna kun je {0} weer laten draaien vanaf {1}.": "Then you can get {0} running again from {1}."
+}

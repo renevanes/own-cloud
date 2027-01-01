@@ -23,7 +23,7 @@ const app = await buildApp();
 after(async () => { setClusterService(null as never); await app.close(); db.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
 
 /** Dit kan een beheerder wel en een gewoon lid niet. */
-const MEER = /^\/api\/techniek\/(?:beheer|doe|groter\/:server|erbij\/:soort)$/;
+const MEER = /^\/api\/techniek\/(?:beheer|doe|groter\/:server|erbij\/:soort|kluis-code)$/;
 const INHOUD = ["messages", "attachments", "photos", "files", "events", "contacts", "tasks", "user_notes", "klanten", "uren", "leveranciers", "inkoop"];
 const KOLOM = /^(?:subject|snippet|body_text|body_html|filename|name|title|titel|naam|tekst|text|body|content|description|location|vcard|notes|from_name|leverancier|omschrijving|inhoud|email|phone)$/;
 
