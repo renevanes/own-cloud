@@ -50,7 +50,7 @@ test("kiezen werkt meteen door in meldingen en het beginscherm", async () => {
   assert.equal((await call("PUT", "/api/inrichten", { id: "startscherm", waarde: "mail" }, sanne)).indeling.start, "mail"); assert.equal((await call("GET", "/api/me", undefined, sanne)).indeling.start, "mail");
   await call("PUT", "/api/inrichten", { id: "vrij-bezet", waarde: true }, sanne); assert.equal((await stap("vrij-bezet")).gekozen, true);
   await call("PUT", "/api/inrichten", { id: "startscherm", waarde: "nergens" }, sanne, 400); await call("PUT", "/api/inrichten", { id: "uiterlijk", waarde: "x" }, sanne, 400); await call("PUT", "/api/inrichten", { id: "afspraken" }, sanne, 404); await call("PUT", "/api/inrichten", { waarde: "x" }, sanne, 404);
-  await call("PUT", "/api/inrichten", {}, sanne); assert.ok((await stappen(sanne)).every((s) => s.stand === "klaar")); assert.equal(await opLijst(sanne), false); assert.equal(await opLijst(owner), true);
+  await call("PUT", "/api/inrichten", {}, sanne); assert.ok((await stappen(sanne)).every((s) => s.id === "tweede-stap" || s.stand === "klaar")); assert.equal((await stap("tweede-stap")).stand, "open"); assert.equal(await opLijst(sanne), true); assert.equal(await opLijst(owner), true);
 });
 
 test("de eigenaar vult vooraf in of zet vast; daarna geldt weer wat iemand zelf koos", async () => {

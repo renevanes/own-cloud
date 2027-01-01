@@ -48,9 +48,9 @@ test("een link mag niet langer werken dan de cloud toestaat", async () => {
   zetBeleid("cloud", { "link-einddatum": null }); ok(await call("POST", `/api/bestanden/${map}/links`, { dagen: 90, wachtwoord: "" }, sanne));
 });
 
-test("een tweede stap verplichten: eerst een week de tijd, dan dicht, en na instellen weer open", async () => {
-  assert.equal(ok(await call("GET", "/api/me", undefined, sanne)).tweedeStap, undefined);
-  ok(await call("PUT", "/api/beleid", { id: "tweede-stap", stand: "verplicht", waarde: true })); ok(await call("PUT", "/api/beleid/mij", { id: "tweede-stap", waarde: false }, sanne), 400);
+test("een tweede stap is verplicht: eerst een week de tijd, dan dicht, en na instellen weer open", async () => {
+  ok(await call("PUT", "/api/beleid/mij", { id: "tweede-stap", waarde: false }, sanne), 400);
+  ok(await call("PUT", "/api/beleid", { id: "tweede-stap", stand: "vrij" }), 403);
   const me = ok(await call("GET", "/api/me", undefined, sanne)); assert.equal(me.tweedeStap.nu, false); assert.ok(me.tweedeStap.tot > Date.now() + 6 * DAG);
   ok(await call("GET", "/api/calendars", undefined, sanne));
   const ding = ok(await call("GET", "/api/doen", undefined, sanne)).items.find((d: any) => d.id === "veilig:tweestap"); assert.equal(ding.weg, false); assert.match(ding.uitleg, /verplicht/);
@@ -65,11 +65,13 @@ test("een tweede stap verplichten: eerst een week de tijd, dan dicht, en na inst
   let i = ok(await call("GET", "/api/security/iedereen")); assert.equal(i.eis, true); assert.deepEqual(i.mensen.map((m: any) => [m.naam, m.tweedeStap, m.moet, m.dicht]).find((m: any) => m[0] === "Sanne"), ["Sanne", false, true, true]);
   ok(await call("GET", "/api/security/iedereen", undefined, sanne), 403);
 
-  const { secret } = ok(await call("POST", "/api/security/mfa/enrol", { password: "sanne-wachtwoord-1" }, sanne)); sanne = ok(await call("POST", "/api/security/mfa/confirm", { code: totpCode(base32Decode(secret)) }, sanne)).token;
+  const { secret } = ok(await call("POST", "/api/security/mfa/enrol", { password: "sanne-wachtwoord-1" }, sanne)); const bevestigd = ok(await call("POST", "/api/security/mfa/confirm", { code: totpCode(base32Decode(secret)) }, sanne)); sanne = bevestigd.token;
   ok(await call("GET", "/api/calendars", undefined, sanne)); assert.equal(ok(await call("GET", "/api/me", undefined, sanne)).tweedeStap, undefined); assert.equal(getSetting(`tweede_stap_sinds:${sanneId}`), "");
   assert.match(ok(await call("POST", "/api/security/mfa/disable", { password: "sanne-wachtwoord-1", code: totpCode(base32Decode(secret), Date.now() + 30_000) }, sanne), 403).error, /verplicht/);
+  const nieuw = ok(await call("POST", "/api/security/mfa/recovery", { password: "sanne-wachtwoord-1", code: bevestigd.recoveryCodes[0] }, sanne)); assert.equal(nieuw.recoveryCodes.length, 10);
+  ok(await call("POST", "/api/login", { user: "sanne", password: "sanne-wachtwoord-1", code: bevestigd.recoveryCodes[1] }, ""), 401);
   i = ok(await call("GET", "/api/security/iedereen")); assert.equal(i.zonder, 1); // de eigenaar zelf nog
-  ok(await call("PUT", "/api/beleid", { id: "tweede-stap", stand: "vrij" })); assert.equal(ok(await call("GET", "/api/me")).tweedeStap, undefined);
+  assert.equal(ok(await call("GET", "/api/security", undefined, sanne)).mfaNodig, true);
 });
 
 test("wie alleen met een bedrijfsaccount inlogt dat zelf een tweede stap vraagt, hoeft niets meer", async () => {

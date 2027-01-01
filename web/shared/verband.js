@@ -61,8 +61,8 @@ export const BEPAALT = [
   ["mail", "bewaking", "Wie een mail krijgt als er iets misgaat, vul je in bij Mailadres en verzenden."],
 
   // Regels van de cloud
-  ["afspraken", "beveiliging", "Een regel kan de tweede inlogstap verplicht maken, en zegt hoe lang iemand ingelogd blijft."],
-  ["afspraken", "iedereen", "Met een regel maak je de tweede inlogstap voor iedereen verplicht."],
+  ["afspraken", "beveiliging", "Een regel zegt hoe lang iemand ingelogd blijft. De tweede inlogstap is altijd verplicht."],
+  ["afspraken", "iedereen", "De tweede inlogstap is voor iedereen verplicht. Bij Ieders veiligheid zie je wie hem nog mist."],
   ["afspraken", "ineens", "Een regel bepaalt vanaf hoeveel dingen per uur je bericht krijgt dat er ineens veel weg is."],
   ["afspraken", "gasten", "Een regel bepaalt wie gasten mag uitnodigen."],
   ["afspraken", "ieders", "Een regel bepaalt of de eigenaar toestellen van anderen ziet en kan afsluiten."],

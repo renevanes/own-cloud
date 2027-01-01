@@ -11,7 +11,7 @@ test("Beveiliging op de telefoon: één kort scherm met wat beter kan, wat er ge
   await page.setViewportSize({ width: 390, height: 780 });
   await page.evaluate(() => { location.hash = "instellingen/veiligheid"; });
   const s = page.locator('.settings-sec[data-sec="veilig"]'), blok = (naam: string) => s.locator("details.fold", { has: page.locator(":scope > summary", { hasText: naam }) }).first();
-  await expect(s).toContainText("Zet de tweede inlogstap aan");
+  await expect(s).toContainText("Stel de tweede inlogstap in");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   expect(await schermen(page)).toBeLessThan(1.1);
   await s.locator("summary", { hasText: "Wat er gebeurde" }).click(); await expect(s).toContainText("Ingelogd");

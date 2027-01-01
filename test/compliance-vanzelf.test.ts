@@ -66,6 +66,7 @@ test("een lijst in één keer goedkeuren, en merken dat er iets veranderde", asy
 });
 
 test("instellingen veiliger zetten gaat alleen vanzelf als je dat kiest, en nooit tegen je eigen keuze in", async () => {
+  ok(await call("PUT", "/api/beleid", { id: "lek-gevoelig", stand: "voor", waarde: "niet" }));
   const regel = (await alles()).onderwerpen.flatMap((o) => o.feiten.filter((f) => f.regel && f.stand === "let").map((f) => ({ o: o.id, ...f.regel! })))[0]; assert.ok(regel); assert.equal((await taak(`regel:${regel.id}`)).wie, "klaar");
   ok(await call("POST", `/api/compliance/onderwerp/${regel.o}`, { stand: "aanvaard", tekst: "Bewust zo" })); ok(await call("PUT", "/api/compliance/zelf", { werk: "instellingen", stand: "zelf" })); const nog = async () => (await alles()).onderwerpen.find((o) => o.id === regel.o)!.feiten.some((f) => f.regel?.id === regel.id); assert.equal(await nog(), true, "daar blijft je cloud van af");
   ok(await call("POST", `/api/compliance/onderwerp/${regel.o}`, { stand: "leeg" })); ok(await call("PUT", "/api/compliance/zelf", { werk: "instellingen", stand: "zelf" })); assert.equal(await nog(), false); assert.ok(gedaan().some((g) => g.wat === "Een instelling veiliger gezet")); ok(await call("PUT", "/api/compliance/zelf", { werk: "instellingen", stand: "klaar" }));

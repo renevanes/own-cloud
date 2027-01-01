@@ -52,7 +52,7 @@ export function punten(id: number, now = Date.now()): Punt[] {
     : { id: "tweestap", status: "warn", titel: "Zet de tweede inlogstap aan", uitleg: `Nu is je wachtwoord genoeg om in te loggen${passkeys ? ", ook al heb je een passkey" : ""}. Met een tweede stap heeft een ander daar niets aan.`, naar: "beveiliging" });
   if (mfa?.secret) {
     const over = (JSON.parse(mfa.recovery) as string[]).length;
-    if (over < 3) zet({ id: "herstelcodes", status: "warn", titel: over ? `Nog maar ${over} ${over === 1 ? "herstelcode" : "herstelcodes"}` : "Je herstelcodes zijn op", uitleg: "Zet de tweede stap uit en weer aan voor nieuwe codes. Zonder codes kom je er niet in als je je telefoon kwijt bent.", naar: "beveiliging" });
+    if (over < 3) zet({ id: "herstelcodes", status: "warn", titel: over ? `Nog maar ${over} ${over === 1 ? "herstelcode" : "herstelcodes"}` : "Je herstelcodes zijn op", uitleg: "Maak bij Beveiliging nieuwe herstelcodes. Zonder codes kom je er niet in als je je telefoon kwijt bent.", naar: "beveiliging" });
   }
   const oud = db.prepare("SELECT COUNT(*) FROM auth_sessions WHERE user_id=? AND revoked=0 AND generation=? AND expires>? AND last_used<?").pluck().get(id, gen, now, now - OUD_MS) as number;
   zet(oud ? { id: "apparaten", status: "warn", titel: `${oud} ${oud === 1 ? "apparaat" : "apparaten"} lang niet gebruikt`, uitleg: "Al twee maanden niet gebruikt, maar nog wel ingelogd. Sluit af wat je niet meer kent.", naar: "toestellen" }

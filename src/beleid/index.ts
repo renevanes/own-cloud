@@ -1,7 +1,7 @@
 /**
  * Instellingen met lagen: de Dienst (de aanbieder), de cloud (de eigenaar), een groep en jijzelf. Elke laag boven jou kan iets
  * vrij laten, vooraf invullen (je mag het wijzigen) of verplicht maken. Zo kan een bedrijf een tweede inlogstap eisen en een
- * gezin delen naar buiten uitzetten, met één manier om te vragen wat er voor iemand geldt.
+ * gezin delen naar buiten uitzetten, met één manier om te vragen wat er voor iemand geldt. Een tweede inlogstap is altijd verplicht.
  *
  *   registreerInstelling({ id: "delen-buiten", naam: "Delen met een link", uitleg: "…", soort: "aan", standaard: true, strengst: (a, b) => a && b });
  *   geldt("delen-buiten", userId).waarde
@@ -120,6 +120,7 @@ export function beleidRoutes(app: FastifyInstance) {
     const { id, stand, waarde: w } = req.body;
     if (stand !== "vrij" && w === undefined) return reply.code(400).send({ error: "Kies ook wat het moet zijn" });
     if (beleidVan("dienst")[id]?.stand === "verplicht") return reply.code(403).send({ error: "Dit heeft je aanbieder vastgezet" });
+    if (id === "tweede-stap" && (stand === "vrij" || w !== true)) return reply.code(403).send({ error: "De tweede inlogstap is voor iedereen verplicht." });
     db.transaction(() => zetBeleid("cloud", { [id]: stand === "vrij" ? null : { stand, waarde: w! } }))();
     return cloud(req);
   });
@@ -140,6 +141,7 @@ export function beleidRoutes(app: FastifyInstance) {
     if (instellingen.get(id)?.alleenCloud) return reply.code(400).send({ error: "Dit geldt voor de hele cloud en niet per groep" });
     if (stand !== "vrij" && w === undefined) return reply.code(400).send({ error: "Kies ook wat het moet zijn" });
     if (beleidVan("dienst")[id]?.stand === "verplicht" || beleidVan("cloud")[id]?.stand === "verplicht") return reply.code(403).send({ error: "Dit staat al vast voor de hele cloud" });
+    if (id === "tweede-stap" && (stand === "vrij" || w !== true)) return reply.code(403).send({ error: "De tweede inlogstap is voor iedereen verplicht." });
     db.transaction(() => zetBeleid(`groep:${groepId}`, { [id]: stand === "vrij" ? null : { stand, waarde: w! } }))();
     return groepStand(req, groepId);
   });
