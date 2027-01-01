@@ -36,7 +36,7 @@ export const MENU = {
     { sec: "account", naam: "Account", sub: "Je naam en wachtwoord", icoon: "persoon" },
     { sec: "veilig", naam: "Beveiliging", sub: "Inloggen, toestellen en wat beter kan", icoon: "beveiligd" },
     { sec: "versleuteling", naam: "Versleuteling", sub: "Wat op slot zit en wie de sleutel heeft", icoon: "sleutel" },
-    { sec: "watmag", naam: "Wat jij mag", sub: "Je apps en rechten, en waardoor", icoon: "vink", als: ["lid"] },
+    { sec: "watmag", naam: "Wat jij mag", sub: "Wat je zelf doet, en wat je de eigenaar vraagt", icoon: "vink", als: ["lid"] },
     { sec: "namens", naam: "Namens jou", sub: "Iemand je mail of agenda laten doen", icoon: "persoon-erbij" },
     { sec: "meekijken", naam: "Laten meekijken", sub: "Even hulp van iemand, zolang jij wilt", icoon: "oog" },
     { sec: "nabestaanden", naam: "Nabestaanden", sub: "Wie erbij mag als jij er niet meer bent", icoon: "doorsturen" },

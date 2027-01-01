@@ -234,6 +234,7 @@ export const ERBIJ = [
   ["rechten", "afspraken", "Wat je bij Rechten voor iemand kiest, gaat voor op een regel voor iedereen."],
   ["watmag", "mijnlog", "Wat jij mag laat zien hoe het nu is, Voor jou geregeld wat er veranderde."],
   ["watmag", "meer", "Mis je een app bij Meer, dan zie je bij Wat jij mag of hij voor jou uit staat."],
+  ["watmag", "hulp", "Wat aan de cloud zelf moet, vraag je bij Hulp aan de eigenaar."],
   ["versleuteling", "zekerheid", "Je back-ups staan op slot, waar ze ook staan. Versleuteling laat zien wie de sleutel heeft."],
   ["bewaking", "zekerheid", "Bewaking laat zien wat er uitviel, Waar alles staat wat er dan met je gegevens gebeurt."],
   ["voortgang", "watnieuw", "Updates laat zien hoe ver je cloud is, Wat is er nieuw wat elke versie bracht."],
