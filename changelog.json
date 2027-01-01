@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.406",
+    "date": "2027-01-01",
+    "changes": [
+      "Je cloud kent nu de prijzen van de pakketten Starter en Premium bij UpCloud. Bij Zuinig kiest hij Starter niet vanzelf."
+    ],
+    "plek": [
+      "#instellingen/profiel"
+    ]
+  },
+  {
     "version": "1.405",
     "date": "2026-12-31",
     "changes": [
