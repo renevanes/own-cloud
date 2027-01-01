@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.417",
+    "date": "2027-01-02",
+    "changes": [
+      "In de winkel hebben de uitgelichte apps een mooier plaatje, en een tik opent de pagina van de app met schermafbeeldingen vol voorbeeld."
+    ],
+    "plek": [
+      "#meer/winkel"
+    ]
+  },
+  {
     "version": "1.416",
     "date": "2027-01-01",
     "changes": [
