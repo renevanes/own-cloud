@@ -55,8 +55,8 @@ export function createAanpassen({ api, esc, klaar }) {
     const zet = (body) => api(`${basis}/plek`, { method: "PUT", body });
 
     const plekRij = (p, soort) => {
-      const klein = [p.gebruikt && "Je cloud gebruikt dit", p.eigen && "Door jou ingevuld", soort === "opslag" && !p.adres && "Nog zonder adres"].filter(Boolean).join(", ");
-      return `<li><div><label class="switch"><input type="checkbox" data-soort="${soort}" data-plek="${esc(p.id)}" ${p.aan ? "checked" : ""}><span><b>${vlag(p.land)} ${esc(p.naam)}</b><small>${esc(klein || p.id)}</small></span></label>${soort === "opslag" || p.eigen ? `<button type="button" class="ghost" data-wijzig="${esc(p.id)}" data-soort="${soort}" aria-label="${esc(p.naam)} wijzigen">${icoon("schrijf")}</button>` : ""}</div></li>`;
+      const klein = [p.gebruikt && "Je cloud gebruikt dit", p.eigen && "Door jou ingevuld", soort === "opslag" && !p.adres && "Nog zonder adres", p.geenNieuw].filter(Boolean).join(", ");
+      return `<li><div><label class="switch"><input type="checkbox" data-soort="${soort}" data-plek="${esc(p.id)}" ${p.aan ? "checked" : ""} ${p.geenNieuw ? "disabled" : ""}><span><b>${vlag(p.land)} ${esc(p.naam)}</b><small>${esc(klein || p.id)}</small></span></label>${soort === "opslag" || p.eigen ? `<button type="button" class="ghost" data-wijzig="${esc(p.id)}" data-soort="${soort}" aria-label="${esc(p.naam)} wijzigen">${icoon("schrijf")}</button>` : ""}</div></li>`;
     };
     const blok = (id, kop, staat, html) => `<details class="fold" data-fold="${id}"><summary>${kop}<span class="fold-state">${esc(staat)}</span></summary>${html}</details>`;
     const aan = (l) => `${l.filter((p) => p.aan).length} van ${l.length}`;

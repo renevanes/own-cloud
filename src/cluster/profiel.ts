@@ -31,6 +31,7 @@ import { OWNER_ID } from "../users.js";
 import { AANBIEDERS_INST, KEUZES, leesKeuzes, magOpslag, magServers, UITGESLOTEN, type Keuze, type Keuzes } from "./aanbiederkeuze.js";
 import { opslagStijgt, serverStijgt } from "./aangekondigd.js";
 import { adapters, getAdapter, opslagIds } from "./adapters.js";
+import { geenNieuweData, geenNieuwePlek, magNieuweServer } from "./geenieuwe.js";
 import { adresDomein, adresStand, adresVanzelf, inDns, type AdresStand } from "./adreshand.js";
 import { eigenRitme, standaard } from "./backupdoelen.js";
 import { keuzes } from "./backupkeuzes.js";
@@ -189,6 +190,7 @@ async function kandidaten(svc: ClusterService, maxOud: number, mag: Keuzes, ruim
       const gehad = new Set<string>();
       // Per trede van snelheid en ruimte het goedkoopste formaat; de afweging kiest daaruit wat bij de voorkeur past.
       const zoek = (kind: Soort, ram: number, cpus: number, gb: number, traag = false) => {
+        if (!magNieuweServer(id, r.id, kind)) return;
         const s = goedkoopst(f.sizes, a.servers!.schijf, velden, f.schijf, { ram, cpus, gb, traag });
         if (!s) return;
         const sleutel = `${kind}/${s.size}/${s.gb}`;
@@ -378,7 +380,7 @@ function aanbieders(svc: ClusterService) {
   const k = leesKeuzes(svc), servers = svc.nodes(LEVEND).map((n) => n.provider), opslag = svc.cfg.stores.map(opslagBij), v = voorkeur(svc), eisen = v && eisenVan(v);
   const tel = (l: (string | null)[], id: string) => l.filter((x) => x === id).length;
   return adapters().filter((a) => a.id !== "custom" && (a.servers || a.storage) && (!a.testOnly || svc.cfg.providers[a.id]))
-    .map((a) => ({ id: a.id, naam: a.name, keuze: k[a.id] ?? "alles" as Keuze, kanServers: !!a.servers, kanOpslag: !!a.storage, land: a.home, sleutel: !!svc.cfg.providers[a.id], servers: tel(servers, a.id), opslag: tel(opslag, a.id), mist: eisen ? gemist(eisen, uitkomsten(svc, a.id)) : [] }))
+    .map((a) => ({ id: a.id, naam: a.name, keuze: k[a.id] ?? "alles" as Keuze, kanServers: !!a.servers, kanOpslag: !!a.storage, land: a.home, sleutel: !!svc.cfg.providers[a.id], servers: tel(servers, a.id), opslag: tel(opslag, a.id), mist: eisen ? gemist(eisen, uitkomsten(svc, a.id)) : [], ...(geenNieuweData(a.id) ? { geenNieuweData: geenNieuweData(a.id) } : {}), ...(a.servers?.regions.some((r) => geenNieuwePlek(a.id, r.id)) ? { geenNieuwePlek: a.servers.regions.map((r) => geenNieuwePlek(a.id, r.id)).find(Boolean) } : {}) }))
     .sort((a, b) => Number(b.servers + b.opslag > 0) - Number(a.servers + a.opslag > 0) || Number(b.sleutel) - Number(a.sleutel) || a.naam.localeCompare(b.naam));
 }
 

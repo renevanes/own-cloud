@@ -82,6 +82,7 @@ export function createClouds({ api, esc, section, me, houdBij }) {
       ${uitleg ? `<p class="muted">${uitleg}</p>` : ""}
       ${verbruik ? `<p class="note">${esc(verbruik.detail)} Tot dan rekent je cloud het zelf uit.</p>` : ""}
       ${GRENS[c.keuze] ? `<p class="note">${GRENS[c.keuze]} <a href="#instellingen/profiel">Aanpassen</a></p>` : ""}
+      ${c.geenNieuweData ? `<p class="note">${esc(c.geenNieuweData)}</p>` : ""}${c.geenNieuwePlek ? `<p class="note">${esc(c.geenNieuwePlek)}</p>` : ""}
       ${wijzigen ? `<div class="row wrap"><button type="button" class="ghost" data-aanpassen>${icoon("instellingen")}Aanpassen</button>${koppelen ? `<button type="button" class="ghost" data-opslag>${icoon("opslag")}Opslag koppelen</button>` : ""}</div>` : ""}
       ${hier.length ? `<ul class="sv-lijst">${hier.map((s) => `<li><div><span class="sv-naam"><b>${s.doel === "replica" ? "Werkopslag" : "Back-up"} ${esc(s.plek ? `in ${s.plek}` : s.naam)}</b><small>${!s.bij ? "Wordt nog gevuld" : s.uitApp ? "Gekoppeld in de app" : "Buiten de app gekoppeld"}</small></span><button type="button" class="ghost" data-los="${esc(s.naam)}">Loskoppelen</button></div></li>`).join("")}</ul>` : ""}
       <div data-controle></div>

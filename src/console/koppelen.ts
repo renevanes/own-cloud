@@ -14,6 +14,7 @@ import { adresNamen } from "../cluster/adresvolgt.js";
 import type { DnsConfig, Placement } from "../cluster/config.js";
 import { dnsFields } from "../cluster/dns.js";
 import { makeProvider } from "../cluster/providers.js";
+import { magNieuweServer } from "../cluster/geenieuwe.js";
 import type { StoreConfig } from "../cluster/stores.js";
 import * as catalog from "./catalog.js";
 import { buildPresets, fetchSizes, pickSize, type SizeOption } from "./catalog.js";
@@ -141,11 +142,11 @@ export function koppelaar(k: Kluis) {
   /** Verspreiding kiezen; extra plekken als reserve voor zelfherstel (lagere voorkeur). */
   function choosePreset(id: string, t: AdminConfig = k.cfg()) {
     const available = beschikbaar(k, t);
-    const p = buildPresets(available).find((x) => x.id === id);
+    const p = buildPresets(available.filter((a) => magNieuweServer(a.provider, a.region.id, "data"))).find((x) => x.id === id);
     if (!p || !p.placement.length) throw new Error(p?.missing ?? "Onbekende keuze");
     const reserve: Placement[] = available.flatMap((a) => [
-      ...(a.data ? [{ provider: a.provider, region: a.region.id, size: a.data.size, country: a.region.country, kind: "data" as const }] : []),
-      ...(a.witness ? [{ provider: a.provider, region: a.region.id, size: a.witness.size, country: a.region.country, kind: "witness" as const }] : []),
+      ...(a.data && magNieuweServer(a.provider, a.region.id, "data") ? [{ provider: a.provider, region: a.region.id, size: a.data.size, country: a.region.country, kind: "data" as const }] : []),
+      ...(a.witness && magNieuweServer(a.provider, a.region.id, "witness") ? [{ provider: a.provider, region: a.region.id, size: a.witness.size, country: a.region.country, kind: "witness" as const }] : []),
     ]).filter((r) => id !== "nl" || r.country === "NL");
     const seen = new Set<string>();
     t.policy = { ...t.policy, placement: [...p.placement, ...reserve].filter((x) => { const k = `${x.kind}/${x.provider}/${x.region}`; if (seen.has(k)) return false; seen.add(k); return true; }) };

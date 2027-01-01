@@ -217,6 +217,7 @@ function aanbiederServer(box, a, head, nav, wire) {
     <p class="muted" style="margin:0">Kies waar de server van je Dienst draait. Back-ups kun je meteen of later regelen, ook bij een andere aanbieder. Alles is later te wijzigen met <b>Opnieuw opzetten</b>.</p>
     <h3 style="margin:0">Server</h3>
     <label>Aanbieder<select name="provider">${servers.map((o) => `<option value="${esc(o.id)}" ${o.id === (h?.provider ?? "scaleway") ? "selected" : ""}>${esc(o.name)}</option>`).join("")}</select></label>
+    <p class="muted" id="aGeen" style="margin:0" hidden></p>
     <div id="aKeys" class="fields"></div>
     <div><button type="button" class="btn" id="aPrices">Regio's en prijzen ophalen</button></div>
     <div id="aRegions" class="fields"></div>
@@ -236,6 +237,8 @@ function aanbiederServer(box, a, head, nav, wire) {
       ? `<small class="muted">Met je Scaleway-sleutel van stap 2, in een eigen project eigen-cloud-dienst.</small>`
       : `${o.keyHelp ? `<small class="muted">${esc(o.keyHelp)}</small>` : ""}${fieldInputs(o.fields, { optional: hasKey(o.id), placeholder: () => (hasKey(o.id) ? "Bewaard; leeg laten = zo laten" : "") })}`;
     $("#aRegions").innerHTML = now();
+    const geen = $("#aGeen"), zin = o?.geenNieuweData || o?.regions.find((r) => r.geenNieuw)?.geenNieuw;
+    if (geen) { geen.hidden = !zin; geen.textContent = zin || ""; }
   };
   keys();
   f.provider.onchange = keys;

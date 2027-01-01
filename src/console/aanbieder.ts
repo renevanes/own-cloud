@@ -21,6 +21,7 @@ import { KLUIS, kluisKopie } from "./herstelsleutel.js";
 import type { AdminConfig } from "./vault.js";
 import { DESEC_URL } from "./extras.js";
 import { makeProvider, scwApi, type Provider } from "../cluster/providers.js";
+import { geenNieuweServer } from "../cluster/geenieuwe.js";
 import { prepareStore, zonderSterk, type StepResult } from "../cluster/admin.js";
 import { S3Store, type StoreConfig } from "../cluster/stores.js";
 import { dienstUserData } from "../cluster/cloudinit.js";
@@ -615,6 +616,8 @@ export async function saveServer(c: AdminConfig, b: { provider?: string; region?
   if (!b.region) {
     const regions = await Promise.all(offer.regions.map(async (r) => {
       const base = { region: r.id, label: r.label, city: r.city, country: r.country };
+      const nee = geenNieuweServer(offer.id, r.id, "data");
+      if (nee) return { ...base, error: nee };
       try {
         const s = pickSize(await fetchSizes(offer.id, fields, r.id), "data");
         return s ? { ...base, size: s.size, sizeLabel: s.label, monthly: s.monthly } : { ...base, error: "Geen geschikt formaat (minstens 2 GB geheugen)" };
@@ -624,6 +627,7 @@ export async function saveServer(c: AdminConfig, b: { provider?: string; region?
   }
   const r = offer.regions.find((x) => x.id === b.region);
   if (!r) throw new Error("Kies een regio");
+  const geen = geenNieuweServer(offer.id, r.id, "data"); if (geen) throw new Error(geen);
   let s: SizeOption | undefined;
   try { s = pickSize(await fetchSizes(offer.id, fields, r.id), "data"); }
   catch { throw new Error(`Prijzen ophalen bij ${offer.name} lukt niet`); }
@@ -839,6 +843,7 @@ export async function opzetten(c: AdminConfig, deps: Deps) {
   if (!accountsOk(c, a)) throw new Error("Een sleutel die je invulde, werkt nog niet. Pas hem aan of maak het veld leeg.");
   if (!a.url) throw new Error("Kies eerst het adres van je Dienst");
   if (!a.hosting) throw new Error("Kies eerst waar de server van je Dienst komt");
+  const geenDienst = geenNieuweServer(a.hosting.provider, a.hosting.region, "data"); if (geenDienst) throw new Error(geenDienst);
   if ((a.hosting.provider === "scaleway" || autoBackup(a)) && !(a.accounts?.scalewaySecretKey && a.accounts.scalewayOrgId && a.checked?.scaleway === true))
     throw new Error(a.hosting.provider === "scaleway" ? "Voor een server bij Scaleway is een werkende Scaleway-sleutel nodig" : "Voor de back-ups bij Scaleway is een werkende Scaleway-sleutel nodig. Koppel Scaleway, of begin zonder back-ups.");
   const hosting = a.hosting;

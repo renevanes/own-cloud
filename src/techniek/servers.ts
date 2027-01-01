@@ -7,6 +7,7 @@ import { beheerd, fout, LEVEND } from "../cluster/clouds.js";
 import { r2 } from "../cluster/costs.js";
 import { waaromNiet as geenHerstart } from "../cluster/herstart.js";
 import { choosePlacement, createJob } from "../cluster/jobs.js";
+import { geenNieuweServer } from "../cluster/geenieuwe.js";
 import { place, waar } from "../cluster/places.js";
 import { lijst, prijsBij, serverPrijs, TOON } from "../cluster/prijzen.js";
 import { schijfBij } from "../cluster/schijfmaat.js";
@@ -74,6 +75,8 @@ export function weg(svc: ClusterService, id?: string) { const n = een(svc, id, "
 /** Een nieuwe server op dezelfde plek; pas als die klaar is gaat de oude weg. */
 export function vernieuw(svc: ClusterService, id?: string) {
   const n = een(svc, id, "vernieuw");
+  const nee = n.region ? geenNieuweServer(n.provider, n.region, n.kind) : null;
+  if (nee) throw fout(409, nee);
   createJob(svc, "move", { nodeId: n.id, to: { provider: n.provider, region: n.region, size: n.size, ...(n.country ? { country: n.country } : {}), kind: n.kind } });
   return place(n);
 }

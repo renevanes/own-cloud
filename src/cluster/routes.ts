@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { requireOwner } from "../auth.js";
 import { lastSeq } from "./changelog.js";
 import { choosePlacement, createJob, type JobType } from "./jobs.js";
+import { geenNieuweServer } from "./geenieuwe.js";
 import type { ClusterService, NodeRow } from "./service.js";
 import { place } from "./places.js";
 import * as updates from "./updates.js";
@@ -157,6 +158,8 @@ export function clusterRoutes(app: FastifyInstance) {
       }
       if (!(params.region && params.size)) return reply.code(400).send({ error: "region en size zijn verplicht" });
       if (!svc.cfg.providers[String(params.provider)]) return reply.code(400).send({ error: `Aanbieder ${params.provider} is niet geconfigureerd` });
+      const nee = geenNieuweServer(String(params.provider), String(params.region), kind);
+      if (nee) return reply.code(400).send({ error: nee });
       params.kind = kind;
     }
     if ((type === "move" || type === "remove") && !params.nodeId) return reply.code(400).send({ error: "nodeId is verplicht" });

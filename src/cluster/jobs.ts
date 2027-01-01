@@ -20,6 +20,7 @@ import { Onderweg, maakServer } from "./voorraad.js";
 import { magVervangen } from "../onderhoud/ingreep.js";
 import { toegestaan } from "./aanbiederkeuze.js";
 import { plekkenAan } from "./aanbiedereigen.js";
+import { geenNieuweServer, nieuweServers } from "./geenieuwe.js";
 import { wachtMs, zelfToegevoegd } from "./eigeneisen.js";
 import { klaar, vertel } from "../onderhoud/keuze.js";
 import { stilSinds } from "./stil.js";
@@ -133,7 +134,7 @@ function updateNode(svc: ClusterService, id: string, fields: Partial<NodeRow>) {
 // ───────── Plaatsing ─────────
 
 export function choosePlacement(svc: ClusterService, kind: "data" | "witness", avoid?: { provider: string; region: string | null }): Placement | null {
-  const options = plekkenAan(toegestaan(magNieuw(svc), svc.policy().placement.filter((p) => !p.kind || p.kind === kind), avoid?.provider));
+  const options = nieuweServers(plekkenAan(toegestaan(magNieuw(svc), svc.policy().placement.filter((p) => !p.kind || p.kind === kind), avoid?.provider)), kind);
   if (!options.length) return null;
   const active = svc.nodes("status IN ('provisioning','syncing','ready')");
   const usedProviders = new Set(active.map((n) => n.provider));
@@ -204,6 +205,8 @@ const STEPS: Record<JobType, Step> = {
     if (!n) return { fail: "node verdwenen uit register" };
 
     if (s.step === "create") {
+      const neePlek = geenNieuweServer(n.provider, n.region ?? "", n.kind);
+      if (neePlek) { updateNode(svc, n.id, { status: "failed", last_error: neePlek }); return { fail: neePlek }; }
       const store = await startOpslag(svc.stores, n.id, svc.opslagStil);
       const key = `bootstrap/${n.id}.enc`;
       const prov = svc.provider(p.provider);
@@ -303,6 +306,7 @@ const STEPS: Record<JobType, Step> = {
       if (!n) return { fail: "onbekende node" };
       const to: Placement | null = p.to ?? choosePlacement(svc, n.kind, { provider: n.provider, region: n.region });
       if (!to) return { fail: "geen plaatsingsopties in het beleid" };
+      const nee = geenNieuweServer(to.provider, to.region, n.kind); if (nee) return { fail: nee };
       const child = createJob(svc, "spawn", { kind: n.kind, provider: to.provider, region: to.region, size: to.size, country: to.country, disk: to.disk, ...(n.kind === "data" ? { erft: p.nodeId } : {}) });
       return { state: { step: "spawning", child } };
     }

@@ -785,8 +785,15 @@ async function stap(svc: ClusterService, p: S, s: S, job?: { id: string }): Prom
       return { state: { ...s, queue, geenAntwoord: null, step: "waiting", fase: "ophalen", current: n.id, reqId, saving: !!save, started: Date.now() } };
     }
     // Oudere server zonder updater: vervangen door een nieuwe met de nieuwe versie.
-    const { createJob } = await import("./jobs.js");
-    const move = createJob(svc, "move", { nodeId: n.id, kind: n.kind, to: { provider: n.provider, region: n.region, size: n.size, country: n.country ?? undefined, kind: n.kind } });
+    const { createJob, choosePlacement } = await import("./jobs.js");
+    const { magNieuweServer } = await import("./geenieuwe.js");
+    const zelfde = { provider: n.provider, region: n.region, size: n.size, country: n.country ?? undefined, kind: n.kind };
+    const to = n.region && magNieuweServer(n.provider, n.region, n.kind) ? zelfde : choosePlacement(svc, n.kind, { provider: n.provider, region: n.region });
+    if (!to) {
+      svc.event("update", `${n.id} blijft staan: hier komt geen nieuwe server meer`, "warn");
+      return { state: { ...s, queue: queue.slice(1), geenAntwoord: null } };
+    }
+    const move = createJob(svc, "move", { nodeId: n.id, kind: n.kind, to });
     svc.event("update", `${n.id} wordt vervangen door een server met versie ${p.version}`);
     return { state: { ...s, queue, step: "moving", current: n.id, move } };
   }

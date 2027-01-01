@@ -15,6 +15,7 @@ import { checkRateLimit } from "../security/rateLimit.js";
 import { veiligAdres } from "../veiligophalen.js";
 import { eigenVan, isZelf, zelfLijst } from "./aanbiedereigen.js";
 import { leesKeuzes } from "./aanbiederkeuze.js";
+import { geenNieuweData, geenNieuwePlek } from "./geenieuwe.js";
 import { adapters, opslagIds, type KeyCheck, type ProviderAdapter } from "./adapters.js";
 import { checkStorage, genericServersCheck } from "./adapters/check.js";
 import type { Field, StorageRegion } from "./adapters/types.js";
@@ -113,7 +114,8 @@ export function cloudRoutes(app: FastifyInstance, kern: () => ClusterService | n
       gb: Math.max(0, ...(actief?.opslagMaten ?? []).map((m) => m.bytes ?? 0)) / 1e9,
       clouds: aanbieders().map((a) => ({
         id: a.id, naam: a.name, url: a.signupUrl,
-        servers: a.servers ? [...new Set(a.servers.regions.filter((r) => !r.uit).map((r) => r.city))] : [], kanServers: !!a.servers,
+        servers: a.servers ? [...new Set(a.servers.regions.filter((r) => !r.uit && !geenNieuwePlek(a.id, r.id)).map((r) => r.city))] : [], kanServers: !!a.servers,
+        ...(geenNieuweData(a.id) ? { geenNieuweData: geenNieuweData(a.id) } : {}), ...(a.servers?.regions.some((r) => geenNieuwePlek(a.id, r.id)) ? { geenNieuwePlek: a.servers.regions.map((r) => geenNieuwePlek(a.id, r.id)).find(Boolean) } : {}),
         zelf: eigen?.zelf.find((z) => z.id === a.id) ?? null, aangepast: !!eigen?.aanpassing[a.id] && !isZelf(a.id),
         opslagPlekken: plekkenVoor(a, (a.storage?.regions ?? []).filter((r) => !r.uit)), opslagHulp: a.storage?.keyHelp ?? "",
         /** Maakt je cloud de sleutels voor de opslag zelf, en mag je het adres zelf invullen? */
