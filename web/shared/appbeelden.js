@@ -14,7 +14,7 @@ export const BEELDEN = {
   "geheimlink": 1,
   "id-kopie": 1,
   "klembord": 1,
-  "kluis": 1,
+  "kluis": 2,
   "later-lezen": 2,
   "mail": 1,
   "mijn-auto": 1,
@@ -33,7 +33,7 @@ export const BEELDEN = {
   "taken": 1,
   "team": 1,
   "tekenen": 1,
-  "thuis": 1,
+  "thuis": 2,
   "tickets": 1,
   "toiletten": 1,
   "uitschrijven": 1,
@@ -44,7 +44,7 @@ export const BEELDEN = {
   "wachtwoorden": 1,
   "webtaken": 1,
   "werk": 1,
-  "wiki": 1
+  "wiki": 2
 };
 /** Apps die bovenaan de winkel uitgelicht staan, zolang je ze nog niet hebt. */
 export const UITGELICHT = ["later-lezen", "mijn-auto", "chat", "papieren", "wiki", "pdf", "wachtwoorden", "pakketten"];
