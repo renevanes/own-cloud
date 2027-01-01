@@ -116,3 +116,24 @@ test("grotere schijven: één zin dat je niet meer betaalt, en een onbekende sch
   await expect(root.locator("[data-schijfmeer]")).toHaveCount(0);
   expect(gezien).toBe(true);
 });
+
+test("een lid ziet bij Kosten waarom het scherm geen bedrag toont", async ({ page, context, request }) => {
+  const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
+  await page.setViewportSize({ width: 390, height: 780 });
+  await context.clearCookies();
+  await page.goto("/"); await page.locator("#loginUser").fill("sanne"); await page.locator("#password").fill("sanne-password"); await page.locator("#loginForm button.primary").click(); await expect(page.locator("#app")).toBeVisible();
+  await naar(page, "#instellingen/ik");
+  await expect(page.locator('.settings-sec[data-sec="ik"] a[href="#instellingen/kosten"]')).toBeVisible();
+  await page.locator('.settings-sec[data-sec="ik"] a[href="#instellingen/kosten"]').click();
+  const root = page.locator('.settings-sec[data-sec="kosten"]');
+  await expect(root).toContainText("De eigenaar van deze cloud laat de kosten niet zien.");
+  await expect(root).toContainText("Vraag het de eigenaar als je wilt weten wat jouw deel is.");
+  await expect(root.locator(".kosten-kop")).toHaveCount(0);
+  const { token } = await (await request.post("/api/login", { data: { user: "owner", password: "browser-test-password" } })).json();
+  await request.put("/api/kosten", { headers: { authorization: `Bearer ${token}` }, data: { gebruikersZien: true } });
+  await page.reload(); await naar(page, "#instellingen/kosten");
+  await expect(root.locator(".kosten-kop")).toBeVisible();
+  await expect(root).toContainText("Dit is jouw deel van de cloud");
+  await expect(root).not.toContainText("laat de kosten niet zien");
+  expect(errors).toEqual([]);
+});
