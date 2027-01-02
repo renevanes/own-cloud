@@ -59,3 +59,10 @@ test("wie een concept overslaat, kijkt even later zelf of het nog een concept is
   const deel = (t: string) => t.match(/^  concept:\n(?: {4}.*\n)+/m)?.[0], [een, ...ander] = concept.map(([, t]) => deel(t)); assert.ok(een?.includes("--jq .draft")); for (const x of ander) assert.equal(x, een);
   for (const [f, t] of concept) assert.ok(t.includes("    needs: concept\n    if: ${{ !cancelled() && (!github.event.pull_request.draft || needs.concept.outputs.nog != 'true') }}"), f);
 });
+
+test("een wijziging aan de controle van de webapp of de app zelf start die controle wel, een aan een andere niet", () => {
+  for (const zelf of ["webapp.yml", "android.yml"]) {
+    const tekst = fs.readFileSync(`.github/workflows/${zelf}`, "utf8"), patroon = tekst.match(/^ {6}- "\.github\/workflows\/(\[\w-\w\])\*\.yml"/m)?.[1]; assert.ok(patroon, zelf);
+    assert.doesNotMatch(zelf, new RegExp(`^${patroon}`)); assert.match("ci.yml", new RegExp(`^${patroon}`));
+  }
+});
