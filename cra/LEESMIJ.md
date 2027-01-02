@@ -43,7 +43,8 @@ Deze map is openbaar. Een zwakke plek die nog open is hoort hier niet in, ook ni
 ## Als de maker klaar is om te tekenen
 
 1. Vul in `product.mjs` de naam, het adres en het KvK-nummer in, en wie er tekent.
-2. Zet `GEKOZEN` in `web/shared/cra.js` op `true` als de termijn vaststaat. De datum staat dan op de site en in de app bij Servers.
+2. De termijn staat vast (keuze van Rene, 30-12-2026): tot het eind van het vijfde jaar na de uitgave, en elk jaar komt er een jaar bij. De datum staat op de site en in de app bij
+   Servers. Anders kiezen kan in `web/shared/cra.js`, maar een datum die eenmaal beloofd is, wordt nooit korter.
 3. Zet bij elke vraag in `vragen.mjs` het antwoord van de jurist (`antwoord`).
 4. Teken de verklaring uit het dossier, en zet `VERKLARING` in `web/shared/cra.js`. Pas daarna mag er een CE-markering op de site of in de app.
 5. Bewaar de getekende verklaring en het dossier van die versie zelf ook, minstens tien jaar. Uitgaven op GitHub worden nooit verwijderd.

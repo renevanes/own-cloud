@@ -1,5 +1,4 @@
 import { test, expect } from "@playwright/test";
-import { GEKOZEN } from "../../web/shared/cra.js";
 test.use({ serviceWorkers: "block", viewport: { width: 390, height: 780 } });
 
 test("bij Software staat of de versie echt is, wie dat naging, en wat je doet als er een is tegengehouden", async ({ page, request }) => {
@@ -7,7 +6,7 @@ test("bij Software staat of de versie echt is, wie dat naging, en wat je doet al
   const nu = Date.now(), server = (id: string, kind: string, place: string, extra = {}) => ({ id, status: "ready", kind, provider: "x", place, country: "NL", monthly_cost: 5, lastContact: nu, lag: 0, ...extra });
   const nodes = [server("a", "data", "Scaleway Amsterdam", { isSelf: true, isLeader: true }), server("f", "data", "UpCloud Frankfurt"), server("h", "witness", "Hetzner Helsinki", { lag: null })];
   const echt = (door = "sleutel", zelf = true) => ({ door, at: zelf ? nu - 60_000 : null, gemaakt: nu - 3600_000, sleutel: door === "sleutel" ? "0123456789abcdef" : null, commit: "c0ffee".padEnd(40, "0"), zelf });
-  const update: any = { current: "1.300", latest: { version: "1.300" }, available: null, window: [0, 24], mode: "auto", failed: null, running: null, teruggegaan: null, wacht: null, checkError: null, rustig: false, terug: [], stil: [],
+  const update: any = { current: "1.300", uitgave: "2026-12-30", latest: { version: "1.300" }, available: null, window: [0, 24], mode: "auto", failed: null, running: null, teruggegaan: null, wacht: null, checkError: null, rustig: false, terug: [], stil: [],
     nodes: { a: { version: "1.300", updater: true, echt: echt() }, f: { version: "1.300", updater: true, echt: echt("github") }, h: { version: "1.300", updater: true, echt: null } }, echt: { eigen: false, onecht: null } };
   await page.route("**/api/cluster/status", (r) => r.fulfill({ json: { enabled: true, self: "a", leader: "a", lastSeq: 1, monthlyCost: 5, policy: {}, stores: [], jobs: [], events: [], dns: [], update, nodes } }));
   const gevraagd: any[] = [];
@@ -17,8 +16,8 @@ test("bij Software staat of de versie echt is, wie dat naging, en wat je doet al
 
   await expect(vak).toContainText("Deze versie is echt"); await expect(vak).toContainText("Dat staat vast bij 2 van de 3 servers");
   Object.assign(update.nodes.h, { echt: echt("sleutel", false) }); await expect(vak).toContainText("Al je servers zijn nagekeken", { timeout: 8000 });
-  // Naar de openbare pagina over veiligheid en updates. Tot wanneer er updates komen staat er pas als de maker dat heeft vastgesteld (web/shared/cra.js).
-  await expect(page.locator("#updateBox a", { hasText: "Veiligheid en updates" })).toHaveAttribute("href", /\/own-cloud\/veiligheid\.html$/); await expect(page.locator("#updateBox")).toContainText(GEKOZEN ? "in elk geval tot en met" : "Versie 1.300");
+  // Naar de openbare pagina over veiligheid en updates. De datum telt vanaf de dag van de versie zelf (web/shared/cra.js), niet vanaf vandaag.
+  await expect(page.locator("#updateBox a", { hasText: "Veiligheid en updates" })).toHaveAttribute("href", /\/own-cloud\/veiligheid\.html$/); await expect(page.locator("#updateBox")).toContainText("in elk geval tot en met december 2031");
   if (process.env.SCHERM) await page.screenshot({ path: `${process.env.SCHERM}/software.png` });
   const venster = page.locator("#echtDlg"); await vak.locator("button").click(); await expect(venster).toBeVisible();
   await expect(venster.locator("li")).toHaveCount(3); await expect(venster.locator("li", { hasText: "Frankfurt" })).toContainText("Zelf nagekeken"); await expect(venster.locator("li", { hasText: "Helsinki" })).toContainText("Begonnen met een versie die je cloud had nagekeken");

@@ -23,8 +23,8 @@ export async function uitslagen({ vraag, v, run, sha }) {
 
   const nummers = [];
   if (vorigeUitgave) for (const c of (await vraag(`compare/${encodeURIComponent(vorigeUitgave.tag_name)}...${sha}`)).commits) {
-    const m = /\(#(\d+)\)$/.exec(c.commit.message.split("\n")[0].trim());
-    if (m) nummers.push(Number(m[1]));
+    const eerste = c.commit.message.split("\n")[0].trim(), m = /\(#(\d+)\)$/.exec(eerste) ?? /^Merge pull request #(\d+) from /.exec(eerste);
+    if (m && !nummers.includes(Number(m[1]))) nummers.push(Number(m[1]));
   }
   const voorstellen = [];
   for (const nummer of nummers.slice(-HOOGUIT)) {
