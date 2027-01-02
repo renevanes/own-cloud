@@ -64,7 +64,7 @@ interface ListRow { id: number; date: number; returned: number; snoozed_until: n
 /** Eén bladzijde uit één postvak; `top` is teruggekomen mail, die altijd bovenaan de inbox staat. */
 async function messagesOf(vak: Hier, query: ListQuery, limit: number, ik: number): Promise<{ top: ListRow[]; rest: ListRow[] }> {
   const { folder, q, label, starred, before } = query, me = vak.postvak, hier = hierSql(vak);
-  if (folder === "snoozed" && !q) return { top: [], rest: db.prepare(lijstSql(me, kiesNummers(me, "SELECT message_id FROM mail_snooze WHERE returned IS NULL", `messages.folder = 'archive' AND ${hierSql(vak, "messages.id")}`), "ORDER BY snoozed_until, k.id LIMIT ?")).all(limit) as ListRow[] };
+  if (folder === "snoozed" && !q) return { top: [], rest: db.prepare(lijstSql(me, kiesNummers(me, "SELECT message_id FROM mail_snooze WHERE returned IS NULL", `messages.folder='archive' AND ${hierSql(vak, "messages.id")}`), "ORDER BY snoozed_until, k.id LIMIT ?")).all(limit) as ListRow[] };
   const where: string[] = ["user_id = ?", ...(vak.los ? [hier] : [])];
   const params: unknown[] = [me];
   if (q) {
