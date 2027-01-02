@@ -1,2 +1,0 @@
-De lijst met mail opent sneller, en de rest van je cloud hapert niet meer even als je een map met lange mails opent.
-# plek #mail

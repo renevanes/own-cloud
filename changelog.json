@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.420",
+    "date": "2027-01-02",
+    "changes": [
+      "Bij Beoordeling staat het laatste nieuws over aanbieders: kleine datalekken bij OVHcloud, Google, Akamai en Backblaze, en storingen bij OVHcloud, UpCloud, Scaleway en OUTSCALE.",
+      "Kies je een kleiner pakket, dan gaat de server die je niet meer nodig hebt ook weg als je cloud op dat moment even niet antwoordt. Hij bleef dan soms draaien.",
+      "De lijst met mail opent sneller, en de rest van je cloud hapert niet meer even als je een map met lange mails opent."
+    ],
+    "plek": [
+      "#instellingen/beoordeling",
+      null,
+      "#mail"
+    ]
+  },
+  {
     "version": "1.419",
     "date": "2027-01-02",
     "changes": [
