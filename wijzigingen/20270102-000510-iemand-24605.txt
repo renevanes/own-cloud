@@ -1,0 +1,1 @@
+Kies je een kleiner pakket, dan gaat de server die je niet meer nodig hebt ook weg als je cloud op dat moment even niet antwoordt. Hij bleef dan soms draaien.
