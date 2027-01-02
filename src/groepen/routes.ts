@@ -1,4 +1,4 @@
-/** Groepen maken en beheren (/api/groepen). Een lid maakt een groep tot de eigenaar dat uitzet; daarna kiest een beheerder van de groep de leden. Adres, mail van buiten en weghalen blijven bij de eigenaar. */
+/** Groepen maken en beheren (/api/groepen). Een lid maakt een groep tot de eigenaar dat uitzet; daarna kiest een beheerder van de groep de leden. Over de mensen erin beslist hij pas als de eigenaar dat aanzet (groepBeslist). Adres, mail van buiten en weghalen blijven bij de eigenaar. */
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { requireAuth, requireOwner, uid } from "../auth.js";
 import { integer, list, object, string } from "../apiContract.js";
@@ -14,7 +14,8 @@ import { OWNER_ID, adresFout, deleteUserData, getUser, listUsers, mailDomain, us
 import { deelMetGroep, delingenVan, zetGroepsleden, zetPostvak } from "./delen.js";
 import { omgevingen, plaatsNieuw } from "../omgevingen/index.js";
 import { groepMetRechten } from "../rechten/stand.js";
-import { alleGroepen, beheertGroep, groep, groepenVan, isGroepslid, ledenVan, type Groep } from "./index.js";
+import { alleGroepen, beheertGroep, beslistSleutel, groep, groepBeslist, groepenVan, isGroepslid, ledenVan, type Groep } from "./index.js";
+import { oudersVan, regelsVan } from "../gezin/stil.js";
 import { GROEPEN_LID_FEATURE, magGroepMaken } from "./maken.js";
 import { getFile } from "../bestanden/basis.js";
 import type { SharedKind } from "../delen/toegang.js";
@@ -63,6 +64,14 @@ function magLeden(id: number, me: number, wil: Lid[]) {
   const heet = (l: Lid) => `${l.id}:${!!l.beheer}`, had = new Set(ledenVan(id).map(heet)), straks = new Set(wil.map(heet));
   if (had.size !== straks.size || [...straks].some((l) => !had.has(l))) throw fail("Aan deze groep hangen rechten. Alleen de eigenaar van de cloud verandert wie erin zit.", 403);
 }
+/** Wie een gezin beheert telt als ouder van wie erin zit. Een kind met afspraken komt daarom alleen door een eigen ouder of de eigenaar in nog een gezin. */
+function magKind(g: Groep, me: number, soort: string, wil: Lid[]) {
+  if (me === OWNER_ID || soort !== "gezin" || !groepBeslist(g.id)) return;
+  const had = g.soort === "gezin" ? ledenVan(g.id).filter((l) => !l.beheer).map((l) => l.id) : [];
+  if (wil.some((l) => !l.beheer && !had.includes(l.id) && regelsVan(l.id) && !oudersVan(l.id).includes(me))) throw fail("Dit kind heeft afspraken met zijn ouders. Alleen een ouder of de eigenaar van de cloud zet het in nog een gezin.", 403);
+}
+/** Een ander programma dat met deze cloud inlogt, geeft iemand soms rechten op de naam van een groep (src/inloggen/programmas.ts). */
+const naamTelt = (id: number) => groepBeslist(id) && !!db.prepare("SELECT 1 FROM oidc_programmas WHERE aan = 1 LIMIT 1").get();
 const geldigeNaam = (s: string) => { const n = s.replace(/[\u0000-\u001f\u007f]/g, " ").trim(); if (!n) throw fail("Geef de groep een naam"); return n; };
 
 /** Zet de groep neer, met wat ervan zelf is. `leden` zijn al nagekeken. */
@@ -93,7 +102,7 @@ export function groepRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAuth);
 
   const toon = (g: Groep, me: number) => ({
-    id: g.id, naam: g.naam, soort: g.soort, adres: g.adres && `${g.adres}@${mailDomain()}`, lid: isGroepslid(g.id, me), beheer: beheertGroep(g.id, me), open: isOpen(g.id), ...(groepMetRechten(g.id) ? { rechten: true } : {}),
+    id: g.id, naam: g.naam, soort: g.soort, adres: g.adres && `${g.adres}@${mailDomain()}`, lid: isGroepslid(g.id, me), beheer: beheertGroep(g.id, me), open: isOpen(g.id), beslist: groepBeslist(g.id), ...(groepMetRechten(g.id) ? { rechten: true } : {}),
     leden: ledenVan(g.id).map((l) => ({ ...l, naam: getUser(l.id)?.name ?? "Onbekend" })), delen: eigenVan(g.id),
     post: g.adres ? { ...postVan(g.id), mailen: magNaarGroep(g.id, me) } : null,
   });
@@ -130,19 +139,26 @@ export function groepRoutes(app: FastifyInstance) {
       const zelf = wie.find((l) => l.id === me);
       if (zelf) zelf.beheer = true; else wie = geldigeLeden([...wie, { id: me, beheer: true }]);
     }
-    const id = maakGroep({ naam, soort: b.soort, adres, leden: wie, delen: b.delen, post: b.post });
+    const id = db.transaction(() => {
+      const nieuw = maakGroep({ naam, soort: b.soort, adres, leden: wie, delen: b.delen, post: b.post });
+      if (me !== OWNER_ID) setSetting(beslistSleutel(nieuw), "0");
+      return nieuw;
+    })();
     if (isGroepslid(id, me)) plaatsNieuw(req, me, "groep", id);
     welkom(id, [], me);
     return { id, ...stand(me) };
   });
 
   /** Alleen wat je meestuurt verandert. `delen` maakt iets erbij; weghalen kan alleen met de hele groep. Een adres geeft alleen de eigenaar, en alleen die zet het open voor mail van buiten. */
-  app.patch<{ Params: { id: string }; Body: { naam?: string; soort?: string; adres?: string; leden?: Lid[]; delen?: Deel[]; open?: boolean; post?: Partial<Post> } }>("/api/groepen/:id", {
-    schema: { body: object({ open: { type: "boolean" }, naam: string(60), soort: { type: "string", enum: SOORTEN }, adres: string(320), leden, delen, post }) },
+  app.patch<{ Params: { id: string }; Body: { naam?: string; soort?: string; adres?: string; leden?: Lid[]; delen?: Deel[]; open?: boolean; beslist?: boolean; post?: Partial<Post> } }>("/api/groepen/:id", {
+    schema: { body: object({ open: { type: "boolean" }, beslist: { type: "boolean" }, naam: string(60), soort: { type: "string", enum: SOORTEN }, adres: string(320), leden, delen, post }) },
   }, async (req) => {
     const g = zoek(req, "beheer"), b = req.body, me = uid(req), had = ledenVan(g.id).map((l) => l.id);
     if (b.adres !== undefined && me !== OWNER_ID) throw fail("Alleen de eigenaar van de cloud geeft een groep een adres", 403);
+    if (b.beslist !== undefined && me !== OWNER_ID) throw fail("Alleen de eigenaar van de cloud kiest of een beheerder over de leden beslist", 403);
     if (b.leden) magLeden(g.id, me, b.leden);
+    if (b.leden || b.soort) magKind(g, me, b.soort ?? g.soort, b.leden ?? ledenVan(g.id));
+    if (b.naam !== undefined && me !== OWNER_ID && naamTelt(g.id) && geldigeNaam(b.naam) !== g.naam) throw fail("Een ander programma dat bij deze cloud hoort, kijkt naar de naam van deze groep. Alleen de eigenaar van de cloud verandert die.", 403);
     if (b.adres !== undefined && g.adres) throw fail("Deze groep heeft al een adres");
     if (b.post && !g.adres && b.adres === undefined) throw fail("Deze groep heeft nog geen adres");
     if (b.post?.van === "iedereen" && me !== OWNER_ID && postVan(g.id).van !== "iedereen") throw fail("Alleen de eigenaar van de cloud zet een groep open voor mail van buiten", 403);
@@ -167,6 +183,7 @@ export function groepRoutes(app: FastifyInstance) {
       if (b.adres !== undefined || b.post) zetPost(g.id, b.post ?? {}, b.adres === undefined ? undefined : NIEUW);
       if (b.leden) zetGroepsleden(g.id, geldigeLeden(b.leden, had));
       if (b.delen) zetDelen(g.id, b.delen);
+      if (b.beslist !== undefined) setSetting(beslistSleutel(g.id), b.beslist ? "1" : "0");
       if (b.open !== undefined) setSetting(openSleutel(g.id), b.open ? "1" : "");
     })();
     if (b.leden) welkom(g.id, had, me);
@@ -177,7 +194,7 @@ export function groepRoutes(app: FastifyInstance) {
   app.post<{ Params: { id: string }; Body: { id: number } }>("/api/groepen/:id/leden", { schema: { body: object({ id: integer(1) }, ["id"]) } }, async (req) => {
     const me = uid(req), nr = Number(req.params.id), g = zoek(req, Number.isInteger(nr) && groep(nr) && isOpen(nr) && isGroepslid(nr, me) ? "lid" : "beheer"), had = ledenVan(g.id);
     if (had.some((l) => l.id === req.body.id)) throw fail("Deze persoon zit al in de groep", 409);
-    magLeden(g.id, me, [...had, { id: req.body.id }]);
+    magLeden(g.id, me, [...had, { id: req.body.id }]); magKind(g, me, g.soort, [...had, { id: req.body.id }]);
     zetGroepsleden(g.id, geldigeLeden([...had, { id: req.body.id }], had.map((l) => l.id)));
     welkom(g.id, had.map((l) => l.id), me);
     return stand(me);
@@ -190,7 +207,7 @@ export function groepRoutes(app: FastifyInstance) {
     const g = zoek(req, "beheer");
     if (req.body.confirm.trim().toLowerCase() !== g.naam.toLowerCase()) throw fail(`Typ ter bevestiging de naam ${g.naam}`);
     if (accountVast(g.id)) throw fail("Van deze groep ligt nog iets vast tot een datum. Haal dat slot er eerst af bij Bewaartermijnen; dat kan wie de groep beheert.", 409);
-    deleteUserData(g.id); setSetting(openSleutel(g.id), "");
+    deleteUserData(g.id); for (const s of [openSleutel(g.id), beslistSleutel(g.id)]) setSetting(s, "");
     db.prepare("UPDATE users SET status='removed', localpart=NULL, name='', session_gen=session_gen+1, updated=? WHERE id=?").run(Date.now(), g.id);
     return stand(uid(req));
   });

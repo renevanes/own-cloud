@@ -34,5 +34,11 @@ test("de eigenaar maakt een groep op de telefoon; een lid opent de map en deelt 
   await dlg.locator("button.primary").click(); await expect(dlg).toHaveCount(0); await expect(root).toContainText("Club"); await foto(page, "groep-lid");
   await root.locator("[data-open]").filter({ hasText: "Club" }).click(); await expect(dlg.locator('[data-act="wijzig"]')).toHaveCount(1); await expect(dlg.locator('[data-act="weg"]')).toHaveCount(0); await expect(dlg.locator('[data-act="post"]')).toHaveCount(0);
   await dlg.getByRole("button", { name: "Sluiten" }).click(); await vensterDicht(page);
+  // Over de leden beslist Tim pas als de eigenaar dat aanzet.
+  await root.locator("[data-open]").filter({ hasText: "Club" }).click(); await expect(dlg).toContainText("beslis je hier niet"); await expect(dlg.locator('[data-act="regels"]')).toHaveCount(0); await foto(page, "groep-van-lid");
+  await dlg.getByRole("button", { name: "Sluiten" }).click(); await vensterDicht(page);
+  await context.clearCookies(); await login(page, "owner", "browser-test-password"); await page.goto("/#instellingen/groepen"); await root.locator("[data-open]").filter({ hasText: "Club" }).click();
+  await expect(dlg.locator('[data-act="regels"]')).toHaveCount(0); await dlg.locator('[data-act="wijzig"]').click(); await expect(dlg.locator('[name="beslist"]')).not.toBeChecked(); await dlg.locator('[name="beslist"]').check(); await foto(page, "groep-beslist");
+  await dlg.locator("button.primary").click(); await expect(dlg).toHaveCount(0); await root.locator("[data-open]").filter({ hasText: "Club" }).click(); await expect(dlg.locator('[data-act="regels"]')).toHaveCount(1);
   expect(errors).toEqual([]);
 });

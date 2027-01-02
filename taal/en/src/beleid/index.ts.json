@@ -1,5 +1,6 @@
 {
  "Instelling {0} kan niet of bestaat al": "Setting {0} isn't possible or already exists",
+ "In deze groep beslist de beheerder niet over de leden. De eigenaar van de cloud zet dat aan bij Groep wijzigen.": "In this group the manager does not decide on the members. The owner of the cloud turns that on under Edit group.",
  "De standaard van {0} past niet": "The default of {0} doesn't fit",
  "Deze instelling bestaat niet of kan dit niet zijn": "This setting doesn't exist or can't have this value",
  "De tweede inlogstap is voor iedereen verplicht.": "The second login step is required for everyone.",

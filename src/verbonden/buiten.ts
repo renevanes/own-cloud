@@ -56,7 +56,7 @@ export async function ocmRoutes(app: FastifyInstance) {
     return reply.code(code).send({ error: code >= 500 && !f.erbij ? "Er ging iets mis" : f.message, ...f.erbij });
   });
   app.addHook("onSend", async (_req, reply, payload) => { reply.header("Cache-Control", "no-store"); return payload; });
-  app.addHook("preHandler", async (req) => { if (req.method === "POST") { const d = dicht(); if (d || !runtime.isLeader()) throw nee(503, d ?? "Probeer het zo opnieuw"); } });
+  app.addHook("preHandler", async (req) => { if (req.method === "POST") { const d = dicht(); if (d || !runtime.isLeader()) throw nee(503, d ?? "Probeer het zo opnieuw"); if (!req.body) throw nee(400, "Dit verzoek klopt niet"); } });
 
   // ───────── Wie wij zijn ─────────
 

@@ -154,6 +154,7 @@ export function accountSecurityRoutes(app: FastifyInstance) {
     if (!confirm(id, req.body)) return reply.code(400).send({ error: "Controleer je wachtwoord en tweede inlogcode" });
     const codes = Array.from({ length: 10 }, () => crypto.randomBytes(8).toString("hex"));
     db.prepare("UPDATE user_mfa SET recovery = ?, updated = ? WHERE user_id = ?").run(JSON.stringify(codes.map(hash)), Date.now(), id);
+    log(req, "herstelcodes");
     return { ok: true, recoveryCodes: codes };
   });
   app.post<{ Body: { password: string; code?: string; label: string; scopes: string[] } }>("/api/security/credentials", {

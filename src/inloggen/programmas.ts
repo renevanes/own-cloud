@@ -10,7 +10,7 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import { requireAuth, requireOwner, uid } from "../auth.js";
 import { integer, list, object, string } from "../apiContract.js";
 import { db, getSetting, setSetting } from "../db.js";
-import { groepenVan } from "../groepen/index.js";
+import { groepBeslist, groepenVan } from "../groepen/index.js";
 import { visitorKey } from "../net.js";
 import { schrijf } from "../rollen/logboek.js";
 import { strafpunt } from "../security/blokkade.js";
@@ -46,10 +46,10 @@ function onderteken(inhoud: object) {
   return `${data}.${crypto.sign("sha256", Buffer.from(data), prive).toString("base64url")}`;
 }
 
-/** Wat een programma over iemand hoort. Het nummer blijft hetzelfde als iemand een andere naam of een ander adres krijgt. */
+/** Wat een programma over iemand hoort. Een programma kan rechten geven op de naam van een groep, dus een groep die een lid zelf maakte staat er niet bij. Het nummer blijft hetzelfde als iemand een andere naam of een ander adres krijgt. */
 function gegevens(wie: number, bereik: string[]) {
   const u = getUser(wie)!;
-  return { sub: `u${wie}`, ...(bereik.includes("profile") ? { name: u.name, preferred_username: u.localpart } : {}), ...(bereik.includes("email") ? { email: u.address, email_verified: true } : {}), ...(bereik.includes("groups") ? { groups: groepenVan(wie).map((g) => g.naam) } : {}) };
+  return { sub: `u${wie}`, ...(bereik.includes("profile") ? { name: u.name, preferred_username: u.localpart } : {}), ...(bereik.includes("email") ? { email: u.address, email_verified: true } : {}), ...(bereik.includes("groups") ? { groups: groepenVan(wie).filter((g) => groepBeslist(g.id)).map((g) => g.naam) } : {}) };
 }
 
 interface Vraag { p: string; terug: string; state?: string; nonce?: string; uitdaging?: string; bereik: string[]; tot: number }

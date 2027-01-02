@@ -17,7 +17,7 @@ import { object, string } from "../apiContract.js";
 import { db, getSetting, setSetting } from "../db.js";
 import { vertaalBericht } from "../taal/berichten.js";
 import { taalVan } from "../taal/index.js";
-import { beheertGroep, groep, groepenVan } from "../groepen/index.js";
+import { beheertGroep, groep, groepBeslist, groepenVan } from "../groepen/index.js";
 import { eenmaal } from "../momentopname.js";
 import { rechtVoor } from "../rechten/stand.js";
 
@@ -60,7 +60,7 @@ export function zetEigen(userId: number, id: string, waarde: Waarde | null) {
 export function geldt(id: string, userId: number): Geldt {
   const i = instellingen.get(id);
   if (!i) throw new Error(`Instelling ${id} is niet aangemeld`);
-  const dienst = regel("dienst", i), cloud = regel("cloud", i), groepen = eenmaal(`groepen:${userId}`, () => (groep(userId) ? [{ id: userId }] : groepenVan(userId))).flatMap((g) => regel(`groep:${g.id}`, i) ?? []);
+  const dienst = regel("dienst", i), cloud = regel("cloud", i), groepen = eenmaal(`groepen:${userId}`, () => (groep(userId) ? [{ id: userId }] : groepenVan(userId)).filter((g) => groepBeslist(g.id))).flatMap((g) => regel(`groep:${g.id}`, i) ?? []);
   const samen = (l: Regel[]) => l.map((r) => r.waarde).reduce((a, b) => (i.strengst ? i.strengst(a, b) : a));
   const eis = groepen.filter((r) => r.stand === "verplicht"), recht = i.recht ? rechtVoor(userId, id) : undefined;
   if (dienst?.stand === "verplicht") return { waarde: dienst.waarde, stand: "verplicht", laag: "dienst" };
@@ -130,6 +130,7 @@ export function beleidRoutes(app: FastifyInstance) {
     const id = Number((req.params as { id: string }).id);
     if (!Number.isInteger(id) || !groep(id)) throw Object.assign(new Error("Deze groep bestaat niet meer"), { statusCode: 404 });
     if (!beheertGroep(id, uid(req))) throw Object.assign(new Error("Alleen een beheerder van de groep kan dit"), { statusCode: 403 });
+    if (!groepBeslist(id)) throw Object.assign(new Error("In deze groep beslist de beheerder niet over de leden. De eigenaar van de cloud zet dat aan bij Groep wijzigen."), { statusCode: 403 });
     return id;
   };
   const groepStand = (req: FastifyRequest, id: number) => { const van = beleidVan(`groep:${id}`); return { instellingen: cloud(req).instellingen.filter((i) => !i.alleenCloud).map((i) => ({ ...i, groep: van[i.id] ?? null })) }; };

@@ -2,7 +2,7 @@
 import { OWNER_ID, getUser } from "../users.js";
 import { db } from "../db.js";
 import { utcToWall } from "../calendar/recurrence.js";
-import { groepenVan, ledenVan } from "../groepen/index.js";
+import { groepBeslist, groepenVan, ledenVan } from "../groepen/index.js";
 
 /** De afspraken van dit kind, of null als iemand vrij is. Zonder ouders kan niemand iets goedkeuren, dus dan gelden ze ook niet. */
 export function regelsVan(id: number): Regels | null {
@@ -18,10 +18,12 @@ export function kindStil(id: number, at: number, tz = "Europe/Amsterdam"): boole
 }
 
 export interface Regels { user_id: number; niveau: Niveau; mail: "goed" | "iedereen"; buiten: "vragen" | "mag"; stil_aan: number; stil_van: string; stil_tot: string; geboren: string | null }
+/** Gezinnen die tellen voor afspraken met een kind: van de eigenaar van de cloud, of die hij liet meetellen. */
+export const gezinnenMetGezag = (wie: number) => groepenVan(wie).filter((g) => g.soort === "gezin" && groepBeslist(g.id));
 /** De ouders van iemand: wie het gezin beheert waar die persoon gewoon lid van is. */
-export const oudersVan = (kind: number) => [...new Set(groepenVan(kind).filter((g) => g.soort === "gezin").flatMap((g) => { const l = ledenVan(g.id); return l.find((x) => x.id === kind)?.beheer ? [] : l.filter((x) => x.beheer && getUser(x.id)?.status === "active").map((x) => x.id); }))];
+export const oudersVan = (kind: number) => [...new Set(gezinnenMetGezag(kind).flatMap((g) => { const l = ledenVan(g.id); return l.find((x) => x.id === kind)?.beheer ? [] : l.filter((x) => x.beheer && getUser(x.id)?.status === "active").map((x) => x.id); }))];
 /** Is deze persoon ouder van een kind met afspraken? Dan mag die ook bij de toestellen van dat kind (src/toestellen). */
-export const heeftKinderen = (id: number) => groepenVan(id).some((g) => { const l = g.soort === "gezin" ? ledenVan(g.id) : []; return l.some((x) => x.id === id && x.beheer) && l.some((x) => !x.beheer && regelsVan(x.id)); });
+export const heeftKinderen = (id: number) => gezinnenMetGezag(id).some((g) => { const l = ledenVan(g.id); return l.some((x) => x.id === id && x.beheer) && l.some((x) => !x.beheer && regelsVan(x.id)); });
 
 export type Niveau = keyof typeof NIVEAUS;
 

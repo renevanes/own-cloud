@@ -42,6 +42,7 @@ import { bestelRonde } from "./bestellen/opslag.js";
 import { geheimRonde } from "./geheimlink/opslag.js";
 import { tekenRonde } from "./tekenen/klaar.js";
 import { startGdrive } from "./gdrive/routes.js";
+import { eerderRonde } from "./groepen/eerder.js";
 import { aanleverRonde } from "./geld/aanleveren.js";
 import { betaalRonde } from "./geld/betaallink.js";
 import { geldRonde } from "./geld/index.js";
@@ -118,6 +119,7 @@ export function vasteRondes(app: FastifyInstance) {
   elke(app, MIN, "geheimen met een link", () => geheimRonde()); elke(app, MIN, "ineens veel", () => ineensRonde());
   elke(app, MIN, "archief", async () => { await terugRonde(); await zwaarRonde("kleinefotos", () => beeldRonde()); }); elke(app, UUR, "regels voor het archief", () => regelRonde());
   elke(app, MIN, "agenda volgen", () => volgRonde());
+  elke(app, MIN, "eerder gemaakte groepen", () => eerderRonde());
   elke(app, 5 * MIN, "boekhouden", () => drainBoekhouden());
   elke(app, 5 * MIN, "centraal logboek", () => werkRonde());
   elke(app, UUR, "aanmeldingen", () => houdAangemeld());
