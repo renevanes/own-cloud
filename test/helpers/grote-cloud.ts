@@ -20,9 +20,11 @@ export async function vulGroot({ db, agenda, mails, nu, dataDir }: Groot) {
     const zet = db.prepare(`INSERT INTO ${tabel} (${nodig.map((k) => k.name).join(",")}) VALUES (${nodig.map(() => "?").join(",")})`);
     db.transaction(() => { for (let i = 0; i < aantal; i++) { const r = rij(i); zet.run(...nodig.map((k) => (k.name in r ? r[k.name] : k.name === "user_id" ? 1 : k.type === "INTEGER" ? nu : `${tabel}-${i}`))); } })();
   }
+  // Een mail van een bedrijf is al gauw 20 tot 120 kB. Alleen de nieuwste zijn hier zo groot: die staan op het scherm, en zo blijft de proef klein.
+  const NIEUW = 1000, blok = zin(7, 400), opmaak = (i: number) => `<p>${i}</p>${`<td style="padding:0">${blok}</td>`.repeat(6 + (i * 7) % 30)}`;
   const deel = (n: number) => Math.max(20, Math.round(mails * n)), mini = dataDir ? await miniatuur(dataDir) : [];
   vul("messages", mails, (i) => ({ message_id: `<${i}@x.test>`, thread_key: `t${i >> 1}`, folder: i % 9 === 0 ? "sent" : i % 4 ? "archive" : "inbox", labels: i % 6 ? "[]" : '["Werk"]', from_addr: `afzender${i % 3000}@elders${i % 400}.test`, from_name: `${w(i)} ${i % 3000}`,
-    to_addrs: '[{"address":"rene@groot.test","name":"Rene"}]', cc_addrs: "[]", subject: `${zin(i, 3)} ${i}`, snippet: zin(i, 12), body_text: zin(i, 60 + (i % 300)), body_html: i % 2 ? `<p>${zin(i, 900)}</p>` : null, date: nu - i * 30 * 60_000, is_read: Number(i > 50), is_starred: Number(i % 90 === 0), raw_path: `mail/raw/${i}.eml`, size: 9000 + (i % 5000), user_id: 1 }));
+    to_addrs: '[{"address":"rene@groot.test","name":"Rene"}]', cc_addrs: "[]", subject: `${zin(i, 3)} ${i}`, snippet: zin(i, 12), body_text: zin(i, 60 + (i % 300)), body_html: i < NIEUW && i % 5 < 3 ? opmaak(i) : i % 2 ? `<p>${zin(i, 900)}</p>` : null, date: nu - i * 30 * 60_000, is_read: Number(i > 50), is_starred: Number(i % 90 === 0), raw_path: `mail/raw/${i}.eml`, size: 9000 + (i % 5000), user_id: 1 }));
   vul("attachments", deel(0.3), (i) => ({ message_id: i * 3 + 1, filename: `${w(i)}-${i}.pdf`, mime: "application/pdf", size: 60_000 + i, path: `mail/attachments/${i}` }));
   vul("photos", deel(0.5), (i) => ({ sha256: `foto${i}`, filename: `IMG_${i}.jpg`, mime: "image/jpeg", size: 3e6, width: 4000, height: 3000, taken_at: nu - i * 3 * 3600e3, lat: i % 3 ? 50 + (i % 900) / 200 : null, lon: i % 3 ? 4 + (i % 700) / 200 : null, camera: "Telefoon", path: `photos/originals/${i}.jpg`, thumb_path: mini.length ? mini[i % mini.length] : null, added: nu, user_id: 1 }));
   const mappen = Math.round(deel(0.3) / 40);
