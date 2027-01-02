@@ -1,8 +1,10 @@
 package nl.eigencloud.core.gmail;
 
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -13,6 +15,7 @@ import java.util.Map;
 import java.util.Set;
 
 import nl.eigencloud.core.Json;
+import nl.eigencloud.core.Slot;
 
 /**
  * The phone's copy of Gmail: one row per message keyed by X-GM-MSGID (Gmail's id that stays the same in every
@@ -26,12 +29,18 @@ public final class GmailStore {
 
     final Sql db;
     public final File dir;
+    final Slot slot;
 
-    public GmailStore(Sql db, File dir) {
+    public GmailStore(Sql db, File dir) { this(db, dir, null); }
+
+    /** Met {@code slot}: de lijst en de bestanden gaan op slot; wat er nog open stond wordt omgezet. */
+    public GmailStore(Sql db, File dir, Slot slot) {
         this.db = db;
         this.dir = dir;
+        this.slot = slot;
         dir.mkdirs();
         migrate();
+        if (slot != null) zetOm();
     }
 
     private void migrate() {
@@ -88,16 +97,32 @@ public final class GmailStore {
 
     private synchronized List<Object[]> q(String sql, Object... args) { return db.query(sql, args); }
 
+    private String dicht(String naam, String v) { return slot == null ? v : slot.dicht(naam, v); }
+
+    private String open(String naam, String v) {
+        if (slot == null || v == null) return v;
+        String o = slot.open(naam, v);
+        return o == null ? "" : o;
+    }
+
+    private String dichtVast(String naam, String v) { return slot == null || v == null ? v : slot.dichtVast(naam, v); }
+
+    private String openVast(String naam, String v) {
+        if (slot == null || v == null) return v;
+        String o = slot.openVast(naam, v);
+        return o == null ? "" : o;
+    }
+
     // ───────── Key/value ─────────
 
     public String value(String k) {
         List<Object[]> r = q("SELECT v FROM kv WHERE k = ?", k);
-        return r.isEmpty() ? null : (String) r.get(0)[0];
+        return r.isEmpty() ? null : open("kv:" + k, (String) r.get(0)[0]);
     }
 
     public void put(String k, String v) {
         if (v == null) exec("DELETE FROM kv WHERE k = ?", k);
-        else exec("INSERT OR REPLACE INTO kv (k, v) VALUES (?, ?)", k, v);
+        else exec("INSERT OR REPLACE INTO kv (k, v) VALUES (?, ?)", k, dicht("kv:" + k, v));
     }
 
     public Map<String, Object> json(String k) {
@@ -128,31 +153,31 @@ public final class GmailStore {
     private static final String COLS = "id, thr, date, from_name, from_addr, to_text, cc_text, subject, snippet, size, seen, flagged, answered, draft, box, "
             + "msg_id, in_reply_to, refs, attach, body, pinned, modseq, reply_to";
 
-    private static Msg row(Object[] r) {
+    private Msg row(Object[] r) {
         Msg m = new Msg();
         m.id = (String) r[0];
-        m.thr = s(r[1]);
+        m.thr = openVast("thr", s(r[1]));
         m.date = l(r[2]);
-        m.fromName = s(r[3]);
-        m.fromAddr = s(r[4]);
-        m.to = s(r[5]);
-        m.cc = s(r[6]);
-        m.subject = s(r[7]);
-        m.snippet = s(r[8]);
+        m.fromName = open("from", s(r[3]));
+        m.fromAddr = open("fromAddr", s(r[4]));
+        m.to = open("to", s(r[5]));
+        m.cc = open("cc", s(r[6]));
+        m.subject = open("subject", s(r[7]));
+        m.snippet = open("snippet", s(r[8]));
         m.size = l(r[9]);
         m.seen = l(r[10]) != 0;
         m.flagged = l(r[11]) != 0;
         m.answered = l(r[12]) != 0;
         m.draft = l(r[13]) != 0;
         m.box = s(r[14]);
-        m.msgId = (String) r[15];
-        m.inReplyTo = (String) r[16];
-        m.refs = (String) r[17];
+        m.msgId = r[15] == null ? null : openVast("msg_id", (String) r[15]);
+        m.inReplyTo = r[16] == null ? null : open("in_reply_to", (String) r[16]);
+        m.refs = r[17] == null ? null : open("refs", (String) r[17]);
         m.attach = l(r[18]) != 0;
         m.body = (int) l(r[19]);
         m.pinned = l(r[20]) != 0;
         m.modseq = l(r[21]);
-        m.replyTo = (String) r[22];
+        m.replyTo = r[22] == null ? null : open("reply_to", (String) r[22]);
         return m;
     }
 
@@ -174,7 +199,8 @@ public final class GmailStore {
 
     public List<String> labels(String id) {
         List<String> out = new ArrayList<>();
-        for (Object[] r : q("SELECT label FROM lbl WHERE id = ? ORDER BY label", id)) out.add((String) r[0]);
+        for (Object[] r : q("SELECT label FROM lbl WHERE id = ?", id)) out.add(openVast("lbl", (String) r[0]));
+        Collections.sort(out);
         return out;
     }
 
@@ -187,17 +213,21 @@ public final class GmailStore {
         tx(() -> {
             if (m.snippet.isEmpty()) {
                 List<Object[]> old = q("SELECT snippet FROM msg WHERE id = ?", m.id);
-                if (!old.isEmpty()) m.snippet = s(old.get(0)[0]);
+                if (!old.isEmpty()) m.snippet = open("snippet", s(old.get(0)[0]));
             }
             if (exists(m.id)) {
                 exec("UPDATE msg SET thr=?, date=?, from_name=?, from_addr=?, to_text=?, cc_text=?, subject=?, snippet=CASE WHEN ? = '' THEN snippet ELSE ? END, "
                                 + "size=?, seen=?, flagged=?, answered=?, draft=?, box=?, msg_id=?, in_reply_to=?, refs=COALESCE(?, refs), attach=MAX(attach, ?), modseq=?, search=?, reply_to=COALESCE(?, reply_to) WHERE id=?",
-                        m.thr, m.date, m.fromName, m.fromAddr, m.to, m.cc, m.subject, m.snippet, m.snippet, m.size, b(m.seen), b(m.flagged), b(m.answered), b(m.draft),
-                        m.box, m.msgId, m.inReplyTo, m.refs, b(m.attach), m.modseq, searchText(m), m.replyTo, m.id);
+                        dichtVast("thr", m.thr), m.date, dicht("from", m.fromName), dicht("fromAddr", m.fromAddr), dicht("to", m.to), dicht("cc", m.cc), dicht("subject", m.subject),
+                        m.snippet, dicht("snippet", m.snippet), m.size, b(m.seen), b(m.flagged), b(m.answered), b(m.draft),
+                        m.box, dichtVast("msg_id", m.msgId), dicht("in_reply_to", m.inReplyTo), m.refs == null ? null : dicht("refs", m.refs), b(m.attach), m.modseq, dicht("search", searchText(m)),
+                        m.replyTo == null ? null : dicht("reply_to", m.replyTo), m.id);
             } else {
                 exec("INSERT INTO msg (" + COLS + ", search) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                        m.id, m.thr, m.date, m.fromName, m.fromAddr, m.to, m.cc, m.subject, m.snippet, m.size, b(m.seen), b(m.flagged), b(m.answered), b(m.draft),
-                        m.box, m.msgId, m.inReplyTo, m.refs, b(m.attach), 0L, 0L, m.modseq, m.replyTo, searchText(m));
+                        m.id, dichtVast("thr", m.thr), m.date, dicht("from", m.fromName), dicht("fromAddr", m.fromAddr), dicht("to", m.to), dicht("cc", m.cc), dicht("subject", m.subject),
+                        dicht("snippet", m.snippet), m.size, b(m.seen), b(m.flagged), b(m.answered), b(m.draft),
+                        m.box, dichtVast("msg_id", m.msgId), dicht("in_reply_to", m.inReplyTo), m.refs == null ? null : dicht("refs", m.refs), b(m.attach), 0L, 0L, m.modseq,
+                        m.replyTo == null ? null : dicht("reply_to", m.replyTo), dicht("search", searchText(m)));
             }
             setLabels(m.id, m.labels);
         });
@@ -213,7 +243,7 @@ public final class GmailStore {
 
     private void setLabels(String id, Set<String> labels) {
         exec("DELETE FROM lbl WHERE id = ?", id);
-        for (String lb : labels) exec("INSERT OR IGNORE INTO lbl (label, id) VALUES (?, ?)", lb, id);
+        for (String lb : labels) exec("INSERT OR IGNORE INTO lbl (label, id) VALUES (?, ?)", dichtVast("lbl", lb), id);
     }
 
     public void setFlag(String id, String column, boolean v) {
@@ -221,9 +251,11 @@ public final class GmailStore {
         exec("UPDATE msg SET " + column + " = ? WHERE id = ?", b(v), id);
     }
 
-    public void addLabel(String id, String label) { exec("INSERT OR IGNORE INTO lbl (label, id) VALUES (?, ?)", label, id); }
+    public void addLabel(String id, String label) { exec("INSERT OR IGNORE INTO lbl (label, id) VALUES (?, ?)", dichtVast("lbl", label), id); }
 
-    public void removeLabel(String id, String label) { exec("DELETE FROM lbl WHERE label = ? AND id = ?", label, id); }
+    public void removeLabel(String id, String label) {
+        exec("DELETE FROM lbl WHERE id = ? AND (label = ? OR label = ?)", id, label, dichtVast("lbl", label));
+    }
 
     public void setBox(String id, String box) { exec("UPDATE msg SET box = ? WHERE id = ?", box, id); }
 
@@ -231,7 +263,7 @@ public final class GmailStore {
         Msg m = get(id);
         if (m == null) return;
         m.snippet = snippet;
-        exec("UPDATE msg SET snippet = ?, search = ? WHERE id = ?", snippet, searchText(m), id);
+        exec("UPDATE msg SET snippet = ?, search = ? WHERE id = ?", dicht("snippet", snippet), dicht("search", searchText(m)), id);
     }
 
     /** Removes a message completely (Gmail deleted it): rows, queued changes and files. */
@@ -370,8 +402,8 @@ public final class GmailStore {
             PartRow p = new PartRow();
             p.section = (String) r[0];
             p.type = s(r[1]);
-            p.name = s(r[2]);
-            p.cid = s(r[3]);
+            p.name = open("partName", s(r[2]));
+            p.cid = open("partCid", s(r[3]));
             p.size = l(r[4]);
             p.disposition = s(r[5]);
             p.encoding = s(r[6]);
@@ -408,16 +440,16 @@ public final class GmailStore {
             boolean attach = false;
             for (Mime.Part p : parts) {
                 exec("INSERT INTO part (id, section, type, name, cid, size, disp, encoding, charset, file) VALUES (?,?,?,?,?,?,?,?,?,?)",
-                        id, p.section, p.type, p.filename == null ? "" : p.filename, p.cid == null ? "" : p.cid, p.size,
+                        id, p.section, p.type, dicht("partName", p.filename == null ? "" : p.filename), dicht("partCid", p.cid == null ? "" : p.cid), p.size,
                         p.disposition == null ? "" : p.disposition, p.encoding == null ? "" : p.encoding, p.charset == null ? "" : p.charset, b(p.data != null));
                 if (!p.isBodyCandidate()) attach = true;
             }
             exec("UPDATE msg SET body = ?, attach = ? WHERE id = ?", (long) (full ? COMPLETE : PARTIAL), b(attach && hasRealAttachment(parts)), id);
             if (headers != null) {
                 String refs = headers.get("References");
-                if (refs != null) exec("UPDATE msg SET refs = ? WHERE id = ?", refs.replaceAll("\\s+", " ").trim(), id);
+                if (refs != null) exec("UPDATE msg SET refs = ? WHERE id = ?", dicht("refs", refs.replaceAll("\\s+", " ").trim()), id);
                 String rt = headers.get("Reply-To");
-                if (rt != null) exec("UPDATE msg SET reply_to = ? WHERE id = ?", Mime.formatList(Mime.parseAddresses(rt)), id);
+                if (rt != null) exec("UPDATE msg SET reply_to = ? WHERE id = ?", dicht("reply_to", Mime.formatList(Mime.parseAddresses(rt))), id);
             }
         });
     }
@@ -444,7 +476,13 @@ public final class GmailStore {
     public byte[] readPart(String id, String section) throws IOException {
         File f = partFile(id, section);
         if (!f.exists()) return null;
-        return java.nio.file.Files.readAllBytes(f.toPath());
+        return leesBestand(f);
+    }
+
+    public InputStream openPart(String id, String section) throws IOException {
+        File f = partFile(id, section);
+        if (!f.exists()) return null;
+        return openBestand(f);
     }
 
     /** Forgets the downloaded content (headers and snippet stay). */
@@ -456,13 +494,40 @@ public final class GmailStore {
         deleteDir(msgDir(id));
     }
 
-    static void writeFile(File f, byte[] data) throws IOException {
+    void writeFile(File f, byte[] data) throws IOException {
+        if (slot != null) { slot.schrijf(f, data); return; }
         File tmp = new File(f.getPath() + ".tmp");
         try (OutputStream o = new FileOutputStream(tmp)) { o.write(data); }
         if (!tmp.renameTo(f)) {
             f.delete();
             if (!tmp.renameTo(f)) throw new IOException("Kon " + f.getName() + " niet bewaren");
         }
+    }
+
+    byte[] leesBestand(File f) throws IOException {
+        if (slot != null) return slot.lees(f);
+        return java.nio.file.Files.readAllBytes(f.toPath());
+    }
+
+    public InputStream openBestand(File f) throws IOException {
+        if (slot != null) return slot.open(f);
+        return new FileInputStream(f);
+    }
+
+    public long lengte(File f) {
+        if (f == null || !f.exists()) return 0;
+        if (slot == null) return f.length();
+        try { return slot.lengte(f); } catch (IOException e) { return f.length(); }
+    }
+
+    public void schrijfBestand(File f, InputStream in) throws IOException {
+        if (slot != null) { slot.schrijf(f, in); return; }
+        File tmp = new File(f.getPath() + ".tmp");
+        try (OutputStream o = new FileOutputStream(tmp)) {
+            byte[] buf = new byte[64 * 1024];
+            for (int n; (n = in.read(buf)) > 0; ) o.write(buf, 0, n);
+        }
+        if (!tmp.renameTo(f)) { f.delete(); if (!tmp.renameTo(f)) throw new IOException("Kon " + f.getName() + " niet bewaren"); }
     }
 
     static void deleteDir(File d) {
@@ -479,20 +544,25 @@ public final class GmailStore {
     // ───────── Listing and search ─────────
 
     /** A mailbox view: "inbox", "starred", "sent", "drafts", "important", "all", "trash", "spam" or "label:Name". */
-    static String[] viewSql(String view) {
+    String[] viewSql(String view) {
         switch (view) {
-            case "inbox": return new String[]{"m.box = 'all' AND EXISTS (SELECT 1 FROM lbl l WHERE l.id = m.id AND l.label = ?)", "\\Inbox"};
+            case "inbox": return labelSql("\\Inbox");
             case "starred": return new String[]{"m.box = 'all' AND m.flagged = 1"};
-            case "sent": return new String[]{"m.box = 'all' AND EXISTS (SELECT 1 FROM lbl l WHERE l.id = m.id AND l.label = ?)", "\\Sent"};
+            case "sent": return labelSql("\\Sent");
             case "drafts": return new String[]{"m.box = 'all' AND m.draft = 1"};
-            case "important": return new String[]{"m.box = 'all' AND EXISTS (SELECT 1 FROM lbl l WHERE l.id = m.id AND l.label = ?)", "\\Important"};
+            case "important": return labelSql("\\Important");
             case "all": return new String[]{"m.box = 'all'"};
             case "trash": return new String[]{"m.box = 'trash'"};
             case "spam": return new String[]{"m.box = 'spam'"};
             default:
-                if (view.startsWith("label:")) return new String[]{"m.box = 'all' AND EXISTS (SELECT 1 FROM lbl l WHERE l.id = m.id AND l.label = ?)", view.substring(6)};
+                if (view.startsWith("label:")) return labelSql(view.substring(6));
                 throw new IllegalArgumentException("Onbekende map");
         }
+    }
+
+    private String[] labelSql(String label) {
+        if (slot == null) return new String[]{"m.box = 'all' AND EXISTS (SELECT 1 FROM lbl l WHERE l.id = m.id AND l.label = ?)", label};
+        return new String[]{"m.box = 'all' AND EXISTS (SELECT 1 FROM lbl l WHERE l.id = m.id AND (l.label = ? OR l.label = ?))", label, slot.dichtVast("lbl", label)};
     }
 
     /**
@@ -514,19 +584,50 @@ public final class GmailStore {
             args.add(beforeDate);
             args.add(beforeId == null ? "" : beforeId);
         }
-        if (query != null) {
+        boolean zoekZelf = slot != null && query != null && !query.trim().isEmpty();
+        if (query != null && !zoekZelf) {
             for (String w : query.toLowerCase(Locale.ROOT).trim().split("\\s+")) {
                 if (w.isEmpty()) continue;
                 where.append(" AND m.search LIKE ? ESCAPE '\\'");
                 args.add("%" + w.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%");
             }
         }
-        List<Msg> out = new ArrayList<>();
-        for (Object[] r : q("SELECT " + prefixed() + " FROM msg m WHERE " + where + " ORDER BY m.date DESC, m.id DESC LIMIT " + Math.max(1, Math.min(limit, 500)), args.toArray())) {
-            out.add(row(r));
+        int want = Math.max(1, Math.min(limit, 500));
+        if (!zoekZelf) {
+            List<Msg> out = new ArrayList<>();
+            for (Object[] r : q("SELECT " + prefixed() + " FROM msg m WHERE " + where + " ORDER BY m.date DESC, m.id DESC LIMIT " + want, args.toArray())) out.add(row(r));
+            attachLabels(out);
+            return out;
         }
-        attachLabels(out);
-        return out;
+        List<Msg> out = new ArrayList<>();
+        long bd = beforeDate;
+        String bid = beforeId == null ? "" : beforeId;
+        for (;;) {
+            List<Object> pageArgs = new ArrayList<>(args);
+            StringBuilder pageWhere = new StringBuilder(where);
+            if (bd > 0) {
+                pageWhere.append(" AND (m.date < ? OR (m.date = ? AND m.id < ?))");
+                pageArgs.add(bd); pageArgs.add(bd); pageArgs.add(bid);
+            }
+            List<Object[]> rows = q("SELECT " + prefixed() + ", m.search FROM msg m WHERE " + pageWhere + " ORDER BY m.date DESC, m.id DESC LIMIT 500", pageArgs.toArray());
+            for (Object[] r : rows) {
+                Msg m = row(r);
+                bd = m.date;
+                bid = m.id;
+                if (past(open("search", s(r[23])), query)) out.add(m);
+                if (out.size() >= want) { attachLabels(out); return out; }
+            }
+            if (rows.size() < 500) { attachLabels(out); return out; }
+        }
+    }
+
+    private static boolean past(String zoek, String query) {
+        String hay = zoek == null ? "" : zoek.toLowerCase(Locale.ROOT);
+        for (String w : query.toLowerCase(Locale.ROOT).trim().split("\\s+")) {
+            if (w.isEmpty()) continue;
+            if (!hay.contains(w)) return false;
+        }
+        return true;
     }
 
     private static String prefixed() { return "m." + COLS.replace(", ", ", m."); }
@@ -542,9 +643,9 @@ public final class GmailStore {
             args.add(m.id);
             byId.put(m.id, m);
         }
-        for (Object[] r : q("SELECT id, label FROM lbl WHERE id IN (" + in + ") ORDER BY label", args.toArray())) {
+        for (Object[] r : q("SELECT id, label FROM lbl WHERE id IN (" + in + ")", args.toArray())) {
             Msg m = byId.get((String) r[0]);
-            if (m != null) m.labels.add((String) r[1]);
+            if (m != null) m.labels.add(openVast("lbl", (String) r[1]));
         }
     }
 
@@ -560,13 +661,19 @@ public final class GmailStore {
     public List<Msg> thread(String thr) {
         List<Msg> out = new ArrayList<>();
         if (thr == null || thr.isEmpty()) return out;
-        for (Object[] r : q("SELECT " + prefixed() + " FROM msg m WHERE m.thr = ? AND m.box != 'spam' ORDER BY m.date, m.id LIMIT 200", thr)) out.add(row(r));
+        if (slot == null) {
+            for (Object[] r : q("SELECT " + prefixed() + " FROM msg m WHERE m.thr = ? AND m.box != 'spam' ORDER BY m.date, m.id LIMIT 200", thr)) out.add(row(r));
+        } else {
+            for (Object[] r : q("SELECT " + prefixed() + " FROM msg m WHERE (m.thr = ? OR m.thr = ?) AND m.box != 'spam' ORDER BY m.date, m.id LIMIT 200", thr, dichtVast("thr", thr))) out.add(row(r));
+        }
         attachLabels(out);
         return out;
     }
 
     public Msg byMessageId(String msgId) {
-        List<Object[]> r = q("SELECT id FROM msg WHERE msg_id = ? LIMIT 1", msgId);
+        List<Object[]> r = slot == null
+                ? q("SELECT id FROM msg WHERE msg_id = ? LIMIT 1", msgId)
+                : q("SELECT id FROM msg WHERE msg_id = ? OR msg_id = ? LIMIT 1", msgId, dichtVast("msg_id", msgId));
         return r.isEmpty() ? null : get((String) r.get(0)[0]);
     }
 
@@ -589,20 +696,21 @@ public final class GmailStore {
     public void saveFolders(List<String[]> folders) {
         tx(() -> {
             exec("DELETE FROM folder");
-            for (String[] f : folders) exec("INSERT OR REPLACE INTO folder (name, raw, role) VALUES (?, ?, ?)", f[0], f[1], f[2]);
+            for (String[] f : folders) exec("INSERT OR REPLACE INTO folder (name, raw, role) VALUES (?, ?, ?)", dichtVast("folder", f[0]), dicht("folderRaw", f[1]), f[2]);
         });
     }
 
     /** {name, raw, role} in name order. */
     public List<String[]> folders() {
         List<String[]> out = new ArrayList<>();
-        for (Object[] r : q("SELECT name, raw, role FROM folder ORDER BY name")) out.add(new String[]{(String) r[0], (String) r[1], s(r[2])});
+        for (Object[] r : q("SELECT name, raw, role FROM folder")) out.add(new String[]{openVast("folder", (String) r[0]), open("folderRaw", (String) r[1]), s(r[2])});
+        out.sort((a, b) -> String.valueOf(a[0]).compareToIgnoreCase(String.valueOf(b[0])));
         return out;
     }
 
     public String folderRaw(String role) {
         List<Object[]> r = q("SELECT raw FROM folder WHERE role = ? LIMIT 1", role);
-        return r.isEmpty() ? null : (String) r.get(0)[0];
+        return r.isEmpty() ? null : open("folderRaw", (String) r.get(0)[0]);
     }
 
     // ───────── Queue of changes for Gmail ─────────
@@ -616,7 +724,7 @@ public final class GmailStore {
     }
 
     public long enqueue(String id, String op, Map<String, Object> args) {
-        exec("INSERT INTO ops (id, op, args, at) VALUES (?, ?, ?, ?)", id, op, Json.stringify(args == null ? Json.obj() : args), System.currentTimeMillis());
+        exec("INSERT INTO ops (id, op, args, at) VALUES (?, ?, ?, ?)", id, op, dicht("ops", Json.stringify(args == null ? Json.obj() : args)), System.currentTimeMillis());
         return l(q("SELECT MAX(seq) FROM ops").get(0)[0]);
     }
 
@@ -627,10 +735,11 @@ public final class GmailStore {
             o.seq = l(r[0]);
             o.id = (String) r[1];
             o.op = (String) r[2];
-            o.args = Json.parseObject(s(r[3]).isEmpty() ? "{}" : (String) r[3]);
+            String args = open("ops", s(r[3]));
+            o.args = Json.parseObject(args == null || args.isEmpty() ? "{}" : args);
             o.at = l(r[4]);
             o.tries = (int) l(r[5]);
-            o.error = (String) r[6];
+            o.error = r[6] == null ? null : open("opsErr", (String) r[6]);
             out.add(o);
         }
         return out;
@@ -642,7 +751,7 @@ public final class GmailStore {
 
     public void opDone(long seq) { exec("DELETE FROM ops WHERE seq = ?", seq); }
 
-    public void opFailed(long seq, String error) { exec("UPDATE ops SET tries = tries + 1, error = ? WHERE seq = ?", error, seq); }
+    public void opFailed(long seq, String error) { exec("UPDATE ops SET tries = tries + 1, error = ? WHERE seq = ?", dicht("opsErr", error), seq); }
 
     // ───────── New mail for the rules and the away message ─────────
 
@@ -660,9 +769,11 @@ public final class GmailStore {
     /** Notes that this address gets an away message now; false when it already had one, or today's limit is reached. */
     public synchronized boolean awayFirst(String address, long now, long week, long day, int perDay) {
         exec("DELETE FROM away_log WHERE sent <= ?", now - week);
-        if (!q("SELECT 1 FROM away_log WHERE address = ?", address).isEmpty()) return false;
+        if (slot == null) {
+            if (!q("SELECT 1 FROM away_log WHERE address = ?", address).isEmpty()) return false;
+        } else if (!q("SELECT 1 FROM away_log WHERE address = ? OR address = ?", address, dichtVast("away", address)).isEmpty()) return false;
         if (l(q("SELECT COUNT(*) FROM away_log WHERE sent > ?", now - day).get(0)[0]) >= perDay) return false;
-        exec("INSERT INTO away_log (address, sent) VALUES (?, ?)", address, now);
+        exec("INSERT INTO away_log (address, sent) VALUES (?, ?)", dichtVast("away", address), now);
         return true;
     }
 
@@ -685,7 +796,8 @@ public final class GmailStore {
     public long outboxCreate(String msgId, String subject, List<String> rcpt, String replyTo) {
         new File(dir, "outbox").mkdirs();
         exec("INSERT INTO outbox (msg_id, at, state, subject, rcpt, reply_to) VALUES (?, ?, 'new', ?, ?, ?)",
-                msgId, System.currentTimeMillis(), subject, Json.stringify(new ArrayList<Object>(rcpt)), replyTo);
+                dichtVast("outMsg", msgId), System.currentTimeMillis(), dicht("outSub", subject), dicht("outRcpt", Json.stringify(new ArrayList<Object>(rcpt))),
+                replyTo == null ? null : dicht("outReply", replyTo));
         return l(q("SELECT MAX(seq) FROM outbox").get(0)[0]);
     }
 
@@ -693,7 +805,19 @@ public final class GmailStore {
 
     public void outboxState(long seq, String state, String error, long nextAt) {
         exec("UPDATE outbox SET state = ?, error = ?, tries = tries + (CASE WHEN ? IN ('queued', 'unknown', 'failed') THEN 1 ELSE 0 END), next_at = ? WHERE seq = ?",
-                state, error, state, nextAt, seq);
+                state, error == null ? null : dicht("outErr", error), state, nextAt, seq);
+    }
+
+    /** Schrijft het bericht in de outbox (op slot als er een sleutel is). */
+    public void writeOutbox(long seq, byte[] data) throws IOException {
+        new File(dir, "outbox").mkdirs();
+        writeFile(outboxFile(seq), data);
+    }
+
+    public InputStream openOutbox(long seq) throws IOException {
+        File f = outboxFile(seq);
+        if (!f.exists()) return null;
+        return openBestand(f);
     }
 
     /** Only after Gmail confirmed: the file goes, then the row. */
@@ -707,19 +831,90 @@ public final class GmailStore {
         for (Object[] r : q("SELECT seq, msg_id, at, state, tries, error, subject, rcpt, reply_to, next_at FROM outbox WHERE state != 'new' ORDER BY seq")) {
             Outgoing o = new Outgoing();
             o.seq = l(r[0]);
-            o.msgId = (String) r[1];
+            o.msgId = r[1] == null ? null : openVast("outMsg", (String) r[1]);
             o.at = l(r[2]);
             o.state = (String) r[3];
             o.tries = (int) l(r[4]);
-            o.error = (String) r[5];
-            o.subject = s(r[6]);
-            for (Object x : Json.asList(Json.parse(s(r[7]).isEmpty() ? "[]" : (String) r[7]))) o.rcpt.add(String.valueOf(x));
-            o.replyTo = (String) r[8];
+            o.error = r[5] == null ? null : open("outErr", (String) r[5]);
+            o.subject = open("outSub", s(r[6]));
+            String rcpt = open("outRcpt", s(r[7]));
+            for (Object x : Json.asList(Json.parse(rcpt == null || rcpt.isEmpty() ? "[]" : rcpt))) o.rcpt.add(String.valueOf(x));
+            o.replyTo = r[8] == null ? null : open("outReply", (String) r[8]);
             o.nextAt = l(r[9]);
             out.add(o);
         }
         return out;
     }
+
+    /** Zet wat nog open stond om. Onderbroken: de volgende start gaat verder; lezen kan intussen allebei. */
+    private synchronized void zetOm() {
+        try {
+            tx(this::zetOmRijen);
+            slot.zetOmMap(new File(dir, "m"));
+            slot.zetOmMap(new File(dir, "outbox"));
+            slot.zetOmMap(new File(dir, "tmp"));
+            try { db.exec("VACUUM"); } catch (RuntimeException ignored) { /* volgende keer; lezen gaat al */ }
+        } catch (IOException | RuntimeException e) {
+            // volgende start verder; wat al om is blijft op slot, de rest nog open
+        }
+    }
+
+    private void zetOmRijen() {
+            for (Object[] r : q("SELECT k, v FROM kv")) {
+                String k = (String) r[0], v = (String) r[1];
+                if (v != null && !slot.isDicht(v)) exec("UPDATE kv SET v = ? WHERE k = ?", slot.dicht("kv:" + k, v), k);
+            }
+            for (Object[] r : q("SELECT id, thr, from_name, from_addr, to_text, cc_text, subject, snippet, msg_id, in_reply_to, refs, search, reply_to FROM msg")) {
+                String id = (String) r[0];
+                exec("UPDATE msg SET thr=?, from_name=?, from_addr=?, to_text=?, cc_text=?, subject=?, snippet=?, msg_id=?, in_reply_to=?, refs=?, search=?, reply_to=? WHERE id=?",
+                        vastOf("thr", (String) r[1]), dichtOf("from", (String) r[2]), dichtOf("fromAddr", (String) r[3]), dichtOf("to", (String) r[4]),
+                        dichtOf("cc", (String) r[5]), dichtOf("subject", (String) r[6]), dichtOf("snippet", (String) r[7]),
+                        r[8] == null ? null : vastOf("msg_id", (String) r[8]), r[9] == null ? null : dichtOf("in_reply_to", (String) r[9]),
+                        r[10] == null ? null : dichtOf("refs", (String) r[10]), dichtOf("search", (String) r[11]),
+                        r[12] == null ? null : dichtOf("reply_to", (String) r[12]), id);
+            }
+            for (Object[] r : q("SELECT label, id FROM lbl")) {
+                String lb = (String) r[0], id = (String) r[1];
+                if (lb != null && !lb.startsWith("vast:")) {
+                    exec("DELETE FROM lbl WHERE label = ? AND id = ?", lb, id);
+                    exec("INSERT OR IGNORE INTO lbl (label, id) VALUES (?, ?)", slot.dichtVast("lbl", lb), id);
+                }
+            }
+            for (Object[] r : q("SELECT id, section, name, cid FROM part")) {
+                exec("UPDATE part SET name = ?, cid = ? WHERE id = ? AND section = ?",
+                        dichtOf("partName", s(r[2])), dichtOf("partCid", s(r[3])), r[0], r[1]);
+            }
+            List<String[]> folders = new ArrayList<>();
+            for (Object[] r : q("SELECT name, raw, role FROM folder")) folders.add(new String[]{(String) r[0], (String) r[1], s(r[2])});
+            if (!folders.isEmpty()) {
+                exec("DELETE FROM folder");
+                for (String[] f : folders) {
+                    String name = f[0] != null && f[0].startsWith("vast:") ? f[0] : slot.dichtVast("folder", f[0] == null ? "" : f[0]);
+                    String raw = f[1] != null && slot.isDicht(f[1]) ? f[1] : slot.dicht("folderRaw", f[1] == null ? "" : f[1]);
+                    exec("INSERT OR REPLACE INTO folder (name, raw, role) VALUES (?, ?, ?)", name, raw, f[2]);
+                }
+            }
+            for (Object[] r : q("SELECT seq, args, error FROM ops")) {
+                exec("UPDATE ops SET args = ?, error = ? WHERE seq = ?", dichtOf("ops", s(r[1])), r[2] == null ? null : dichtOf("opsErr", (String) r[2]), r[0]);
+            }
+            for (Object[] r : q("SELECT seq, msg_id, error, subject, rcpt, reply_to FROM outbox")) {
+                exec("UPDATE outbox SET msg_id = ?, error = ?, subject = ?, rcpt = ?, reply_to = ? WHERE seq = ?",
+                        r[1] == null ? null : vastOf("outMsg", (String) r[1]), r[2] == null ? null : dichtOf("outErr", (String) r[2]),
+                        dichtOf("outSub", s(r[3])), dichtOf("outRcpt", s(r[4])), r[5] == null ? null : dichtOf("outReply", (String) r[5]), r[0]);
+            }
+            for (Object[] r : q("SELECT address FROM away_log")) {
+                String a = (String) r[0];
+                if (a != null && !a.startsWith("vast:")) {
+                    List<Object[]> sent = q("SELECT sent FROM away_log WHERE address = ?", a);
+                    exec("DELETE FROM away_log WHERE address = ?", a);
+                    if (!sent.isEmpty()) exec("INSERT OR REPLACE INTO away_log (address, sent) VALUES (?, ?)", slot.dichtVast("away", a), sent.get(0)[0]);
+                }
+            }
+    }
+
+    private String dichtOf(String naam, String v) { return v == null || slot.isDicht(v) ? v : slot.dicht(naam, v); }
+
+    private String vastOf(String naam, String v) { return v == null || v.startsWith("vast:") ? v : slot.dichtVast(naam, v); }
 
     /** Everything (account removed from this phone). */
     public synchronized void wipe() {

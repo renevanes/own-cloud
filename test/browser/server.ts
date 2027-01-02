@@ -97,6 +97,50 @@ app.post("/__test/bijlagen", async () => {
   return { id: await storeRawMessage(Buffer.from(["From: Jan <jan@outside.test>", "To: owner@browser.test", "Subject: Stukken", "Message-ID: <stukken@browser.test>", "MIME-Version: 1.0", "Content-Type: multipart/mixed; boundary=g", "", "--g", "Content-Type: text/plain", "", "Zie bijlage",
     ...deel("lijstje.txt", "text/plain", Buffer.from("melk en brood")), ...deel("strand.jpg", "image/jpeg", foto), "--g--", ""].join("\r\n"))) };
 });
+// Een mail met een toestemming voor reizen, voor de plaatjes van Reisverzoek.
+app.post("/__test/reismail", async () => {
+  const pdf = fs.readFileSync("web/kluis/formulieren/reistoestemming.pdf"), deel = (naam: string, mime: string, b: Buffer) => ["--g", `Content-Type: ${mime}`, `Content-Disposition: attachment; filename="${naam}"`, "Content-Transfer-Encoding: base64", "", b.toString("base64")];
+  const ochtend = new Date(); ochtend.setHours(9, 6, 0, 0);
+  return { id: await storeRawMessage(Buffer.from(["From: Kim Bakker <kim@outside.test>", "To: owner@browser.test", "Subject: Toestemming voor reizen met een kind", `Date: ${ochtend.toUTCString()}`, "Message-ID: <reis@browser.test>", "MIME-Version: 1.0", "Content-Type: multipart/mixed; boundary=g", "", "--g", "Content-Type: text/plain", "", "Kun je de reistoestemming tekenen?",
+    ...deel("Toestemming-voor-reizen.pdf", "application/pdf", pdf), "--g--", ""].join("\r\n"))) };
+});
+// Na het ophalen van voorbeeldpagina's: een gewoon adres in de lijst, zonder 127.0.0.1.
+app.post<{ Body: { van: string; naar: string } }>("/__test/later-lezen-adres", async (req) => {
+  db.prepare("UPDATE later_lezen SET url = replace(url, ?, ?)").run(req.body.van, req.body.naar);
+  return { ok: true };
+});
+// Nagebootste vervoerders, zodat de plaatjes van Pakketten een echte stand laten zien.
+let pakketPoort = 0;
+app.post("/__test/pakketten", async () => {
+  const { bron } = await import("../../src/persoonlijk/pakketten/index.js");
+  if (!pakketPoort) {
+    const http = await import("node:http");
+    const srv = http.createServer((req, res) => {
+      const u = new URL(req.url ?? "/", "http://127.0.0.1"), v = u.searchParams.get("v"), c = (u.searchParams.get("c") ?? "").toUpperCase(), nu = new Date();
+      const iso = (d: Date) => d.toISOString();
+      if (v === "postnl") {
+        res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ colli: { [c]: { isDelivered: false, statusPhase: { index: 3, message: "De bezorger is onderweg naar je toe" }, eta: { start: iso(new Date(+nu + 2 * 3600e3)), end: iso(new Date(+nu + 4 * 3600e3)) }, observations: [{ observationDate: iso(new Date(+nu - 6 * 3600e3)), description: "Zending is gesorteerd in Utrecht" }, { observationDate: iso(nu), description: "Bezorger is onderweg" }] } } }));
+        return;
+      }
+      res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify([{ barcode: c, events: [{ localTimestamp: iso(new Date(+nu - 10 * 3600e3)).slice(0, 19), category: "UNDERWAY", status: "PARCEL_SORTED_AT_HUB" }, { localTimestamp: iso(nu).slice(0, 19), category: "UNDERWAY", status: "OUT_FOR_DELIVERY", plannedDeliveryTimeframe: `${iso(new Date(+nu + 3600e3)).slice(0, 19)}/${iso(new Date(+nu + 3 * 3600e3)).slice(0, 19)}` }] }]));
+    });
+    await new Promise<void>((klaar) => srv.listen(0, "127.0.0.1", klaar)); srv.unref(); pakketPoort = (srv.address() as { port: number }).port;
+  }
+  bron.adres = (v, c, pc) => `http://127.0.0.1:${pakketPoort}/volg?v=${encodeURIComponent(v)}&c=${encodeURIComponent(c)}&pc=${encodeURIComponent(pc || "")}`;
+  return { ok: true };
+});
+// Nagebootste AudD, zodat Muziek herkennen een eerder gehoord nummer kan laten zien.
+let muziekPoort = 0;
+app.post("/__test/muziek", async () => {
+  const muziek = await import("../../src/persoonlijk/muziek.js");
+  if (!muziekPoort) {
+    const http = await import("node:http");
+    const srv = http.createServer((_req, res) => { res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ status: "success", result: { artist: "Spinvis", title: "Kom terug", album: "Dagen van gras", release_date: "2002", song_link: "https://lis.tn/kom-terug" } })); });
+    await new Promise<void>((klaar) => srv.listen(0, "127.0.0.1", klaar)); srv.unref(); muziekPoort = (srv.address() as { port: number }).port;
+  }
+  muziek.bron.adres = `http://127.0.0.1:${muziekPoort}/`;
+  return { ok: true };
+});
 // Het uitstel voor de verplichte tweede inlogstap laten aflopen.
 app.post<{ Body: { id: number } }>("/__test/uitstel-voorbij", async (req) => { setSetting(`tweede_stap_sinds:${req.body.id}`, "1"); return { ok: true }; });
 // Een nagebootste aanbieder van bedrijfsaccounts, met een eigen inlogpagina.

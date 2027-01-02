@@ -263,7 +263,7 @@ async function stepServers() {
     <p class="lead">Koppel één of meer aanbieders en kies daarna hoe je cloud verspreid wordt.</p>
     <h2 class="alleen-tel">Aanbieders koppelen</h2>
     <ul class="items" id="aanbod">${offers.map((o) => `<li data-zoek="${esc([zoekWoorden(o.id), ...o.regions.map((r) => r.city)].join(" "))}"><span class="flag" title="Rechtsgebied">${FLAGS[o.home] ?? ""}</span>
-      <b>${esc(o.name)} ${merkKnop(o.id)}</b><span class="sub">${esc(o.owner)} <span class="alleen-pc">· servers in ${[...new Set(o.regions.map((r) => `${FLAGS[r.country] ?? ""} ${r.city}`))].map(esc).join(", ")}</span><span class="alleen-tel">· ${[...new Set(o.regions.map((r) => FLAGS[r.country] ?? r.country))].map(esc).join(" ")}</span></span>
+      <b>${esc(o.name)} ${merkKnop(o.id)}</b><span class="sub">${esc(o.owner)} <span class="alleen-pc">· servers in ${[...new Set(o.regions.filter((r) => !r.geenNieuw).map((r) => `${FLAGS[r.country] ?? ""} ${r.city}`))].map(esc).join(", ")}</span><span class="alleen-tel">· ${[...new Set(o.regions.filter((r) => !r.geenNieuw).map((r) => FLAGS[r.country] ?? r.country))].map(esc).join(" ")}</span>${o.geenNieuweData ? `<br>${esc(o.geenNieuweData)}` : ""}${o.regions.some((r) => r.geenNieuw) ? `<br>${esc(o.regions.find((r) => r.geenNieuw).geenNieuw)}` : ""}</span>
       <span class="end">${config.providers[o.id] ? `<span class="muted">${icoon("vink", "klein")} gekoppeld</span> ${checkButton("servers", o.id, o.name, "#linkForm")} <button class="link" data-unlink="${o.id}">Loskoppelen</button>` : `<button class="btn" data-link="${o.id}">Koppelen</button>`}</span></li>`).join("")}</ul>
     <div id="linkForm"></div>
     <h2>Hoe wil je je cloud verspreiden?</h2>
@@ -293,7 +293,7 @@ async function stepServers() {
         const fields = Object.fromEntries(o.fields.map((fl) => [fl.key, lf[fl.key].value]));
         try {
           const r = await busy($("button", lf), () => api("/api/providers", { method: "POST", body: { id: o.id, fields } }));
-          $("#lres").innerHTML = r.regions.map((x) => { const reg = o.regions.find((y) => y.id === x.region); return `<li class="${x.error ? "bad" : ""}">${esc(reg.label)}: ${x.error ? esc(x.error) : `${esc(x.data.size)} ${eur(x.data.monthly)}`}</li>`; }).join("");
+          $("#lres").innerHTML = `${o.geenNieuweData ? `<li class="bad">${esc(o.geenNieuweData)}</li>` : ""}${r.regions.map((x) => { const reg = o.regions.find((y) => y.id === x.region); const nee = x.error || reg.geenNieuw || o.geenNieuweData; return `<li class="${nee ? "bad" : ""}">${esc(reg.label)}: ${nee ? esc(reg.geenNieuw || o.geenNieuweData || x.error) : `${esc(x.data.size)} ${eur(x.data.monthly)}`}</li>`; }).join("")}`;
           zetConfig(await api("/api/config"));
           setTimeout(stepServers, 1200);
         } catch (err) {

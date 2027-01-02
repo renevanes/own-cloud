@@ -16,12 +16,18 @@ const users = await import("../src/users.js");
 const { GELDIG_MS } = await import("../src/eigenaar/index.js");
 const { storeRawMessage } = await import("../src/mail/store.js");
 const { runtime } = await import("../src/cluster/runtime.js");
-let app: Awaited<ReturnType<typeof buildApp>>, owner: string, tim: string, timId: number, noor: string, noorId: number;
+const { base32Decode, totpCode } = await import("../src/security/totp.js");
+let app: Awaited<ReturnType<typeof buildApp>>, owner: string, tim: string, timId: number, noor: string, noorId: number, timGeheim = "", timCodes: string[] = [];
 const call = (method: string, url: string, payload?: unknown, token = owner) => app.inject({ method: method as any, url, payload: payload as any, headers: { authorization: `Bearer ${token}` } });
 const ok = (r: any, code = 200) => { assert.equal(r.statusCode, code, r.body); return r.json(); };
 const add = async (name: string): Promise<[number, string]> => { const id = ok(await call("POST", "/api/users", { name, localpart: name.toLowerCase(), password: `${name}-password` })).user.id; return [id, ok(await call("POST", "/api/login", { user: name.toLowerCase(), password: `${name}-password` })).token]; };
 const mail = (onderwerp: string, extra = {}) => storeRawMessage(Buffer.from(`From: x@y.test\r\nTo: a@baas.test\r\nMessage-ID: <${onderwerp}@y.test>\r\nSubject: ${onderwerp}\r\n\r\nHallo`), { folder: "inbox", ...extra } as any);
 const WW = "long-test-password";
+const stapAan = async (token: string, password: string) => {
+  const { secret } = ok(await call("POST", "/api/security/mfa/enrol", { password }, token));
+  const r = ok(await call("POST", "/api/security/mfa/confirm", { code: totpCode(base32Decode(secret)) }, token));
+  return { token: r.token as string, secret: secret as string, codes: r.recoveryCodes as string[] };
+};
 
 before(async () => { app = await buildApp(); setPassword(WW); owner = createToken(); [timId, tim] = await add("Tim"); [noorId, noor] = await add("Noor"); });
 after(async () => { await app.close(); db.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
@@ -55,8 +61,9 @@ test("na het aannemen is de ander de eigenaar, houdt iedereen zijn gegevens en o
   db.prepare("INSERT INTO app_credentials VALUES ('nas',1,'x','Kopie thuis','[\"thuiskopie\"]',1,?,0)").run(Date.now() + 1e9);
 
   ok(await call("POST", "/api/eigenaar", { naar: timId, password: WW }));
-  ok(await call("POST", "/api/eigenaar/aannemen", { password: "Verkeerd-password" }, tim), 400); assert.equal(users.OWNER_ID, 1);
-  assert.equal(ok(await call("POST", "/api/eigenaar/aannemen", { password: "Tim-password" }, tim)).eigenaar, true);
+  const timStap = await stapAan(tim, "Tim-password"); tim = timStap.token; timGeheim = timStap.secret; timCodes = timStap.codes;
+  ok(await call("POST", "/api/eigenaar/aannemen", { password: "Verkeerd-password", code: timStap.codes[0] }, tim), 400); assert.equal(users.OWNER_ID, 1);
+  assert.equal(ok(await call("POST", "/api/eigenaar/aannemen", { password: "Tim-password", code: timStap.codes[0] }, tim)).eigenaar, true);
   assert.equal(users.OWNER_ID, timId); assert.equal(getSetting("mail_from"), "tim@baas.test");
 
   // Het alleroudste soort bewijs hoorde bij gebruiker 1: dat mag de cloud van Tim niet openen.
@@ -64,7 +71,7 @@ test("na het aannemen is de ander de eigenaar, houdt iedereen zijn gegevens en o
   const me = (t: string) => call("GET", "/api/me", undefined, t).then((r) => ok(r).user);
   const nu = await me(tim), oud = await me(owner); assert.deepEqual([nu.id, nu.owner, nu.address], [timId, true, "tim@baas.test"]); assert.deepEqual([oud.id, oud.owner, oud.address], [1, false, "owner@baas.test"]);
   ok(await call("GET", "/api/users", undefined, owner), 403); assert.equal(ok(await call("GET", "/api/users", undefined, tim)).users.length, 3);
-  ok(await call("POST", "/api/login", { user: "owner", password: WW })); ok(await call("POST", "/api/login", { user: "tim", password: "Tim-password" })); ok(await call("POST", "/api/login", { user: "tim", password: WW }), 401);
+  ok(await call("POST", "/api/login", { user: "owner", password: WW })); ok(await call("POST", "/api/login", { user: "tim", password: "Tim-password", code: totpCode(base32Decode(timGeheim), Date.now() + 30_000) })); ok(await call("POST", "/api/login", { user: "tim", password: WW }), 401);
   ok(await call("GET", `/api/mail/messages/${vanOwner}`, undefined, owner)); ok(await call("GET", `/api/mail/messages/${vanOwner}`, undefined, tim), 404); ok(await call("GET", `/api/mail/messages/${vanTim}`, undefined, tim));
   assert.equal(ok(await call("GET", "/api/calendars", undefined, tim)).find((c: any) => c.id === agenda).role, "write"); assert.equal(ok(await call("GET", "/api/calendars", undefined, owner)).find((c: any) => c.id === agenda).role, "owner");
   assert.equal(users.recipientUser("owner@baas.test"), 1); assert.equal(users.recipientUser("tim@baas.test"), timId);
@@ -84,7 +91,9 @@ test("een nieuw lid krijgt een vrij nummer en de vorige eigenaar kan daarna vert
 });
 
 test("de cloud kan ook weer terug naar iemand anders", async () => {
-  ok(await call("POST", "/api/eigenaar", { naar: noorId, password: "Tim-password" }, tim)); ok(await call("POST", "/api/eigenaar/aannemen", { password: "Noor-password" }, noor));
+  tim = createToken(users.getUser(timId)!); ok(await call("POST", "/api/eigenaar", { naar: noorId, password: "Tim-password", code: timCodes[1] }, tim));
+  const noorStap = await stapAan(noor, "Noor-password"); noor = noorStap.token;
+  ok(await call("POST", "/api/eigenaar/aannemen", { password: "Noor-password", code: noorStap.codes[0] }, noor));
   assert.equal(users.OWNER_ID, noorId); assert.equal(ok(await call("GET", "/api/me", undefined, tim)).user.owner, false); assert.equal(ok(await call("GET", "/api/me", undefined, noor)).user.owner, true);
   ok(await call("DELETE", `/api/users/${timId}`, { confirm: "tim" }, noor)); ok(await call("GET", "/api/me", undefined, tim), 401);
 });

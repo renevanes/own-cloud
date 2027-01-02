@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { requireOwner } from "../auth.js";
 import { lastSeq } from "./changelog.js";
 import { choosePlacement, createJob, type JobType } from "./jobs.js";
+import { geenNieuweServer } from "./geenieuwe.js";
 import type { ClusterService, NodeRow } from "./service.js";
 import { place } from "./places.js";
 import * as updates from "./updates.js";
@@ -22,6 +23,7 @@ import { telefoonRoutes } from "./telefoon/routes.js";
 import { opslagstemRoutes } from "./opslagstem/routes.js";
 import { eigenApparaten } from "../zekerheid/apparaten.js";
 import { naarAppRoutes } from "./naarapp.js";
+import { techniekKluisRoutes } from "../techniek/kluisroutes.js";
 import { cloudRoutes } from "./clouds.js";
 import { aanbiederRoutes } from "./aanbiederroutes.js";
 import { zelfLijst } from "./aanbiedereigen.js";
@@ -83,6 +85,7 @@ export function clusterRoutes(app: FastifyInstance) {
   toetsRoutes(app, () => svc);
   eigenServerRoutes(app, () => svc); telefoonRoutes(app, () => svc); opslagstemRoutes(app, () => svc);
   naarAppRoutes(app, () => svc);
+  techniekKluisRoutes(app, () => svc);
 
   /** Status van déze node (wordt niet doorgestuurd naar de leider). */
   app.get("/api/cluster/local", async () => (svc ? { enabled: true, ...svc.raft.status() } : { enabled: false }));
@@ -157,6 +160,8 @@ export function clusterRoutes(app: FastifyInstance) {
       }
       if (!(params.region && params.size)) return reply.code(400).send({ error: "region en size zijn verplicht" });
       if (!svc.cfg.providers[String(params.provider)]) return reply.code(400).send({ error: `Aanbieder ${params.provider} is niet geconfigureerd` });
+      const nee = geenNieuweServer(String(params.provider), String(params.region), kind);
+      if (nee) return reply.code(400).send({ error: nee });
       params.kind = kind;
     }
     if ((type === "move" || type === "remove") && !params.nodeId) return reply.code(400).send({ error: "nodeId is verplicht" });

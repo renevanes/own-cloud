@@ -195,7 +195,7 @@ export const RISICOS: RisicoVoorstel[] = [
   { id: "terug", bij: ["backup"], naam: "De back-up blijkt niet te werken", gevolg: "Gegevens zijn voorgoed kwijt.", kans: 1, ernst: 3 },
   { id: "uitval", bij: ["uitval", "bewaking"], naam: "Een server of datacenter valt uit", gevolg: "Niemand kan bij zijn mail en bestanden.", kans: 2, ernst: 2 },
   { id: "aanbieder", bij: ["leveranciers", "overstappen"], naam: "Een aanbieder stopt of wordt veel duurder", gevolg: "Je moet snel verhuizen.", kans: 1, ernst: 2 },
-  { id: "beheerder", bij: ["beheer", "uitval"], naam: "De beheerder valt weg", gevolg: "Niemand kan storingen oplossen of mensen toevoegen.", kans: 1, ernst: 3 },
+  { id: "beheerder", bij: ["beheer", "uitval"], naam: "De eigenaar valt weg", gevolg: "Niemand kan storingen oplossen of mensen toevoegen.", kans: 1, ernst: 3 },
   { id: "lek", bij: ["bijwerken", "software", "netwerk"], naam: "Een lek in de software wordt misbruikt", gevolg: "Een aanvaller komt binnen zonder wachtwoord.", kans: 1, ernst: 3 },
   { id: "telang", bij: ["bewaren", "privacy"], naam: "Gegevens blijven staan die weg hadden gemoeten", gevolg: "Bij een lek ligt er meer op straat dan nodig, en je houdt je niet aan de AVG.", kans: 2, ernst: 1 },
   { id: "telaat", bij: ["voorvallen"], naam: "Een datalek wordt te laat gemeld", gevolg: "Een boete, en mensen kunnen zich niet op tijd beschermen.", kans: 1, ernst: 2 },

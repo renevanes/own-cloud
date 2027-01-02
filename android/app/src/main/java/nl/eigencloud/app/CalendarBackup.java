@@ -33,7 +33,7 @@ final class CalendarBackup {
 
     static File root(Context c) { return new File(new File(c.getFilesDir(), "telefoon"), "agenda"); }
 
-    static BackupStore store(Context c) { return new BackupStore(root(c)); }
+    static BackupStore store(Context c) { return new BackupStore(root(c), TelefoonSlot.van(c)); }
 
     /** Agenda's die in de reservekopie gaan: alles waarin je kunt schrijven, behalve "Eigen Cloud" en wat je uitzette. */
     static List<PhoneCalendar.Cal> included(Context c) {

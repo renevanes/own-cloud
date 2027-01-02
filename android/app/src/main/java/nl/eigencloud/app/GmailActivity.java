@@ -23,7 +23,6 @@ import android.webkit.WebViewClient;
 
 import java.io.ByteArrayInputStream;
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -418,14 +417,16 @@ public final class GmailActivity extends Scherm {
             String token = Bytes.hex(Bytes.random(16));
             File f = new File(dir, token);
             long size = 0;
-            try (InputStream in = getContentResolver().openInputStream(u); OutputStream o = new FileOutputStream(f)) {
+            try (InputStream in = getContentResolver().openInputStream(u)) {
                 if (in == null) throw new IOException("Kon het bestand niet lezen");
-                byte[] buf = new byte[64 * 1024];
-                for (int n; (n = in.read(buf)) > 0; ) {
+                java.io.ByteArrayOutputStream buf = new java.io.ByteArrayOutputStream();
+                byte[] blok = new byte[64 * 1024];
+                for (int n; (n = in.read(blok)) > 0; ) {
                     size += n;
                     if (size > MAX_ATTACH) throw new IOException(name + " is groter dan 25 MB; dat neemt Gmail niet aan");
-                    o.write(buf, 0, n);
+                    buf.write(blok, 0, n);
                 }
+                backend.store.schrijfBestand(f, new java.io.ByteArrayInputStream(buf.toByteArray()));
                 files.add(Json.obj("token", token, "name", name, "size", size, "type", type == null ? "application/octet-stream" : type));
             } catch (IOException | SecurityException e) {
                 f.delete();

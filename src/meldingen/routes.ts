@@ -74,7 +74,7 @@ export function meldingRoutes(app: FastifyInstance) {
   }, async (req) => {
     const me = uid(req), { soort: s, stil, ...rest } = req.body, i = lees(me);
     if (rest.tz !== undefined) checkZone(rest.tz);
-    if (stil && stilVast(me)) throw fout(403, "De stille uren zijn voor je vastgezet. Vraag het aan wie je cloud beheert.");
+    if (stil && stilVast(me)) throw fout(403, "De stille uren zijn voor je vastgezet. Vraag het aan de eigenaar.");
     Object.assign(i, rest); if (stil) Object.assign(i.stil, stil, { eigen: true });
     if (s) {
       const { id, ...k } = s, d = van(me, id);
@@ -114,7 +114,8 @@ export function meldingRoutes(app: FastifyInstance) {
     const storing = soort("cloud.storing")!, s = keuze(i, storing);
     return {
       // Is de cloud weg, dan kan hij niets sturen: de telefoon onthoudt dit en let zelf op (Bereikbaar.java).
-      ...(doel === "telefoon" && me === OWNER_ID ? { bewaak: { aan: i.aan && s.telefoon, belang: s.belang, naam: vertaalBericht(taalVoor(me), storing.naam) } } : {}),
+      // Ieder lid krijgt dezelfde waarschuwing; alleen de eigenaar opent daarna Bewaking.
+      ...(doel === "telefoon" && voorWie(storing, me) ? { bewaak: { aan: i.aan && s.telefoon, belang: s.belang, naam: vertaalBericht(taalVoor(me), storing.naam), eigenaar: me === OWNER_ID } } : {}),
       laatste: (db.prepare("SELECT MAX(id) FROM meldingen WHERE user_id = ?").pluck().get(me) as number | null) ?? 0,
       open: db.prepare(`SELECT m.id FROM meldingen m WHERE ${waar} ORDER BY m.id DESC LIMIT 200`).pluck().all(me) as number[],
       nieuw: rijen.reverse().flatMap((r) => { const s = soort(r.soort); return s ? [{ id: r.id, soort: s.id, naam: vertaalBericht(taalVoor(me), s.naam, { los: true }), belang: keuze(i, s).belang, gemaakt: r.gemaakt, link: `meldingen/${r.id}`, ...tekst(i, s, r, taalVoor(me)) }] : []; }),

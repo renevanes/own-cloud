@@ -38,7 +38,7 @@ const n = "[1-9]\\d{0,14}", vraag = (req: FastifyRequest) => req.query as Record
 const pad = (s: string) => new RegExp(`^/api/${s}$`), bij = (onder: string, rest: string) => pad(`${onder}/${n}${rest}`);
 const MAG: Regel[] = [
   ["GET", pad("(me|stand|security|sharing|bestanden/gedeeld|events|albums)")], ["POST", pad("logout")], ["PUT", pad("settings/taal")], ["DELETE", pad("sharing/[0-9a-f-]{36}")],
-  ["POST", pad("security/mfa/(enrol|confirm|disable)")], ["POST", pad("security/sessions/revoke-others")], ["POST", pad("settings/password")],
+  ["POST", pad("security/mfa/(enrol|confirm|disable|recovery)")], ["POST", pad("security/sessions/revoke-others")], ["POST", pad("settings/password")],
   // Bestanden: alleen in een map van een ander, nooit "bovenaan", want dat zou van de gast zelf zijn.
   ["GET", pad("bestanden"), (r) => vraag(r).map !== undefined && !vraag(r).prullenbak && !vraag(r).q], ["GET", bij("bestanden", "(/zip|/inhoud/.*)?")],
   ["POST", pad("bestanden/upload"), (r) => vraag(r).map !== undefined], ["POST", pad("bestanden/map"), (r) => r.body === undefined || typeof inhoud(r).map === "number"],

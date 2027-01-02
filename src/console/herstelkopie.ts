@@ -26,6 +26,7 @@ async function allesBij(c: AdminConfig, bewaar: Bewaar) {
 let rij: Promise<unknown> = Promise.resolve();
 /** Loopt op de achtergrond, om de beurt; lukt het nu niet, dan de volgende keer. */
 export function werkBij(c: AdminConfig, bewaar: Bewaar) {
+  if (c.console.techniek) return;
   if (c.console.done) rij = rij.then(() => allesBij(c, bewaar)).catch(() => {});
   // Zonder eigen cloud: de herstelkopie in de back-upbucket van de Dienst (zodra die er is).
   else if (c.console.alleenDienst) void saveDienstCopy(c).catch(() => {});

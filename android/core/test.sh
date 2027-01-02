@@ -114,12 +114,14 @@ run telefoon-golden.ts npx tsx scripts/telefoon-golden.ts maak "$BUILD/telefoon-
 jrun AgendaIcsTest
 run telefoon-golden.ts-controle npx tsx scripts/telefoon-golden.ts controleer "$BUILD"
 jrun AgendaBackupTest
+jrun SlotTest
 jrun TakeoutTest
 jrun FotoCacheTest
 # Gmail op deze telefoon: MIME/HTML/opbouw zonder netwerk, daarna sync tegen een nep-Gmail (IMAP + SMTP) met echte SQLite.
 jrun GmailMimeTest
 jrun GmailSyncTest SQLITE_BRIDGE="$HERE/src/test/node/sqlite-bridge.cjs"
 jrun GmailExtrasTest SQLITE_BRIDGE="$HERE/src/test/node/sqlite-bridge.cjs"
+jrun GmailSlotTest SQLITE_BRIDGE="$HERE/src/test/node/sqlite-bridge.cjs"
 
 echo "== Wachten op de cloud die straks kwijt is"
 if wait_for 180 test -s "$BUILD/herstel-info.json"; then

@@ -16,6 +16,7 @@
  "Vraag het": "Ask",
  "Die dag heeft {0} iets dat de hele dag duurt": "{0} has something all day that day",
  "In deze vier weken past het niet. Kies een kortere duur of ruimere tijden.": "Nothing fits in these four weeks. Choose a shorter duration or wider hours.",
+ "De eigenaar heeft dit vastgezet.": "The owner has fixed this setting.",
  "Meer momenten": "More times",
  "Bezet: {0}": "Busy: {0}",
  "Niet bekend": "Not known",
@@ -37,6 +38,5 @@
  "Een ruimte": "A room",
  "Iets anders, zoals een auto": "Something else, such as a car",
  "Bijvoorbeeld waar de sleutel hangt": "For example where to find the key",
- "Wie je cloud beheert, heeft dit vastgezet.": "Whoever manages your cloud has fixed this setting.",
  "Ze zien alleen de tijden, nooit wat er in je agenda staat.{0}": "They only see the times, never what is in your calendar.{0}"
 }

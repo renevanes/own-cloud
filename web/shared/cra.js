@@ -6,8 +6,8 @@
 /** Hoeveel jaar er na het jaar van een uitgave nog updates komen. De wet vraagt minstens vijf, tenzij iemand het product korter gebruikt. */
 export const JAREN = 5;
 
-/** Heeft de maker deze termijn gekozen? Zolang dit nee is, staat hij nergens voor gebruikers en noemt het dossier hem een voorstel. */
-export const GEKOZEN = false;
+/** Heeft de maker deze termijn gekozen? Ja: keuze van Rene, 30-12-2026. Bij nee staat hij nergens voor gebruikers en noemt het dossier hem een voorstel. */
+export const GEKOZEN = true;
 
 /** Stopt Eigen Cloud ooit, dan komt hier de laatste dag met updates ("2031-12-31"). Vanaf dan schuift hij niet meer op. */
 export const STOPT = null;

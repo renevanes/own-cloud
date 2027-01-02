@@ -48,9 +48,9 @@ export interface Meting {
 export const meet = (nu = Date.now()): Meting => inEenKeer(() => {
   const tel = (sql: string, ...p: unknown[]) => db.prepare(sql).pluck().get(...p) as number, svc = clusterService(), mensen = listUsers().filter((u) => u.status === "active");
   const laatst = new Map(db.prepare("SELECT user_id, MAX(last_used) FROM auth_sessions GROUP BY user_id").raw().all() as [number, number][]);
-  const oud = vergeten(OWNER_ID, vergetenSinds(nu)), eis = geldt("tweede-stap", OWNER_ID), infos = svc?.db ? nodeInfos(svc) : {}, plekken = svc?.db ? plekkenVan(svc, nu) : [], nodes = svc?.db ? svc.nodes("status = 'ready'") : [];
+  const oud = vergeten(OWNER_ID, vergetenSinds(nu)), infos = svc?.db ? nodeInfos(svc) : {}, plekken = svc?.db ? plekkenVan(svc, nu) : [], nodes = svc?.db ? svc.nodes("status = 'ready'") : [];
   return {
-    mensen: mensen.length, zonderStap: mensen.filter((u) => !heeftTweedeStap(u.id)).length, eigenaarStap: heeftTweedeStap(OWNER_ID), eis: eis.stand === "verplicht" && eis.waarde === true, ingelogd: geldt("ingelogd-blijven", OWNER_ID).waarde as number,
+    mensen: mensen.length, zonderStap: mensen.filter((u) => !heeftTweedeStap(u.id)).length, eigenaarStap: heeftTweedeStap(OWNER_ID), eis: true, ingelogd: geldt("ingelogd-blijven", OWNER_ID).waarde as number,
     stil: mensen.filter((u) => (laatst.get(u.id) ?? 0) < nu - 90 * DAG).length, gasten: tel("SELECT COUNT(*) FROM gasten g JOIN users u ON u.id = g.user_id AND u.status != 'removed' WHERE (g.tot IS NULL OR g.tot > ?) AND g.user_id NOT IN (SELECT schaduw FROM verbonden_mensen)", nu), noodhulp: !!noodhulp(),
     toestellenOud: oud.mag.length + oud.anderen.length, toestellenMag: oud.mag.length, toestellenAnderen: oud.anderen,
     linksAan: linksOn(), links: tel("SELECT (SELECT COUNT(*) FROM file_links WHERE expires > ?) + (SELECT COUNT(*) FROM album_links WHERE expires > ?) + (SELECT COUNT(*) FROM ontvang_links WHERE expires > ?)", nu, nu, nu), linkDagen: geldt("link-einddatum", OWNER_ID).waarde as number,
@@ -88,7 +88,7 @@ export function feitenVan(m: Meting): Record<string, Feit[]> {
 
   zet("inloggen", !m.zonderStap ? { stand: "goed", tekst: m.mensen === 1 ? "Je hebt een tweede inlogstap." : "Iedereen heeft een tweede inlogstap." }
     : { stand: "let", tekst: m.mensen === 1 ? "Je hebt nog geen tweede inlogstap." : m.zonderStap === 1 ? "Eén persoon heeft nog geen tweede inlogstap." : `${m.zonderStap} mensen hebben nog geen tweede inlogstap.`, naar: m.mensen === 1 ? "beveiliging" : "iedereen" },
-  m.eis ? { stand: "goed", tekst: "De tweede inlogstap is verplicht voor iedereen." } : m.mensen > 1 && { stand: "let", tekst: "De tweede inlogstap is nog niet verplicht.", regel: { id: "tweede-stap", waarde: true, knop: "Verplicht maken" } },
+  { stand: "goed", tekst: "De tweede inlogstap is verplicht voor iedereen." },
   { stand: "info", tekst: m.ingelogd === 1 ? "Iedereen logt elke dag opnieuw in." : `Na ${m.ingelogd} dagen logt iedereen opnieuw in.` });
 
   const s = m.samen, nog = s.mensen - s.gelezen, les = s.mensen - s.geleerd;
@@ -98,7 +98,7 @@ export function feitenVan(m: Meting): Record<string, Feit[]> {
   zet("rechten", m.stil ? { stand: "let", tekst: m.stil === 1 ? "Eén account is al 90 dagen niet gebruikt." : `${m.stil} accounts zijn al 90 dagen niet gebruikt.`, naar: "iedereen" } : { stand: "goed", tekst: "Alle accounts zijn in gebruik." },
     m.gasten > 0 && { stand: "info", tekst: m.gasten === 1 ? "Eén gast van buiten kan bij wat met die persoon gedeeld is." : `${m.gasten} gasten van buiten kunnen bij wat met ze gedeeld is.`, naar: "gasten" });
 
-  zet("beheer", m.eigenaarStap ? { stand: "goed", tekst: "Wie de cloud beheert, heeft een tweede inlogstap." } : { stand: "let", tekst: "Wie de cloud beheert, heeft nog geen tweede inlogstap.", naar: "beveiliging" },
+  zet("beheer", m.eigenaarStap ? { stand: "goed", tekst: "De eigenaar heeft een tweede inlogstap." } : { stand: "let", tekst: "De eigenaar heeft nog geen tweede inlogstap.", naar: "beveiliging" },
     m.noodhulp ? { stand: "goed", tekst: "Iemand anders kan het beheer overnemen als dat nodig is." } : m.mensen > 1 && { stand: "let", tekst: "Er is nog niemand die het beheer kan overnemen.", naar: "noodhulp" });
 
   zet("toestellen", m.toestellenOud ? { stand: "let", tekst: m.toestellenOud === 1 ? "Eén toestel is al twee maanden niet gebruikt, maar nog wel ingelogd." : `${m.toestellenOud} toestellen zijn al twee maanden niet gebruikt, maar nog wel ingelogd.`, naar: "ieders" } : { stand: "goed", tekst: "Er zijn geen vergeten toestellen." });

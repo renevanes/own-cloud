@@ -1,0 +1,8 @@
+{
+ "Openen lukt niet: {0}": "Could not open: {0}",
+ "Omzetten lukt niet": "Could not convert",
+ "Omzetten is niet nagekeken": "The conversion was not checked",
+ "Dit is geen versleuteld bestand": "This is not an encrypted file",
+ "De sleutel past niet, of het bestand is beschadigd": "The key does not fit, or the file is damaged",
+ "Bewaren lukt niet": "Could not save"
+}

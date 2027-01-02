@@ -122,6 +122,7 @@ export function createToegang({ api, esc, me, section }) {
       case "noodhulp-stop": return `${a} stopte de noodhulp`;
       case "techniek-doet": return techniekZin(a, r.detail);
       case "techniek-grens": return `${a} wijzigde wat het technisch beheer extra mag kosten`;
+      case "techniek-kluis": return r.detail === "aan" ? `${a} zette een eigen kluis voor het technisch beheer aan` : `${a} zette de eigen kluis voor het technisch beheer uit`;
       case "noodhulp-doet": return `${a} liet als noodhulp ${NOOD_DOET[r.detail] ?? "iets herstellen"}`;
       case "onderhoud": return `${a} ${ONDERHOUD[r.detail] ?? ONDERHOUD.keuze}`;
       case "webtaak-bij": return `${a} maakte een webtaak op ${r.detail}`;

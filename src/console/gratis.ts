@@ -33,6 +33,7 @@ import type { AdminConfig } from "./vault.js";
 import * as aan from "./aanbieder.js";
 import { DESEC_URL, desecError } from "./extras.js";
 import { fetchSizes, pickSize, serverOffers as catalogServerOffers, type ServerOffer, type SizeOption } from "./catalog.js";
+import { magNieuweServer } from "../cluster/geenieuwe.js";
 import { dohLookup, nsMatch } from "./doh.js";
 import { type Modus, type ProefId, type A, now, DAG, PROEF, euro, isoDatum, type Con, proefView, leesTegoed } from "./gratis-stand.js";
 
@@ -100,7 +101,7 @@ export async function kandidaten(c: AdminConfig, a: A, o: { fresh?: boolean; zon
   const per = await Promise.all(lijst.map(async ([id, fields]) => {
     const offer = offers.find((x) => x.id === id)!;
     const sleutel = crypto.createHash("sha256").update(JSON.stringify(fields)).digest("hex").slice(0, 12);
-    const rs = await Promise.all(offer.regions.map(async (r) => {
+    const rs = await Promise.all(offer.regions.filter((r) => magNieuweServer(id, r.id, "data")).map(async (r) => {
       const k = `${id}/${r.id}/${sleutel}`;
       const hit = sizeCache.get(k);
       let s: SizeOption | null;

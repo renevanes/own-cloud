@@ -128,21 +128,31 @@ public final class CloudPhotos {
 
     /** Miniatuur ({@code thumb}) of origineel naar {@code dest} (eerst naar een tijdelijk bestand). Geeft het aantal bytes. */
     public long download(long id, boolean thumb, File dest) throws IOException {
+        File tmp = new File(dest.getPath() + ".deel");
+        try (OutputStream out = new FileOutputStream(tmp)) {
+            long n = download(id, thumb, out);
+            if (!tmp.renameTo(dest)) { tmp.delete(); throw new IOException("Bewaren op de telefoon lukt niet"); }
+            return n;
+        } catch (IOException e) {
+            tmp.delete();
+            throw e;
+        }
+    }
+
+    /** Miniatuur of origineel naar {@code out}. Geeft het aantal bytes. */
+    public long download(long id, boolean thumb, OutputStream out) throws IOException {
         HttpURLConnection c = open("/api/photos/" + id + (thumb ? "/thumb" : "/original"), "GET");
         try {
             int status = status(c);
             if (status == 404) throw new java.io.FileNotFoundException("Niet (meer) in je cloud");
             if (status >= 300) { drain(c); throw problem(status, "Downloaden"); }
-            File tmp = new File(dest.getPath() + ".deel");
             long n = 0;
-            try (InputStream in = c.getInputStream(); OutputStream out = new FileOutputStream(tmp)) {
+            try (InputStream in = c.getInputStream()) {
                 byte[] buf = new byte[64 * 1024];
                 for (int r; (r = in.read(buf)) > 0; ) { out.write(buf, 0, r); n += r; }
             } catch (IOException e) {
-                tmp.delete();
                 throw network(e);
             }
-            if (!tmp.renameTo(dest)) { tmp.delete(); throw new IOException("Bewaren op de telefoon lukt niet"); }
             return n;
         } finally {
             c.disconnect();

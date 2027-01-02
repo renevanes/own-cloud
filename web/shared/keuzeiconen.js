@@ -10,7 +10,7 @@ import { icoonBij } from "./knopiconen.js";
 export const TEKENS = {
   // Mensen en delen
   persoon: ["Alleen", "Voor jezelf", "Persoon", "Mensen", "Gegevens van mensen", "Wie", "Eigenaar", "Voor wie", "Voor wie?", "Van wie", "Per persoon", "Voor de naam", "Naam tonen als", "Persoonlijk", "Wat je van iemand ziet", "Een taak voor jou", "Lang geen contact met een klant", "Iemand vraagt toegang als nabestaande", "Lang niet gesproken", "Laat mijn naam zien aan de ander"],
-  personen: ["Groepen", "Team", "Wie erin mag", "Wie erin zit", "Voor je groep", "Voor iedereen in je cloud", "Voor iedereen", "Regels voor iedereen", "Ook groep, rol of ruimte", "Rol, groepen en ruimte", "Wat de groep samen heeft", "Wie mag erin", "Wie kan er?", "Gebruikers zien hun eigen deel", "Wie gebruikt hem", "Ook wie er zijn en het logboek", "Iemand wil een afspraak met je plannen", "Je zit in een nieuwe groep", "Van iedereen die meekomt", "Wie hoort bij welk account", "Dubbele contacten", "Met naam", "Veel mensen tegelijk", "Mensen in andere clouds", "Gasten van buiten", "Wie dit mag zien", "Samen", "Wie schrijft er mee", "Wie zijn je klanten?", "Personen verbergen", "Voor"],
+  personen: ["Groepen", "Groepen maken", "Team", "Wie erin mag", "Wie erin zit", "Voor je groep", "Voor iedereen in je cloud", "Voor iedereen", "Regels voor iedereen", "Ook groep, rol of ruimte", "Rol, groepen en ruimte", "Wat de groep samen heeft", "Wie mag erin", "Wie kan er?", "Gebruikers zien hun eigen deel", "Wie gebruikt hem", "Ook wie er zijn en het logboek", "Iemand wil een afspraak met je plannen", "Je zit in een nieuwe groep", "Van iedereen die meekomt", "Wie hoort bij welk account", "Dubbele contacten", "Met naam", "Veel mensen tegelijk", "Mensen in andere clouds", "Gasten van buiten", "Wie dit mag zien", "Samen", "Wie schrijft er mee", "Wie zijn je klanten?", "Personen verbergen", "Voor"],
   "persoon-erbij": ["Gebruiker toevoegen", "Gasten uitnodigen", "Elk lid mag iemand toevoegen"],
   huis: ["Gezin", "Op een kastje", "Een kastje erbij", "Zo vind je je kastje", "Huis en verzekeringen", "Gebouw en apparaten", "Gebouwen en apparaten", "Thuis", "Kopie thuis", "Onderweg en thuis werken"],
   werk: ["Zelfstandige", "Werk", "Soort uren"],
@@ -29,10 +29,10 @@ export const TEKENS = {
   inbox: ["Waar komt de mail?", "Mail ontvangen", "Mail uit Gmail, Outlook en andere postvakken", "Postvak"],
   spam: ["Spamcontrole", "Spam en virussen", "Gemelde nepmail", "Spamfilter", "Nepmail herkennen"],
   handtekening: ["Handtekening", "Onder mijn mail zetten", "Ik teken zelf ook", "Hoe hij eruitziet", "Wat erin staat", "Ondertekening van het bedrijf", "Onder je bericht", "Handtekening onder je mail", "Om te ondertekenen"],
-  schrijf: ["Zelf aanpassen", "Zelf een eerste wachtwoord kiezen", "Een ingevuld formulier", "Een antwoord voorstellen bij een mail", "Wat je klant invult", "Teksten", "Naam en grens", "Wijzigingen op dit apparaat", "Naam en land", "Opzeggen, betalen en gegevens", "Teksten voorbereiden", "Naam en uitleg"],
+  schrijf: ["Zelf aanpassen", "Zelf een eerste wachtwoord kiezen", "Een ingevuld formulier", "Een antwoord voorstellen bij een mail", "Wat je klant invult", "Teksten", "Naam en grens", "Wijzigingen op dit apparaat", "Naam en land", "Opzeggen, betalen en gegevens", "Teksten voorbereiden", "Naam en uitleg", "Dit vraag je de eigenaar"],
   zon: ["Afwezigheidsbericht", "Licht", "Tijd in de ochtend", "Vandaag"],
   ongelezen: ["Ongelezen", "Een geopende mail op gelezen zetten"],
-  ster: ["Met ster", "Nieuwe dingen aanwijzen"],
+  ster: ["Met ster", "Nieuwe dingen aanwijzen", "Uitgelicht"],
   bijlage: ["Met bijlage", "Heeft een bijlage", "Waarschuwen als je een bijlage vergeet"],
   archief: ["Oude bestanden", "Bestanden die je lang niet opent", "Na archiveren of verwijderen", "Archief", "In het archief"],
   prullenbak: ["Opruimen", "Weghalen", "Altijd eerst vragen of het weg mag", "Mag nu weg", "Wat er weg ging"],
@@ -40,7 +40,7 @@ export const TEKENS = {
   wekker: ["Later terugzien en later versturen", "Op tijd terugzien", "Herinnering", "Seintje als je elkaar lang niet sprak", "Mail die je later wilde zien", "Herinnering aan een afspraak", "Herinnering aan een taak"],
   links: ["Naar links vegen"],
   rechts: ["Naar rechts vegen"],
-  hand: ["Vegen op de telefoon", "Doe ik zelf"],
+  hand: ["Vegen op de telefoon", "Doe ik zelf", "Dit doe je zelf"],
   wereld: ["Domein", "Domeinen", "Adressen", "Adressen erbij", "Alleen voor je adres", "Afbeeldingen van internet tonen", "Gaan ze naar een land buiten Europa?", "Alleen een deel van de website", "Zet dit bij de beheerder van je domein", "Taal en regio", "Ook van een eigen adres", "Op je website zetten", "Internetadres zelf invullen", "Websites overnemen", "Recept van een website", "Buiten deze cloud", "Taal van de pagina voor de ander", "DNS-regels", "Waar het beleid daarvoor staat"],
 
   // Agenda, taken en notities
@@ -85,14 +85,14 @@ export const TEKENS = {
   // Telefoon, computer en assistent
   telefoon: ["Android-app", "Telefoons", "iPhone of iPad", "Op je telefoon", "Alleen op dit apparaat", "App verbinden met deze cloud", "Inloggen met je telefoon", "Op je telefoon en computer", "Zo installeer je het profiel", "Knop achter de naam", "Telefoons en computers", "Een ander sloot je toestel af", "Keukenscherm", "App", "Andere apparaten", "Op deze telefoon", "Oproepkracht", "Vergeten toestellen afsluiten"],
   computer: ["Deze computer", "Op je computer", "Meldingen op deze computer", "Toestellen", "Andere programma's", "Al ingesteld", "Instellingen vanzelf vinden", "Op een Raspberry Pi", "Andere mail- en agendaprogramma's", "Een map op je computer", "Apparaten en programma's"],
-  offline: ["Op dit apparaat bewaren, om zonder internet te lezen", "Wat je offline bewaart", "Je cloud is of was niet bereikbaar", "Wat je bewaart", "Als jouw internet uitvalt"],
+  offline: ["Op dit apparaat bewaren, om zonder internet te lezen", "Wat je offline bewaart", "Kopieën op je telefoon", "Je cloud is of was niet bereikbaar", "Wat je bewaart", "Als jouw internet uitvalt"],
   assistent: ["Je eigen assistent", "Wat hij klaarzet", "Zwevend icoon", "Laten zien welke mail op je antwoord wacht", "Een voorstel is", "Nieuwer model voor de assistent", "Je eigen AI"],
   boek: ["Wat hij mag lezen", "Wat hij onthoudt", "Luisteren en lezen", "Korte lessen"],
   microfoon: ["Praten", "Doorpraten", "Spraakmodel"],
   bel: ["Meldingen", "Meldingen ontvangen", "Seintjes", "Altijd een seintje", "Stuur een melding bij iets nieuws", "Als er iets verandert bij", "Inhoud van een melding", "Alleen melden", "Bepaalde afzenders", "Directe meldingen", "Seintjes komen niet meer aan", "Mensen herinneren aan de afspraken", "Wat je meldde"],
 
   // Veiligheid
-  beveiligd: ["Beveiliging", "Zekerheid", "Is dat veilig?", "Tweede inlogstap", "Een tweede inlogstap is voor iedereen verplicht", "Zonder tweede inlogstap", "Wat goed staat", "Afzender controleren", "Beheerder", "Extra veilig", "Zo werkt afsluiten", "Je tweede inlogstap", "Bericht over je beveiliging", "Bewijs dat het domein van jou is", "Beleid tegen vervalsing", "Instellingen veiliger zetten", "Datalekken voorkomen", "Veilige verbinding eisen", "Mail alleen over een veilige verbinding"],
+  beveiligd: ["Beveiliging", "Zekerheid", "Is dat veilig?", "Tweede inlogstap", "Een tweede inlogstap is voor iedereen verplicht", "Zonder tweede inlogstap", "Wat goed staat", "Afzender controleren", "Beheerder van de groep", "Extra veilig", "Zo werkt afsluiten", "Je tweede inlogstap", "Bericht over je beveiliging", "Bewijs dat het domein van jou is", "Beleid tegen vervalsing", "Instellingen veiliger zetten", "Datalekken voorkomen", "Veilige verbinding eisen", "Mail alleen over een veilige verbinding"],
   "let-op": ["Wat beter kan", "Je bestanden worden onleesbaar gemaakt", "Wat is het risico?", "Wat voor voorval is het?", "Kan het mensen schaden?", "Is er een groot risico voor mensen?", "Risico's", "Voorvallen en datalekken", "Voorvallen", "Er is iets mis met je cloud", "Een regel lukt niet", "Een van je servers valt weg", "Een nummer ontbreekt", "Niet alles ging mee", "Deze ontbreken nog", "Overgeslagen", "Dit ging niet mee", "Wat er nog meer aandacht vraagt", "Staat nog uit", "Nieuws over lekken lezen", "Er gaat iets mis"],
   atoom: ["Bestand tegen quantumcomputers?"],
   inloggen: ["Inloggen en toegang", "Wie erbij kan", "Ook op het inlogscherm en bij gedeelde links", "Inloggen", "Inloggen goedkeuren", "Zelf aanmelden bij Microsoft"],
@@ -146,7 +146,7 @@ export const TEKENS = {
   lamp: ["Advies", "Verbeterpunten", "Voorstel"],
   regels: ["Regel", "Mag dit", "Waar mag het bij?", "Beleid en taken", "Melding uit een regel", "Als alles klopt wat je invult", "Wat altijd vast staat", "Beleid en afspraken", "Wanneer iets naar het archief mag"],
   instellingen: ["Zelf kiezen", "Jouw keuze", "Gewoon", "Wat geldt er?", "Instellingen", "Beheer van de cloud", "Zelf kiezen per handeling", "Instellen"],
-  vink: ["In gebruik", "Nagekeken per aanbieder", "Alles", "Wat je nu gebruikt", "Voor je geregeld", "Eerder beslist", "Ik heb dit gelezen en ik onderteken het", "Meer dan één keuze mag", "Staat klaar, jij keurt goed", "Al nagekeken", "Dit mag je", "Wat er is nagekeken", "Wat je houdt"],
+  vink: ["In gebruik", "Nagekeken per aanbieder", "Alles", "Wat je nu gebruikt", "Voor je geregeld", "Eerder beslist", "Ik heb dit gelezen en ik onderteken het", "Meer dan één keuze mag", "Staat klaar, jij keurt goed", "Al nagekeken", "Dit mag je", "Wat er is nagekeken", "Wat je houdt", "Wat je ermee kunt"],
   plus: ["Toevoegen", "Postvak toevoegen", "Ook wat er later bij komt", "Nog niet ingesteld"],
   zoek: ["Ontdekken", "Laat zien", "Kijken", "Recent gezocht", "Vanzelf zoeken naar"],
   logboek: ["Wat er gebeurde", "Bekijk wat erin staat", "Wat er verandert", "Wat je zelf nog doorgeeft", "Register van verwerkingen", "Verwerkingen", "Logboek", "Wie koos wat", "Wat er namens jou gebeurde", "Geblokkeerde bezoekers", "Eerdere updates", "Verslagen van andere mailservers"],

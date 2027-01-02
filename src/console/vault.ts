@@ -71,6 +71,11 @@ export interface ConsoleState {
   herstelNieuw?: import("./herstelsleutel.js").Klaargezet;
   /** Wachtwoorden die de console maakte en bewaart (zie wachtwoorden.ts), later op te vragen. */
   wachtwoorden?: import("./wachtwoorden.js").Wachtwoord[];
+  /**
+   * Beperkte kluis van het technisch beheer: geen hoofdsleutel, geen herstelblad, geen sterke sleutels. Alleen als de eigenaar
+   * dat apart aanzette. De volle kluis blijft van de eigenaar.
+   */
+  techniek?: import("./techniekkluis.js").TechniekStandInKluis;
   alertEmail?: string;
   /** Budget in euro per maand voor de kostenschatting (Kosten op het overzicht); weg = geen budget. */
   budget?: number;

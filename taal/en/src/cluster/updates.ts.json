@@ -33,6 +33,7 @@
  "Je hoofdcloud neemt de leiding weer over": "Your main cloud takes over again",
  "geen image uit een registry ingesteld": "no image from a registry set",
  "Je hoofdcloud kon de leiding na het bijwerken niet terugnemen; de reserve doet het werk nog": "Your main cloud could not take over again after the update; the standby is still doing the work",
+ "{0} blijft staan: hier komt geen nieuwe server meer": "{0} stays: no new server goes here anymore",
  "Naar deze versie kan je cloud niet terug": "Your cloud can't go back to this version",
  "Deze versie is niet meer op te halen": "This version can no longer be downloaded",
  "versie {0} mag niet meer": "version {0} is no longer allowed",

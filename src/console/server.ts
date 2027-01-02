@@ -142,14 +142,16 @@ export async function buildConsole() {
     gedeeld(s as unknown as Routes, kluis);
     s.post("/api/lock", async () => { vault.lock(); session = null; return { ok: true }; });
     s.get("/api/recovery-sheet", async (req, reply) => {
+      if (cfg().console.techniek) return reply.code(403).send({ error: "Deze kluis kan minder. De volle kluis blijft van de eigenaar." });
       const blad = herstelblad(cfg());
       noteerBlad(cfg()); save();
       reply.header("content-type", "text/html; charset=utf-8");
       return vertaalPagina(taalVan(req), blad);
     });
 
-    s.post("/api/drill", async () => {
+    s.post("/api/drill", async (_req, reply) => {
       const c = cfg();
+      if (c.console.techniek) return reply.code(403).send({ error: "Deze kluis kan minder. De volle kluis blijft van de eigenaar." });
       const keys = keysFor(c);
       const results: { store: string; ok: boolean; detail: string }[] = [];
       for (const st of c.stores.map(makeStore)) {
@@ -168,6 +170,7 @@ export async function buildConsole() {
 
     s.get<{ Querystring: { until?: string } }>("/api/download-db", async (req, reply) => {
       const c = cfg();
+      if (c.console.techniek) return reply.code(403).send({ error: "Deze kluis kan minder. De volle kluis blijft van de eigenaar." });
       const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "db-"));
       const file = path.join(tmp, "eigen-cloud.sqlite");
       const r = await restoreFromAny(c.stores.map(makeStore), keysFor(c).db!, file, { until: req.query.until ? Date.parse(req.query.until) : undefined });

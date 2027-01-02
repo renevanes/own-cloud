@@ -270,7 +270,7 @@ export async function benodigdheden(c: AdminConfig, fresh = false, deps: { save:
     else if (!v) L("bijna", "Kon niet nagaan of je Dienst op de lijst staat");
     else if (v.opLijst && (!v.regel || v.sleutelKlopt)) L("ok", "Je Dienst staat op de lijst");
     else if (v.opLijst) L("bijna", "Je regel staat erop, maar met een andere sleutel");
-    else if (pr?.status === "open") L("bijna", `Voorstel #${pr.nummer} wacht op de beheerders`);
+    else if (pr?.status === "open") L("bijna", `Voorstel #${pr.nummer} wacht op de beheerders van het project`);
     else if (pr?.status === "samengevoegd") L("bijna", "Samengevoegd; de openbare lijst wordt zo bijgewerkt");
     else if (v.lijstFout) L("bijna", "Kon de openbare lijst nu niet lezen");
     else L("open", pr?.status === "gesloten" ? `Voorstel #${pr.nummer} is gesloten; meld je opnieuw aan` : "Nog niet op de lijst");

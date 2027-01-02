@@ -1,4 +1,5 @@
 /** Opslag en servers koppelen, alles met één Scaleway-sleutel, en opnieuw beginnen. */
+import { magNieuweServer } from "../../cluster/geenieuwe.js";
 import { makeStore, type S3Store } from "../../cluster/stores.js";
 import type { AanbiederState } from "../aanbieder-stand.js";
 import { buildPresets } from "../catalog.js";
@@ -33,7 +34,7 @@ export function koppelRoutes(s: Routes, k: Kluis) {
     return { ok: true };
   });
 
-  s.get("/api/presets", async () => ({ presets: buildPresets(beschikbaar(k, k.cfg())), chosen: k.cfg().console.preset ?? null }));
+  s.get("/api/presets", async () => ({ presets: buildPresets(beschikbaar(k, k.cfg()).filter((a) => magNieuweServer(a.provider, a.region.id, "data"))), chosen: k.cfg().console.preset ?? null }));
   s.post<{ Body: { id: string } }>("/api/presets/choose", async (req, reply) => {
     try { return { ok: true, preset: choosePreset(req.body.id) }; } catch (e) { return reply.code(400).send({ error: (e as Error).message }); }
   });

@@ -27,10 +27,10 @@ test("alleen bij een bedrijf, en elke stap gaat vanzelf op klaar", async () => {
   assert.deepEqual(await open(), ["mensen", "overzetten", "groepen", "sets", "veilig", "inloggen", "ruimtes", "gasten", "verlof"]); assert.match((await doen()).uitleg, /Nog 9 stappen/);
   sanneId = ok(await call("POST", "/api/users", { name: "Sanne", localpart: "sanne", password: "sanne-password" })).user.id; sanne = ok(await call("POST", "/api/login", { user: "sanne", password: "sanne-password" })).token;
   ok(await call("POST", "/api/users", { name: "Tim", localpart: "tim", invite: true })); ok(await call("POST", "/api/groepen", { naam: "Team", soort: "team", leden: [{ id: sanneId, beheer: true }] }));
-  ok(await call("POST", "/api/sets/kantoor", { delen: ["ruimtes"] })); ok(await call("PUT", "/api/beleid", { id: "tweede-stap", stand: "voor", waarde: false })); ok(await call("PUT", "/api/team/verlof/tegoed", { wie: sanneId, jaar: 2027, dagen: 25 }));
-  assert.deepEqual(await open(), ["overzetten", "inloggen", "gasten"]); assert.equal(ok(await call("GET", "/api/bedrijf-inrichten")).wachtOp, 1);
+  ok(await call("POST", "/api/sets/kantoor", { delen: ["ruimtes"] })); ok(await call("PUT", "/api/team/verlof/tegoed", { wie: sanneId, jaar: 2027, dagen: 25 }));
+  assert.deepEqual(await open(), ["overzetten", "veilig", "inloggen", "gasten"]); assert.equal(ok(await call("GET", "/api/bedrijf-inrichten")).wachtOp, 1);
   ok(await call("GET", "/api/bedrijf-inrichten", undefined, sanne), 403); ok(await call("PUT", "/api/bedrijf-inrichten", { id: "gasten", over: true }, sanne), 403); assert.equal(await doen(sanne), undefined);
-  ok(await call("PUT", "/api/bedrijf-inrichten", { id: "x", over: true }), 400); ok(await call("PUT", "/api/bedrijf-inrichten", { id: "gasten", over: true })); ok(await call("PUT", "/api/bedrijf-inrichten", { id: "inloggen", over: true })); ok(await call("PUT", "/api/bedrijf-inrichten", { id: "overzetten", over: true }));
+  ok(await call("PUT", "/api/bedrijf-inrichten", { id: "x", over: true }), 400); ok(await call("PUT", "/api/bedrijf-inrichten", { id: "gasten", over: true })); ok(await call("PUT", "/api/bedrijf-inrichten", { id: "inloggen", over: true })); ok(await call("PUT", "/api/bedrijf-inrichten", { id: "overzetten", over: true })); ok(await call("PUT", "/api/bedrijf-inrichten", { id: "veilig", over: true }));
   assert.deepEqual(await open(), []); assert.equal(await doen(), undefined); ok(await call("PUT", "/api/bedrijf-inrichten", { id: "gasten", over: false })); assert.deepEqual(await open(), ["gasten"]);
   assert.equal(ok(await call("GET", "/api/me")).user.bedrijf, true); assert.equal(ok(await call("GET", "/api/me", undefined, sanne)).user.bedrijf, undefined);
 });

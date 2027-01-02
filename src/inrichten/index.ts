@@ -93,7 +93,7 @@ export function inrichtenRoutes(app: FastifyInstance) {
     const me = uid(req), { id, waarde } = req.body, alle = stappen(me), stap = alle.find((s) => s.id === id);
     if (id ? !stap : waarde !== undefined) return reply.code(404).send({ error: "Deze keuze is er niet meer" });
     if (waarde !== undefined) {
-      if (stap!.stand === "vast") return reply.code(403).send({ error: "Dit is voor je vastgezet. Vraag het aan wie je cloud beheert." });
+      if (stap!.stand === "vast") return reply.code(403).send({ error: "Dit is voor je vastgezet. Vraag het aan de eigenaar." });
       if (!stap!.keuzes?.some((k) => k.id === waarde)) return reply.code(400).send({ error: "Dit kun je hier niet kiezen" });
     }
     db.transaction(() => {

@@ -12,6 +12,7 @@
  "Alleen de eigenaar van de cloud geeft een groep een adres": "Only the owner of the cloud can give a group an address",
  "Deze groep heeft al een adres": "This group already has an address",
  "Typ ter bevestiging de naam {0}": "Type the name {0} to confirm",
+ "Je mag in deze cloud geen groep maken. Vraag het aan de eigenaar.": "You may not make a group in this cloud. Ask the owner.",
  "Deze persoon zit al in de groep": "This person is already in the group",
  "Van deze groep ligt nog iets vast tot een datum. Haal dat slot er eerst af bij Bewaartermijnen; dat kan wie de groep beheert.": "This group still has something locked until a date. First take the lock off under Retention periods; whoever manages the group can do that.",
  "Wat de groep deelt, staat meteen bij jou. Je kiest zelf in welke omgeving.": "What the group shares is available to you right away. You choose which space it goes in.",

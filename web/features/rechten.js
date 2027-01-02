@@ -21,7 +21,7 @@ function maak({ api, esc, me, section }, delen) {
   // ───────── Het scherm ─────────
 
   const apart = (n) => (n === 1 ? "1 ding apart gekozen" : `${n} dingen apart gekozen`);
-  const stand = (x) => [x.eigenaar ? "Eigenaar, mag alles" : x.tot ? `${x.rolNaam} tot en met ${datum(x.tot)}` : x.rolNaam, x.apart && apart(x.apart), x.uit && "uitgeschakeld"].filter(Boolean).join(" · ");
+  const stand = (x) => [x.eigenaar ? "Eigenaar, beheert de cloud" : x.tot ? `${x.rolNaam} tot en met ${datum(x.tot)}` : x.rolNaam, x.apart && apart(x.apart), x.uit && "uitgeschakeld"].filter(Boolean).join(" · ");
   function mensen() {
     const woorden = plat(vraag).split(/\s+/).filter(Boolean), lijst = d.mensen.filter((m) => { const t = plat(`${m.naam} ${m.adres} ${m.rolNaam}`); return woorden.every((w) => t.includes(w)); });
     const per = phoneScreen() ? PER_BLAD : 25, bladen = Math.max(1, Math.ceil(lijst.length / per)); blad = Math.max(0, Math.min(blad, bladen - 1));
@@ -93,7 +93,7 @@ function maak({ api, esc, me, section }, delen) {
   }
   function tekenWie(x) {
     const { wie } = x, kan = x.beheer && !x.dicht && !wie.eigenaar, iedereen = wie.soort === "iedereen", pad = `/api/rechten/van/${iedereen ? "iedereen" : wie.id}`, zo = (r) => tekenWie(r); open = () => tekenWie(x);
-    const eigen = x.punten.some((p) => p.eigen), wat = iedereen ? "Dit geldt voor wie niets anders heeft. Jij mag als eigenaar altijd alles." : wie.eigenaar ? "De eigenaar van de cloud mag altijd alles." : wie.soort === "groep" ? "Dit geldt voor iedereen in deze groep, tenzij je voor iemand iets anders kiest." : x.groepen.length ? `Zit in ${x.groepen.map((g) => g.naam).join(", ")}. Wat je hier kiest, gaat voor op de groep.` : "";
+    const eigen = x.punten.some((p) => p.eigen), wat = iedereen ? "Dit geldt voor wie niets anders heeft. Jij beheert als eigenaar de cloud. Wat een ander bewaart, blijft dicht." : wie.eigenaar ? "De eigenaar beheert de cloud. Wat een ander bewaart, blijft dicht." : wie.soort === "groep" ? "Dit geldt voor iedereen in deze groep, tenzij je voor iemand iets anders kiest." : x.groepen.length ? `Zit in ${x.groepen.map((g) => g.naam).join(", ")}. Wat je hier kiest, gaat voor op de groep.` : "";
     zet(`${kop(iedereen ? "Iedereen" : wie.naam)}${wat ? `<p class="muted">${esc(wat)}</p>` : ""}${x.dicht ? `<p class="note">${esc(x.dicht)}</p>` : ""}
       ${iedereen || wie.eigenaar ? "" : `<form><label>Rol<select name="rol" ${kan ? "" : "disabled"}>${x.rollen.map((r) => `<option value="${esc(r.id)}" ${r.id === x.rol.id ? "selected" : ""}>${esc(r.naam)}</option>`).join("")}</select></label>
         ${x.rol.uitleg ? `<p class="muted">${esc(x.rol.uitleg)}</p>` : ""}${x.rol.kanTot ? `<label>Tot en met (leeg is zonder einde)<input name="tot" type="date" min="${invoer(Date.now())}" value="${x.rol.tot ? invoer(x.rol.tot) : ""}" ${kan ? "" : "disabled"}></label>` : ""}</form>`}
@@ -154,8 +154,14 @@ function maak({ api, esc, me, section }, delen) {
   async function mijn() {
     try {
       const x = await api("/api/rechten/mij"), wel = x.punten.filter((p) => p.mag), niet = x.punten.filter((p) => !p.mag), perReden = (l) => { const m = new Map(); for (const p of l) { const r = p.door === "persoon" ? "Gekozen door de eigenaar" : ["gewoon", "iedereen"].includes(p.door) ? "Zoals bij iedereen" : door(p); m.set(r, [...(m.get(r) ?? []), p.naam]); } return `<ul class="feature-list">${[...m].map(([r, namen]) => `<li><span class="grow">${esc(r)}<small>${esc(namen.join(", "))}</small></span></li>`).join("")}</ul>`; };
-      mij.innerHTML = `<h2>Wat jij mag</h2><p class="muted">De eigenaar van de cloud kiest dit. Alleen jij kunt bij wat je zelf bewaart.</p>
+      mij.innerHTML = `<h2>Wat jij mag</h2><p class="muted">Je doet zelf wat over jou gaat. Alleen jij kunt bij wat je zelf bewaart.</p>
         ${x.rol.id === "lid" ? "" : `<p><b>${esc(x.rol.tot ? `Je rol is ${x.rol.naam}, tot en met ${datum(x.rol.tot)}.` : `Je rol is ${x.rol.naam}.`)}</b> ${esc(x.rol.uitleg)}</p>`}
+        <h3>Dit doe je zelf</h3>
+        <p>Je mail, agenda, foto's, bestanden en je account. Je eigen oude mail ophalen, delen, een groep maken voor mensen die je kiest, je gegevens meenemen, en overstappen.</p>
+        <h3>Dit vraag je de eigenaar</h3>
+        <p>Mensen toevoegen, de maandgrens bevestigen en de volle kluis horen bij de eigenaar. Ook de servers, het domein, extra postvakken, het mailadres van een groep, en de regels van de hele cloud.</p>
+        <p>Iets vragen doe je bij <a href="#instellingen/hulp">Hulp</a>, met Vraag de eigenaar.</p>
+        <p class="muted">De eigenaar van de cloud kiest welke apps en rechten je hebt.</p>
         <h3 data-state="${wel.length}">Dit mag je</h3>${perReden(wel)}
         <h3 data-state="${niet.length || "Niets"}">Dit staat voor jou uit</h3>${niet.length ? perReden(niet) : "<p>Er staat niets uit.</p>"}`;
       foldSections(mij, mijnFold);

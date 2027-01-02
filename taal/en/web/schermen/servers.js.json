@@ -56,6 +56,7 @@
  "Kijken mislukt: {0}": "Check failed: {0}",
  "Geen servers: staat er een uit, dan werkt je cloud gewoon door.": "Not servers: if one is off, your cloud simply keeps working.",
  "Je hebt de nieuwste versie.": "You have the latest version.",
+ "Hier komt geen nieuwe server meer. De schijf heeft daar geen slot. Kies een andere aanbieder of plek bij Aanbieders.": "No new server goes here anymore. The disk there has no lock. Choose another provider or place under Providers.",
  "Je servers nu bijwerken?\n\nEén server tegelijk; je cloud blijft gewoon werken. Een server die niet gezond terugkomt, zet zichzelf terug.": "Update your servers now?\n\nOne server at a time; your cloud keeps working. A server that does not come back healthy restores itself.",
  "Verhuizen: {0}": "Move: {0}",
  "Bijwerken gestart.": "Update started.",
@@ -102,6 +103,7 @@
  "Je telefoon kan ook iets voor je cloud doen: <a>meebeslissen bij een storing</a> of <a>een kopie bewaren</a>.": "Your phone can do something for your cloud too: <a>help decide during an outage</a> or <a>keep a copy</a>.",
  "Versie <b>{0}</b> is beschikbaar. {1}": "Version <b>{0}</b> is available. {1}",
  "Je cloud weet nog niet waar een nieuwe server mag staan. Stel eerst een aanbieder in bij Aanbieders.": "Your cloud doesn't know yet where a new server may go. First set up a provider under Providers.",
+ "Sommige plekken staan hier niet: daar komt geen nieuwe server meer, omdat de schijf geen slot heeft. Wat er al staat blijft werken.": "Some places are not listed here: no new server goes there anymore, because the disk has no lock. What is already there keeps working.",
  "Je cloud laten slapen?\n\nAlles wordt versleuteld weggeschreven en daarna worden ALLE servers verwijderd. Je betaalt dan alleen nog voor opslag.\nWekken doe je met: eigen wake": "Put your cloud to sleep?\n\nEverything is written away encrypted and then ALL servers are removed. You then only pay for storage.\nWake it with: eigen wake",
  "{0} verwijderen? Staat zelfherstel aan, dan komt er vanzelf een andere voor terug.": "Remove {0}? If self-repair is on, another one replaces it automatically."
 }

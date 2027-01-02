@@ -1,5 +1,5 @@
 /**
- * Rollen in een cloud: wat iemand naast zijn eigen mail, agenda en foto's mag. De eigenaar mag alles; verder is iedereen lid,
+ * Rollen in een cloud: wat iemand naast zijn eigen mail, agenda en foto's mag. De eigenaar beheert de cloud; verder is iedereen lid,
  * tenzij de eigenaar een rol geeft of iets apart instelt (src/rechten). Een rol geeft nooit toegang tot wat een ander bewaart.
  *
  *   kosten       ziet alle kosten en stelt het budget en de vaste kosten in

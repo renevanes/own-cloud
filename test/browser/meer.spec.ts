@@ -1,5 +1,6 @@
 /** Meer is je appstore: openen wat je hebt, erbij zetten wat er nog kan. Instellingen staat er los van (web/features/meer.js en menu.js). */
 import { test, expect, type Page } from "@playwright/test";
+import { vensterDicht } from "../helpers/vensterdicht.js";
 
 const fouten: string[] = []; let kop: Record<string, string>;
 test.beforeEach(async ({ page, request }) => {
@@ -23,12 +24,26 @@ test("een app opzoeken, toevoegen, openen, en weer weghalen zonder iets kwijt te
   await expect(tegels(page).locator('a[href="#mail"]')).toBeVisible(); await expect(page.locator('#meerList .menu-apps a[href^="#instellingen"]')).toHaveCount(0);
   await expect(tegels(page).locator('a[href="#deel/later-lezen"]')).toHaveCount(0);
   await page.locator("#meerZoek").fill("later lezen"); await winkel(page, "later-lezen").locator("a").first().click();
-  const app = page.locator("#meerApp"); await expect(page).toHaveURL(/#meer\/later-lezen$/); await expect(app.locator("h2")).toHaveText("Later lezen"); await expect(app.locator(".app-kan li").first()).toBeVisible();
+  const app = page.locator("#meerApp"); await expect(page).toHaveURL(/#meer\/later-lezen$/); await expect(app.locator("h2")).toHaveText("Later lezen"); await app.locator("details.fold summary").click(); await expect(app.locator(".app-kan li").first()).toBeVisible();
   await app.getByRole("button", { name: "Toevoegen" }).click(); await expect(app.locator(".app-doe a.primary")).toBeFocused(); await app.locator(".app-doe a.primary").click(); await expect(page.locator('#tab-deel [data-deel="later-lezen"]')).toBeVisible();
   // Lang indrukken op een app opent zijn pagina; weghalen kan meteen terug.
   await naar(page, "meer"); await page.locator("#meerZoek").fill(""); await tegels(page).locator('a[href="#deel/later-lezen"]').dispatchEvent("contextmenu");
   await app.locator("[data-weg]").click(); await expect(app.locator("[data-erbij]")).toBeVisible(); await expect(page.locator("#melding")).toContainText("Later lezen is weggehaald");
   await page.locator("#melding button").click(); await expect(app.locator("[data-weg]")).toBeVisible();
+});
+
+test("de winkel licht een paar apps uit, en op de pagina van een app zie je hoe hij eruitziet", async ({ page }) => {
+  await naar(page, "meer/winkel"); const car = page.locator(".app-carrousel"); await expect(car).toBeVisible(); await expect(car.locator(".app-kaart").first()).toBeVisible();
+  await expect(car.locator(".app-kaart .app-plaat .tegel").first()).toBeVisible(); await expect(car.locator(".app-kaart img")).toHaveCount(0);
+  const eersteStip = await car.locator(".app-stippen [aria-selected=true]").getAttribute("aria-label"); await car.getByRole("button", { name: "Volgende" }).click();
+  await expect.poll(async () => car.locator(".app-stippen [aria-selected=true]").getAttribute("aria-label")).not.toBe(eersteStip);
+  await car.locator(".app-kaart .app-plaat").first().click(); await expect(page.locator("#meerApp h2")).toBeVisible(); await expect(page.locator("#appBeeldDlg")).toBeHidden();
+  await expect(page.locator("#meerApp .app-beelden img").first()).toBeVisible(); await expect(page.locator("#meerApp .app-beelden img").first()).toHaveJSProperty("naturalWidth", 585);
+  const kijk = page.locator("#appBeeldDlg"); await page.locator("#meerApp .app-beeld").first().click(); await expect(kijk).toBeVisible(); await expect(kijk.locator("img")).toHaveJSProperty("naturalWidth", 585);
+  await kijk.getByRole("button", { name: "Hele scherm" }).click(); await expect.poll(() => page.evaluate(() => !!document.fullscreenElement || document.querySelector("#appBeeldDlg")?.matches(":modal"))).toBe(true);
+  await kijk.getByRole("button", { name: "Sluiten" }).click(); await expect(kijk).toBeHidden(); await vensterDicht(page);
+  await page.setViewportSize({ width: 1280, height: 800 }); await naar(page, "meer/winkel"); await expect(page.locator(".app-carrousel .app-kaart .app-plaat").first()).toBeVisible();
+  await naar(page, "meer/later-lezen"); await expect(page.locator("#meerApp .app-beelden img")).toHaveCount(2); await expect(page.locator("#meerApp .app-beelden img").nth(1)).toBeVisible();
 });
 
 test("een app in de balk zetten vanaf zijn pagina, ook als de balk vol is", async ({ page }) => {

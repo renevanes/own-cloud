@@ -49,11 +49,11 @@ const EIGEN: Record<string, (a: Alles, b: Bij) => string[]> = {
   },
   bewaren: (_a, { t, meting: m }) => [t("Onze administratie bewaren we zeven jaar, dat vraagt de Belastingdienst."), ...(m.mensen > 1 ? [t("Gegevens van sollicitanten gaan vier weken na de procedure weg. Een personeelsdossier bewaren we twee jaar na het vertrek.")] : []),
     t("Gegevens van klanten gaan weg twee jaar na de laatste opdracht, behalve wat bij de administratie hoort."), t(`Wat we weggooien, blijft nog ${m.prullenbak} dagen in de prullenbak.`), ...(m.chat ? [t(`Berichten in Chat verdwijnen na ${m.chat} dagen.`)] : []), t(`Het logboek van de cloud blijft ${m.logDagen} dagen.`), ...(m.bewaar?.metLijst ? [t("Bij de mappen en labels waar we een termijn op zetten, houdt onze cloud bij wat weg mag.")] : []), t("Elk jaar ruimen we op.")],
-  verzoeken: (_a, { t }) => { const mail = bedrijfVan(OWNER_ID).mail; return mail ? [t(`Vragen over persoonsgegevens komen binnen op ${mail}.`), t("Wie de cloud beheert, zoekt alles op, kijkt of het echt de persoon zelf is en antwoordt binnen een maand."), t("Elke vraag staat in de lijst Vragen van mensen, met wat we deden.")] : []; },
+  verzoeken: (_a, { t }) => { const mail = bedrijfVan(OWNER_ID).mail; return mail ? [t(`Vragen over persoonsgegevens komen binnen op ${mail}.`), t("De eigenaar zoekt alles op, kijkt of het echt de persoon zelf is en antwoordt binnen een maand."), t("Elke vraag staat in de lijst Vragen van mensen, met wat we deden.")] : []; },
   uitval: (_a, { t, meting: m }) => {
     const n = noodhulp(), hulp = n && getUser(n.user_id)?.name;
     return [t(m.cluster && m.cluster.werkt !== "zwak" ? "Valt een server uit, dan neemt een andere server het vanzelf over." : "Valt de server uit, dan zetten we de cloud terug vanuit de back-up."), t("Is de cloud weg, dan bellen we elkaar en werken we verder met wat de app offline bewaart."),
-      t(hulp ? `Is de beheerder er niet, dan neemt ${hulp} het over.` : "Is de beheerder er niet, dan [vul hier in wie het overneemt]."), t("De herstelsleutel ligt op papier op twee plekken: [vul hier in waar]. Eén keer per jaar oefenen we dit.")];
+      t(hulp ? `Is de eigenaar er niet, dan neemt ${hulp} het over.` : "Is de eigenaar er niet, dan [vul hier in wie het overneemt]."), t("De herstelsleutel ligt op papier op twee plekken: [vul hier in waar]. Eén keer per jaar oefenen we dit.")];
   },
 };
 

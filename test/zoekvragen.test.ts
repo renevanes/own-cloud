@@ -39,6 +39,7 @@ const NL: [string, string][] = [
   ["pdf samenvoegen", "pdf|bestanden|uitbreidingen"], ["herinnering", "taken|agenda|agendagedrag|meldingen"], ["boodschappenlijst", "taken|notities"],
   ["verjaardagen", "agenda|contacten"], ["werk en privé scheiden", "omgevingen"], ["cloud pauzeren", "achtergrond|onderhoud|nodes"],
   ["probleem melden", "probleem"], ["foutmelding doorgeven", "probleem"], ["help", "hulp"], ["nieuw wachtwoord voor mijn vrouw", "gebruikers"], ["printen", "agenda|mail|bestanden"],
+  ["wat vraag ik de eigenaar", "watmag|hulp"],
   ["assistent uitzetten", "assistent"], ["gezichtsherkenning uit", "fotos"], ["wifi", "telefoon"],
 ];
 const EN: [string, string][] = [

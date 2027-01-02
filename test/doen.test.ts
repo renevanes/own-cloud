@@ -38,7 +38,7 @@ test("iets van de lijst halen geldt voor jezelf, en wat opgelost was en terugkom
   const na = (await call("PUT", "/api/doen/weg", { id: "cloud:letop" })).json(); assert.equal(na.eraf, 1); assert.ok(!(await ids()).includes("cloud:letop"));
   await call("PUT", "/api/doen/weg", { id: "veilig:tweestap" }); assert.ok((await ids(sanne)).includes("veilig:tweestap"));
   gezond({ backup: "ok", disk: "ok" }); await call("PUT", "/api/doen/weg", { id: "over" });
-  gezond({ disk: "warn" }); assert.deepEqual((await ids()).filter((id: string) => !["veilig:apparaten", "mij:inrichten"].includes(id)), ["cloud:letop"]);
+  gezond({ disk: "warn" }); assert.deepEqual((await ids()).filter((id: string) => !["veilig:apparaten", "mij:inrichten"].includes(id)), ["cloud:letop", "veilig:tweestap"]);
   await call("PUT", "/api/doen/weg", {}); for (const id of ["veilig:tweestap", "over"]) assert.ok((await ids()).includes(id), id);
 });
 

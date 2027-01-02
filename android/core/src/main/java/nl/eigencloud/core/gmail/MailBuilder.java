@@ -24,19 +24,27 @@ public final class MailBuilder {
         public final String name, mime;
         public final File file;
         public final byte[] data;
+        private final GmailStore store;
 
-        public Attachment(String name, String mime, File file) { this(name, mime, file, null); }
+        public Attachment(String name, String mime, File file) { this(name, mime, file, null, null); }
 
-        public Attachment(String name, String mime, byte[] data) { this(name, mime, null, data); }
+        public Attachment(String name, String mime, File file, GmailStore store) { this(name, mime, file, null, store); }
 
-        private Attachment(String name, String mime, File file, byte[] data) {
+        public Attachment(String name, String mime, byte[] data) { this(name, mime, null, data, null); }
+
+        private Attachment(String name, String mime, File file, byte[] data, GmailStore store) {
             this.name = name == null || name.trim().isEmpty() ? "bijlage" : name.trim();
             this.mime = mime == null || !mime.matches("[a-zA-Z0-9.+-]+/[a-zA-Z0-9.+-]+") ? "application/octet-stream" : mime.toLowerCase(Locale.ROOT);
             this.file = file;
             this.data = data;
+            this.store = store;
         }
 
-        InputStream open() throws IOException { return file != null ? new FileInputStream(file) : new java.io.ByteArrayInputStream(data); }
+        InputStream open() throws IOException {
+            if (file == null) return new java.io.ByteArrayInputStream(data);
+            if (store != null) return store.openBestand(file);
+            return new FileInputStream(file);
+        }
     }
 
     public static final class Draft {

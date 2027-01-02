@@ -79,7 +79,7 @@ test("verhuisplan: afvinken, weghalen, en opgeruimd als het postvak weg is", asy
   s = await good("DELETE", `/api/mail-start/plan/${id}`); assert.equal(s.sources[0].plan, null);
 });
 
-test("voor een gezinslid: het postvak is alleen van die persoon, en die mag zelf niets koppelen", async () => {
+test("voor een gezinslid: het postvak is alleen van die persoon, en de koppeling van de eigenaar blijft van hem", async () => {
   const u = await good("POST", "/api/users", { name: "Sanne", localpart: "sanne", password: "sanne-wachtwoord", invite: false }), wie = (u.user ?? u).id ?? (db.prepare("SELECT id FROM users WHERE localpart = 'sanne'").pluck().get() as number);
   await good("DELETE", `/api/mail-kopie/${id}`); db.prepare("DELETE FROM messages").run();
   id = (await good("POST", "/api/mail-kopie", { provider: "kpn", address: "rene@kpnmail.nl", password: "geheim" })).added;
@@ -87,9 +87,30 @@ test("voor een gezinslid: het postvak is alleen van die persoon, en die mag zelf
   const vak = bronnen()[0].postvak!; assert.equal(row("i2")!.user_id, vak);
   assert.deepEqual(db.prepare("SELECT user_id FROM postvak_leden WHERE postvak_id = ?").pluck().all(vak), [wie]);
   const sanne = { authorization: "Bearer " + (await app.inject({ method: "POST", url: "/api/login", payload: { user: "sanne", password: "sanne-wachtwoord" } })).json().token };
-  const r = await call("GET", "/api/mail-start", undefined, sanne); assert.equal(r.statusCode, 200, r.body); assert.equal(r.json().owner, false); assert.equal(r.json().empty, false); assert.deepEqual(r.json().sources, []); assert.equal(r.json().providers, undefined);
-  assert.equal((await call("POST", "/api/mail-start/zoek", { address: "a@b.nl" }, sanne)).statusCode, 403);
-  assert.equal((await call("PUT", `/api/mail-start/plan/${id}`, { done: [] }, sanne)).statusCode, 403);
+  const r = await call("GET", "/api/mail-start", undefined, sanne); assert.equal(r.statusCode, 200, r.body); assert.equal(r.json().owner, false); assert.equal(r.json().empty, false); assert.deepEqual(r.json().sources, []); assert.ok(r.json().providers);
+  assert.equal((await call("POST", "/api/mail-start/zoek", { address: "a@b.nl" }, sanne)).statusCode, 200);
+  assert.equal((await call("PUT", `/api/mail-start/plan/${id}`, { done: [] }, sanne)).statusCode, 404);
+  assert.equal((await call("GET", "/api/gmail", undefined, sanne)).statusCode, 403);
+  assert.deepEqual((await call("GET", "/api/mail-kopie", undefined, sanne)).json().sources, []);
+});
+
+test("een lid haalt zelf oude mail op, alleen in het eigen postvak", async () => {
+  const wie = db.prepare("SELECT id FROM users WHERE localpart = 'sanne'").pluck().get() as number;
+  const sanne = { authorization: "Bearer " + (await app.inject({ method: "POST", url: "/api/login", payload: { user: "sanne", password: "sanne-wachtwoord" } })).json().token };
+  const eigen = await fakePostvak("sanne@kpnmail.nl", { password: "sanne-geheim" }), was = process.env.MAILKOPIE_TEST_IMAP;
+  process.env.MAILKOPIE_TEST_IMAP = eigen.address;
+  try {
+    const added = (await call("POST", "/api/mail-kopie", { provider: "kpn", address: "sanne@kpnmail.nl", password: "sanne-geheim" }, sanne)).json().added as string;
+    assert.equal((await call("PATCH", `/api/mail-kopie/${added}`, { on: true, days: 0, folder: "", apart: true }, sanne)).statusCode, 403);
+    assert.equal((await call("PATCH", `/api/mail-kopie/${id}`, { on: false }, sanne)).statusCode, 404, "niet het postvak van de eigenaar");
+    await call("PATCH", `/api/mail-kopie/${added}`, { on: true, days: 0, folder: "" }, sanne);
+    const nu = await call("POST", `/api/mail-kopie/${added}/nu?wait=1`, {}, sanne); assert.equal(nu.statusCode, 200, nu.body);
+    const hier = db.prepare("SELECT user_id FROM messages WHERE message_id = ? AND user_id = ?").get("<i2@elders.test>", wie) as { user_id: number } | undefined;
+    assert.equal(hier?.user_id, wie); assert.equal(db.prepare("SELECT 1 FROM messages WHERE message_id = ? AND user_id = 1").get("<i2@elders.test>"), undefined, "niet bij de eigenaar");
+    assert.deepEqual((await call("GET", "/api/mail-kopie", undefined, auth)).json().sources.map((s: { address: string }) => s.address), ["rene@kpnmail.nl"]);
+    const start = await call("GET", "/api/mail-start", undefined, sanne); assert.equal(start.json().sources[0].address, "sanne@kpnmail.nl");
+    await call("DELETE", `/api/mail-kopie/${added}`, undefined, sanne);
+  } finally { process.env.MAILKOPIE_TEST_IMAP = was; await eigen.close(); }
 });
 
 test("een tweede Gmail: labels en mappen zoals in Gmail, één label kan ook, en niet dubbel met de Gmail-koppeling", async () => {

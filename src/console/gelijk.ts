@@ -54,7 +54,7 @@ export const netGestart = (c: AdminConfig, defaultDienst = "", at = Date.now()) 
  * Een kluis van vóór dit gelijk houden: dan telt wat er bij het openen in stond als de vorige keer. Zonder dat zou de eerste wijziging die je daarna maakt
  * niet van een oude keuze te onderscheiden zijn, en won de cloud. Dus aanroepen vóórdat een scherm iets verandert.
  */
-export const zorgBasis = (c: AdminConfig | null | undefined, defaultDienst = "") => { if (c?.console?.done && !c.console.gelijk) netGestart(c, defaultDienst, 0); };
+export const zorgBasis = (c: AdminConfig | null | undefined, defaultDienst = "") => { if (c?.console?.techniek) return; if (c?.console?.done && !c.console.gelijk) netGestart(c, defaultDienst, 0); };
 
 /** Hetzelfde uit een kopie in de opslag, als die nieuwer is dan wat de kluis weet. Wat alleen in de kluis veranderde blijft staan, en gaat mee zodra er weer een cloud is. */
 export function neemKopie(c: AdminConfig, kopie: AdminConfig): boolean {

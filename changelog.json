@@ -1,5 +1,126 @@
 [
   {
+    "version": "1.418",
+    "date": "2027-01-02",
+    "changes": [
+      "Er staat nu vast tot wanneer er veiligheidsupdates voor Eigen Cloud komen: vijf jaar na het jaar van een versie, en elk jaar komt er een jaar bij. Je ziet de datum bij Servers, Software en op de openbare site."
+    ]
+  },
+  {
+    "version": "1.417",
+    "date": "2027-01-02",
+    "changes": [
+      "In de winkel hebben de uitgelichte apps een mooier plaatje, en een tik opent de pagina van de app met schermafbeeldingen vol voorbeeld."
+    ],
+    "plek": [
+      "#meer/winkel"
+    ]
+  },
+  {
+    "version": "1.416",
+    "date": "2027-01-01",
+    "changes": [
+      "In de winkel zie je bij een nieuwe app eerst het icoon, met een tekening eromheen. Tik op dat plaatje om de schermafbeeldingen te zien. Die kun je ook op het hele scherm bekijken."
+    ],
+    "plek": [
+      "#meer/winkel"
+    ]
+  },
+  {
+    "version": "1.415",
+    "date": "2027-01-01",
+    "changes": [
+      "In de winkel bij Meer staan een paar apps uitgelicht, met een plaatje van hoe ze eruitzien. Op de pagina van een app zie je ook schermafbeeldingen."
+    ],
+    "plek": [
+      "#meer/winkel"
+    ]
+  },
+  {
+    "version": "1.414",
+    "date": "2027-01-01",
+    "changes": [
+      "Bij Wat jij mag zie je wat je zelf doet, en wat je de eigenaar vraagt."
+    ],
+    "plek": [
+      "#instellingen/watmag"
+    ]
+  },
+  {
+    "version": "1.413",
+    "date": "2027-01-01",
+    "changes": [
+      "In de uitleg staat nu wie de eigenaar is, wie gebruiker is, en welk stuk beheer je kunt uitdelen."
+    ],
+    "plek": [
+      "#instellingen/gebruikers"
+    ]
+  },
+  {
+    "version": "1.412",
+    "date": "2027-01-01",
+    "changes": [
+      "Iedereen moet een tweede inlogstap instellen. Wie hem nog niet heeft, krijgt een week de tijd."
+    ],
+    "plek": [
+      "#instellingen/beveiliging"
+    ]
+  },
+  {
+    "version": "1.411",
+    "date": "2027-01-01",
+    "changes": [
+      "De eigenaar kan apart aanzetten dat technisch beheer een eigen kluis krijgt. Die kluis kan de cloud weer laten draaien. De volle kluis blijft van de eigenaar."
+    ],
+    "plek": [
+      "#instellingen/techniek"
+    ]
+  },
+  {
+    "version": "1.410",
+    "date": "2027-01-01",
+    "changes": [
+      "Als de eigenaar de kosten voor gebruikers uit heeft, zie je bij Kosten waarom."
+    ],
+    "plek": [
+      "#instellingen/kosten"
+    ]
+  },
+  {
+    "version": "1.409",
+    "date": "2027-01-01",
+    "changes": [
+      "Een ernstig lek in een onderdeel van je cloud valt nu ook op, niet alleen een heel ernstig lek.",
+      "Is je cloud een half uur niet te bereiken, dan waarschuwt je telefoon je ook als je geen eigenaar bent.",
+      "Een lid kan een groep maken voor mensen die hij zelf kiest. De eigenaar kan dat uitzetten.",
+      "Je haalt nu zelf je oude mail op, in je eigen postvak. Mail van buiten en het domein blijven bij de eigenaar.",
+      "Foto's, Gmail en de agenda die de app op je telefoon bewaart, blijven na een update gewoon beschikbaar.",
+      "Je cloud zet geen nieuwe server met je gegevens meer bij Vultr, en geen nieuwe server meer in Frankfurt bij Akamai. Wat er al staat blijft werken."
+    ],
+    "plek": [
+      null,
+      "#instellingen/meldingen",
+      "#instellingen/groepen",
+      "#instellingen/mailstart",
+      "#instellingen/versleuteling",
+      "#instellingen/clouds"
+    ]
+  },
+  {
+    "version": "1.408",
+    "date": "2027-01-01",
+    "changes": [
+      "Wie je cloud beheert heet nu overal de eigenaar. Beheerder staat er alleen nog bij als het om technisch beheer, een groep of de Dienst gaat.",
+      "Bij Groepen heet iemand die de groep leidt beheerder van de groep.",
+      "Bij Technisch beheer staat er technisch beheerder."
+    ],
+    "plek": [
+      null,
+      "#instellingen/groepen",
+      "#instellingen/techniek"
+    ]
+  },
+  {
     "version": "1.407",
     "date": "2027-01-01",
     "changes": [

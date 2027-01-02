@@ -8,6 +8,8 @@ import { renderHub } from "./hub.js";
 import { alsKlant, neemUitnodiging, renderKlant, renderKlantStart, uitnodiging } from "./klant.js";
 import { renderAanbiederCreate, renderLock, renderStart } from "./kluis.js";
 import { renderOphalen } from "./ophalen.js";
+import { renderTechniekDash } from "./techniek.js";
+import { renderTechniekOphalen } from "./techniekophalen.js";
 import { renderNakijken } from "./nakijken.js";
 import { renderOpruimen } from "./opruimen.js";
 import { renderOpslagMaken } from "./opslagmaken.js";
@@ -30,6 +32,7 @@ export const isDienstHash = (h) => h === "aanbieder" || h.startsWith("aanbieder/
 
 /** "#ophalen", of met het adres en de code erachter als je uit je cloud in de app komt. */
 const isOphalen = (h) => h === "ophalen" || h.startsWith("ophalen/");
+const isTechniek = (h) => h === "techniek" || h.startsWith("techniek/");
 
 export async function render() {
   clearInterval(timer);
@@ -45,12 +48,14 @@ export async function render() {
     if (hash === "klant" || (!hash && uitnodiging())) return renderKlantStart();
     if (hash === "jij") return renderCreate();
     if (isOphalen(hash)) return renderOphalen(...hash.split("/").slice(1));
+    if (isTechniek(hash)) return renderTechniekOphalen(...hash.split("/").slice(1));
     if (hash === "herstellen") return renderRecover();
     if (hash === "herstellen-dienst") return renderRecoverDienst();
     return renderStart();
   }
   if (!state.unlocked) { $("#dienstLink").hidden = true; return renderLock(); }
   zetConfig(await api("/api/config"));
+  if (config.techniek) return renderTechniekDash();
   await neemUitnodiging();
   if (location.hash.slice(1) !== hash) return; // intussen naar een ander scherm: dat tekent zichzelf
   zetSTEPS(stepsFor(config));

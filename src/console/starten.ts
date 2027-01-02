@@ -3,6 +3,7 @@ import { consoleSettings, findLeader, provisionFirstNode } from "../cluster/admi
 import { keysFor } from "../cluster/config.js";
 import { rpc } from "../cluster/transport.js";
 import { GeenVoorraad } from "../cluster/voorraad.js";
+import { geenNieuweServer, magNieuweServer } from "../cluster/geenieuwe.js";
 import { request } from "../verkeer.js";
 import * as extras from "./extras.js";
 import { netGestart } from "./gelijk.js";
@@ -78,7 +79,7 @@ export const opWakker = (f: (url: string) => void) => { wakker = f; };
 
 /** De plekken om mee te beginnen: de gevraagde, en daarna de andere uit het pakket, voor als er daar even geen server over is. */
 const plekken = <T extends { provider: string; region: string }>(c: AdminConfig, first: T) =>
-  [first, ...c.policy.placement.filter((p) => p.kind !== "witness" && !(p.provider === first.provider && p.region === first.region))];
+  [first, ...c.policy.placement.filter((p) => p.kind !== "witness" && !(p.provider === first.provider && p.region === first.region))].filter((p) => magNieuweServer(p.provider, p.region, "data"));
 
 export async function startLaunch(k: Kluis, c: AdminConfig, first: { provider: string; region: string; size: string; country?: string; disk?: number }, term: number, adminOverride?: AdminConfig["adminOverride"], oudBewaren = false) {
   const label = (p: { provider: string; region: string }) => {
@@ -119,6 +120,7 @@ export async function startLaunch(k: Kluis, c: AdminConfig, first: { provider: s
     let r: Awaited<ReturnType<typeof provisionFirstNode>> | null = null, op: unknown = null;
     // Alles van de cloud moet op de schijf passen, ook op een plek verderop in de lijst.
     const ruim = first.disk ?? 0;
+    if (!plekken(c, first).length) throw new Error(geenNieuweServer(first.provider, first.region, "data") ?? "Kies een andere plek voor de eerste server.");
     for (const p of plekken(c, first)) {
       const plek = { ...p, disk: Math.max(p.disk ?? 0, ruim) || undefined };
       launch.steps[0].label = label(plek);

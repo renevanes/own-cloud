@@ -1,4 +1,4 @@
-/** Groepen maken en beheren (/api/groepen). De eigenaar van de cloud maakt ze; daarna kan een beheerder van de groep de leden kiezen. */
+/** Groepen maken en beheren (/api/groepen). Een lid maakt een groep tot de eigenaar dat uitzet; daarna kiest een beheerder van de groep de leden. Adres, mail van buiten en weghalen blijven bij de eigenaar. */
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { requireAuth, requireOwner, uid } from "../auth.js";
 import { integer, list, object, string } from "../apiContract.js";
@@ -15,6 +15,7 @@ import { deelMetGroep, delingenVan, zetGroepsleden, zetPostvak } from "./delen.j
 import { omgevingen, plaatsNieuw } from "../omgevingen/index.js";
 import { groepMetRechten } from "../rechten/stand.js";
 import { alleGroepen, beheertGroep, groep, groepenVan, isGroepslid, ledenVan, type Groep } from "./index.js";
+import { GROEPEN_LID_FEATURE, magGroepMaken } from "./maken.js";
 import { getFile } from "../bestanden/basis.js";
 import type { SharedKind } from "../delen/toegang.js";
 import { HOE, NIEUW, VAN, magNaarGroep, postDicht, postVan, zetPost, type Post } from "./post.js";
@@ -97,10 +98,10 @@ export function groepRoutes(app: FastifyInstance) {
     post: g.adres ? { ...postVan(g.id), mailen: magNaarGroep(g.id, me) } : null,
   });
   const stand = (me: number) => {
-    const eigenaar = me === OWNER_ID, groepen = (eigenaar ? alleGroepen() : groepenVan(me)).map((g) => toon(g, me));
+    const eigenaar = me === OWNER_ID, maken = magGroepMaken(me), groepen = (eigenaar ? alleGroepen() : groepenVan(me)).map((g) => toon(g, me));
     return {
-      groepen, maken: eigenaar, reden: eigenaar ? groepenBlocked() : null, domein: mailDomain(), soort: gebruik() === "gezin" ? "gezin" : gebruik() === "bedrijf" ? "team" : "groep",
-      ...(groepen.some((g) => g.beheer || g.lid && g.open) || eigenaar ? { mensen: listUsers().filter((u) => u.status !== "disabled").map((u) => ({ id: u.id, naam: u.name })) } : {}),
+      groepen, maken, eigenaar, reden: maken ? groepenBlocked() : null, domein: mailDomain(), soort: gebruik() === "gezin" ? "gezin" : gebruik() === "bedrijf" ? "team" : "groep",
+      ...(groepen.some((g) => g.beheer || g.lid && g.open) || maken ? { mensen: listUsers().filter((u) => u.status !== "disabled").map((u) => ({ id: u.id, naam: u.name })) } : {}),
     };
   };
   const zoek = (req: FastifyRequest, recht: "lid" | "beheer") => {
@@ -115,14 +116,24 @@ export function groepRoutes(app: FastifyInstance) {
   app.get("/api/groepen", async (req) => stand(uid(req)));
 
   app.post<{ Body: { naam: string; soort?: string; adres?: string; leden: Lid[]; delen?: Deel[]; post?: Partial<Post> } }>("/api/groepen", {
-    preHandler: requireOwner, schema: { body: object({ naam: string(60), soort: { type: "string", enum: SOORTEN }, adres: string(320), leden, delen, post }, ["naam", "leden"]) },
+    schema: { body: object({ naam: string(60), soort: { type: "string", enum: SOORTEN }, adres: string(320), leden, delen, post }, ["naam", "leden"]) },
   }, async (req) => {
-    const b = req.body, dicht = groepenBlocked() ?? (b.adres?.trim() ? postDicht() : null), naam = geldigeNaam(b.naam), wie = geldigeLeden(b.leden), adres = b.adres?.trim() ? geldigAdres(b.adres) : null;
+    const me = uid(req), b = req.body;
+    if (me !== OWNER_ID && runtime.featureMissing(GROEPEN_LID_FEATURE)) throw fail("Je servers worden nog bijgewerkt. Groepen maken kan zodra alle dataservers de nieuwste versie draaien.", 409);
+    if (!magGroepMaken(me)) throw fail("Je mag in deze cloud geen groep maken. Vraag het aan de eigenaar.", 403);
+    if ((b.adres?.trim() || b.post) && me !== OWNER_ID) throw fail("Alleen de eigenaar van de cloud geeft een groep een adres", 403);
+    const dicht = groepenBlocked() ?? (b.adres?.trim() ? postDicht() : null), naam = geldigeNaam(b.naam), adres = b.adres?.trim() ? geldigAdres(b.adres) : null;
     if (dicht) throw fail(dicht, 409);
+    // Wie de groep maakt, zit er zelf in en beheert hem. De eigenaar mag een groep maken zonder zelf lid te zijn.
+    let wie = geldigeLeden(b.leden);
+    if (me !== OWNER_ID) {
+      const zelf = wie.find((l) => l.id === me);
+      if (zelf) zelf.beheer = true; else wie = geldigeLeden([...wie, { id: me, beheer: true }]);
+    }
     const id = maakGroep({ naam, soort: b.soort, adres, leden: wie, delen: b.delen, post: b.post });
-    if (isGroepslid(id, uid(req))) plaatsNieuw(req, uid(req), "groep", id);
-    welkom(id, [], uid(req));
-    return { id, ...stand(uid(req)) };
+    if (isGroepslid(id, me)) plaatsNieuw(req, me, "groep", id);
+    welkom(id, [], me);
+    return { id, ...stand(me) };
   });
 
   /** Alleen wat je meestuurt verandert. `delen` maakt iets erbij; weghalen kan alleen met de hele groep. Een adres geeft alleen de eigenaar, en alleen die zet het open voor mail van buiten. */

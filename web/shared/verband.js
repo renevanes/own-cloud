@@ -61,8 +61,8 @@ export const BEPAALT = [
   ["mail", "bewaking", "Wie een mail krijgt als er iets misgaat, vul je in bij Mailadres en verzenden."],
 
   // Regels van de cloud
-  ["afspraken", "beveiliging", "Een regel kan de tweede inlogstap verplicht maken, en zegt hoe lang iemand ingelogd blijft."],
-  ["afspraken", "iedereen", "Met een regel maak je de tweede inlogstap voor iedereen verplicht."],
+  ["afspraken", "beveiliging", "Een regel zegt hoe lang iemand ingelogd blijft. De tweede inlogstap is altijd verplicht."],
+  ["afspraken", "iedereen", "De tweede inlogstap is voor iedereen verplicht. Bij Ieders veiligheid zie je wie hem nog mist."],
   ["afspraken", "ineens", "Een regel bepaalt vanaf hoeveel dingen per uur je bericht krijgt dat er ineens veel weg is."],
   ["afspraken", "gasten", "Een regel bepaalt wie gasten mag uitnodigen."],
   ["afspraken", "ieders", "Een regel bepaalt of de eigenaar toestellen van anderen ziet en kan afsluiten."],
@@ -234,6 +234,7 @@ export const ERBIJ = [
   ["rechten", "afspraken", "Wat je bij Rechten voor iemand kiest, gaat voor op een regel voor iedereen."],
   ["watmag", "mijnlog", "Wat jij mag laat zien hoe het nu is, Voor jou geregeld wat er veranderde."],
   ["watmag", "meer", "Mis je een app bij Meer, dan zie je bij Wat jij mag of hij voor jou uit staat."],
+  ["watmag", "hulp", "Wat aan de cloud zelf moet, vraag je bij Hulp aan de eigenaar."],
   ["versleuteling", "zekerheid", "Je back-ups staan op slot, waar ze ook staan. Versleuteling laat zien wie de sleutel heeft."],
   ["bewaking", "zekerheid", "Bewaking laat zien wat er uitviel, Waar alles staat wat er dan met je gegevens gebeurt."],
   ["voortgang", "watnieuw", "Updates laat zien hoe ver je cloud is, Wat is er nieuw wat elke versie bracht."],

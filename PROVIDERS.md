@@ -32,8 +32,8 @@ Standaard zitten erin:
 | Microsoft Azure | 🇺🇸 | ✓ Nederland, Brussel, Frankfurt, Parijs, Dublin, Gävle, Kopenhagen, Warschau, Wenen, Milaan, Madrid | — (geen S3) | — | — | ✓ (openbare prijslijst) |
 | Google Cloud | 🇺🇸 | ✓ Eemshaven (3 zones), Saint-Ghislain, Frankfurt, Parijs, Hamina, Warschau, Milaan, Madrid | ✓ (via S3) | — | — | — (alleen per onderdeel) |
 | DigitalOcean | 🇺🇸 | ✓ Amsterdam, Frankfurt, Londen | ✓ (Spaces) | — | — | — (alleen dollars) |
-| Vultr | 🇺🇸 | ✓ Amsterdam, Frankfurt, Parijs, Stockholm, Warschau, Madrid, Londen | ✓ | — | — | — (alleen dollars) |
-| Akamai (Linode) | 🇺🇸 | ✓ Amsterdam, Frankfurt, Parijs, Stockholm, Milaan, Madrid, Londen | ✓ | — | — | — (alleen dollars) |
+| Vultr | 🇺🇸 | geen nieuwe servers met gegevens; bestaande blijven. Scheidsrechter kan nog. Opslag wel | ✓ | — | — | — (alleen dollars) |
+| Akamai (Linode) | 🇺🇸 | ✓ Amsterdam, Parijs, Stockholm, Milaan, Madrid, Londen. Frankfurt niet voor een nieuwe server | ✓ | — | — | — (alleen dollars) |
 | Backblaze B2, Wasabi | 🇺🇸 | — | ✓ (alleen in Europa) | — | — | — |
 | deSEC | 🇩🇪 | — | — | ✓ (gratis) | — | — |
 | Openprovider | 🇳🇱 | — | — | ✓ (voor domeinen die daar staan) | — | — |

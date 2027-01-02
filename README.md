@@ -252,9 +252,11 @@ op slot met een wachtwoord (AES-256).
 Zie [de overgang en functies van 1.17](RELEASE-1.17.md) en [het toegangs- en versleutelingsmodel](TRUST.md).
 
 Iedereen in je cloud heeft een eigen mailadres (`naam@jouwdomein`), wachtwoord, agenda's en foto's. Gebruikers zien
-elkaars gegevens alleen als iemand zelf een agenda, album, map of bestand deelt en de ander dat aanneemt. Per gebruiker is in te stellen hoeveel opslag die krijgt. De eerste gebruiker is de eigenaar: die voegt onder **Instellingen → Gebruikers** mensen toe (met
+elkaars gegevens alleen als iemand zelf een agenda, album, map of bestand deelt en de ander dat aanneemt. Per gebruiker is in te stellen hoeveel opslag die krijgt. De eerste gebruiker is de eigenaar: die beheert de cloud. Hij voegt onder **Instellingen → Gebruikers** mensen toe (met
 een eerste wachtwoord of een uitnodigingslink), zet wachtwoorden opnieuw, schakelt iemand uit of verwijdert iemand
-met al zijn gegevens. Servers, domein, mailinstellingen en Gmail-koppeling blijven bij de eigenaar. Het maximum komt
+met al zijn gegevens. Servers, domein, mailinstellingen en Gmail-koppeling blijven bij de eigenaar. De eigenaar is ook gewoon gebruiker, met zijn eigen mail, agenda en foto's, en ziet niet wat een ander bewaart tenzij diegene het zelf deelt.
+
+Een gebruiker kan een rol krijgen: betaler, controleur, administratie of technisch beheerder. Een rol is een stuk beheer, nooit het hele eigenaarschap, en nooit toegang tot de mail van een ander. Noodhulp, de beheerder van een groep en een ouder in een gezin staan daar los van. Het woord beheerder hoort alleen bij zo'n stuk, nooit bij de eigenaar zelf. Het verschil met een aanbieder en een consument staat in [ROLLEN.md](ROLLEN.md). Het maximum komt
 uit de instelling `max_users` (leeg of 0 = onbeperkt). Mail naar onbekende adressen op je domein komt zoals altijd
 bij de eigenaar binnen. Hoe dit met het cluster samengaat staat in [CLUSTER.md](CLUSTER.md#meerdere-gebruikers-schema-en-rollende-updates).
 

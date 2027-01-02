@@ -23,8 +23,9 @@ function relay(url?: string) {
 
 /** De configuratie voor de schermen: zonder geheimen. */
 function sanitized(c: AdminConfig) {
+  if (c.console.techniek) return { techniek: true, cluster: c.cluster, domain: c.domain ?? null, alleenDienst: false, keyCheck: "ok", blad: null };
   return {
-    cluster: c.cluster, domain: c.domain, mailFrom: c.appEnv.MAIL_FROM, alertEmail: c.console.alertEmail ?? "",
+    cluster: c.cluster, domain: c.domain, mailFrom: c.appEnv?.MAIL_FROM, alertEmail: c.console.alertEmail ?? "",
     stores: c.stores.map((s) => ({ ...s, accessKey: s.accessKey ? mask(s.accessKey) : undefined, secretKey: s.secretKey ? "••••••••" : undefined })),
     providers: Object.fromEntries(Object.entries(c.providers).map(([k, v]) => [k, Object.fromEntries(Object.entries(v).map(([f, x]) => [f, isSecretField(v.type ?? k, f) ? mask(x) : x]))])),
     dns: c.dns.map((d) => ({ ...d, token: d.token ? mask(d.token) : undefined, ...(d.fields ? { fields: Object.fromEntries(Object.entries(d.fields).map(([f, x]) => [f, isSecretField(d.type, f) ? mask(x) : x])) } : {}) })),

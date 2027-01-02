@@ -53,7 +53,7 @@ export const RISICOS = [
     voor: { kans: 3, gevolg: 3 }, na: { kans: 2, gevolg: 2 }, eisen: ["2a", "2c", "II.1", "II.2"],
     maatregelen: [
       { wat: "Elke uitgave heeft een lijst van alle onderdelen met hun versie.", bewijs: ["scripts/softwarelijst.mjs", "test/meldadres.test.ts"] },
-      { wat: "Bij elk voorstel en elke week wordt nagegaan of er een bekend lek in een onderdeel zit. Een kritiek lek houdt het voorstel tegen.", bewijs: [".github/workflows/beveiliging.yml"] },
+      { wat: "Bij elk voorstel en elke week wordt nagegaan of er een bekend lek in een onderdeel zit. Een lek van niveau hoog of kritiek houdt het voorstel tegen.", bewijs: [".github/workflows/beveiliging.yml"] },
       { wat: "Onderdelen staan vast op één versie en worden bij het ophalen op hun inhoud gecontroleerd.", bewijs: ["package-lock.json", "computer/go.sum", "scripts/face-models.mjs"] },
       { wat: "Zware onderdelen draaien als los hulpprogramma met grenzen, zodat een fout daar niet de hele cloud meeneemt.", bewijs: ["src/hulp.ts", "src/druk.ts", "test/druk.test.ts"] },
     ],

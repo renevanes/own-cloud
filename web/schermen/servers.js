@@ -2,7 +2,7 @@
 import { beeldVan, takenVan } from "/shared/apparaat.js";
 import { beloofdTot } from "/shared/cra.js";
 import { europeMap } from "/shared/europe.js";
-import { SITE } from "/shared/hulplink.js";
+import { veiligheidLink } from "/shared/hulplink.js";
 import { icoon } from "/shared/iconen.js";
 import { rolZin } from "/shared/serverindeling.js";
 import { foldSections, phoneScreen } from "../features/fold.js";
@@ -103,7 +103,7 @@ function renderUpdate(u) {
     : u.rustig ? "Een nieuwe versie komt vanzelf zodra die een week goed draait." : u.echt?.onecht ? "" : "Dat is de nieuwste versie.");
   const tot = beloofdTot(u.uitgave), taal = document.documentElement.lang, maand = tot && new Date(`${tot}T12:00:00`).toLocaleDateString(taal, { month: "long", year: "numeric" });
   const legacy = Object.entries(u.nodes).filter(([, n]) => n.updater === false).map(([id]) => id);
-  $("#updateBox").innerHTML = `<p class="versie-groot">Versie ${versions.map(esc).join(" en ") || esc(u.current)}</p><p>${line}</p><p><a href="#instellingen/voortgang">${u.running ? "Voortgang bekijken" : "Eerdere updates bekijken"}</a> · <a href="#instellingen/watnieuw">Wat is er nieuw</a></p><p class="muted"><small>${maand ? `Veiligheidsupdates komen er in elk geval tot en met ${maand}. ` : ""}<a href="${SITE}${taal === "nl" ? "" : `${taal}/`}veiligheid.html" target="_blank" rel="noopener">Veiligheid en updates</a></small></p>${u.checkError && u.mode !== "uit" ? `<p class="muted"><small>Laatste controle mislukt: ${esc(u.checkError)}</small></p>` : ""}
+  $("#updateBox").innerHTML = `<p class="versie-groot">Versie ${versions.map(esc).join(" en ") || esc(u.current)}</p><p>${line}</p><p><a href="#instellingen/voortgang">${u.running ? "Voortgang bekijken" : "Eerdere updates bekijken"}</a> · <a href="#instellingen/watnieuw">Wat is er nieuw</a></p><p class="muted"><small>${maand ? `Veiligheidsupdates komen er in elk geval tot en met ${maand}. ` : ""}<a href="${veiligheidLink(taal)}" target="_blank" rel="noopener">Veiligheid en updates</a></small></p>${u.checkError && u.mode !== "uit" ? `<p class="muted"><small>Laatste controle mislukt: ${esc(u.checkError)}</small></p>` : ""}
     ${legacy.length ? `<p class="muted"><small>${legacy.map(esc).join(", ")} ${legacy.length === 1 ? "is" : "zijn"} van vóór het bijwerken op de plek zelf; ${legacy.length === 1 ? "die wordt" : "die worden"} bij een update vervangen door een nieuwe server.</small></p>` : ""}`;
   const f = $("#updateForm");
   if (document.activeElement?.form !== f) {
@@ -116,12 +116,13 @@ function renderUpdate(u) {
 
 function choosePlacement(title, kind) {
   return new Promise((resolve) => {
-    const opts = cluster.policy.placement.filter((p) => !p.kind || p.kind === kind);
-    if (!opts.length) { alert("Je cloud weet nog niet waar een nieuwe server mag staan. Stel eerst een aanbieder in bij Aanbieders."); return resolve(null); }
+    const alle = cluster.policy.placement.filter((p) => !p.kind || p.kind === kind);
+    const opts = alle.filter((p) => !(kind === "data" && p.provider === "vultr") && !(p.provider === "akamai" && p.region === "eu-central"));
+    if (!opts.length) { alert(alle.length ? "Hier komt geen nieuwe server meer. De schijf heeft daar geen slot. Kies een andere aanbieder of plek bij Aanbieders." : "Je cloud weet nog niet waar een nieuwe server mag staan. Stel eerst een aanbieder in bij Aanbieders."); return resolve(null); }
     $("#placeTitle").textContent = title;
     $("#placeSelect").innerHTML = `<option value="auto">Automatisch (spreiden over aanbieders en landen)</option>` +
       opts.map((p, i) => `<option value="${i}">${FLAGS[p.country] || ""} ${esc(p.provider)} / ${esc(p.region)} · ${esc(p.size)}</option>`).join("");
-    $("#placeHint").textContent = "De nieuwe server haalt zelf de versleutelde data op en sluit aan. Dat duurt meestal een paar minuten.";
+    $("#placeHint").textContent = opts.length < alle.length ? "Sommige plekken staan hier niet: daar komt geen nieuwe server meer, omdat de schijf geen slot heeft. Wat er al staat blijft werken." : "De nieuwe server haalt zelf de versleutelde data op en sluit aan. Dat duurt meestal een paar minuten.";
     const dlg = $("#placeDlg");
     dlg.returnValue = ""; // anders telt Escape als de vorige keuze
     dlg.onclose = () => resolve(dlg.returnValue === "ok" ? ($("#placeSelect").value === "auto" ? "auto" : opts[Number($("#placeSelect").value)]) : null);

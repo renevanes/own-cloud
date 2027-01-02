@@ -1,3 +1,4 @@
+import { cloudAdres } from "/shared/cloudadres.js";
 import { icoon } from "/shared/iconen.js";
 import { bijHerstart, rolZin } from "/shared/serverindeling.js";
 import { datumTijd } from "/shared/weergave.js";
@@ -44,9 +45,10 @@ function maak({ api, esc, me, section, houdBij }) {
   const invoer = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
   let d = null, b = null;
 
-  const grenzen = `<h3 data-teken="slot">Wat kan een beheerder wel en niet?</h3><p>Wel: bijwerken en terug naar een eerdere versie, back-ups maken en testen, servers opnieuw starten, vervangen, groter maken, erbij zetten of weghalen, en de kosten bekijken.</p>
+  const grenzen = `<h3 data-teken="slot">Wat kan een technisch beheerder wel en niet?</h3><p>Wel: bijwerken en terug naar een eerdere versie, back-ups maken en testen, servers opnieuw starten, vervangen, groter maken, erbij zetten of weghalen, en de kosten bekijken.</p>
     <p>Nooit: iemands mail, foto's, bestanden of wachtwoorden openen, een sleutel van een aanbieder zien, mensen toevoegen, je adres wijzigen of back-ups weggooien.</p>
-    <p>Een nieuwe server komt altijd waar jouw profiel dat zegt. Iets doen kan alleen met een tweede inlogstap. Bij alles wat je servers of kosten verandert, krijg jij bericht.</p>`;
+    <p>Een nieuwe server komt altijd waar jouw profiel dat zegt. Iets doen kan alleen met een tweede inlogstap. Bij alles wat je servers of kosten verandert, krijg jij bericht.</p>
+    <p>Standaard heeft technisch beheer geen kluis. De volle kluis, het herstelblad en Beheer in de app blijven van jou.</p>`;
 
   // ───────── De eigenaar ─────────
 
@@ -58,8 +60,12 @@ function maak({ api, esc, me, section, houdBij }) {
       ${d.wie.length ? `<ul class="feature-list">${d.wie.map(wieRij).join("")}</ul>` : ""}
       ${d.kan.length ? `<button type="button" class="${d.wie.length ? "ghost" : "primary"}" data-kies ${d.dicht ? "disabled" : ""}>${d.wie.length ? "Nog iemand kiezen" : "Iemand kiezen"}</button>` : d.wie.length ? "" : '<p class="muted">Er is nog niemand anders in je cloud. Voeg eerst iemand toe bij <a href="#instellingen/gebruikers">Gebruikers</a>.</p>'}
       <p class="error" role="alert"></p>
-      <h3 data-teken="euro" data-state="€ ${g.bedrag}">Wat het extra mag kosten</h3><p>Zoveel mogen beheerders er in ${g.dagen} dagen samen bij zetten. Is het meer, dan moet jij het doen.</p>
+      <h3 data-teken="euro" data-state="€ ${g.bedrag}">Wat het extra mag kosten</h3><p>Zoveel mogen technische beheerders er in ${g.dagen} dagen samen bij zetten. Is het meer, dan moet jij het doen.</p>
       <label>Extra per maand<select data-grens ${d.dicht ? "disabled" : ""}>${g.keuzes.map((n) => `<option value="${n}" ${n === g.bedrag ? "selected" : ""}>${grensZin(n)}</option>`).join("")}</select></label>${g.gebruikt ? `<p class="muted">Nu gebruikt: ${eur(g.gebruikt)}.</p>` : ""}
+      <h3 data-teken="sleutel" data-state="${d.kluis?.aan ? "Aan" : "Uit"}">Eigen kluis</h3>
+      <p>Zet dit apart aan als wie het technisch beheer doet de cloud weer moet kunnen laten draaien, ook als de app niet bereikbaar is. Die kluis kan minder: geen hoofdsleutel, geen herstelblad, geen mail en geen bestanden. De volle kluis blijft van jou.</p>
+      ${d.kluis?.dicht ? `<p class="note">${esc(d.kluis.dicht)}</p>` : ""}
+      <label class="check"><input type="checkbox" data-kluis ${d.kluis?.aan ? "checked" : ""} ${d.dicht || d.kluis?.dicht ? "disabled" : ""}> Eigen kluis voor technisch beheer</label>
       ${d.laatst.length ? `<h3 data-teken="logboek">Wat er gebeurde</h3><ul class="feature-list">${d.laatst.map((r) => `<li><span class="grow">${esc(techniekZin(r.naam, r.wat))}<small>${datumTijd(r.at)}</small></span></li>`).join("")}</ul><p><a href="#instellingen/logboek">Alles staat in het logboek</a></p>` : ""}
       ${grenzen}` : "";
     foldSections(root, fold);
@@ -119,6 +125,10 @@ function maak({ api, esc, me, section, houdBij }) {
       ${eerst.length ? `<ul class="feature-list">${eerst.map(punt).join("")}</ul>` : "<p><b>Alles werkt goed.</b></p>"}
       ${rest.length ? `<h3 data-teken="let-op" data-state="${rest.length}">Wat er nog meer aandacht vraagt</h3><ul class="feature-list">${rest.map(punt).join("")}</ul>` : ""}
       ${versie()}${b.servers.length ? servers() : ""}${backups()}${gebeurd()}
+      ${d.kluis?.aan ? `<h3 data-teken="sleutel">Eigen kluis</h3><p>De eigenaar zette een eigen kluis aan. Daarmee kun je de cloud weer laten draaien. De volle kluis blijft van de eigenaar.</p>
+        ${d.stap ? `<form class="form narrow-form" data-kluiscode><label>Je wachtwoord<input name="password" type="password" maxlength="1024" autocomplete="current-password" required></label>
+          <label>Tweede inlogcode (als je die gebruikt)<input name="code" maxlength="100" autocomplete="one-time-code"></label>
+          <button class="primary">Maak een code voor je kluis</button></form><p class="muted" data-kluisuit hidden></p>` : ""}` : ""}
       ${me()?.costs ? `<ul class="meer-group" data-nofold><li><a class="meer-row" href="#instellingen/kosten"><span class="tegel">${icoon("kosten")}</span><span class="grow">Kosten<small>${d.grens.vrij ? `Jij mag er nog ${eur(d.grens.vrij)} per maand bij zetten` : "Iets erbij zetten doet nu de eigenaar"}</small></span>${icoon("rechts", "chev")}</a></li></ul>` : ""}` : "";
     if (!d.stap) for (const k of root.querySelectorAll("[data-doe]")) k.disabled = true;
     foldSections(root, fold);
@@ -186,6 +196,17 @@ function maak({ api, esc, me, section, houdBij }) {
   }
   const kijkMee = houdBij("techniek", async () => (d?.eigenaar ? false : haal(root.querySelector("[role=status]")?.textContent ?? "", true)));
   const ZEKER = { "herstart-cloud": "De cloud is dan een paar minuten weg, voor iedereen. Doorgaan?", "proef-terug": "De vorige versie terugzetten?" };
+  root.addEventListener("submit", async (e) => {
+    const form = e.target.closest("[data-kluiscode]"); if (!form) return;
+    e.preventDefault(); const f = form.elements, knop = form.querySelector("button"); knop.disabled = true;
+    try {
+      const r = await api("/api/techniek/kluis-code", { method: "POST", body: { password: f.password.value, code: f.code.value } });
+      form.reset(); const uit = root.querySelector("[data-kluisuit]"); uit.hidden = false;
+      const adres = cloudAdres().replace(/^https?:\/\//, "");
+      uit.innerHTML = `Vul dit in bij Beheer: adres <b>${esc(adres)}</b>, code <b>${esc(r.code)}</b>. Kies daar Ik doe het technisch beheer. De code werkt één keer.`;
+      window.EigenPhone?.openConsoleAt?.(`#techniek/${adres}/${r.code.replace("-", "")}`);
+    } catch (err) { zeg(err.message); } finally { knop.disabled = false; }
+  });
   root.addEventListener("click", async (e) => {
     const k = e.target.closest("[data-kies], [data-stop], [data-doe], [data-server], [data-erbij]"); if (!k) return; const w = k.dataset;
     if ("kies" in w) return kies();
@@ -200,6 +221,7 @@ function maak({ api, esc, me, section, houdBij }) {
   root.addEventListener("change", async (e) => {
     const el = e.target;
     if ("grens" in el.dataset) { try { d = await api("/api/techniek/grens", { method: "PUT", body: { bedrag: Number(el.value) } }); tekenEigenaar("Opgeslagen."); } catch (err) { zeg(err.message); } }
+    if ("kluis" in el.dataset) { try { d = await api("/api/techniek/kluis", { method: "PUT", body: { aan: el.checked } }); tekenEigenaar(el.checked ? "Technisch beheer kan nu een eigen kluis krijgen." : "De eigen kluis werkt niet meer."); } catch (err) { el.checked = !el.checked; zeg(err.message); } }
     if ("terug" in el.dataset && el.value) { const v = el.value; if (confirm(`De cloud gaat terug naar versie ${v}. Er wordt eerst een back-up gemaakt. Doorgaan?`)) await doe({ wat: "terug", versie: v }, el); else el.value = ""; }
   });
   return { async show() { root.innerHTML = "<h2>Technisch beheer</h2><p>Bezig met laden…</p>"; try { if (await haal()) kijkMee(); } catch (err) { root.innerHTML = `<h2>Technisch beheer</h2><p class="error" role="alert">${esc(err.message)}</p>`; } } };

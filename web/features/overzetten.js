@@ -66,10 +66,10 @@ export function createOverzetten({ api, esc, section, metTerugknop, houdBij }, {
       ${nog.length ? "" : '<p class="muted">Alles is klaar.</p>'}
       ${lijst("Nog te doen", nog, '<p class="muted">Vink af wat klaar is, of wat je niet nodig hebt.</p>')}
       ${lijst("Klaar", klaar)}
-      ${info.owner ? `<h3>Erbij koppelen</h3><ul class="meer-group">
+      <h3>Erbij koppelen</h3><ul class="meer-group">
         <li><button type="button" class="meer-row" data-erbij="mail">${icoon("mail")}<span class="grow">E-mailaccount<small>Gmail, Outlook, iCloud, KPN en meer</small></span>${icoon("rechts", "chev")}</button></li>
-        <li><button type="button" class="meer-row" data-naar="instellingen/clouds">${icoon("opslag")}<span class="grow">Opslag of server<small>Welke aanbieders je hebt en hoe je er een instelt</small></span>${icoon("rechts", "chev")}</button></li>
-        <li><button type="button" class="meer-row" data-naar="instellingen/importeren">${icoon("ophalen")}<span class="grow">Gegevens uit Google<small>Drive, foto's, contacten en meer</small></span>${icoon("rechts", "chev")}</button></li></ul>` : ""}`;
+        ${info.owner ? `<li><button type="button" class="meer-row" data-naar="instellingen/clouds">${icoon("opslag")}<span class="grow">Opslag of server<small>Welke aanbieders je hebt en hoe je er een instelt</small></span>${icoon("rechts", "chev")}</button></li>
+        <li><button type="button" class="meer-row" data-naar="instellingen/importeren">${icoon("ophalen")}<span class="grow">Gegevens uit Google<small>Drive, foto's, contacten en meer</small></span>${icoon("rechts", "chev")}</button></li>` : ""}</ul>`;
     foldSections(root, fold);
   }
 

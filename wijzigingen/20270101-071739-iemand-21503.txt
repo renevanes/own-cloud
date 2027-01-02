@@ -1,0 +1,1 @@
+Mail: de bouwstenen voor versturen en ontvangen zijn bijgewerkt. Grote mails versturen kost minder rekenkracht.

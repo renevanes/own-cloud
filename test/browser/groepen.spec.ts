@@ -20,7 +20,7 @@ test("de eigenaar maakt een groep op de telefoon; een lid opent de map en deelt 
   await vensterDicht(page); await page.goto("/#instellingen/toegang"); await expect(page.locator('.settings-sec[data-sec="toegang"]')).toContainText("in groep Thuis <i>");
 
   await context.clearCookies(); await login(page, "sanne", "sanne-password"); await page.goto("/#instellingen/ik");
-  await page.locator('.settings-sec:not([hidden]) a[href="#instellingen/groepen"]').click(); await expect(root.locator("[data-nieuw]")).toHaveCount(0);
+  await page.locator('.settings-sec:not([hidden]) a[href="#instellingen/groepen"]').click(); await expect(root.locator("[data-nieuw]")).toHaveCount(1);
   await root.locator("[data-open]").click(); await expect(dlg.locator('[data-act="weg"]')).toHaveCount(0); await expect(dlg.locator('[data-act="wijzig"]')).toHaveCount(0);
   await dlg.getByText("Map openen").click(); await expect(page.locator("#tab-bestanden")).toContainText("Thuis <i>"); await foto(page, "groep-map");
   await page.evaluate(async () => { await fetch("/api/calendars", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "Sport", color: "#112233" }) }); });
@@ -29,6 +29,10 @@ test("de eigenaar maakt een groep op de telefoon; een lid opent de map en deelt 
   await dlg.locator("button.primary").click(); await expect(dlg.locator(".deel-rij")).toContainText("Thuis <i>");
 
   await context.clearCookies(); await login(page, "tim", "tim-password"); await page.goto("/#instellingen/ik"); await expect(page.locator('.settings-sec:not([hidden]) a[href="#instellingen/account"]')).toBeVisible();
-  await expect(page.locator('.settings-sec:not([hidden]) a[href="#instellingen/groepen"]')).toHaveCount(0);
+  await page.locator('.settings-sec:not([hidden]) a[href="#instellingen/groepen"]').click(); await expect(root.locator("[data-nieuw]")).toBeVisible();
+  await root.locator("[data-nieuw]").click(); await expect(dlg.locator('[name="adres"]')).toHaveCount(0); await dlg.locator('[name="naam"]').fill("Club"); await dlg.locator('[name="lid"][value]').nth(1).check();
+  await dlg.locator("button.primary").click(); await expect(dlg).toHaveCount(0); await expect(root).toContainText("Club"); await foto(page, "groep-lid");
+  await root.locator("[data-open]").filter({ hasText: "Club" }).click(); await expect(dlg.locator('[data-act="wijzig"]')).toHaveCount(1); await expect(dlg.locator('[data-act="weg"]')).toHaveCount(0); await expect(dlg.locator('[data-act="post"]')).toHaveCount(0);
+  await dlg.getByRole("button", { name: "Sluiten" }).click(); await vensterDicht(page);
   expect(errors).toEqual([]);
 });
