@@ -52,7 +52,10 @@ test("een draaiende cloud verandert mee met het abonnement", { timeout: 600_000 
     await c.ok("POST", "/api/dienst/bundle", { bundle: "ruim" });
     await totServers(3);
     await c.ok("POST", "/api/dienst/bundle", { bundle: "compleet" });
-    await w.until("de server te veel is weg", async () => { await c.ok("GET", "/api/dienst/billing"); const s = await servers(); return s.klaar && s.data === 2 && s.witness === 1; }, 200_000);
+    await w.until("de server te veel is weg", async () => { await c.ok("GET", "/api/dienst/billing"); const s = await servers(); return s.klaar && s.data === 2 && s.witness === 1; }, 200_000).catch(async (e) => {
+      // Ging op 1-1-2027 een keer mis, en toen was niet te zien waarop het wachtte.
+      const { live } = await c.ok("GET", "/api/status"); throw new Error(`${(e as Error).message} ${JSON.stringify({ open: (await c.kluis()).console.dienst!.serversAanpassen, servers: live?.nodes, taken: live?.jobs })}`);
+    });
     // Ook bij de aanbieder: een server die blijft draaien kost geld zonder dat iemand het ziet.
     await w.until("ook bij de aanbieder draaien er nog drie", async () => Object.keys(JSON.parse(fs.readFileSync(path.join(c.map, `servers-${id}`, "servers.json"), "utf8"))).length === 3, 60_000);
     assert.equal((await c.kluis()).console.dienst!.serversAanpassen, undefined, "klaar: niet bij elke keer kijken opnieuw");

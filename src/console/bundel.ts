@@ -22,6 +22,7 @@ async function opslagKan(c: AdminConfig, url: string, keren: number) {
  * Het aantal servers van het nieuwe pakket. Meer servers bouwt je cloud zelf bij; servers die er te veel zijn, gaan er hier uit, want
  * anders blijven ze draaien zonder dat iemand het ziet. Een server gaat pas weg als alles ook ergens anders staat (jobs.ts, `remove`).
  * Nooit de leider, en eerst een plek die niet in het nieuwe pakket zit. Lukt het nu niet, dan de volgende keer dat je het abonnement opent.
+ * Klaar is het pas als de cloud zei welke servers er zijn én elke opdracht aannam: anders blijft er een staan en geld kosten.
  */
 export async function pasServersAan(c: AdminConfig, wachten = 12) {
   const d = c.console.dienst;
@@ -32,14 +33,17 @@ export async function pasServersAan(c: AdminConfig, wachten = 12) {
   if (!(await pushAdminConfig(c, DIENST_URL(), st.leaderUrl))) return;
   const policy = { minDataNodes: c.policy.minDataNodes, witnesses: c.policy.witnesses };
   if (!(await rpc<{ ok: boolean }>(keysFor(c).cluster, st.leaderUrl, { type: "setPolicy", policy, proof: adminProof(c.masterKey!, policy) }, 5000)).ok) return;
-  const servers = ((st.live?.nodes ?? []) as Server[]).filter((n) => ["provisioning", "syncing", "ready"].includes(n.status));
+  if (!st.live?.nodes) return; // geen antwoord, of hij is net geen hoofdserver meer
+  const servers = (st.live.nodes as Server[]).filter((n) => ["provisioning", "syncing", "ready"].includes(n.status));
+  // Een opdracht van de vorige keer die nog loopt: eerst afwachten, anders gaat er een te veel weg.
+  const bezigMet = ((st.live.jobs ?? []) as { type: string; status: string }[]).some((j) => ["spawn", "move", "remove"].includes(j.type) && ["pending", "running"].includes(j.status));
   const past = (n: Server) => c.policy.placement.some((p) => p.kind === n.kind && p.provider === n.provider && p.region === n.region);
   for (const [kind, nodig] of [["data", policy.minDataNodes], ["witness", policy.witnesses]] as const) {
     const van = servers.filter((n) => n.kind === kind), over = van.length - nodig;
     if (over <= 0) continue;
-    if (van.some((n) => n.status !== "ready")) return; // eerst afwachten wat er nog in aanbouw is
+    if (bezigMet || van.some((n) => n.status !== "ready")) return; // eerst afwachten wat er nog in aanbouw is
     if (kind === "witness" && c.console.opslagBeslist && !(await opslagKan(c, st.leaderUrl, wachten))) return; // eerst weten dat je opslag het overneemt
-    for (const n of van.filter((x) => !x.isLeader).sort((a, b) => Number(past(a)) - Number(past(b))).slice(0, over)) await sendJob(c, st.leaderUrl, "remove", { nodeId: n.id });
+    for (const n of van.filter((x) => !x.isLeader).sort((a, b) => Number(past(a)) - Number(past(b))).slice(0, over)) if (!(await sendJob(c, st.leaderUrl, "remove", { nodeId: n.id })).ok) return;
   }
   delete d.serversAanpassen;
 }
