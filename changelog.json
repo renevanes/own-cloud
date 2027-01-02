@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.421",
+    "date": "2027-01-02",
+    "changes": [
+      "Bij Gmail koppelen kun je weer altijd zelf kiezen hoe ver terug je mail wordt opgehaald. Kwam je vaker op dat scherm, dan verdween soms het vak om een aantal of een datum in te vullen."
+    ],
+    "plek": [
+      "#instellingen/gmail"
+    ]
+  },
+  {
     "version": "1.420",
     "date": "2027-01-02",
     "changes": [
