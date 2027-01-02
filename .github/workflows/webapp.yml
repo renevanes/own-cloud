@@ -21,7 +21,8 @@ on:
       - "scripts/films/**"
       - scripts/hulp.ts
       - scripts/hulpgegevens.ts
-      - .github/workflows/pages.yml
+      - "cra/**"   # de papieren voor de Cyber Resilience Act; test/cra.test.ts kijkt ze na (checks.yml)
+      - ".github/workflows/[a-v]*.yml"   # de andere controles; een wijziging aan webapp.yml zelf start hem wel (test/getest.test.ts)
 permissions:
   contents: read
 env: { GIT_HTTP_LOW_SPEED_LIMIT: 250000, GIT_HTTP_LOW_SPEED_TIME: 20 }   # hapert het ophalen van de code, dan opnieuw (uitleg in ci.yml)
