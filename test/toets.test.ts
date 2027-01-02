@@ -51,7 +51,9 @@ test("een voorval telt een tijd mee en verdwijnt dan vanzelf; nooit gezocht is o
   const lek = (id: string, nu: number) => punten(id, "security", nu).find((p) => p.id === "lek")!;
   assert.equal(lek("ionos", NU).stand, "nee"); assert.equal(uitkomsten(null, "ionos", NU).security.cijfer, "zwak");
   assert.equal(lek("ionos", Date.parse("2028-12-02")).stand, "nee"); assert.equal(lek("ionos", Date.parse("2028-12-04")).stand, "ja"); assert.equal(voorvallen("ionos", "lek", Date.parse("2028-12-04")).length, 0);
-  assert.equal(lek("ovh", NU).stand, "ja", "een claim die niet klopt telt niet mee"); assert.equal(voorvallen("ovh", "lek", NU).length, 1, "maar staat er wel bij");
+  VOORVALLEN.push({ aanbieder: "elastx", soort: "lek", datum: "2026-12-01", ernst: 0, tekst: "Een claim die niet klopt.", bron: "https://voorbeeld.nl" });
+  try { assert.equal(lek("elastx", NU).stand, "ja", "een claim die niet klopt telt niet mee"); assert.equal(voorvallen("elastx", "lek", NU).length, 1, "maar staat er wel bij"); } finally { VOORVALLEN.pop(); }
+  assert.equal(lek("ovh", NU).stand, "deels", "een klein lek telt half, ook als er een claim naast staat die niet klopt");
   assert.equal(lek("hetzner", NU).tekst, "Niets gevonden."); assert.equal(lek("bestaatniet", NU).stand, null);
 });
 
