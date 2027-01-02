@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.422",
+    "date": "2027-01-02",
+    "changes": [
+      "Een groep die een lid zelf maakt is om samen te delen. Over verlof, onkosten, rooster, regels en afspraken met een kind beslist de beheerder daarvan pas als de eigenaar van de cloud dat aanzet bij Groep wijzigen.",
+      "Een kind met afspraken komt alleen nog door een eigen ouder of de eigenaar in een tweede gezin.",
+      "Maak je nieuwe herstelcodes, dan staat dat in je beveiligingslogboek."
+    ],
+    "plek": [
+      "#instellingen/groepen",
+      "#instellingen/groepen",
+      "#instellingen/beveiliging"
+    ]
+  },
+  {
     "version": "1.421",
     "date": "2027-01-02",
     "changes": [
