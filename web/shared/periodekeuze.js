@@ -28,6 +28,9 @@ function naam(periode) {
   return n === 1 ? "Laatste jaar" : `Laatste ${n} jaar`;
 }
 
+/** Per plek de luisteraars van de keuze die er nu staat. Tekent een scherm zich opnieuw, dan gaan die van de vorige weg: anders verbergt die het vak dat bij de nieuwe keuze hoort. */
+const luistert = new WeakMap();
+
 /** Wat een lange periode kost, voor zover de cloud dat kan zien. */
 function gevolg(s, gmail) {
   if (!s) return ["Een lange periode kan veel ruimte en tijd kosten.", false];
@@ -58,6 +61,7 @@ export function periodeKeuze(plek, { periode, since, schat, gmail = false, eigen
     <p class="form-msg err" role="alert" data-fout hidden></p><small data-uitleg role="status"></small><small data-gevolg role="status" hidden></small>`;
   const $ = (s) => plek.querySelector(s), kies = $("[name=periode]"), aantal = $("[name=periodeAantal]"), datum = $("[name=periodeDatum]");
   let beurt = 0, wacht = null;
+  luistert.get(plek)?.abort(); const weg = new AbortController(), { signal } = weg; luistert.set(plek, weg);
 
   const uitkomst = () => (kies.value === "datum" ? (datum.value ? lees(datum.value, vandaag()) : { fout: "datum" }) : lees(kies.value === "zelf" ? `${aantal.value}${$("[name=periodeEenheid]").value}` : kies.value, vandaag()));
   const zeg = (el, tekst, klasse) => { el.textContent = tekst; el.hidden = !tekst; if (klasse !== undefined) el.className = klasse; };
@@ -85,10 +89,10 @@ export function periodeKeuze(plek, { periode, since, schat, gmail = false, eigen
   const stuur = (k) => ({ days: k.days, ...(eigen ? { periode: k.periode } : {}) });
 
   kies.onchange = () => { toon(false); if (kies.value === "zelf") aantal.focus(); else if (kies.value === "datum") datum.focus(); };
-  plek.addEventListener("input", (e) => { if (e.target !== kies) toon(false); });
-  plek.addEventListener("change", (e) => { if (e.target !== kies) toon(true); });
+  plek.addEventListener("input", (e) => { if (e.target !== kies) toon(false); }, { signal });
+  plek.addEventListener("change", (e) => { if (e.target !== kies) toon(true); }, { signal });
   // De browser houdt een datum in de toekomst of een half getal zelf tegen, in zijn eigen woorden. Die van ons zijn duidelijker.
-  plek.addEventListener("invalid", (e) => { e.preventDefault(); fout(FOUT[uitkomst().fout ?? (kies.value === "datum" ? "datum" : "getal")]); const blok = plek.closest("details"); if (blok) blok.open = true; e.target.focus(); }, true);
+  plek.addEventListener("invalid", (e) => { e.preventDefault(); fout(FOUT[uitkomst().fout ?? (kies.value === "datum" ? "datum" : "getal")]); const blok = plek.closest("details"); if (blok) blok.open = true; e.target.focus(); }, { capture: true, signal });
   toon(false);
 
   const waarde = () => { const k = uitkomst(); if (k.fout) throw new Error(FOUT[k.fout]); return k; };

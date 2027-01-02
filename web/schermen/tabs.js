@@ -60,10 +60,19 @@ export function switchTab(target) {
   if (["vandaag", "meldingen", "bestanden", "taken", "notities", "assistent", "thuis", "werk", "meer"].includes(tab)) return features[tab].show(sub);
 }
 
+/** Kondigde de browser een ander adres aan (popstate, meteen) waarvan het bericht (hashchange, even later) nog moet komen? En welk adres staat er dan al open? */
+let onderweg = false, alOpen = "";
+/** Het eerste scherm, als we weten wie je bent. Ging je net hiervoor ergens heen, dan is dit dat al: het bericht dat nog komt zou het nog eens tekenen, over wat je intussen koos of typte heen. */
+export function openEerste(target) {
+  switchTab(target);
+  if (onderweg) { alOpen = location.hash; setTimeout(() => { alOpen = ""; }, 1000); }
+}
+
 /** De knoppen op dit scherm; app.js roept dit één keer aan. */
 export function startTabs() {
+  window.addEventListener("popstate", () => { onderweg = true; });
   // Weten we nog niet wie je bent, dan opent boot() straks waar je heen wilt: anders tekent dat scherm zich zonder je eigen keuzes.
-  window.addEventListener("hashchange", () => { const h = location.hash.slice(1); if (me && !opentZo && TABS.includes(h.split("/")[0])) switchTab(h); });
+  window.addEventListener("hashchange", () => { const h = location.hash.slice(1), al = alOpen; onderweg = false; alOpen = ""; if (al && al === location.hash) return; if (me && !opentZo && TABS.includes(h.split("/")[0])) switchTab(h); });
   // Andere klok of eerste weekdag gekozen: de agenda meteen opnieuw tekenen (als hij al geladen is).
   window.addEventListener("weergave", () => { if (loaded.agenda) loadCalendar().catch(() => {}); });
   $$(".tabs button").forEach((b) => (b.onclick = () => switchTab(b.dataset.tab)));

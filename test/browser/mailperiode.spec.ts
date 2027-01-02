@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { naar } from "./toestel.js";
 
 let kop: { authorization: string };
 const foto = async (page: Page, naam: string) => { if (process.env.FOTO) { await page.waitForTimeout(400); await page.screenshot({ path: `${process.env.FOTO}/periode-${naam}.png` }); } };
@@ -79,4 +80,16 @@ test("Gmail koppelen heeft dezelfde keuze, en een cloud die nog niet is bijgewer
   await page.reload(); await page.locator("#gmailMode label", { hasText: "Naast Gmail" }).click();  await form.locator("[name=address]").fill("rene@gmail.com"); await form.locator("[name=password]").fill("abcdefghijklmnop"); await form.locator("summary", { hasText: "Wat kopiëren" }).click();
   await expect(form.locator("[name=periode]")).toHaveValue("30d"); await form.locator("[name=periode]").selectOption("zelf"); await form.locator("[name=periodeAantal]").fill("45"); await form.locator("[name=periodeEenheid]").selectOption("d");
   await form.locator("button[type=submit], button.primary").first().click(); await expect.poll(() => stuur.length).toBe(2); expect(stuur[1]).toEqual({ days: 45, label: "" });
+});
+
+// Hetzelfde scherm twee keer openen: de keuze van de eerste keer mag zich dan niet meer met die van nu bemoeien. Dat verborg het vak voor een eigen aantal.
+test("Gmail koppelen nog een keer openen: een eigen aantal en een begindag kiezen lukt dan ook", async ({ page }) => {
+  await erin(page); const form = page.locator("#gmailForm"), kies = form.locator("[name=periode]"), uitleg = form.locator("[data-uitleg]");
+  await page.context().route("**/api/gmail/schatting", (r) => r.fulfill({ json: { mails: 61_000, bytes: 9e9, vrij: 180e9 } }));
+  await naar(page, "#instellingen/gmail"); await expect(kies).toHaveValue("30d"); await kies.evaluate((e) => { e.dataset.eerder = ""; });
+  await naar(page, "#instellingen/mail"); await expect(form).toBeHidden(); await naar(page, "#instellingen/gmail"); await expect(form.locator("[data-eerder]")).toHaveCount(0); await expect(kies).toHaveValue("30d");
+  await page.locator("#gmailMode label", { hasText: "Naast Gmail" }).click(); await form.locator("summary", { hasText: "Wat kopiëren" }).click();
+  await kies.selectOption("zelf"); await expect(form.locator("[name=periodeAantal]")).toBeVisible(); await form.locator("[name=periodeAantal]").fill("2"); await expect(uitleg).toContainText("Mail vanaf");
+  await kies.selectOption("datum"); await expect(form.locator("[name=periodeDatum]")).toBeVisible(); await form.locator("[name=periodeDatum]").fill(terug(3)); await expect(uitleg).toContainText("Mail vanaf");
+  await kies.selectOption("10j"); await expect(form.locator("[data-gevolg]")).toContainText("Gmail geeft per dag een beperkte hoeveelheid");
 });

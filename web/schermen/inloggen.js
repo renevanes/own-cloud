@@ -7,7 +7,7 @@ import { loginMetTelefoon, telefoonWeg } from "../features/telefoon.js";
 import { $, $$, api, esc, phone } from "./basis.js";
 import { phoneFold, refreshHealthBanner } from "./gezondheid.js";
 import { features } from "./onderdelen.js";
-import { switchTab } from "./tabs.js";
+import { openEerste } from "./tabs.js";
 
 /** Wie is er ingelogd: { id, name, address, owner }. Alleen de eigenaar beheert servers, domein en gebruikers. */
 export let me = null;
@@ -86,7 +86,7 @@ export async function boot() {
   try { await Promise.all([features.postvakken.load(), features.omgevingen.laad()]); } finally { opentZo = false; }
   features.postvakken.teken();
   if (isOwner()) serversBekend = zoekServers();
-  switchTab(location.hash.slice(1) || (linking && canOpenApp ? "instellingen/telefoon" : features.indeling.start()));
+  openEerste(location.hash.slice(1) || (linking && canOpenApp ? "instellingen/telefoon" : features.indeling.start()));
   features.inloggen.ingelogd(); features.computer.ingelogd();
   if (isOwner()) {
     refreshHealthBanner();
