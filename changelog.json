@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.418",
+    "date": "2027-01-02",
+    "changes": [
+      "Er staat nu vast tot wanneer er veiligheidsupdates voor Eigen Cloud komen: vijf jaar na het jaar van een versie, en elk jaar komt er een jaar bij. Je ziet de datum bij Servers, Software en op de openbare site."
+    ]
+  },
+  {
     "version": "1.417",
     "date": "2027-01-02",
     "changes": [
