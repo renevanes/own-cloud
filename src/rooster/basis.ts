@@ -5,9 +5,9 @@
  */
 import { runtime } from "../cluster/runtime.js";
 import { db, getSetting, setSetting } from "../db.js";
-import { alleGroepen, groep, groepenVan, isGroepslid, ledenVan } from "../groepen/index.js";
+import { alleGroepen, groep, groepBeslist, groepenVan, isGroepslid, ledenVan } from "../groepen/index.js";
 import { formatDay, parseDay } from "../taken/store.js";
-import { beheerdeGroepen, mensen } from "../team/mensen.js";
+import { geleideGroepen, mensen } from "../team/mensen.js";
 import { getUser, OWNER_ID } from "../users.js";
 
 export const DEEL = "rooster", ROOSTER_FEATURE = "rooster-v1";
@@ -36,14 +36,14 @@ export const lijn = (d: Pick<Dienst, "dag" | "begin" | "eind">): [number, number
 export const raakt = (a: Pick<Dienst, "dag" | "begin" | "eind">, b: Pick<Dienst, "dag" | "begin" | "eind">) => { const [av, at] = lijn(a), [bv, bt] = lijn(b); return av < bt && bv < at; };
 
 // ───────── Wie ─────────
-export const magPlannen = (ik: number, rooster: number) => ik === OWNER_ID || (rooster > 0 && beheerdeGroepen(ik).includes(rooster));
+export const magPlannen = (ik: number, rooster: number) => ik === OWNER_ID || (rooster > 0 && geleideGroepen(ik).includes(rooster));
 export const hoortBij = (rooster: number, wie: number) => rooster === 0 || isGroepslid(rooster, wie);
 /** De roosters die iemand mag maken. De eigenaar altijd één voor iedereen; een groep erbij kan bij Groepen. */
-export const teMaken = (ik: number) => (ik === OWNER_ID ? [{ id: 0, naam: "" }, ...alleGroepen().map((g) => ({ id: g.id, naam: g.naam }))] : beheerdeGroepen(ik).flatMap((id) => { const g = groep(id); return g ? [{ id, naam: g.naam }] : []; }));
+export const teMaken = (ik: number) => (ik === OWNER_ID ? [{ id: 0, naam: "" }, ...alleGroepen().map((g) => ({ id: g.id, naam: g.naam }))] : geleideGroepen(ik).flatMap((id) => { const g = groep(id); return g ? [{ id, naam: g.naam }] : []; }));
 export const mijnRoosters = (ik: number) => [0, ...groepenVan(ik).map((g) => g.id)];
 export const leden = (rooster: number) => { const er = rooster ? new Set(ledenVan(rooster).map((l) => l.id)) : null; return mensen().filter((m) => !er || er.has(m.id)); };
 /** Wie een vraag over dit rooster krijgt. */
-export const planners = (rooster: number) => { const b = rooster ? ledenVan(rooster).filter((l) => l.beheer && getUser(l.id)?.status === "active").map((l) => l.id) : []; return b.length ? b : [OWNER_ID]; };
+export const planners = (rooster: number) => { const b = rooster && groepBeslist(rooster) ? ledenVan(rooster).filter((l) => l.beheer && getUser(l.id)?.status === "active").map((l) => l.id) : []; return b.length ? b : [OWNER_ID]; };
 
 // ───────── Lezen ─────────
 export const plan = (id: string) => db.prepare("SELECT * FROM rooster_plan WHERE id = ?").get(id) as Dienst | undefined;

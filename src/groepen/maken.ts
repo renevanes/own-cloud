@@ -13,7 +13,7 @@ export const GROEPEN_LID_FEATURE = "groepen-lid-v1";
 FEATURES.push(GROEPEN_LID_FEATURE);
 registreerInstelling({
   id: "groepen-maken", naam: "Groepen maken", icoon: "personen",
-  uitleg: "Een lid maakt een groep voor mensen die hij zelf kiest, en beheert die groep daarna. De eigenaar van de cloud kan het altijd. Een adres geven, de groep openzetten voor mail van buiten, de groep weghalen en extra postvakken blijven bij de eigenaar.",
+  uitleg: "Een lid maakt een groep voor mensen die hij zelf kiest, en beheert die groep daarna. De eigenaar van de cloud kan het altijd. Over verlof, onkosten en regels van de leden beslist zo'n beheerder pas als de eigenaar dat aanzet. Een adres geven, de groep openzetten voor mail van buiten, de groep weghalen en extra postvakken blijven bij de eigenaar.",
   soort: "aan", vak: "toegang", standaard: true, alleenBeheer: true, recht: true, strengst: (a, b) => a && b,
 });
 

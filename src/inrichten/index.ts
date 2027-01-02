@@ -15,7 +15,7 @@ import { PROFIELEN, profielId } from "../cluster/afweging.js";
 import { runtime } from "../cluster/runtime.js";
 import { db, getSetting, setSetting } from "../db.js";
 import { alleOnderdelen, gebruik, uitbreidbaar } from "../gebruik/index.js";
-import { beheertGroep, gast, groepenVan } from "../groepen/index.js";
+import { beheertGroep, gast, groepBeslist, groepenVan } from "../groepen/index.js";
 import { indelingNu, indelingVan, zetIndeling } from "../indeling.js";
 import { regels } from "../inlogregels.js";
 import { kostenGrens } from "../kostengrens.js";
@@ -77,7 +77,7 @@ function stappen(me: number): Stap[] {
     }
     if (hasExtraUsers()) erbij({ id: "afspraken", waar: "cloud", titel: "Regels voor iedereen", uitleg: "Wat anderen zelf kiezen, wat je vooraf invult en wat vaststaat.", icoon: "personen", naar: "afspraken" });
   }
-  for (const g of groepenVan(me).filter((x) => beheertGroep(x.id, me)).slice(0, 5)) erbij({ id: `groep-${g.id}`, waar: "groep", titel: "Regels van je groep", groep: g.naam, uitleg: "Wat er voor iedereen in deze groep geldt.", icoon: "personen", naar: "groepen" });
+  for (const g of groepenVan(me).filter((x) => beheertGroep(x.id, me) && groepBeslist(x.id)).slice(0, 5)) erbij({ id: `groep-${g.id}`, waar: "groep", titel: "Regels van je groep", groep: g.naam, uitleg: "Wat er voor iedereen in deze groep geldt.", icoon: "personen", naar: "groepen" });
   return uit;
 }
 /** Dezelfde keuzes voor een ander scherm dat laat zien hoe het nu staat (src/verband.ts). */

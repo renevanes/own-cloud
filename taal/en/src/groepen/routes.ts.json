@@ -4,6 +4,7 @@
  "Geef de groep een naam": "Give the group a name",
  "Je zit nu in de groep {0}": "You are now in the group {0}",
  "Wat de groep deelt, staat meteen bij jou.": "What the group shares is available to you right away.",
+ "Dit kind heeft afspraken met zijn ouders. Alleen een ouder of de eigenaar van de cloud zet het in nog een gezin.": "This child has agreements with their parents. Only a parent or the owner of the cloud can add them to another family.",
  "Deze groep bestaat niet meer": "This group no longer exists",
  "Alleen wie in de groep zit kan dit": "Only people in the group can do this",
  "Alleen een beheerder van de groep kan dit": "Only a manager of the group can do this",
@@ -12,10 +13,12 @@
  "Alleen de eigenaar van de cloud geeft een groep een adres": "Only the owner of the cloud can give a group an address",
  "Deze groep heeft al een adres": "This group already has an address",
  "Typ ter bevestiging de naam {0}": "Type the name {0} to confirm",
+ "Alleen de eigenaar van de cloud kiest of een beheerder over de leden beslist": "Only the owner of the cloud chooses whether a manager decides on the members",
  "Je mag in deze cloud geen groep maken. Vraag het aan de eigenaar.": "You may not make a group in this cloud. Ask the owner.",
  "Deze persoon zit al in de groep": "This person is already in the group",
  "Van deze groep ligt nog iets vast tot een datum. Haal dat slot er eerst af bij Bewaartermijnen; dat kan wie de groep beheert.": "This group still has something locked until a date. First take the lock off under Retention periods; whoever manages the group can do that.",
  "Wat de groep deelt, staat meteen bij jou. Je kiest zelf in welke omgeving.": "What the group shares is available to you right away. You choose which space it goes in.",
  "Deze groep heeft nog geen adres": "This group does not have an address yet",
+ "Een ander programma dat bij deze cloud hoort, kijkt naar de naam van deze groep. Alleen de eigenaar van de cloud verandert die.": "Another program that belongs to this cloud looks at the name of this group. Only the owner of the cloud can change it.",
  "Alleen de eigenaar van de cloud zet een groep open voor mail van buiten": "Only the owner of the cloud can open a group to mail from outside"
 }

@@ -120,6 +120,11 @@ test("een ander programma laat inloggen met de cloud", async () => {
   const c = JSON.parse(Buffer.from(inhoud, "base64url").toString()); assert.deepEqual([c.iss, c.aud, c.nonce, c.sub, c.email, c.groups], [d.issuer, n.id, "nn", `u${sanneId}`, "sanne@zaak.test", []]);
   assert.equal(ok(await call("GET", pad(d.userinfo_endpoint), undefined, t.access_token)).name, "Sanne"); assert.equal((await call("GET", "/api/me", undefined, t.access_token)).statusCode, 401, "het programma kan verder nergens bij");
   assert.equal((await haal({}, "fout"))[0].statusCode, 401); assert.equal((await haal({ code_verifier: "x" }))[0].json().error, "invalid_grant"); assert.equal((await haal({ redirect_uri: "https://wiki.test/anders" }))[0].json().error, "invalid_grant");
+  // Een programma kan rechten geven op de naam van een groep. Die naam kiest de eigenaar: een groep die iemand zelf maakt gaat niet mee, en een beheerder hernoemt niet.
+  const team = ok(await call("POST", "/api/groepen", { naam: "Verkoop", leden: [{ id: sanneId, beheer: true }] })).id, zelf = ok(await call("POST", "/api/groepen", { naam: "Beheerders", leden: [{ id: sanneId }] }, sanne)).id;
+  const wie = async () => ok(await call("GET", pad(d.userinfo_endpoint), undefined, t.access_token)).groups; assert.deepEqual(await wie(), ["Verkoop"]);
+  assert.equal((await call("PATCH", `/api/groepen/${team}`, { naam: "Beheerders" }, sanne)).statusCode, 403); ok(await call("PATCH", `/api/groepen/${team}`, { naam: "Verkoop", soort: "team" }, sanne)); ok(await call("PATCH", `/api/groepen/${zelf}`, { naam: "Club" }, sanne)); assert.deepEqual(await wie(), ["Verkoop"]);
+  for (const [id, confirm] of [[team, "Verkoop"], [zelf, "Club"]]) ok(await call("DELETE", `/api/groepen/${id}`, { confirm }));
   ok(await call("PATCH", `/api/inloggen/programmas/${n.id}`, { voor: [timId] })); assert.equal((await call("GET", pad(d.userinfo_endpoint), undefined, t.access_token)).statusCode, 401);
   assert.deepEqual(ok(await call("GET", "/api/toegang")).programmas, [{ id: n.id, naam: "Wiki" }]); ok(await call("DELETE", `/api/inloggen/programmas/${n.id}`)); assert.equal(await vraag(), "/#oidc?fout=1");
 });

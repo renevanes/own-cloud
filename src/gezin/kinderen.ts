@@ -6,7 +6,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyRequest } from "fastify";
 import { simpleParser } from "mailparser";
 import { tokenFrom, tokenUser } from "../auth.js";
 import { object, string } from "../apiContract.js";
@@ -15,14 +15,14 @@ import { runtime } from "../cluster/runtime.js";
 import { config } from "../config.js";
 import { db } from "../db.js";
 import { alleOnderdelen, onderdeelAan, registreerGrens, voorAnderen } from "../gebruik/index.js";
-import { groepenVan, ledenVan } from "../groepen/index.js";
+import { groepBeslist, ledenVan } from "../groepen/index.js";
 import { meld, registreerSoort } from "../meldingen/index.js";
 import { eenmaal } from "../momentopname.js";
 import { getUser, OWNER_ID, removeUnreferencedFiles } from "../users.js";
 import { registreerVertrek } from "../vertrek/index.js";
 import { fsyncFile } from "../work.js";
-import { dagVan, fout, gezinSetup, netjes, ouder, thuis, type Thuis } from "./basis.js";
-import { regelsVan, type Regels, oudersVan, type Niveau, NIVEAUS } from "./stil.js";
+import { dagVan, fout, gezinSetup, netjes, ouder as alsOuder, thuis, type Thuis } from "./basis.js";
+import { gezinnenMetGezag, regelsVan, type Regels, oudersVan, type Niveau, NIVEAUS } from "./stil.js";
 
 export const KIND_FEATURE = "kinderen-v1";
 const DAG = 864e5, MAX_WACHT = 200, MAX_VRAGEN = 50, BEWAAR = 30 * DAG;
@@ -55,7 +55,7 @@ const schoon = (a: string) => (/<([^<>]+)>$/.exec(a.trim().slice(-400))?.[1] ?? 
 /** Mag dit kind met dit adres mailen? Het gezin mag altijd: iedereen erin, en het gezin zelf. */
 function bekend(kind: number, adres: string): boolean {
   if (stand(kind, "adres", adres)?.stand === "goed") return true;
-  return groepenVan(kind).filter((g) => g.soort === "gezin").some((g) => [g.id, ...ledenVan(g.id).map((l) => l.id)].some((id) => { const a = getUser(id)?.address.toLowerCase(); return !!a && a === adres.replace(/\+[^@]*@/, "@"); }));
+  return gezinnenMetGezag(kind).some((g) => [g.id, ...ledenVan(g.id).map((l) => l.id)].some((id) => { const a = getUser(id)?.address.toLowerCase(); return !!a && a === adres.replace(/\+[^@]*@/, "@"); }));
 }
 /** Uitgaande mail, ook vanuit een mailprogramma of een gedeeld postvak. Mag het nog niet, dan is het meteen gevraagd. */
 export function magMailen(wie: number, aan: string[]) {
@@ -143,17 +143,20 @@ export const leeftijd = (geboren: string, now = Date.now()) => { const [j, m] = 
 // ───────── Voor het scherm ─────────
 
 const eis = () => { if (runtime.featureMissing(KIND_FEATURE)) throw fout(503, "Je servers worden nog bijgewerkt. Afspraken met kinderen kunnen daarna."); };
-export const openVragen = (t: Thuis) => (t.ouder ? t.leden.filter((l) => !l.ouder).reduce((n, l) => n + (regelsVan(l.id) ? db.prepare("SELECT COUNT(*) FROM kind_vragen WHERE user_id=? AND stand='open'").pluck().get(l.id) as number : 0), 0) : 0);
+/** In een gezin dat iemand zelf maakte, regelt de beheerder klusjes en boodschappen, maar geen afspraken van een ander. */
+const isOuder = (t: Thuis) => t.ouder && groepBeslist(t.id);
+export const openVragen = (t: Thuis) => (isOuder(t) ? t.leden.filter((l) => !l.ouder).reduce((n, l) => n + (regelsVan(l.id) ? db.prepare("SELECT COUNT(*) FROM kind_vragen WHERE user_id=? AND stand='open'").pluck().get(l.id) as number : 0), 0) : 0);
 const toon = (id: number) => { const r = regelsVan(id); return r ? { niveau: r.niveau, mail: r.mail, buiten: r.buiten, stil: r.stil_aan ? { van: r.stil_van, tot: r.stil_tot } : null, geboren: r.geboren } : null; };
 const vragenVan = (id: number, s: string) => (db.prepare("SELECT id,soort,wat,naam,stand,at FROM kind_vragen WHERE user_id=? AND stand=? ORDER BY at DESC, id LIMIT 200").all(id, s) as Vraag[]).map((v) => ({ id: v.id, soort: v.soort, wat: v.soort === "adres" ? v.wat : v.wat.split(":")[0], naam: v.naam, at: v.at, wacht: v.soort === "adres" ? db.prepare("SELECT COUNT(*) FROM mail_wacht WHERE user_id=? AND van=?").pluck().get(id, v.wat) as number : 0 }));
 
 export function kindRoutes(app: FastifyInstance) {
   gezinSetup(app);
   const kind = (t: Thuis, id: string) => { const l = t.leden.find((x) => x.id === Number(id)); if (!l || l.ouder || l.id === OWNER_ID) throw fout(404, "Dit is geen kind in jullie gezin"); return l.id; };
+  const ouder = (req: FastifyRequest): Thuis => { const t = alsOuder(req); if (!isOuder(t)) throw fout(403, "Dit gezin maakte iemand zelf. Afspraken met een kind kunnen pas als de eigenaar van de cloud dat aanzet bij Groep wijzigen."); return t; };
   const tijd = { type: "string", pattern: "^([01]\\d|2[0-3]):[0-5]\\d$" };
   app.get("/api/gezin/leden", async (req) => {
-    const t = thuis(req);
-    return { ouder: t.ouder, ik: t.ik, leden: t.leden.map((l) => ({ ...l, eigenaar: l.id === OWNER_ID, ...(t.ouder && !l.ouder || l.id === t.ik ? { afspraken: toon(l.id), delen: l.id === OWNER_ID ? [] : delenVoor(l.id), vragen: vragenVan(l.id, "open") } : {}) })) };
+    const t = thuis(req), isO = isOuder(t);
+    return { ouder: isO, ik: t.ik, leden: t.leden.map((l) => ({ ...l, eigenaar: l.id === OWNER_ID, ...(isO && !l.ouder || l.id === t.ik ? { afspraken: toon(l.id), delen: l.id === OWNER_ID ? [] : delenVoor(l.id), vragen: vragenVan(l.id, "open") } : {}) })) };
   });
   app.get<{ Params: { id: string } }>("/api/gezin/leden/:id/adressen", async (req) => { const t = thuis(req), id = Number(req.params.id) === t.ik ? t.ik : kind(ouder(req), req.params.id); return { goed: vragenVan(id, "goed"), nee: vragenVan(id, "nee") }; });
   /** Afspraken zetten of wijzigen. Wat je niet meestuurt volgt het gekozen niveau, of blijft zoals het was. */
