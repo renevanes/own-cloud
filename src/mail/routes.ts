@@ -14,7 +14,7 @@ import { mailOpSlot, virusBij } from "../virus/stand.js";
 import { ensureLocal, leesLokaal } from "../blobs.js";
 import { wisBerichten } from "./store.js";
 import { isNotLeader } from "../cluster/fence.js";
-import { SNOOZED_SQL, SNOOZE_COLS, forgetSnooze, returnedIds } from "./snooze.js";
+import { SNOOZED_SQL, forgetSnooze, returnedIds } from "./snooze.js";
 import { inviteFor } from "./invites.js";
 import { nieuwsbriefVan } from "./nieuwsbrieven.js";
 import { verplaatst } from "./spam/leren.js";
@@ -23,10 +23,11 @@ import { isContact, mailgedrag, naAntwoord } from "./gedrag.js";
 import { wegwerpVan } from "./wegwerp.js";
 import { hasOthers } from "./adressen.js";
 import { labelsOf } from "./labels.js";
+import { kiesNummers, lijstSql } from "./lijst.js";
 import { ernaast } from "../leesdraad.js";
 import { IN_BIJLAGE } from "../documenttekst.js";
 import { zoekfilter } from "./zoekfilter.js";
-import { GEEN_BEELD, metBeelden } from "./beelden.js";
+import { metBeelden } from "./beelden.js";
 import { isNamens, leestNamens, noteerLezen } from "../machtigen/post.js";
 import { agendaBij } from "../machtigen/agenda.js";
 import { onderteken } from "../ondertekening/kern.js";
@@ -35,8 +36,6 @@ import { magMailNaar } from "../bewaartermijn/vast.js";
 import { kijkNa, oordeel } from "../lekken/mail.js";
 
 const FOLDERS = ["inbox", "sent", "archive", "trash", "spam", "drafts"] as const;
-
-const LIST_COLS = `id, thread_key, folder, labels, from_addr, from_name, to_addrs, subject, snippet, date, is_read, is_starred, user_id AS postvak, (SELECT COUNT(*) FROM attachments a WHERE a.message_id = messages.id AND ${GEEN_BEELD}) AS attachment_count, ${SNOOZE_COLS}`;
 
 export function ftsQuery(q: string) {
   // Elk woord als prefix-term; quotes verwijderen om FTS-syntaxfouten te voorkomen.
@@ -65,7 +64,7 @@ interface ListRow { id: number; date: number; returned: number; snoozed_until: n
 /** Eén bladzijde uit één postvak; `top` is teruggekomen mail, die altijd bovenaan de inbox staat. */
 async function messagesOf(vak: Hier, query: ListQuery, limit: number, ik: number): Promise<{ top: ListRow[]; rest: ListRow[] }> {
   const { folder, q, label, starred, before } = query, me = vak.postvak, hier = hierSql(vak);
-  if (folder === "snoozed" && !q) return { top: [], rest: db.prepare(`SELECT ${LIST_COLS} FROM messages WHERE user_id = ? AND folder = 'archive' AND ${SNOOZED_SQL} AND ${hier} ORDER BY snoozed_until, id LIMIT ?`).all(me, limit) as ListRow[] };
+  if (folder === "snoozed" && !q) return { top: [], rest: db.prepare(lijstSql(me, kiesNummers(me, "SELECT message_id FROM mail_snooze WHERE returned IS NULL", `messages.folder = 'archive' AND ${hierSql(vak, "messages.id")}`), "ORDER BY snoozed_until, k.id LIMIT ?")).all(limit) as ListRow[] };
   const where: string[] = ["user_id = ?", ...(vak.los ? [hier] : [])];
   const params: unknown[] = [me];
   if (q) {
@@ -88,11 +87,11 @@ async function messagesOf(vak: Hier, query: ListQuery, limit: number, ik: number
   if (query.team) { where.push(teamSql(query.team)); if (query.team === "mij") params.push(ik); }
   if (before) { where.push("(date < ? OR (date = ? AND id < ?))"); params.push(Number(before), Number(before), Number(query.beforeId ?? 0)); }
   // Eerst alleen kiezen welke berichten: dat kan uit een index. Anders leest sorteren op datum van elk bericht de hele rij.
-  const sql = `SELECT ${LIST_COLS} FROM messages WHERE id IN (SELECT id FROM messages WHERE ${where.join(" AND ")} ORDER BY date DESC, id DESC LIMIT ?) ORDER BY date DESC, id DESC`;
+  const sql = lijstSql(me, `SELECT id, date FROM messages WHERE ${where.join(" AND ")} ORDER BY date DESC, id DESC LIMIT ?`);
   // Zoeken kan alle mail langsgaan (van:jan, onderwerp:factuur); dat gebeurt naast de cloud. Een map openen leest alleen deze bladzijde.
   if (q || !(folder || label || starred)) return { top: [], rest: await ernaast<ListRow>(sql).all(...params, limit) };
   if (!top.length || before) return { top: [], rest: db.prepare(sql).all(...params, limit) as ListRow[] };
-  const first = db.prepare(`SELECT ${LIST_COLS} FROM messages WHERE id IN (${top.join(",")}) ORDER BY returned DESC, id DESC`).all() as ListRow[];
+  const first = db.prepare(lijstSql(me, kiesNummers(me, top.join(",")), "ORDER BY returned DESC, k.id DESC")).all() as ListRow[];
   return { top: first, rest: db.prepare(sql).all(...params, limit - top.length) as ListRow[] };
 }
 
@@ -147,7 +146,7 @@ export function mailRoutes(app: FastifyInstance) {
     const nieuws = nieuwsbriefVan(me, msg.id as number, msg.from_addr as string | null), spam = bijBericht(me, msg as unknown as Parameters<typeof bijBericht>[1], !!nieuws.nieuwsbrief);
     const { html, erin } = await metBeelden(msg.id as number, msg.body_html as string | null); msg.body_html = html;
     const attachments = (db.prepare("SELECT id, filename, mime, size, path FROM attachments WHERE message_id = ? ORDER BY id").all(msg.id) as { id: number; filename: string | null; path: string }[]).filter((a) => !erin.has(a.id)).map(({ path: pad, ...a }) => ({ ...a, ...virusBij(pad), soort: viewType(a.filename ?? ""), foto: isMediaFile(a.filename ?? "") }));
-    const thread = db.prepare(`SELECT ${LIST_COLS} FROM messages WHERE thread_key = ? AND user_id = ? ORDER BY date`).all(msg.thread_key, me) as { id: number; sent_by?: string }[];
+    const thread = db.prepare(lijstSql(me, "SELECT id, date FROM messages WHERE thread_key = ? AND user_id = ?", "ORDER BY k.date, k.id")).all(msg.thread_key, me) as { id: number; sent_by?: string }[];
     // In een gedeeld postvak: wie van jullie dit antwoord stuurde.
     const by = db.prepare("SELECT user_id FROM mail_sent_by WHERE message_id = ?").pluck();
     for (const t of thread) { const who = by.get(t.id) as number | undefined; if (who) t.sent_by = getUser(who)?.name ?? "Onbekend"; }
