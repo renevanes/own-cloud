@@ -23,7 +23,18 @@ export async function standVoorEigenaar(vraag: Vraag, ip: string, host: string, 
   try {
     const lees = async (pad: string) => (await vraag(ip, host, pad, undefined, token).catch(() => null))?.json;
     const s = await lees("/api/cluster/status"), h = await lees("/api/health?fresh=1"), b = await lees("/api/bewaking"), o = await lees("/api/opslag"), l = await lees("/api/centraallog?aantal=150");
-    return regelsVanStand(s, h, b, o, l?.meelezen ? l : null, { ...(await lees("/api/backuptests")), ramp: await lees("/api/backuptests/oefening"), overstap: await lees("/api/backuptests/overstap") }, nu);
+    if (!l?.meelezen) return ["meelezen staat uit"];
+    const servers = await lees("/api/opslag/servers"), zoek = async (wat: string, aantal = 200) => ((await lees(`/api/centraallog?aantal=${aantal}&zoek=${encodeURIComponent(wat)}`))?.regels ?? []) as any[];
+    const kort = (r: any, n: number) => `${tijd(r.tot)} ${r.keer > 1 ? `${r.keer}x ` : ""}${r.waar ?? ""}: ${r.tekst}`.slice(0, n);
+    return [
+      ...(s?.nodes ?? []).filter((n: any) => n.status !== "removed").map((n: any) => `NODE ${n.id} ${n.place} ${n.kind} ${n.size} gemaakt ${new Date(n.created).toISOString()} gewijzigd ${new Date(n.updated).toISOString()}`),
+      ...(servers?.servers ?? []).map((x: any) => `SERVER ${x.id} ${JSON.stringify({ ruimte: x.ruimte, groei: x.stand?.groei, oud: x.stand?.oud, gemeten: x.stand?.schijf?.gemeten, delen: x.stand?.schijf?.delen })}`),
+      ...(h?.checks ?? []).filter((c: any) => /disk|ruimte/.test(c.id)).map((c: any) => `CHECK ${c.status} ${c.id}: ${c.detail}`.slice(0, 300)),
+      ...(await zoek("GB vrij")).map((r) => `VRIJ ${kort(r, 170)}`),
+      ...(await zoek("schone schijf", 40)).map((r) => `SCHOON ${kort(r, 220)}`),
+      ...(await zoek("oude schijf", 20)).map((r) => `OUD ${kort(r, 220)}`),
+      ...(await zoek("thread_key, folder", 100)).filter((r) => /traag/.test(r.tekst)).map((r) => `LIJST ${kort(r, 60)}`),
+    ];
   } finally { await vraag(ip, host, "/api/logout", {}, token).catch(() => {}); }
 }
 
