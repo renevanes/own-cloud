@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.419",
+    "date": "2027-01-02",
+    "changes": [
+      "Mail: de bouwstenen voor versturen en ontvangen zijn bijgewerkt. Grote mails versturen kost minder rekenkracht."
+    ]
+  },
+  {
     "version": "1.418",
     "date": "2027-01-02",
     "changes": [
