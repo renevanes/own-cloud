@@ -1,1 +1,16 @@
-[]
+[
+  {
+    "datum": "2027-01-02",
+    "wat": "Wie zelf een groep maakte, kon meer over de mensen daarin beslissen dan bedoeld",
+    "gevolg": "In een cloud met meer mensen kon een lid een groep maken met anderen erin. Als beheerder van die groep kon diegene hun verlof, onkosten en rooster zien en daarover beslissen, regels voor hen zetten, en bij een gezin de afspraken van een kind wijzigen. We vonden dit zelf. We weten niet van iemand die het gebruikte.",
+    "ernst": "gemiddeld",
+    "versies": "1.409-1.421",
+    "opgelost": "1.422",
+    "doen": "Niets, je cloud werkt zichzelf bij. Wil je dat de beheerder van zo'n groep wel over de leden beslist, zet dat dan aan bij Groep wijzigen.",
+    "en": {
+      "wat": "Someone who made a group could decide more about the people in it than intended",
+      "gevolg": "In a cloud with more than one person, a member could make a group with others in it. As manager of that group they could see and decide on their leave, expenses and roster, set rules for them, and in a family change a child's agreements. We found this ourselves. We know of nobody who used it.",
+      "doen": "Nothing, your cloud updates itself. If you do want the manager of such a group to decide about its members, switch that on under Edit group."
+    }
+  }
+]
